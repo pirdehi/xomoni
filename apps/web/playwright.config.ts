@@ -3,6 +3,7 @@ import path from 'node:path';
 import { type Project, defineConfig, devices } from '@playwright/test';
 import { TEST_EXTENSION_ID } from './e2e/support/fixed-id';
 import { FAKE_POLAR_PORT, NO_REAL_POLAR } from './e2e/support/polar';
+import { TEST_PRODUCTS, TEST_WEBHOOK_SECRET } from './test/fakes/polar';
 import { type BrowserName, browsersToTest } from './e2e/support/projects';
 
 /**
@@ -49,6 +50,11 @@ const env = {
   // Adds the made-up digests of the year 2000 to xomoni.com/algorithm (e2e/algorithm-digest.spec.ts, #430). Only a
   // local build reads it.
   XOMONI_E2E_DIGESTS: '1',
+  // The billing webhook (#421): the tests' secret, Xomoni's products under the tests' made-up ids, and the local stack's
+  // fixed development service-role key, which only its writer reads (never a production secret).
+  POLAR_WEBHOOK_SECRET: TEST_WEBHOOK_SECRET,
+  ...TEST_PRODUCTS,
+  SUPABASE_SERVICE_ROLE_KEY: required(status.SERVICE_ROLE_KEY, 'SERVICE_ROLE_KEY'),
 };
 process.env.BILLING_PAGES = env.BILLING_PAGES;
 process.env.MAILPIT_URL = env.MAILPIT_URL;

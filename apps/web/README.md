@@ -29,7 +29,7 @@ src/
   app/            routes only: pages, layouts, route handlers (thin)
   modules/
     algorithm/    the digest of X's open ranking code at /algorithm and /algorithm/<yyyy-mm>, from digest files in the repository (ADR-0046)
-    billing/      payments with Polar (ADR-0042): the check of a webhook Polar signed; the webhook and checkout come with #421
+    billing/      payments with Polar (ADR-0042): POST /api/billing/webhook, Polar's signed events, the only writer of plans; a person's plan for the pages
     auth/         identity: sign-up and email confirmation, sign-in, two-step verification (/login/two-factor), password reset, account settings, sessions
     dashboard/    the dashboard's places (/dashboard, /dashboard/<place>), devices and live job status, /connect, where the extension's Sign in finishes, /welcome, which Xomoni opens once installed (#244), and /weekly-email/stop with POST /api/weekly-email/stop, where the weekly email stops (ADR-0031)
     extension/    the Xomoni extension in this browser: one sign-in for the site and the extension (ADR-0025)

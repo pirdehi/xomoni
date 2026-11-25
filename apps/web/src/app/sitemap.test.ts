@@ -25,6 +25,7 @@ describe('sitemap.xml', () => {
     vi.stubEnv('BILLING_PAGES', '1');
     expect(sitemap().map(({ url }) => url)).toContain('https://xomoni.com/terms-of-sale');
     expect(sitemap().map(({ url }) => url)).toContain('https://xomoni.com/refunds');
+    expect(sitemap().map(({ url }) => url)).toContain('https://xomoni.com/pricing');
   });
 
   it('lists each published digest of X’s ranking code after the list of them, never a draft (#430)', () => {

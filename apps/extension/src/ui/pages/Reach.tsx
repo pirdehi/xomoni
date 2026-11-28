@@ -70,6 +70,8 @@ export function ReachPage({ account }: Pick<PageProps, 'account'>) {
             </div>
           </FieldGroup>
         </div>
+        {/* From the daily numbers, not the posts' own: shown whether or not a post has a number yet (#523). */}
+        <ReachDropNote accountId={account.id} />
         {data === undefined ? (
           <div className={styles.loading} aria-busy="true" />
         ) : !data.csv && !data.live ? (
@@ -83,7 +85,6 @@ export function ReachPage({ account }: Pick<PageProps, 'account'>) {
         ) : (
           <>
             <Sources data={data} />
-            <ReachDropNote accountId={account.id} />
             {PLUS_RANGES.has(range) ? (
               // Longer than 30 days is part of Plus (#423): the same posts stay in Xomoni either way.
               <PlanGate feature="reach-history">

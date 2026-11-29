@@ -224,14 +224,36 @@ export async function makeSuperadmin(userId: string): Promise<void> {
 
 /**
  * Stores a version of the product document at `/product/document`, as the maintainer may with SQL (ADR-0048); returns
- * its id.
+ * its id. `slug` is `product` for the Persian document, `product-en` for the English one (ADR-0049).
  */
-export async function addProductDocument(authorId: string, title: string, html: string): Promise<number> {
+export async function addProductDocument(
+  authorId: string | null,
+  title: string,
+  html: string,
+  slug: 'product' | 'product-en' = 'product',
+): Promise<number> {
   const [row] = await call<{ id: number }[]>('/rest/v1/product_documents', {
     method: 'POST',
-    body: { slug: 'product', title, html, created_by: authorId },
+    body: { slug, title, html, created_by: authorId },
     prefer: 'return=representation',
   });
   if (!row) throw new Error('product_documents: no row returned');
   return row.id;
+}
+
+/**
+ * Takes a product document off the public page, as the maintainer does with SQL (ADR-0049): deletes its row from
+ * `public.product_document_publications`. {@link publishProductDocument} puts it back.
+ */
+export async function unpublishProductDocument(slug: 'product' | 'product-en'): Promise<void> {
+  await call(`/rest/v1/product_document_publications?slug=eq.${slug}`, { method: 'DELETE', prefer: 'return=minimal' });
+}
+
+/** Publishes a product document again (ADR-0049); publishing one that is already published changes nothing. */
+export async function publishProductDocument(slug: 'product' | 'product-en'): Promise<void> {
+  await call('/rest/v1/product_document_publications?on_conflict=slug', {
+    method: 'POST',
+    body: { slug },
+    prefer: 'resolution=ignore-duplicates,return=minimal',
+  });
 }

@@ -5,7 +5,8 @@ import { expect, test } from './support/test';
 
 // The super-admin console at /product (#516): its own sign-in, a true 404 for everyone else (the proxy answers before
 // any page renders), and the overview, users, actions and audit log for a super-admin. Accounts are seeded with the
-// local stack's service-role key, as the maintainer makes a super-admin with SQL (ADR-0048).
+// local stack's service-role key, as the maintainer makes a super-admin with SQL (ADR-0048). The product document at
+// /product/document is public since ADR-0049 (e2e/product-document.spec.ts); its stored versions are not.
 
 /** The one answer for wrong details and for an account that isn't a super-admin. */
 const REFUSED = 'These details don’t open the console.';
@@ -71,8 +72,8 @@ test('an ordinary account signed in normally gets the site’s 404, with a 404 s
     await expect(page.getByRole('navigation', { name: 'Console' }), path).toHaveCount(0);
   }
 
-  // The document route answers its own 404.
-  const document = await page.goto('/product/document');
+  // The product document is public (ADR-0049), but its stored versions aren't: the route answers ?v= with its own 404.
+  const document = await page.goto('/product/document?v=1');
   expect(document?.status()).toBe(404);
 
   // The console's sign-in stays open to them, signed in or not.

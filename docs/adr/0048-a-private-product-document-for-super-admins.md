@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-11-28
+- Amended: 2026-11-29, the product document is public by link, in Persian and English, by the maintainer's decision; its older versions, its upload and the rest of the console stay super-admin only ([ADR-0049](0049-a-public-product-document-in-persian-and-english.md), #529)
 
 ## Context
 
@@ -40,3 +41,7 @@ The document must not enter this repository, which is public: strategy and price
 5. **Routes moved.** The document moved from `/product` to `/product/document` (`PRIVATE_DOCUMENT_PATHS` is now `['/product/document']`; the console's own pages keep the site's Content-Security-Policy), and its versions from `/product/manage` to `/product/documents`, the console's *Versions* page. The sidebar opens the document in a new tab, as a whole page of its own. `/product/manage` no longer exists.
 
 The console is the `admin` module ([`apps/web/src/modules/admin`](../../apps/web/src/modules/admin/README.md)); its database is `supabase/migrations/*_admin_console.sql`, proven by `supabase/tests/database/admin_console.test.sql`.
+
+## Amended 2026-11-29: public by link, in Persian and English (#529)
+
+By the maintainer's decision of 2026-11-29, the product document at `/product/document` is public: anyone who has the link reads the newest published version in Persian (`?lang=fa`, slug `product`) or English (`?lang=en`, slug `product-en`), through `public.public_product_document`, without signing in and without the _Versions_ link. Points 3 and 4 above now hold only for `?v=`, the versions page and the rest of the console, which stay super-admin only; `product_documents` keeps its Row Level Security. See [ADR-0049](0049-a-public-product-document-in-persian-and-english.md).

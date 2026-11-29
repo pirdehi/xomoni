@@ -1,10 +1,17 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { billingPagesOn } from '@/shared/config/billing-pages';
+import { publicPage } from '@/shared/config/page-metadata';
 import { LegalPage } from '@/shared/ui/legal-page';
 import { CONTACT_EMAIL, GITHUB_URL } from '@/shared/config/site';
 
-export const metadata: Metadata = { title: 'Privacy Policy' };
+export const metadata: Metadata = publicPage({
+  path: '/privacy',
+  title: 'Privacy Policy',
+  description:
+    'What Xomoni stores and why: your X password, posts, likes and archive never leave your computer. An account is optional; without one, nothing is sent to us. No ads, no selling of data, no tracking cookies.',
+  ownCard: true,
+});
 
 /**
  * `/privacy`: the privacy policy. While the server shows the pages for paid plans (`BILLING_PAGES=1`, #420), it also

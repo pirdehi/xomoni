@@ -1,10 +1,17 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { billingPagesOn } from '@/shared/config/billing-pages';
+import { publicPage } from '@/shared/config/page-metadata';
 import { LegalPage } from '@/shared/ui/legal-page';
 import { CONTACT_EMAIL, GITHUB_URL } from '@/shared/config/site';
 
-export const metadata: Metadata = { title: 'Terms of Use' };
+export const metadata: Metadata = publicPage({
+  path: '/terms',
+  title: 'Terms of Use',
+  description:
+    'The terms of the Xomoni extension and xomoni.com: use it only on X accounts you own or manage, at your own risk. Deletions on X are permanent, and Xomoni comes with no warranty.',
+  ownCard: true,
+});
 
 /**
  * `/terms`: the terms of use. While the server shows the pages for paid plans (`BILLING_PAGES=1`, #420), it says paid

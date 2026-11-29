@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { sectionSlugs, sectionTitle } from '@/modules/dashboard/server/sections';
+import { privatePage } from '@/shared/config/page-metadata';
 import { DashboardScreen } from '../screen';
 
 /** The address's segment after `/dashboard/`. */
@@ -10,9 +11,9 @@ export function generateStaticParams() {
   return sectionSlugs().map((section) => ({ section }));
 }
 
-/** The page's title: the place's name. */
+/** The page's title, the place's name; signed in only, so out of search engines (#513). */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  return { title: sectionTitle((await params).section) };
+  return privatePage(sectionTitle((await params).section));
 }
 
 /** `/dashboard/<place>`: one place of the dashboard; an unknown one shows the not-found page (#245). */

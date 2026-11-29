@@ -56,7 +56,8 @@ export const SHARE_CARDS: Readonly<Record<ShareCardName, ShareCardText>> = {
     label: 'Risks',
     headline: 'Before you start:',
     accent: 'the risks',
-    subline: 'What to know before Xomoni acts on your X account: X’s rules, the risk that remains, and what Xomoni never does.',
+    subline:
+      'What to know before Xomoni acts on your X account: X’s rules, the risk that remains, and what Xomoni never does.',
     facts: ['You approve every deletion', 'Deletions on X are permanent'],
     dashboard: false,
     alt: altOf(

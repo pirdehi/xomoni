@@ -4,8 +4,8 @@ import { ExtensionSessionSync } from '@/modules/extension/ui/extension-session-s
 import { billingPagesOn } from '@/shared/config/billing-pages';
 import {
   SITE_DESCRIPTION,
-  SITE_LOCALE,
   SITE_NAME,
+  SITE_OPEN_GRAPH,
   SITE_ORIGIN,
   SITE_TITLE,
   TITLE_TEMPLATE,
@@ -29,7 +29,7 @@ export const metadata: Metadata = {
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
   authors: [AUTHOR],
-  openGraph: { type: 'website', siteName: SITE_NAME, locale: SITE_LOCALE },
+  openGraph: SITE_OPEN_GRAPH,
   twitter: { card: 'summary_large_image' },
 };
 

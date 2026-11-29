@@ -52,6 +52,12 @@ export const SITE_CARD = {
   alt: SITE_CARD_ALT,
 } as const;
 
+/**
+ * The Open Graph fields every page shares: the root layout's `openGraph`, which `publicPage` repeats in full because a
+ * page's `openGraph` replaces the layout's.
+ */
+export const SITE_OPEN_GRAPH = { type: 'website', siteName: SITE_NAME, locale: SITE_LOCALE } as const;
+
 /** What a public page says about itself to `publicPage`. */
 export interface PublicPage {
   /** The page's path, `/` for the home page: its canonical address and `og:url`. Never a query or a fragment. */
@@ -89,9 +95,7 @@ export function publicPage({ path, title, description, ownCard = false }: Public
     description,
     alternates: { canonical: url },
     openGraph: {
-      type: 'website',
-      siteName: SITE_NAME,
-      locale: SITE_LOCALE,
+      ...SITE_OPEN_GRAPH,
       url,
       title: fullTitle(title),
       description,

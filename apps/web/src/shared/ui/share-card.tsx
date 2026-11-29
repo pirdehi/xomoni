@@ -9,7 +9,7 @@
  * Geist, the site's own, from `fonts/` (SIL Open Font License, `fonts/OFL.txt`), read from disk so a build needs no
  * network. Colors are Xomoni's theme's (`@xomoni/fluent-theme`) in light mode, on the site's page color.
  */
-import { readFile } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
 import { SHARE_CARD_SIZE } from '@/shared/config/page-metadata';
@@ -33,34 +33,34 @@ export const SAFE_ZONE = {
   width: SHARE_CARD_SIZE.height,
 } as const;
 
-/** Where a card's files are: the app's folder, the working directory of `next build`, `next start` and the tests. */
-const APP = process.cwd();
-
 /** The dashboard's screenshot (`public/screens/overview.png`, 1440 × 1000, taken from demo data) and the part shown. */
 const SHOT = { width: 1440, height: 1000, numbers: { left: 296, top: 245, width: 1088 } } as const;
 
 /** The dashboard's numbers at the card's foot: this wide, and this much of them above the card's lower edge. */
 const PEEK = { width: 900, visible: 112 } as const;
 
-/** A file of the app, read once per build. */
-async function appFile(path: string): Promise<Buffer> {
-  return readFile(join(APP, path));
-}
+/**
+ * The files a card reads, from the app's folder: the working directory of `next build`, `next start` and the tests.
+ * Each path is written out whole, so the build traces these files only, not the whole project. They are read
+ * synchronously, which Next.js counts as a predictable value, so the card is drawn once, at build time.
+ */
+const read = {
+  regular: () => readFileSync(join(process.cwd(), 'src/shared/ui/fonts/Geist-Regular.ttf')),
+  semibold: () => readFileSync(join(process.cwd(), 'src/shared/ui/fonts/Geist-SemiBold.ttf')),
+  bold: () => readFileSync(join(process.cwd(), 'src/shared/ui/fonts/Geist-Bold.ttf')),
+  logo: () => readFileSync(join(process.cwd(), 'public/logo.png')),
+  dashboard: () => readFileSync(join(process.cwd(), 'public/screens/overview.png')),
+};
 
-/** A PNG of the app as a data URL, which `ImageResponse` draws without fetching anything. */
-async function pngDataUrl(path: string): Promise<string> {
-  return `data:image/png;base64,${(await appFile(path)).toString('base64')}`;
-}
+/** A PNG as a data URL, which `ImageResponse` draws without fetching anything. */
+const dataUrl = (png: Buffer) => `data:image/png;base64,${png.toString('base64')}`;
 
 /** Geist in the three weights a card uses, from the app's own copy. */
-async function fonts() {
-  const [regular, semibold, bold] = await Promise.all(
-    ['Regular', 'SemiBold', 'Bold'].map((weight) => appFile(`src/shared/ui/fonts/Geist-${weight}.ttf`)),
-  );
+function fonts() {
   return [
-    { name: 'Geist', data: regular!, weight: 400 as const, style: 'normal' as const },
-    { name: 'Geist', data: semibold!, weight: 600 as const, style: 'normal' as const },
-    { name: 'Geist', data: bold!, weight: 700 as const, style: 'normal' as const },
+    { name: 'Geist', data: read.regular(), weight: 400 as const, style: 'normal' as const },
+    { name: 'Geist', data: read.semibold(), weight: 600 as const, style: 'normal' as const },
+    { name: 'Geist', data: read.bold(), weight: 700 as const, style: 'normal' as const },
   ];
 }
 
@@ -269,14 +269,7 @@ export function ShareCard({ card, pictures }: { card: ShareCardText; pictures: C
  * The card as a 1200 × 630 PNG response, for an `opengraph-image.tsx` route's default export. Reads Geist, the mark
  * (`public/logo.png`) and, for a card with `dashboard`, the dashboard's screenshot from the app's files.
  */
-export async function shareCardImage(card: ShareCardText): Promise<ImageResponse> {
-  const [logo, dashboard, cardFonts] = await Promise.all([
-    pngDataUrl('public/logo.png'),
-    card.dashboard ? pngDataUrl('public/screens/overview.png') : Promise.resolve(null),
-    fonts(),
-  ]);
-  return new ImageResponse(<ShareCard card={card} pictures={{ logo, dashboard }} />, {
-    ...SHARE_CARD_SIZE,
-    fonts: cardFonts,
-  });
+export function shareCardImage(card: ShareCardText): ImageResponse {
+  const pictures = { logo: dataUrl(read.logo()), dashboard: card.dashboard ? dataUrl(read.dashboard()) : null };
+  return new ImageResponse(<ShareCard card={card} pictures={pictures} />, { ...SHARE_CARD_SIZE, fonts: fonts() });
 }

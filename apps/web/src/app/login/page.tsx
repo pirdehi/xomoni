@@ -15,7 +15,8 @@ import { publicPage } from '@/shared/config/page-metadata';
 export const metadata: Metadata = publicPage({
   path: '/login',
   title: 'Sign in',
-  description: 'Sign in to Xomoni to follow your cleanups from any device, with your email and password or with Google.',
+  description:
+    'Sign in to Xomoni to follow your cleanups from any device, with your email and password or with Google.',
 });
 
 /** `/login`: sign in with email and password, or with Google. */

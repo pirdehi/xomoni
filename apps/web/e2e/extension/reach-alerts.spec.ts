@@ -143,6 +143,8 @@ async function importReports(dashboard: Page, files: ReturnType<typeof jsonUploa
   await dashboard.getByRole('button', { name: 'Choose files' }).click();
   await (await chooser).setFiles(files);
   const plan = dashboard.getByRole('dialog', { name: 'Import these files?' });
+  // The dialog opens once the files are read, with its checkboxes; `all()` doesn't wait, so it would find none before.
+  await expect(plan).toBeVisible();
   if (confirm) for (const box of await plan.getByRole('checkbox').all()) await box.check();
   await plan.getByRole('button', { name: 'Import', exact: true }).click();
   await expect(dashboard.getByRole('status', { name: 'What came in' })).toBeVisible();

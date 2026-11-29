@@ -5,7 +5,10 @@ import { createSupabaseProductDocumentStore, toDocument, toVersion } from './sup
 
 type Result = { data: unknown; error: { message: string } | null };
 
-/** A scripted client: each call to `from()` records its chain and resolves to the next scripted result. */
+/**
+ * A scripted client: each call to `from()` records its chain and resolves to the next scripted result; `rpc()` resolves
+ * to `rpcResult`, also through `.maybeSingle()`.
+ */
 function fakeClient(results: Result[], rpcResult: Result = { data: true, error: null }) {
   const calls: [string, unknown[]][][] = [];
   const from = vi.fn((table: string) => {
@@ -13,7 +16,7 @@ function fakeClient(results: Result[], rpcResult: Result = { data: true, error: 
     calls.push(chain);
     const result = results.shift() ?? { data: null, error: null };
     const builder: Record<string, unknown> = {};
-    for (const method of ['select', 'eq', 'order', 'limit', 'insert']) {
+    for (const method of ['select', 'eq', 'in', 'order', 'limit', 'insert']) {
       builder[method] = (...args: unknown[]) => {
         chain.push([method, args]);
         return builder;
@@ -28,8 +31,9 @@ function fakeClient(results: Result[], rpcResult: Result = { data: true, error: 
     builder.then = (resolve: (r: Result) => unknown) => resolve(result);
     return builder;
   });
-  const rpc = vi.fn(() => Promise.resolve(rpcResult));
-  return { client: { from, rpc } as unknown as SupabaseClient<Database>, calls, rpc };
+  const maybeSingle = vi.fn(() => Promise.resolve(rpcResult));
+  const rpc = vi.fn(() => Object.assign(Promise.resolve(rpcResult), { maybeSingle }));
+  return { client: { from, rpc } as unknown as SupabaseClient<Database>, calls, rpc, maybeSingle };
 }
 
 const row = {
@@ -92,14 +96,35 @@ describe('createSupabaseProductDocumentStore', () => {
     ]);
     const store = createSupabaseProductDocumentStore(client);
     expect(await store.latest('product')).toBeNull();
-    expect(await store.byId('product', 9)).toBeNull();
+    expect(await store.byId(['product'], 9)).toBeNull();
   });
 
-  it('reads one version only within its document', async () => {
+  it('reads one version only within the documents named', async () => {
     const { client, calls } = fakeClient([{ data: row, error: null }]);
-    await createSupabaseProductDocumentStore(client).byId('product', 5);
-    expect(calls[0]).toContainEqual(['eq', ['slug', 'product']]);
+    await createSupabaseProductDocumentStore(client).byId(['product', 'product-en'], 5);
+    expect(calls[0]).toContainEqual(['in', ['slug', ['product', 'product-en']]]);
     expect(calls[0]).toContainEqual(['eq', ['id', 5]]);
+    expect(calls[0]).toContainEqual(['maybeSingle', []]);
+  });
+
+  it('reads the published document through the public function, never the table (ADR-0049)', async () => {
+    const { client, calls, rpc, maybeSingle } = fakeClient([], { data: row, error: null });
+    expect(await createSupabaseProductDocumentStore(client).published('product-en')).toEqual(toDocument(row));
+    expect(rpc).toHaveBeenCalledWith('public_product_document', { p_slug: 'product-en' });
+    expect(maybeSingle).toHaveBeenCalledOnce();
+    expect(calls).toEqual([]);
+  });
+
+  it('gives null when nothing is published under a slug', async () => {
+    const { client } = fakeClient([], { data: null, error: null });
+    expect(await createSupabaseProductDocumentStore(client).published('product-draft')).toBeNull();
+  });
+
+  it('fails when the public read fails, naming the function', async () => {
+    const { client } = fakeClient([], { data: null, error: { message: 'permission denied' } });
+    await expect(createSupabaseProductDocumentStore(client).published('product')).rejects.toThrow(
+      'public_product_document: permission denied',
+    );
   });
 
   it('lists versions without their pages, newest first, up to the limit', async () => {
@@ -132,7 +157,7 @@ describe('createSupabaseProductDocumentStore', () => {
     ]);
     const store = createSupabaseProductDocumentStore(client);
     await expect(store.latest('product')).rejects.toThrow('product_documents: new row violates');
-    await expect(store.byId('product', 1)).rejects.toThrow('product_documents');
+    await expect(store.byId(['product'], 1)).rejects.toThrow('product_documents');
     await expect(store.versions('product', 1)).rejects.toThrow('product_documents');
     await expect(store.add({ slug: 'product', title: 't', html: '<html></html>' })).rejects.toThrow(
       'product_documents',

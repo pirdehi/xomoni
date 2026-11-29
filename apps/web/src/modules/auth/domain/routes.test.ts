@@ -49,7 +49,6 @@ describe('route policy', () => {
     expect(requiresSession('/dashboards')).toBe(false);
     expect(requiresSession('/product')).toBe(true);
     expect(requiresSession('/product/users')).toBe(true);
-    expect(requiresSession('/product/document')).toBe(true);
     expect(requiresSession('/products')).toBe(false);
     expect(requiresSession('/')).toBe(false);
   });
@@ -57,6 +56,25 @@ describe('route policy', () => {
   it('lets anyone open the console’s own sign-in page, signed in or not (#516)', () => {
     expect(requiresSession('/product/login')).toBe(false);
     expect(isGuestOnly('/product/login')).toBe(false);
+  });
+
+  it('lets anyone open the product document, public since ADR-0049, and exactly that path', () => {
+    expect(requiresSession(ROUTES.productDocument)).toBe(false);
+    expect(isGuestOnly(ROUTES.productDocument)).toBe(false);
+    for (const path of [
+      '/product',
+      '/product/users',
+      '/product/users/u2',
+      '/product/documents',
+      '/product/roadmap',
+      '/product/audit',
+      '/product/document/x',
+      '/product/document/',
+      '/product/documentx',
+      '/product/login/x',
+    ]) {
+      expect(requiresSession(path), path).toBe(true);
+    }
   });
 
   it('treats the sign-in page as guest-only', () => {
@@ -117,8 +135,16 @@ describe('twoFactorPath (#173)', () => {
 
 describe('the super-admin console (#516)', () => {
   it('names the console’s pages: everything under /product but its sign-in and the document route', () => {
-    for (const path of ['/product', '/product/users', '/product/users/u2', '/product/audit', '/product/documents']) {
-      expect(isConsolePage(path)).toBe(true);
+    for (const path of [
+      '/product',
+      '/product/users',
+      '/product/users/u2',
+      '/product/audit',
+      '/product/roadmap',
+      '/product/documents',
+      '/product/document/x',
+    ]) {
+      expect(isConsolePage(path), path).toBe(true);
     }
     for (const path of ['/product/login', '/product/document', '/products', '/dashboard', '/']) {
       expect(isConsolePage(path)).toBe(false);

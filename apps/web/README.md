@@ -36,8 +36,8 @@ src/
     landing/      the landing page at / and the install guide at /install
     admin/        the super-admin console at /product (#516): its own sign-in at /product/login, the overview, users and
                   their actions, the audit log and the maintainer's plan, for super-admins only
-    product-docs/ the private product document at /product/document and its versions at /product/documents, in the
-                  console, for super-admins only (ADR-0048)
+    product-docs/ the product document at /product/document, public by link in Persian and English (ADR-0049), and
+                  its versions at /product/documents, in the console, for super-admins only (ADR-0048)
   shared/
     config/       public site constants, the site URL and the security headers
     supabase/     Supabase client factories (server, browser, proxy)

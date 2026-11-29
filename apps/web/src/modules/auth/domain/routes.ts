@@ -19,8 +19,12 @@ export const ROUTES = {
 /** Paths that need a signed-in session; the proxy sends signed-out visitors to sign in. */
 const PROTECTED_PREFIXES: readonly string[] = [ROUTES.dashboard, ROUTES.account, ROUTES.resetPassword, ROUTES.product];
 
-/** Paths under a protected prefix that anyone may open: the console's own sign-in (#516). */
-const OPEN_PATHS: readonly string[] = [ROUTES.productSignIn];
+/**
+ * Paths under a protected prefix that anyone may open, exactly these and nothing under them: the console's own sign-in
+ * (#516), and the product document, public since ADR-0049, whose route answers for itself (`?v=` stays a
+ * super-admin's: the route sends a signed-out visitor to sign in).
+ */
+const OPEN_PATHS: readonly string[] = [ROUTES.productSignIn, ROUTES.productDocument];
 
 /** Paths only for signed-out visitors; the proxy sends signed-in visitors to the dashboard. */
 const GUEST_ONLY_PATHS: readonly string[] = [ROUTES.signIn, ROUTES.signUp, ROUTES.forgotPassword];
@@ -34,8 +38,8 @@ export function requiresSession(path: string): boolean {
 
 /**
  * Whether `path` is one of the super-admin console's pages (#516), which the proxy opens only to a super-admin: every
- * path under `/product` but its sign-in page, which anyone may open, and the product document, a route that answers
- * its own 404 (ADR-0048).
+ * path under `/product` but its sign-in page and the product document, which anyone may open (ADR-0049), its route
+ * deciding what each person gets.
  */
 export function isConsolePage(path: string): boolean {
   return under(path, ROUTES.product) && path !== ROUTES.productSignIn && path !== ROUTES.productDocument;

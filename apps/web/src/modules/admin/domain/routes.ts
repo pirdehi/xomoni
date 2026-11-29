@@ -1,4 +1,7 @@
-/** The console's pages (#516). `/product/document` is the product document of ADR-0048, served sandboxed. */
+/**
+ * The console's pages (#516). `/product/document` is the product document of ADR-0048, served sandboxed, and public by
+ * link since ADR-0049: the one path under `/product` anyone may open, with the console's sign-in.
+ */
 export const CONSOLE_PATHS = {
   overview: '/product',
   users: '/product/users',

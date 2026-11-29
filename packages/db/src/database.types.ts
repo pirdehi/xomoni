@@ -475,6 +475,21 @@ export type Database = {
           },
         ];
       };
+      product_document_publications: {
+        Row: {
+          published_at: string;
+          slug: string;
+        };
+        Insert: {
+          published_at?: string;
+          slug: string;
+        };
+        Update: {
+          published_at?: string;
+          slug?: string;
+        };
+        Relationships: [];
+      };
       product_documents: {
         Row: {
           created_at: string;
@@ -662,6 +677,16 @@ export type Database = {
           account: string;
           device_id: string;
           token: string;
+        }[];
+      };
+      public_product_document: {
+        Args: { p_slug: string };
+        Returns: {
+          created_at: string;
+          html: string;
+          id: number;
+          slug: string;
+          title: string;
         }[];
       };
       release_rank: { Args: { version: string }; Returns: number[] };

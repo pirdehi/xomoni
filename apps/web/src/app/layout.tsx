@@ -9,16 +9,17 @@ import './globals.css';
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] });
 const geistMono = Geist_Mono({ variable: '--font-geist-mono', subsets: ['latin'] });
 
-// Xomoni, digital footprint manager (#313): X today, the person's email next. Open Graph and Twitter take each page's
-// own title and description (Next.js fills them in when `openGraph` has none), so they are not repeated here.
+// Xomoni, Your Brand Management System (#528; a digital footprint manager before, #313): X today, LinkedIn next. The
+// description says only what works today. Open Graph and Twitter take each page's own title and description (Next.js
+// fills them in when `openGraph` has none), so they are not repeated here.
 export const metadata: Metadata = {
   metadataBase: new URL('https://xomoni.com'),
   title: {
-    default: 'Xomoni — Digital footprint manager',
+    default: 'Xomoni — Your Brand Management System',
     template: '%s · Xomoni',
   },
   description:
-    'Manage your digital footprint from your own computer, starting with X: find, understand and clean up old posts and likes. No X password. Free and open source.',
+    'Your brand management system, starting with X: find, understand and clean up what you have posted, from your own computer. No X password. Free and open source.',
   applicationName: 'Xomoni',
   authors: [{ name: 'Omid Pirdehi', url: 'https://github.com/pirdehi' }],
   openGraph: {

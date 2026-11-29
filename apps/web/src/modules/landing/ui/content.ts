@@ -1,7 +1,9 @@
 // The landing page's words and icons, kept apart from its layout so copy changes don't touch the components. What
-// Xomoni is (the pillars and the places) lives in `domain/footprint.ts`; this file holds the rest.
+// Xomoni is lives in `domain/`: the brand system in `brand-system.ts`, the pillars and the places in `footprint.ts`;
+// this file holds the rest.
 import {
   Archive24Regular,
+  Briefcase24Regular,
   Broom24Regular,
   ChatMultiple24Regular,
   CheckmarkStarburst24Regular,
@@ -13,7 +15,6 @@ import {
   Globe24Regular,
   History24Regular,
   LockClosed24Regular,
-  Mail24Regular,
   Person24Regular,
   PersonVoice24Regular,
   QuestionCircle24Regular,
@@ -58,7 +59,7 @@ export const PILLAR_ICONS: Readonly<Record<Pillar, FluentIcon>> = {
 
 const PLACE_ICONS: Readonly<Record<string, FluentIcon>> = {
   x: ChatMultiple24Regular,
-  email: Mail24Regular,
+  linkedin: Briefcase24Regular,
 };
 
 /**
@@ -126,7 +127,7 @@ export const PRINCIPLES: Feature[] = [
   {
     icon: PersonVoice24Regular,
     title: 'Your name, your voice',
-    body: 'Xomoni never posts, replies or writes anything in your name.',
+    body: 'Today Xomoni never posts, replies or writes anything in your name. Once drafts and scheduling come, a post goes out only after you approve it and its time, and only through the network’s official API.',
   },
 ];
 
@@ -186,12 +187,24 @@ export interface Question {
 /** The questions people ask first, with their answers. */
 export const FAQ: Question[] = [
   {
-    q: 'What is a digital footprint manager?',
-    a: 'A tool for what the internet holds of you: what you have posted and liked over the years, what people see of you, and what you want them to see. Xomoni helps you find it, understand it, clean up what no longer fits, protect yourself and shape what stays, one place at a time, from your own computer.',
+    q: 'What is a brand management system?',
+    a: 'One place to build and run your personal brand: it learns your real record and your goals, plans your content, drafts in your voice, schedules what you approve and briefs you every day. Xomoni starts with X, where it already finds, explains and cleans up what you have posted, from your own computer. The brand book, the plan, drafts, scheduling and the daily agent are planned, with no dates yet.',
+  },
+  {
+    q: 'Who is Xomoni for?',
+    a: 'Founders and freelancers who win clients, partners and opportunities on LinkedIn and X, and want a clear professional presence without spending hours a day on what to post and how to reply. Anyone with an X account can use what works today.',
   },
   {
     q: 'Which places does Xomoni work in?',
-    a: 'X, today. Your email is planned next, and other places later, with no dates yet. Today Xomoni works only on X: it doesn’t open your email or any other account.',
+    a: 'X, today. LinkedIn is planned next, then Instagram, your email and what search shows for your name, with no dates yet. Today Xomoni works only on X: it doesn’t open your LinkedIn, your email or any other account.',
+  },
+  {
+    q: 'Will Xomoni post for me?',
+    a: 'Not today: Xomoni never posts in your name. Once scheduling comes, you approve each post and its time, and Xomoni publishes it through LinkedIn’s or X’s official API, with your permission. It never drives LinkedIn’s pages, and it never likes, follows or replies by itself.',
+  },
+  {
+    q: 'Does an AI read my posts?',
+    a: 'Not today: your posts and likes stay on your computer, and no AI reads them. Once the brand system comes, your record is analysed on your computer, and only a short brand summary that you have read and approved goes to the AI.',
   },
   {
     q: 'Is it free?',
@@ -219,7 +232,7 @@ export const FAQ: Question[] = [
     a: 'The cleanup runs in Chrome, Edge or Brave on a desktop or laptop. The dashboard on xomoni.com works on any device.',
   },
   {
-    q: 'Is Xomoni made by X?',
-    a: 'No. Xomoni is an independent project and is not affiliated with, endorsed by or sponsored by X Corp.',
+    q: 'Is Xomoni made by X or LinkedIn?',
+    a: 'No. Xomoni is an independent project and is not affiliated with, endorsed by or sponsored by X Corp. or LinkedIn Corporation.',
   },
 ];

@@ -8,6 +8,9 @@ import {
   GOOGLE_AVATARS,
   contentSecurityPolicy,
   embeddableHeaders,
+  PRIVATE_DOCUMENT_PATHS,
+  privateDocumentHeaders,
+  privateDocumentPolicy,
   securityHeaders,
 } from './security-headers';
 
@@ -46,12 +49,18 @@ describe('content security policy (#8)', () => {
     expect(directives(contentSecurityPolicy(LOCAL)).get('script-src')).toContain("'unsafe-eval'");
   });
 
-  it('forbids framing, plugins, base-URL changes and posting forms elsewhere', () => {
+  it('forbids framing, plugins, base-URL changes and posting forms anywhere but the site and Polar', () => {
     const policy = directives(contentSecurityPolicy(PRODUCTION));
     expect(policy.get('frame-ancestors')).toEqual(["'none'"]);
     expect(policy.get('object-src')).toEqual(["'none'"]);
     expect(policy.get('base-uri')).toEqual(["'self'"]);
-    expect(policy.get('form-action')).toEqual(["'self'"]);
+    // Forms post to the site, and a purchase leads on to Polar's checkout or portal only (#421, ADR-0042).
+    expect(policy.get('form-action')).toEqual([
+      "'self'",
+      'https://polar.sh',
+      'https://buy.polar.sh',
+      'https://sandbox.polar.sh',
+    ]);
     expect(policy.get('default-src')).toEqual(["'self'"]);
   });
 
@@ -130,5 +139,43 @@ describe('Trusted Types, reports, images and resource policy (#147)', () => {
     }
     expect(loaded.size).toBeGreaterThan(0);
     for (const file of loaded) expect(EMBEDDABLE_PATHS).toContain(file);
+  });
+});
+
+describe('private documents (ADR-0048)', () => {
+  const policy = privateDocumentPolicy();
+  const directives = new Map(
+    policy.split('; ').map((d) => {
+      const [name, ...values] = d.split(' ');
+      return [name!, values] as const;
+    }),
+  );
+
+  it('replaces the site’s policy only on /product/document, never on the console’s own pages (#516)', () => {
+    expect(PRIVATE_DOCUMENT_PATHS).toEqual(['/product/document']);
+    expect(privateDocumentHeaders()).toEqual([{ key: 'Content-Security-Policy', value: policy }]);
+  });
+
+  it('runs the document in a sandbox with an opaque origin: it never shares the site’s cookies or storage', () => {
+    const sandbox = directives.get('sandbox') ?? [];
+    expect(sandbox).toEqual(['allow-scripts', 'allow-popups', 'allow-popups-to-escape-sandbox']);
+    expect(sandbox).not.toContain('allow-same-origin');
+    expect(sandbox).not.toContain('allow-top-navigation');
+    expect(sandbox).not.toContain('allow-forms');
+  });
+
+  it('lets the document fetch nothing, post nothing and be framed by nothing', () => {
+    expect(directives.get('default-src')).toEqual(["'none'"]);
+    expect(directives.get('connect-src')).toEqual(["'none'"]);
+    expect(directives.get('form-action')).toEqual(["'none'"]);
+    expect(directives.get('frame-ancestors')).toEqual(["'none'"]);
+    expect(directives.get('base-uri')).toEqual(["'none'"]);
+  });
+
+  it('allows only its own inline scripts and styles, Google Fonts and data: images', () => {
+    expect(directives.get('script-src')).toEqual(["'unsafe-inline'"]);
+    expect(directives.get('style-src')).toEqual(["'unsafe-inline'", 'https://fonts.googleapis.com']);
+    expect(directives.get('font-src')).toEqual(['https://fonts.gstatic.com']);
+    expect(directives.get('img-src')).toEqual(['data:']);
   });
 });

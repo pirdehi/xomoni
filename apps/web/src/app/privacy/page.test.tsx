@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import PrivacyPage from './page';
 
 describe('the privacy policy', () => {
@@ -42,6 +42,28 @@ describe('the privacy policy', () => {
     expect(kept).toHaveTextContent('Xomoni never uploads it.');
   });
 
+  it('names the vault kept on the computer, its export never uploaded, and only its counts on xomoni.com (#426)', () => {
+    render(<PrivacyPage />);
+    const vault = screen.getByText(/keeps the files X gives you, when you import them yourself/);
+    expect(vault).toHaveTextContent('your X archive and X’s analytics exports of your posts and days');
+    expect(vault).toHaveTextContent('They stay in the same local storage on your computer.');
+    expect(vault).toHaveTextContent('never sends it anywhere');
+    expect(vault).toHaveTextContent('saves the vault as one ZIP in your Downloads, which Xomoni never uploads');
+    expect(vault).toHaveTextContent('Replies others wrote to you go into it only if you tick them.');
+    // Under *What stays on your computer*, before what xomoni.com shows.
+    const after = (a: Node, b: Node) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(after(screen.getByRole('heading', { level: 2, name: 'What stays on your computer' }), vault)).toBe(true);
+    expect(
+      after(
+        vault,
+        screen.getByRole('heading', { level: 2, name: 'What xomoni.com shows from the extension in the same browser' }),
+      ),
+    ).toBe(true);
+    expect(screen.getByText(/pages here can ask the extension for your Library/)).toHaveTextContent(
+      'how many rows your vault holds and how recent its files are (never the files or what they say)',
+    );
+  });
+
   // Exactly what reaches xomoni.com, with the daily numbers on and off (ADR-0004, ADR-0026, #450).
   it('names the daily numbers among what an account stores, only while on, and nothing else from the extension', () => {
     render(<PrivacyPage />);
@@ -76,5 +98,38 @@ describe('the privacy policy', () => {
     expect(screen.getByText(/Delete my Xomoni account/).closest('p')).toHaveTextContent(
       'with everything kept for the alert when X warns your account',
     );
+  });
+});
+
+describe('the privacy policy and paid plans (#420)', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('says nothing of paid plans or Polar while the server keeps those pages off', () => {
+    vi.stubEnv('BILLING_PAGES', undefined);
+    render(<PrivacyPage />);
+    const main = screen.getByRole('main');
+    expect(main.textContent).not.toMatch(/Polar|paid plan|Your plan/);
+    expect(screen.queryByText('Draft')).not.toBeInTheDocument();
+  });
+
+  it('names Polar as the merchant of record, and says what is kept about a plan, as a draft', () => {
+    vi.stubEnv('BILLING_PAGES', '1');
+    render(<PrivacyPage />);
+    expect(screen.getByText('Draft')).toBeInTheDocument();
+    expect(screen.getByRole('main')).toHaveTextContent('The parts about paid plans wait for the maintainer’s approval');
+    const plan = screen.getByText('Your plan, only if you buy one:').closest('li');
+    expect(plan).toHaveTextContent('the plan (Free, Plus or Pro), its status, when it ends or renews');
+    expect(plan).toHaveTextContent('never its contents');
+    expect(plan).toHaveTextContent('Never your card, your billing address or anything about your X account.');
+    expect(plan).toHaveTextContent('Deleting your account deletes your plan.');
+    const polar = screen.getByText('Polar', { selector: 'strong' }).closest('li');
+    expect(polar).toHaveTextContent('sells our paid plans as merchant of record');
+    expect(polar).toHaveTextContent('never anything about your X account');
+    expect(screen.getByText(/Polar takes the payment as our merchant of record/)).toHaveTextContent(
+      'We never see your card, and we keep only your plan.',
+    );
+    expect(screen.getByText(/deleting your account cancels your subscription at Polar first/)).toBeInTheDocument();
   });
 });

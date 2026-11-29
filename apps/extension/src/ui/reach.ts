@@ -4,13 +4,15 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../shared/db';
 import {
-  NO_REACH_SOURCES,
   type PremiumPeriod,
   type ReachPost,
   type ReachSources,
+  VAULT_REACH_SOURCES,
   premiumPeriods,
   reachPosts,
 } from '../shared/vault/reach';
+import { labelMonths } from '../shared/vault/label-months';
+import { labelSeen, unseenLabelMonths } from '../shared/vault/reach-alerts';
 import { BASELINE_DAYS, YOUNG_POST_DAYS, baseline, vsBaseline } from '../shared/vault/reach-stats';
 
 const DAY_MS = 86_400_000;
@@ -48,13 +50,13 @@ export interface ReachData {
 
 /**
  * The posts of `range` up to `now`, each with its baseline from the 8 weeks before the period's start too, and the
- * account's Premium spans. The analytics CSV and Premium changes come from `sources`: nothing until the vault's tables.
+ * account's Premium spans. The analytics CSV and Premium changes come from `sources`, the vault's unless given.
  */
 export async function reachData(
   accountId: string,
   range: ReachRange,
   now = Date.now(),
-  sources: ReachSources = NO_REACH_SOURCES,
+  sources: ReachSources = VAULT_REACH_SOURCES,
 ): Promise<ReachData> {
   const days = RANGE_DAYS[range];
   const from = days === null ? 0 : now - days * DAY_MS;
@@ -171,4 +173,17 @@ export function bestAndWorst(rows: readonly ReachRow[], n = 10): { best: ReachRo
 export function vsUsualWords(ratio: number | null): string {
   if (ratio === null) return '—';
   return `${Math.round(ratio * 100).toLocaleString('en-US')}% of usual`;
+}
+
+/**
+ * How many months of X's labels the person hasn't opened Reach on yet, for the menu's count (#430): months with a label
+ * newer than the newest one seen (`unseenLabelMonths`); 0 without an account.
+ */
+export function useReachNewMonths(accountId: string | null): number {
+  return (
+    useLiveQuery(
+      async () => (accountId ? unseenLabelMonths(await labelMonths(accountId), await labelSeen(accountId)) : 0),
+      [accountId],
+    ) ?? 0
+  );
 }

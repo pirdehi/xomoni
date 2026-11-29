@@ -10,12 +10,13 @@ const overflow = (page: Page) =>
 const meta = (page: Page, key: string) =>
   page.locator(`meta[name="${key}"], meta[property="${key}"]`).first().getAttribute('content');
 
-test.describe('the home page: a digital footprint manager (#313)', () => {
+test.describe('the home page: Your Brand Management System (#528, #313)', () => {
   test('names Xomoni, its title and description, and shares them as the page’s own', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveTitle('Xomoni — Digital footprint manager');
-    expect(await meta(page, 'description')).toContain('Manage your digital footprint from your own computer');
-    expect(await meta(page, 'og:title')).toBe('Xomoni — Digital footprint manager');
+    await expect(page).toHaveTitle('Xomoni — Your Brand Management System');
+    expect(await meta(page, 'description')).toContain('Your brand management system, starting with X');
+    expect(await meta(page, 'description')).toContain('from your own computer');
+    expect(await meta(page, 'og:title')).toBe('Xomoni — Your Brand Management System');
     expect(await meta(page, 'og:description')).toContain('starting with X');
     expect(await meta(page, 'og:image')).toBe('https://xomoni.com/screens/overview.png');
 
@@ -25,11 +26,27 @@ test.describe('the home page: a digital footprint manager (#313)', () => {
     expect(await meta(page, 'og:title')).toBe('Risks · Xomoni');
   });
 
-  test('tells what Xomoni does and where, with X the only place today', async ({ page }) => {
+  test('tells the brand system step by step, what Xomoni does and where, with X the only place today', async ({
+    page,
+  }) => {
     await page.goto('/');
     await expect(
-      page.getByRole('heading', { level: 1, name: 'Manage your digital footprint, starting with X.' }),
+      page.getByRole('heading', { level: 1, name: 'Run your personal brand as one system, starting with X.' }),
     ).toBeVisible();
+    await expect(page.getByRole('main')).toContainText('Your Brand Management System · Free and open source');
+
+    const steps = page.getByRole('list', { name: 'The brand system, step by step' }).getByRole('listitem');
+    await expect(steps.getByRole('heading', { level: 3 })).toHaveText([
+      'Bring your record',
+      'Find your brand',
+      'Get your brand book',
+      'Clean up what doesn’t fit',
+      'Plan, draft and schedule',
+      'A daily AI agent',
+    ]);
+    await expect(steps.getByText('Started on X')).toHaveCount(3);
+    await expect(steps.getByText('Planned', { exact: true })).toHaveCount(6);
+    await expect(steps.nth(4)).toContainText('You approve each post and its time');
 
     const pillars = page.getByRole('list', { name: 'The five things Xomoni does' });
     await expect(pillars.getByRole('heading', { level: 3 })).toHaveText([
@@ -45,10 +62,13 @@ test.describe('the home page: a digital footprint manager (#313)', () => {
     await expect(places).toHaveCount(3);
     await expect(places.nth(0)).toContainText('Today');
     await expect(places.nth(0)).toContainText('X');
+    await expect(places.nth(1)).toContainText('LinkedIn');
     await expect(places.nth(1)).toContainText('Next');
     await expect(places.nth(1)).toContainText('not available yet');
     await expect(places.nth(2)).toContainText('Later');
-    await expect(page.getByRole('main')).toContainText('not affiliated with, endorsed by or sponsored by X Corp.');
+    await expect(page.getByRole('main')).toContainText(
+      'not affiliated with, endorsed by or sponsored by X Corp. or LinkedIn Corporation.',
+    );
   });
 
   test('says near the top that acting on X carries a risk, one click from the risks page', async ({ page }) => {

@@ -1,7 +1,8 @@
 'use client';
-// xomoni.com's landing page on Fluent UI (ADR-0019), telling Xomoni as a digital footprint manager (#313): the hero
-// with the dashboard and the one line about risk, the five things Xomoni does (with what each is on X today), the
-// places (X today, email next, the rest later), how it works on X, its principles and safety rules, privacy,
+// xomoni.com's landing page on Fluent UI (ADR-0019), telling Xomoni as *Your Brand Management System* (#528, before it
+// a digital footprint manager, #313): the hero with the dashboard and the one line about risk, the brand system step by
+// step (what works on X today, and what is planned), the five things Xomoni does (with what each is on X today), the
+// places (X today, LinkedIn next, the rest later), how it works on X, its principles and safety rules, privacy,
 // questions and a closing call to action. Both install buttons are `InstallButton` (#304): a link to /install today,
 // the store's own button for the visitor's browser once a store lists Xomoni. On a phone or tablet, where Xomoni can't
 // be installed, `InstallOrSend` puts *Send to my computer* in their place (#243).
@@ -35,6 +36,7 @@ import { type ReactNode, useId } from 'react';
 import { GITHUB_URL } from '@/shared/config/site';
 import { ButtonLink, TextLink } from '@/shared/ui/links';
 import { GithubMark, SiteFooter, SiteHeader } from '@/shared/ui/site-chrome';
+import { BRAND_STEPS, PRODUCT_TITLE, isBegun, todayOf } from '../domain/brand-system';
 import { PILLARS, PILLAR_TEXT, PLACES, type Place, STATUS_LABEL, examplesOf, inStatusOrder } from '../domain/footprint';
 import { listedStores, storeInSentence } from '../domain/store-install';
 import {
@@ -337,6 +339,21 @@ const useStyles = makeStyles({
     lineHeight: '1.55',
   },
 
+  // A brand step's two lines: what works on X today, then what is planned, drawn as an outline.
+  brandLine: { marginTop: tokens.spacingVerticalM },
+  plannedLine: {
+    padding: `${tokens.spacingVerticalM} ${tokens.spacingHorizontalL}`,
+    border: `${tokens.strokeWidthThin} dashed ${tokens.colorNeutralStroke1}`,
+    borderRadius: tokens.borderRadiusLarge,
+  },
+  plannedLabel: {
+    display: 'block',
+    color: tokens.colorNeutralForeground3,
+    fontSize: tokens.fontSizeBase200,
+    fontWeight: tokens.fontWeightSemibold,
+    lineHeight: tokens.lineHeightBase200,
+  },
+
   place: { display: 'flex', flexDirection: 'column' },
   // A planned place is drawn as an outline: it is on the way, not here.
   planned: {
@@ -492,6 +509,7 @@ export function HomePage() {
       <SiteHeader />
       <main>
         <Hero />
+        <BrandSystem />
         <WhatItDoes />
         <Places />
         <HowItWorks />
@@ -602,15 +620,16 @@ function Hero() {
     <section className={s.hero}>
       <div className={mergeClasses(s.container, s.heroText)}>
         <Badge appearance="tint" color="brand" shape="circular" size="extra-large" icon={<ShieldCheckmark16Regular />}>
-          Digital footprint manager · Free and open source
+          {PRODUCT_TITLE} · Free and open source
         </Badge>
         <h1 className={s.title}>
-          Manage your digital footprint, <span className={s.titleAccent}>starting with X.</span>
+          Run your personal brand as one system, <span className={s.titleAccent}>starting with X.</span>
         </h1>
         <p className={s.lead}>
-          Years of posts, replies and likes add up to a picture of you. Xomoni helps you find it, understand it and
-          clean up what no longer speaks for you, from your own computer and only as you decide. It works on X today;
-          your email is next.
+          For founders and freelancers who grow their business on LinkedIn and X, without hours spent deciding what to
+          post or how to reply. Xomoni starts from your real record: on X today, it finds what you have posted, shows
+          what works and cleans up what no longer fits, from your own computer and only as you decide. LinkedIn, your
+          brand book and a daily AI agent are planned next.
         </p>
         <div className={mergeClasses(s.actions, s.centered)}>
           <InstallOrSend align="center">
@@ -651,6 +670,65 @@ function Hero() {
   );
 }
 
+/**
+ * The brand system in six steps (#528). A step begun on X shows what works there today, in the pillar's own line, and
+ * then what is planned; a planned step is drawn as an outline, with no date.
+ */
+function BrandSystem() {
+  const s = useStyles();
+  return (
+    <Section
+      id="brand"
+      eyebrow={PRODUCT_TITLE}
+      title="From your own record to a brand that works for you every day."
+      intro="For founders and freelancers who win clients, partners and opportunities on LinkedIn and X. Xomoni learns your real record and your goals, plans your content, drafts in your voice, schedules what you approve and briefs you every day. Parts of it work on X today; the rest is planned, with no dates yet."
+    >
+      <ol className={mergeClasses(s.grid, s.twoThenThree)} aria-label="The brand system, step by step">
+        {BRAND_STEPS.map((step, i) => {
+          const begun = isBegun(step);
+          return (
+            <li
+              key={step.id}
+              className={mergeClasses(s.card, s.compact, s.place, !begun && s.planned)}
+              data-status={begun ? 'begun' : 'planned'}
+            >
+              <div className={s.placeHead}>
+                <p className={s.stepNumber}>Step {i + 1}</p>
+                {begun ? (
+                  <Badge shape="rounded" appearance="tint" color="success">
+                    Started on X
+                  </Badge>
+                ) : (
+                  <Badge shape="rounded" appearance="outline" color="informative">
+                    Planned
+                  </Badge>
+                )}
+              </div>
+              <h3 className={s.cardTitle}>{step.title}</h3>
+              {begun ? (
+                <>
+                  {todayOf(step).map(({ place, text }) => (
+                    <p key={place} className={mergeClasses(s.example, s.brandLine)}>
+                      <span className={s.exampleLabel}>On {place} today</span>{' '}
+                      <span className={s.exampleText}>{text}</span>
+                    </p>
+                  ))}
+                  <p className={mergeClasses(s.flush, s.brandLine, s.plannedLine)}>
+                    <span className={s.plannedLabel}>Planned</span>{' '}
+                    <span className={s.exampleText}>{step.planned}</span>
+                  </p>
+                </>
+              ) : (
+                <p className={mergeClasses(s.cardText, s.smallText)}>{step.planned}</p>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </Section>
+  );
+}
+
 /** The five pillars as verbs. No-break spaces (`\u00a0`) keep each phrase whole, so it breaks only after a comma. */
 const PILLARS_TITLE = 'Find\u00a0it, understand\u00a0it, clean\u00a0it\u00a0up, protect\u00a0it, shape\u00a0it.';
 
@@ -659,9 +737,9 @@ function WhatItDoes() {
   return (
     <Section
       id="what"
-      eyebrow="What it does"
+      eyebrow="What works today"
       title={PILLARS_TITLE}
-      intro="Your digital footprint is what you have posted, liked and left online, what people see of you, and what you want them to see. Xomoni does the same five things in every place it covers. Here is what each one is on X today."
+      intro="Your brand starts with what you have already said. Xomoni does the same five things in every place it covers, and they are the base the brand system is built on. Here is what each one is on X today."
     >
       <ol className={s.pillars} aria-label="The five things Xomoni does">
         {PILLARS.map((pillar) => {
@@ -717,7 +795,7 @@ function Places() {
     <Section
       id="places"
       eyebrow="Where it works"
-      title="X today. Your email next. Then everywhere you are."
+      title="X today. LinkedIn next. Then everywhere your brand lives."
       intro="Xomoni adds one place at a time, and only where it can keep the same principles. Nothing beyond X has a date yet."
     >
       <ol className={mergeClasses(s.grid, s.three)} aria-label="Places">
@@ -726,7 +804,8 @@ function Places() {
         ))}
       </ol>
       <p className={mergeClasses(s.aside, s.asideSmall)}>
-        Xomoni is an independent project, not affiliated with, endorsed by or sponsored by X Corp.
+        Xomoni is an independent project, not affiliated with, endorsed by or sponsored by X Corp. or LinkedIn
+        Corporation.
       </p>
     </Section>
   );
@@ -964,9 +1043,9 @@ function ClosingCta() {
               Start with your archive.
             </h2>
             <p className={s.closingText}>
-              Request it from X today (Settings → Your account → Download an archive of your data), or let Xomoni ask X
-              for it once it is installed. It can take a day to arrive, and it is your backup before anything is
-              deleted.
+              Your brand starts with what you have already said. Request your archive from X today (Settings → Your
+              account → Download an archive of your data), or let Xomoni ask X for it once it is installed. It can take
+              a day to arrive, and it is your backup before anything is deleted.
             </p>
           </div>
           <div className={mergeClasses(s.actions, s.closingActions)}>

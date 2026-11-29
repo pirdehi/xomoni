@@ -54,6 +54,28 @@ export async function applyBillingEvent(event: SeedBillingEvent): Promise<string
   return call<string>('/rest/v1/rpc/apply_billing_event', { method: 'POST', body: event });
 }
 
+/** The plan stored for `userId` (`public.entitlements`), read with the service-role key; null without a row. */
+export async function entitlementOf(
+  userId: string,
+): Promise<{ tier: string; status: string; source: string; founding: boolean } | null> {
+  const rows = await call<{ tier: string; status: string; source: string; founding: boolean }[]>(
+    `/rest/v1/entitlements?user_id=eq.${encodeURIComponent(userId)}&select=tier,status,source,founding`,
+    { method: 'GET' },
+  );
+  return rows[0] ?? null;
+}
+
+/**
+ * Opens or closes sales on the local stack (`billing_settings.live`, #422), with the service-role key, as the
+ * maintainer does in production. A test that opens them closes them again, so other tests see sales closed.
+ */
+export async function setBillingLive(live: boolean): Promise<void> {
+  await call('/rest/v1/billing_settings?id=eq.true', {
+    method: 'PATCH',
+    body: { live, changed_at: new Date().toISOString() },
+  });
+}
+
 /** Adds a browser for the user, seen just now; returns its id. */
 export async function addDevice(userId: string, name: string): Promise<string> {
   const [device] = await call<{ id: string }[]>('/rest/v1/devices', {
@@ -190,6 +212,13 @@ export async function healthAlertQueueOf(userId: string): Promise<QueuedAlert[]>
   );
 }
 
+/** The releases the database records for the update notice (`extension_releases`, #151): each version and whether it fixes a security problem. */
+export async function releasesOf(): Promise<{ version: string; security: boolean }[]> {
+  return call<{ version: string; security: boolean }[]>('/rest/v1/extension_releases?select=version,security', {
+    method: 'GET',
+  });
+}
+
 /**
  * Calls one of the database's own functions with the admin key, as its scheduler would (#407): the website's roles
  * can't. Returns what it answered.
@@ -204,4 +233,49 @@ export async function healthAlertLevelsOf(userId: string): Promise<{ x_handle: s
     `/rest/v1/health_alert_levels?user_id=eq.${userId}&select=x_handle,level&order=x_handle`,
     { method: 'GET' },
   );
+}
+
+/** Makes an account a super-admin, as the maintainer does with SQL (ADR-0048). */
+export async function makeSuperadmin(userId: string): Promise<void> {
+  await call('/rest/v1/app_admins', {
+    method: 'POST',
+    body: { user_id: userId, role: 'superadmin' },
+    prefer: 'return=minimal',
+  });
+}
+
+/**
+ * Stores a version of the product document at `/product/document`, as the maintainer may with SQL (ADR-0048); returns
+ * its id. `slug` is `product` for the Persian document, `product-en` for the English one (ADR-0049).
+ */
+export async function addProductDocument(
+  authorId: string | null,
+  title: string,
+  html: string,
+  slug: 'product' | 'product-en' = 'product',
+): Promise<number> {
+  const [row] = await call<{ id: number }[]>('/rest/v1/product_documents', {
+    method: 'POST',
+    body: { slug, title, html, created_by: authorId },
+    prefer: 'return=representation',
+  });
+  if (!row) throw new Error('product_documents: no row returned');
+  return row.id;
+}
+
+/**
+ * Takes a product document off the public page, as the maintainer does with SQL (ADR-0049): deletes its row from
+ * `public.product_document_publications`. {@link publishProductDocument} puts it back.
+ */
+export async function unpublishProductDocument(slug: 'product' | 'product-en'): Promise<void> {
+  await call(`/rest/v1/product_document_publications?slug=eq.${slug}`, { method: 'DELETE', prefer: 'return=minimal' });
+}
+
+/** Publishes a product document again (ADR-0049); publishing one that is already published changes nothing. */
+export async function publishProductDocument(slug: 'product' | 'product-en'): Promise<void> {
+  await call('/rest/v1/product_document_publications?on_conflict=slug', {
+    method: 'POST',
+    body: { slug },
+    prefer: 'resolution=ignore-duplicates,return=minimal',
+  });
 }

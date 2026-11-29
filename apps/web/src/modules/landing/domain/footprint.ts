@@ -1,6 +1,7 @@
-// What Xomoni is, as the home page tells it (#313): a digital footprint manager. The five things it does in every place
-// it covers, and those places, each with where it stands. A place Xomoni doesn't work in yet carries no feature and no
-// date, so the page can't promise either. Pure: the words and the rules, no React.
+// What Xomoni does today, as the home page tells it (#313, #528): the five things it does in every place it covers, and
+// those places, each with where it stands. A person's footprint is the record their brand is built on, so these are the
+// foundation of the brand system (`brand-system.ts`). A place Xomoni doesn't work in yet carries no feature and no date,
+// so the page can't promise either. Pure: the words and the rules, no React.
 
 /** The five things Xomoni does in every place it covers, in the order the home page tells them. */
 export const PILLARS = ['discover', 'understand', 'clean', 'protect', 'shape'] as const;
@@ -16,11 +17,11 @@ export interface PillarText {
 
 /** Each pillar's name and meaning. What it does in a given place is that place's `does`. */
 export const PILLAR_TEXT: Readonly<Record<Pillar, PillarText>> = {
-  discover: { name: 'Discover', summary: 'See what of you is out there, and where.' },
-  understand: { name: 'Understand', summary: 'Your numbers, how they change, and what stands out.' },
-  clean: { name: 'Clean up', summary: 'Remove what no longer speaks for you, with a copy kept first.' },
+  discover: { name: 'Discover', summary: 'See what people find of you, and where.' },
+  understand: { name: 'Understand', summary: 'What works for your brand, how it changes, and what stands out.' },
+  clean: { name: 'Clean up', summary: 'Remove what no longer fits your brand, with a copy kept first.' },
   protect: { name: 'Protect', summary: 'Notice what is said and how your account is doing, before it hurts.' },
-  shape: { name: 'Shape', summary: 'Keep what you want to be seen, in your own voice.' },
+  shape: { name: 'Shape', summary: 'Build what you want to be known for, in your own voice.' },
 };
 
 /**
@@ -59,9 +60,10 @@ export interface PlannedPlace extends PlaceBase {
 export type Place = AvailablePlace | PlannedPlace;
 
 /**
- * The places, in order: X today, the person's email next, then the rest. X's lines name only what the extension and
- * xomoni.com do today (the Library, the yearly counts and the insights from daily numbers, Cleanup, Watch, Account
- * health, Comments); change them with the product.
+ * The places, in order: X today, LinkedIn next, then the rest (the product's order since 2026-11-29, #528). X's lines
+ * name only what the extension and xomoni.com do today (the Library, the yearly counts and the insights from daily
+ * numbers, Cleanup, Watch, Account health, Comments); change them with the product. LinkedIn's line says the only way
+ * Xomoni will reach it: its official data export and its official API, never its pages.
  */
 export const PLACES: readonly Place[] = [
   {
@@ -78,17 +80,18 @@ export const PLACES: readonly Place[] = [
     },
   },
   {
-    id: 'email',
-    name: 'Your email',
+    id: 'linkedin',
+    name: 'LinkedIn',
     status: 'next',
-    summary: 'Planned next, and not available yet: today Xomoni doesn’t open or read your email.',
+    summary:
+      'Planned next, and not available yet: your record would come from LinkedIn’s official data export, and a post would go out only through its official API, after you approve it. Xomoni never runs on LinkedIn’s pages.',
   },
   {
     id: 'everywhere',
-    name: 'Everywhere else you are',
+    name: 'Everywhere else your brand lives',
     status: 'later',
     summary:
-      'Then the other places you are present, are seen or want to be seen: one at a time, on the same principles.',
+      'Then Instagram, your email and what search shows for your name: one at a time, each only through an official route and on the same principles.',
   },
 ];
 

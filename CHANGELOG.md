@@ -4,6 +4,49 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ## [Unreleased]
 
+### Changed
+
+- **xomoni.com tells Xomoni as Your Brand Management System** (#528). The home page opens with *Run your personal brand as one system, starting with X.*, for founders and freelancers who build their brand on LinkedIn and X.
+  - A new section walks through the brand system step by step, from your record to a daily AI agent. Each step shows what works on X today and what is planned, with no dates.
+  - The places are now X today, LinkedIn next (only through its official data export and API, each post approved by you, never on its pages), then Instagram, email and search.
+  - New questions answer who Xomoni is for, whether it posts for you (not today; later only what you approve) and whether an AI reads your posts (not today).
+  - The site's title is *Xomoni — Your Brand Management System*.
+  - The extension keeps its name until the store listing.
+
+- **Reach over everything shows sooner** (#501). With 50,000 posts and replies, Reach over every post now shows them in about 1.2 seconds instead of over 2; at 88,000, in 2.3 seconds instead of 3.5. It reads a long period a quicker way, and the comparisons follow a moment after the posts.
+
+- **The privacy policy names the vault** (#426). It says the files of X's you import into the vault, your archive and X's analytics, stay on your computer and are never sent anywhere; that *Export my vault* saves one ZIP in your Downloads, never uploaded; and that xomoni.com sees only how many rows the vault holds and how recent its files are.
+
+- **X's archive, known when it comes again** (#424). Each import of X's archive in the Library is now kept in Xomoni's import ledger, on your computer only, with the date X made the archive, and it goes on your account's timeline. Drop the same ZIP again and Xomoni knows it: nothing is read or written twice. The Library's words, its limits and its checks, another account's archive first of all, are the same as before.
+
+### Added
+- **Reach, on xomoni.com** (#431). *Reach* on the dashboard shows what the Reach page in Xomoni shows, read in your browser: the comparisons in the same five words, your posts 100 at a time by period and order with their views and share of usual, X's labels month by month, and the suspected posts, each under *This is a guess. X doesn't say which posts got a label.* The posts shown can be saved as CSV made in your browser. Nothing of it reaches our servers, nothing on it leads to a cleanup, and Xomoni answers only for a page of the account it is connected to. Comparing 50,000 posts now takes milliseconds.
+- **Reach's alerts** (#523, #430). When an *Under the hood* report you import brings a label that is new or larger than the month before, a desktop notification says so, once a month at most, and *Reach* in the menu counts the months you haven't opened it on. On Reach, a note says when your views of the last 7 days fell under 0.6 of the 8 weeks before, from your daily numbers and always an estimate, with what may go with it, never why. *Tell me when my reach drops*, off unless you turn it on, notifies you at most once a week while the dashboard is open. Part of Plus, open as a preview.
+
+- **Reach: X's labels and suspected posts** (#428, #429). On the Reach page:
+  - drop X's *Under the hood* report (JSON) on the Vault page; *Your sources* follows it, and the vault's reminder says when the next month's is out (from the 3rd of each month, never for a month with fewer than 10 of your posts in Xomoni).
+  - when Xomoni never saw your account turn Premium, the Premium comparison asks *When did you get Premium?* and compares from the day you give, kept on your account's timeline.
+  The suspected posts are part of Plus, open as a preview until sales start. Nothing leaves your computer.
+
+- **Plans and billing on xomoni.com, ready for when sales open** (#421, #422). /pricing shows Free, Plus and Pro, monthly or yearly, and 30 days of Plus once, with what stays free on every plan: every safety limit, and exporting, deleting or moving your data. Polar, the merchant of record, takes the payment on its own checkout; xomoni.com never sees your card. /account/billing shows your plan and when it renews or ends, opens Polar's portal to change or cancel it, and checks your plan with Polar again. Deleting your account cancels your subscription first. Until sales open, every Plus feature is open as a preview and nothing can be bought, and xomoni.com shows these pages only once the maintainer approves them.
+
+- **Terms of sale and a refund policy, as drafts for approval** (#420). xomoni.com has the terms of the coming paid plans, sold by Polar as merchant of record, a refund policy, and the privacy page's part about what is kept when you buy a plan (the plan and its dates, never your card or anything about your X account). They promise nothing about results on X. They are drafts waiting for the maintainer's approval, so xomoni.com shows them only once they are approved; until then /terms-of-sale and /refunds aren't found and nothing links to them.
+- **Your plan, in Xomoni** (#423). Settings has *Your plan*: which plan your xomoni.com account is on, until when, and when Xomoni last checked, with *Check now* and *Manage on xomoni.com*, where plans are bought: nothing is paid in Xomoni. Xomoni hears the plan in the answer to the status report it already sends, and checks again as soon as you come back to the dashboard. Reach's longer periods and its comparisons are part of Plus; until sales open they stay open as a free preview, marked *Plus · preview*. Offline, the last plan heard counts for 7 days; after that a paid part closes with a calm note, and nothing is deleted. Exporting, deleting and moving your data, and every safety rail, are free on every plan. Building Xomoni with `XOMONI_PAYWALL=off` opens every paid part.
+- **What changed in X’s ranking code, month by month** (#430). [xomoni.com/algorithm](https://xomoni.com/algorithm) lists a digest for each month X's open-source ranking code changed: a summary in plain words, written by a person and checked against the code, the parts of the code that changed with some of their files, the settings whose definition changed, by name, and X's own commit messages, with a link to the exact changes on GitHub. Each digest says what it can't tell: X hides the real weights. It is made from X's public repository only: no data about you or anyone else, no cookie. A link in the footer leads there. The first digests come once a maintainer has written them.
+
+- **A reminder to keep your X files fresh** (#425). Once X's archive in your vault is 30 days old, or X's analytics export 60, Xomoni reminds you on this computer, at most once a day and only within your active hours. *Not now* quiets it for a week, and *Vault reminders* in Settings turns it off. It never opens X or starts anything, and asks for no new permission.
+
+- **The vault: X's own files, kept on your computer** (#425, #424). A new *Vault* page in the dashboard:
+  - drop or choose X's archive (the ZIP) and its analytics export (CSV of posts or of days), together if you like. *Import these files?* says what was recognized, for which account and with what warning, before anything is written: a file already imported, a CSV whose owner you confirm, and every refused file with why;
+  - *Your sources* says how fresh each file is and what it holds, *Imports* lists every import with what it left out, and *Account timeline* keeps X Premium seen on or off, your archive's request and import, and your own notes, with *Export CSV*;
+  - a reminder, at most once a day and within your active hours, says when the archive (30 days) or the analytics (60) is due for a fresh copy. *Not now* quiets it for a week, and *Vault reminders* in Settings turns it off.
+
+  Everything stays on your computer. The vault never opens X, scrolls, clicks or starts anything there, and asks for no new permission.
+
+- **Export my vault** (#426). On the Vault page, one ZIP of your vault that you keep and read without Xomoni: each part as CSV for spreadsheets and JSON for other tools, `README.txt` with every column, `schema.json` (`xomoni-vault-export@1`) and a page any browser opens, with no script. Choose the parts, the formats and the dates; the replies others wrote to you come only if you tick them. A cell that starts like a formula gets a `'`, so a spreadsheet never runs it. The ZIP is made on your computer and saved in Downloads; *Cancel* saves nothing.
+
+- **Your vault, on xomoni.com** (#426). Beside the Library, *Your vault* shows what the vault in Xomoni holds: each of X's files with how fresh it is and what it holds, the day X made your newest archive and how many imports, read in your browser as counts and dates only, and *Open the vault in Xomoni*. Nothing of it reaches our servers, and the website never imports anything.
+
 ## [0.6.0] - 2026-11-24
 
 New in this version: Watch follows what is said about you, an email when X warns your account (on xomoni.com, if you ask for it), and a much faster Xomoni with a large copy of your account. It also carries a safety fix: two quick changes in Settings could put back the first, so a job could work in hours you had excluded. Update now.
@@ -28,6 +71,8 @@ New in this version: Watch follows what is said about you, an email when X warns
   - A post read before it was 7 days old is *still growing*: it is shown, but not compared. A post without a number is left out, never guessed.
   - *Comparisons*: your posts with a link against posts without, with photos or videos against text only, and with Premium against the 8 weeks before it. Each says one of five fixed words (*Clearly lower*, *Clearly higher*, *No difference*, *Maybe*, *Not enough data*), each side's size and median, the ratio with its 95% interval, and, under *How this is computed*, what can mislead it. Below 15 posts a side, it says *not enough data* and nothing else. A table gives your usual reach by day of the week and time of day. They show what goes together, never why.
   - The last 30 days are free; 90 days and everything, and the comparisons, are part of Plus, open as a preview until sales start.
+  - *X's labels*: each month of X's *Under the hood* report you import, with each label by X's own name, the posts it touched or that it was on the account, and what it means when a public source says so, with that source and the day it was checked. A month without labels says *No labels that month*, never "clean".
+  - *Suspected posts*: for a label X applied to n posts in a month, that month's posts furthest below your usual (under half of it, at most three for each post X counts, ten at most), each with why it was picked, under a box that can't be hidden: *This is a guess. X doesn't say which posts got a label.* You can dismiss a guess; nothing leads to a cleanup.
 
   Reach reads only what Xomoni already keeps: it never searches X or opens a page to measure reach, and nothing leaves your computer.
 - **Watch what is said about you** (#391). Watch has two ready searches for the account in your X window: *Mentions of you* (`@handle -from:handle`) and *Replies to you* (`to:handle`).

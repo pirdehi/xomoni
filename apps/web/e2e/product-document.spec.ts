@@ -66,22 +66,32 @@ test('a signed-out visitor reads the document in English and Persian, switching 
   expect(tab.context().pages()).toHaveLength(1);
 });
 
-test('without ?lang= the browser’s language decides, and an invalid one counts as none', async ({ page: tab }) => {
+test('without ?lang= the browser’s language decides, and an invalid one counts as none', async ({
+  page: tab,
+  browser,
+}) => {
   const { persian, english } = await seedBoth('accept');
 
   // Playwright's browser asks for en-US.
   await tab.goto('/product/document');
   await expect(tab.getByRole('heading', { name: english })).toBeVisible();
 
-  await tab.setExtraHTTPHeaders({ 'Accept-Language': 'fa-IR,fa;q=0.9,en;q=0.5' });
-  const response = await tab.goto('/product/document');
-  expect(response?.headers()['content-language']).toBe('fa');
-  await expect(tab.getByRole('heading', { name: persian })).toBeVisible();
-  await tab.goto('/product/document?lang=xx');
-  await expect(tab.getByRole('heading', { name: persian })).toBeVisible();
-  // ?lang= wins over the browser.
-  await tab.goto('/product/document?lang=en');
-  await expect(tab.getByRole('heading', { name: english })).toBeVisible();
+  // A browser set to Persian. Its locale sets Accept-Language in Chrome and Edge alike; an extra header set on the
+  // page is overridden by Edge's own language list.
+  const persianBrowser = await browser.newContext({ locale: 'fa-IR' });
+  try {
+    const fa = await persianBrowser.newPage();
+    const response = await fa.goto('/product/document');
+    expect(response?.headers()['content-language']).toBe('fa');
+    await expect(fa.getByRole('heading', { name: persian })).toBeVisible();
+    await fa.goto('/product/document?lang=xx');
+    await expect(fa.getByRole('heading', { name: persian })).toBeVisible();
+    // ?lang= wins over the browser.
+    await fa.goto('/product/document?lang=en');
+    await expect(fa.getByRole('heading', { name: english })).toBeVisible();
+  } finally {
+    await persianBrowser.close();
+  }
 });
 
 test('a language the maintainer unpublished falls back to the other one, and comes back once published', async ({

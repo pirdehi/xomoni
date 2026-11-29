@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createScanJob } from '../../src/engine/runner';
 import { runner } from '../../src/engine/platform';
 import { NEED_TITLE, needMessage } from '../../src/shared/attention';
-import { db, upsertAccount } from '../../src/shared/db';
+import { db, kvSet, upsertAccount } from '../../src/shared/db';
 import { markSignedOut } from '../../src/shared/session';
 import type { PageInfo } from '../../src/shared/messages';
 import { App } from '../../src/ui/App';
@@ -218,6 +218,9 @@ describe('App navigation', () => {
   it('counts the months of X’s labels not seen yet on Reach, keeping its name, until Reach is opened (#430)', async () => {
     const X = '9000000000000000001';
     await upsertAccount(account({ id: X }));
+    // X is the account in use, as the worker says: by \`updatedAt\` alone, the suite's account made in the same
+    // millisecond would win the tie on its id and show no count.
+    await kvSet('activeAccount', X);
     await db.labelMonths.bulkPut([
       {
         accountId: X,

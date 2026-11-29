@@ -6,6 +6,13 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Changed
 
+- **xomoni.com tells Xomoni as Your Brand Management System** (#528). The home page opens with *Run your personal brand as one system, starting with X.*, for founders and freelancers who build their brand on LinkedIn and X.
+  - A new section walks through the brand system step by step, from your record to a daily AI agent. Each step shows what works on X today and what is planned, with no dates.
+  - The places are now X today, LinkedIn next (only through its official data export and API, each post approved by you, never on its pages), then Instagram, email and search.
+  - New questions answer who Xomoni is for, whether it posts for you (not today; later only what you approve) and whether an AI reads your posts (not today).
+  - The site's title is *Xomoni — Your Brand Management System*.
+  - The extension keeps its name until the store listing.
+
 - **Reach over everything shows sooner** (#501). With 50,000 posts and replies, Reach over every post now shows them in about 1.2 seconds instead of over 2; at 88,000, in 2.3 seconds instead of 3.5. It reads a long period a quicker way, and the comparisons follow a moment after the posts.
 
 - **The privacy policy names the vault** (#426). It says the files of X's you import into the vault, your archive and X's analytics, stay on your computer and are never sent anywhere; that *Export my vault* saves one ZIP in your Downloads, never uploaded; and that xomoni.com sees only how many rows the vault holds and how recent its files are.

@@ -45,7 +45,7 @@ test.describe('the home page: Your Brand Management System (#528)', { tag: '@tas
     await expect(steps(page).getByText('Started on X')).toHaveCount(3);
     for (const index of [0, 3, 5]) {
       await expect(steps(page).nth(index)).toHaveAttribute('data-status', 'begun');
-      await expect(steps(page).nth(index).getByText('On X today')).toBeVisible();
+      await expect(steps(page).nth(index).getByText('On X today', { exact: true })).toBeVisible();
     }
     for (const index of [1, 2, 4]) {
       await expect(steps(page).nth(index)).toHaveAttribute('data-status', 'planned');
@@ -85,7 +85,7 @@ test.describe('the home page: Your Brand Management System (#528)', { tag: '@tas
     const what = page.getByRole('region', { name: /^Find\sit, understand\sit/ });
     await expect(what).toHaveAttribute('id', 'what');
     await expect(what).toContainText('What works today');
-    await expect(what.getByText('On X today')).toHaveCount(5);
+    await expect(what.getByText('On X today', { exact: true })).toHaveCount(5);
     await expect(what.getByRole('heading', { level: 2 })).toBeInViewport();
   });
 

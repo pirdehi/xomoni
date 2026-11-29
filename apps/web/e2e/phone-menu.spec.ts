@@ -48,7 +48,7 @@ const FOOTER = [
 
 /** The pages with the site's header and its phone menu, each with its main heading. */
 const PUBLIC_PAGES = [
-  ['/', 'Manage your digital footprint, starting with X.'],
+  ['/', 'Run your personal brand as one system, starting with X.'],
   ['/install', 'Install Xomoni'],
   ['/risks', 'Before you start: the risks'],
   ['/privacy', 'Privacy Policy'],

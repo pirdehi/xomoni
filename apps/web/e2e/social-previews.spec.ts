@@ -1,3 +1,5 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import type { APIRequestContext, APIResponse, Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { createConfirmedUser } from './support/admin';
@@ -19,7 +21,8 @@ const CRAWLERS = {
   discord: 'Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)',
   whatsapp: 'WhatsApp/2.23.20.0 A',
   telegram: 'TelegramBot (like TwitterBot)',
-  imessage: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_11_1) AppleWebKit/601.2.4 (KHTML, like Gecko) Version/9.0.1 Safari/601.2.4 facebookexternalhit/1.1 Facebot Twitterbot/1.0',
+  imessage:
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_11_1) AppleWebKit/601.2.4 (KHTML, like Gecko) Version/9.0.1 Safari/601.2.4 facebookexternalhit/1.1 Facebot Twitterbot/1.0',
   bluesky: 'Mozilla/5.0 (compatible; Bluesky Cardyb/1.1; +mailto:support@bsky.app)',
   mastodon: 'http.rb/5.1.1 (Mastodon/4.3.0; +https://mastodon.social/)',
 } as const;
@@ -88,8 +91,8 @@ function previewOf(status: number, html: string, scope: 'head' | 'document' = 'h
       if (!meta.has(key)) meta.set(key, attrs.get('content') ?? '');
     } else if (attrs.get('rel') === 'canonical') canonical = attrs.get('href');
   }
-  const jsonLd = [...part.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)].map(([, text]) =>
-    JSON.parse(text!),
+  const jsonLd = [...part.matchAll(/<script type="application\/ld\+json">([^<]*)<\/script>/g)].map(
+    ([, text]) => JSON.parse(text!) as unknown,
   );
   return { status, html, meta, metaKeys, canonical, jsonLd };
 }
@@ -238,7 +241,9 @@ test.describe('social link previews (#513)', { tag: '@task-513' }, () => {
   test('S513-08 an old share’s card address, with another version in its query, still answers the card', async ({
     request,
   }) => {
-    const current = await (await fetchCard(request, (await fetchPreview(request, '/terms')).meta.get('og:image')!)).body();
+    const current = await (
+      await fetchCard(request, (await fetchPreview(request, '/terms')).meta.get('og:image')!)
+    ).body();
     const old = await expectCard(await fetchCard(request, `${SITE}/terms/opengraph-image?0123456789abcdef`), 'old');
     expect(old.equals(current)).toBe(true);
   });
@@ -336,7 +341,10 @@ test.describe('social link previews (#513)', { tag: '@task-513' }, () => {
   test('S513-16 no page names an X or LinkedIn account the maintainer hasn’t confirmed', async ({ request }) => {
     for (const page of PUBLIC_PAGES) {
       const preview = await fetchPreview(request, page.path);
-      expect(preview.metaKeys.filter((key) => /^twitter:(site|creator)/.test(key)), page.path).toEqual([]);
+      expect(
+        preview.metaKeys.filter((key) => /^twitter:(site|creator)/.test(key)),
+        page.path,
+      ).toEqual([]);
       expect(JSON.stringify(preview.jsonLd), page.path).not.toContain('sameAs');
     }
   });
@@ -375,9 +383,7 @@ test.describe('social link previews (#513)', { tag: '@task-513' }, () => {
     await expect.poll(() => liveAddress(page)).toEqual({ canonical: SITE, url: SITE });
   });
 
-  test('S513-21 moving between pages and back keeps one JSON-LD script, within the site’s policy', async ({
-    page,
-  }) => {
+  test('S513-21 moving between pages and back keeps one JSON-LD script, within the site’s policy', async ({ page }) => {
     // The test fails on any Content-Security-Policy or Trusted Types violation (support/test.ts).
     await page.goto('/');
     for (const path of ['/risks', '/privacy']) {
@@ -420,26 +426,30 @@ test.describe('social link previews (#513)', { tag: '@task-513' }, () => {
     page,
     baseURL,
   }) => {
-    // Another origin, as an app's web client is: 127.0.0.1 is not localhost to the browser.
+    // Another origin, as an app's web client is: a server of the test's own on 127.0.0.1, which is not localhost to
+    // the browser. A real one, since Chrome lets only a page from the loopback address load from localhost.
     const site = new URL(baseURL ?? 'http://localhost:3000');
-    const other = `http://127.0.0.1:${site.port}/__another-site.html`;
-    await page.route(other, (route) =>
-      route.fulfill({
-        contentType: 'text/html',
-        body: `<!doctype html><title>Another site</title>
-          <img id="card" alt="" src="${site.origin}/install/opengraph-image">
-          <img id="screen" alt="" src="${site.origin}/screens/overview.png">`,
-      }),
-    );
-    await page.goto(other);
-    const loaded = (id: string) =>
-      page.evaluate((selector) => {
-        const img = document.querySelector<HTMLImageElement>(selector)!;
-        return img.complete ? img.naturalWidth : -1;
-      }, `#${id}`);
-    await expect.poll(() => loaded('card')).toBe(1200);
-    // The dashboard's screenshot keeps Cross-Origin-Resource-Policy: same-origin, so the browser refuses it here.
-    await expect.poll(() => loaded('screen')).toBe(0);
+    const other = createServer((_, response) => {
+      response.writeHead(200, { 'content-type': 'text/html' });
+      response.end(`<!doctype html><title>Another site</title>
+        <img id="card" alt="" src="${site.origin}/install/opengraph-image">
+        <img id="screen" alt="" src="${site.origin}/screens/overview.png">`);
+    });
+    await new Promise<void>((resolve) => other.listen(0, '127.0.0.1', resolve));
+    const { port } = other.address() as AddressInfo;
+    try {
+      await page.goto(`http://127.0.0.1:${port}/`);
+      const loaded = (id: string) =>
+        page.evaluate((selector) => {
+          const img = document.querySelector<HTMLImageElement>(selector)!;
+          return img.complete ? img.naturalWidth : -1;
+        }, `#${id}`);
+      await expect.poll(() => loaded('card')).toBe(1200);
+      // The dashboard's screenshot keeps Cross-Origin-Resource-Policy: same-origin, so the browser refuses it here.
+      await expect.poll(() => loaded('screen')).toBe(0);
+    } finally {
+      await new Promise((resolve) => other.close(resolve));
+    }
   });
 
   test('S513-26 the card stays the same across visits: one address, the same bytes', async ({ page, request }) => {

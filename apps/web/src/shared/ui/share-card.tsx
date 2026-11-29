@@ -5,7 +5,8 @@
  * cookie or anyone's data.
  *
  * The mark, the name and the message sit in the middle 630 × 630, so an app that crops the card to a square (WhatsApp,
- * Telegram, iMessage) keeps them; the headline is 64 px, so it still reads in LinkedIn's 552 px wide feed. The font is
+ * Telegram, iMessage) keeps them; the headline is 56 px, so it still reads at about 26 px in LinkedIn's 552 px wide
+ * feed. The font is
  * Geist, the site's own, from `fonts/` (SIL Open Font License, `fonts/OFL.txt`), read from disk so a build needs no
  * network. Colors are Xomoni's theme's (`@xomoni/fluent-theme`) in light mode, on the site's page color.
  */
@@ -25,6 +26,7 @@ export const CARD_COLORS = {
   brand: '#266bbf',
   brandTint: '#ecf2f9',
   glow: 'rgba(67, 135, 219, 0.16)',
+  glowFade: 'rgba(67, 135, 219, 0)',
 } as const;
 
 /** The square in the middle of the card that every crop keeps: as tall as the card, centered. */
@@ -154,7 +156,7 @@ function Footprints() {
 
 /** One card, as `ImageResponse` lays it out (flexbox only, every size in pixels). */
 export function ShareCard({ card, pictures }: { card: ShareCardText; pictures: CardPictures }) {
-  const withPeek = card.dashboard && pictures.dashboard !== null;
+  const dashboard = card.dashboard ? pictures.dashboard : null;
   return (
     <div
       style={{
@@ -167,7 +169,7 @@ export function ShareCard({ card, pictures }: { card: ShareCardText; pictures: C
         fontFamily: 'Geist',
         color: CARD_COLORS.text,
         background: CARD_COLORS.page,
-        backgroundImage: `radial-gradient(ellipse 70% 80% at 50% 0%, ${CARD_COLORS.glow}, rgba(67, 135, 219, 0))`,
+        backgroundImage: `radial-gradient(ellipse 70% 80% at 50% 0%, ${CARD_COLORS.glow}, ${CARD_COLORS.glowFade})`,
       }}
     >
       <Footprints />
@@ -177,7 +179,7 @@ export function ShareCard({ card, pictures }: { card: ShareCardText; pictures: C
           left: SAFE_ZONE.left,
           top: 0,
           width: SAFE_ZONE.width,
-          height: withPeek ? SHARE_CARD_SIZE.height - PEEK.visible : SHARE_CARD_SIZE.height,
+          height: dashboard === null ? SHARE_CARD_SIZE.height : SHARE_CARD_SIZE.height - PEEK.visible,
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
@@ -260,7 +262,7 @@ export function ShareCard({ card, pictures }: { card: ShareCardText; pictures: C
           ))}
         </div>
       </div>
-      {withPeek && pictures.dashboard !== null && <DashboardPeek src={pictures.dashboard} />}
+      {dashboard !== null && <DashboardPeek src={dashboard} />}
     </div>
   );
 }

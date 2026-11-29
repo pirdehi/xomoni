@@ -27,8 +27,10 @@ function fail(what: string, error: { message: string }): never {
 }
 
 /**
- * The product documents in Supabase (`public.product_documents`, ADR-0048), read and written as the signed-in person:
- * Row Level Security lets only a super-admin through, and only to read and add. It never filters by a user id.
+ * The product documents in Supabase (`public.product_documents`, ADR-0048), read and written as the person asking:
+ * Row Level Security lets only a super-admin through the table, and only to read and add, while
+ * `public_product_document` gives anyone, signed in or not, the newest version of a published document (ADR-0049). It
+ * never filters by a user id.
  */
 export function createSupabaseProductDocumentStore(supabase: Client): ProductDocumentStore {
   return {
@@ -36,6 +38,11 @@ export function createSupabaseProductDocumentStore(supabase: Client): ProductDoc
       const { data, error } = await supabase.rpc('is_superadmin');
       if (error) fail('is_superadmin', error);
       return data;
+    },
+    async published(slug) {
+      const { data, error } = await supabase.rpc('public_product_document', { p_slug: slug }).maybeSingle();
+      if (error) fail('public_product_document', error);
+      return data ? toDocument(data) : null;
     },
     async latest(slug) {
       const { data, error } = await supabase
@@ -49,11 +56,11 @@ export function createSupabaseProductDocumentStore(supabase: Client): ProductDoc
       if (error) fail('product_documents', error);
       return data ? toDocument(data) : null;
     },
-    async byId(slug, id) {
+    async byId(slugs, id) {
       const { data, error } = await supabase
         .from('product_documents')
         .select(DOCUMENT_COLUMNS)
-        .eq('slug', slug)
+        .in('slug', slugs)
         .eq('id', id)
         .maybeSingle();
       if (error) fail('product_documents', error);

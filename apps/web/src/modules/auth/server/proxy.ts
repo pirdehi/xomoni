@@ -24,6 +24,9 @@ import { createSupabaseTwoFactorGateway } from '../infrastructure/supabase-two-f
  * The super-admin console's pages (#516) open only to a super-admin: anyone else signed in gets the site's 404 page with
  * a real 404 status before anything renders (a page's own `notFound()` streams inside a 200 under Cache Components), and
  * before any request for a code, so nothing tells them the console exists. The pages and actions check again.
+ *
+ * The product document at exactly `/product/document` is public (ADR-0049): its session is refreshed, but nobody is
+ * sent anywhere, and its route decides what each person gets.
  */
 export async function updateSession(request: NextRequest): Promise<NextResponse> {
   const { supabase, response, redirect, rewrite } = createProxySupabase(request);

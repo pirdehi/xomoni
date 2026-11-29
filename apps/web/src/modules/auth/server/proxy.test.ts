@@ -243,11 +243,42 @@ describe('updateSession: the super-admin console (#516)', () => {
     },
   );
 
-  it('sends a signed-out visitor on the document route to the console’s sign-in too', async () => {
-    supabaseSession(false);
-    const target = redirectTarget(await visit('/product/document?v=2'));
-    expect(target.pathname).toBe('/product/login');
-    expect(target.searchParams.get('next')).toBe('/product/document?v=2');
+  it.each(['/product/roadmap', '/product/document/x', '/product/documents?x=1'])(
+    'keeps the gate on %s, next to the public document',
+    async (path) => {
+      supabaseSession(false);
+      const target = redirectTarget(await visit(path));
+      expect(target.pathname).toBe('/product/login');
+      expect(target.searchParams.get('next')).toBe(path);
+    },
+  );
+
+  it.each(['/product/document', '/product/document?lang=fa', '/product/document?lang=en', '/product/document?v=2'])(
+    'lets a signed-out visitor through to %s, public since ADR-0049: the route itself gates ?v=',
+    async (path) => {
+      supabaseSession(false);
+      const response = await visit(path);
+      expectPassThrough(response);
+      expect(response.headers.get('x-middleware-rewrite')).toBeNull();
+      expect(rpc).not.toHaveBeenCalled();
+      expect(listFactors).not.toHaveBeenCalled();
+    },
+  );
+
+  it('still refreshes the session on the public document, for a super-admin’s next page', async () => {
+    supabaseSession(true, [{ name: 'sb-auth-token', value: 'fresh', options: { path: '/', httpOnly: true } }], {
+      aal: 'aal2',
+    });
+    const response = await visit('/product/document?lang=fa');
+    expectPassThrough(response);
+    expect(response.headers.get('set-cookie')).toMatch(/^sb-auth-token=fresh;/);
+  });
+
+  it('never sends someone who owes a code away from the public document', async () => {
+    supabaseSession(true, undefined, { aal: 'aal1', factors: [PHONE], superadmin: true });
+    expectPassThrough(await visit('/product/document'));
+    expect(listFactors).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it.each(['/product', '/product/users', '/product/documents', '/product/users/u2'])(

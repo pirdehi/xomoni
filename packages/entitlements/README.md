@@ -26,6 +26,7 @@ Falling back to Free deletes nothing: a plan opens views and never locks data a 
 ## Used by
 
 - The extension's Reach page (#429): `ui/components/reach/PlusBadge.tsx` says each paid part's plan from `FEATURES` and `planAccess`, *Plus · preview* while sales aren't open. It locks nothing; `PlanGate` (#423) will check `hasPlan` once the plan comes from xomoni.com.
+- xomoni.com's Reach on the dashboard (#423): `modules/billing/server/plan.ts` asks `planAccess` for `reach-website` on the server, with the plan `my_entitlement()` answered for the person's own session, and the website's `PlanGate` (`modules/billing/ui/plan-gate.tsx`) draws the answer. The server's `XOMONI_PAYWALL` is passed in through `paywallFrom`.
 
 ## Rules
 

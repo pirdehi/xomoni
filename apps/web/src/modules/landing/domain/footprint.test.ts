@@ -27,11 +27,11 @@ describe('the five pillars', () => {
 });
 
 describe('the places', () => {
-  it('are X today, the person’s email next, and everywhere else later', () => {
+  it('are X today, LinkedIn next, and everywhere else the brand lives later (#528)', () => {
     expect(PLACES.map(({ name, status }) => [name, STATUS_LABEL[status]])).toEqual([
       ['X', 'Today'],
-      ['Your email', 'Next'],
-      ['Everywhere else you are', 'Later'],
+      ['LinkedIn', 'Next'],
+      ['Everywhere else your brand lives', 'Later'],
     ]);
   });
 
@@ -57,10 +57,18 @@ describe('the places', () => {
     }
   });
 
-  it('says plainly that email is not available yet, and that Xomoni doesn’t read it', () => {
-    const email = PLACES.find((place) => place.id === 'email')!;
-    expect(email.summary).toContain('not available yet');
-    expect(email.summary).toContain('doesn’t open or read your email');
+  it('says plainly that LinkedIn is not available yet, and reached only through its official export and API', () => {
+    const linkedin = PLACES.find((place) => place.id === 'linkedin')!;
+    expect(linkedin.summary).toContain('not available yet');
+    expect(linkedin.summary).toContain('LinkedIn’s official data export');
+    expect(linkedin.summary).toContain('only through its official API, after you approve it');
+    expect(linkedin.summary).toContain('Xomoni never runs on LinkedIn’s pages.');
+  });
+
+  it('names the later places, email among them, with no feature', () => {
+    const later = PLACES.find((place) => place.status === 'later')!;
+    expect(later.summary).toContain('Instagram, your email and what search shows for your name');
+    expect(later.summary).toContain('only through an official route');
   });
 
   it('come in status order, and every status has its label', () => {

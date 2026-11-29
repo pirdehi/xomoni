@@ -42,6 +42,7 @@ import { type ThemeChoice, getStoredTheme, setTheme } from '../theme';
 import { CloudCard } from '../components/CloudCard';
 import { LimitsPanel } from '../components/LimitsPanel';
 import { MoveDataCard } from '../components/MoveData';
+import { PlanCard } from '../components/PlanCard';
 import { UpdatesCard } from '../components/OneClickUpdate';
 import { xLinkOf } from '../components/ConnectionMap';
 
@@ -334,6 +335,12 @@ export function SettingsPage({ account, worker }: PageProps) {
                 )}
               </div>
               <Toggle
+                checked={settings.vaultReminders}
+                onChange={(vaultReminders) => save((s) => ({ ...s, vaultReminders }))}
+                label="Vault reminders"
+                description="A reminder on this computer, at most once a day, when X’s archive or analytics export in your vault is due for a fresh copy. It never opens X or starts anything."
+              />
+              <Toggle
                 checked={settings.whileAway}
                 onChange={(whileAway) => save((s) => ({ ...s, whileAway }))}
                 label="Keep going while I’m away"
@@ -370,6 +377,8 @@ export function SettingsPage({ account, worker }: PageProps) {
           </Card>
 
           <CloudCard x={xLinkOf(worker)} />
+
+          <PlanCard />
 
           <Card title="Appearance & data">
             <FieldGroup label="Theme">

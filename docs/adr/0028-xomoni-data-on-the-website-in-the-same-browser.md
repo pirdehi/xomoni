@@ -36,6 +36,22 @@ Amended 2026-11-20:
 - *Your replies* on Comments reads the person's replies still on X, newest first, 100 at a time (#256). Each comes with the handle it answers, and the read can filter by date, at most a number of likes, that handle and words in the text. The answer also names the 20 people the person replies to most, with how many replies each, leaving the person's own threads out. Other people's replies to the person are not part of this read.
 - *Replies to you* on Comments reads the replies others wrote to the person that Xomoni kept ([ADR-0030](0030-replies-to-you-kept-on-the-computer.md)): replies per day, the 20 people who reply most, and 100 at a time by author and words (#256).
 
+## Amendment (2026-11-24, #426): the vault's summary
+
+The vault ([ADR-0043](0043-the-vault-x-files-kept-on-the-computer.md)) keeps X's own files about the person on their computer. xomoni.com shows *Your vault* beside the Library, read the same way as the other places:
+
+1. **`what: 'vault'`**, with the device only. Xomoni answers it under the same rules (`accessRefusal`): only for a page whose account knows this device, never while signed out.
+2. **Counts and dates only** (`VaultSummary`): for each source X's file comes from, the date of its newest copy, its freshness and the rows the vault holds; the day X made the newest archive; how many imports the ledger holds; and how many page-reading groups are on (none in R1). There is no text, no file name, no fingerprint and no id of X's. The bridge refuses an answer with any other key, a count that isn't a whole number, or a source or freshness it doesn't know.
+3. **It stays in the page's memory,** like every read: never stored, logged or sent. The website never starts an import ([ADR-0006](0006-website-is-view-only.md)); *Open in Xomoni* opens Xomoni's Vault page.
+
+## Amendment (2026-11-25, #431): Reach
+
+Reach ([ADR-0045](0045-reach-diagnosis-guesses-labelled-as-guesses.md), point 6) is read the same way, in its own place on the dashboard:
+
+1. **`what: 'reach'`**, with the device, a period of `REACH_RANGES` (30, 90 or 365 days, or everything), an order of `REACH_ORDERS` (most seen, least seen, newest) and an offset; nothing else. Xomoni answers it under the same rules (`accessRefusal`).
+2. **A bounded answer** (`ReachSummary`, `REACH_LIMITS`): at most 8 comparisons, each with its verdict, sizes, medians, ratio and interval; 24 months of X's labels, 50 labels each, by X's names and counts; 100 posts with their date, views, source, share of usual and 280 characters of their text; and 20 suspected posts with their reasons, **each marked `guess: true`**. The bridge refuses the whole answer when anything is past those bounds, of a shape it doesn't know, a post id that isn't X's, or a suspected post not marked as a guess. The person's own posts' text is X content, as in the Library, and is treated the same way.
+3. **It stays in the page's memory,** like every read: never stored, logged or sent. The posts shown can be saved as CSV made in the browser. Nothing on the place starts anything on X or leads to a cleanup ([ADR-0006](0006-website-is-view-only.md)); *Open Reach in Xomoni* opens Xomoni's Reach page. Every suspected post is shown under the box *This is a guess. X doesn't say which posts got a label.*, the same words as the extension's.
+
 ## Consequences
 
 - The Library, Watch and account health appear on xomoni.com in the browser where Xomoni runs, with nothing new stored anywhere.

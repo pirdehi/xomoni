@@ -2,6 +2,7 @@ import {
   Body1,
   Body1Strong,
   Caption1,
+  CounterBadge,
   Button as FluentButton,
   MessageBar,
   MessageBarBody,
@@ -38,6 +39,8 @@ import {
   Settings20Regular,
   Sparkle20Filled,
   Sparkle20Regular,
+  Vault20Filled,
+  Vault20Regular,
   Warning16Filled,
   bundleIcon,
 } from '@fluentui/react-icons';
@@ -51,6 +54,8 @@ import { Button, OutsideModals, type Tone, useModalHost } from './components/ui'
 import { AccountPanel } from './components/AccountPanel';
 import { UpdateNotice } from './components/UpdateNotice';
 import { ArchiveFollowUp } from './components/ArchiveFollowUp';
+import { ReachFollowUp } from './components/ReachFollowUp';
+import { VaultFollowUp } from './components/VaultFollowUp';
 import { ConsentDialog } from './components/ConsentDialog';
 import { PageBoundary } from './components/PageBoundary';
 import { SignOutDialog } from './components/SignOutDialog';
@@ -70,6 +75,7 @@ import {
 } from './hooks';
 import { finishSignOutMadeElsewhere } from './sign-out';
 import { tabShare } from './tab-share';
+import { useReachNewMonths } from './reach';
 import { useWatchBadge } from './watch-badge';
 import { ActivityPage } from './pages/Activity';
 import { CleanupPage } from './pages/Cleanup';
@@ -77,6 +83,7 @@ import { LibraryPage } from './pages/Library';
 import { OverviewPage } from './pages/Overview';
 import { ReachPage } from './pages/Reach';
 import { SettingsPage } from './pages/Settings';
+import { VaultPage } from './pages/Vault';
 import { WatchPage } from './pages/Watch';
 import type { Account } from '../shared/types';
 import { MOVED_PAGES, type PageId, type PageProps } from './navigation';
@@ -87,6 +94,7 @@ const NAV: { id: PageId; label: string; icon: FluentIcon }[] = [
   { id: 'overview', label: 'Home', icon: bundleIcon(Home20Filled, Home20Regular) },
   { id: 'cleanup', label: 'Cleanup', icon: bundleIcon(Sparkle20Filled, Sparkle20Regular) },
   { id: 'library', label: 'Library', icon: bundleIcon(Library20Filled, Library20Regular) },
+  { id: 'vault', label: 'Vault', icon: bundleIcon(Vault20Filled, Vault20Regular) },
   { id: 'reach', label: 'Reach', icon: bundleIcon(DataTrending20Filled, DataTrending20Regular) },
   // Jobs and the log are one Activity page with two tabs (#202); the item opens its Jobs tab.
   { id: 'jobs', label: 'Activity', icon: bundleIcon(History20Filled, History20Regular) },
@@ -322,6 +330,8 @@ export function App() {
       <SignOutDialog />
       <WebsiteRequests />
       {account && <ArchiveFollowUp account={account} libraryOpen={page === 'library'} />}
+      {account && <VaultFollowUp account={account} />}
+      {account && <ReachFollowUp account={account} />}
     </div>
   );
 }
@@ -332,6 +342,8 @@ function PageSwitch({ page, ...props }: PageProps & { page: PageId }) {
       return <CleanupPage {...props} />;
     case 'library':
       return <LibraryPage {...props} />;
+    case 'vault':
+      return <VaultPage {...props} />;
     case 'reach':
       return <ReachPage {...props} />;
     case 'watch':
@@ -358,6 +370,7 @@ function Sidebar({
   account: Account | null;
   worker: WorkerStatus;
 }) {
+  const reachNew = useReachNewMonths(account?.id ?? null);
   const styles = useStyles();
   return (
     <aside className={styles.sidebar}>
@@ -375,10 +388,18 @@ function Sidebar({
               key={id}
               value={id}
               icon={<Icon />}
+              // The count of new months of labels is said without changing the item's name (#430).
+              {...(id === 'reach' &&
+                reachNew > 0 && {
+                  'aria-description': `${String(reachNew)} new ${reachNew === 1 ? 'month' : 'months'} of X's labels`,
+                })}
               onClick={() => navigate(id)}
               className={mergeClasses(styles.navItem, navItemOf(page) === id && styles.navItemCurrent)}
             >
               {label}
+              {id === 'reach' && reachNew > 0 && (
+                <CounterBadge count={reachNew} size="small" appearance="filled" color="brand" aria-hidden />
+              )}
             </NavItem>
           ))}
         </Nav>

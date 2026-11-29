@@ -178,6 +178,38 @@
       }
     },
     {
+      "id": "vault",
+      "area": "extension",
+      "status": "shipped",
+      "since": "unreleased",
+      "issues": [425, 424],
+      "scenarios": "docs/scenarios/425-vault-page.md",
+      "en": {
+        "title": "The vault: X's own files, kept on your computer",
+        "summary": "the *Vault* page takes X's archive and its analytics export, dropped or chosen, says what it recognized before anything is written, and keeps a ledger of every import and your account's timeline. A reminder, at most once a day, says when a file is due for a fresh copy. Nothing leaves your computer, and nothing is done on X."
+      },
+      "fa": {
+        "title": "گاوصندوق: فایل‌های خود X، روی رایانه‌ی شما",
+        "summary": "صفحه‌ی *Vault* آرشیو X و خروجی آمارش را، رها شده یا انتخاب شده، می‌گیرد، پیش از هر نوشتنی می‌گوید چه چیزی را شناخت، و دفتری از هر واردات و خط زمانی حساب شما نگه می‌دارد. یادآوری، حداکثر روزی یک بار، می‌گوید کِی یک فایل نسخه‌ی تازه می‌خواهد. هیچ چیز از رایانه‌ی شما بیرون نمی‌رود و هیچ کاری روی X انجام نمی‌شود."
+      }
+    },
+    {
+      "id": "vault-export",
+      "area": "extension",
+      "status": "shipped",
+      "since": "unreleased",
+      "issues": [426],
+      "scenarios": "docs/scenarios/426-vault-export.md",
+      "en": {
+        "title": "Export my vault, readable without Xomoni",
+        "summary": "one ZIP of your vault you keep: CSV for spreadsheets (no cell a spreadsheet would run), JSON for other tools, a page any browser opens, a README and a schema. Other people's words only when you tick them. Made on your computer, never sent anywhere, and free on every plan."
+      },
+      "fa": {
+        "title": "خروجی گاوصندوق، خواندنی بدون Xomoni",
+        "summary": "یک ZIP از گاوصندوق شما که نگهش می‌دارید: CSV برای صفحه‌گسترده (بدون سلولی که صفحه‌گسترده اجرایش کند)، JSON برای ابزارهای دیگر، صفحه‌ای که هر مرورگری باز می‌کند، یک README و یک schema. واژه‌های دیگران فقط وقتی خودتان تیک بزنید. روی رایانه‌ی شما ساخته می‌شود، هرگز جایی فرستاده نمی‌شود و در همه‌ی پلن‌ها رایگان است."
+      }
+    },
+    {
       "id": "archive-date-range",
       "area": "extension",
       "status": "shipped",
@@ -258,19 +290,51 @@
       }
     },
     {
+      "id": "plan-in-xomoni",
+      "area": "extension",
+      "status": "preview",
+      "since": "unreleased",
+      "issues": [423],
+      "scenarios": "docs/scenarios/423-plan-in-xomoni.md",
+      "en": {
+        "title": "Your plan, in Xomoni",
+        "summary": "the plan of your xomoni.com account, heard with the status report Xomoni already sends, kept for 7 days offline, and named in Settings; Reach's longer periods and comparisons open with Plus, and a closed part deletes nothing. Until sales open, every part is a free preview."
+      },
+      "fa": {
+        "title": "پله‌ی شما در Xomoni",
+        "summary": "پله‌ی حساب xomoni.com شما، از همان گزارش وضعیتی که Xomoni می‌فرستد، تا ۷ روز آفلاین نگه داشته می‌شود و در تنظیمات دیده می‌شود؛ بازه‌های بلندتر Reach و مقایسه‌ها با Plus باز می‌شوند و بخش بسته هیچ داده‌ای را پاک نمی‌کند. تا آغاز فروش، همه‌ی بخش‌ها پیش‌نمایش رایگان‌اند."
+      }
+    },
+    {
       "id": "reach-diagnosis",
       "area": "extension",
       "status": "preview",
       "since": "0.6.0",
-      "issues": [429],
+      "issues": [428, 429],
       "scenarios": "docs/scenarios/429-reach.md",
       "en": {
         "title": "Reach",
-        "summary": "how many times X says each of your posts was seen, from X's own numbers, against your usual: the median of your posts of the same kind in the 8 weeks before. A post still growing isn't compared, and nothing is guessed. Comparisons of posts with and without a link, with photos or videos, and with Premium, each in one of five fixed words with its size, a 95% interval and what can mislead it, and your usual reach by day and time. The last 30 days are free; longer periods and the comparisons are part of Plus, open as a preview. Xomoni never searches X to measure reach, and nothing leaves your computer."
+        "summary": "how many times X says each of your posts was seen, from X's own numbers, against your usual: the median of your posts of the same kind in the 8 weeks before. A post still growing isn't compared, and nothing is guessed. Comparisons of posts with and without a link, with photos or videos, and with Premium, each in one of five fixed words with its size, a 95% interval and what can mislead it, and your usual reach by day and time. X's labels month by month from its *Under the hood* report, and the posts that may have got one, always marked as a guess. The last 30 days are free; longer periods and the comparisons are part of Plus, open as a preview. Xomoni never searches X to measure reach, and nothing leaves your computer."
       },
       "fa": {
         "title": "دیده‌شدن",
-        "summary": "اینکه X می‌گوید هر پست شما چند بار دیده شد، از عددهای خود X، در برابر حد معمول شما: میانه‌ی پست‌های هم‌نوع شما در ۸ هفته‌ی پیش از آن. پستی که هنوز در حال رشد است مقایسه نمی‌شود و هیچ چیزی حدس زده نمی‌شود. مقایسه‌ی پست‌های با و بی لینک، با عکس یا ویدیو، و با Premium، هر کدام با یکی از پنج واژه‌ی ثابت، اندازه، بازه‌ی ۹۵٪ و آنچه می‌تواند گمراه کند، و دیده‌شدن معمول شما بر حسب روز و ساعت. ۳۰ روز آخر رایگان است؛ بازه‌های بلندتر و مقایسه‌ها بخشی از Plus است که به‌صورت پیش‌نمایش باز است. Xomoni هرگز برای سنجیدن دیده‌شدن در X جستجو نمی‌کند و چیزی از رایانه‌تان بیرون نمی‌رود."
+        "summary": "اینکه X می‌گوید هر پست شما چند بار دیده شد، از عددهای خود X، در برابر حد معمول شما: میانه‌ی پست‌های هم‌نوع شما در ۸ هفته‌ی پیش از آن. پستی که هنوز در حال رشد است مقایسه نمی‌شود و هیچ چیزی حدس زده نمی‌شود. مقایسه‌ی پست‌های با و بی لینک، با عکس یا ویدیو، و با Premium، هر کدام با یکی از پنج واژه‌ی ثابت، اندازه، بازه‌ی ۹۵٪ و آنچه می‌تواند گمراه کند، و دیده‌شدن معمول شما بر حسب روز و ساعت. برچسب‌های X ماه به ماه از گزارش *Under the hood* آن، و پست‌هایی که شاید یکی گرفته باشند، همیشه با نشان حدس. ۳۰ روز آخر رایگان است؛ بازه‌های بلندتر و مقایسه‌ها بخشی از Plus است که به‌صورت پیش‌نمایش باز است. Xomoni هرگز برای سنجیدن دیده‌شدن در X جستجو نمی‌کند و چیزی از رایانه‌تان بیرون نمی‌رود."
+      }
+    },
+    {
+      "id": "reach-alerts",
+      "area": "extension",
+      "status": "preview",
+      "since": "unreleased",
+      "issues": [523, 430],
+      "scenarios": "docs/scenarios/523-reach-alerts.md",
+      "en": {
+        "title": "Reach's alerts",
+        "summary": "a desktop notification, once a month at most, when X's *Under the hood* report you import brings a label that is new or larger than the month before, and a count beside *Reach* in the menu until you open it. On Reach, a note when your views of the last 7 days fall under 0.6 of the 8 weeks before, from your daily numbers and always an estimate, with what may go with it, never why; and *Tell me when my reach drops*, off unless you turn it on. Part of Plus, open as a preview. Nothing leaves your computer."
+      },
+      "fa": {
+        "title": "هشدارهای دیده‌شدن",
+        "summary": "اعلانی روی دسکتاپ، حداکثر یک بار در ماه، وقتی گزارش *Under the hood* که وارد می‌کنید برچسبی تازه یا بزرگ‌تر از ماه قبل دارد، و شماری کنار *Reach* در منو تا آن را باز کنید. در Reach، یادداشتی وقتی بازدیدهای ۷ روز اخیر به زیر ۰٫۶ برابر ۸ هفته‌ی پیش از آن می‌رسد، از عددهای روزانه و همیشه به‌صورت برآورد، با آنچه ممکن است با آن همراه باشد و هرگز چرایی آن؛ و «Tell me when my reach drops» که تا خودتان روشنش نکنید خاموش است. بخشی از Plus که به‌صورت پیش‌نمایش باز است. هیچ چیز از رایانه‌تان بیرون نمی‌رود."
       }
     },
     {
@@ -351,6 +415,38 @@
       "fa": {
         "title": "یک ورود برای هر دو",
         "summary": "در xomoni.com وارد شوید تا Xomoni در همان مرورگر خودش وارد شود، بدون تایپ هیچ کدی؛ از هر طرف خارج شوید، طرف دیگر هم خارج می‌شود. داشتن حساب همچنان اختیاری است."
+      }
+    },
+    {
+      "id": "website-vault",
+      "area": "website",
+      "status": "shipped",
+      "since": "unreleased",
+      "issues": [426],
+      "scenarios": "docs/scenarios/426-vault-export.md",
+      "en": {
+        "title": "Your vault, on xomoni.com",
+        "summary": "beside the Library, what your vault in Xomoni holds: each of X's files with how fresh it is and what it holds, read in your browser as counts and dates only, and *Open the vault in Xomoni*. Nothing of it reaches our servers."
+      },
+      "fa": {
+        "title": "گاوصندوق شما روی xomoni.com",
+        "summary": "کنار Library، آنچه گاوصندوق شما در Xomoni دارد: هر فایل X با میزان تازگی و آنچه در آن است، که فقط به‌صورت شمارش و تاریخ در مرورگر شما خوانده می‌شود، و *Open the vault in Xomoni*. هیچ چیز از آن به سرورهای ما نمی‌رسد."
+      }
+    },
+    {
+      "id": "website-reach",
+      "area": "website",
+      "status": "preview",
+      "since": "unreleased",
+      "issues": [431],
+      "scenarios": "docs/scenarios/431-website-reach.md",
+      "en": {
+        "title": "Reach, on xomoni.com",
+        "summary": "*Reach* on the dashboard shows what the Reach page in Xomoni shows, read in your browser: the comparisons in the same five words, your posts 100 at a time with their views and their share of usual, by period and order, X's labels month by month, and the suspected posts, each in a box that says it is a guess. The posts shown can be saved as CSV made in your browser. Nothing of it reaches our servers, and nothing on it leads to a cleanup. Part of Plus, open as a preview."
+      },
+      "fa": {
+        "title": "دیده‌شدن روی xomoni.com",
+        "summary": "*Reach* در داشبورد همان چیزی را نشان می‌دهد که صفحه‌ی Reach در Xomoni نشان می‌دهد و در مرورگر شما خوانده می‌شود: مقایسه‌ها با همان پنج واژه، پست‌های شما صدتا صدتا با بازدید و سهمشان از حد معمول، بر حسب بازه و ترتیب، برچسب‌های X ماه به ماه، و پست‌های مظنون، هر کدام در کادری که می‌گوید حدس است. پست‌های نمایش‌داده را می‌توان به‌صورت CSV ساخته‌شده در مرورگر ذخیره کرد. هیچ چیز از آن به سرورهای ما نمی‌رسد و هیچ چیز در آن به پاک‌سازی نمی‌انجامد. بخشی از Plus که به‌صورت پیش‌نمایش باز است."
       }
     },
     {
@@ -594,6 +690,22 @@
       }
     },
     {
+      "id": "algorithm-digest",
+      "area": "website",
+      "status": "shipped",
+      "since": "unreleased",
+      "issues": [430],
+      "scenarios": "docs/scenarios/430-algorithm-digest.md",
+      "en": {
+        "title": "What changed in X’s ranking code",
+        "summary": "a monthly digest at xomoni.com/algorithm, made from X’s public code only and written by a person, with the parts of the code that changed, the settings by name and the exact range on GitHub; it says what it can’t tell, since the real weights are hidden."
+      },
+      "fa": {
+        "title": "تغییرهای کد رتبه‌بندی X",
+        "summary": "خلاصه‌ی ماهانه در xomoni.com/algorithm، فقط از کد عمومی X و نوشته‌ی یک انسان، با بخش‌هایی از کد که عوض شد، نام تنظیم‌ها و بازه‌ی دقیق در GitHub؛ و می‌گوید چه چیزی را نمی‌تواند بگوید، چون وزن‌های واقعی پنهان‌اند."
+      }
+    },
+    {
       "id": "install-guide",
       "area": "website",
       "status": "shipped",
@@ -639,6 +751,38 @@
       "fa": {
         "title": "xomoni.com روی گوشی",
         "summary": "منویی با *How it works*، *Safety*، *Privacy*، *Install* و *GitHub* که با صفحه‌کلید هم کار می‌کند، و یک پانویس کامل در همه‌ی صفحه‌ها."
+      }
+    },
+    {
+      "id": "paid-plans",
+      "area": "website",
+      "status": "preview",
+      "since": "unreleased",
+      "issues": [421, 422],
+      "scenarios": "docs/scenarios/422-pricing-and-checkout.md",
+      "en": {
+        "title": "Plans and billing",
+        "summary": "xomoni.com/pricing shows Free, Plus and Pro, and a one-time 30 days of Plus, and what stays free on every plan: every safety limit and your data. Polar, the merchant of record, takes the payment; /account/billing shows your plan, opens Polar's portal and checks your plan again. Until sales open, every Plus feature is a preview and nothing can be bought."
+      },
+      "fa": {
+        "title": "پله‌ها و صورت‌حساب",
+        "summary": "صفحه‌ی xomoni.com/pricing پله‌های Free، Plus و Pro و «۳۰ روز Plus» یک‌باره را نشان می‌دهد، و آنچه در هر پله رایگان می‌ماند: همه‌ی محدودیت‌های ایمنی و داده‌های شما. پرداخت را Polar، فروشنده‌ی رسمی، می‌گیرد؛ صفحه‌ی /account/billing پله‌ی شما را نشان می‌دهد، پورتال Polar را باز می‌کند و پله را دوباره می‌پرسد. تا فروش باز نشده، همه‌ی بخش‌های Plus پیش‌نمایش‌اند و چیزی خریدنی نیست."
+      }
+    },
+    {
+      "id": "terms-of-sale",
+      "area": "website",
+      "status": "preview",
+      "since": "unreleased",
+      "issues": [420],
+      "scenarios": "docs/scenarios/420-terms-of-sale.md",
+      "en": {
+        "title": "Terms of sale and refund policy",
+        "summary": "the terms of the coming paid plans, sold by Polar as merchant of record, and a 14-day refund policy, with Polar named on the privacy page. They are drafts waiting for the maintainer's approval: xomoni.com shows them only once they are approved, and they promise nothing about results on X."
+      },
+      "fa": {
+        "title": "شرایط فروش و سیاست بازپرداخت",
+        "summary": "شرایط پله‌های پولی که در راه‌اند، با فروش از طریق Polar به‌عنوان فروشنده‌ی رسمی، و سیاست بازپرداخت ۱۴ روزه، و نام Polar در صفحه‌ی حریم خصوصی. این‌ها پیش‌نویس‌اند و منتظر تأیید نگه‌دارنده‌ی پروژه: xomoni.com فقط پس از تأیید نشانشان می‌دهد، و هیچ وعده‌ای درباره‌ی نتیجه روی X نمی‌دهند."
       }
     }
   ],

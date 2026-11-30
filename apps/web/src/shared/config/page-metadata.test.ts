@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { describe, expect, it } from 'vitest';
 import {
+  AUTHOR,
   NOINDEX,
   SHARE_CARD_SIZE,
   SITE_CARD,
@@ -97,6 +98,12 @@ describe('publicPage (#513)', () => {
 
   it('leaves a public page indexable', () => {
     expect(publicPage({ path: '/install', title: 'Install', description: 'Install it.' })).not.toHaveProperty('robots');
+  });
+});
+
+describe('the site’s author (#513)', () => {
+  it('is Omid Pirdehi, with his GitHub profile, the owner of the repository', () => {
+    expect(AUTHOR).toEqual({ name: 'Omid Pirdehi', url: 'https://github.com/pirdehi' });
   });
 });
 

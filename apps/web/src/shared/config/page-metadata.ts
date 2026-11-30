@@ -24,6 +24,9 @@ export const SITE_TITLE = 'Xomoni — Your Brand Management System';
 export const SITE_DESCRIPTION =
   'Your brand management system, starting with X: find, understand and clean up what you have posted, from your own computer. No X password. Free and open source.';
 
+/** Xomoni's author, with his public profile on GitHub, the owner of the repository (the pages' `author`). */
+export const AUTHOR = { name: 'Omid Pirdehi', url: 'https://github.com/pirdehi' } as const;
+
 /** How the root layout's template turns a page's own title into its full one (`Install · Xomoni`). */
 export const TITLE_TEMPLATE = `%s · ${SITE_NAME}`;
 

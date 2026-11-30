@@ -4,7 +4,7 @@
 - Date: 2026-10-31
 - Amended: 2026-11-05 (#147: Trusted Types, violation reports, tighter images, a resource policy and an Origin check)
 - Amended: 2026-11-14 (the Vercel Toolbar is off for every deployment)
-- Amended: 2026-11-30 (#513: the share cards and the icons are embeddable; JSON-LD that the browser never makes)
+- Amended: 2026-11-30 (#513: the share cards and the icons are embeddable)
 - Amended: 2026-11-24 (#421, ADR-0042: `form-action` also admits Polar's checkout and portal origins, named exactly)
 
 ## Context
@@ -29,7 +29,7 @@ The site is mostly static (landing, legal and risks pages, the auth pages' shell
      - the icons (`/favicon.ico`, `/icon.png`, `/apple-icon.png`) and every share card (`/:path*/opengraph-image`, #513), which LinkedIn, X, Slack, Discord, Bluesky, Mastodon and the rest load from their own pages to preview a shared link. The cards are drawn once at build time from the repository's files (a unit test checks every card route is covered, and that pages, the dashboard's screenshots and the API are not).
    - `Permissions-Policy` turning off camera, microphone, location, payment and USB. It lists only features browsers still know: `browsing-topics` was removed on 2026-11-01, because current Chrome no longer recognizes it and logged an error on every page.
 2. We use the static policy, not nonces, and keep the pages static.
-3. To make up for `'unsafe-inline'`, the website never renders raw HTML: ESLint forbids `dangerouslySetInnerHTML` in `apps/web`. Structured data for search engines (#513) is a `<script type="application/ld+json">` on the home page whose text React writes, with every `<` escaped (`jsonLdText`). React can make a `<script>` in the browser only through `innerHTML`, which the Trusted Types policy refuses, so the browser never makes it: `SoftwareApplicationJsonLd` renders the script on the server and while hydrating the server's copy (React reads a store's server snapshot only then), and keeps it once hydrated; whenever the browser draws the component itself (a navigation inside the site, a page whose HTML came as an empty shell, or a page React redraws because it couldn't hydrate it), it renders nothing. Search engines and link previews read the server's HTML, which always has it.
+3. To make up for `'unsafe-inline'`, the website never renders raw HTML: ESLint forbids `dangerouslySetInnerHTML` in `apps/web`.
 4. Every end-to-end test fails if the browser blocks anything on the site under the policy (`apps/web/e2e/support/test.ts`), so a change that needs a new origin must add it to the policy on purpose.
 5. **Trusted Types** (#147, outside `next dev`, which needs `eval`): `require-trusted-types-for 'script'; trusted-types default`. Every script sink (`innerHTML`, `insertAdjacentHTML`, `script.src`, `eval` and the rest) refuses plain strings, and only one policy may exist, named `default`. `src/instrumentation-client.ts` creates it before React hydrates (`shared/config/trusted-types.ts`):
    - `createScriptURL` lets through the site's own bundles (`/_next/static/` on the page's origin), which Turbopack loads by setting `script.src`, and Turnstile's loader (`https://challenges.cloudflare.com/turnstile/v0/`). It returns the string unchanged: Turbopack finds a loaded bundle again by its exact `src`, and an absolute URL in place of a relative one left client-side navigation hanging.

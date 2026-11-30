@@ -63,7 +63,7 @@ const unescape = (value: string) =>
     .replaceAll('&gt;', '>')
     .replaceAll('&amp;', '&');
 
-/** A page's preview as an app reads it: the `<meta>` and `<link>` tags of its `<head>`, and its JSON-LD. */
+/** A page's preview as an app reads it: the `<meta>` and `<link>` tags of its `<head>`. */
 interface Preview {
   status: number;
   html: string;
@@ -72,7 +72,6 @@ interface Preview {
   /** Every `<meta>` key, in order, to find repeats and forbidden ones. */
   metaKeys: string[];
   canonical: string | undefined;
-  jsonLd: unknown[];
 }
 
 /** Reads the preview tags in `html`'s head (or the whole document, for a page whose metadata streams). */
@@ -91,10 +90,7 @@ function previewOf(status: number, html: string, scope: 'head' | 'document' = 'h
       if (!meta.has(key)) meta.set(key, attrs.get('content') ?? '');
     } else if (attrs.get('rel') === 'canonical') canonical = attrs.get('href');
   }
-  const jsonLd = [...part.matchAll(/<script[^>]*\stype="application\/ld\+json"[^>]*>([^<]*)<\/script>/g)].map(
-    ([, text]) => JSON.parse(text!) as unknown,
-  );
-  return { status, html, meta, metaKeys, canonical, jsonLd };
+  return { status, html, meta, metaKeys, canonical };
 }
 
 /** Fetches `path` as the app with user agent `agent` does: the server's HTML, no JavaScript, no redirect followed. */
@@ -200,27 +196,7 @@ test.describe('social link previews (#513)', { tag: '@task-513' }, () => {
     expect(bodies.size).toBe(OWN_CARDS.length);
   });
 
-  test('S513-05 the home page describes Xomoni to search engines as a free browser application', async ({
-    request,
-  }) => {
-    // In the page's body, where the home page renders it; never in the head of another page.
-    const { jsonLd } = await fetchPreview(request, '/', CRAWLERS.linkedin, 'document');
-    expect(jsonLd).toHaveLength(1);
-    expect(jsonLd[0]).toMatchObject({
-      '@context': 'https://schema.org',
-      '@type': 'SoftwareApplication',
-      name: 'Xomoni',
-      url: SITE,
-      applicationCategory: 'BrowserApplication',
-      operatingSystem: 'Chrome, Edge, Brave',
-      offers: { '@type': 'Offer', price: '0' },
-      image: `${SITE}/opengraph-image`,
-      author: { '@type': 'Person', name: 'Omid Pirdehi', url: 'https://github.com/pirdehi' },
-    });
-    await expectCard(await fetchCard(request, (jsonLd[0] as { image: string }).image), 'JSON-LD image');
-  });
-
-  test('S513-06 a link with tracking parameters still names the page’s own address, with no query', async ({
+  test('S513-05 a link with tracking parameters still names the page’s own address, with no query', async ({
     request,
   }) => {
     const preview = await fetchPreview(request, '/install?utm_source=linkedin&utm_medium=social&fbclid=abc123');
@@ -229,7 +205,7 @@ test.describe('social link previews (#513)', { tag: '@task-513' }, () => {
     expect(preview.meta.get('og:url')).toBe(`${SITE}/install`);
   });
 
-  test('S513-07 a link with a trailing slash leads to the page without it, and its card', async ({ request }) => {
+  test('S513-06 a link with a trailing slash leads to the page without it, and its card', async ({ request }) => {
     const response = await request.get('/privacy/', {
       headers: { 'user-agent': CRAWLERS.linkedin },
       maxRedirects: 0,
@@ -239,7 +215,7 @@ test.describe('social link previews (#513)', { tag: '@task-513' }, () => {
     expectOwnPreview(await fetchPreview(request, '/privacy'), PUBLIC_PAGES[3], '/privacy');
   });
 
-  test('S513-08 an old share’s card address, with another version in its query, still answers the card', async ({
+  test('S513-07 an old share’s card address, with another version in its query, still answers the card', async ({
     request,
   }) => {
     const current = await (
@@ -249,7 +225,7 @@ test.describe('social link previews (#513)', { tag: '@task-513' }, () => {
     expect(old.equals(current)).toBe(true);
   });
 
-  test('S513-09 a broken link answers 404, stays out of search engines and claims no other page', async ({
+  test('S513-08 a broken link answers 404, stays out of search engines and claims no other page', async ({
     request,
   }) => {
     for (const path of ['/no-such-page', '/install/no-such-step']) {
@@ -261,7 +237,7 @@ test.describe('social link previews (#513)', { tag: '@task-513' }, () => {
     }
   });
 
-  test('S513-10 a month with no digest answers 404 with no address of its own', async ({ request }) => {
+  test('S513-09 a month with no digest answers 404 with no address of its own', async ({ request }) => {
     const preview = await fetchPreview(request, '/algorithm/1999-01');
     expect(preview.status).toBe(404);
     expect(preview.meta.get('robots')).toContain('noindex');
@@ -269,7 +245,7 @@ test.describe('social link previews (#513)', { tag: '@task-513' }, () => {
     expect(preview.canonical).toBeUndefined();
   });
 
-  test('S513-11 with Supabase unreachable, a public page’s preview is still all in its HTML', async ({ page }) => {
+  test('S513-10 with Supabase unreachable, a public page’s preview is still all in its HTML', async ({ page }) => {
     // The browser can't reach Supabase; the page's preview needs nothing from it.
     const supabase = new URL(process.env.SUPABASE_URL ?? 'http://127.0.0.1:54321');
     await page.route(
@@ -283,7 +259,7 @@ test.describe('social link previews (#513)', { tag: '@task-513' }, () => {
     expect(image?.startsWith(`${SITE}/install/opengraph-image`), image ?? 'no og:image').toBe(true);
   });
 
-  test('S513-12 a link to a signed-in page, opened signed out, previews the sign-in page, not the home page', async ({
+  test('S513-11 a link to a signed-in page, opened signed out, previews the sign-in page, not the home page', async ({
     request,
   }) => {
     const response = await request.get('/dashboard', {
@@ -297,7 +273,7 @@ test.describe('social link previews (#513)', { tag: '@task-513' }, () => {
     expect(preview.canonical).toBe(`${SITE}/login`);
   });
 
-  test('S513-13 signed-in pages stay out of search engines and never name the home page as theirs', async ({
+  test('S513-12 signed-in pages stay out of search engines and never name the home page as theirs', async ({
     page,
   }) => {
     const email = uniqueEmail('previews');
@@ -315,7 +291,7 @@ test.describe('social link previews (#513)', { tag: '@task-513' }, () => {
     }
   });
 
-  test('S513-14 a card holds nobody’s data: the same bytes signed in or not, and no cookie', async ({
+  test('S513-13 a card holds nobody’s data: the same bytes signed in or not, and no cookie', async ({
     page,
     request,
   }) => {
@@ -332,7 +308,7 @@ test.describe('social link previews (#513)', { tag: '@task-513' }, () => {
     }
   });
 
-  test('S513-15 only the cards and icons may be loaded by other sites; pages and data keep to the site', async ({
+  test('S513-14 only the cards and icons may be loaded by other sites; pages and data keep to the site', async ({
     request,
   }) => {
     for (const path of ['/opengraph-image', '/terms/opengraph-image', '/favicon.ico', '/icon.png', '/apple-icon.png'])
@@ -341,19 +317,17 @@ test.describe('social link previews (#513)', { tag: '@task-513' }, () => {
       expect((await request.get(path)).headers()['cross-origin-resource-policy'], path).toBe('same-origin');
   });
 
-  test('S513-16 no page names an X or LinkedIn account the maintainer hasn’t confirmed', async ({ request }) => {
+  test('S513-15 no page names an X or LinkedIn account the maintainer hasn’t confirmed', async ({ request }) => {
     for (const page of PUBLIC_PAGES) {
       const preview = await fetchPreview(request, page.path);
       expect(
         preview.metaKeys.filter((key) => /^twitter:(site|creator)/.test(key)),
         page.path,
       ).toEqual([]);
-      const { jsonLd } = await fetchPreview(request, page.path, CRAWLERS.linkedin, 'document');
-      expect(JSON.stringify(jsonLd), page.path).not.toContain('sameAs');
     }
   });
 
-  test('S513-17 pages kept out of search engines stay out, and claim no address', async ({ request }) => {
+  test('S513-16 pages kept out of search engines stay out, and claim no address', async ({ request }) => {
     for (const path of ['/welcome', '/connect', '/health-alert/stop', '/weekly-email/stop', '/auth/confirm']) {
       const preview = await fetchPreview(request, path);
       expect(preview.meta.get('robots'), path).toContain('noindex');
@@ -362,7 +336,7 @@ test.describe('social link previews (#513)', { tag: '@task-513' }, () => {
     }
   });
 
-  test('S513-18 a page with no card of its own shares the site’s card, never none', async ({ request }) => {
+  test('S513-17 a page with no card of its own shares the site’s card, never none', async ({ request }) => {
     for (const page of PUBLIC_PAGES.filter((p) => !OWN_CARDS.includes(p))) {
       const preview = await fetchPreview(request, page.path);
       expect(new URL(preview.meta.get('og:image')!).pathname, page.path).toBe('/opengraph-image');
@@ -371,12 +345,12 @@ test.describe('social link previews (#513)', { tag: '@task-513' }, () => {
     await expectCard(await fetchCard(request, `${SITE}/opengraph-image`), 'the site’s card');
   });
 
-  test('S513-19 an app that sends no user agent and no cookie gets the whole preview too', async ({ request }) => {
+  test('S513-18 an app that sends no user agent and no cookie gets the whole preview too', async ({ request }) => {
     const preview = await fetchPreview(request, '/risks', '');
     expectOwnPreview(preview, PUBLIC_PAGES[2], '/risks');
   });
 
-  test('S513-20 going back from /install to the home page puts the home page’s address back', async ({ page }) => {
+  test('S513-19 going back from /install to the home page puts the home page’s address back', async ({ page }) => {
     await page.goto('/');
     expect(await liveAddress(page)).toEqual({ canonical: SITE, url: SITE });
     await page.locator('a[href="/install"]:visible').first().click();
@@ -387,33 +361,28 @@ test.describe('social link previews (#513)', { tag: '@task-513' }, () => {
     await expect.poll(() => liveAddress(page)).toEqual({ canonical: SITE, url: SITE });
   });
 
-  test('S513-21 coming back to the home page inside the site breaks nothing, and a reload has its JSON-LD', async ({
+  test('S513-20 going on from /privacy to /terms and back puts /privacy’s title, description and card back', async ({
     page,
   }) => {
-    // The test fails on any Content-Security-Policy or Trusted Types violation (support/test.ts): the browser never
-    // makes the JSON-LD script itself, it only keeps the server's.
-    const jsonLd = page.locator('script[type="application/ld+json"]');
-    await page.goto('/risks');
-    await page.locator('a[href="/"]:visible').first().click();
-    await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    for (const path of ['/privacy', '/install']) {
-      await page.locator(`a[href="${path}"]:visible`).first().click();
-      await expect(page).toHaveURL(new RegExp(`${path}$`));
-      await page.goBack();
-      await expect(page).toHaveURL(/\/$/);
-      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    }
-    expect(await jsonLd.count()).toBeLessThanOrEqual(1);
-    await page.reload();
-    await expect(jsonLd).toHaveCount(1);
-    expect(JSON.parse((await jsonLd.textContent()) ?? '')).toMatchObject({
-      '@type': 'SoftwareApplication',
-      name: 'Xomoni',
-    });
+    // The test fails on any Content-Security-Policy or Trusted Types violation (support/test.ts).
+    const shared = () =>
+      page.evaluate(() => ({
+        title: document.title,
+        description: document.querySelector('meta[property="og:description"]')?.getAttribute('content') ?? null,
+        image: new URL(document.querySelector('meta[property="og:image"]')?.getAttribute('content') ?? '').pathname,
+      }));
+    await page.goto('/privacy');
+    const privacy = await shared();
+    expect(privacy).toMatchObject({ title: 'Privacy Policy · Xomoni', image: '/privacy/opengraph-image' });
+    await page.locator('a[href="/terms"]:visible').first().click();
+    await expect(page).toHaveURL(/\/terms$/);
+    await expect.poll(shared).toMatchObject({ title: 'Terms of Use · Xomoni', image: '/terms/opengraph-image' });
+    await page.goBack();
+    await expect(page).toHaveURL(/\/privacy$/);
+    await expect.poll(shared).toEqual(privacy);
   });
 
-  test('S513-22 every card has a text alternative, in English like the page', async ({ request }) => {
+  test('S513-21 every card has a text alternative, in English like the page', async ({ request }) => {
     for (const page of PUBLIC_PAGES) {
       const preview = await fetchPreview(request, page.path);
       const alt = preview.meta.get('og:image:alt');
@@ -424,13 +393,13 @@ test.describe('social link previews (#513)', { tag: '@task-513' }, () => {
     }
   });
 
-  test('S513-23 the home page with its JSON-LD has no serious accessibility violation', async ({ page }) => {
+  test('S513-22 the home page, with its preview tags, has no serious accessibility violation', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expectNoSeriousA11yViolations(page);
   });
 
-  test('S513-24 X, Slack, Discord, WhatsApp, Telegram, iMessage, Bluesky and Mastodon find it in the head', async ({
+  test('S513-23 X, Slack, Discord, WhatsApp, Telegram, iMessage, Bluesky and Mastodon find it in the head', async ({
     request,
   }) => {
     for (const [app, agent] of Object.entries(CRAWLERS))
@@ -438,7 +407,7 @@ test.describe('social link previews (#513)', { tag: '@task-513' }, () => {
         expectOwnPreview(await fetchPreview(request, page.path, agent), page, `${app} ${page.path}`);
   });
 
-  test('S513-25 a page on another site shows the card, and still can’t load the site’s other pictures', async ({
+  test('S513-24 a page on another site shows the card, and still can’t load the site’s other pictures', async ({
     page,
     baseURL,
   }) => {
@@ -468,7 +437,7 @@ test.describe('social link previews (#513)', { tag: '@task-513' }, () => {
     }
   });
 
-  test('S513-26 the card stays the same across visits: one address, the same bytes', async ({ page, request }) => {
+  test('S513-25 the card stays the same across visits: one address, the same bytes', async ({ page, request }) => {
     await page.goto('/privacy');
     const first = await page.locator('meta[property="og:image"]').getAttribute('content');
     await page.reload();

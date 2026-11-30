@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from 'next/font/google';
 import { ExtensionSessionSync } from '@/modules/extension/ui/extension-session-sync';
 import { billingPagesOn } from '@/shared/config/billing-pages';
 import {
+  AUTHOR,
   SITE_DESCRIPTION,
   SITE_NAME,
   SITE_OPEN_GRAPH,
@@ -10,7 +11,6 @@ import {
   SITE_TITLE,
   TITLE_TEMPLATE,
 } from '@/shared/config/page-metadata';
-import { AUTHOR } from '@/shared/config/structured-data';
 import { BillingPagesProvider } from '@/shared/ui/billing-pages';
 import { SiteFluentProvider } from '@/shared/ui/fluent-provider';
 import './globals.css';

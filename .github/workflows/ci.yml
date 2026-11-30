@@ -100,6 +100,7 @@ jobs:
   # shard with its own Supabase, so its one worker shares an Auth server and an inbox with no other; and the built
   # extension on x.com pages served from synthetic fixtures with no network (ADR-0040), which needs neither the site
   # nor Supabase. Each part fails on a failed flow, a blocked policy or a serious accessibility violation (axe). The
+  # website's tests take three shards since two outgrew 30 minutes in Edge (#423), as the extension's took four. The
   # gate below, `e2e`, is what branch protection requires.
   e2e-parts:
     name: e2e (${{ matrix.part }})
@@ -111,10 +112,13 @@ jobs:
         include:
           - part: website-1
             suite: website
-            shard: 1/2
+            shard: 1/3
           - part: website-2
             suite: website
-            shard: 2/2
+            shard: 2/3
+          - part: website-3
+            suite: website
+            shard: 3/3
           - part: extension-1
             suite: extension
             shard: 1/4
@@ -194,10 +198,13 @@ jobs:
         include:
           - part: website-1
             suite: website
-            shard: 1/2
+            shard: 1/3
           - part: website-2
             suite: website
-            shard: 2/2
+            shard: 2/3
+          - part: website-3
+            suite: website
+            shard: 3/3
           - part: extension-1
             suite: extension
             shard: 1/4

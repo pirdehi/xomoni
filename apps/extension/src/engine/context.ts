@@ -186,6 +186,11 @@ export class JobContext {
   private homeRead = false;
   private outageSince = 0;
   private progressAtOutage = -1;
+  /**
+   * This run has its X window: its first `connect` found it open or opened it. From then on, no window means the
+   * person closed it, and the run never opens another (#535).
+   */
+  private hasWindow = false;
 
   /** The X tab this run drives (a port; the dashboard's adapter is `worker-tab.ts`). */
   readonly xTab: XTab;
@@ -301,14 +306,19 @@ export class JobContext {
    * time in a run, it then reads a fresh load of X's Home the same way, since X shows some notices there only (#377):
    * the X window it opened is on one; otherwise it loads Home at the reading pace (`openPage`). Opening the window is a
    * page load too, counted against the read caps and budget like any other.
+   *
+   * Only the run's first connection opens the window, when the job starts or resumes. A later one, after a wait,
+   * throws `WorkerGone` when the window is gone: the person closed it, which pauses the job (#535).
    */
   async connect(): Promise<PageInfo> {
     this.status('Connecting to the X window…');
     const opened = (await this.xTab.current()) == null;
     if (opened) {
+      if (this.hasWindow) throw new WorkerGone();
       await this.xTab.open();
       this.limiter.after('read', 'done', readBudgetFor(HOME_URL));
     }
+    this.hasWindow = true;
     await this.xTab.keepLoaded();
     const account = await db.accounts.get(this.job.accountId);
     this.handle ||= account?.handle ?? '';

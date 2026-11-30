@@ -45,6 +45,9 @@ const IDLE: RunnerState = {
 
 type StopRequest = { state: Extract<JobState, 'paused' | 'cancelled'>; reason: string };
 
+/** Why a job is paused when the person closed its X window (#535); only Resume, or a new start, opens it again. */
+const WINDOW_CLOSED = 'The X window was closed. Resume to open it again.';
+
 /**
  * Runs one job at a time in this dashboard tab, through the platform `ports` it is given (#11). The dashboard's
  * instance, wired to Chrome, is `runner` in `platform.ts`.
@@ -133,6 +136,16 @@ export class Runner {
     this.controller.abort();
   }
 
+  /**
+   * The person closed the run's X window (#535): the run stops at once, in the middle of a wait too, and the job ends
+   * paused with `WINDOW_CLOSED`. A Pause or Cancel pressed before keeps its own reason.
+   */
+  private windowClosed(controller: AbortController) {
+    if (controller.signal.aborted) return;
+    this.set({ status: 'stopping', message: 'The X window was closed. Pausing…', waitUntil: null });
+    controller.abort(new WorkerGone());
+  }
+
   private async execute(job: Job) {
     const controller = new AbortController();
     this.controller = controller;
@@ -171,6 +184,8 @@ export class Runner {
 
     let final: { state: JobState; reason: string };
     let stoppedByYou: boolean;
+    // Closing the X window pauses the job at once, not at its next step (#535).
+    const unwatch = this.ports.xTab.onClosed(() => this.windowClosed(controller));
     try {
       await ctx.save();
       await ctx.init();
@@ -187,11 +202,12 @@ export class Runner {
       // hears of it, and the job ends blocked rather than paused (PLAYBOOK §7).
       const safetyStop = err instanceof Stop && (err.risk != null || err.state === 'blocked');
       if (err instanceof Stop && err.risk) await recordRisk(job.accountId, err.risk).catch(() => {});
-      stoppedByYou = !safetyStop && (err instanceof Aborted || controller.signal.aborted);
+      // The run stopped because the person closed the X window (`windowClosed`), not because they pressed Pause.
+      const closed = !safetyStop && controller.signal.reason instanceof WorkerGone;
+      stoppedByYou = !safetyStop && !closed && (err instanceof Aborted || controller.signal.aborted);
       if (stoppedByYou) final = this.requestedStop() ?? { state: 'paused', reason: 'Stopped.' };
+      else if (closed || err instanceof WorkerGone) final = { state: 'paused', reason: WINDOW_CLOSED };
       else if (err instanceof Stop) final = { state: err.state, reason: err.message };
-      else if (err instanceof WorkerGone)
-        final = { state: 'paused', reason: 'The X window was closed. Resume to open it again.' };
       else if (err instanceof PageError)
         final = {
           state: 'paused',
@@ -199,6 +215,7 @@ export class Runner {
         };
       else final = { state: 'failed', reason: err instanceof Error ? err.message : String(err) };
     }
+    unwatch();
     this.ports.notifier.clear(ATTENTION_ID);
     // After the runner recorded the stop's risk event, so the report includes it.
     job.health = await ctx.health().catch(() => job.health);

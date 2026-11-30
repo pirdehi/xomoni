@@ -168,23 +168,47 @@ export class WorkerTab implements XTab {
       if (!info && !reloaded && (Date.now() - started > 10_000 || (await this.discarded()))) {
         reloaded = true;
         const id = await this.current();
-        if (id != null) await chrome.tabs.reload(id);
+        if (id != null) await this.gone(chrome.tabs.reload(id));
       }
       await sleep(500, signal);
     }
     throw new NotReady('The X window did not finish loading');
   }
 
-  /** Full navigation; X re-renders from scratch, which keeps state predictable. */
+  /**
+   * Full navigation; X re-renders from scratch, which keeps state predictable. Throws `WorkerGone` when the worker tab
+   * is closed, before or during the load: it never opens a new one, since closing the X window is how the person
+   * stops a job (#535). Only a run's start or resume opens it (`open`).
+   */
   async navigate(url: string, signal: AbortSignal): Promise<PageInfo> {
     const existing = await this.current();
-    if (existing == null) {
-      await this.open(url);
-      return this.waitReady(signal);
-    }
+    if (existing == null) throw new WorkerGone();
     const before = await this.ping();
-    await chrome.tabs.update(existing, { url });
+    await this.gone(chrome.tabs.update(existing, { url }));
     return this.waitReady(signal, before?.bootId);
+  }
+
+  /**
+   * Calls `listener` when the worker tab is closed, as when the person closes the X window, until the returned
+   * function is called (#535). Chrome reports every tab that closes; only the worker's calls it, never one of the
+   * person's own x.com tabs. `close` forgets the worker first, so closing it for a sign-out calls nobody.
+   */
+  onClosed(listener: () => void): () => void {
+    const removed = (tabId: number) => {
+      if (tabId === this.tabId) listener();
+    };
+    chrome.tabs.onRemoved.addListener(removed);
+    return () => chrome.tabs.onRemoved.removeListener(removed);
+  }
+
+  /** Waits for a call on the worker tab; Chrome's refusal because the tab closed meanwhile becomes `WorkerGone`. */
+  private async gone<T>(call: Promise<T>): Promise<T> {
+    try {
+      return await call;
+    } catch (err) {
+      if ((await this.current()) == null) throw new WorkerGone();
+      throw err;
+    }
   }
 }
 

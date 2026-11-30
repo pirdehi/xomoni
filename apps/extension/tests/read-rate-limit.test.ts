@@ -188,6 +188,7 @@ const xTab = {
   navigate: vi.fn<(url: string, signal: AbortSignal) => Promise<PageInfo>>(),
   ping: vi.fn<() => Promise<PageInfo | null>>(),
   send: vi.fn<(command: ActorCommand) => Promise<unknown>>(),
+  onClosed: vi.fn<(listener: () => void) => () => void>(),
 };
 const ports: EnginePorts = {
   xTab: xTab as unknown as EnginePorts['xTab'],
@@ -218,6 +219,7 @@ describe('a read X refuses with a 429, run to its end (#392)', () => {
     await upsertAccount({ id: ACCOUNT, handle: 'me' });
     // The X window is open on Home; every page Xomoni loads answers, drawn, with no notice.
     xTab.current.mockResolvedValue(7);
+    xTab.onClosed.mockReturnValue(() => {});
     xTab.keepLoaded.mockResolvedValue();
     xTab.discarded.mockResolvedValue(false);
     xTab.waitReady.mockResolvedValue(page());

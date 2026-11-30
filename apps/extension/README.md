@@ -61,12 +61,12 @@ src/
     net.ts                matches X's responses to actions; feeds the inventory
   background/sw.ts        stores observations in IndexedDB; opens the dashboard; handles notification clicks
   engine/
-    runner.ts             one job at a time (Web Lock); pause, resume, cancel; login hand-off loop
+    runner.ts             one job at a time (Web Lock); pause, resume, cancel; login hand-off loop; the X window closed pauses
     context.ts            safety policy per X error code; waiting for the person
     limiter.ts            delays, batches, work sessions, rolling caps, adaptive back-off, active hours
     cleanup.ts            sweep (search or timeline) and deep clean (item by item)
     scan.ts               profile, replies, likes, full-history and date-range scans
-    worker-tab.ts         the x.com worker window
+    worker-tab.ts         the x.com worker window: opened only when a job starts or resumes (#535)
   shared/                 types, Dexie database, parsers, rules, settings, notifications
     vault/                X's official files kept on the computer: importer, analytics CSV, ledger, timeline, export (ADR-0043)
   update/                 one-click updates of a zip install: a signed release, written into Xomoni's folder (ADR-0033)
@@ -110,4 +110,6 @@ Once a store lists Xomoni (`src/shared/store-listings.ts`, the same addresses as
 
 ## Safety
 
-Every behavior toward X follows the [safety playbook](../../docs/PLAYBOOK.md). Never forge headers, solve captchas, touch passwords or cookies, or hide automation ([ADR-0003](../../docs/adr/0003-no-credentials-no-evasion.md)).
+Every behavior toward X follows the [safety playbook](../../docs/PLAYBOOK.md).
+
+Closing the X window is how a person stops a job (#535). The job pauses at once, even in the middle of a wait, with *The X window was closed. Resume to open it again.* It keeps its progress, counts nothing as failed, and never opens the window again by itself: only starting or resuming a job opens it. Closing one of the person's own x.com tabs changes nothing. Never forge headers, solve captchas, touch passwords or cookies, or hide automation ([ADR-0003](../../docs/adr/0003-no-credentials-no-evasion.md)).

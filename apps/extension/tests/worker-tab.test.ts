@@ -208,6 +208,63 @@ describe('WorkerTab.close (#226)', () => {
   });
 });
 
+describe('WorkerTab.onClosed (#535)', () => {
+  it('tells when the person closes the X window, and stops telling once unsubscribed', async () => {
+    openTab();
+    await worker.current();
+    const closed = vi.fn();
+
+    const stop = worker.onClosed(closed);
+    chrome.tabs.onRemoved.dispatch(TAB_ID);
+    expect(closed).toHaveBeenCalledOnce();
+
+    stop();
+    chrome.tabs.onRemoved.dispatch(TAB_ID);
+    expect(closed).toHaveBeenCalledOnce();
+    expect(chrome.tabs.onRemoved.removeListener).toHaveBeenCalledWith(
+      chrome.tabs.onRemoved.addListener.mock.calls[0]![0],
+    );
+  });
+
+  it('never tells of another tab closing, such as one of the person’s own x.com tabs', async () => {
+    openTab();
+    await worker.current();
+    const closed = vi.fn();
+    worker.onClosed(closed);
+
+    chrome.tabs.onRemoved.dispatch(TAB_ID + 1, 99);
+
+    expect(closed).not.toHaveBeenCalled();
+  });
+
+  it('knows the X window it opened itself', async () => {
+    chrome.windows.create.mockImplementation(() => {
+      openTab();
+      return Promise.resolve({ id: WORKER_TAB.windowId, tabs: [WORKER_TAB] });
+    });
+    const closed = vi.fn();
+    worker.onClosed(closed);
+    await worker.open();
+
+    chrome.tabs.onRemoved.dispatch(WORKER_TAB.id);
+
+    expect(closed).toHaveBeenCalledOnce();
+  });
+
+  it('tells nobody when Xomoni closes the X window itself, as on signing out', async () => {
+    openTab();
+    await worker.current();
+    Object.assign(chrome.tabs, { remove: vi.fn(() => Promise.resolve()) });
+    const closed = vi.fn();
+    worker.onClosed(closed);
+
+    await worker.close();
+    chrome.tabs.onRemoved.dispatch(TAB_ID);
+
+    expect(closed).not.toHaveBeenCalled();
+  });
+});
+
 describe('notAnswered (#196)', () => {
   it('turns Chrome’s messaging errors into words for the Activity log', () => {
     expect(
@@ -387,20 +444,64 @@ describe('WorkerTab.waitReady', () => {
   it('throws WorkerGone when the tab is closed while it waits', async () => {
     await expect(worker.waitReady(signal())).rejects.toBeInstanceOf(WorkerGone);
   });
+
+  // Not a failure of the job: the person closed the X window as Chrome reloaded it (#535).
+  it('throws WorkerGone when the tab is closed as Chrome reloads it', async () => {
+    openTab();
+    const unloaded = { ...WORKER_TAB, discarded: true };
+    chrome.tabs.get.mockResolvedValue(unloaded);
+    reload.mockImplementation(() => {
+      chrome.tabs.get.mockRejectedValue(new Error(`No tab with id: ${TAB_ID}`));
+      return Promise.reject(new Error(`No tab with id: ${TAB_ID}`));
+    });
+
+    await expect(worker.waitReady(signal())).rejects.toBeInstanceOf(WorkerGone);
+    expect(reload).toHaveBeenCalledExactlyOnceWith(TAB_ID);
+  });
 });
 
 describe('WorkerTab.navigate', () => {
-  it('opens the worker window at the page when none is open', async () => {
-    chrome.windows.create.mockImplementation(() => {
-      openTab();
-      chrome.tabs.sendMessage.mockResolvedValue(page({ url: 'https://x.com/me/likes' }));
-      return Promise.resolve({ id: WORKER_TAB.windowId, tabs: [WORKER_TAB] });
+  // Closing the X window is how the person stops a job: a page load never opens it again (#535).
+  it('throws WorkerGone when no worker window is open, and never opens one', async () => {
+    await expect(worker.navigate('https://x.com/me/likes', new AbortController().signal)).rejects.toBeInstanceOf(
+      WorkerGone,
+    );
+    expect(chrome.windows.create).not.toHaveBeenCalled();
+    expect(chrome.tabs.update).not.toHaveBeenCalled();
+  });
+
+  it('throws WorkerGone when the window is closed as the page starts loading, opening none', async () => {
+    openTab();
+    chrome.tabs.sendMessage.mockResolvedValue(page());
+    chrome.tabs.update.mockImplementation(() => {
+      chrome.tabs.get.mockRejectedValue(new Error(`No tab with id: ${TAB_ID}`));
+      return Promise.reject(new Error(`No tab with id: ${TAB_ID}`));
     });
 
-    expect(await worker.navigate('https://x.com/me/likes', new AbortController().signal)).toMatchObject({
-      url: 'https://x.com/me/likes',
+    await expect(worker.navigate('https://x.com/me', new AbortController().signal)).rejects.toBeInstanceOf(WorkerGone);
+    expect(chrome.windows.create).not.toHaveBeenCalled();
+  });
+
+  it('throws WorkerGone when the window is closed while the page loads', async () => {
+    openTab();
+    chrome.tabs.sendMessage.mockResolvedValueOnce(page({ bootId: 'old' }));
+    chrome.tabs.update.mockImplementation(() => {
+      chrome.tabs.get.mockRejectedValue(new Error(`No tab with id: ${TAB_ID}`));
+      return Promise.resolve(WORKER_TAB);
     });
-    expect(chrome.windows.create).toHaveBeenCalledWith(expect.objectContaining({ url: 'https://x.com/me/likes' }));
+
+    await expect(worker.navigate('https://x.com/me', new AbortController().signal)).rejects.toBeInstanceOf(WorkerGone);
+    expect(chrome.windows.create).not.toHaveBeenCalled();
+  });
+
+  it('passes on Chrome refusing the load while the window is still open', async () => {
+    openTab();
+    chrome.tabs.sendMessage.mockResolvedValue(page());
+    chrome.tabs.update.mockRejectedValue(new Error('Cannot access a chrome:// URL'));
+
+    await expect(worker.navigate('https://x.com/me', new AbortController().signal)).rejects.toThrow(
+      'Cannot access a chrome:// URL',
+    );
   });
 
   it('loads the page in the worker tab and waits for the new page, not the old one', async () => {

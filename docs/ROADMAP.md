@@ -311,6 +311,7 @@ Every merge and every release passes the same written gate, enforced by commands
 | ✅ | 19 · Fixes found by the Library's scenarios: *Export JSON* saves what the search shows; a read left Ready by *Not now* is said to be ready, and can be started or cancelled on the Library; one read per account, refused by the engine too | [#440](https://github.com/pirdehi/xomoni/issues/440), [#441](https://github.com/pirdehi/xomoni/issues/441), [#442](https://github.com/pirdehi/xomoni/issues/442) | |
 | ✅ | 20 · The release smoke test: the candidate's zip and the previous release's in a real browser, a clean install, an update in place, a rollback and a move, run by the maintainer before a tag; `tooling/release-download.mjs` fetches a release checked against its `SHA256SUMS` | [#419](https://github.com/pirdehi/xomoni/issues/419) | |
 | ✅ | 19 · Tests that pass at any hour and in any time zone: the extension's browser tests run at night, local time, in every run, and the unit tests that show a day use the computer's calendar | [#414](https://github.com/pirdehi/xomoni/issues/414) | [#435](https://github.com/pirdehi/xomoni/pull/435) |
+| ✅ | 21 · Decision found by the scenarios: closing the X window pauses the job at once, even mid-wait, for every kind of job, and a job never opens the window again by itself; only starting or resuming one does | [#535](https://github.com/pirdehi/xomoni/issues/535) | |
 
 ## Phase 20 · R1: the first paid release (0.7.0) 🔄
 

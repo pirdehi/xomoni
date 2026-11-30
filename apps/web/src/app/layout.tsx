@@ -2,6 +2,15 @@ import type { Metadata, Viewport } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 import { ExtensionSessionSync } from '@/modules/extension/ui/extension-session-sync';
 import { billingPagesOn } from '@/shared/config/billing-pages';
+import {
+  AUTHOR,
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_OPEN_GRAPH,
+  SITE_ORIGIN,
+  SITE_TITLE,
+  TITLE_TEMPLATE,
+} from '@/shared/config/page-metadata';
 import { BillingPagesProvider } from '@/shared/ui/billing-pages';
 import { SiteFluentProvider } from '@/shared/ui/fluent-provider';
 import './globals.css';
@@ -10,31 +19,16 @@ const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] });
 const geistMono = Geist_Mono({ variable: '--font-geist-mono', subsets: ['latin'] });
 
 // Xomoni, Your Brand Management System (#528; a digital footprint manager before, #313): X today, LinkedIn next. The
-// description says only what works today. Open Graph and Twitter take each page's own title and description (Next.js
-// fills them in when `openGraph` has none), so they are not repeated here.
+// description says only what works today. Each public page names its own address, title, description and card with
+// `publicPage` (#513); these are the defaults of the pages that don't, which name no address of their own. The share
+// card is `opengraph-image.tsx`'s; Next.js copies the Open Graph title, description and card to `twitter:*`.
 export const metadata: Metadata = {
-  metadataBase: new URL('https://xomoni.com'),
-  title: {
-    default: 'Xomoni — Your Brand Management System',
-    template: '%s · Xomoni',
-  },
-  description:
-    'Your brand management system, starting with X: find, understand and clean up what you have posted, from your own computer. No X password. Free and open source.',
-  applicationName: 'Xomoni',
-  authors: [{ name: 'Omid Pirdehi', url: 'https://github.com/pirdehi' }],
-  openGraph: {
-    type: 'website',
-    siteName: 'Xomoni',
-    url: 'https://xomoni.com',
-    images: [
-      {
-        url: '/screens/overview.png',
-        width: 1440,
-        height: 1000,
-        alt: 'Xomoni’s dashboard for an X account: what is still on it, what Xomoni removed, and recent activity',
-      },
-    ],
-  },
+  metadataBase: new URL(SITE_ORIGIN),
+  title: { default: SITE_TITLE, template: TITLE_TEMPLATE },
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  authors: [AUTHOR],
+  openGraph: SITE_OPEN_GRAPH,
   twitter: { card: 'summary_large_image' },
 };
 

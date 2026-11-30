@@ -4,6 +4,7 @@
 - Date: 2026-10-31
 - Amended: 2026-11-05 (#147: Trusted Types, violation reports, tighter images, a resource policy and an Origin check)
 - Amended: 2026-11-14 (the Vercel Toolbar is off for every deployment)
+- Amended: 2026-11-30 (#513: the share cards and the icons are embeddable)
 - Amended: 2026-11-24 (#421, ADR-0042: `form-action` also admits Polar's checkout and portal origins, named exactly)
 
 ## Context
@@ -23,7 +24,9 @@ The site is mostly static (landing, legal and risks pages, the auth pages' shell
    - `Content-Security-Policy`: `default-src 'self'`; scripts from the site and Turnstile only (`'unsafe-inline'` allowed, `'unsafe-eval'` only in `next dev`); `connect-src` limited to the site and the deployment's own Supabase project over HTTPS and WebSockets (Realtime); Turnstile as the only frame; images from the site, `data:` and Google's avatar host `https://lh3.googleusercontent.com` (the dashboard drops avatars on any other host); `object-src 'none'`, `base-uri 'self'`, `form-action 'self'` and Polar's three page origins (`https://polar.sh`, `https://buy.polar.sh`, `https://sandbox.polar.sh`), where a purchase's Server Action sends the browser ([ADR-0042](0042-payments-and-entitlements-with-polar.md)), `frame-ancestors 'none'`; Trusted Types (below); violation reports (below); `upgrade-insecure-requests` except when the site runs over plain HTTP (local runs and CI).
    - `Strict-Transport-Security: max-age=63072000; includeSubDomains` (no `preload` until we decide to join the preload list).
    - `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Cross-Origin-Opener-Policy: same-origin`.
-   - `Cross-Origin-Resource-Policy: same-origin`: no other site may load the site's responses as images, scripts or media. The one exception is `/logo.png` (`cross-origin`), which Supabase's auth emails show and mail apps load from their own pages (`EMBEDDABLE_PATHS`; a unit test checks every image the email templates load is in it).
+   - `Cross-Origin-Resource-Policy: same-origin`: no other site may load the site's responses as images, scripts or media. The exceptions (`cross-origin`, `EMBEDDABLE_PATHS`) are pictures of Xomoni that never hold anyone's data:
+     - `/logo.png`, which Supabase's auth emails show and mail apps load from their own pages (a unit test checks every image the email templates load is in it);
+     - the icons (`/favicon.ico`, `/icon.png`, `/apple-icon.png`) and every share card (`/:path*/opengraph-image`, #513), which LinkedIn, X, Slack, Discord, Bluesky, Mastodon and the rest load from their own pages to preview a shared link. The cards are drawn once at build time from the repository's files (a unit test checks every card route is covered, and that pages, the dashboard's screenshots and the API are not).
    - `Permissions-Policy` turning off camera, microphone, location, payment and USB. It lists only features browsers still know: `browsing-topics` was removed on 2026-11-01, because current Chrome no longer recognizes it and logged an error on every page.
 2. We use the static policy, not nonces, and keep the pages static.
 3. To make up for `'unsafe-inline'`, the website never renders raw HTML: ESLint forbids `dangerouslySetInnerHTML` in `apps/web`.

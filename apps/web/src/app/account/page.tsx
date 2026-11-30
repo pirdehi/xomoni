@@ -6,9 +6,11 @@ import { AccountSettings } from '@/modules/auth/ui/account-settings';
 import { DeleteAccountSection } from '@/modules/auth/ui/delete-account';
 import { BillingAccountCard } from '@/modules/billing/ui/billing-section';
 import { billingPagesOn } from '@/shared/config/billing-pages';
+import { privatePage } from '@/shared/config/page-metadata';
 import { SiteFooter, SiteHeader } from '@/shared/ui/site-chrome';
 
-export const metadata: Metadata = { title: 'Account' };
+/** Signed in only, so out of search engines and with no address of its own to share (#513). */
+export const metadata: Metadata = privatePage('Account');
 
 /**
  * `/account`: sign-in email, password, sign-out and account deletion, and a way to billing while the pages for paid

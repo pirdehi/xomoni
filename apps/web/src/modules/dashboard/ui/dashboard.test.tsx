@@ -2,6 +2,7 @@
 import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { FeatureAccess } from '@/modules/billing/ui/plan-gate';
 import { INSTALL_URL } from '@/shared/config/site';
 import { createLiveDashboardServices, type LiveDashboardServices } from '../client/live';
 import type { DailyNumbers, DashboardSnapshot, Device, JobSummary } from '../domain/model';
@@ -145,13 +146,22 @@ function counts(row: HTMLElement) {
 describe('Dashboard', () => {
   let fake: ReturnType<typeof fakeServices>;
 
-  /** Renders one place of the dashboard (#245); Overview unless a test names another. */
-  function renderDashboard(initial: DashboardSnapshot, section: SectionId = 'overview') {
+  /**
+   * Renders one place of the dashboard (#245); Overview unless a test names another. `reach` is the server's answer
+   * for Reach (#423), left out unless a test gives one.
+   */
+  function renderDashboard(initial: DashboardSnapshot, section: SectionId = 'overview', reach?: FeatureAccess) {
     const path = section === 'overview' ? '/dashboard' : `/dashboard/${section}`;
     setLocation(path);
     // The address the browser holds, which the pickers read and write (#452).
     window.history.replaceState(null, '', path);
-    return render(<Dashboard viewer={VIEWER} initial={initial} section={place(section)} />);
+    return render(
+      reach ? (
+        <Dashboard viewer={VIEWER} initial={initial} section={place(section)} reach={reach} />
+      ) : (
+        <Dashboard viewer={VIEWER} initial={initial} section={place(section)} />
+      ),
+    );
   }
 
   beforeEach(() => {
@@ -869,6 +879,30 @@ describe('Dashboard', () => {
 
       expect(xomoni.ask).toHaveBeenCalledWith({ kind: 'open', page: 'vault', deviceId: 'dev-1' });
       expect(screen.queryAllByRole('button', { name: 'Open in Xomoni' }).length).toBeLessThanOrEqual(1);
+    });
+
+    it('opens Reach only with the server’s answer for the plan, and reads it from Xomoni only then (#423)', async () => {
+      xomoni.read.mockClear();
+      link.current = { status: 'signed-in', deviceId: 'dev-1' };
+      const reachReads = () =>
+        xomoni.read.mock.calls.filter(([request]) => (request as { what?: string }).what === 'reach');
+      // No answer from the server: closed, as a plan that couldn't be checked.
+      const unchecked = renderDashboard({ devices: [device()], jobs: [] }, 'reach');
+      expect(screen.getByRole('region', { name: 'We couldn’t check your plan' })).toBeInTheDocument();
+      unchecked.unmount();
+      const free = renderDashboard({ devices: [device()], jobs: [] }, 'reach', {
+        open: false,
+        reason: 'plan',
+        needs: 'plus',
+        pricing: true,
+      });
+      expect(screen.getByRole('region', { name: 'Part of Plus' })).toBeInTheDocument();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(reachReads()).toEqual([]);
+      free.unmount();
+      renderDashboard({ devices: [device()], jobs: [] }, 'reach', { open: true, mark: 'preview', needs: 'plus' });
+      await waitFor(() => expect(reachReads()).toHaveLength(1));
+      expect(screen.getAllByText('Plus · preview').length).toBeGreaterThan(0);
     });
 
     it('offers no Open in Xomoni where the data will come from the cloud', () => {

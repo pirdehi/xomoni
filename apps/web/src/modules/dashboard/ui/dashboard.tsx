@@ -37,6 +37,7 @@ import {
   Warning16Filled,
 } from '@fluentui/react-icons';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { type FeatureAccess, UNCHECKED } from '@/modules/billing/ui/plan-gate';
 import { INSTALL_URL } from '@/shared/config/site';
 import { TextLink } from '@/shared/ui/links';
 import { isOnline, jobProgress, jobRemaining, jobStateView, relativeTime, type Tone } from '../domain/job-status';
@@ -408,11 +409,17 @@ export function Dashboard({
   viewer,
   initial,
   section,
+  reach = UNCHECKED,
 }: {
   viewer: DashboardViewer;
   initial: DashboardSnapshot;
   /** The place shown; places not built yet show what they will hold. */
   section: Section;
+  /**
+   * Whether Reach opens for the person's plan (`reach-website`, #423), as the server decided it for the Reach place.
+   * Without it, Reach stays closed as unchecked: the page never opens a paid part on its own.
+   */
+  reach?: FeatureAccess;
 }) {
   const s = useStyles();
   const {
@@ -553,7 +560,7 @@ export function Dashboard({
   } else if (section.id === 'comments') {
     content = <CommentsPlace xomoni={xomoni} now={now} />;
   } else if (section.id === 'reach') {
-    content = <ReachPlace xomoni={xomoni} />;
+    content = <ReachPlace xomoni={xomoni} access={reach} />;
   } else if (section.id === 'settings') {
     content = (
       <SettingsPlace

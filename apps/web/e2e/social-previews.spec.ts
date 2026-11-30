@@ -271,14 +271,16 @@ test.describe('social link previews (#513)', { tag: '@task-513' }, () => {
 
   test('S513-11 with Supabase unreachable, a public page’s preview is still all in its HTML', async ({ page }) => {
     // The browser can't reach Supabase; the page's preview needs nothing from it.
-    await page.route(/127\.0\.0\.1:54321|supabase\.co/, (route) => route.abort('internetdisconnected'));
+    const supabase = new URL(process.env.SUPABASE_URL ?? 'http://127.0.0.1:54321');
+    await page.route(
+      (url) => url.host === supabase.host,
+      (route) => route.abort('internetdisconnected'),
+    );
     await page.goto('/install');
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', `${SITE}/install`);
     await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', `${SITE}/install`);
-    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
-      'content',
-      new RegExp(`^${SITE}/install/opengraph-image`),
-    );
+    const image = await page.locator('meta[property="og:image"]').getAttribute('content');
+    expect(image?.startsWith(`${SITE}/install/opengraph-image`), image ?? 'no og:image').toBe(true);
   });
 
   test('S513-12 a link to a signed-in page, opened signed out, previews the sign-in page, not the home page', async ({

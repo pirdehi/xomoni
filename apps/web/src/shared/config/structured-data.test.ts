@@ -29,7 +29,7 @@ describe('Xomoni as a SoftwareApplication (#513)', () => {
   it('names no social account until the maintainer confirms which are Xomoni’s', () => {
     const text = jsonLdText(SOFTWARE_APPLICATION);
     expect(text).not.toContain('sameAs');
-    expect(text).not.toMatch(/x\.com|twitter\.com|linkedin\.com/);
+    for (const host of ['x.com', 'twitter.com', 'linkedin.com']) expect(text, host).not.toContain(host);
   });
 });
 

@@ -31,6 +31,12 @@ describe('X’s login routes (#20, PLAYBOOK D2)', () => {
   });
 });
 
+describe('X’s answer that the person is signed out (#20, PLAYBOOK D1)', () => {
+  it.each([32, 89, 215, 353])('reads code %i as signed out, for the person to log in again', (code) => {
+    expect(classify(event(401, errors(code)), 'DeleteTweet').outcome).toBe('logged_out');
+  });
+});
+
 describe('a write counts as done only when X’s answer to it says so (#22, #345)', () => {
   it('is done when X answered the request with data', () => {
     expect(classify(event(200, { data: { delete_tweet: { tweet_results: {} } } }), 'DeleteTweet')).toEqual({

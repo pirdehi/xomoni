@@ -91,7 +91,7 @@ function previewOf(status: number, html: string, scope: 'head' | 'document' = 'h
       if (!meta.has(key)) meta.set(key, attrs.get('content') ?? '');
     } else if (attrs.get('rel') === 'canonical') canonical = attrs.get('href');
   }
-  const jsonLd = [...part.matchAll(/<script type="application\/ld\+json">([^<]*)<\/script>/g)].map(
+  const jsonLd = [...part.matchAll(/<script[^>]*\stype="application\/ld\+json"[^>]*>([^<]*)<\/script>/g)].map(
     ([, text]) => JSON.parse(text!) as unknown,
   );
   return { status, html, meta, metaKeys, canonical, jsonLd };

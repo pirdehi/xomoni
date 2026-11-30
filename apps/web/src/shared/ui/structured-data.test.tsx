@@ -1,20 +1,19 @@
 // @vitest-environment happy-dom
-import { render } from '@testing-library/react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, type ReactNode } from 'react';
+import { createRoot, hydrateRoot } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
+import { afterEach, describe, expect, it } from 'vitest';
 import { SOFTWARE_APPLICATION } from '@/shared/config/structured-data';
-import { JSON_LD_ID, SoftwareApplicationJsonLd } from './structured-data';
+import { SoftwareApplicationJsonLd } from './structured-data';
 
-const OPEN = `<script id="${JSON_LD_ID}" type="application/ld+json">`;
+const OPEN = '<script type="application/ld+json">';
 
-/** The component as the server renders it: with no document at all. */
-function onServer(): string {
-  vi.stubGlobal('document', undefined);
-  try {
-    return renderToStaticMarkup(<SoftwareApplicationJsonLd />);
-  } finally {
-    vi.unstubAllGlobals();
-  }
+/** The script's text in `html`: what search engines read. */
+const textIn = (html: string) => html.slice(html.indexOf(OPEN) + OPEN.length, html.indexOf('</script>'));
+
+/** A Next.js page's part around the component, so React has a container to hydrate. */
+function Page({ children }: { children?: ReactNode }) {
+  return <main>{children}</main>;
 }
 
 describe('SoftwareApplicationJsonLd (#513)', () => {
@@ -23,32 +22,52 @@ describe('SoftwareApplicationJsonLd (#513)', () => {
   });
 
   it('is written by the server as one JSON-LD script holding Xomoni’s SoftwareApplication', () => {
-    const html = onServer();
+    const html = renderToString(<SoftwareApplicationJsonLd />);
     expect(html.startsWith(OPEN)).toBe(true);
-    expect(html.endsWith('</script>')).toBe(true);
-    const text = html.slice(OPEN.length, -'</script>'.length);
-    expect(JSON.parse(text)).toEqual(SOFTWARE_APPLICATION);
+    expect(JSON.parse(textIn(html))).toEqual(SOFTWARE_APPLICATION);
   });
 
   it('is data, not code: no src, no inline handler, and no markup inside', () => {
-    const html = onServer();
+    const html = renderToString(<SoftwareApplicationJsonLd />);
     expect(html).not.toMatch(/\ssrc=|\son\w+=/);
-    expect(html.slice(OPEN.length, -'</script>'.length)).not.toContain('<');
+    expect(textIn(html)).not.toContain('<');
   });
 
-  it('keeps the server’s script in the browser while hydrating, so the page keeps its JSON-LD', () => {
-    const server = document.createElement('script');
-    server.id = JSON_LD_ID;
-    server.type = 'application/ld+json';
-    document.body.append(server);
-    const { container } = render(<SoftwareApplicationJsonLd />);
-    expect(container.querySelector(`#${JSON_LD_ID}`)).not.toBeNull();
+  it('keeps the server’s script while hydrating it, and after: the same element, never made again', async () => {
+    const container = document.createElement('div');
+    container.innerHTML = renderToString(
+      <Page>
+        <SoftwareApplicationJsonLd />
+      </Page>,
+    );
+    document.body.append(container);
+    const server = container.querySelector('script');
+    expect(server).not.toBeNull();
+    await act(async () => {
+      hydrateRoot(
+        container,
+        <Page>
+          <SoftwareApplicationJsonLd />
+        </Page>,
+      );
+    });
+    // After the effects that compare the store again, too.
+    await act(async () => {});
+    expect(container.querySelectorAll('script')).toHaveLength(1);
+    expect(container.querySelector('script')).toBe(server);
   });
 
-  it('never makes the script in the browser itself, which Trusted Types would refuse', () => {
-    // A navigation inside the site, or a page whose HTML came without the script: the browser draws it alone.
-    const { container } = render(<SoftwareApplicationJsonLd />);
-    expect(container.innerHTML).toBe('');
-    expect(document.getElementById(JSON_LD_ID)).toBeNull();
+  it('never makes the script when the browser draws the page itself, which Trusted Types would refuse', async () => {
+    // A navigation inside the site, a page whose HTML came without the script, or a page React couldn't hydrate.
+    const container = document.createElement('div');
+    document.body.append(container);
+    await act(async () => {
+      createRoot(container).render(
+        <Page>
+          <SoftwareApplicationJsonLd />
+        </Page>,
+      );
+    });
+    expect(container.innerHTML).toBe('<main></main>');
   });
 });

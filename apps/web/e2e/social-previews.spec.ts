@@ -383,18 +383,30 @@ test.describe('social link previews (#513)', { tag: '@task-513' }, () => {
     await expect.poll(() => liveAddress(page)).toEqual({ canonical: SITE, url: SITE });
   });
 
-  test('S513-21 moving between pages and back keeps one JSON-LD script, within the site’s policy', async ({ page }) => {
-    // The test fails on any Content-Security-Policy or Trusted Types violation (support/test.ts).
-    await page.goto('/');
-    for (const path of ['/risks', '/privacy']) {
+  test('S513-21 coming back to the home page inside the site breaks nothing, and a reload has its JSON-LD', async ({
+    page,
+  }) => {
+    // The test fails on any Content-Security-Policy or Trusted Types violation (support/test.ts): the browser never
+    // makes the JSON-LD script itself, it only keeps the server's.
+    const jsonLd = page.locator('script[type="application/ld+json"]');
+    await page.goto('/risks');
+    await page.locator('a[href="/"]:visible').first().click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    for (const path of ['/privacy', '/install']) {
       await page.locator(`a[href="${path}"]:visible`).first().click();
       await expect(page).toHaveURL(new RegExp(`${path}$`));
       await page.goBack();
       await expect(page).toHaveURL(/\/$/);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     }
-    await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(1);
-    const text = await page.locator('script[type="application/ld+json"]').textContent();
-    expect(JSON.parse(text ?? '')).toMatchObject({ '@type': 'SoftwareApplication', name: 'Xomoni' });
+    expect(await jsonLd.count()).toBeLessThanOrEqual(1);
+    await page.reload();
+    await expect(jsonLd).toHaveCount(1);
+    expect(JSON.parse((await jsonLd.textContent()) ?? '')).toMatchObject({
+      '@type': 'SoftwareApplication',
+      name: 'Xomoni',
+    });
   });
 
   test('S513-22 every card has a text alternative, in English like the page', async ({ request }) => {

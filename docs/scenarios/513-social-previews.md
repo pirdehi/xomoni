@@ -55,7 +55,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 ## S513-05 · happy
 
 - Given a search engine reading the home page
-- When it reads the JSON-LD in the head
+- When it reads the page's JSON-LD, in the HTML the server sends
 - Then it finds one SoftwareApplication: Xomoni at https://xomoni.com, a BrowserApplication for Chrome, Edge and
   Brave, offered at 0, by Omid Pirdehi with his GitHub profile
 - And its image is the home page's card, which loads as a 1200 × 630 PNG
@@ -178,10 +178,11 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 ## S513-21 · cancel
 
-- Given a visitor on the home page
-- When they open /risks and /privacy inside the site and come back each time
-- Then the page keeps exactly one JSON-LD script, Xomoni's SoftwareApplication
-- And nothing breaks the site's Content-Security-Policy or Trusted Types
+- Given a visitor on /risks
+- When they go to the home page inside the site, open /privacy and /install from it and come back each time
+- Then the home page shows each time, and nothing breaks the site's Content-Security-Policy or Trusted Types: the
+  browser never makes the JSON-LD script itself
+- And once they reload the home page, it has exactly one JSON-LD script, Xomoni's SoftwareApplication
 - Test: apps/web/e2e/social-previews.spec.ts
 
 ## S513-22 · a11y

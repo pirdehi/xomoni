@@ -1,15 +1,32 @@
+'use client';
+
+import { useState } from 'react';
 import { SOFTWARE_APPLICATION, jsonLdText } from '@/shared/config/structured-data';
 
+/** The script's id: how the browser's copy of the component knows the server wrote the script into the page. */
+export const JSON_LD_ID = 'xomoni-software-application';
+
+/** On the server, always; in the browser, whether the page's HTML as the server sent it holds the script. */
+function writtenByServer(): boolean {
+  return typeof document === 'undefined' || document.getElementById(JSON_LD_ID) !== null;
+}
+
 /**
- * Xomoni's `SoftwareApplication` JSON-LD (#513), for the root layout's `<head>`. It is written as the script's text,
- * never as raw HTML (`jsonLdText` escapes every `<`).
+ * Xomoni's `SoftwareApplication` JSON-LD (#513), for the home page. It is the script's text, never raw HTML
+ * (`jsonLdText` escapes every `<`).
  *
- * It belongs in the root layout, not in the home page: React can make a `<script>` in the browser only through
- * `innerHTML`, which the site's Trusted Types policy refuses (ADR-0014), so a script in a page would break the page
- * after a navigation inside the site. The root layout is rendered on the server and only hydrated in the browser,
- * never made again, so this script never reaches a sink. It describes the product, not a page, so every page carries
- * it; the home page is the address it names.
+ * The browser never makes this script, it only keeps the server's. React can make a `<script>` in the browser only
+ * through `innerHTML`, which the site's Trusted Types policy refuses (ADR-0014), so a script made there would break
+ * the page. So the component renders the script on the server and while hydrating the server's copy, and nothing when
+ * the browser draws the page itself, after a navigation inside the site or on a page whose HTML came without it.
+ * Search engines and link previews read the server's HTML, which always has it.
  */
 export function SoftwareApplicationJsonLd() {
-  return <script type="application/ld+json">{jsonLdText(SOFTWARE_APPLICATION)}</script>;
+  const [written] = useState(writtenByServer);
+  if (!written) return null;
+  return (
+    <script id={JSON_LD_ID} type="application/ld+json">
+      {jsonLdText(SOFTWARE_APPLICATION)}
+    </script>
+  );
 }

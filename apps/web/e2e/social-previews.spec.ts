@@ -203,7 +203,8 @@ test.describe('social link previews (#513)', { tag: '@task-513' }, () => {
   test('S513-05 the home page describes Xomoni to search engines as a free browser application', async ({
     request,
   }) => {
-    const { jsonLd } = await fetchPreview(request, '/');
+    // In the page's body, where the home page renders it; never in the head of another page.
+    const { jsonLd } = await fetchPreview(request, '/', CRAWLERS.linkedin, 'document');
     expect(jsonLd).toHaveLength(1);
     expect(jsonLd[0]).toMatchObject({
       '@context': 'https://schema.org',
@@ -345,7 +346,8 @@ test.describe('social link previews (#513)', { tag: '@task-513' }, () => {
         preview.metaKeys.filter((key) => /^twitter:(site|creator)/.test(key)),
         page.path,
       ).toEqual([]);
-      expect(JSON.stringify(preview.jsonLd), page.path).not.toContain('sameAs');
+      const { jsonLd } = await fetchPreview(request, page.path, CRAWLERS.linkedin, 'document');
+      expect(JSON.stringify(jsonLd), page.path).not.toContain('sameAs');
     }
   });
 

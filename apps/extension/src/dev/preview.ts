@@ -40,6 +40,8 @@ const answers =
     update: answers(tab),
     sendMessage: (_id: number, msg: { command: { cmd: string } }) =>
       Promise.resolve(msg.command.cmd === 'ping' ? page : { outcome: 'done' }),
+    onRemoved: { addListener() {}, removeListener() {} },
+    onReplaced: { addListener() {} },
   },
   windows: {
     create: answers({ id: 1, tabs: [tab] }),

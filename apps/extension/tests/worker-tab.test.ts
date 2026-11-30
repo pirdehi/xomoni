@@ -88,6 +88,71 @@ describe('WorkerTab.current', () => {
   });
 });
 
+// Chrome unloads a tab to save memory by putting a new tab, with a new id, in its place (PLAYBOOK F5). The X window is
+// still open: a job goes on in it, and never takes it for closed (#535).
+describe('WorkerTab: a tab Chrome replaced, as when it unloads it', () => {
+  const NEW_ID = 42;
+  /** Chrome now knows the worker tab by `NEW_ID` only, unloaded. */
+  function replaced() {
+    chrome.tabs.get.mockImplementation((id?: number) =>
+      id === NEW_ID
+        ? Promise.resolve({ ...WORKER_TAB, id: NEW_ID, discarded: true })
+        : Promise.reject(new Error(`No tab with id: ${id}`)),
+    );
+    chrome.tabs.onReplaced.dispatch(NEW_ID, TAB_ID);
+  }
+
+  it('follows the worker tab to its new id, and remembers it for the service worker', async () => {
+    openTab();
+    expect(await worker.current()).toBe(TAB_ID);
+
+    replaced();
+
+    expect(await worker.current()).toBe(NEW_ID);
+    expect(await worker.discarded()).toBe(true);
+    expect(chrome.storage.session.set).toHaveBeenCalledWith({ workerTab: NEW_ID });
+  });
+
+  it('loads the next page in the tab Chrome put in its place, opening no window', async () => {
+    openTab();
+    await worker.current();
+    replaced();
+    chrome.tabs.sendMessage.mockResolvedValueOnce(page({ bootId: 'old' })).mockResolvedValue(page({ bootId: 'new' }));
+
+    expect(await worker.navigate('https://x.com/me', new AbortController().signal)).toMatchObject({ bootId: 'new' });
+    expect(chrome.tabs.update).toHaveBeenCalledWith(NEW_ID, { url: 'https://x.com/me' });
+    expect(chrome.windows.create).not.toHaveBeenCalled();
+  });
+
+  it('follows it from the id the session remembers, before this page has used it', async () => {
+    worker.onClosed(() => {});
+    openTab();
+
+    replaced();
+
+    await vi.waitFor(() => expect(chrome.storage.session.set).toHaveBeenCalledWith({ workerTab: NEW_ID }));
+  });
+
+  it('ignores another tab Chrome replaced', async () => {
+    openTab();
+    await worker.current();
+
+    chrome.tabs.onReplaced.dispatch(NEW_ID, TAB_ID + 1);
+
+    expect(await worker.current()).toBe(TAB_ID);
+    expect(chrome.storage.session.set).not.toHaveBeenCalled();
+  });
+
+  it('listens to Chrome once, however often it is used', async () => {
+    openTab();
+    await worker.current();
+    await worker.current();
+    worker.onClosed(() => {});
+
+    expect(chrome.tabs.onReplaced.addListener).toHaveBeenCalledOnce();
+  });
+});
+
 describe('WorkerTab.open', () => {
   it('returns the worker tab that is already open', async () => {
     openTab();

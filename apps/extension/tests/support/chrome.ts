@@ -21,8 +21,10 @@ export function stubChrome() {
   const emit = (key: string, oldValue: unknown, newValue: unknown) => {
     for (const listener of changeListeners) listener({ [key]: { oldValue, newValue } }, 'local');
   };
-  // chrome.tabs.onRemoved, keeping its listeners, so a test can close a tab as Chrome reports it (`dispatch`).
+  // chrome.tabs.onRemoved and onReplaced, keeping their listeners, so a test can close or replace a tab as Chrome
+  // reports it (`dispatch`).
   const removedListeners = new Set<TabRemoved>();
+  const replacedListeners = new Set<(addedTabId: number, removedTabId: number) => void>();
   const chrome = {
     runtime: {
       id: 'test-extension',
@@ -41,6 +43,15 @@ export function stubChrome() {
         /** Test only: tells the listeners that `tabId` closed with its window, as when the person closes it. */
         dispatch: (tabId: number, windowId = WORKER_TAB.windowId) => {
           for (const listener of [...removedListeners]) listener(tabId, { windowId, isWindowClosing: true });
+        },
+      },
+      onReplaced: {
+        addListener: vi.fn((listener: (addedTabId: number, removedTabId: number) => void) => {
+          replacedListeners.add(listener);
+        }),
+        /** Test only: tells the listeners that Chrome replaced `removedTabId` with `addedTabId`, as when it unloads a tab. */
+        dispatch: (addedTabId: number, removedTabId: number) => {
+          for (const listener of [...replacedListeners]) listener(addedTabId, removedTabId);
         },
       },
     },

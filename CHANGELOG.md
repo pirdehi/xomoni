@@ -6,7 +6,7 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Changed
 
-- **Closing the X window pauses the job** (#535). Closing the X window while a job runs now pauses it at once, even while it waits between steps, with *The X window was closed. Resume to open it again.* Before, a job waiting between steps opened a new X window a few seconds later and carried on. Nothing is counted as failed and the job keeps its progress; *Resume* opens the X window again and goes on from where it stopped. The same goes for cleanups, reads from X, getting X's archive and Watch. Closing one of your own X tabs changes nothing.
+- **Closing the X window pauses the job** (#535). Closing the X window while a job runs now pauses it at once, even while it waits between steps, with *The X window was closed. Resume to open it again.* Before, a job waiting between steps opened a new X window a few seconds later and carried on. Nothing is counted as failed and the job keeps its progress; *Resume* opens the X window again and goes on from where it stopped. The same goes for cleanups, reads from X, getting X's archive and Watch. Closing one of your own X tabs changes nothing. And when Chrome unloads the X window's tab to save memory, the job now loads its next page in that window, where before it opened a second X window.
 
 - **xomoni.com tells Xomoni as Your Brand Management System** (#528). The home page opens with *Run your personal brand as one system, starting with X.*, for founders and freelancers who build their brand on LinkedIn and X.
   - A new section walks through the brand system step by step, from your record to a daily AI agent. Each step shows what works on X today and what is planned, with no dates.

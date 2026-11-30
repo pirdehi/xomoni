@@ -49,9 +49,11 @@ export function workerBounds(area = globalThis.screen as ScreenArea | undefined)
  */
 export class WorkerTab implements XTab {
   private tabId: number | null = null;
+  private following = false;
 
   /** Returns the live worker tab id, or null if none is open. */
   async current(): Promise<number | null> {
+    this.follow();
     const id = this.tabId ?? (await storedTabId());
     if (id == null) return null;
     try {
@@ -194,11 +196,30 @@ export class WorkerTab implements XTab {
    * person's own x.com tabs. `close` forgets the worker first, so closing it for a sign-out calls nobody.
    */
   onClosed(listener: () => void): () => void {
+    this.follow();
     const removed = (tabId: number) => {
       if (tabId === this.tabId) listener();
     };
     chrome.tabs.onRemoved.addListener(removed);
     return () => chrome.tabs.onRemoved.removeListener(removed);
+  }
+
+  /**
+   * From the first use on, follows the worker tab when Chrome replaces it with a tab of another id, which it does when
+   * it unloads the tab to save memory (PLAYBOOK F5). The X window is still there, so a job goes on in it, reloading
+   * it; without this, its old id would read as the window closed, which pauses the job (#535). Chrome reports that as
+   * `onReplaced`, never as `onRemoved`.
+   */
+  private follow() {
+    if (this.following) return;
+    this.following = true;
+    chrome.tabs.onReplaced.addListener((added, removed) => void this.replaced(added, removed));
+  }
+
+  private async replaced(added: number, removed: number) {
+    if ((this.tabId ?? (await storedTabId())) !== removed) return;
+    this.tabId = added;
+    await chrome.storage.session.set({ [TAB_KEY]: added });
   }
 
   /** Waits for a call on the worker tab; Chrome's refusal because the tab closed meanwhile becomes `WorkerGone`. */

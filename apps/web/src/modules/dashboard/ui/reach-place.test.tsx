@@ -3,13 +3,30 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { REACH_GUESS_NOTICE, type ReachPostSummary, type ReachSummary, type ReadAnswer } from '@xomoni/bridge';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { FeatureAccess } from '@/modules/billing/ui/plan-gate';
 import type { XomoniControls, XomoniReadRequest } from '@/modules/extension/ui/xomoni-actions';
-import { REACH_EMPTY_WORDS, ReachPlace, pageWords } from './reach-place';
+import { REACH_EMPTY_WORDS, REACH_FREE_WORDS, ReachPlace, pageWords } from './reach-place';
 
 // Reach on xomoni.com (#431, ADR-0045 point 6, ADR-0028 as amended): Xomoni's Reach, read in this browser for the
-// period and order the person picks, 100 posts at a time; never stored or sent, and nothing leads to a cleanup.
+// period and order the person picks, 100 posts at a time; never stored or sent, and nothing leads to a cleanup. It is
+// part of Plus (#423, CB.4.4): the server's answer opens it, and while it is closed Xomoni is asked nothing.
 
 const MINE = '0b5e0b9e-7c1a-4d55-9a53-8f3f6a1c2d3e';
+
+/** The server's answers for `reach-website` (#423): before sales open, on Plus, on Free, unread, without the paywall. */
+const PREVIEW: FeatureAccess = { open: true, mark: 'preview', needs: 'plus' };
+const PLUS: FeatureAccess = { open: true, mark: 'plan', needs: 'plus' };
+const FREE: FeatureAccess = { open: false, reason: 'plan', needs: 'plus', pricing: true };
+const UNAVAILABLE: FeatureAccess = { open: false, reason: 'unavailable', needs: 'plus', pricing: true };
+const NO_PAYWALL: FeatureAccess = { open: true, mark: null, needs: 'plus' };
+
+/** The badge beside the period, on a period longer than the free 30 days. */
+const periodMark = () => document.querySelector('[data-feature="reach-history"]');
+
+/** Reach, before sales open unless `access` says otherwise. */
+const place = (xomoni: XomoniControls, access: FeatureAccess = PREVIEW) => (
+  <ReachPlace xomoni={xomoni} access={access} />
+);
 
 const post = (n: number): ReachPostSummary => ({
   id: `18000000000000${String(n).padStart(5, '0')}`,
@@ -92,7 +109,7 @@ afterEach(() => {
 describe('ReachPlace', () => {
   it('reads the last 30 days, most seen first, and draws Xomoni’s answer', async () => {
     const { xomoni, read } = controls(answering());
-    render(<ReachPlace xomoni={xomoni} />);
+    render(place(xomoni));
     expect(await screen.findByRole('region', { name: 'Comparisons' })).toBeInTheDocument();
     expect(read).toHaveBeenCalledWith({ what: 'reach', rangeDays: 30, order: 'best', offset: 0 });
     expect(screen.getByText(REACH_GUESS_NOTICE)).toBeInTheDocument();
@@ -104,9 +121,9 @@ describe('ReachPlace', () => {
 
   it('asks again for each period and order, from the first page, and marks the longer periods Plus · preview', async () => {
     const { xomoni, read } = controls(answering());
-    render(<ReachPlace xomoni={xomoni} />);
+    render(place(xomoni));
     await screen.findByRole('region', { name: 'Comparisons' });
-    expect(screen.queryByText('Plus · preview')).not.toBeInTheDocument();
+    expect(periodMark()).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Next 100' }));
     await waitFor(() => expect(read).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 100 })));
     await userEvent.click(
@@ -115,7 +132,7 @@ describe('ReachPlace', () => {
     await waitFor(() =>
       expect(read).toHaveBeenLastCalledWith({ what: 'reach', rangeDays: 90, order: 'best', offset: 0 }),
     );
-    expect(screen.getByText('Plus · preview')).toBeInTheDocument();
+    expect(periodMark()).toHaveTextContent('Plus · preview');
     await userEvent.click(
       within(screen.getByRole('tablist', { name: 'Period' })).getByRole('tab', { name: /^Everything/ }),
     );
@@ -130,7 +147,7 @@ describe('ReachPlace', () => {
       within(screen.getByRole('tablist', { name: 'Period' })).getByRole('tab', { name: /^Last 30 days/ }),
     );
     await waitFor(() => expect(read).toHaveBeenLastCalledWith(expect.objectContaining({ rangeDays: 30 })));
-    expect(screen.queryByText('Plus · preview')).not.toBeInTheDocument();
+    expect(periodMark()).toBeNull();
   });
 
   it('pages the posts 100 at a time, both ways', async () => {
@@ -139,7 +156,7 @@ describe('ReachPlace', () => {
         ? answering({ posts: Array.from({ length: 50 }, (_, i) => post(201 + i)) })
         : answering(),
     );
-    render(<ReachPlace xomoni={xomoni} />);
+    render(place(xomoni));
     await userEvent.click(await screen.findByRole('button', { name: 'Next 100' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Next 100' }));
     expect(await screen.findByText('Posts 201–250 of 250')).toBeInTheDocument();
@@ -160,7 +177,7 @@ describe('ReachPlace', () => {
     });
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
     const { xomoni } = controls(answering({ posts: [{ ...post(1), text: '=HYPERLINK("http://evil")' }], total: 1 }));
-    render(<ReachPlace xomoni={xomoni} />);
+    render(place(xomoni));
     await userEvent.click(await screen.findByRole('button', { name: 'Download these posts (CSV)' }));
     expect(click).toHaveBeenCalledOnce();
     const text = await created[0]?.text();
@@ -172,7 +189,7 @@ describe('ReachPlace', () => {
     const { xomoni } = controls(
       answering({ live: 0, csv: 0, months: [], posts: [], total: 0, suspects: [], comparisons: [] }),
     );
-    render(<ReachPlace xomoni={xomoni} />);
+    render(place(xomoni));
     expect(await screen.findByText(REACH_EMPTY_WORDS)).toBeInTheDocument();
     // Honest about today's one source, as the extension's Reach: no analytics export and no Premium on offer.
     expect(REACH_EMPTY_WORDS).toContain('the views X shows on your own posts and replies');
@@ -182,7 +199,7 @@ describe('ReachPlace', () => {
 
   it('shows nothing of a refused answer, says why, and tries again', async () => {
     const { xomoni, read } = controls({ ok: false, reason: 'refused' });
-    render(<ReachPlace xomoni={xomoni} />);
+    render(place(xomoni));
     expect(await screen.findByText(/Xomoni didn’t answer about Reach\./)).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Comparisons' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -191,7 +208,7 @@ describe('ReachPlace', () => {
 
   it('says to install the newest Xomoni when this one doesn’t know the read', async () => {
     const { xomoni } = controls({ ok: false, reason: 'invalid' });
-    render(<ReachPlace xomoni={xomoni} />);
+    render(place(xomoni));
     expect(
       await screen.findByText(/Your Xomoni is older than this page and can’t show Reach here yet\./),
     ).toBeInTheDocument();
@@ -199,7 +216,7 @@ describe('ReachPlace', () => {
 
   it('without Xomoni here, says where Reach lives, reads nothing, and offers the way to it', async () => {
     const { xomoni, read, request } = controls(null, { kind: 'not-installed' });
-    render(<ReachPlace xomoni={xomoni} />);
+    render(place(xomoni));
     const notHere = screen.getByRole('region', { name: 'Reach: in Xomoni' });
     expect(notHere).toHaveTextContent('Reach is read from Xomoni on your computer');
     await userEvent.click(within(notHere).getByRole('button', { name: 'Open Reach in Xomoni' }));
@@ -209,10 +226,89 @@ describe('ReachPlace', () => {
 
   it('opens Reach in Xomoni, and asks nothing else of it', async () => {
     const { xomoni, request } = controls(answering());
-    render(<ReachPlace xomoni={xomoni} />);
+    render(place(xomoni));
     await userEvent.click(await screen.findByRole('button', { name: 'Open Reach in Xomoni' }));
     expect(request).toHaveBeenCalledWith({ kind: 'open', page: 'reach' });
     expect(request).toHaveBeenCalledOnce();
+  });
+});
+
+describe('ReachPlace behind its plan (#423, CB.4.4)', () => {
+  it('before sales open, reads Reach, and says it is part of Plus, open as a preview', async () => {
+    const { xomoni, read } = controls(answering());
+    render(place(xomoni, PREVIEW));
+    expect(await screen.findByRole('region', { name: 'Comparisons' })).toBeInTheDocument();
+    expect(read).toHaveBeenCalledWith({ what: 'reach', rangeDays: 30, order: 'best', offset: 0 });
+    expect(screen.getByText('Plus · preview')).toBeInTheDocument();
+    expect(
+      screen.getByText(/^Reach on xomoni\.com is part of Plus\. Paid plans aren’t on sale yet\./),
+    ).toBeInTheDocument();
+  });
+
+  it('on Plus, reads Reach, marks the place and its longer periods Plus, and says no preview', async () => {
+    const { xomoni, read } = controls(answering());
+    render(place(xomoni, PLUS));
+    expect(await screen.findByRole('region', { name: 'Comparisons' })).toBeInTheDocument();
+    expect(read).toHaveBeenCalled();
+    expect(screen.getByText('Reach on xomoni.com is part of Plus, which your plan includes.')).toBeInTheDocument();
+    await userEvent.click(
+      within(screen.getByRole('tablist', { name: 'Period' })).getByRole('tab', { name: /^Last 90 days/ }),
+    );
+    await waitFor(() => expect(periodMark()).toHaveTextContent(/^Plus$/));
+    expect(screen.queryByText(/preview/)).not.toBeInTheDocument();
+  });
+
+  it('without the paywall, reads Reach with no mark anywhere', async () => {
+    const { xomoni, read } = controls(answering());
+    render(place(xomoni, NO_PAYWALL));
+    expect(await screen.findByRole('region', { name: 'Comparisons' })).toBeInTheDocument();
+    expect(read).toHaveBeenCalled();
+    await userEvent.click(
+      within(screen.getByRole('tablist', { name: 'Period' })).getByRole('tab', { name: /^Everything/ }),
+    );
+    await waitFor(() => expect(read).toHaveBeenLastCalledWith(expect.objectContaining({ rangeDays: null })));
+    expect(periodMark()).toBeNull();
+    expect(screen.queryByText(/Plus/)).not.toBeInTheDocument();
+  });
+
+  it('on Free, asks Xomoni nothing about Reach: Part of Plus, See plans, and where Reach stays free', async () => {
+    const { xomoni, read, request } = controls(answering());
+    render(place(xomoni, FREE));
+    const card = screen.getByRole('region', { name: 'Part of Plus' });
+    expect(card).toHaveTextContent('Reach on xomoni.com is part of Plus. Your data stays in Xomoni either way.');
+    expect(card).toHaveTextContent(REACH_FREE_WORDS);
+    expect(within(card).getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/pricing');
+    // Nothing of Reach is drawn or asked for, even after the page settles.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(read).not.toHaveBeenCalled();
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Comparisons' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/preview/)).not.toBeInTheDocument();
+    // Opening Reach in Xomoni, where the last 30 days are free, is all it hands over.
+    await userEvent.click(within(card).getByRole('button', { name: 'Open Reach in Xomoni' }));
+    expect(request).toHaveBeenCalledWith({ kind: 'open', page: 'reach' });
+    expect(request).toHaveBeenCalledOnce();
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it('on Free without Xomoni here, shows the plan’s card, not where Xomoni lives, and reads nothing', async () => {
+    const { xomoni, read } = controls(answering(), { kind: 'not-installed' });
+    render(place(xomoni, FREE));
+    expect(screen.getByRole('region', { name: 'Part of Plus' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Reach: in Xomoni' })).not.toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it('with a plan that couldn’t be read, says so, never Free, and reads nothing', async () => {
+    const { xomoni, read } = controls(answering());
+    render(place(xomoni, UNAVAILABLE));
+    const card = screen.getByRole('region', { name: 'We couldn’t check your plan' });
+    expect(card).toHaveTextContent('Reach on xomoni.com is part of Plus, and opens once your plan is checked.');
+    expect(card.textContent).not.toMatch(/\bFree\b/);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(read).not.toHaveBeenCalled();
+    expect(screen.queryByRole('region', { name: 'Part of Plus' })).not.toBeInTheDocument();
   });
 });
 

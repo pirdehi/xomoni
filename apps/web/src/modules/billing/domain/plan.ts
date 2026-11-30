@@ -31,3 +31,24 @@ export interface PlanReading {
 
 /** Whether `view` is a paid plan that counts now: a person who has one is sent to Polar's portal, not to a checkout. */
 export const hasPaidPlan = (view: PlanView): boolean => view.state === 'known' && view.tier !== 'free';
+
+/** A plan a paid feature can need. */
+export type PaidTier = Exclude<Tier, 'free'>;
+
+/**
+ * Whether a paid part of a page opens for the signed-in person (#423, CB.4.4), as the server decided it with
+ * `@xomoni/entitlements`' `planAccess` from the plan it read with the person's own session. Plain data, so a server
+ * component hands it to the page as it is; the page draws it with `PlanGate` and never decides it.
+ */
+export type FeatureAccess =
+  /**
+   * Open. `mark` is what the part says about its plan: `preview` before sales open (*Plus · preview*), `plan` for a
+   * plan that includes it (*Plus*), and null in a build without the paywall, which marks nothing.
+   */
+  | { open: true; mark: 'preview' | 'plan' | null; needs: PaidTier }
+  /**
+   * Closed, with nothing behind it shown or read. `plan`: the plan that counts doesn't include it (Free, or a plan that
+   * ended). `unavailable`: the plan, or whether sales are open, couldn't be read; never taken for Free, and never
+   * opened. `pricing` says whether `/pricing` is shown (`BILLING_PAGES`), so the part links to it only then.
+   */
+  | { open: false; reason: 'plan' | 'unavailable'; needs: PaidTier; pricing: boolean };

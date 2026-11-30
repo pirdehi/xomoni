@@ -2,12 +2,14 @@
 // Reach on xomoni.com (#431, ADR-0045 point 6, ADR-0028 as amended): Xomoni's Reach for the active X account, read in
 // this browser (`what: 'reach'`) for the period and the order the person picks, 100 posts at a time. What it shows is
 // X content: it stays in this page's memory, and is never stored, logged or sent. Nothing here starts anything on X or
-// leads to a cleanup (ADR-0006). Without Xomoni here, it says where Reach lives and offers the dialog of ADR-0027. On
-// Fluent UI (ADR-0019).
+// leads to a cleanup (ADR-0006). Without Xomoni here, it says where Reach lives and offers the dialog of ADR-0027. It
+// is part of Plus (`reach-website`, #423, ADR-0042): the server decides from the person's plan, and billing's
+// `PlanGate` draws it, so a place that is closed never asks Xomoni for Reach. On Fluent UI (ADR-0019).
 import { Badge, Button, Spinner, Tab, TabList, makeStyles, tokens, typographyStyles } from '@fluentui/react-components';
 import { ArrowDownload16Regular } from '@fluentui/react-icons';
 import { REACH_LIMITS, REACH_ORDERS, REACH_RANGES, type ReachOrder, type ReachRange } from '@xomoni/bridge';
 import { useState } from 'react';
+import { type FeatureAccess, PlanGate, planMarkWords } from '@/modules/billing/ui/plan-gate';
 import { OpenInXomoni, type XomoniControls, useXomoniRead } from '@/modules/extension/ui/xomoni-actions';
 import { REACH_ORDER_WORDS, hasReach, rangeIsPlus, rangeWords, reachPostsCsv } from '../domain/reach';
 import { ReachView } from './reach-view';
@@ -42,12 +44,43 @@ export function pageWords(offset: number, shown: number, total: number): string 
   return `Posts ${(offset + 1).toLocaleString('en-US')}–${(offset + shown).toLocaleString('en-US')} of ${total.toLocaleString('en-US')}`;
 }
 
+/** What the place says to a person whose plan doesn't include it: where Reach stays free. */
+export const REACH_FREE_WORDS = 'Reach for the last 30 days stays free in Xomoni, on your computer.';
+
 /**
- * *Reach*: the period (the last 30 days free; longer as *Plus · preview*), the posts' order, Xomoni's answer drawn by
- * `ReachView`, the posts 100 at a time with *Previous 100* and *Next 100*, the posts shown as CSV made in the browser,
- * and *Open Reach in Xomoni*. Each choice asks Xomoni again; nothing is kept when the page closes.
+ * *Reach*, behind its plan (`access`, the server's answer for `reach-website`). Open, it reads Xomoni, marked *Plus ·
+ * preview* before sales open and *Plus* once they are. Closed, it shows *Part of Plus* (or that the plan couldn't be
+ * checked), where Reach stays free, and *Open Reach in Xomoni*, and asks Xomoni nothing about Reach.
  */
-export function ReachPlace({ xomoni }: { xomoni: XomoniControls }) {
+export function ReachPlace({ xomoni, access }: { xomoni: XomoniControls; access: FeatureAccess }) {
+  const s = useStyles();
+  return (
+    <div className={s.root}>
+      <PlanGate
+        access={access}
+        what="Reach on xomoni.com"
+        closed={
+          <>
+            <p className={s.text}>{REACH_FREE_WORDS}</p>
+            <div className={s.row}>
+              <OpenInXomoni xomoni={xomoni} page="reach" label="Open Reach in Xomoni" />
+            </div>
+          </>
+        }
+      >
+        <ReachRead xomoni={xomoni} mark={planMarkWords(access)} />
+      </PlanGate>
+    </div>
+  );
+}
+
+/**
+ * The open place: the period (the last 30 days, and longer ones marked with the plan's badge, `mark`), the posts'
+ * order, Xomoni's answer drawn by `ReachView`, the posts 100 at a time with *Previous 100* and *Next 100*, the posts
+ * shown as CSV made in the browser, and *Open Reach in Xomoni*. Each choice asks Xomoni again; nothing is kept when the
+ * page closes. Every part of Reach needs the plan the place needs, so the place's mark is theirs too.
+ */
+function ReachRead({ xomoni, mark }: { xomoni: XomoniControls; mark: string | null }) {
   const s = useStyles();
   const [rangeDays, setRangeDays] = useState<ReachRange>(30);
   const [order, setOrder] = useState<ReachOrder>('best');
@@ -94,9 +127,9 @@ export function ReachPlace({ xomoni }: { xomoni: XomoniControls }) {
             </Tab>
           ))}
         </TabList>
-        {rangeIsPlus(rangeDays) && (
-          <Badge appearance="tint" color="brand" size="small">
-            Plus · preview
+        {rangeIsPlus(rangeDays) && mark && (
+          <Badge appearance="tint" color="brand" size="small" data-feature="reach-history">
+            {mark}
           </Badge>
         )}
       </div>

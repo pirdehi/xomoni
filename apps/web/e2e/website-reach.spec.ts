@@ -1,13 +1,15 @@
 import type { Page, Request } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
-import { createConfirmedUser } from './support/admin';
+import { applyBillingEvent, createConfirmedUser, setBillingLive } from './support/admin';
 import { PASSWORD, signIn, uniqueEmail } from './support/flows';
 import { expect, test } from './support/test';
 
 // Reach on xomoni.com (docs/scenarios/431-website-reach.md, ADR-0045 point 6, ADR-0028 as amended, #431): Xomoni's
 // Reach read in this browser, in its own place on the dashboard. Xomoni is played at the page, as Chrome exposes an
 // extension that lists xomoni.com in `externally_connectable`: it signs in with the site's code (`pair_device` on the
-// local stack), then answers `what: 'reach'` from the summary a test gives it, and records every message.
+// local stack), then answers `what: 'reach'` from the summary a test gives it, and records every message. Reach on
+// xomoni.com is part of Plus (#423, ADR-0042): sales are closed, so it is a preview, unless a test opens them with the
+// service-role key, as the maintainer does, and closes them again; plans are given as Polar's webhook would.
 
 const EXT = 'abcdefghijklmnopabcdefghijklmnop';
 const DAY = 86_400_000;
@@ -158,10 +160,14 @@ async function installFakeXomoni(page: Page, given: Partial<Holds> = {}) {
   return { holds, state, received };
 }
 
-/** A new account, signed in, with the played Xomoni signed in with it; opens Reach. */
-async function openReach(page: Page, given: Partial<Holds> = {}) {
+/**
+ * A new account, signed in, with the played Xomoni signed in with it; opens Reach. `before` runs once the account
+ * exists, before anything is opened, such as giving it a plan.
+ */
+async function openReach(page: Page, given: Partial<Holds> = {}, before?: (userId: string) => Promise<unknown>) {
   const email = uniqueEmail('reach');
-  await createConfirmedUser(email, PASSWORD);
+  const userId = await createConfirmedUser(email, PASSWORD);
+  await before?.(userId);
   const fake = await installFakeXomoni(page, given);
   await page.goto(`/#ext=${EXT}`);
   await expect(page).toHaveURL(/\/$/);
@@ -169,7 +175,7 @@ async function openReach(page: Page, given: Partial<Holds> = {}) {
   await page.waitForURL(/\/dashboard/);
   await expect.poll(() => fake.state.connection?.deviceId).toBeTruthy();
   await page.goto('/dashboard/reach');
-  return fake;
+  return { ...fake, userId };
 }
 
 /** A new account, signed in, in a browser where no Xomoni answers; opens Reach. */
@@ -190,6 +196,48 @@ const tab = (page: Page, list: 'Period' | 'Order', name: string) =>
 const reachReads = (received: readonly Record<string, unknown>[]) =>
   received.filter((m) => m.type === 'xomoni-read' && m.what === 'reach');
 const lastRead = (received: readonly Record<string, unknown>[]) => reachReads(received).at(-1);
+/** The badge beside the period, on the periods longer than the free 30 days. */
+const periodMark = (page: Page) => page.getByRole('main').locator('[data-feature="reach-history"]');
+/** The card a plan without Reach sees instead of it. */
+const partOfPlus = (page: Page) => page.getByRole('region', { name: 'Part of Plus', exact: true });
+
+/** Gives `userId` a plan at `at`, as Polar's webhook would, through `apply_billing_event`. */
+function givePlan(
+  userId: string,
+  {
+    tier = 'plus',
+    status = 'active',
+    until = Date.now() + 20 * DAY,
+    at = Date.now(),
+  }: {
+    tier?: 'plus' | 'pro';
+    status?: 'active' | 'canceled' | 'revoked';
+    until?: number;
+    at?: number;
+  } = {},
+) {
+  return applyBillingEvent({
+    webhook_id: `reach_${userId}_${tier}_${status}_${String(at)}`,
+    event_type: 'subscription.updated',
+    event_at: new Date(at).toISOString(),
+    user_id: userId,
+    tier,
+    status,
+    source: 'subscription',
+    valid_until: new Date(until).toISOString(),
+  });
+}
+
+/**
+ * Waits until the page has found the played Xomoni here, then a moment for any read to go, and checks that it asked
+ * nothing about Reach. The tests where the place is open prove that a read would be seen.
+ */
+async function expectNoReachRead(page: Page, received: readonly Record<string, unknown>[]) {
+  await expect.poll(() => received.some((m) => m.type === 'xomoni-hello')).toBe(true);
+  await page.waitForTimeout(1_000);
+  expect(reachReads(received)).toEqual([]);
+  await expect(page.getByText(SECRET)).toHaveCount(0);
+}
 
 test.describe('Reach on xomoni.com', { tag: '@task-431' }, () => {
   test('S431-01 each comparison shows its sides and its verdict in Xomoni’s words', async ({ page }) => {
@@ -233,10 +281,10 @@ test.describe('Reach on xomoni.com', { tag: '@task-431' }, () => {
   test('S431-04 the last 90 days are asked for as such, and marked Plus · preview', async ({ page }) => {
     const fake = await openReach(page);
     await expect(posts(page)).toBeVisible();
-    await expect(page.getByText('Plus · preview')).toHaveCount(0);
+    await expect(periodMark(page)).toHaveCount(0);
     await tab(page, 'Period', 'Last 90 days').click();
     await expect.poll(() => lastRead(fake.received)?.rangeDays).toBe(90);
-    await expect(page.getByText('Plus · preview')).toBeVisible();
+    await expect(periodMark(page)).toHaveText('Plus · preview');
   });
 
   test('S431-05 a month’s labels show with their posts, and a month without says so, never clean', async ({ page }) => {
@@ -414,10 +462,12 @@ test.describe('Reach on xomoni.com', { tag: '@task-431' }, () => {
   }) => {
     const fake = await openReach(page);
     await tab(page, 'Period', 'Last 90 days').click();
-    await expect(page.getByText('Plus · preview')).toBeVisible();
+    await expect(periodMark(page)).toHaveText('Plus · preview');
     await tab(page, 'Period', 'Last 30 days').click();
     await expect.poll(() => lastRead(fake.received)?.rangeDays).toBe(30);
-    await expect(page.getByText('Plus · preview')).toHaveCount(0);
+    await expect(periodMark(page)).toHaveCount(0);
+    // The place itself is still part of Plus, open as a preview.
+    await expect(page.getByRole('main').getByText('Plus · preview')).toHaveCount(1);
   });
 
   test('S431-22 Reach has no serious accessibility violation', async ({ page }) => {
@@ -467,5 +517,164 @@ test.describe('Reach on xomoni.com', { tag: '@task-431' }, () => {
     await expect(posts(page)).toContainText('Read again after the reload');
     await expect(page.getByText(SECRET)).toHaveCount(0);
     expect(reachReads(fake.received).length).toBeGreaterThan(before);
+  });
+  test.describe('behind its plan (#423, CB.4.4)', () => {
+    test.afterEach(async () => {
+      await setBillingLive(false);
+    });
+
+    test('S431-26 before sales open, Free reads Reach, marked Plus · preview', async ({ page }) => {
+      const fake = await openReach(page);
+      await expect(posts(page)).toContainText(SECRET);
+      expect(reachReads(fake.received).length).toBeGreaterThan(0);
+      await expect(page.getByRole('main')).toContainText(
+        'Reach on xomoni.com is part of Plus. Paid plans aren’t on sale yet.',
+      );
+      await expect(page.getByRole('main').getByText('Plus · preview')).toBeVisible();
+      await expect(partOfPlus(page)).toHaveCount(0);
+    });
+
+    test('S431-27 on Plus once sales are open, Reach is read, marked Plus with no preview', async ({ page }) => {
+      await setBillingLive(true);
+      const fake = await openReach(page, {}, (userId) => givePlan(userId));
+      await expect(posts(page)).toContainText(SECRET);
+      await expect(page.getByRole('main')).toContainText(
+        'Reach on xomoni.com is part of Plus, which your plan includes.',
+      );
+      await tab(page, 'Period', 'Last 90 days').click();
+      await expect.poll(() => lastRead(fake.received)?.rangeDays).toBe(90);
+      await expect(periodMark(page)).toHaveText('Plus');
+      await expect(page.getByRole('main').getByText(/preview/)).toHaveCount(0);
+    });
+
+    test('S431-28 on Pro once sales are open, Reach is read, marked Plus', async ({ page }) => {
+      await setBillingLive(true);
+      const fake = await openReach(page, {}, (userId) => givePlan(userId, { tier: 'pro' }));
+      await expect(comparisons(page)).toBeVisible();
+      expect(reachReads(fake.received).length).toBeGreaterThan(0);
+      await expect(page.getByRole('main')).toContainText('which your plan includes');
+    });
+
+    test('S431-29 on Free once sales are open, Part of Plus, and Xomoni is only asked to open Reach', async ({
+      page,
+    }) => {
+      await setBillingLive(true);
+      const fake = await openReach(page);
+      const card = partOfPlus(page);
+      await expect(card).toContainText('Reach on xomoni.com is part of Plus. Your data stays in Xomoni either way.');
+      await expect(card).toContainText('Reach for the last 30 days stays free in Xomoni');
+      await expect(card.getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/pricing');
+      await card.getByRole('button', { name: 'Open Reach in Xomoni' }).click();
+      await expect
+        .poll(() => fake.received.filter((m) => m.type === 'xomoni-open').map((m) => m.page))
+        .toEqual(['reach']);
+      expect(reachReads(fake.received)).toEqual([]);
+      await expect(page.getByText(SECRET)).toHaveCount(0);
+      await expect(page.getByRole('tablist', { name: 'Period' })).toHaveCount(0);
+    });
+
+    test('S431-30 a revoked Plus, as after a refund, closes Reach and reads nothing', async ({ page }) => {
+      await setBillingLive(true);
+      const fake = await openReach(page, {}, (userId) => givePlan(userId, { status: 'revoked' }));
+      await expect(partOfPlus(page)).toBeVisible();
+      await expectNoReachRead(page, fake.received);
+    });
+
+    test('S431-31 the address, a cookie or the page’s storage can’t open Reach for Free', async ({ page, context }) => {
+      await setBillingLive(true);
+      await context.addCookies([{ name: 'xomoni_plan', value: 'plus', url: 'http://localhost:3000' }]);
+      await page.addInitScript(() => {
+        localStorage.setItem('xomoni-plan', 'plus');
+        sessionStorage.setItem('xomoni-plan', 'plus');
+      });
+      const fake = await openReach(page);
+      await page.goto('/dashboard/reach?plan=plus&tier=pro');
+      await expect(partOfPlus(page)).toBeVisible();
+      await expectNoReachRead(page, fake.received);
+    });
+
+    test('S431-32 a Plus that ended yesterday counts as Free: Part of Plus, and nothing read', async ({ page }) => {
+      await setBillingLive(true);
+      const fake = await openReach(page, {}, (userId) =>
+        givePlan(userId, { status: 'canceled', until: Date.now() - DAY, at: Date.now() - 2 * DAY }),
+      );
+      await expect(partOfPlus(page)).toBeVisible();
+      await expectNoReachRead(page, fake.received);
+    });
+
+    test('S431-33 a canceled Plus keeps Reach open until the end of its period', async ({ page }) => {
+      await setBillingLive(true);
+      const fake = await openReach(page, {}, (userId) =>
+        givePlan(userId, { status: 'canceled', until: Date.now() + 5 * DAY }),
+      );
+      await expect(posts(page)).toContainText(SECRET);
+      expect(reachReads(fake.received).length).toBeGreaterThan(0);
+      await expect(page.getByRole('main')).toContainText('which your plan includes');
+    });
+
+    test('S431-34 once the plan is revoked, a reload closes Reach and asks Xomoni nothing more', async ({ page }) => {
+      await setBillingLive(true);
+      const fake = await openReach(page, {}, (userId) => givePlan(userId, { at: Date.now() - 60_000 }));
+      await expect(posts(page)).toContainText(SECRET);
+      await givePlan(fake.userId, { status: 'revoked' });
+      const before = reachReads(fake.received).length;
+      fake.received.length = 0;
+      await page.reload();
+      await expect(partOfPlus(page)).toBeVisible();
+      await expectNoReachRead(page, fake.received);
+      expect(before).toBeGreaterThan(0);
+    });
+
+    test('S431-35 bought on xomoni.com, Plus opens Reach on the next load', async ({ page }) => {
+      await setBillingLive(true);
+      const fake = await openReach(page);
+      await expect(partOfPlus(page)).toBeVisible();
+      expect(reachReads(fake.received)).toEqual([]);
+      await givePlan(fake.userId);
+      await page.reload();
+      await expect(posts(page)).toContainText(SECRET);
+      expect(reachReads(fake.received).length).toBeGreaterThan(0);
+      await expect(partOfPlus(page)).toHaveCount(0);
+    });
+
+    test('S431-36 sales closed again: Reach opens for Free as a preview', async ({ page }) => {
+      await setBillingLive(true);
+      const fake = await openReach(page);
+      await expect(partOfPlus(page)).toBeVisible();
+      await setBillingLive(false);
+      await page.reload();
+      await expect(posts(page)).toContainText(SECRET);
+      expect(reachReads(fake.received).length).toBeGreaterThan(0);
+      await expect(page.getByRole('main').getByText('Plus · preview')).toBeVisible();
+    });
+
+    test('S431-37 Part of Plus has no serious accessibility violation, and See plans opens with the keyboard', async ({
+      page,
+    }) => {
+      await setBillingLive(true);
+      await openReach(page);
+      const card = partOfPlus(page);
+      await expect(card).toBeVisible();
+      await expectNoSeriousA11yViolations(page);
+      await card.getByRole('button', { name: 'Open Reach in Xomoni' }).focus();
+      await page.keyboard.press('Shift+Tab');
+      await expect(card.getByRole('link', { name: 'See plans' })).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(/\/pricing$/);
+    });
+
+    test.describe('on a phone', () => {
+      test.use({ viewport: { width: 390, height: 844 } });
+
+      test('S431-38 Part of Plus fits a phone’s width', async ({ page }) => {
+        await setBillingLive(true);
+        await openReach(page);
+        await expect(partOfPlus(page)).toBeVisible();
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+        expect(overflow).toBeLessThanOrEqual(1);
+      });
+    });
   });
 });

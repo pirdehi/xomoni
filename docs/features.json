@@ -55,7 +55,7 @@
       "status": "shipped",
       "since": "0.1.0",
       "issues": [15],
-      "scenarios": null,
+      "scenarios": "docs/scenarios/15-beyond-profile-limit.md",
       "en": {
         "title": "Reaches past the ~3,200 profile limit",
         "summary": "sweeps X search (`from:you until:date`) in pages and imports your official X archive."
@@ -438,15 +438,15 @@
       "area": "website",
       "status": "preview",
       "since": "unreleased",
-      "issues": [431],
+      "issues": [431, 423],
       "scenarios": "docs/scenarios/431-website-reach.md",
       "en": {
         "title": "Reach, on xomoni.com",
-        "summary": "*Reach* on the dashboard shows what the Reach page in Xomoni shows, read in your browser: the comparisons in the same five words, your posts 100 at a time with their views and their share of usual, by period and order, X's labels month by month, and the suspected posts, each in a box that says it is a guess. The posts shown can be saved as CSV made in your browser. Nothing of it reaches our servers, and nothing on it leads to a cleanup. Part of Plus, open as a preview."
+        "summary": "*Reach* on the dashboard shows what the Reach page in Xomoni shows, read in your browser: the comparisons in the same five words, your posts 100 at a time with their views and their share of usual, by period and order, X's labels month by month, and the suspected posts, each in a box that says it is a guess. The posts shown can be saved as CSV made in your browser. Nothing of it reaches our servers, and nothing on it leads to a cleanup. Part of Plus, checked on xomoni.com's server: a free preview until sales open; then, on Free, it shows where plans are and asks Xomoni nothing."
       },
       "fa": {
         "title": "دیده‌شدن روی xomoni.com",
-        "summary": "*Reach* در داشبورد همان چیزی را نشان می‌دهد که صفحه‌ی Reach در Xomoni نشان می‌دهد و در مرورگر شما خوانده می‌شود: مقایسه‌ها با همان پنج واژه، پست‌های شما صدتا صدتا با بازدید و سهمشان از حد معمول، بر حسب بازه و ترتیب، برچسب‌های X ماه به ماه، و پست‌های مظنون، هر کدام در کادری که می‌گوید حدس است. پست‌های نمایش‌داده را می‌توان به‌صورت CSV ساخته‌شده در مرورگر ذخیره کرد. هیچ چیز از آن به سرورهای ما نمی‌رسد و هیچ چیز در آن به پاک‌سازی نمی‌انجامد. بخشی از Plus که به‌صورت پیش‌نمایش باز است."
+        "summary": "*Reach* در داشبورد همان چیزی را نشان می‌دهد که صفحه‌ی Reach در Xomoni نشان می‌دهد و در مرورگر شما خوانده می‌شود: مقایسه‌ها با همان پنج واژه، پست‌های شما صدتا صدتا با بازدید و سهمشان از حد معمول، بر حسب بازه و ترتیب، برچسب‌های X ماه به ماه، و پست‌های مظنون، هر کدام در کادری که می‌گوید حدس است. پست‌های نمایش‌داده را می‌توان به‌صورت CSV ساخته‌شده در مرورگر ذخیره کرد. هیچ چیز از آن به سرورهای ما نمی‌رسد و هیچ چیز در آن به پاک‌سازی نمی‌انجامد. بخشی از Plus که سرور xomoni.com آن را بررسی می‌کند: تا آغاز فروش پیش‌نمایش رایگان است؛ پس از آن، در پله‌ی Free نشان می‌دهد پله‌ها کجا هستند و هیچ چیزی از Xomoni نمی‌پرسد."
       }
     },
     {

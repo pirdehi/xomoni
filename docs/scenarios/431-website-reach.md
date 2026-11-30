@@ -8,6 +8,8 @@ feature: website-reach
 
 *Reach* on the dashboard (#431, [ADR-0045](../adr/0045-reach-diagnosis-guesses-labelled-as-guesses.md) point 6, [ADR-0028](../adr/0028-xomoni-data-on-the-website-in-the-same-browser.md) as amended) shows what the Reach page in Xomoni shows, read from Xomoni in this browser (`what: 'reach'`): the comparisons in the same five words, a page of the person's posts with their views and their share of usual, X's labels month by month, and the suspected posts, each in a box that can't be hidden: *This is a guess. X doesn't say which posts got a label.* The answer is bounded (`REACH_LIMITS`): at most 8 comparisons, 24 months of 50 labels, 100 posts with 280 characters of text, and 20 suspected posts, each marked `guess: true`; an answer outside those bounds is refused whole. It stays in the page's memory: never stored, logged or sent to a server. The website never starts anything on X (ADR-0006), and nothing on it leads to a cleanup. Without Xomoni here, the place says where Reach lives and offers the dialog of ADR-0027.
 
+Reach on xomoni.com is part of Plus (`reach-website`, #423, [ADR-0042](../adr/0042-payments-and-entitlements-with-polar.md)). The website's server reads the person's plan with their own session (`my_entitlement()`) and decides with the extension's one check, `planAccess`. Before sales open, the place is open to everyone, marked *Plus · preview*. Once they are, Plus and Pro open it, marked *Plus*, and any other plan sees *Part of Plus* with *See plans*, and the page asks Xomoni nothing about Reach. A plan that couldn't be read closes it as *We couldn't check your plan*, never as Free. The tests open and close sales on the local stack, and give plans as Polar's webhook would, with the service-role key.
+
 The tests play Xomoni at the page, as Chrome exposes an extension that lists xomoni.com in `externally_connectable`: it signs in with the site's code (`pair_device` on the local stack), answers `what: 'reach'` from the summary a test gives it, and records every message. Run them with the local Supabase stack:
 
 ```bash
@@ -166,7 +168,7 @@ CI runs them in Chromium and again in Microsoft Edge.
 
 - Given Reach over the last 90 days
 - When the person goes back to the last 30 days
-- Then the page asks Xomoni for 30 days again, and the period no longer says Plus · preview
+- Then the page asks Xomoni for 30 days again, and the period no longer says Plus · preview, though the place still does
 - Test: apps/web/e2e/website-reach.spec.ts
 
 ## S431-22 · a11y
@@ -195,4 +197,98 @@ CI runs them in Chromium and again in Microsoft Edge.
 - Given Reach was read
 - When Xomoni's Reach changes and the person reloads the page
 - Then Reach is read from Xomoni again and shows it as it is now: the site kept nothing of the first answer
+- Test: apps/web/e2e/website-reach.spec.ts
+
+## S431-26 · happy
+
+- Given a person on Free before sales open, with Xomoni here
+- When they open Reach on the dashboard
+- Then Reach is read from Xomoni and shown
+- And the place says *Plus · preview*: Reach on xomoni.com is part of Plus, and paid plans aren't on sale yet
+- Test: apps/web/e2e/website-reach.spec.ts
+
+## S431-27 · happy
+
+- Given a person on Plus once sales are open
+- When they open Reach, then pick the last 90 days
+- Then Reach is read and shown, the place says it is part of Plus, which their plan includes
+- And the last 90 days are marked *Plus*, with no preview anywhere
+- Test: apps/web/e2e/website-reach.spec.ts
+
+## S431-28 · happy
+
+- Given a person on Pro once sales are open
+- When they open Reach
+- Then Reach is read and shown, marked *Plus*: Pro has everything Plus has
+- Test: apps/web/e2e/website-reach.spec.ts
+
+## S431-29 · security
+
+- Given a person on Free once sales are open, with Xomoni here
+- When they open Reach, and press *Open Reach in Xomoni* on the card
+- Then the place shows *Part of Plus*: Reach on xomoni.com is part of Plus, the data stays in Xomoni, and Reach's last 30 days stay free there, with *See plans*
+- And Xomoni is asked only to open its Reach page: never for Reach, so none of it reaches the page
+- Test: apps/web/e2e/website-reach.spec.ts
+
+## S431-30 · security
+
+- Given a person whose Plus was revoked, as after a refund, once sales are open
+- When they open Reach
+- Then the place shows *Part of Plus*, and Xomoni is asked nothing about Reach
+- Test: apps/web/e2e/website-reach.spec.ts
+
+## S431-31 · security
+
+- Given a person on Free once sales are open, whose address says `?plan=plus`, with a cookie and the page's storage saying Plus
+- When they open Reach
+- Then the place still shows *Part of Plus*, and Xomoni is asked nothing about Reach: only the plan xomoni.com's server reads counts
+- Test: apps/web/e2e/website-reach.spec.ts
+
+## S431-32 · invalid
+
+- Given a person whose Plus ended yesterday, once sales are open
+- When they open Reach
+- Then the plan counts as Free: *Part of Plus*, and Xomoni is asked nothing about Reach
+- Test: apps/web/e2e/website-reach.spec.ts
+
+## S431-33 · invalid
+
+- Given a person who canceled Plus, which stays until the end of the period they paid for, once sales are open
+- When they open Reach
+- Then Reach is read and shown, marked *Plus*, until that day
+- Test: apps/web/e2e/website-reach.spec.ts
+
+## S431-34 · cancel
+
+- Given a person on Plus reading Reach, once sales are open
+- When their plan is revoked and they reload the page
+- Then the place shows *Part of Plus*, and Xomoni is asked nothing more about Reach
+- Test: apps/web/e2e/website-reach.spec.ts
+
+## S431-35 · persistence
+
+- Given a person on Free who sees *Part of Plus*, once sales are open
+- When they buy Plus and reload the page
+- Then Reach is read from Xomoni and shown, marked *Plus*
+- Test: apps/web/e2e/website-reach.spec.ts
+
+## S431-36 · cancel
+
+- Given a person on Free who sees *Part of Plus*, once sales are open
+- When the maintainer closes sales again and the person reloads the page
+- Then Reach opens for them again as a preview, marked *Plus · preview*, and is read from Xomoni
+- Test: apps/web/e2e/website-reach.spec.ts
+
+## S431-37 · a11y
+
+- Given a person on Free who sees *Part of Plus*, once sales are open
+- When axe-core checks the page, and the person moves to *See plans* with the keyboard and presses Enter
+- Then axe-core finds no serious or critical violation, and /pricing opens
+- Test: apps/web/e2e/website-reach.spec.ts
+
+## S431-38 · browser
+
+- Given a person on Free once sales are open
+- When they open Reach on a phone
+- Then *Part of Plus* fits the screen, and the page doesn't scroll sideways
 - Test: apps/web/e2e/website-reach.spec.ts

@@ -1,12 +1,13 @@
 import type { Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
-import { addDailyNumbers, addDevice, addJobs, createConfirmedUser } from './support/admin';
+import { addDailyNumbers, addDevice, addJobs, createConfirmedUser, setBillingLive } from './support/admin';
 import { PASSWORD, expectDashboard, passwordInput, signIn, submit, uniqueEmail } from './support/flows';
 import { expect, test } from './support/test';
 
 // The states of xomoni.com a page sweep never reaches (#389), each opened on purpose and checked by axe-core in light
 // and dark mode: menus and dialogs, errors and refusals, the dashboard with jobs that wait, stopped, paused or failed,
-// and with numbers. `a11y.spec.ts` checks every page as it loads. Every check is soft, so one run reports every state.
+// and with numbers, and Reach behind its plan (#423). `a11y.spec.ts` checks every page as it loads. Every check is
+// soft, so one run reports every state.
 
 /** A check that fails the test at its end, so the states after it are still checked. */
 const check = (page: Page) => expectNoSeriousA11yViolations(page, { soft: true });
@@ -170,6 +171,25 @@ for (const colorScheme of ['light', 'dark'] as const) {
       const dialog = page.getByRole('dialog', { name: 'You haven’t installed Xomoni yet' });
       await expect(dialog).toBeVisible();
       await check(page);
+    });
+
+    test('Reach behind its plan: the preview before sales open, and Part of Plus after (#423)', async ({ page }) => {
+      const email = uniqueEmail(`a11y-plan-${colorScheme}`);
+      await createConfirmedUser(email, PASSWORD);
+      await signIn(page, email, PASSWORD);
+      await expectDashboard(page);
+      await page.goto('/dashboard/reach');
+      await expect(page.getByRole('main').getByText('Plus · preview')).toBeVisible();
+      await check(page);
+      // Sales open for this test only, as the maintainer opens them; other tests see them closed.
+      await setBillingLive(true);
+      try {
+        await page.goto('/dashboard/reach');
+        await expect(page.getByRole('region', { name: 'Part of Plus', exact: true })).toBeVisible();
+        await check(page);
+      } finally {
+        await setBillingLive(false);
+      }
     });
   });
 }

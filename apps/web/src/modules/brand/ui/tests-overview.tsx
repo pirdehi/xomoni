@@ -1,0 +1,124 @@
+'use client';
+// /brand/tests (#541): the four tests in the order they are taken, each with its state and date, *Start*, *Continue*
+// where it stopped, its results, *Retake*, and every earlier result, which a retake keeps.
+import { Badge, MessageBar, MessageBarBody, ProgressBar } from '@fluentui/react-components';
+import { ButtonLink, TextLink } from '@/shared/ui/links';
+import { type TestCard, anyTestBegun, formatDay } from '../domain/history';
+import { resultsPath, testPath } from '../domain/routes';
+import { useBrandStyles } from './brand-page';
+import { ALL_DONE, NO_TESTS, NO_TEST_BEGUN, TESTS_LEAD } from './content';
+import { RetakeTestButton, StartTestButton } from './test-actions';
+
+/** The badge of a test's state. */
+function StateBadge({ card }: { card: TestCard }) {
+  if (card.state === 'in_progress')
+    return (
+      <Badge appearance="tint" color="warning">
+        In progress
+      </Badge>
+    );
+  if (card.state === 'completed')
+    return (
+      <Badge appearance="tint" color="success">
+        Done
+      </Badge>
+    );
+  return (
+    <Badge appearance="tint" color="informative">
+      Not started
+    </Badge>
+  );
+}
+
+/** One test: what it is, where the person is with it, and what they can do next. */
+function TestCardView({ card, index }: { card: TestCard; index: number }) {
+  const s = useBrandStyles();
+  const { instrument, open, latest, history } = card;
+  const id = `brand-test-${instrument.key}`;
+  const earlier = history.slice(1);
+  return (
+    <section className={s.card} aria-labelledby={id}>
+      <div className={s.row}>
+        <h2 id={id} className={s.subtitle}>
+          {index + 1}. {instrument.title}
+        </h2>
+        <StateBadge card={card} />
+      </div>
+      <p className={s.text}>{instrument.intro}</p>
+      <p className={s.muted}>
+        {instrument.kind === 'likert'
+          ? `${String(instrument.items)} statements`
+          : `${String(instrument.items)} questions`}
+        {latest?.completedAt ? ` · Last done on ${formatDay(latest.completedAt)}` : ''}
+      </p>
+      {open?.progress && (
+        <div className={s.stack}>
+          <p className={s.text}>
+            {open.progress.answered} of {open.progress.total} answered
+            {latest ? ' (a retake)' : ''}, started on {formatDay(open.startedAt)}.
+          </p>
+          <ProgressBar
+            value={open.progress.total === 0 ? 1 : open.progress.answered / open.progress.total}
+            aria-label={`${instrument.title}: ${String(open.progress.completeness)}% answered`}
+          />
+        </div>
+      )}
+      <div className={s.row}>
+        {open ? (
+          <ButtonLink href={testPath(open.id)} appearance="primary">
+            Continue<span className={s.visuallyHidden}> {instrument.title}</span>
+          </ButtonLink>
+        ) : latest ? null : (
+          <StartTestButton testKey={instrument.key} title={instrument.title} />
+        )}
+        {latest && (
+          <ButtonLink href={resultsPath(latest.id)} appearance={open ? 'secondary' : 'primary'}>
+            See results<span className={s.visuallyHidden}> of {instrument.title}</span>
+          </ButtonLink>
+        )}
+        {latest && !open && <RetakeTestButton testKey={instrument.key} title={instrument.title} />}
+      </div>
+      {earlier.length > 0 && (
+        <div className={s.stack}>
+          <h3 className={s.text}>Earlier results</h3>
+          <ul className={s.list}>
+            {earlier.map((record) => (
+              <li key={record.id}>
+                <TextLink href={resultsPath(record.id)}>
+                  {record.completedAt ? formatDay(record.completedAt) : formatDay(record.startedAt)}
+                </TextLink>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** The tests' overview: each test's card, with a note before the first test and once all four are done. */
+export function TestsOverview({ cards, allDone }: { cards: readonly TestCard[]; allDone: boolean }) {
+  const s = useBrandStyles();
+  return (
+    <>
+      <h1 className={s.title}>Your brand tests</h1>
+      <p className={s.lead}>{TESTS_LEAD}</p>
+      {cards.length === 0 ? (
+        <MessageBar intent="info">
+          <MessageBarBody>{NO_TESTS}</MessageBarBody>
+        </MessageBar>
+      ) : !anyTestBegun(cards) ? (
+        <MessageBar intent="info">
+          <MessageBarBody>{NO_TEST_BEGUN}</MessageBarBody>
+        </MessageBar>
+      ) : allDone ? (
+        <MessageBar intent="success">
+          <MessageBarBody>{ALL_DONE}</MessageBarBody>
+        </MessageBar>
+      ) : null}
+      {cards.map((card, index) => (
+        <TestCardView key={card.instrument.key} card={card} index={index} />
+      ))}
+    </>
+  );
+}

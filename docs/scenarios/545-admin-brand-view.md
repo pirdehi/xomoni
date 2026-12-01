@@ -7,7 +7,7 @@ title: BB.8 · The super-admin's view of each person's brand journey
 
 The console at `/product` shows where each person is on the brand journey and what they did (#545, [ADR-0050](../adr/0050-brand-data-on-xomonis-server.md)). The users list has each account's stage in plain words and its last brand activity, and keeps one stage with *Stage*, in the address as `?stage=`, beside the search and the sort. A person's page has a *Brand journey*: the stage and profile, the timeline in plain words, each test with its scores and its answers only on demand, the interview, the analyses drawn from their blocks, the coach's messages with the guardrail's answer, and the brand book's versions with the current one to read, all read-only. The overview has the funnel by stage, with a table view. The database logs every look in the audit log, which names it in plain words.
 
-The people's journeys are made as a person makes them: signed in with their password, calling the database's own functions (`e2e/support/brand.ts`). Run the tests with:
+The people's journeys are made as a person makes them: signed in with their password, calling the database's own functions (`e2e/support/brand-journey.ts`). Run the tests with:
 
 ```bash
 supabase start

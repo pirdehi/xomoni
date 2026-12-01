@@ -11,7 +11,7 @@ import {
   auditLinesOf,
   seedBrandJourney,
   type SeededJourney,
-} from './support/brand';
+} from './support/brand-journey';
 import { PASSWORD, passwordInput, signIn, submit } from './support/flows';
 import { expect, test as base } from './support/test';
 
@@ -19,7 +19,7 @@ import { expect, test as base } from './support/test';
 // users list's stage, its filter and the last brand activity, kept in the address; one person's brand journey, read-only,
 // with each test's answers only on demand; the funnel by stage on the overview; and every look in the audit log. The
 // people's journeys are made as a person makes them, through the database's own functions with their own session
-// (e2e/support/brand.ts); the super-admins are made with SQL's equivalent, as the maintainer does (ADR-0048).
+// (e2e/support/brand-journey.ts); the super-admins are made with SQL's equivalent, as the maintainer does (ADR-0048).
 
 /** The accounts every test of a worker reads and none changes: a super-admin, Grace with her book, Fay who started. */
 interface BrandWorld {

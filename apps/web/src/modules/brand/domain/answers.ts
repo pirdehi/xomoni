@@ -1,7 +1,7 @@
 // One answer to one item of a test (#539). The database checks every answer the same way before it stores it
 // (`brand_check_answer`, a trigger on `brand_test_answers`), so a test can only ever hold answers that fit its items;
 // this is the same rule for the server and the pages, which say what is wrong before anything is sent. Pure.
-import type { Instrument, LikertInstrument, Question } from './instrument';
+import type { Instrument, LikertInstrument, PublicInstrument, Question } from './instrument';
 import { charCount } from './text';
 
 /** An answer as stored (`brand_test_answers.value`): a point of the scale, a text, an option, options, or a number. */
@@ -35,12 +35,15 @@ export const ANSWER_PROBLEMS: Readonly<Record<AnswerProblem, string>> = {
   not_a_number: 'Enter a number.',
 };
 
+/**
+ * A test whose answers can be checked: its whole definition, or what a person taking it sees (`brand_instrument`,
+ * `brand_test_session`), which has every item and the scale but not the scoring key (#541).
+ */
+export type AnswerableInstrument = Instrument | PublicInstrument;
+
 /** A point of a Likert scale, or the problem with `value`. */
-function scaleProblem(instrument: LikertInstrument, value: AnswerValue): AnswerProblem | null {
-  return typeof value === 'number' &&
-    Number.isInteger(value) &&
-    value >= instrument.scale.min &&
-    value <= instrument.scale.max
+function scaleProblem(scale: LikertInstrument['scale'], value: AnswerValue): AnswerProblem | null {
+  return typeof value === 'number' && Number.isInteger(value) && value >= scale.min && value <= scale.max
     ? null
     : 'not_on_scale';
 }
@@ -69,9 +72,15 @@ function questionProblem(item: Question, value: AnswerValue): AnswerProblem | nu
 }
 
 /** The problem with `value` as the answer to item `itemKey` of `instrument`, or null when it fits. */
-export function answerProblem(instrument: Instrument, itemKey: string, value: AnswerValue): AnswerProblem | null {
+export function answerProblem(
+  instrument: AnswerableInstrument,
+  itemKey: string,
+  value: AnswerValue,
+): AnswerProblem | null {
   if (instrument.kind === 'likert')
-    return instrument.items.some((item) => item.key === itemKey) ? scaleProblem(instrument, value) : 'unknown_item';
+    return instrument.items.some((item) => item.key === itemKey)
+      ? scaleProblem(instrument.scale, value)
+      : 'unknown_item';
   const item = instrument.items.find((candidate) => candidate.key === itemKey);
   return item ? questionProblem(item, value) : 'unknown_item';
 }

@@ -794,6 +794,10 @@
     {
       "issue": 539,
       "reason": "The brand book's data foundation: its tables, rules and seed tool, with nothing people see yet. The brand book becomes a feature when it ships (#548)."
+    },
+    {
+      "issue": 545,
+      "reason": "The super-admin console's view of each person's brand journey: for Xomoni's administrators only, nothing people use on xomoni.com. The brand book becomes a feature when it ships (#548)."
     }
   ]
 }

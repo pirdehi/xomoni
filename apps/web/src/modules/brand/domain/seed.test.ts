@@ -102,12 +102,13 @@ describe('a knowledge-base note’s frontmatter', () => {
     expect('topic:').not.toMatch(KB_TAG_PATTERN);
     expect('a:b:c').not.toMatch(KB_TAG_PATTERN);
     expect('Topic:x').not.toMatch(KB_TAG_PATTERN);
-    expect(FRAMEWORK_LAYERS).toEqual(['self', 'substance', 'position', 'expression']);
+    expect(FRAMEWORK_LAYERS).toEqual(['self', 'substance', 'position', 'expression', 'foundation']);
   });
 
   it('refuses a tag for a section or a layer that doesn’t exist, and a repeated tag', () => {
     expect(noteProblem(note({ tags: ['section:appendix'] }))).toBe('tags.0: No section "appendix".');
     expect(noteProblem(note({ tags: ['layer:soul'] }))).toBe('tags.0: No layer "soul".');
+    expect(noteProblem(note({ tags: ['layer:foundation', 'topic:ethics'] }))).toBeNull();
     expect(noteProblem(note({ tags: ['topic:voice', 'topic:voice'] }))).toBe(
       'tags.1: The tag "topic:voice" is there twice.',
     );

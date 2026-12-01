@@ -30,8 +30,11 @@ export const KB_SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,79}$/;
 /** A tag: a word, or a facet and its value (`layer:self`, `section:primary-archetype`). */
 export const KB_TAG_PATTERN = /^[a-z0-9][a-z0-9-]{0,39}(?::[a-z0-9][a-z0-9-]{0,39})?$/;
 
-/** The four layers of the brand framework, which a `layer:` tag names. */
-export const FRAMEWORK_LAYERS = ['self', 'substance', 'position', 'expression'] as const;
+/**
+ * The layers a `layer:` tag names: the brand framework's four (self, substance, position, expression), and
+ * `foundation` for notes that serve every layer, such as method, ethics and branding theory.
+ */
+export const FRAMEWORK_LAYERS = ['self', 'substance', 'position', 'expression', 'foundation'] as const;
 
 /** The longest note body and prompt body, in characters. */
 export const BODY_LIMITS = { kb: 20_000, prompt: 50_000 } as const;

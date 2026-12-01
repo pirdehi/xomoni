@@ -269,6 +269,8 @@ export function InterviewFlow({
   const [problem, setProblem] = useState<Problem | null>(null);
   const [pending, startTransition] = useTransition();
   const [lastAnswer, setLastAnswer] = useState<string | null>(null);
+  // Whether an answer was saved on this page, so the next question takes the focus (not the first one shown).
+  const [answeredHere, setAnsweredHere] = useState(false);
 
   const start = useCallback(() => {
     setProblem(null);
@@ -311,6 +313,7 @@ export function InterviewFlow({
         setProblem(problemOf(result));
         return;
       }
+      setAnsweredHere(true);
       const answers = [...current.answers, text];
       const next: InterviewView = {
         ...current,
@@ -363,7 +366,7 @@ export function InterviewFlow({
             key={interview.answers.length}
             interview={interview}
             pending={pending}
-            moved={interview.answers.length > (initial?.answers.length ?? 0)}
+            moved={answeredHere}
             onAnswer={answer}
           />
         </>

@@ -20,6 +20,13 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 - **X's archive, known when it comes again** (#424). Each import of X's archive in the Library is now kept in Xomoni's import ledger, on your computer only, with the date X made the archive, and it goes on your account's timeline. Drop the same ZIP again and Xomoni knows it: nothing is read or written twice. The Library's words, its limits and its checks, another account's archive first of all, are the same as before.
 
 ### Added
+- **Your interview and three analyses, behind the switch** (#542). Once your four tests are done, Xomoni's brand AI asks you five to eight follow-up questions, written for you from your tests, one at a time.
+  - Each answer is saved as you give it, and the interview opens again where you stopped, even after a reload.
+  - Then come your archetype, personality and professional analyses, made one after another, each with its progress. If one fails, the others are kept, and *Try again* makes just that one.
+  - Every analysis is kept with its date. After you retake a test, *Update my analyses* makes new ones and keeps the old.
+  - The analyses are brand insight, not a diagnosis. Only your goal, role and career stage, your scores, your questionnaire's answers and your interview go to the AI, never your name or email.
+  - The brand book's text is plain text: text with HTML tags is now refused.
+  - Nothing changes on xomoni.com until the brand book is switched on.
 - **Start your brand book, behind a switch** (#541). On xomoni.com, once the brand book is switched on, you give your goal, your role and where you are in your career, say you are 18 or over, and agree to how your brand data is used: what is stored, that Xomoni's administrators can view it to support you, that your answers go to Xomoni's AI processor, and that you can delete or download it all. Then come four tests: the archetypes, your personality, your values and a professional questionnaire.
   - Each answer is saved as you give it, and a test opens again where you stopped, even after closing the tab.
   - Your results show each score as a whole number out of 100, your primary and secondary archetype, and what changed since your last take. They are brand insight, not a psychological assessment.

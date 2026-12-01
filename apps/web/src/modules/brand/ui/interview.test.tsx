@@ -202,6 +202,10 @@ describe('the interview’s page (#542): finished', () => {
     await userEvent.click(screen.getAllByRole('button', { name: 'Retake the interview' }).at(-1)!);
     expect(await screen.findByRole('heading', { level: 2, name: QUESTIONS[0] })).toBeInTheDocument();
     expect(start).toHaveBeenCalledTimes(1);
+    await userEvent.type(screen.getByRole('textbox', { name: 'Your answer' }), 'New answer.');
+    await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+    const next = await screen.findByRole('heading', { level: 2, name: QUESTIONS[1] });
+    await waitFor(() => expect(next).toHaveFocus());
   });
 
   it('Cancel closes the dialog and retakes nothing', async () => {

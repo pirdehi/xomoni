@@ -794,6 +794,10 @@
     {
       "issue": 539,
       "reason": "The brand book's data foundation: its tables, rules and seed tool, with nothing people see yet. The brand book becomes a feature when it ships (#548)."
+    },
+    {
+      "issue": 541,
+      "reason": "The brand book's start, consent and four tests, behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
     }
   ]
 }

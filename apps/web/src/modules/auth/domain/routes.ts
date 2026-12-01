@@ -14,10 +14,17 @@ export const ROUTES = {
   product: '/product',
   productSignIn: '/product/login',
   productDocument: '/product/document',
+  brand: '/brand',
 } as const;
 
-/** Paths that need a signed-in session; the proxy sends signed-out visitors to sign in. */
-const PROTECTED_PREFIXES: readonly string[] = [ROUTES.dashboard, ROUTES.account, ROUTES.resetPassword, ROUTES.product];
+/** Paths that need a signed-in session; the proxy sends signed-out visitors to sign in. The brand book's too (#541). */
+const PROTECTED_PREFIXES: readonly string[] = [
+  ROUTES.dashboard,
+  ROUTES.account,
+  ROUTES.resetPassword,
+  ROUTES.product,
+  ROUTES.brand,
+];
 
 /**
  * Paths under a protected prefix that anyone may open, exactly these and nothing under them: the console's own sign-in

@@ -50,6 +50,10 @@ const env = {
   // Adds the made-up digests of the year 2000 to xomoni.com/algorithm (e2e/algorithm-digest.spec.ts, #430). Only a
   // local build reads it.
   XOMONI_E2E_DIGESTS: '1',
+  // The brand book (#541): on, as it will be at launch, so its scenarios run; a test may turn it off for its own browser
+  // with a cookie, which only this local build honours, to prove the 404s it answers while off.
+  BRAND_BOOK: 'on',
+  XOMONI_E2E_BRAND_FLAG: '1',
   // The billing webhook (#421): the tests' secret, Xomoni's products under the tests' made-up ids, and the local stack's
   // fixed development service-role key, which only its writer reads (never a production secret).
   POLAR_WEBHOOK_SECRET: TEST_WEBHOOK_SECRET,

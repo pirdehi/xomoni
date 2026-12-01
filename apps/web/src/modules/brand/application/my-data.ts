@@ -8,6 +8,7 @@ import {
   isBrandExport,
   isDeleteConfirmed,
 } from '../domain/my-data';
+import type { RateLimiter } from './ports';
 
 /** The database's side of a person's brand data, always as the signed-in person (Row Level Security, ADR-0050). */
 export interface BrandDataStore {
@@ -18,9 +19,6 @@ export interface BrandDataStore {
   /** Deletes all of the caller's brand data in one transaction (`brand_delete_my_data()`); false when it failed. */
   deleteMyData(): Promise<boolean>;
 }
-
-/** A rate limit's answer to one attempt: go ahead, or wait this long first. */
-export type Allowance = { allowed: true } | { allowed: false; retryAfterMs: number };
 
 /**
  * Whether the account page shows the brand data card: only when the person has brand data. When that can't be read,
@@ -45,11 +43,11 @@ export type ExportOutcome =
  * `unavailable`, never passed on.
  */
 export async function exportBrandData(
-  deps: { store: Pick<BrandDataStore, 'exportMyData'>; allow: (userId: string) => Allowance; now: () => Date },
+  deps: { store: Pick<BrandDataStore, 'exportMyData'>; allow: RateLimiter; now: () => Date },
   userId: string,
 ): Promise<ExportOutcome> {
   const allowance = deps.allow(userId);
-  if (!allowance.allowed) return { ok: false, problem: 'too_many', retryAfterMs: allowance.retryAfterMs };
+  if (!allowance.ok) return { ok: false, problem: 'too_many', retryAfterMs: allowance.retryAfterMs };
   const data = await deps.store.exportMyData();
   if (!isBrandExport(data)) return { ok: false, problem: 'unavailable' };
   return { ok: true, fileName: brandExportFileName(deps.now()), json: `${JSON.stringify(data, null, 2)}\n` };

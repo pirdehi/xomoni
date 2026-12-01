@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { type Allowance, deleteBrandData, exportBrandData, showsBrandDataCard } from './my-data';
+import { deleteBrandData, exportBrandData, showsBrandDataCard } from './my-data';
+import type { RateLimiter } from './ports';
 
 const EXPORT = { format: 'xomoni-brand-export', version: 1, profile: { goal: 'Be known for design' }, tests: [] };
 const NOW = () => new Date('2026-12-01T12:00:00Z');
-const allowed = (): Allowance => ({ allowed: true });
+const allowed: RateLimiter = () => ({ ok: true });
 
 describe('showsBrandDataCard (#547)', () => {
   it('is true only when the person has brand data', async () => {
@@ -38,7 +39,7 @@ describe('exportBrandData (#547)', () => {
 
   it('refuses past the limit before the database is asked, with how long to wait', async () => {
     const exportMyData = vi.fn(async () => EXPORT);
-    const allow = vi.fn((): Allowance => ({ allowed: false, retryAfterMs: 42_000 }));
+    const allow = vi.fn<RateLimiter>(() => ({ ok: false, retryAfterMs: 42_000 }));
     await expect(exportBrandData({ store: { exportMyData }, allow, now: NOW }, 'u1')).resolves.toEqual({
       ok: false,
       problem: 'too_many',

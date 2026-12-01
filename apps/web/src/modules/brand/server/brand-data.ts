@@ -8,10 +8,11 @@ import type { NextRequest } from 'next/server';
 import { currentViewer } from '@/modules/auth/server/session';
 import { crossSiteRefused, isSameOriginRequest } from '@/shared/http/same-origin';
 import { createServerSupabase } from '@/shared/supabase/server';
-import { type Allowance, type BrandDataStore, exportBrandData, showsBrandDataCard } from '../application/my-data';
-import { EXPORT_MESSAGES } from '../domain/my-data';
+import { type BrandDataStore, exportBrandData, showsBrandDataCard } from '../application/my-data';
+import type { RateLimiter } from '../application/ports';
+import { slidingWindowLimiter } from '../application/rate-limit';
+import { BRAND_EXPORT_LIMIT, EXPORT_MESSAGES } from '../domain/my-data';
 import { supabaseBrandDataStore } from '../infrastructure/supabase-brand-data';
-import { windowLimiter } from './export-limit';
 
 /** The brand data store for this request, with the request's session. */
 export async function brandDataStore(): Promise<BrandDataStore> {
@@ -35,12 +36,19 @@ export interface ExportDeps {
   /** The store, with the request's session. */
   store: () => Promise<Pick<BrandDataStore, 'exportMyData'>>;
   /** The download's limit, per person. */
-  allow: (userId: string) => Allowance;
+  allow: RateLimiter;
   /** The clock that dates the file's name. */
   now: () => Date;
 }
 
-const allowExport = windowLimiter();
+/**
+ * The download's limit per person, a sliding window in this server instance's memory (the answers route's limiter,
+ * #541): enough to stop a stuck button or a script from reading every row again and again.
+ */
+const allowExport = slidingWindowLimiter({
+  limit: BRAND_EXPORT_LIMIT.max,
+  windowMs: BRAND_EXPORT_LIMIT.minutes * 60_000,
+});
 
 const DEFAULT_DEPS: ExportDeps = {
   viewer: currentViewer,

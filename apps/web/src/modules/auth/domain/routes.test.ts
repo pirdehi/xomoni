@@ -53,6 +53,14 @@ describe('route policy', () => {
     expect(requiresSession('/')).toBe(false);
   });
 
+  it('protects the brand book’s pages, whose visitors sign in on the site’s own page (#541)', () => {
+    expect(requiresSession('/brand')).toBe(true);
+    expect(requiresSession('/brand/start')).toBe(true);
+    expect(requiresSession('/brand/tests/s1/results')).toBe(true);
+    expect(requiresSession('/brands')).toBe(false);
+    expect(signInPathFor('/brand/start')).toBe('/login');
+  });
+
   it('lets anyone open the console’s own sign-in page, signed in or not (#516)', () => {
     expect(requiresSession('/product/login')).toBe(false);
     expect(isGuestOnly('/product/login')).toBe(false);

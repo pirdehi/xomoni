@@ -24,7 +24,7 @@ import { AccountSection } from '@/modules/auth/ui/account-layout';
 import { TextField } from '@/modules/auth/ui/fields';
 import { TextLink } from '@/shared/ui/links';
 import { fetchBrandExport, saveFile } from '../client/download';
-import { BRAND_PRIVACY_HREF } from '../domain/consent';
+import { BRAND_ROUTES } from '../domain/routes';
 import { BRAND_DELETE_WORD, DELETE_MESSAGES, EXPORT_MESSAGES, isDeleteConfirmed } from '../domain/my-data';
 import { deleteMyBrandData } from '../server/actions';
 
@@ -119,7 +119,7 @@ export function BrandDataCard({
       description={
         <>
           What you gave the brand book, and what Xomoni made from it, kept on Xomoni’s server. Download a copy or delete
-          it at any time. <TextLink href={BRAND_PRIVACY_HREF}>How your brand data is kept</TextLink>
+          it at any time. <TextLink href={BRAND_ROUTES.privacy}>How your brand data is kept</TextLink>
         </>
       }
       wide

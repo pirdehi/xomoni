@@ -1,5 +1,6 @@
 -- The brand book's consent and a person's control of their brand data, as the website uses them (#547, ADR-0050):
--- brand_start keeps the consent version /brand/start sends (`brand-2026-12-01`, modules/brand/domain/consent.ts);
+-- brand_start keeps the consent version /brand/start sends (`brand-2026-12-01`, `BRAND_CONSENT_VERSION` in
+-- modules/brand/domain/start.ts);
 -- brand_delete_my_data() leaves the rest of the account as it was, and the person can start again from nothing, with
 -- a new consent and none of the old timeline; the export after that holds only what is new. Run with
 -- `supabase test db`.

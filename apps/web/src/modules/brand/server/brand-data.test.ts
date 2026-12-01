@@ -1,8 +1,8 @@
 import { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Allowance } from '../application/my-data';
-import { EXPORT_MESSAGES } from '../domain/my-data';
-import { windowLimiter } from './export-limit';
+import type { RateLimiter } from '../application/ports';
+import { slidingWindowLimiter } from '../application/rate-limit';
+import { BRAND_EXPORT_LIMIT, EXPORT_MESSAGES } from '../domain/my-data';
 
 const currentViewer = vi.fn<() => Promise<{ id: string } | null>>();
 const rpc = vi.fn();
@@ -32,7 +32,7 @@ function deps(overrides: Partial<Parameters<typeof handleBrandExport>[1]> = {}) 
     deps: {
       viewer: async () => ({ id: ADA }),
       store: async () => ({ exportMyData }),
-      allow: (): Allowance => ({ allowed: true }),
+      allow: (() => ({ ok: true })) as RateLimiter,
       now: () => new Date('2026-12-01T08:00:00Z'),
       ...overrides,
     },
@@ -87,7 +87,7 @@ describe('GET /api/brand/export (#547)', () => {
 
   it('can’t be pointed at another person: the address and headers name no one', async () => {
     const { deps: d, exportMyData } = deps();
-    const allow = vi.fn((): Allowance => ({ allowed: true }));
+    const allow = vi.fn<RateLimiter>(() => ({ ok: true }));
     const response = await handleBrandExport(
       download(`?user_id=${BO}&user=${BO}&id=${BO}`, { 'sec-fetch-site': 'same-origin', 'x-user-id': BO }),
       { ...d, allow },
@@ -99,7 +99,7 @@ describe('GET /api/brand/export (#547)', () => {
   });
 
   it('answers 429 past the limit, with Retry-After in whole seconds, and reads nothing', async () => {
-    const { deps: d, exportMyData } = deps({ allow: () => ({ allowed: false, retryAfterMs: 61_500 }) });
+    const { deps: d, exportMyData } = deps({ allow: () => ({ ok: false, retryAfterMs: 61_500 }) });
     const response = await handleBrandExport(download(), d);
     expect(response.status).toBe(429);
     expect(response.headers.get('retry-after')).toBe('62');
@@ -110,7 +110,13 @@ describe('GET /api/brand/export (#547)', () => {
 
   it('lets 5 downloads through in 10 minutes, then refuses the sixth', async () => {
     let now = 0;
-    const { deps: d } = deps({ allow: windowLimiter(undefined, undefined, () => now) });
+    const { deps: d } = deps({
+      allow: slidingWindowLimiter({
+        limit: BRAND_EXPORT_LIMIT.max,
+        windowMs: BRAND_EXPORT_LIMIT.minutes * 60_000,
+        now: () => now,
+      }),
+    });
     for (let i = 0; i < 5; i++) {
       expect((await handleBrandExport(download(), d)).status).toBe(200);
       now += 1000;

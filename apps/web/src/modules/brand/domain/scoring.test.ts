@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Answers } from './answers';
-import { type LikertInstrument, type Questionnaire, instrumentSchema } from './instrument';
+import { type LikertInstrument, type Questionnaire, instrumentSchema, publicInstrument } from './instrument';
 import { progress, rankDimensions, scoreTest } from './scoring';
 
 /**
@@ -240,6 +240,11 @@ describe('progress', () => {
 
   it('ignores answers to items the test doesn’t have', () => {
     expect(progress(archetypes, { zz: 3 })).toMatchObject({ answered: 0 });
+  });
+
+  it('reads the same from the test as a person sees it, without its scoring key (#541)', () => {
+    const answers = { a01: 3, a03: 2 };
+    expect(progress(publicInstrument(archetypes), answers)).toEqual(progress(archetypes, answers));
   });
 });
 

@@ -1,9 +1,10 @@
 // The brand book's parts of the privacy policy and the terms of use (#547, ADR-0050, ADR-0051, ADR-0052), written as
 // "if you use the brand book", so they can be in force before it opens. Plain `h2`, `p`, `ul`, `a` and `strong`, which
 // the legal pages' layout styles (`LegalPage`). The privacy section's id is the one the consent at /brand/start and the
-// account page link to (`BRAND_PRIVACY_HREF`), and it names the same AI processor as the consent.
+// account page link to (`BRAND_ROUTES.privacy`), and it names the same AI processor as the consent.
 import Link from 'next/link';
-import { BRAND_AI_PROCESSOR, BRAND_PRIVACY_HREF, BRAND_PRIVACY_SECTION_ID } from '../domain/consent';
+import { BRAND_AI_PROCESSOR, BRAND_PRIVACY_SECTION_ID } from '../domain/privacy';
+import { BRAND_ROUTES } from '../domain/routes';
 
 /** The privacy policy's section on the brand book: what is kept, who sees it, the AI processor, how long, and controls. */
 export function BrandPrivacySection() {
@@ -82,7 +83,7 @@ export function BrandTermsSection() {
       </ul>
       <p>
         How your brand data is kept, and how to download or delete it, is in the{' '}
-        <Link href={BRAND_PRIVACY_HREF}>Privacy Policy</Link>.
+        <Link href={BRAND_ROUTES.privacy}>Privacy Policy</Link>.
       </p>
     </>
   );

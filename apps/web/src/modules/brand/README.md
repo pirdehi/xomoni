@@ -1,6 +1,6 @@
 # `modules/brand`: the brand book
 
-The brand book (Phase 21, #538 to #548): a person signs up, gives their goal and consent, takes four tests, answers a short interview with Xomoni's brand AI, and gets three analyses and an editable 20-section brand book, then asks the brand coach about it. This module holds its rules and its pages. It has its `domain/` and the seed's adapter (#539), and the start, the consent and the four tests in every layer (#541); the AI gateway, the interview, the analyses, the book and the coach come with BB.3 and BB.5 to BB.9.
+The brand book (Phase 21, #538 to #548): a person signs up, gives their goal and consent, takes four tests, answers a short interview with Xomoni's brand AI, and gets three analyses and an editable 20-section brand book, then asks the brand coach about it. This module holds its rules and its pages. It has its `domain/` and the seed's adapter (#539), its content model for other modules in `server/content.ts` (#540), and the start, the consent and the four tests in every layer (#541). The brand AI's gateway is `modules/brand-ai` (#540); the interview, the analyses, the book and the coach come with BB.5 to BB.9.
 
 Its data is on Xomoni's server, each person reading only their own, and the super-admin reading everyone's through audited functions ([ADR-0050](../../../../../docs/adr/0050-brand-data-on-xomonis-server.md)). The brand AI is held to a private knowledge base and private prompts, kept only in the database ([ADR-0051](../../../../../docs/adr/0051-a-trained-domain-only-brand-ai.md)). The tests are non-clinical, public domain or Xomoni's own, for people 18 or over ([ADR-0052](../../../../../docs/adr/0052-non-clinical-psychometrics.md)). It uses nothing from X or the extension ([ADR-0004](../../../../../docs/adr/0004-x-data-stays-local.md)).
 
@@ -32,6 +32,7 @@ Its data is on Xomoni's server, each person reading only their own, and the supe
 | | `pages.ts` | What each page reads: the start page, the tests' overview, a test and a result, each sending the person where they belong first (the start page before the current consent, a finished test to its result, an unfinished result to its test, another person's session to the not-found page). |
 | | `actions.ts` | Server Actions: `startBrand`, `startTest` (a first take, the take in progress or a retake) and `finishTest`. |
 | | `answers-route.ts` | `POST /api/brand/answers`: the switch (404), the site's own pages only (403), 48 KB (413), a session (401), 120 writes a minute per person (429 with `Retry-After`), the write's shape (400), the session theirs (404) and in progress (409), each answer fitting (422). |
+| | `content.ts` | `server-only`. The content model for other modules' servers (#540): the blocks and their limits, `parseSection`, the section keys and `plainText`, re-exported from `domain/`, so the brand AI gateway checks what the model writes against the same schema the book stores. |
 | `client/` | `answer-saver.ts` | Saving a test's answers from the browser: a Likert answer at once, a typed one after a pause, one request at a time with the latest value of each item, a failed save kept for *Try again* (and tried again by itself after a 429's wait), and what isn't saved sent with `keepalive` as the page closes or hides. |
 | `ui/` | `start-form.tsx` | `/brand/start`: the goal, role and career stage, the consent's summary with the privacy policy's link, and the age and consent boxes. |
 | | `tests-overview.tsx` | `/brand/tests`: each test's state, date and progress, *Start*, *Continue*, *See results*, *Retake* and earlier results. |
@@ -81,6 +82,7 @@ All need a session: signed out, a visitor goes to `/login` and comes back (the p
 
 - `src/app/brand/` and `src/app/api/brand/answers` (#541), and `src/proxy.ts` for the switch.
 - `tooling/brand-seed.mjs` runs `infrastructure/seed.ts`.
+- [`modules/brand-ai`](../brand-ai/README.md), the brand AI gateway, checks every section and analysis against `server/content.ts`.
 
 ## Tests
 

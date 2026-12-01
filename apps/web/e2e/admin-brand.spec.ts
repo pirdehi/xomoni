@@ -484,28 +484,35 @@ test.describe('the super-admin’s view of the brand journey', { tag: ['@task-54
     world,
   }) => {
     test.slow();
-    await consoleSignIn(page, world.admin.email, personPath(world.grace.id));
     const title = professionalTitle(world);
-    await testArticle(page, title)
-      .getByRole('button', { name: `Show answers to ${title}` })
-      .click();
-    await expect(page.getByRole('region', { name: `${title}: answers` })).toBeVisible();
-    await card(page, 'Brand book')
-      .getByRole('button', { name: /^Read the current version/ })
-      .click();
-    await expect(card(page, 'Brand book').getByText(BOOK_WORDS.cover)).toBeVisible();
-    await expectNoSeriousA11yViolations(page);
-    await page.emulateMedia({ colorScheme: 'dark' });
-    await expectNoSeriousA11yViolations(page);
+    /** Checks the page from its top: the console's header stays at the top of the screen, over what scrolls under it. */
+    const check = async () => {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await expectNoSeriousA11yViolations(page);
+    };
+    await consoleSignIn(page, world.admin.email, personPath(world.grace.id));
+    // Each page opens afresh in each scheme, as a person who prefers it would see it.
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme });
+      await page.goto(personPath(world.grace.id));
+      await testArticle(page, title)
+        .getByRole('button', { name: `Show answers to ${title}` })
+        .click();
+      await expect(page.getByRole('region', { name: `${title}: answers` })).toBeVisible();
+      await card(page, 'Brand book')
+        .getByRole('button', { name: /^Read the current version/ })
+        .click();
+      await expect(card(page, 'Brand book').getByText(BOOK_WORDS.cover)).toBeVisible();
+      await check();
 
-    await page.emulateMedia({ colorScheme: 'light' });
-    await page.goto(`/product/users?q=${world.tag}&stage=book_edited`);
-    await expect(page.getByRole('row', { name: world.grace.email })).toBeVisible();
-    await expectNoSeriousA11yViolations(page);
-    await page.emulateMedia({ colorScheme: 'dark' });
-    await page.goto('/product');
-    await expect(page.getByRole('region', { name: 'Brand journey by stage', exact: true })).toBeVisible();
-    await expectNoSeriousA11yViolations(page);
+      await page.goto(`/product/users?q=${world.tag}&stage=book_edited`);
+      await expect(page.getByRole('row', { name: world.grace.email })).toBeVisible();
+      await check();
+
+      await page.goto('/product');
+      await expect(page.getByRole('region', { name: 'Brand journey by stage', exact: true })).toBeVisible();
+      await check();
+    }
   });
 
   test('S545-22 by keyboard alone: the answers open and take the focus, and the book opens', async ({

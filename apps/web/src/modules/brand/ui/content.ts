@@ -39,3 +39,42 @@ export const ALL_DONE =
 /** What a retake does, in the dialog that asks first. */
 export const RETAKE_EXPLAINED =
   'You’ll answer every question again from the start. Your earlier result is kept, and your new result shows how it changed.';
+
+// ── The interview and the analyses (#542) ─────────────────────────────────────────────────────
+
+/** The note on the interview's and the analyses' pages: what the brand AI writes is insight, never a diagnosis. */
+export const NOT_A_DIAGNOSIS = 'Brand insight, not a diagnosis.';
+
+/** The interview's lead. */
+export const INTERVIEW_LEAD =
+  'A few follow-up questions from Xomoni’s brand AI, written for you from your tests, to fill the gaps before your analyses. Answer in your own words; examples, moments and numbers help most.';
+
+/** What the page says while the brand AI writes the questions. */
+export const PREPARING_QUESTIONS = 'Writing your questions… This takes up to a minute.';
+
+/** How an answer is kept. */
+export const ANSWER_HINT = 'Your answer is saved when you go on, exactly as you wrote it.';
+
+/** Once every question is answered, before finishing. */
+export const ALL_ANSWERED = 'You’ve answered every question. Finish your interview to go on to your analyses.';
+
+/** A finished interview. */
+export const INTERVIEW_DONE_TEXT = 'Your interview is done. Your analyses build on it.';
+
+/** What a retake of the interview does, in the dialog that asks first. */
+export const INTERVIEW_RETAKE_EXPLAINED =
+  'You retook a test since this interview, so Xomoni’s brand AI will write new questions for your latest results. This interview and its answers are kept.';
+
+/** The analyses' lead. */
+export const ANALYSES_LEAD =
+  'Three short analyses from your tests and interview, each one to two pages: your archetype, your personality and your professional profile. Each takes up to a minute to make, and every one is kept.';
+
+/** When an analysis is out of date: a test or the interview was retaken since. */
+export const ANALYSES_OUTDATED =
+  'You retook a test or the interview since some of these analyses were made. Update them to use your latest answers; the current ones are kept.';
+
+/** When a test was retaken since the interview, on the analyses page. */
+export const INTERVIEW_OUTDATED = 'You retook a test since your interview. You can retake the interview first, too.';
+
+/** The interview's step on the tests' overview, once all four are done. */
+export const GO_TO_INTERVIEW = 'Go on to your interview';

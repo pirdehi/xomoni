@@ -81,10 +81,16 @@ describe('TestsOverview (#541)', () => {
     expect(screen.queryByRole('region')).not.toBeInTheDocument();
   });
 
-  it('once all four are done, says so', () => {
+  it('once all four are done, says so and leads on to the interview (#542)', () => {
     const all = ACTIVE.map((test, index) => ({ ...RECORDS[1]!, id: `id-${String(index)}`, key: test.key }));
     render(<TestsOverview cards={testCards(ACTIVE, all)} allDone />);
     expect(screen.getByText(ALL_DONE)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go on to your interview' })).toHaveAttribute('href', '/brand/interview');
+  });
+
+  it('doesn’t lead on to the interview before all four are done (#542)', () => {
+    render(<TestsOverview cards={testCards(ACTIVE, RECORDS)} allDone={false} />);
+    expect(screen.queryByRole('link', { name: 'Go on to your interview' })).not.toBeInTheDocument();
   });
 
   it('shows why a test didn’t open, such as a session that ended', async () => {

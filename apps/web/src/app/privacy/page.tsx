@@ -44,8 +44,8 @@ export default function PrivacyPage() {
         </li>
         <li>
           If you use the brand book, what you tell it and what Xomoni makes from it are kept on our server. You can read
-          it, and so can Xomoni’s administrators, to support you, with every view logged. Your answers are sent to our AI
-          processor, Z.ai, to write your results. You can download or delete it at any time.{' '}
+          it, and so can Xomoni’s administrators, to support you, with every view logged. Your answers are sent to our
+          AI processor, Z.ai, to write your results. You can download or delete it at any time.{' '}
           <a href="#brand-book">More about the brand book</a>.
         </li>
         <li>No ads, no selling of data, no tracking or analytics cookies.</li>

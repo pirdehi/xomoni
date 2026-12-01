@@ -74,5 +74,6 @@ export const EXPORT_MESSAGES: Record<ExportProblem, string> = {
 export const DELETE_MESSAGES: Record<DeleteProblem, string> = {
   not_confirmed: `Type ${BRAND_DELETE_WORD} to confirm. Nothing was deleted.`,
   unavailable: 'We couldn’t delete your brand data just now. Nothing was deleted. Try again in a moment.',
-  network: 'We couldn’t reach Xomoni. Check your connection, then reload this page to see whether your brand data is still there.',
+  network:
+    'We couldn’t reach Xomoni. Check your connection, then reload this page to see whether your brand data is still there.',
 };

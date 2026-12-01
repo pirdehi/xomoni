@@ -794,6 +794,10 @@
     {
       "issue": 539,
       "reason": "The brand book's data foundation: its tables, rules and seed tool, with nothing people see yet. The brand book becomes a feature when it ships (#548)."
+    },
+    {
+      "issue": 547,
+      "reason": "The brand book's privacy section, terms clause and consent texts, and downloading or deleting one's brand data: part of the brand book, which becomes a feature when it ships (#548)."
     }
   ]
 }

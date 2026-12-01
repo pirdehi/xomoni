@@ -66,9 +66,13 @@ export async function handleBrandExport(request: NextRequest, deps: ExportDeps =
   const outcome = await exportBrandData({ store: await deps.store(), allow: deps.allow, now: deps.now }, viewer.id);
   if (!outcome.ok) {
     if (outcome.problem === 'too_many')
-      return answer(429, { error: EXPORT_MESSAGES.too_many }, {
-        'Retry-After': String(Math.max(1, Math.ceil(outcome.retryAfterMs / 1000))),
-      });
+      return answer(
+        429,
+        { error: EXPORT_MESSAGES.too_many },
+        {
+          'Retry-After': String(Math.max(1, Math.ceil(outcome.retryAfterMs / 1000))),
+        },
+      );
     return answer(503, { error: EXPORT_MESSAGES.unavailable });
   }
   return new Response(outcome.json, {

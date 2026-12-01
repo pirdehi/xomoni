@@ -12,10 +12,10 @@ export function BrandPrivacySection() {
     <>
       <h2 id={BRAND_PRIVACY_SECTION_ID}>If you use the brand book</h2>
       <p>
-        The brand book asks you about your goals, your work and yourself, then writes brand analyses and a brand book for
-        you. Unlike your X data, what you give it is kept on our server, because that is where it is written and where
-        you read it from any browser. It uses nothing from your X or LinkedIn accounts and nothing from the extension:
-        what stays on your computer, above, still stays there.
+        The brand book asks you about your goals, your work and yourself, then writes brand analyses and a brand book
+        for you. Unlike your X data, what you give it is kept on our server, because that is where it is written and
+        where you read it from any browser. It uses nothing from your X or LinkedIn accounts and nothing from the
+        extension: what stays on your computer, above, still stays there.
       </p>
       <ul>
         <li>
@@ -51,8 +51,8 @@ export function BrandPrivacySection() {
         </li>
         <li>
           <strong>Your controls:</strong> on your <Link href="/account">account page</Link>,{' '}
-          <em>Download my brand data</em> saves all of it as one JSON file, and <em>Delete my brand data</em> deletes all
-          of it and keeps your account.
+          <em>Download my brand data</em> saves all of it as one JSON file, and <em>Delete my brand data</em> deletes
+          all of it and keeps your account.
         </li>
       </ul>
     </>

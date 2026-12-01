@@ -17,7 +17,7 @@ describe('the terms of use and the brand book (#547)', () => {
     expect(main).toHaveTextContent('is your decision and your responsibility');
     expect(
       within(main)
-        .getAllByRole('link', { name: 'Privacy Policy', exact: true })
+        .getAllByRole('link', { name: 'Privacy Policy' })
         .map((link) => link.getAttribute('href')),
     ).toEqual(['/privacy#brand-book', '/privacy']);
   });

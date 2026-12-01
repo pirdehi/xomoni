@@ -48,7 +48,9 @@ describe('BrandDataCard (#547)', () => {
   it('shows someone with brand data what it is, where it is kept, and both controls', async () => {
     renderCard();
     const region = await card();
-    expect(region).toHaveTextContent('What you gave the brand book, and what Xomoni made from it, kept on Xomoni’s server.');
+    expect(region).toHaveTextContent(
+      'What you gave the brand book, and what Xomoni made from it, kept on Xomoni’s server.',
+    );
     expect(within(region).getByRole('link', { name: 'How your brand data is kept' })).toHaveAttribute(
       'href',
       '/privacy#brand-book',

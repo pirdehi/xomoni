@@ -26,7 +26,10 @@ export type Allowance = { allowed: true } | { allowed: false; retryAfterMs: numb
  * Whether the account page shows the brand data card: only when the person has brand data. When that can't be read,
  * no: the card never claims data it couldn't see, and the page still loads.
  */
-export async function showsBrandDataCard(store: Pick<BrandDataStore, 'hasBrandData'>, userId: string): Promise<boolean> {
+export async function showsBrandDataCard(
+  store: Pick<BrandDataStore, 'hasBrandData'>,
+  userId: string,
+): Promise<boolean> {
   return (await store.hasBrandData(userId)) === true;
 }
 
@@ -53,7 +56,8 @@ export async function exportBrandData(
 }
 
 /** A deletion: done, or why not. */
-export type DeleteOutcome = { ok: true } | { ok: false; problem: Extract<DeleteProblem, 'not_confirmed' | 'unavailable'> };
+export type DeleteOutcome =
+  { ok: true } | { ok: false; problem: Extract<DeleteProblem, 'not_confirmed' | 'unavailable'> };
 
 /**
  * Deletes the signed-in person's brand data, only when `typed` is the confirming word exactly; otherwise the database

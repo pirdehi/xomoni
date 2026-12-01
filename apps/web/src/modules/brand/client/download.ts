@@ -31,7 +31,8 @@ export async function fetchBrandExport(fetcher: typeof fetch = fetch): Promise<D
   if (!response.ok) return { ok: false, problem: problemOf(response.status) };
   try {
     const file = await response.blob();
-    const fileName = fileNameFromDisposition(response.headers.get('content-disposition')) ?? brandExportFileName(new Date());
+    const fileName =
+      fileNameFromDisposition(response.headers.get('content-disposition')) ?? brandExportFileName(new Date());
     return { ok: true, file, fileName };
   } catch {
     return { ok: false, problem: 'network' };

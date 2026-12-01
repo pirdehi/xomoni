@@ -99,8 +99,11 @@ export function BrandDataCard({
     startDeleting(async () => {
       try {
         const result = await deleteMyBrandData(form);
-        if (result.deleted) setDeleted(true);
-        else setDeleteError(result.error ?? DELETE_MESSAGES.unavailable);
+        if (result.deleted) {
+          setDeleted(true);
+          setDownloaded(null);
+          setDownloadError(null);
+        } else setDeleteError(result.error ?? DELETE_MESSAGES.unavailable);
       } catch {
         setDeleteError(DELETE_MESSAGES.network);
       }
@@ -108,18 +111,8 @@ export function BrandDataCard({
   }
 
   if (!hasData) return null;
-  if (deleted)
-    return (
-      <AccountSection title="Your brand data" description="What you gave the brand book, and what Xomoni made from it.">
-        <MessageBar intent="success" role="status">
-          <MessageBarBody>
-            Your brand data is deleted from Xomoni’s server: your answers, results, interview, analyses, brand book and
-            coach messages. Your Xomoni account stays.
-          </MessageBarBody>
-        </MessageBar>
-      </AccountSection>
-    );
 
+  // One tree in every state: the dialog stays mounted and closes as it always does, also once the data is gone.
   return (
     <AccountSection
       title="Your brand data"
@@ -131,74 +124,83 @@ export function BrandDataCard({
       }
       wide
     >
-      <div className={s.actions}>
-        <Button
-          icon={<ArrowDownload20Regular />}
-          onClick={() => void onDownload()}
-          disabled={downloading || deleting}
-        >
-          {downloading ? 'Preparing your download…' : 'Download my brand data'}
-        </Button>
-        <Dialog
-          open={open}
-          onOpenChange={(_, data) => {
-            setOpen(data.open);
-            setTyped('');
-          }}
-        >
-          <DialogTrigger disableButtonEnhancement>
-            <Button
-              className={mergeClasses(!deleting && s.danger)}
-              icon={<Delete20Regular />}
-              disabled={deleting}
-              data-variant="danger"
-            >
-              {deleting ? 'Deleting…' : 'Delete my brand data'}
-            </Button>
-          </DialogTrigger>
-          <DialogSurface ref={surface}>
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                onDelete();
-              }}
-            >
-              <DialogBody>
-                <DialogTitle>Delete your brand data?</DialogTitle>
-                <DialogContent className={s.dialogText}>
-                  <p className={s.plain}>
-                    This deletes, at once and for good, your goal, your tests’ answers and results, your interview, your
-                    analyses, your brand book with every version, your coach messages and your activity from Xomoni’s
-                    server. Your Xomoni account stays. Download a copy first if you want to keep one.
-                  </p>
-                  <TextField
-                    label={`Type ${BRAND_DELETE_WORD} to confirm`}
-                    name="confirm"
-                    autoComplete="off"
-                    autoCapitalize="off"
-                    spellCheck={false}
-                    onInput={(event) => setTyped(event.currentTarget.value)}
-                  />
-                </DialogContent>
-                <DialogActions>
-                  <DialogTrigger disableButtonEnhancement>
-                    <Button>Cancel</Button>
-                  </DialogTrigger>
-                  <Button
-                    type="submit"
-                    appearance="primary"
-                    className={mergeClasses(confirmed && s.danger)}
-                    disabled={!confirmed}
-                    data-variant="danger"
-                  >
-                    Delete brand data
-                  </Button>
-                </DialogActions>
-              </DialogBody>
-            </form>
-          </DialogSurface>
-        </Dialog>
-      </div>
+      {deleted ? (
+        <MessageBar intent="success" role="status">
+          <MessageBarBody>
+            Your brand data is deleted from Xomoni’s server: your answers, results, interview, analyses, brand book and
+            coach messages. Your Xomoni account stays.
+          </MessageBarBody>
+        </MessageBar>
+      ) : (
+        <div className={s.actions}>
+          <Button
+            icon={<ArrowDownload20Regular />}
+            onClick={() => void onDownload()}
+            disabled={downloading || deleting}
+          >
+            {downloading ? 'Preparing your download…' : 'Download my brand data'}
+          </Button>
+          <Button
+            className={mergeClasses(!deleting && s.danger)}
+            icon={<Delete20Regular />}
+            disabled={deleting}
+            data-variant="danger"
+            aria-haspopup="dialog"
+            onClick={() => setOpen(true)}
+          >
+            {deleting ? 'Deleting…' : 'Delete my brand data'}
+          </Button>
+        </div>
+      )}
+      <Dialog
+        open={open}
+        onOpenChange={(_, data) => {
+          setOpen(data.open);
+          setTyped('');
+        }}
+      >
+        <DialogSurface ref={surface}>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              onDelete();
+            }}
+          >
+            <DialogBody>
+              <DialogTitle>Delete your brand data?</DialogTitle>
+              <DialogContent className={s.dialogText}>
+                <p className={s.plain}>
+                  This deletes, at once and for good, your goal, your tests’ answers and results, your interview, your
+                  analyses, your brand book with every version, your coach messages and your activity from Xomoni’s
+                  server. Your Xomoni account stays. Download a copy first if you want to keep one.
+                </p>
+                <TextField
+                  label={`Type ${BRAND_DELETE_WORD} to confirm`}
+                  name="confirm"
+                  autoComplete="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  onInput={(event) => setTyped(event.currentTarget.value)}
+                />
+              </DialogContent>
+              <DialogActions>
+                <DialogTrigger disableButtonEnhancement>
+                  <Button>Cancel</Button>
+                </DialogTrigger>
+                <Button
+                  type="submit"
+                  appearance="primary"
+                  className={mergeClasses(confirmed && s.danger)}
+                  disabled={!confirmed}
+                  data-variant="danger"
+                >
+                  Delete brand data
+                </Button>
+              </DialogActions>
+            </DialogBody>
+          </form>
+        </DialogSurface>
+      </Dialog>
       {downloaded && (
         <MessageBar intent="success" role="status">
           <MessageBarBody>Your download has started: {downloaded}</MessageBarBody>

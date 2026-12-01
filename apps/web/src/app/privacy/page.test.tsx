@@ -142,7 +142,10 @@ describe('the privacy policy and the brand book (#547, ADR-0050)', () => {
 
   it('says how to delete the brand data alone, that deleting the account deletes it, and how to download it', () => {
     render(<PrivacyPage />);
-    const deleting = screen.getByRole('heading', { level: 2, name: 'Keeping and deleting your data' }).nextElementSibling;
+    const deleting = screen.getByRole('heading', {
+      level: 2,
+      name: 'Keeping and deleting your data',
+    }).nextElementSibling;
     expect(deleting).toHaveTextContent('Delete my brand data on your account page removes your brand data immediately');
     expect(deleting).toHaveTextContent('and keeps your account');
     expect(screen.getByRole('heading', { level: 2, name: 'Your rights' }).nextElementSibling).toHaveTextContent(

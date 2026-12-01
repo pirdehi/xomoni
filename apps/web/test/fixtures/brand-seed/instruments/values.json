@@ -1,0 +1,42 @@
+{
+  "key": "values",
+  "version": 1,
+  "kind": "likert",
+  "title": "Fixture values exercise",
+  "intro": "Synthetic test data. Not Xomoni's values exercise.",
+  "scale": {
+    "min": 0,
+    "max": 4,
+    "labels": ["Not me", "A little", "Somewhat", "Mostly", "Very much me"]
+  },
+  "dimensions": [
+    {
+      "key": "fixture-calm",
+      "name": "Fixture calm",
+      "description": "A made-up value for tests."
+    },
+    {
+      "key": "fixture-spark",
+      "name": "Fixture spark",
+      "description": "A made-up value for tests."
+    }
+  ],
+  "items": [
+    {
+      "key": "v01",
+      "text": "Fixture value statement one.",
+      "dimension": "fixture-calm"
+    },
+    {
+      "key": "v02",
+      "text": "Fixture value statement two.",
+      "dimension": "fixture-spark"
+    },
+    {
+      "key": "v03",
+      "text": "Fixture value statement three.",
+      "dimension": "fixture-spark",
+      "reverse": true
+    }
+  ]
+}

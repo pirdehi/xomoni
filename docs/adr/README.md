@@ -53,3 +53,6 @@ Why Xomoni is built the way it is. Each record captures one decision; see [ADR-0
 | [0047](0047-an-email-when-x-warns-an-account.md) | An email when X warns an account, only for those who ask, sent by the database | Accepted |
 | [0048](0048-a-private-product-document-for-super-admins.md) | A private product document for super-admins, kept only in the database (amended by ADR-0049: public by link) | Accepted |
 | [0049](0049-a-public-product-document-in-persian-and-english.md) | The product document is public by link, in Persian and English | Accepted |
+| [0050](0050-brand-data-on-xomonis-server.md) | Brand data on Xomoni's server, written by the person only where they type it, and the super-admin's audited view of it | Accepted |
+| [0051](0051-a-trained-domain-only-brand-ai.md) | A trained, domain-only brand AI, with its knowledge and prompts kept private in the database | Accepted |
+| [0052](0052-non-clinical-psychometrics.md) | Non-clinical psychometrics: public-domain or Xomoni's own instruments, for people 18 or over | Accepted |

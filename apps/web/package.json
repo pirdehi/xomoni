@@ -45,7 +45,8 @@
     "@vitest/coverage-v8": "^5.1.0",
     "happy-dom": "^21.0.4",
     "typescript": "~6.0.3",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.0",
+    "yaml": "^2.9.1"
   },
   "description": "xomoni.com \u2014 website and remote dashboard for the Xomoni extension",
   "license": "MIT",

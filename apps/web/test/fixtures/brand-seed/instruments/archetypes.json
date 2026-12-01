@@ -1,0 +1,67 @@
+{
+  "key": "archetypes",
+  "version": 1,
+  "kind": "likert",
+  "title": "Fixture archetype inventory",
+  "intro": "Synthetic test data. Not Xomoni's archetype inventory.",
+  "scale": {
+    "min": 1,
+    "max": 5,
+    "labels": ["Strongly disagree", "Disagree", "Neutral", "Agree", "Strongly agree"]
+  },
+  "dimensions": [
+    {
+      "key": "fixture-owl",
+      "name": "The Fixture Owl",
+      "description": "A made-up archetype for tests."
+    },
+    {
+      "key": "fixture-fox",
+      "name": "The Fixture Fox",
+      "description": "A made-up archetype for tests."
+    },
+    {
+      "key": "fixture-elk",
+      "name": "The Fixture Elk",
+      "description": "A made-up archetype for tests."
+    }
+  ],
+  "items": [
+    {
+      "key": "f01",
+      "text": "Fixture statement one.",
+      "dimension": "fixture-owl",
+      "reverse": false
+    },
+    {
+      "key": "f02",
+      "text": "Fixture statement two.",
+      "dimension": "fixture-owl",
+      "reverse": true
+    },
+    {
+      "key": "f03",
+      "text": "Fixture statement three.",
+      "dimension": "fixture-fox",
+      "reverse": false
+    },
+    {
+      "key": "f04",
+      "text": "Fixture statement four.",
+      "dimension": "fixture-fox",
+      "reverse": false
+    },
+    {
+      "key": "f05",
+      "text": "Fixture statement five.",
+      "dimension": "fixture-elk",
+      "reverse": false
+    },
+    {
+      "key": "f06",
+      "text": "Fixture statement six.",
+      "dimension": "fixture-elk",
+      "reverse": true
+    }
+  ]
+}

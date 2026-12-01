@@ -1,0 +1,40 @@
+{
+  "key": "professional",
+  "version": 1,
+  "kind": "questionnaire",
+  "title": "Fixture professional questionnaire",
+  "intro": "Synthetic test data. Not Xomoni's questionnaire.",
+  "items": [
+    {
+      "key": "role",
+      "text": "Fixture question: your role?",
+      "type": "text",
+      "required": true,
+      "maxLength": 120
+    },
+    {
+      "key": "story",
+      "text": "Fixture question: your story?",
+      "type": "longtext",
+      "required": false
+    },
+    {
+      "key": "stage",
+      "text": "Fixture question: your stage?",
+      "type": "choice",
+      "options": ["Fixture early", "Fixture late"]
+    },
+    {
+      "key": "skills",
+      "text": "Fixture question: your skills?",
+      "type": "multichoice",
+      "options": ["Fixture skill one", "Fixture skill two", "Fixture skill three"],
+      "required": false
+    },
+    {
+      "key": "years",
+      "text": "Fixture question: how many years?",
+      "type": "number"
+    }
+  ]
+}

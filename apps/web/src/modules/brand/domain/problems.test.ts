@@ -67,6 +67,7 @@ describe('the brand AI’s failures, as a person can act on them (#542)', () => 
   it('knows which problems are the AI’s', () => {
     for (const problem of ['ai_busy', 'ai_tomorrow', 'ai_unavailable', 'ai_retry'] as const)
       expect(isAiProblem(problem)).toBe(true);
-    for (const problem of ['failed', 'busy', 'rate_limited', 'stale'] as const) expect(isAiProblem(problem)).toBe(false);
+    for (const problem of ['failed', 'busy', 'rate_limited', 'stale'] as const)
+      expect(isAiProblem(problem)).toBe(false);
   });
 });

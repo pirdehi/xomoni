@@ -34,6 +34,7 @@ import { formatDay } from '../domain/history';
 import { BRAND_PROBLEM_MESSAGES, type BrandProblem } from '../domain/problems';
 import { BRAND_ROUTES, analysisPath } from '../domain/routes';
 import { type BrandActionState, generateAnalysis, regenerateAnalysis } from '../server/actions';
+import { callAction } from './action-call';
 import { NonClinicalNote, useBrandStyles } from './brand-page';
 import { ANALYSES_LEAD, ANALYSES_OUTDATED, INTERVIEW_OUTDATED, NOT_A_DIAGNOSIS } from './content';
 import { ProblemBar } from './interview';
@@ -52,7 +53,8 @@ type Progress =
 const IDLE: Progress = { state: 'idle' };
 
 /** The kinds to make as the page opens: those the person has none of yet. */
-const missing = (cards: readonly AnalysisCard[]) => cards.filter((card) => card.latest === null).map((card) => card.kind);
+const missing = (cards: readonly AnalysisCard[]) =>
+  cards.filter((card) => card.latest === null).map((card) => card.kind);
 
 /** One analysis's card: its name, what it is about, where it is, the latest to read, and every earlier one. */
 function AnalysisCardView({
@@ -142,8 +144,8 @@ function UpdateAnalyses({ disabled, onUpdate }: { disabled: boolean; onUpdate: (
         <DialogBody>
           <DialogTitle>Update your analyses?</DialogTitle>
           <DialogContent>
-            Xomoni’s brand AI will write each out-of-date analysis again from your latest tests and interview, one
-            after another. Your current analyses are kept, with their dates.
+            Xomoni’s brand AI will write each out-of-date analysis again from your latest tests and interview, one after
+            another. Your current analyses are kept, with their dates.
           </DialogContent>
           <DialogActions>
             <DialogTrigger disableButtonEnhancement>
@@ -182,6 +184,13 @@ export function AnalysesOverview({
   });
   const queue = useRef<{ kind: AnalysisKind; mode: Mode }[]>([]);
   const running = useRef(false);
+  // Thrown while rendering, so it reaches Next.js's boundary as an error thrown by the page would.
+  const [, setCrash] = useState<null>(null);
+  const crash = useCallback((error: unknown) => {
+    setCrash(() => {
+      throw error;
+    });
+  }, []);
 
   const set = (kind: AnalysisKind, next: Progress) => setProgress((current) => ({ ...current, [kind]: next }));
 
@@ -195,9 +204,13 @@ export function AnalysesOverview({
       set(kind, { state: 'making', mode });
       let result: BrandActionState & { analysis?: AnalysisSummary };
       try {
-        result = await (mode === 'first' ? generateAnalysis(kind) : regenerateAnalysis(kind));
-      } catch {
-        result = { error: BRAND_PROBLEM_MESSAGES.failed, problem: 'failed' };
+        result = await callAction(() => (mode === 'first' ? generateAnalysis(kind) : regenerateAnalysis(kind)));
+      } catch (error) {
+        // A redirect or the not-found page, which the action asked for: Next.js's boundary follows it.
+        queue.current = [];
+        running.current = false;
+        crash(error);
+        return;
       }
       if (result.analysis) {
         made = true;
@@ -213,7 +226,7 @@ export function AnalysesOverview({
     running.current = false;
     // The list of every analysis, with the new ones, from the server.
     if (made) router.refresh();
-  }, [router]);
+  }, [router, crash]);
 
   const enqueue = useCallback(
     (kinds: readonly AnalysisKind[], mode: Mode) => {
@@ -237,7 +250,9 @@ export function AnalysesOverview({
   }, [cards, enqueue]);
 
   const busy = ANALYSIS_KINDS.some((kind) => ['queued', 'making'].includes(progress[kind].state));
-  const outdated = cards.filter((card) => card.outdated && progress[card.kind].state !== 'made').map((card) => card.kind);
+  const outdated = cards
+    .filter((card) => card.outdated && progress[card.kind].state !== 'made')
+    .map((card) => card.kind);
   const ready = cards.filter((card) => progress[card.kind].state === 'made' || card.latest !== null).length;
 
   return (

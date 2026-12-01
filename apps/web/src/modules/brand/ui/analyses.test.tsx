@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Component, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { router } from '@test/fakes/navigation';
 import { ANALYSES, BASIS, analysisSummary } from '@test/fakes/brand';
@@ -15,7 +16,7 @@ const generate = vi.mocked(generateAnalysis);
 const regenerate = vi.mocked(regenerateAnalysis);
 
 const card = (name: string) => screen.getByRole('region', { name });
-const made = (kind: AnalysisSummary['kind'], id = ANALYSES[kind]) => ({
+const made = (kind: AnalysisSummary['kind'], id: string = ANALYSES[kind]) => ({
   analysis: analysisSummary(kind, { id, createdAt: '2026-12-02T10:00:00Z' }),
 });
 const RETAKEN = { ...BASIS, sessions: { ...BASIS.sessions, values: 'values-2' } };
@@ -35,21 +36,20 @@ describe('the analyses’ page (#542): the first visit', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Your analyses' })).toBeInTheDocument();
     expect(screen.getByText(NOT_A_DIAGNOSIS)).toBeInTheDocument();
     for (const name of ['Archetype analysis', 'Personality analysis', 'Professional analysis'])
-      expect(await within(card(name)).findByRole('link', { name: `Read your ${name.toLowerCase()}` })).toBeInTheDocument();
+      expect(
+        await within(card(name)).findByRole('link', { name: `Read your ${name.toLowerCase()}` }),
+      ).toBeInTheDocument();
     expect(generate.mock.calls).toEqual([['archetype'], ['personality'], ['professional']]);
     expect(screen.getByRole('status')).toHaveTextContent('3 of 3 ready.');
-    expect(within(card('Archetype analysis')).getByRole('link', { name: 'Read your archetype analysis' })).toHaveAttribute(
-      'href',
-      `/brand/analyses/${ANALYSES.archetype}`,
-    );
+    expect(
+      within(card('Archetype analysis')).getByRole('link', { name: 'Read your archetype analysis' }),
+    ).toHaveAttribute('href', `/brand/analyses/${ANALYSES.archetype}`);
     await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(1));
   });
 
   it('shows each one waiting its turn, then being made', async () => {
     let finish: (() => void) | undefined;
-    generate.mockImplementationOnce(
-      () => new Promise((resolve) => (finish = () => resolve(made('archetype')))),
-    );
+    generate.mockImplementationOnce(() => new Promise((resolve) => (finish = () => resolve(made('archetype')))));
     render(<AnalysesOverview cards={analysisCards([], BASIS)} interviewOutdated={false} />);
     expect(await within(card('Archetype analysis')).findByText('Making your archetype analysis…')).toBeInTheDocument();
     expect(within(card('Personality analysis')).getByText('Waiting its turn…')).toBeInTheDocument();
@@ -65,7 +65,9 @@ describe('the analyses’ page (#542): the first visit', () => {
       ),
     );
     render(<AnalysesOverview cards={analysisCards([], BASIS)} interviewOutdated={false} />);
-    expect(await within(card('Personality analysis')).findByRole('alert')).toHaveTextContent(BRAND_PROBLEM_MESSAGES.ai_busy);
+    expect(await within(card('Personality analysis')).findByRole('alert')).toHaveTextContent(
+      BRAND_PROBLEM_MESSAGES.ai_busy,
+    );
     expect(await within(card('Professional analysis')).findByRole('link')).toBeInTheDocument();
     expect(within(card('Archetype analysis')).getByRole('link')).toBeInTheDocument();
     generate.mockImplementation((kind) => Promise.resolve(made(kind as never)));
@@ -85,8 +87,12 @@ describe('the analyses’ page (#542): the first visit', () => {
     );
     render(<AnalysesOverview cards={analysisCards([], BASIS)} interviewOutdated={false} />);
     expect(await within(card('Archetype analysis')).findByRole('alert')).toHaveTextContent('Come back tomorrow');
-    expect(await within(card('Personality analysis')).findByRole('alert')).toHaveTextContent(BRAND_PROBLEM_MESSAGES.failed);
-    expect(await within(card('Professional analysis')).findByRole('alert')).toHaveTextContent(BRAND_PROBLEM_MESSAGES.failed);
+    expect(await within(card('Personality analysis')).findByRole('alert')).toHaveTextContent(
+      BRAND_PROBLEM_MESSAGES.failed,
+    );
+    expect(await within(card('Professional analysis')).findByRole('alert')).toHaveTextContent(
+      BRAND_PROBLEM_MESSAGES.failed,
+    );
     expect(router.refresh).not.toHaveBeenCalled();
   });
 
@@ -153,10 +159,14 @@ describe('the analyses’ page (#542): after a retake', () => {
 
   it('retries a failed update as an update', async () => {
     regenerate.mockResolvedValueOnce({ error: BRAND_PROBLEM_MESSAGES.ai_retry, problem: 'ai_retry' });
-    render(<AnalysesOverview cards={analysisCards([analysisSummary('archetype')], RETAKEN)} interviewOutdated={false} />);
+    render(
+      <AnalysesOverview cards={analysisCards([analysisSummary('archetype')], RETAKEN)} interviewOutdated={false} />,
+    );
     await waitFor(() => expect(generate).toHaveBeenCalledTimes(2));
     await userEvent.click(screen.getByRole('button', { name: 'Update my analyses' }));
-    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Update my analyses' }));
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Update my analyses' }),
+    );
     expect(await within(card('Archetype analysis')).findByRole('alert')).toHaveTextContent('Try again');
     await userEvent.click(within(card('Archetype analysis')).getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(regenerate).toHaveBeenCalledTimes(2));
@@ -167,8 +177,43 @@ describe('the analyses’ page (#542): security', () => {
   it('shows a title that looks like HTML as text, never as markup', () => {
     const html = '<img src=x onerror="alert(1)">';
     const { container } = render(
-      <AnalysesOverview cards={analysisCards([analysisSummary('archetype', { title: html }), ...ALL.slice(1)], BASIS)} interviewOutdated={false} />,
+      <AnalysesOverview
+        cards={analysisCards([analysisSummary('archetype', { title: html }), ...ALL.slice(1)], BASIS)}
+        interviewOutdated={false}
+      />,
     );
     expect(container.querySelector('img')).toBeNull();
+  });
+});
+
+describe('the analyses’ page (#542): where the server sends the person', () => {
+  /** Stands in for Next.js's boundary: catches what the page throws while rendering. */
+  class Boundary extends Component<{ children: ReactNode; onCatch: (error: unknown) => void }, { caught: boolean }> {
+    override state = { caught: false };
+    static getDerivedStateFromError() {
+      return { caught: true };
+    }
+    override componentDidCatch(error: unknown) {
+      this.props.onCatch(error);
+    }
+    override render() {
+      return this.state.caught ? <p>Caught by the boundary</p> : this.props.children;
+    }
+  }
+
+  it('passes a redirect the action asked for on to Next.js’s boundary, and stops making the rest', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const redirect = Object.assign(new Error('NEXT_REDIRECT'), { digest: 'NEXT_REDIRECT;push;/brand/interview;303;' });
+    generate.mockRejectedValueOnce(redirect);
+    const caught = vi.fn();
+    render(
+      <Boundary onCatch={caught}>
+        <AnalysesOverview cards={analysisCards([], BASIS)} interviewOutdated={false} />
+      </Boundary>,
+    );
+    expect(await screen.findByText('Caught by the boundary')).toBeInTheDocument();
+    expect(caught).toHaveBeenCalledWith(redirect);
+    expect(generate).toHaveBeenCalledTimes(1);
+    quiet.mockRestore();
   });
 });

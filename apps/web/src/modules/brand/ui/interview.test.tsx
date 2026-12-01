@@ -124,6 +124,15 @@ describe('the interview’s page (#542): a question at a time', () => {
     expect(await screen.findByRole('heading', { level: 2, name: QUESTIONS[2] })).toBeInTheDocument();
   });
 
+  it('says calmly when the request didn’t get through, keeping the answer', async () => {
+    save.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    render(<InterviewFlow interview={view(1)} earlier={0} canRetake={false} />);
+    await userEvent.type(answerBox(), 'Founders.');
+    await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(BRAND_PROBLEM_MESSAGES.failed);
+    expect(answerBox()).toHaveValue('Founders.');
+  });
+
   it('offers Reload when another tab changed the interview', async () => {
     save.mockResolvedValueOnce({ error: BRAND_PROBLEM_MESSAGES.stale, problem: 'stale' });
     render(<InterviewFlow interview={view(1)} earlier={0} canRetake={false} />);
@@ -230,7 +239,12 @@ describe('the interview’s page (#542): security', () => {
   });
 
   it('never offers Try again for a problem trying again can’t fix', () => {
-    render(<ProblemBar problem={{ message: BRAND_PROBLEM_MESSAGES.no_interview, problem: 'no_interview' }} onRetry={vi.fn()} />);
+    render(
+      <ProblemBar
+        problem={{ message: BRAND_PROBLEM_MESSAGES.no_interview, problem: 'no_interview' }}
+        onRetry={vi.fn()}
+      />,
+    );
     expect(screen.getByRole('alert')).toHaveTextContent(BRAND_PROBLEM_MESSAGES.no_interview);
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });

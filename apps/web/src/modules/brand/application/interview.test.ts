@@ -80,7 +80,9 @@ describe('startInterview (#542)', () => {
     const result = await startInterview(d, ADA_ID);
     expect(result).toMatchObject({ ok: true, value: { status: 'in_progress', questions: QUESTIONS, answers: [] } });
     expect(d.ai.interview).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(d.store.addInterviewTurn).mock.calls).toEqual(QUESTIONS.map((question) => ['assistant', question]));
+    expect(vi.mocked(d.store.addInterviewTurn).mock.calls).toEqual(
+      QUESTIONS.map((question) => ['assistant', question]),
+    );
   });
 
   it('sends only the goal, role and stage, the latest scores and the questionnaire’s answers', async () => {

@@ -113,7 +113,10 @@ export function latestFinished(
 
 /** Each answered question with its answer, in order, as the brand AI's prompts read an interview. */
 export function interviewPairs(interview: Interview): { question: string; answer: string }[] {
-  return interview.answers.map((answer, index) => ({ question: interview.questions[index]?.text ?? '', answer: answer.text }));
+  return interview.answers.map((answer, index) => ({
+    question: interview.questions[index]?.text ?? '',
+    answer: answer.text,
+  }));
 }
 
 /** An interview as its page shows it: the words of each question and answer, where it is, and when it was finished. */
@@ -146,10 +149,7 @@ const timeOf = (iso: string) => Date.parse(iso);
  * Whether the person may take the interview again: only once their latest interview is finished, and only when a test
  * was finished after it began, so its questions were asked of results that have changed since (a retake).
  */
-export function canRetakeInterview(
-  latest: InterviewView | null,
-  testsFinishedAt: readonly (string | null)[],
-): boolean {
+export function canRetakeInterview(latest: InterviewView | null, testsFinishedAt: readonly (string | null)[]): boolean {
   if (latest?.status !== 'finished') return false;
   const began = timeOf(latest.startedAt);
   return testsFinishedAt.some((at) => at !== null && timeOf(at) > began);
@@ -162,7 +162,9 @@ export type AnswerTextProblem = 'blank' | 'too_long' | 'not_text';
  * Checks one answer as the person typed it: text, not blank, at most {@link INTERVIEW_LIMITS.answerChars} characters.
  * The answer is kept exactly as given, never trimmed.
  */
-export function checkAnswerText(value: unknown): { ok: true; text: string } | { ok: false; problem: AnswerTextProblem } {
+export function checkAnswerText(
+  value: unknown,
+): { ok: true; text: string } | { ok: false; problem: AnswerTextProblem } {
   if (typeof value !== 'string') return { ok: false, problem: 'not_text' };
   if (value.trim() === '') return { ok: false, problem: 'blank' };
   if (charCount(value) > INTERVIEW_LIMITS.answerChars) return { ok: false, problem: 'too_long' };

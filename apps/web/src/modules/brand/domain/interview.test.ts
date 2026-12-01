@@ -34,7 +34,10 @@ describe('the interview’s turns (#542)', () => {
     const [first, second, ...rest] = splitInterviews(TURNS);
     expect(rest).toEqual([]);
     expect(first).toMatchObject({ id: 'q1', startedAt: TURNS[0]?.createdAt });
-    expect(first?.questions.map((q) => q.text)).toEqual(['What do people come to you for?', 'Which work are you proudest of?']);
+    expect(first?.questions.map((q) => q.text)).toEqual([
+      'What do people come to you for?',
+      'Which work are you proudest of?',
+    ]);
     expect(first?.answers.map((a) => a.text)).toEqual(['Clear docs.', 'The API guide.']);
     expect(second).toMatchObject({ id: 'r1' });
     expect(second?.answers.map((a) => a.id)).toEqual(['b1']);

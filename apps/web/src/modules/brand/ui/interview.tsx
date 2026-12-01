@@ -30,6 +30,7 @@ import { BRAND_PROBLEM_MESSAGES, type BrandProblem, isAiProblem } from '../domai
 import { BRAND_ROUTES } from '../domain/routes';
 import { charCount } from '../domain/text';
 import { type BrandActionState, finishInterview, saveInterviewAnswer, startInterview } from '../server/actions';
+import { callAction } from './action-call';
 import { NonClinicalNote, useBrandStyles } from './brand-page';
 import {
   ALL_ANSWERED,
@@ -272,7 +273,7 @@ export function InterviewFlow({
   const start = useCallback(() => {
     setProblem(null);
     startTransition(async () => {
-      const result = await startInterview();
+      const result: BrandActionState & { interview?: InterviewView } = await callAction(startInterview);
       if (result.interview) {
         setInterview(result.interview);
         setCanRetake(false);
@@ -292,7 +293,7 @@ export function InterviewFlow({
   const finish = (current: InterviewView) => {
     setProblem(null);
     startTransition(async () => {
-      const result = await finishInterview(current.id);
+      const result = await callAction(() => finishInterview(current.id));
       if (result.error) setProblem(problemOf(result));
     });
   };
@@ -303,11 +304,9 @@ export function InterviewFlow({
     setLastAnswer(text);
     setProblem(null);
     startTransition(async () => {
-      const result = await saveInterviewAnswer({
-        interview: current.id,
-        question: current.answers.length,
-        answer: text,
-      });
+      const result = await callAction(() =>
+        saveInterviewAnswer({ interview: current.id, question: current.answers.length, answer: text }),
+      );
       if (result.error) {
         setProblem(problemOf(result));
         return;
@@ -320,7 +319,7 @@ export function InterviewFlow({
       };
       setInterview(next);
       if (next.status === 'answered') {
-        const finished = await finishInterview(next.id);
+        const finished = await callAction(() => finishInterview(next.id));
         if (finished.error) setProblem(problemOf(finished));
       }
     });

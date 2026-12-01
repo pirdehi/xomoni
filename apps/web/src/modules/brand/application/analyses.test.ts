@@ -208,7 +208,12 @@ describe('makeAnalysis (#542)', () => {
 
   it('refuses content that isn’t the analysis asked for, or isn’t plain text', async () => {
     const d = deps(interviewed([]));
-    vi.mocked(d.ai.analysis).mockResolvedValue({ ok: true, value: analysisContent('archetype'), model: 'fake', promptVersion: 1 });
+    vi.mocked(d.ai.analysis).mockResolvedValue({
+      ok: true,
+      value: analysisContent('archetype'),
+      model: 'fake',
+      promptVersion: 1,
+    });
     expect(await makeAnalysis(d, ADA_ID, 'professional', 'first')).toMatchObject({ ok: false, problem: 'ai_retry' });
     vi.mocked(d.ai.analysis).mockResolvedValue({
       ok: true,

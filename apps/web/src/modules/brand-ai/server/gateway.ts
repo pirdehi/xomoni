@@ -21,7 +21,7 @@ export type { CoachAnswer, TaskMeta, TaskOutcome } from '../application/run-task
 export type { BrandAiFailure } from '../domain/failures';
 export { isTransient } from '../domain/failures';
 export type { InterviewQuestions, Classification } from '../domain/output';
-export type { AnalysisKind, BrandTaskKind, BrandTaskRequest, PersonData } from '../domain/tasks';
+export type { AnalysisKind, BrandTaskKind, BrandTaskRequest, ChatTurn, PersonData } from '../domain/tasks';
 export type { AnalysisContent, Section } from './validators';
 
 /** What each kind of task answers, with the brand book's own section and analysis types. */

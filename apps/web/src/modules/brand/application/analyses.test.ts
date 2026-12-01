@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   ADA_ID,
   ALL_TAKEN,
@@ -120,7 +120,7 @@ describe('makeAnalysis (#542)', () => {
   it('sends the profile’s three answers, the scores, the questionnaire and the interview, and nothing else', async () => {
     const d = deps(interviewed([]));
     await makeAnalysis(d, ADA_ID, 'archetype', 'first');
-    const [kind, input] = d.ai.analysis.mock.calls[0] ?? [];
+    const [kind, input] = vi.mocked(d.ai.analysis).mock.calls[0] ?? [];
     expect(kind).toBe('archetype');
     expect(Object.keys(input ?? {})).toEqual(['profile', 'scores', 'answers', 'interview']);
     expect(input?.profile).toEqual({ goal: PROFILE.goal, role: PROFILE.role, career_stage: PROFILE.careerStage });
@@ -151,7 +151,7 @@ describe('makeAnalysis (#542)', () => {
     expect(d.ai.analysis).not.toHaveBeenCalled();
     const result = await makeAnalysis(d, ADA_ID, 'archetype', 'update');
     expect(result).toMatchObject({ ok: true, value: { id: ANALYSES.older } });
-    expect(d.store.saveAnalysis.mock.calls[0]?.[0].inputs).toEqual(
+    expect(vi.mocked(d.store.saveAnalysis).mock.calls[0]?.[0].inputs).toEqual(
       inputsOf({ ...BASIS, sessions: { ...BASIS.sessions, values: 'values-2' } }),
     );
   });
@@ -197,7 +197,7 @@ describe('makeAnalysis (#542)', () => {
     ['upstream', 'ai_unavailable'],
   ])('turns the brand AI’s %s into %s, keeping nothing', async (failure, problem) => {
     const d = deps(interviewed([]));
-    d.ai.analysis.mockResolvedValue({ ok: false, failure });
+    vi.mocked(d.ai.analysis).mockResolvedValue({ ok: false, failure });
     expect(await makeAnalysis(d, ADA_ID, 'professional', 'first')).toEqual({
       ok: false,
       problem,
@@ -208,9 +208,9 @@ describe('makeAnalysis (#542)', () => {
 
   it('refuses content that isn’t the analysis asked for, or isn’t plain text', async () => {
     const d = deps(interviewed([]));
-    d.ai.analysis.mockResolvedValue({ ok: true, value: analysisContent('archetype'), model: 'fake', promptVersion: 1 });
+    vi.mocked(d.ai.analysis).mockResolvedValue({ ok: true, value: analysisContent('archetype'), model: 'fake', promptVersion: 1 });
     expect(await makeAnalysis(d, ADA_ID, 'professional', 'first')).toMatchObject({ ok: false, problem: 'ai_retry' });
-    d.ai.analysis.mockResolvedValue({
+    vi.mocked(d.ai.analysis).mockResolvedValue({
       ok: true,
       value: { ...analysisContent('professional'), blocks: [{ type: 'paragraph', text: '<b>Hi</b>' }] },
       model: 'fake',
@@ -236,7 +236,7 @@ describe('makeAnalysis (#542)', () => {
   it('runs the three kinds side by side, but not the same kind twice', async () => {
     let release: (() => void) | undefined;
     const d = deps(interviewed([]));
-    d.ai.analysis.mockImplementationOnce(
+    vi.mocked(d.ai.analysis).mockImplementationOnce(
       (kind) =>
         new Promise((resolve) => {
           release = () => resolve({ ok: true, value: analysisContent(kind), model: 'fake', promptVersion: 1 });
@@ -261,7 +261,7 @@ describe('makeAnalysis (#542)', () => {
   it('works without a questionnaire session to read', async () => {
     const d = deps(interviewed([], { session: () => Promise.resolve(null) }));
     await makeAnalysis(d, ADA_ID, 'archetype', 'first');
-    expect(d.ai.analysis.mock.calls[0]?.[1].answers).toEqual({ professional: {} });
+    expect(vi.mocked(d.ai.analysis).mock.calls[0]?.[1].answers).toEqual({ professional: {} });
   });
 
   it('builds on the latest finished interview, not one in progress', async () => {
@@ -270,6 +270,6 @@ describe('makeAnalysis (#542)', () => {
     );
     const d = deps(interviewed([], { interviewTurns: () => Promise.resolve(turns) }));
     await makeAnalysis(d, ADA_ID, 'archetype', 'first');
-    expect(d.ai.analysis.mock.calls[0]?.[1].interview).toHaveLength(6);
+    expect(vi.mocked(d.ai.analysis).mock.calls[0]?.[1].interview).toHaveLength(6);
   });
 });

@@ -38,7 +38,10 @@ vi.mock('./limits', async () => {
 
 // The gateway's own checks run as they do on the server: the person signed in, and the database's prompts, knowledge,
 // usage log and budget scripted.
-const viewer = vi.hoisted(() => ({ current: { id: 'ada' } as { id: string } | null }));
+const viewer = vi.hoisted(() => {
+  const signedIn: { current: { id: string } | null } = { current: { id: 'ada' } };
+  return signedIn;
+});
 const callsToday = vi.hoisted(() => ({ value: 0 }));
 vi.mock('@/modules/auth/server/session', () => ({
   currentViewer: () => Promise.resolve(viewer.current),

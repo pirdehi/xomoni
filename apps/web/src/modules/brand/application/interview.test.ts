@@ -80,13 +80,13 @@ describe('startInterview (#542)', () => {
     const result = await startInterview(d, ADA_ID);
     expect(result).toMatchObject({ ok: true, value: { status: 'in_progress', questions: QUESTIONS, answers: [] } });
     expect(d.ai.interview).toHaveBeenCalledTimes(1);
-    expect(d.store.addInterviewTurn.mock.calls).toEqual(QUESTIONS.map((question) => ['assistant', question]));
+    expect(vi.mocked(d.store.addInterviewTurn).mock.calls).toEqual(QUESTIONS.map((question) => ['assistant', question]));
   });
 
   it('sends only the goal, role and stage, the latest scores and the questionnaire’s answers', async () => {
     const d = deps(testedStore({ asked: false }));
     await startInterview(d, ADA_ID);
-    const input = d.ai.interview.mock.calls[0]?.[0];
+    const input = vi.mocked(d.ai.interview).mock.calls[0]?.[0];
     expect(input).toEqual({
       profile: { goal: PROFILE.goal, role: PROFILE.role, career_stage: PROFILE.careerStage },
       scores: {
@@ -138,14 +138,14 @@ describe('startInterview (#542)', () => {
     ['unsafe_output', 'ai_retry'],
   ])('turns the brand AI’s %s into %s, storing nothing', async (failure, problem) => {
     const d = deps(testedStore({ asked: false }));
-    d.ai.interview.mockResolvedValue({ ok: false, failure });
+    vi.mocked(d.ai.interview).mockResolvedValue({ ok: false, failure });
     expect(await startInterview(d, ADA_ID)).toEqual({ ok: false, problem, detail: `interview: ${failure}` });
     expect(d.store.addInterviewTurn).not.toHaveBeenCalled();
   });
 
   it('refuses questions it can’t store, as an answer to try again', async () => {
     const d = deps(testedStore({ asked: false }));
-    d.ai.interview.mockResolvedValue({ ok: true, value: ['Only one?'], model: 'fake', promptVersion: 1 });
+    vi.mocked(d.ai.interview).mockResolvedValue({ ok: true, value: ['Only one?'], model: 'fake', promptVersion: 1 });
     expect(await startInterview(d, ADA_ID)).toMatchObject({ ok: false, problem: 'ai_retry' });
     expect(d.store.addInterviewTurn).not.toHaveBeenCalled();
   });
@@ -170,7 +170,7 @@ describe('startInterview (#542)', () => {
   it('works without a questionnaire session to read', async () => {
     const d = deps(testedStore({ asked: false }, { session: () => Promise.resolve(null) }));
     await startInterview(d, ADA_ID);
-    expect(d.ai.interview.mock.calls[0]?.[0].answers).toEqual({ professional: {} });
+    expect(vi.mocked(d.ai.interview).mock.calls[0]?.[0].answers).toEqual({ professional: {} });
   });
 });
 
@@ -249,7 +249,7 @@ describe('answerInterview (#542)', () => {
       [{ interview: INTERVIEW_ID, question: 0, answer: 42 }, 'bad_input'],
     ];
     for (const [value, problem] of cases)
-      expect(await answerInterview(d, ADA_ID, value), JSON.stringify(value)?.slice(0, 60)).toEqual({
+      expect(await answerInterview(d, ADA_ID, value), typeof value).toEqual({
         ok: false,
         problem,
       });

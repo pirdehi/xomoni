@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ANSWER_PROBLEMS, answerProblem } from './answers';
-import { instrumentSchema } from './instrument';
+import { instrumentSchema, publicInstrument } from './instrument';
 
 const likert = instrumentSchema.parse({
   key: 'values',
@@ -90,6 +90,19 @@ describe('answerProblem: a questionnaire', () => {
 
   it('refuses an item the questionnaire doesn’t have', () => {
     expect(answerProblem(questionnaire, 'salary', 'x')).toBe('unknown_item');
+  });
+});
+
+describe('answerProblem: the test as a person sees it (#541)', () => {
+  it('checks against the public instrument, which has no scoring key, exactly as against the whole one', () => {
+    const seen = publicInstrument(likert);
+    expect(answerProblem(seen, 'v01', 4)).toBeNull();
+    expect(answerProblem(seen, 'v01', 5)).toBe('not_on_scale');
+    expect(answerProblem(seen, 'v99', 1)).toBe('unknown_item');
+    const asked = publicInstrument(questionnaire);
+    expect(answerProblem(asked, 'role', 'Chef')).toBeNull();
+    expect(answerProblem(asked, 'role', 'Head chef')).toBe('too_long');
+    expect(answerProblem(asked, 'skills', [])).toBe('no_option');
   });
 });
 

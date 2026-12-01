@@ -798,6 +798,10 @@
     {
       "issue": 540,
       "reason": "The brand AI's gateway on xomoni.com's server: the model client, the guardrail, the limits and the fake AI the Brand Book's tasks will use. Nothing a person sees or uses until those tasks ship it behind the BRAND_BOOK flag."
+    },
+    {
+      "issue": 541,
+      "reason": "The brand book's start, consent and four tests, behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
     }
   ]
 }

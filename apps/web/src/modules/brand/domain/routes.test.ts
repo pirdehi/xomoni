@@ -1,0 +1,21 @@
+import { describe, expect, it } from 'vitest';
+import { BRAND_ROUTES, isBrandPath, resultsPath, testPath } from './routes';
+
+describe('the brand book’s addresses (#541)', () => {
+  it('builds a test’s page and its results from the session’s id, encoded', () => {
+    expect(testPath('abc')).toBe('/brand/tests/abc');
+    expect(resultsPath('abc')).toBe('/brand/tests/abc/results');
+    expect(testPath('a/b?c')).toBe('/brand/tests/a%2Fb%3Fc');
+  });
+
+  it('knows every brand page and nothing else', () => {
+    for (const path of [BRAND_ROUTES.root, BRAND_ROUTES.start, BRAND_ROUTES.tests, resultsPath('x')])
+      expect(isBrandPath(path), path).toBe(true);
+    for (const path of ['/brands', '/branding/start', '/', '/dashboard/brand'])
+      expect(isBrandPath(path), path).toBe(false);
+  });
+
+  it('points to the privacy policy’s section on the brand book', () => {
+    expect(BRAND_ROUTES.privacy).toBe('/privacy#brand-book');
+  });
+});

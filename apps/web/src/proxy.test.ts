@@ -37,6 +37,29 @@ describe('proxy', () => {
     },
   );
 
+  it('answers a brand page with the site’s 404 while the brand book is off, before the session (#541)', async () => {
+    vi.mocked(updateSession).mockClear();
+    vi.stubEnv('BRAND_BOOK', '');
+    try {
+      const response = await proxy(new NextRequest('https://xomoni.test/brand/start'));
+      expect(new URL(response.headers.get('x-middleware-rewrite') ?? '').pathname).toBe('/_brand-not-found');
+      expect(updateSession).not.toHaveBeenCalled();
+      vi.stubEnv('BRAND_BOOK', 'on');
+      const on = NextResponse.next();
+      vi.mocked(updateSession).mockResolvedValue(on);
+      expect(await proxy(new NextRequest('https://xomoni.test/brand/start'))).toBe(on);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it.each(['/brand', '/brand/start', '/brand/tests', '/brand/tests/s1/results'])(
+    'runs on the brand page %s',
+    (path) => {
+      expect(runsOn(path)).toBe(true);
+    },
+  );
+
   it.each(['/', '/privacy', '/terms', '/auth/callback', '/auth/confirm', '/auth/signout', '/dashboards'])(
     'leaves %s alone, so marketing pages stay static and auth routes do their own checks',
     (path) => {

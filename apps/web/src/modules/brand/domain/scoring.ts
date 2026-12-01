@@ -7,7 +7,7 @@
 // (ADR-0052); both are checked against the same cases with the same numbers (`scoring.test.ts`, `brand_tests.test.sql`).
 // To agree to the last decimal, both work in integers: means are compared by cross-multiplying sums and counts, and a
 // score is `round(1000 × (S − n·min) / (n × (max − min))) / 10`, which is exact wherever it lands on a half. Pure.
-import { type AnswerProblem, type Answers, answerProblem } from './answers';
+import { type AnswerProblem, type AnswerableInstrument, type Answers, answerProblem } from './answers';
 import { ARCHETYPES_KEY, type Instrument, type LikertInstrument } from './instrument';
 
 /** A Likert test's result, as `brand_test_results.scores` holds it. */
@@ -42,14 +42,17 @@ export type TestOutcome =
   | { readonly status: 'invalid'; readonly itemKey: string; readonly problem: AnswerProblem };
 
 /** The items a person must answer to finish `instrument`. */
-function itemsToAnswer(instrument: Instrument): readonly string[] {
+function itemsToAnswer(instrument: AnswerableInstrument): readonly string[] {
   return instrument.kind === 'likert'
     ? instrument.items.map((item) => item.key)
     : instrument.items.filter((item) => item.required).map((item) => item.key);
 }
 
-/** How far `answers` go through `instrument`. An answer to an unknown item counts for nothing. */
-export function progress(instrument: Instrument, answers: Answers): Progress {
+/**
+ * How far `answers` go through `instrument`, its whole definition or what a person taking it sees. An answer to an
+ * unknown item counts for nothing.
+ */
+export function progress(instrument: AnswerableInstrument, answers: Answers): Progress {
   const keys = itemsToAnswer(instrument);
   const answered = keys.filter((key) => Object.hasOwn(answers, key)).length;
   const total = keys.length;

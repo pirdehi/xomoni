@@ -1,0 +1,41 @@
+// The brand book's words on the start page, the tests and the results (#541). Plain, non-clinical: the tests give
+// brand insight, never a diagnosis (ADR-0052). What is stored, who sees it and which AI processor reads the answers
+// follow ADR-0050 and ADR-0051; the privacy policy's section on the brand book says it in full.
+
+/** The note on every test and result. */
+export const NON_CLINICAL_NOTE = 'Brand insight, not a psychological assessment.';
+
+/** The start page's lead. */
+export const START_LEAD =
+  'Tell us what you want from your brand, then agree to how your answers are used. Four short tests follow, about 25 minutes in all, each answer saved as you give it.';
+
+/** What the start page says to a person who already agreed to the current consent. */
+export const ALREADY_STARTED =
+  'You’ve already started. Change your answers here and agree again, or go on to your tests.';
+
+/** The consent's summary: what is stored, who can see it, the AI processor, and deleting and downloading. */
+export const CONSENT_POINTS: readonly string[] = [
+  'Xomoni stores your goal, role and career stage, your answers to the tests and their results on its server, and later your interview, analyses and brand book.',
+  'Xomoni’s administrators can view your answers, results, analyses and brand book, to support you and to improve the quality of what Xomoni makes. Every view is logged.',
+  'Your answers are sent to Xomoni’s AI processor, Z.ai, to make your analyses and your brand book.',
+  'You can delete all of your brand data, or download it, at any time.',
+  'The tests give brand insight, not a psychological assessment. They are for people 18 or over.',
+];
+
+/** The tests' overview's lead. */
+export const TESTS_LEAD =
+  'Four tests, about 25 minutes in all. Each answer is saved as you give it, so you can stop and come back where you left off.';
+
+/** The overview before any test is begun. */
+export const NO_TEST_BEGUN = 'You haven’t started a test yet. Begin with the first one; you can stop at any time.';
+
+/** The overview when no test is available. */
+export const NO_TESTS = 'The tests aren’t available right now. Come back a little later.';
+
+/** The overview once all four are done. */
+export const ALL_DONE =
+  'All four tests are done. You can look at each result, or retake a test: earlier results are kept.';
+
+/** What a retake does, in the dialog that asks first. */
+export const RETAKE_EXPLAINED =
+  'You’ll answer every question again from the start. Your earlier result is kept, and your new result shows how it changed.';

@@ -30,6 +30,7 @@ const EXEMPT = {
   'apps/extension/src/ui/main.tsx': 'entry point: mounts <App />, which has its own tests',
   'apps/web/src/modules/admin/application/ports.ts': 'interfaces only',
   'apps/web/src/modules/auth/application/ports.ts': 'interfaces only',
+  'apps/web/src/modules/brand-ai/application/ports.ts': 'interfaces only',
   'apps/web/src/modules/dashboard/application/ports.ts': 'interfaces only',
   'apps/web/src/modules/extension/application/ports.ts': 'interfaces only',
   'apps/web/src/modules/product-docs/application/ports.ts': 'interfaces only',

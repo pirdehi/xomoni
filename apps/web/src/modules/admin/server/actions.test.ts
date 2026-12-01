@@ -3,9 +3,10 @@ import { ADMIN, ARCHETYPES_SESSION, GRACE_ID, fakeConsoleStore } from '@test/fak
 import { NavigationThrow } from '@test/fakes/navigation';
 import { redirectOf } from '@test/server-helpers';
 import { revalidatePath } from 'next/cache';
-import { ADMIN_PROBLEM_MESSAGES, AdminError } from '../domain/problems';
+import { ADMIN_PROBLEM_MESSAGES, ANSWERS_GONE, AdminError } from '../domain/problems';
 import { requireSuperadmin } from './access';
-import { ANSWERS_GONE, deleteUserAccount, setUserSuspended, showTestAnswers, signOutUserEverywhere } from './actions';
+import * as actions from './actions';
+import { deleteUserAccount, setUserSuspended, showTestAnswers, signOutUserEverywhere } from './actions';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('./access', () => ({ requireSuperadmin: vi.fn() }));
@@ -95,6 +96,15 @@ describe('console actions (#516)', () => {
     expect((await setUserSuspended(GRACE_ID, 'yes')).error).toBe(ADMIN_PROBLEM_MESSAGES.failed);
     expect((await deleteUserAccount(GRACE_ID, null)).error).toBe(ADMIN_PROBLEM_MESSAGES['confirm-mismatch']);
     expect(requireSuperadmin).not.toHaveBeenCalled();
+  });
+});
+
+describe('the console’s Server Actions file', () => {
+  it('exports only async functions, as a "use server" file must (its words live in the domain)', () => {
+    for (const [name, value] of Object.entries(actions)) {
+      expect(value, name).toBeInstanceOf(Function);
+      expect((value as () => unknown).constructor.name, name).toBe('AsyncFunction');
+    }
   });
 });
 

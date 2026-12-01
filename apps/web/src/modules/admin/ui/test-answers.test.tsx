@@ -109,7 +109,9 @@ describe('TestAnswersToggle (#545)', () => {
     vi.mocked(showTestAnswers).mockRejectedValueOnce(new Error('Failed to fetch'));
     toggle();
     await userEvent.click(show());
-    expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t load the answers. Check the connection and try again.');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Couldn’t load the answers. Check the connection and try again.',
+    );
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 

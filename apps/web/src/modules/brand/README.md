@@ -1,6 +1,6 @@
 # `modules/brand`: the brand book
 
-The brand book (Phase 21, #538 to #548): a person signs up, gives their goal and consent, takes four tests, answers a short interview with Xomoni's brand AI, and gets three analyses and an editable 20-section brand book, then asks the brand coach about it. This module holds its rules. Today it has its `domain/` and the seed's adapter in `infrastructure/` (#539), and the person's control of their brand data (#547): the consent's texts, the privacy policy's and the terms' sections, and *Your brand data* on /account, which downloads all of it as one JSON file and deletes all of it. The other layers grow with the tasks that need them: the AI gateway and the routes (BB.3 to BB.6), and the pages (BB.4 to BB.9).
+The brand book (Phase 21, #538 to #548): a person signs up, gives their goal and consent, takes four tests, answers a short interview with Xomoni's brand AI, and gets three analyses and an editable 20-section brand book, then asks the brand coach about it. This module holds its rules. Today it has its `domain/`, the seed's adapter in `infrastructure/` (#539), its content model for other modules in `server/` (#540), and the person's control of their brand data (#547): the consent's texts, the privacy policy's and the terms' sections, and *Your brand data* on /account, which downloads all of it as one JSON file and deletes all of it. The other layers grow with the tasks that need them: the routes (BB.4 to BB.6), and the pages (BB.4 to BB.9).
 
 Its data is on Xomoni's server, each person reading only their own, and the super-admin reading everyone's through audited functions ([ADR-0050](../../../../../docs/adr/0050-brand-data-on-xomonis-server.md)). The brand AI is held to a private knowledge base and private prompts, kept only in the database ([ADR-0051](../../../../../docs/adr/0051-a-trained-domain-only-brand-ai.md)). The tests are non-clinical, public domain or Xomoni's own, for people 18 or over ([ADR-0052](../../../../../docs/adr/0052-non-clinical-psychometrics.md)). It uses nothing from X or the extension ([ADR-0004](../../../../../docs/adr/0004-x-data-stays-local.md)).
 
@@ -21,7 +21,8 @@ Its data is on Xomoni's server, each person reading only their own, and the supe
 | `application/` | `my-data.ts` | The port, `BrandDataStore`, and the use cases: whether the account page shows the card (only with a brand profile, and not when it couldn't be read), the export (the limit first, then only an export of the known format, as indented JSON), and the deletion (only after the exact word). Nothing takes an id from a request: the store works on the caller. |
 | `infrastructure/` | `seed.ts` | The seed's adapter: `readSeed` reads a seed directory's files (`instruments/<key>.json`, `kb/<slug>.md`, `prompts/<key>.md`, YAML frontmatter read with `yaml`), checks each against the domain's schemas and the names against the files, and reports every problem; `seedSql` writes it as one transaction of upserts by key or slug and version, in a stable order. No I/O. |
 | | `supabase-brand-data.ts` | The store with the person's own session: their profile (Row Level Security), `brand_export_my_data()` and `brand_delete_my_data()`, which take no id. |
-| `server/` | `brand-data.ts` | `hasBrandData()` for /account, and `handleBrandExport`, the body of `GET /api/brand/export`: only from the site's own pages (403 otherwise), 401 signed out, 429 past the limit with `Retry-After`, 503 when the database failed, else the file as an attachment with `Cache-Control: no-store`. |
+| `server/` | `content.ts` | `server-only`. The content model for other modules' servers (#540): the blocks and their limits, `parseSection`, the section keys and `plainText`, re-exported from `domain/`, so the brand AI gateway checks what the model writes against the same schema the book stores. |
+| | `brand-data.ts` | `hasBrandData()` for /account, and `handleBrandExport`, the body of `GET /api/brand/export`: only from the site's own pages (403 otherwise), 401 signed out, 429 past the limit with `Retry-After`, 503 when the database failed, else the file as an attachment with `Cache-Control: no-store`. |
 | | `export-limit.ts` | The download's sliding-window limit per person, in this server's memory, as billing's *Refresh* is. |
 | | `actions.ts` | `deleteMyBrandData`, the Server Action: the session again (`requireViewer`), the typed word, then the database. |
 | `client/` | `download.ts` | The download in the browser: asks the route with the session cookie, tells each refusal apart, and saves the file through an object URL. |
@@ -48,9 +49,10 @@ Its data is on Xomoni's server, each person reading only their own, and the supe
 
 - `/privacy` and `/terms` show `ui/legal-sections.tsx`, in force before the brand book opens, since they say "if you use the brand book".
 - `/account` shows `ui/brand-data-card.tsx` to someone with a brand profile, which needs no flag: nobody has one before the brand book opens. `GET /api/brand/export` runs `server/brand-data.ts`.
-- /brand/start's consent (#541) takes its version and points from `domain/consent.ts`.
-- The brand book's other pages, routes and console section come with BB.3 to BB.9, behind the `BRAND_BOOK` flag.
+- `domain/consent.ts` holds the consent's version and points for /brand/start's consent screen (#541).
+- The brand book's other pages, routes and console section come with BB.4 to BB.9, behind the `BRAND_BOOK` flag.
 - `tooling/brand-seed.mjs` runs `infrastructure/seed.ts`.
+- [`modules/brand-ai`](../brand-ai/README.md), the brand AI gateway, checks every section and analysis against `server/content.ts`.
 
 ## Tests
 

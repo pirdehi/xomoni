@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BLOCK_LIMITS, analysisSchema, blockSchema, sectionSchema } from './blocks';
+import { BLOCK_LIMITS, SECTION_KEYS, analysisSchema, blockSchema, isSectionKey, sectionSchema } from './blocks';
 
 const section = (blocks: unknown[], extra: Record<string, unknown> = {}) => ({
   key: 'voice',
@@ -58,17 +58,22 @@ describe('the block schema (#540, PRD §13)', () => {
       expect(blockSchema.safeParse({ type: 'swatches', items: [{ name: 'X', hex }] }).success, hex).toBe(false);
   });
 
-  it('takes a section key of the contract form only, and no extra field', () => {
+  it("takes a section key of the contract's 20 only, and no extra field", () => {
+    expect(SECTION_KEYS).toHaveLength(20);
+    expect(isSectionKey('plan-90')).toBe(true);
+    expect(isSectionKey('plan-91')).toBe(false);
     expect(sectionSchema.safeParse(section([{ type: 'heading', text: 'A' }], { key: 'plan-90' })).success).toBe(true);
     expect(sectionSchema.safeParse(section([{ type: 'heading', text: 'A' }], { key: 'Plan 90' })).success).toBe(false);
+    expect(sectionSchema.safeParse(section([{ type: 'heading', text: 'A' }], { key: 'appendix' })).success).toBe(false);
     expect(sectionSchema.safeParse(section([{ type: 'heading', text: 'A' }], { html: '<p>' })).success).toBe(false);
   });
 
-  it('takes an analysis as a title and its blocks', () => {
-    expect(
-      analysisSchema.safeParse({ title: 'Your archetype', blocks: [{ type: 'paragraph', text: 'p' }] }).success,
-    ).toBe(true);
-    expect(analysisSchema.safeParse({ title: 'Your archetype', blocks: [] }).success).toBe(false);
-    expect(analysisSchema.safeParse({ blocks: [{ type: 'paragraph', text: 'p' }] }).success).toBe(false);
+  it('takes an analysis as its kind, a title and its blocks', () => {
+    const blocks = [{ type: 'paragraph', text: 'p' }];
+    expect(analysisSchema.safeParse({ key: 'archetype', title: 'Your archetype', blocks }).success).toBe(true);
+    expect(analysisSchema.safeParse({ key: 'astrology', title: 'Your archetype', blocks }).success).toBe(false);
+    expect(analysisSchema.safeParse({ title: 'Your archetype', blocks }).success).toBe(false);
+    expect(analysisSchema.safeParse({ key: 'archetype', title: 'Your archetype', blocks: [] }).success).toBe(false);
+    expect(analysisSchema.safeParse({ key: 'archetype', blocks }).success).toBe(false);
   });
 });

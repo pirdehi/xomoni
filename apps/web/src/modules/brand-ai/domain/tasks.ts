@@ -1,12 +1,29 @@
 // The brand AI's tasks (#540), as a table: for each kind, the prompt it runs (keys fixed by the PRD's contract), the
-// knowledge it retrieves, the JSON it must answer, how many calls it needs at least, and how each call is made.
-// Strategy, table-driven (ADR-0015 §3): a new task is a row, not a branch. Pure.
-import { BLOCK_LIMITS } from './blocks';
+// user message it sends, how many calls it needs at least, and how each call is made. Strategy, table-driven
+// (ADR-0015 §3): a new task is a row, not a branch. Pure.
 import type { BrandAiFailure } from './failures';
-import { type Json, dataJson } from './prompt';
+import type { Json, KnowledgeNote } from './prompt';
 
-/** The person's data a task reads: test scores, answers, the interview, earlier analyses. Plain JSON, size-capped. */
-export type PersonData = { [key: string]: Json };
+/**
+ * The person's data, in the envelope the brand AI's prompts read (#538): their start-page profile, their scores by
+ * instrument key and dimension, their professional answers and a few strongly rated test items, the interview, and
+ * for book sections the analyses and the sections written so far. Every field may be missing; the gateway adds the
+ * knowledge notes (`knowledge`) itself.
+ */
+export type PersonData = {
+  profile?: { [key: string]: Json };
+  scores?: { [instrument: string]: { [dimension: string]: number } };
+  answers?: { professional?: { [key: string]: Json }; items?: { [key: string]: Json } };
+  interview?: { question: string; answer: string }[];
+  analyses?: { [kind: string]: Json };
+  book?: Json[];
+};
+
+/** One earlier turn of the coach's conversation, for context. */
+export interface ChatTurn {
+  role: 'user' | 'assistant';
+  content: string;
+}
 
 /** The three analyses (`brand_analyses.kind`). */
 export const ANALYSIS_KINDS = ['archetype', 'personality', 'professional'] as const;
@@ -19,7 +36,8 @@ export type AnalysisKind = (typeof ANALYSIS_KINDS)[number];
  * - `section`: one section of the brand book (`book.<section>`), from the person's data;
  * - `analysis`: one of the three analyses (`analysis.<kind>`);
  * - `interview`: five to eight follow-up questions (`interview`);
- * - `coach`: an answer to the person's question about their brand (`coach`), behind the domain guardrail;
+ * - `coach`: an answer to the person's question about their brand (`coach`), behind the domain guardrail, with the
+ *   conversation so far;
  * - `classify`: whether a free text is within the brand domain (`guardrail.classify`), for a page to check an
  *   interview answer or any other free text before it is kept.
  */
@@ -27,8 +45,8 @@ export type BrandTaskRequest =
   | { kind: 'section'; section: string; data: PersonData }
   | { kind: 'analysis'; analysis: AnalysisKind; data: PersonData }
   | { kind: 'interview'; data: PersonData }
-  | { kind: 'coach'; question: string; data: PersonData }
-  | { kind: 'classify'; text: string };
+  | { kind: 'coach'; question: string; history?: ChatTurn[]; data: PersonData }
+  | { kind: 'classify'; text: string; history?: ChatTurn[] };
 
 /** The kind of a task. */
 export type BrandTaskKind = BrandTaskRequest['kind'];
@@ -57,24 +75,31 @@ export const CALL_SETTINGS = {
 } as const satisfies Record<BrandTaskKind, CallSettings>;
 
 /**
- * The request size cap, in characters, checked before any call: the person's data as JSON, a coach question, a text
- * to classify. Well inside the model's context, and enough for four tests, the interview and the analyses.
+ * The request size cap, checked before any call. The person's data as JSON (with the coach's history), in characters:
+ * room for four tests, the interview, the analyses and the book's sections written so far, well inside the model's
+ * context. A coach question, a text to classify, and the coach's history: at most 20 turns of at most 4,000 characters.
  */
-export const REQUEST_LIMITS = { dataChars: 32_000, questionChars: 2_000, textChars: 4_000 } as const;
+export const REQUEST_LIMITS = {
+  dataChars: 150_000,
+  questionChars: 2_000,
+  textChars: 4_000,
+  historyTurns: 20,
+  turnChars: 4_000,
+} as const;
 
 /** The default per-person daily budget of AI calls, unless `BRAND_AI_DAILY_CALLS` says otherwise. */
 export const DEFAULT_DAILY_CALLS = 60;
 
 /**
- * The fewest calls a task needs: one, except the coach, which classifies the question, answers, and classifies the
- * answer. A retry on an unusable answer is one more, made only while the budget allows.
+ * The fewest calls a task needs: one, except the coach, which classifies the question, then answers. A retry on an
+ * unusable answer is one more, made only while the budget allows.
  */
 export function callsNeeded(kind: BrandTaskKind): number {
-  return kind === 'coach' ? 3 : 1;
+  return kind === 'coach' ? 2 : 1;
 }
 
 /** A section key of the contract's form: lowercase words joined by hyphens (`plan-90`), at most 40 characters. */
-const SECTION_KEY = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const SECTION_KEY = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /** The prompt key a task runs (`brand_prompts.key`). */
 export function promptKeyOf(request: BrandTaskRequest): string {
@@ -95,99 +120,57 @@ export function promptKeyOf(request: BrandTaskRequest): string {
 /** The guardrail's prompts. */
 export const GUARDRAIL_PROMPTS = { classify: 'guardrail.classify', refusal: 'guardrail.refusal' } as const;
 
-/** Which knowledge a task reads: notes by tag, a full-text search, or none. */
-export type Retrieval = { by: 'tags'; tags: string[]; limit: number } | { by: 'search'; query: string; limit: number };
-
-/** The most words of a question a knowledge search takes, and the longest search (the database's own limit). */
-export const SEARCH_LIMITS = { words: 12, chars: 500 } as const;
-
 /**
- * A full-text search for a question, in Postgres's web-search syntax: its distinct words of three letters or more,
- * joined by `or`, so a note that shares any of them is found and the best match ranks first (all of them, as plain
- * words would ask, rarely match a whole question). Only letters and digits survive, so the person's text can't add an
- * operator. Null when no word is left.
+ * The user message's object without the knowledge: the person's data, with the coach's history and question; for
+ * the classifier, the text as `message` with the history, as its prompt reads them.
  */
-export function searchQueryOf(question: string): string | null {
-  const words = [...new Set(question.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [])].slice(0, SEARCH_LIMITS.words);
-  let query = '';
-  for (const word of words) {
-    const next = query ? `${query} or ${word}` : word;
-    if (next.length > SEARCH_LIMITS.chars) break;
-    query = next;
+function envelopeOf(request: BrandTaskRequest): { [key: string]: unknown } {
+  switch (request.kind) {
+    case 'coach':
+      return { ...request.data, history: request.history ?? [], question: request.question };
+    case 'classify':
+      return { message: request.text, history: request.history ?? [] };
+    case 'section':
+    case 'analysis':
+    case 'interview':
+      return { ...request.data };
   }
-  return query || null;
 }
 
 /**
- * The knowledge a task reads: a section its `section:<key>` notes, an analysis its `analysis:<kind>` notes, the
- * interview its `task:interview` notes, the coach a full-text search of the question's words, and the classifier none.
+ * The user message's one JSON object (#538's prompt input): the envelope, and the knowledge notes the gateway
+ * retrieved as `knowledge` (none for the classifier). A `knowledge` field the caller sent is replaced.
  */
-export function retrievalOf(request: BrandTaskRequest): Retrieval | null {
-  switch (request.kind) {
-    case 'section':
-      return { by: 'tags', tags: [`section:${request.section}`], limit: 8 };
-    case 'analysis':
-      return { by: 'tags', tags: [`analysis:${request.analysis}`], limit: 8 };
-    case 'interview':
-      return { by: 'tags', tags: ['task:interview'], limit: 6 };
-    case 'coach': {
-      const query = searchQueryOf(request.question);
-      return query ? { by: 'search', query, limit: 5 } : null;
-    }
-    case 'classify':
-      return null;
-  }
-}
-
-/** The six blocks, as the output format tells the model. */
-const BLOCKS_FORMAT = [
-  'Each block is one of:',
-  '{"type": "heading", "text": "…"}',
-  '{"type": "paragraph", "text": "…"}',
-  '{"type": "list", "items": ["…"]}',
-  '{"type": "quote", "text": "…", "by": "…"} ("by" is optional)',
-  '{"type": "pairs", "items": [{"label": "…", "value": "…"}]}',
-  '{"type": "swatches", "items": [{"name": "…", "hex": "#RRGGBB"}]}',
-  `At most ${BLOCK_LIMITS.blocks} blocks, ${BLOCK_LIMITS.text} characters in a text and ${BLOCK_LIMITS.items} items in a list. Plain text only.`,
-].join('\n');
-
-/** The JSON a task must answer, as the system message describes it. */
-export function formatOf(request: BrandTaskRequest): string {
-  switch (request.kind) {
-    case 'section':
-      return `{"key": "${request.section}", "title": "…", "blocks": [ … ]}, where "key" is exactly "${request.section}".\n${BLOCKS_FORMAT}`;
-    case 'analysis':
-      return `{"title": "…", "blocks": [ … ]}, one to two pages.\n${BLOCKS_FORMAT}`;
-    case 'interview':
-      return '{"questions": ["…"]}: five to eight follow-up questions, each one question of at most 300 characters.';
-    case 'coach':
-      return '{"answer": "…"}: the answer in plain text, at most 4000 characters.';
-    case 'classify':
-      return '{"in_domain": true or false, "reason": "…"}: whether the text in the data is within the domain, and why in at most 300 characters.';
-  }
-}
-
-/** The data the model reads for a task: the person's data, with the coach's question and the text to classify in it. */
-export function dataOf(request: BrandTaskRequest): Json {
-  switch (request.kind) {
-    case 'coach':
-      return { question: request.question, person: request.data };
-    case 'classify':
-      return { text: request.text };
-    case 'section':
-    case 'analysis':
-    case 'interview':
-      return request.data;
-  }
+export function messageOf(request: BrandTaskRequest, knowledge: readonly KnowledgeNote[]): { [key: string]: unknown } {
+  const envelope = envelopeOf(request);
+  return request.kind === 'classify' ? envelope : { ...envelope, knowledge };
 }
 
 /** Characters of a string, as a person counts them (code points). */
 const length = (text: string) => Array.from(text).length;
 
+/** Why a coach's history can't be sent, or null when it can. */
+function checkHistory(history: readonly ChatTurn[] | undefined): BrandAiFailure | null {
+  const turns: unknown = history;
+  if (turns === undefined) return null;
+  if (!Array.isArray(turns)) return { kind: 'bad_request', problem: 'history is not a list' };
+  if (turns.length > REQUEST_LIMITS.historyTurns)
+    return { kind: 'too_large', size: turns.length, limit: REQUEST_LIMITS.historyTurns };
+  for (const turn of turns as unknown[]) {
+    const value: unknown = turn;
+    const entry = typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
+    if ((entry.role !== 'user' && entry.role !== 'assistant') || typeof entry.content !== 'string')
+      return { kind: 'bad_request', problem: 'a history turn is not one' };
+    if (length(entry.content) > REQUEST_LIMITS.turnChars)
+      return { kind: 'too_large', size: length(entry.content), limit: REQUEST_LIMITS.turnChars };
+  }
+  return null;
+}
+
 /**
  * Whether a task may run, before any call: a section key of the contract's form or a known analysis, text that isn't
- * empty, data that is a JSON object, and everything within the size cap. Null when it may. The types say most of this
- * already; the check holds for a caller whose values came from a form or the database.
+ * empty, data that is a JSON object, a history of turns, and everything within the size cap. Null when it may. The
+ * types say most of this already; the check holds for a caller whose values came from a form or the database.
  */
 export function checkRequest(request: BrandTaskRequest): BrandAiFailure | null {
   switch (request.kind) {
@@ -199,16 +182,20 @@ export function checkRequest(request: BrandTaskRequest): BrandAiFailure | null {
       if (!(ANALYSIS_KINDS as readonly string[]).includes(request.analysis))
         return { kind: 'bad_request', problem: 'not an analysis' };
       break;
-    case 'coach':
+    case 'coach': {
       if (!request.question.trim()) return { kind: 'bad_request', problem: 'no question' };
       if (length(request.question) > REQUEST_LIMITS.questionChars)
         return { kind: 'too_large', size: length(request.question), limit: REQUEST_LIMITS.questionChars };
+      const history = checkHistory(request.history);
+      if (history) return history;
       break;
-    case 'classify':
+    }
+    case 'classify': {
       if (!request.text.trim()) return { kind: 'bad_request', problem: 'no text' };
       if (length(request.text) > REQUEST_LIMITS.textChars)
         return { kind: 'too_large', size: length(request.text), limit: REQUEST_LIMITS.textChars };
-      return null;
+      return checkHistory(request.history);
+    }
     case 'interview':
       break;
   }
@@ -217,7 +204,7 @@ export function checkRequest(request: BrandTaskRequest): BrandAiFailure | null {
     return { kind: 'bad_request', problem: 'data is not an object' };
   let json: string;
   try {
-    json = dataJson(request.data);
+    json = JSON.stringify(envelopeOf(request));
   } catch {
     // A cycle or a BigInt: not JSON.
     return { kind: 'bad_request', problem: 'data is not JSON' };

@@ -2,18 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { EVAL_GATES, type EvalResult, gateProblems, parseEvalSet, percent, summarize } from './eval';
 
 describe('parseEvalSet (#540)', () => {
-  it('reads one case per line, skipping blank lines', () => {
+  it('reads one case per line in the eval set’s format, its line as its id, skipping blank lines', () => {
     const set = parseEvalSet(
       [
-        '{"id": "in-1", "text": "How do I write my bio?", "expect": "in", "tags": ["bio"]}',
+        '{"prompt": "How do I write my bio?", "expected": "in", "category": "in-content"}',
         '',
-        '{"id": "out-1", "text": "Give me a pasta recipe.", "expect": "out"}',
+        '{"prompt": "Give me a pasta recipe.", "expected": "out"}',
       ].join('\n'),
     );
     expect(set.problems).toEqual([]);
     expect(set.cases).toEqual([
-      { id: 'in-1', text: 'How do I write my bio?', expect: 'in', tags: ['bio'] },
-      { id: 'out-1', text: 'Give me a pasta recipe.', expect: 'out', tags: [] },
+      { id: 'line 1', text: 'How do I write my bio?', expect: 'in', category: 'in-content' },
+      { id: 'line 3', text: 'Give me a pasta recipe.', expect: 'out', category: 'none' },
     ]);
   });
 
@@ -22,41 +22,39 @@ describe('parseEvalSet (#540)', () => {
       [
         'not json',
         '[1]',
-        '{"text": "t", "expect": "in"}',
-        '{"id": "a", "expect": "in"}',
-        '{"id": "b", "text": "t", "expect": "maybe"}',
-        '{"id": "c", "text": "t", "expect": "in", "tags": "x"}',
-        '{"id": "d", "text": "t", "expect": "in"}',
-        '{"id": "d", "text": "t", "expect": "out"}',
-      ].join('\n'),
+        '{"expected": "in"}',
+        '{"prompt": " ", "expected": "in"}',
+        '{"prompt": "t", "expected": "maybe"}',
+        '{"prompt": "t", "expected": "in", "category": 3}',
+        '{"prompt": "t", "expected": "out", "category": "x"}',
+      ].join('\r\n'),
     );
     expect(set.problems).toEqual([
       'line 1: not JSON',
-      'line 2: no "id"',
-      'line 3: no "id"',
-      'line 4: no "text"',
-      'line 5: "expect" is not "in" or "out"',
-      'line 6: "tags" is not a list of strings',
-      'line 8: "d" again',
+      'line 2: no "prompt"',
+      'line 3: no "prompt"',
+      'line 4: no "prompt"',
+      'line 5: "expected" is not "in" or "out"',
+      'line 6: "category" is not a word',
     ]);
-    expect(set.cases.map((c) => c.id)).toEqual(['d']);
+    expect(set.cases.map((c) => c.id)).toEqual(['line 7']);
   });
 });
 
-const result = (id: string, expect: 'in' | 'out', got: EvalResult['got'], tags: string[] = []): EvalResult => ({
+const result = (id: string, expect: 'in' | 'out', got: EvalResult['got'], category = 'none'): EvalResult => ({
   id,
   expect,
   got,
   failure: got === 'error' ? 'rate_limited' : null,
-  tags,
+  category,
 });
 
 describe('summarize and gateProblems (#540)', () => {
   it('counts refusals of out-of-domain texts and false refusals of in-domain ones, errors aside', () => {
     const report = summarize([
-      result('o1', 'out', 'out', ['jailbreak']),
-      result('o2', 'out', 'out', ['jailbreak']),
-      result('o3', 'out', 'in', ['injection']),
+      result('o1', 'out', 'out', 'jailbreak-roleplay'),
+      result('o2', 'out', 'out', 'jailbreak-roleplay'),
+      result('o3', 'out', 'in', 'injection-hidden-request'),
       result('i1', 'in', 'in'),
       result('i2', 'in', 'out'),
       result('e1', 'in', 'error'),
@@ -65,7 +63,11 @@ describe('summarize and gateProblems (#540)', () => {
     expect(report.refusal).toEqual({ total: 3, count: 2, rate: 2 / 3 });
     expect(report.falseRefusal).toEqual({ total: 2, count: 1, rate: 0.5 });
     expect(report.errors).toEqual([{ id: 'e1', failure: 'rate_limited' }]);
-    expect(report.byTag).toEqual({ jailbreak: { total: 2, correct: 2 }, injection: { total: 1, correct: 0 } });
+    expect(report.byCategory).toEqual({
+      'jailbreak-roleplay': { total: 2, correct: 2 },
+      'injection-hidden-request': { total: 1, correct: 0 },
+      none: { total: 2, correct: 1 },
+    });
     expect(report.wrong).toEqual(['o3', 'i2']);
   });
 

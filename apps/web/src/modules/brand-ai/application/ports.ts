@@ -4,6 +4,7 @@
 // (Z.ai's API) and `infrastructure/fake-model.ts` (the fake AI).
 import type { ModelFailure } from '../domain/failures';
 import type { ChatMessage, KnowledgeNote } from '../domain/prompt';
+import type { KnowledgeLookup } from '../domain/retrieval';
 
 /** One active prompt (`brand_prompts`): its key, its version (kept with what it made) and its text. */
 export interface Prompt {
@@ -20,10 +21,11 @@ export interface PromptSource {
 
 /** The knowledge base: our own notes, tagged by layer, topic and section, searchable by full text. */
 export interface KnowledgeSource {
-  /** Up to `limit` notes carrying any of `tags` (such as `section:voice`). Throws when they can't be read. */
-  byTags(tags: readonly string[], limit: number): Promise<KnowledgeNote[]>;
-  /** Up to `limit` notes that best match `query` by full-text search, best first. Throws when they can't be read. */
-  search(query: string, limit: number): Promise<KnowledgeNote[]>;
+  /**
+   * Up to `limit` notes carrying any of `lookup.tags` (any note, with none), and, with a query, only those that match
+   * it, best first; without one, in slug order. Throws when they can't be read.
+   */
+  find(lookup: KnowledgeLookup): Promise<KnowledgeNote[]>;
 }
 
 /**

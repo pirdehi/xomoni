@@ -56,13 +56,21 @@ describe('validatorOf and describeIssues (#540)', () => {
 });
 
 describe("the gateway's own schemas (#540)", () => {
-  it('takes five to eight interview questions of at most 300 characters', () => {
-    const five = Array.from({ length: 5 }, (_, i) => `Question ${i}?`);
+  it('takes five to eight interview questions, each with its text, purpose and one to three sections', () => {
+    const question = (i: number) => ({ text: `Question ${i}?`, purpose: 'Fills the story gap.', sections: ['story'] });
+    const five = Array.from({ length: 5 }, (_, i) => question(i));
     expect(interviewSchema.safeParse({ questions: five }).success).toBe(true);
     expect(interviewSchema.safeParse({ questions: five.slice(0, 4) }).success).toBe(false);
     expect(interviewSchema.safeParse({ questions: [...five, ...five] }).success).toBe(false);
-    expect(interviewSchema.safeParse({ questions: [...five.slice(1), 'a'.repeat(301)] }).success).toBe(false);
-    expect(interviewSchema.safeParse({ questions: [...five.slice(1), '<b>Why?</b>'] }).success).toBe(false);
+    expect(interviewSchema.safeParse({ questions: ['Why?', 'How?', 'What?', 'Who?', 'When?'] }).success).toBe(false);
+    const swap = (patch: object) => ({ questions: [...five.slice(1), { ...question(9), ...patch }] });
+    expect(interviewSchema.safeParse(swap({ text: 'a'.repeat(221) })).success).toBe(false);
+    expect(interviewSchema.safeParse(swap({ text: '<b>Why?</b>' })).success).toBe(false);
+    expect(interviewSchema.safeParse(swap({ sections: [] })).success).toBe(false);
+    expect(interviewSchema.safeParse(swap({ sections: ['story', 'voice', 'bios', 'cover'] })).success).toBe(false);
+    expect(interviewSchema.safeParse(swap({ sections: ['Story'] })).success).toBe(false);
+    expect(interviewSchema.safeParse(swap({ purpose: undefined })).success).toBe(false);
+    expect(interviewSchema.safeParse(swap({ extra: 1 })).success).toBe(false);
   });
 
   it("reads the guardrail's classification in the gateway's words", () => {
@@ -75,10 +83,29 @@ describe("the gateway's own schemas (#540)", () => {
     expect(classificationSchema.safeParse({ in_domain: true, reason: 'x', extra: 1 }).success).toBe(false);
   });
 
-  it("takes the coach's answer as plain text of at most 4,000 characters", () => {
-    expect(coachAnswerSchema.safeParse({ answer: 'Lead with one promise.' }).success).toBe(true);
-    expect(coachAnswerSchema.safeParse({ answer: 'a'.repeat(4_001) }).success).toBe(false);
-    expect(coachAnswerSchema.safeParse({ answer: '' }).success).toBe(false);
+  it("reads the coach's answer with its domain flag and notes", () => {
+    expect(
+      coachAnswerSchema.parse({ in_domain: true, answer: 'Lead with one promise.', notes: ['bio-formulas'] }),
+    ).toEqual({
+      inDomain: true,
+      answer: 'Lead with one promise.',
+      notes: ['bio-formulas'],
+    });
+    expect(coachAnswerSchema.parse({ in_domain: false, answer: '', notes: [] })).toEqual({
+      inDomain: false,
+      answer: '',
+      notes: [],
+    });
+    expect(coachAnswerSchema.parse({ in_domain: true, answer: 'A.' })).toMatchObject({ notes: [] });
+  });
+
+  it("refuses a coach's answer that is empty within the domain, too long, HTML, or with odd notes", () => {
+    expect(coachAnswerSchema.safeParse({ in_domain: true, answer: ' ', notes: [] }).success).toBe(false);
+    expect(coachAnswerSchema.safeParse({ in_domain: true, answer: 'a'.repeat(4_001), notes: [] }).success).toBe(false);
+    expect(coachAnswerSchema.safeParse({ in_domain: true, answer: '<p>Hi</p>', notes: [] }).success).toBe(false);
+    expect(coachAnswerSchema.safeParse({ in_domain: true, answer: 'A.', notes: ['Not A Slug'] }).success).toBe(false);
+    expect(coachAnswerSchema.safeParse({ answer: 'A.', notes: [] }).success).toBe(false);
+    expect(coachAnswerSchema.safeParse({ in_domain: true, answer: 'A.', notes: [], extra: 1 }).success).toBe(false);
   });
 });
 

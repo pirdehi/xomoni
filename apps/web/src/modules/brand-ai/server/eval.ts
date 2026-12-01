@@ -3,7 +3,6 @@ import 'server-only';
 // (from the private seed directory) and the fake AI or the real model, no database and no session. Run by
 // `tooling/brand-ai-eval.mjs`, which bundles this file, and by its tests against the fake. Nothing here reads the
 // process's environment: the harness passes what it needs.
-import { randomUUID } from 'node:crypto';
 import { EVAL_USER, evaluateGuardrail } from '../application/eval';
 import type { ModelClient, Prompt } from '../application/ports';
 import { type EvalReport, type EvalResult, parseEvalSet } from '../domain/eval';
@@ -89,7 +88,6 @@ export async function runGuardrailEval({
       validators: BRAND_OUTPUT_VALIDATORS,
       dailyCalls: set.cases.length * 2 + 1,
       now: Date.now,
-      nonce: () => randomUUID().replace(/-/g, ''),
     },
     set.cases,
     onResult,

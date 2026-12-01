@@ -1,11 +1,13 @@
 // The brand AI's task runner (#540): one function for every task, so each one gets the same limits, prompt assembly,
 // structured output, guardrail and usage log. In order, before any call: the request is checked and size-capped, and
-// the person's budget for today must cover the task. Then the task's prompt and knowledge are read, the messages put
-// together (the person's data delimited, never in the system message), and the model asked for JSON. The answer is
-// parsed, checked against the task's schema and for clinical statements, and on a problem asked for once more with the
-// problem fed back; after that the task fails cleanly. The coach runs behind the domain guardrail: its question is
-// classified first, and out of the domain gets the fixed refusal with no call for an answer; its answer is checked by
-// the rules and the classifier before it is returned. Every call is logged with no text.
+// the person's budget for today must cover the task. Then the task's prompt and knowledge are read and the messages
+// put together: the prompt in the system message, and the person's data with the knowledge notes as one JSON object
+// in the user message, never in the system message. The model is asked for JSON; the answer is parsed, checked
+// against the task's schema and for clinical statements, and on a problem asked for once more with the problem fed
+// back; after that the task fails cleanly. The coach runs behind the domain guardrail: its question is classified
+// first, and out of the domain gets the fixed refusal with no call for an answer; an answer the coach itself marks out
+// of the domain gets the refusal too, and one that makes a clinical statement the safe fallback. Every call is logged
+// with no text.
 import type { BrandAiFailure, UnavailableReason } from '../domain/failures';
 import { DEFAULT_REFUSAL, SAFE_FALLBACK, clinicalFinding, clinicalFindingIn } from '../domain/guardrail';
 import {
@@ -21,33 +23,35 @@ import {
   validatorOf,
 } from '../domain/output';
 import { type ChatMessage, type KnowledgeNote, assembleMessages, retryMessages } from '../domain/prompt';
+import { mergeNotes, retrievalOf } from '../domain/retrieval';
 import {
   type AnalysisKind,
   type BrandTaskKind,
   type BrandTaskRequest,
   CALL_SETTINGS,
   type CallSettings,
+  type ChatTurn,
   GUARDRAIL_PROMPTS,
   callsNeeded,
   checkRequest,
-  dataOf,
-  formatOf,
+  messageOf,
   promptKeyOf,
-  retrievalOf,
 } from '../domain/tasks';
 import type { Budget, KnowledgeSource, ModelClient, ModelResult, Prompt, PromptSource, UsageLog } from './ports';
 
 /**
- * The schemas of the brand book's sections and analyses, chosen by the composition root: the brand module's own block
- * schema (#539), so the gateway never keeps a second copy. A section's `key` is set to the one asked for before it is
- * checked.
+ * The schemas of the brand book's sections and analyses, and its section keys, chosen by the composition root: the
+ * brand module's own (#539), so the gateway never keeps a second copy. A section's or analysis's `key` is set to the
+ * one asked for before it is checked.
  */
 export interface OutputValidators<Section, Analysis> {
   section(key: string): Validator<Section>;
   analysis(kind: AnalysisKind): Validator<Analysis>;
+  /** Whether `key` is one of the brand book's sections, for the sections an interview question names. */
+  isSectionKey(key: string): boolean;
 }
 
-/** What the runner needs: the five ports, the output schemas, the daily budget's size, a clock and random ids. */
+/** What the runner needs: the five ports, the output schemas, the daily budget's size and a clock. */
 export interface BrandAiDeps<Section, Analysis> {
   prompts: PromptSource;
   knowledge: KnowledgeSource;
@@ -59,20 +63,21 @@ export interface BrandAiDeps<Section, Analysis> {
   dailyCalls: number;
   /** Milliseconds, for each call's duration. */
   now(): number;
-  /** A fresh random id for the markers around the person's data. */
-  nonce(): string;
   /** Hears a usage row that couldn't be written (the task still answers); gets the error, never any text. */
   onUsageError?(error: unknown): void;
 }
 
 /**
- * The coach's answer as the person sees it: the model's answer, the fixed refusal (`refused`, out of the domain), or
- * the safe fallback (`unsafe`, a clinical statement caught). `inDomain` is what `brand_coach_messages.in_domain` keeps.
+ * The coach's answer as the person sees it: the model's answer, the fixed refusal (`refused`: the question, or the
+ * coach itself, found it out of the domain), or the safe fallback (`unsafe`, a clinical statement caught). `inDomain`
+ * is what `brand_coach_messages.in_domain` keeps; `notes` are the slugs of the knowledge notes the answer relied on,
+ * only among those it was given.
  */
 export interface CoachAnswer {
   answer: string;
   inDomain: boolean;
   guarded: 'none' | 'refused' | 'unsafe';
+  notes: string[];
 }
 
 /** What each kind of task answers. */
@@ -233,16 +238,12 @@ async function promptFor<S, A>(run: Run<S, A>, key: string): Promise<Step<Prompt
   }
 }
 
-/** The knowledge a task reads (none for the classifier), or why it can't be had. */
+/** The knowledge a task reads (none for the classifier), its lookups merged, or why it can't be had. */
 async function knowledgeFor<S, A>(run: Run<S, A>, request: BrandTaskRequest): Promise<Step<KnowledgeNote[]>> {
-  const retrieval = retrievalOf(request);
-  if (!retrieval) return { ok: true, value: [] };
+  const lookups = retrievalOf(request).filter((lookup) => lookup.tags.length > 0 || lookup.query !== null);
   try {
-    const notes =
-      retrieval.by === 'tags'
-        ? await run.deps.knowledge.byTags(retrieval.tags, retrieval.limit)
-        : await run.deps.knowledge.search(retrieval.query, retrieval.limit);
-    return { ok: true, value: notes };
+    const lists = await Promise.all(lookups.map((lookup) => run.deps.knowledge.find(lookup)));
+    return { ok: true, value: mergeNotes(lists) };
   } catch {
     return unavailable('knowledge_unreadable');
   }
@@ -253,28 +254,24 @@ async function ask<S, A, T>(
   run: Run<S, A>,
   request: BrandTaskRequest,
   reading: Reading<T>,
-): Promise<Step<{ value: T; prompt: Prompt }>> {
+): Promise<Step<{ value: T; prompt: Prompt; knowledge: KnowledgeNote[] }>> {
   const key = promptKeyOf(request);
   const prompt = await promptFor(run, key);
   if (!prompt.ok) return prompt;
   const knowledge = await knowledgeFor(run, request);
   if (!knowledge.ok) return knowledge;
-  const messages = assembleMessages({
-    prompt: prompt.value.body,
-    format: formatOf(request),
-    knowledge: knowledge.value,
-    data: dataOf(request),
-    nonce: run.deps.nonce(),
-  });
+  const messages = assembleMessages({ prompt: prompt.value.body, message: messageOf(request, knowledge.value) });
   const answer = await completeJson(run, key, messages, CALL_SETTINGS[request.kind], reading);
-  return answer.ok ? { ok: true, value: { value: answer.value, prompt: prompt.value } } : answer;
+  return answer.ok
+    ? { ok: true, value: { value: answer.value, prompt: prompt.value, knowledge: knowledge.value } }
+    : answer;
 }
 
 const CLASSIFICATION: Reading<Classification> = { validate: validatorOf(classificationSchema), clinical: false };
 
-/** The domain guardrail's classification of one text, passed as data. */
-function classify<S, A>(run: Run<S, A>, text: string) {
-  return ask(run, { kind: 'classify', text }, CLASSIFICATION);
+/** The domain guardrail's classification of one text, passed as data with the conversation so far. */
+function classify<S, A>(run: Run<S, A>, text: string, history: ChatTurn[]) {
+  return ask(run, { kind: 'classify', text, history }, CLASSIFICATION);
 }
 
 /** The fixed refusal: the database's `guardrail.refusal`, else the built-in copy (also when it can't be read). */
@@ -301,27 +298,52 @@ async function coach<S, A>(
     const copy = await refusal(run);
     return {
       ok: true,
-      value: { answer: copy.text, inDomain: false, guarded: 'refused' },
+      value: { answer: copy.text, inDomain: false, guarded: 'refused', notes: [] },
       meta: meta(run, { key: GUARDRAIL_PROMPTS.refusal, version: copy.version }),
     };
   };
 
-  const question = await classify(run, request.question);
+  const question = await classify(run, request.question, request.history ?? []);
   if (!question.ok) return question;
   if (!question.value.value.inDomain) return refused();
 
   const reading: Reading<CoachAnswerOutput> = { validate: validatorOf(coachAnswerSchema), clinical: false };
   const answered = await ask(run, request, reading);
   if (!answered.ok) return answered;
-  const { value: output, prompt } = answered.value;
+  const { value: output, prompt, knowledge } = answered.value;
+  // Out of the domain by the coach's own judgement: the app shows the fixed refusal, never the model's words.
+  if (!output.inDomain) return refused();
   if (clinicalFinding(output.answer))
-    return { ok: true, value: { answer: SAFE_FALLBACK, inDomain: true, guarded: 'unsafe' }, meta: meta(run, prompt) };
+    return {
+      ok: true,
+      value: { answer: SAFE_FALLBACK, inDomain: true, guarded: 'unsafe', notes: [] },
+      meta: meta(run, prompt),
+    };
+  const given = new Set(knowledge.map((note) => note.slug));
+  return {
+    ok: true,
+    value: {
+      answer: output.answer,
+      inDomain: true,
+      guarded: 'none',
+      notes: [...new Set(output.notes)].filter((slug) => given.has(slug)),
+    },
+    meta: meta(run, prompt),
+  };
+}
 
-  if (run.left <= 0) return { ok: false, failure: { kind: 'budget_exhausted', limit: run.deps.dailyCalls } };
-  const answer = await classify(run, output.answer);
-  if (!answer.ok) return answer;
-  if (!answer.value.value.inDomain) return refused();
-  return { ok: true, value: { answer: output.answer, inDomain: true, guarded: 'none' }, meta: meta(run, prompt) };
+/** The interview's questions, each naming only sections the brand book has. */
+function interviewValidator(isSectionKey: (key: string) => boolean): Validator<InterviewQuestions> {
+  const validate = validatorOf(interviewSchema);
+  return (value) => {
+    const checked = validate(value);
+    if (!checked.ok) return checked;
+    for (const [index, question] of checked.value.questions.entries()) {
+      const unknown = question.sections.find((key) => !isSectionKey(key));
+      if (unknown !== undefined) return { ok: false, problem: `questions.${index}.sections: no section "${unknown}"` };
+    }
+    return checked;
+  };
 }
 
 /** The reading of each structured task. */
@@ -337,9 +359,15 @@ function readingOf<S, A>(deps: BrandAiDeps<S, A>, request: BrandTaskRequest): Re
         },
       };
     case 'analysis':
-      return { validate: deps.validators.analysis(request.analysis), clinical: true };
+      return {
+        validate: deps.validators.analysis(request.analysis),
+        clinical: true,
+        prepare: (parsed) => {
+          parsed.key = request.analysis;
+        },
+      };
     case 'interview':
-      return { validate: validatorOf(interviewSchema), clinical: true };
+      return { validate: interviewValidator((key) => deps.validators.isSectionKey(key)), clinical: true };
     case 'coach':
     case 'classify':
       return CLASSIFICATION;

@@ -10,6 +10,35 @@ import { z } from 'zod';
 // Before any schema is built: zod otherwise probes `new Function`, which the site's Content-Security-Policy blocks.
 z.config({ jitless: true });
 
+/** The brand book's 20 sections, in order (the PRD's contract). */
+export const SECTION_KEYS = [
+  'cover',
+  'at-a-glance',
+  'story',
+  'primary-archetype',
+  'secondary-archetype',
+  'personality',
+  'values',
+  'strengths',
+  'identity-prism',
+  'audience',
+  'positioning',
+  'promise-proof',
+  'pillars',
+  'voice',
+  'messages',
+  'bios',
+  'visual',
+  'channels',
+  'plan-90',
+  'guardrails',
+] as const;
+
+/** Whether `key` is one of the brand book's 20 sections. */
+export function isSectionKey(key: string): boolean {
+  return (SECTION_KEYS as readonly string[]).includes(key);
+}
+
 /** The contract's limits: blocks in a section, characters in a text, items in a list. */
 export const BLOCK_LIMITS = { blocks: 40, text: 2_000, items: 30 } as const;
 
@@ -69,7 +98,7 @@ const blocks = z.array(blockSchema).min(1).max(BLOCK_LIMITS.blocks);
 
 /** One section of the brand book: its key (one of the contract's 20), its title and its blocks. */
 export const sectionSchema = z.strictObject({
-  key: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'not a section key'),
+  key: z.string().refine(isSectionKey, 'no such section'),
   title: text,
   blocks,
 });
@@ -77,8 +106,15 @@ export const sectionSchema = z.strictObject({
 /** One section of the brand book. */
 export type Section = z.infer<typeof sectionSchema>;
 
-/** One analysis (archetype, personality or professional): a title and its blocks, one to two pages. */
-export const analysisSchema = z.strictObject({ title: text, blocks });
+/**
+ * One analysis (#538's output): its kind as `key` (`archetype`, `personality` or `professional`), a title and its
+ * blocks, one to two pages.
+ */
+export const analysisSchema = z.strictObject({
+  key: z.enum(['archetype', 'personality', 'professional']),
+  title: text,
+  blocks,
+});
 
 /** One analysis's content, as `brand_analyses.content` keeps it. */
 export type AnalysisContent = z.infer<typeof analysisSchema>;

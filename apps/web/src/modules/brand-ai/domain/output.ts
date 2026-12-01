@@ -67,8 +67,25 @@ const line = (max: number) =>
     .refine((value) => Array.from(value).length <= max, `longer than ${max} characters`)
     .refine((value) => !/<\/?[a-z!][^>]*>/i.test(value), 'holds HTML; text must be plain');
 
-/** The interview's follow-up questions: five to eight, each a plain question of at most 300 characters. */
-export const interviewSchema = z.strictObject({ questions: z.array(line(300)).min(5).max(8) });
+/** A section key of the brand book in an answer: lowercase words joined by hyphens. */
+const sectionKey = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'not a section key');
+
+/**
+ * The interview's follow-up questions (prompt `interview`): five to eight, each with the question shown to the person
+ * (at most 220 characters), its purpose for Xomoni's team, and the one to three book sections its answer feeds.
+ */
+export const interviewSchema = z.strictObject({
+  questions: z
+    .array(
+      z.strictObject({
+        text: line(220),
+        purpose: line(300),
+        sections: z.array(sectionKey).min(1).max(3),
+      }),
+    )
+    .min(5)
+    .max(8),
+});
 
 /** The interview's follow-up questions. */
 export type InterviewQuestions = z.infer<typeof interviewSchema>;
@@ -84,8 +101,28 @@ export const classificationSchema = z
 /** The guardrail's classification, in the gateway's own words. */
 export type Classification = z.infer<typeof classificationSchema>;
 
-/** The coach's answer: plain text of at most 4,000 characters. */
-export const coachAnswerSchema = z.strictObject({ answer: line(4_000) });
+/** A knowledge note's slug, as the coach names the notes it relied on. */
+const slug = z.string().regex(/^[a-z0-9][a-z0-9-]{0,79}$/, 'not a note slug');
+
+/**
+ * The coach's answer (prompt `coach`): whether the question is within the domain, the answer in plain text (at most
+ * 4,000 characters; empty when it isn't, and never shown then), and the slugs of the notes it relied on.
+ */
+export const coachAnswerSchema = z
+  .strictObject({
+    in_domain: z.boolean(),
+    answer: z.string().trim().max(4_000),
+    notes: z.array(slug).max(20).default([]),
+  })
+  .refine(({ in_domain, answer }) => !in_domain || answer.length > 0, {
+    message: 'an answer within the domain is empty',
+    path: ['answer'],
+  })
+  .refine(({ answer }) => !/<\/?[a-z!][^>]*>/i.test(answer), {
+    message: 'holds HTML; text must be plain',
+    path: ['answer'],
+  })
+  .transform(({ in_domain, answer, notes }) => ({ inDomain: in_domain, answer, notes }));
 
 /** The coach's answer, before the output guardrail. */
 export type CoachAnswerOutput = z.infer<typeof coachAnswerSchema>;

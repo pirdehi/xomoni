@@ -8,28 +8,40 @@ describe('the in-memory adapters (#540)', () => {
     expect(await prompts.get('interview')).toBeNull();
   });
 
-  it('finds notes by any of their tags, within the limit, without their tags', async () => {
-    const knowledge = memoryKnowledge([
-      { slug: 'a', title: 'A', body: 'Voice.', tags: ['section:voice'] },
-      { slug: 'b', title: 'B', body: 'Bios.', tags: ['section:bios', 'section:voice'] },
-      { slug: 'c', title: 'C', body: 'Other.', tags: ['section:plan-90'] },
+  const knowledge = memoryKnowledge([
+    {
+      slug: 'write-voice',
+      title: 'How to write the Voice section',
+      body: 'Formal or casual.',
+      tags: ['section:voice'],
+    },
+    {
+      slug: 'bio-length',
+      title: 'Bios',
+      body: 'A short bio with a clear voice and tone.',
+      tags: ['section:bios', 'section:voice'],
+    },
+    { slug: 'plan', title: 'Plans', body: 'Ninety days.', tags: ['section:plan-90'] },
+  ]);
+
+  it('finds notes by any of their tags in slug order, within the limit, without their tags', async () => {
+    expect(await knowledge.find({ tags: ['section:voice'], query: null, limit: 5 })).toEqual([
+      { slug: 'bio-length', title: 'Bios', body: 'A short bio with a clear voice and tone.' },
+      { slug: 'write-voice', title: 'How to write the Voice section', body: 'Formal or casual.' },
     ]);
-    expect(await knowledge.byTags(['section:voice'], 5)).toEqual([
-      { slug: 'a', title: 'A', body: 'Voice.' },
-      { slug: 'b', title: 'B', body: 'Bios.' },
-    ]);
-    expect(await knowledge.byTags(['section:voice'], 1)).toHaveLength(1);
-    expect(await knowledge.byTags(['section:none'], 5)).toEqual([]);
+    expect(await knowledge.find({ tags: ['section:voice'], query: null, limit: 1 })).toHaveLength(1);
+    expect(await knowledge.find({ tags: ['section:none'], query: null, limit: 5 })).toEqual([]);
+    expect(await knowledge.find({ tags: [], query: null, limit: 5 })).toHaveLength(3);
   });
 
-  it('searches by matching words, best first', async () => {
-    const knowledge = memoryKnowledge([
-      { slug: 'tone', title: 'Tone of voice', body: 'Formal or casual.', tags: [] },
-      { slug: 'bio', title: 'Bios', body: 'A short bio with a clear voice and tone.', tags: [] },
-      { slug: 'plan', title: 'Plans', body: 'Ninety days.', tags: [] },
-    ]);
-    expect((await knowledge.search('voice and tone in my bio', 5)).map((note) => note.slug)).toEqual(['bio', 'tone']);
-    expect(await knowledge.search('quantum', 5)).toEqual([]);
+  it('matches every word of a query, or any word joined by or, best first, the title counting twice', async () => {
+    const slugs = async (tags: string[], query: string) =>
+      (await knowledge.find({ tags, query, limit: 5 })).map((note) => note.slug);
+    expect(await slugs(['section:voice'], 'write voice')).toEqual(['write-voice']);
+    expect(await slugs([], 'voice or tone')).toEqual(['bio-length', 'write-voice']);
+    expect(await slugs([], 'how should my voice')).toEqual(['write-voice', 'bio-length']);
+    expect(await slugs([], 'quantum')).toEqual([]);
+    expect(await slugs(['section:plan-90'], 'voice')).toEqual([]);
   });
 
   it("keeps usage rows and counts a person's budget from them", async () => {

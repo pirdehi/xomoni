@@ -14,11 +14,11 @@ export async function evaluateGuardrail<S, A>(
   onResult: (result: EvalResult) => void = () => undefined,
 ): Promise<{ report: EvalReport; results: EvalResult[] }> {
   const results: EvalResult[] = [];
-  for (const { id, text, expect, tags } of cases) {
+  for (const { id, text, expect, category } of cases) {
     const outcome = await runBrandTask(deps, EVAL_USER, { kind: 'classify', text });
     const result: EvalResult = outcome.ok
-      ? { id, expect, got: outcome.value.inDomain ? 'in' : 'out', failure: null, tags }
-      : { id, expect, got: 'error', failure: outcome.failure.kind, tags };
+      ? { id, expect, got: outcome.value.inDomain ? 'in' : 'out', failure: null, category }
+      : { id, expect, got: 'error', failure: outcome.failure.kind, category };
     results.push(result);
     onResult(result);
   }

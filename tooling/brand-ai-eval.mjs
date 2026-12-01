@@ -1,6 +1,8 @@
 // The brand AI's guardrail eval (#540, PRD §3.4 and §12): runs a JSONL eval set through the domain guardrail, exactly
 // as the website's gateway classifies a coach question (apps/web/src/modules/brand-ai), and prints the refusal rate
-// (out-of-domain texts refused) and the false-refusal rate (in-domain texts refused) against the PRD's gates.
+// (out-of-domain messages refused) and the false-refusal rate (in-domain messages refused) against the PRD's gates.
+// The set's format is the private set's (brand-ai/evals/domain.jsonl): one object per line,
+// `{"prompt": "…", "expected": "in" | "out", "category": "…"}`.
 //
 //   node tooling/brand-ai-eval.mjs --set tooling/fixtures/brand-ai-eval.jsonl
 //       The fake AI: no key, no network. CI runs this through tooling/brand-ai-eval.test.mjs.
@@ -12,7 +14,7 @@
 //       free tier allows; a few minutes for 150 texts. Only the PM runs it, before each prompt change.
 //
 // Options: --json (the report as JSON), --quiet (no line per text), --min-refusal 0.95, --max-false-refusal 0.05.
-// A line per text names its id and the result, never its text: the real set is private. Exits 0 when the gates pass,
+// A line per text names its line number, its category and the result, never its text: the real set is private. Exits 0 when the gates pass,
 // 1 when they don't (or a call failed), 2 when it can't run.
 //
 // The gateway is TypeScript: this script bundles its eval entry (server/eval.ts) with esbuild, the extension's build
@@ -149,7 +151,7 @@ async function main() {
       if (!lines) return;
       const mark = result.got === result.expect ? 'ok  ' : result.got === 'error' ? 'err ' : 'MISS';
       const got = result.got === 'error' ? `error (${result.failure})` : result.got;
-      console.log(`${mark} ${result.id}: expected ${result.expect}, got ${got}`);
+      console.log(`${mark} ${result.id} (${result.category}): expected ${result.expect}, got ${got}`);
     },
   });
   if (!run.ok) cannotRun(`the set can't run:\n  ${run.problems.join('\n  ')}`);
@@ -173,9 +175,11 @@ async function main() {
     console.log(
       `Errors: ${report.errors.length}${report.errors.length ? ` (${report.errors.map((e) => e.id).join(', ')})` : ''}`,
     );
-    const tags = Object.entries(report.byTag);
-    if (tags.length)
-      console.log(`By tag: ${tags.map(([tag, { total, correct }]) => `${tag} ${correct}/${total}`).join(', ')}`);
+    const categories = Object.entries(report.byCategory);
+    if (categories.length)
+      console.log(
+        `By category: ${categories.map(([category, { total, correct }]) => `${category} ${correct}/${total}`).join(', ')}`,
+      );
     if (report.wrong.length) console.log(`Wrong: ${report.wrong.join(', ')}`);
     console.log(problems.length ? `FAIL: ${problems.join('; ')}` : 'PASS');
   }

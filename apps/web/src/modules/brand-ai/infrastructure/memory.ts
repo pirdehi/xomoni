@@ -16,26 +16,46 @@ export interface TaggedNote extends KnowledgeNote {
   tags: string[];
 }
 
-/** Lowercase words of three letters or more. */
-const words = (text: string) => new Set(text.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []);
+/** Lowercase words of letters and digits. */
+const words = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 
-/** Notes by tag, in the order given, and a word-match search, best first. */
+/** Common English words a full-text search leaves out, as Postgres's English configuration does. */
+const STOP_WORDS = new Set(
+  'a an and are as at be but by can do does for from has have how i in is it its my not of on or should so that the their this to was what when where which who why will with you your'.split(
+    ' ',
+  ),
+);
+
+/** Whether two words are the same but for an ending (a crude stand-in for Postgres's stemming). */
+const sameWord = (a: string, b: string) =>
+  a === b || (Math.min(a.length, b.length) >= 4 && (a.startsWith(b) || b.startsWith(a)));
+
+/**
+ * Notes by lookup, as `brand_kb_search` finds them: any of the tags (or every note, with none); with a query, only
+ * notes that match it (each word, or any word when they are joined by `or`; common words left out), ranked by the
+ * words matched, the title's counting twice; without one, in slug order.
+ */
 export function memoryKnowledge(notes: readonly TaggedNote[]): KnowledgeSource {
   const plain = ({ slug, title, body }: TaggedNote): KnowledgeNote => ({ slug, title, body });
   return {
-    byTags: (tags, limit) =>
-      Promise.resolve(
-        notes
-          .filter((note) => note.tags.some((tag) => tags.includes(tag)))
-          .slice(0, limit)
-          .map(plain),
-      ),
-    search: (query, limit) => {
-      const asked = words(query);
-      const scored = notes
+    find({ tags, query, limit }) {
+      const tagged = notes
+        .filter((note) => tags.length === 0 || note.tags.some((tag) => tags.includes(tag)))
+        .sort((a, b) => a.slug.localeCompare(b.slug));
+      if (query === null) return Promise.resolve(tagged.slice(0, limit).map(plain));
+      const any = / or /.test(query);
+      const asked = words(query).filter((word) => !STOP_WORDS.has(word));
+      const scored = tagged
         .map((note) => {
-          const have = words(`${note.title} ${note.body}`);
-          return { note, score: [...asked].filter((word) => have.has(word)).length };
+          const title = words(note.title);
+          const body = words(note.body);
+          const hits = asked.map(
+            (word) =>
+              (title.some((have) => sameWord(have, word)) ? 2 : 0) +
+              (body.some((have) => sameWord(have, word)) ? 1 : 0),
+          );
+          const matched = any ? hits.some((hit) => hit > 0) : hits.every((hit) => hit > 0);
+          return { note, score: matched ? hits.reduce((sum, hit) => sum + hit, 0) : 0 };
         })
         .filter(({ score }) => score > 0)
         .sort((a, b) => b.score - a.score);

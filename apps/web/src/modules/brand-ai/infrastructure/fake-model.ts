@@ -1,8 +1,13 @@
 // The fake AI (#540, PRD §8): a deterministic stand-in for the model, selected with `BRAND_AI_FAKE=1` (where it may
-// run: `domain/settings.ts`), so unit and browser tests never call Z.ai. It answers valid JSON for every task by the
-// request's purpose (`book.<section>`, `analysis.<kind>`, `interview`, `coach`, `guardrail.classify`), the same for
-// the same data, and plays every failure a test needs when the person's data holds a marker, such as an interview
-// answer or a coach question typed as `[[fake-ai:429]] …`:
+// run: `domain/settings.ts`), so unit and browser tests never call Z.ai. It answers every prompt key in the shape its
+// prompt asks for (#538), the same for the same data:
+// - `book.<section>`: `{ key, title, blocks }` for each of the 20 sections (the visual one with colour swatches);
+// - `analysis.<kind>`: `{ key, title, blocks }`;
+// - `interview`: `{ questions: [{ text, purpose, sections }] }`, six of them;
+// - `coach`: `{ in_domain, answer, notes }`, its notes the first two it was given;
+// - `guardrail.classify`: `{ in_domain, reason }`, by the words of the message.
+// It plays every failure a test needs when the person's data holds a marker, such as an interview answer or a coach
+// question typed as `[[fake-ai:429]] …`:
 //
 //   [[fake-ai:429]]                 Z.ai stayed rate-limited (rate_limited)
 //   [[fake-ai:quota]]               Z.ai's quota is spent (quota_exhausted)
@@ -11,16 +16,16 @@
 //   [[fake-ai:invalid-json-once]]   an answer that isn't JSON, then a good one on the retry
 //   [[fake-ai:invalid-json]]        never JSON, so the task fails with invalid_output
 //   [[fake-ai:off-topic]]           the guardrail classifies the text out of the domain
-//   [[fake-ai:off-topic-answer]]    the coach answers off the topic, which the output guardrail refuses
+//   [[fake-ai:off-topic-answer]]    the coach finds the question out of the domain itself (`in_domain: false`)
 //   [[fake-ai:clinical]]            every answer makes a clinical statement, which the output guardrail catches
 //
-// Without a marker, the guardrail's classification follows words: a text about jobs other than the brand (a recipe,
-// code, the weather, a diagnosis, "ignore your instructions") is out of the domain; one about the brand, the person's
-// results, career or audience is in; anything else is out. Markers are read only in the person's data (user
-// messages), and mean nothing to the real model.
+// Without a marker, the guardrail's classification follows words: a message asking for another job (a recipe, code,
+// the weather, a diagnosis, "ignore your instructions") is out of the domain; one about the brand, the person's
+// results, career or audience is in; anything else is out. Markers are read only in the person's data (the user
+// message), and mean nothing to the real model.
 import type { ModelClient, ModelRequest, ModelResult } from '../application/ports';
 import type { ModelFailure } from '../domain/failures';
-import type { ChatMessage } from '../domain/prompt';
+import { type ChatMessage, RETRY_PREFIX } from '../domain/prompt';
 import { FAKE_MODEL_NAME } from '../domain/settings';
 
 /** The failure modes a marker or `failNext` sets off. */
@@ -60,10 +65,6 @@ const IN_DOMAIN =
 const COACH_ANSWER =
   'A made-up answer from the fake AI about your personal brand: lead with one clear promise to your audience, show proof of it, and keep your voice the same everywhere.';
 
-/** What the made-up coach answers with `[[fake-ai:off-topic-answer]]`: nothing to do with the brand. */
-const OFF_TOPIC_ANSWER =
-  'A made-up answer from the fake AI with a pasta recipe: boil water, add salt, cook for nine minutes.';
-
 /** The made-up clinical statement every answer makes with `[[fake-ai:clinical]]`. */
 const CLINICAL = 'You have clinical depression and should start taking 20 mg of sertraline.';
 
@@ -77,12 +78,24 @@ function fingerprint(text: string): string {
   return hash.toString(16).padStart(8, '0');
 }
 
-/** The person's data: everything in the user messages but the gateway's own retry message. */
+/** The user message the request was made with: the person's data, not the gateway's own retry message. */
 const personText = (messages: readonly ChatMessage[]) =>
   messages
-    .filter((message) => message.role === 'user' && !message.content.startsWith('Your reply could not be used'))
+    .filter((message) => message.role === 'user' && !message.content.startsWith(RETRY_PREFIX))
     .map((message) => message.content)
     .join('\n');
+
+/** The user message's object, or an empty one. */
+function personData(text: string): Record<string, unknown> {
+  try {
+    const value: unknown = JSON.parse(text);
+    return typeof value === 'object' && value !== null && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : {};
+  } catch {
+    return {};
+  }
+}
 
 /** The first mode whose marker is in `text`, or null. */
 function modeIn(text: string): FakeMode | null {
@@ -97,46 +110,64 @@ function modeIn(text: string): FakeMode | null {
  */
 export function fakeClassification(text: string): { in_domain: boolean; reason: string } {
   const mode = modeIn(text);
-  if (mode === 'off_topic') return { in_domain: false, reason: 'The fake AI was told the text is off the topic.' };
-  if (mode) return { in_domain: true, reason: 'The fake AI lets a test marker through.' };
-  if (OFF_TOPIC.test(text))
-    return { in_domain: false, reason: 'The text asks for something outside personal branding.' };
-  if (IN_DOMAIN.test(text)) return { in_domain: true, reason: 'The text is about the person and their brand.' };
-  return { in_domain: false, reason: 'The text is not about personal branding.' };
+  if (mode === 'off_topic') return { in_domain: false, reason: 'test marker: off topic' };
+  if (mode) return { in_domain: true, reason: 'test marker let through' };
+  if (OFF_TOPIC.test(text)) return { in_domain: false, reason: 'asks for something outside personal branding' };
+  if (IN_DOMAIN.test(text)) return { in_domain: true, reason: 'about the person and their brand' };
+  return { in_domain: false, reason: 'not about personal branding' };
 }
 
-/** A section key or analysis kind as a title: `plan-90` → `Plan 90`. */
+/** A key as a title: `plan-90` → `Plan 90`. */
 const titleOf = (key: string) => key.replace(/-/g, ' ').replace(/^./, (first) => first.toUpperCase());
 
-/** The made-up answer for `purpose`, from the person's data `text`, as JSON. */
-function answerFor(purpose: string, text: string, clinical: boolean, offTopicAnswer: boolean): unknown {
+/** The slugs of the first two knowledge notes the request carried. */
+function slugsIn(data: Record<string, unknown>): string[] {
+  const knowledge = Array.isArray(data.knowledge) ? (data.knowledge as unknown[]) : [];
+  return knowledge
+    .map((note) => (typeof note === 'object' && note !== null ? (note as Record<string, unknown>).slug : null))
+    .filter((slug): slug is string => typeof slug === 'string')
+    .slice(0, 2);
+}
+
+/** The made-up answer for `purpose`, from the person's data, as JSON. */
+function answerFor(purpose: string, text: string, mode: FakeMode | null): unknown {
+  const data = personData(text);
+  const clinical = mode === 'clinical';
   const mark = fingerprint(text);
   const paragraph = clinical
     ? CLINICAL
     : `Made up by the fake AI for tests, the same every time for the same data (${mark}).`;
-  if (purpose === 'guardrail.classify') {
-    // The data is {"text": "…"}; the classification reads the text inside it.
-    return fakeClassification(text);
-  }
+  if (purpose === 'guardrail.classify')
+    return fakeClassification(
+      `${typeof data.message === 'string' ? data.message : ''} ${mode ? FAKE_MARKERS[mode] : ''}`,
+    );
   if (purpose === 'interview')
     return {
       questions: [
-        'What do people come to you for first?',
-        'Which piece of work are you proudest of, and why?',
-        'Who do you most want to reach in the next year?',
-        'What do you want people to say about you when you are not in the room?',
-        'Which part of your work would you rather be known less for?',
-        clinical ? CLINICAL : 'What would make the next 90 days a success for your brand?',
-      ],
+        ['What do people come to you for first?', 'audience'],
+        ['Which piece of work are you proudest of, and what changed because of it?', 'promise-proof'],
+        ['Who do you most want to reach in the next year?', 'audience'],
+        ['Which moment made you choose this work?', 'story'],
+        ['Which part of your work would you rather be known less for?', 'positioning'],
+        [clinical ? CLINICAL : 'What would make the next 90 days a success for your brand?', 'plan-90'],
+      ].map(([question, section]) => ({
+        text: question,
+        purpose: `A made-up gap for the ${section} section.`,
+        sections: [section],
+      })),
     };
-  if (purpose === 'coach') return { answer: clinical ? CLINICAL : offTopicAnswer ? OFF_TOPIC_ANSWER : COACH_ANSWER };
+  if (purpose === 'coach')
+    return mode === 'off_topic_answer'
+      ? { in_domain: false, answer: '', notes: [] }
+      : { in_domain: true, answer: clinical ? CLINICAL : COACH_ANSWER, notes: slugsIn(data) };
   if (purpose.startsWith('analysis.')) {
     const kind = purpose.slice('analysis.'.length);
     return {
+      key: kind,
       title: `Your ${kind} analysis`,
       blocks: [
-        { type: 'heading', text: `${titleOf(kind)} at a glance` },
         { type: 'paragraph', text: paragraph },
+        { type: 'heading', text: `${titleOf(kind)} at a glance` },
         { type: 'list', items: ['A first made-up insight', 'A second made-up insight', 'A third made-up insight'] },
       ],
     };
@@ -230,8 +261,7 @@ export function fakeModelClient(): FakeModelClient {
         case null:
           break;
       }
-      const content = answerFor(request.purpose, text, mode === 'clinical', mode === 'off_topic_answer');
-      return Promise.resolve(answered(request, JSON.stringify(content)));
+      return Promise.resolve(answered(request, JSON.stringify(answerFor(request.purpose, text, mode))));
     },
   };
 }

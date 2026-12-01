@@ -8,9 +8,14 @@ describe("the gateway's output validators (#540)", () => {
     expect(BRAND_OUTPUT_VALIDATORS.section('voice')({ ...section, blocks: [] }).ok).toBe(false);
   });
 
-  it('checks an analysis as a title and its blocks', () => {
-    const analysis = { title: 'Your archetype', blocks: [{ type: 'list', items: ['Sage'] }] };
+  it('checks an analysis as its kind, a title and its blocks', () => {
+    const analysis = { key: 'archetype', title: 'Your archetype', blocks: [{ type: 'list', items: ['Sage'] }] };
     expect(BRAND_OUTPUT_VALIDATORS.analysis('archetype')(analysis)).toEqual({ ok: true, value: analysis });
     expect(BRAND_OUTPUT_VALIDATORS.analysis('archetype')({ blocks: [] }).ok).toBe(false);
+  });
+
+  it("knows the brand book's 20 sections", () => {
+    expect(BRAND_OUTPUT_VALIDATORS.isSectionKey('promise-proof')).toBe(true);
+    expect(BRAND_OUTPUT_VALIDATORS.isSectionKey('appendix')).toBe(false);
   });
 });

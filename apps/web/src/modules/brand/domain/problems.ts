@@ -6,6 +6,11 @@ import { ANSWER_PROBLEMS, type AnswerProblem } from './answers';
  * What went wrong: signed out (or a code still owed from an authenticator app), no consent yet, a test that isn't
  * there, a session that isn't the person's or doesn't exist, a test already finished, a test not fully answered, an
  * answer that doesn't fit its question, a request that isn't one or is too large, too many writes, or anything else.
+ *
+ * The interview and the analyses (#542) add: the four tests not all done yet, no finished interview yet, no interview
+ * to answer, a page behind what another tab did, an interview with questions left, an empty answer, the same AI task
+ * already running, and the brand AI's failures, as the person can act on them: busy (try again shortly), today's
+ * allowance used (tomorrow), unavailable for now, or an answer that didn't come out right (try again).
  */
 export type BrandProblem =
   | 'signed_out'
@@ -18,7 +23,18 @@ export type BrandProblem =
   | 'bad_input'
   | 'too_large'
   | 'rate_limited'
-  | 'failed';
+  | 'failed'
+  | 'tests_needed'
+  | 'interview_needed'
+  | 'no_interview'
+  | 'stale'
+  | 'unanswered'
+  | 'blank_answer'
+  | 'busy'
+  | 'ai_busy'
+  | 'ai_tomorrow'
+  | 'ai_unavailable'
+  | 'ai_retry';
 
 /** The words a person reads for each {@link BrandProblem}. */
 export const BRAND_PROBLEM_MESSAGES: Readonly<Record<BrandProblem, string>> = {
@@ -33,7 +49,53 @@ export const BRAND_PROBLEM_MESSAGES: Readonly<Record<BrandProblem, string>> = {
   too_large: 'That answer is too long to save.',
   rate_limited: 'You’re answering faster than we can save. Wait a few seconds; your answers are kept.',
   failed: 'We couldn’t save that. Check your connection and try again; your answers are kept.',
+  tests_needed: 'Finish your four tests first: the interview builds on them.',
+  interview_needed: 'Finish your interview first: your analyses build on it.',
+  no_interview: 'There’s no interview to answer just now. Open your interview again.',
+  stale: 'Your interview changed in another tab. Reload the page to go on where you left off.',
+  unanswered: 'Answer every question to finish your interview.',
+  blank_answer: 'Write an answer before you go on.',
+  busy: 'This is already being made. Wait a moment, then reload the page.',
+  ai_busy: 'Xomoni’s brand AI is busy just now. Try again in a minute; everything you’ve done is kept.',
+  ai_tomorrow: 'You’ve used today’s brand AI allowance. Come back tomorrow; everything you’ve done is kept.',
+  ai_unavailable: 'Xomoni’s brand AI is unavailable for the moment. Try again later; everything you’ve done is kept.',
+  ai_retry: 'The brand AI’s answer didn’t come out right this time. Try again.',
 };
+
+/**
+ * The problem to show for each way a brand AI task can fail (the gateway's failure kinds, #540), as the person can act
+ * on it. Never the model's words: the page says what happened in its own.
+ * - busy or slow (`rate_limited`, `timeout`): try again shortly;
+ * - today's allowance used (`quota_exhausted`, `budget_exhausted`): come back tomorrow;
+ * - not working for now (`unavailable`, `upstream`): try again later;
+ * - an answer that couldn't be used (`invalid_output`, `unsafe_output`, `content_filtered`): try again;
+ * - nobody signed in (`unauthenticated`): sign in again;
+ * - anything else (`bad_request`, `too_large`, a kind this version doesn't know): failed.
+ */
+export const AI_FAILURE_PROBLEMS: Readonly<Record<string, BrandProblem>> = {
+  rate_limited: 'ai_busy',
+  timeout: 'ai_busy',
+  quota_exhausted: 'ai_tomorrow',
+  budget_exhausted: 'ai_tomorrow',
+  unavailable: 'ai_unavailable',
+  upstream: 'ai_unavailable',
+  invalid_output: 'ai_retry',
+  unsafe_output: 'ai_retry',
+  content_filtered: 'ai_retry',
+  unauthenticated: 'signed_out',
+  bad_request: 'failed',
+  too_large: 'failed',
+};
+
+/** The problem for a brand AI failure of `kind` ({@link AI_FAILURE_PROBLEMS}); `failed` for one it doesn't know. */
+export function aiProblemOf(kind: string): BrandProblem {
+  return Object.hasOwn(AI_FAILURE_PROBLEMS, kind) ? (AI_FAILURE_PROBLEMS[kind] ?? 'failed') : 'failed';
+}
+
+/** Whether `problem` is one of the brand AI's, which the page shows with *Try again*. */
+export function isAiProblem(problem: BrandProblem): boolean {
+  return problem === 'ai_busy' || problem === 'ai_tomorrow' || problem === 'ai_unavailable' || problem === 'ai_retry';
+}
 
 /** A failure of the brand store, with the problem to show and, for the logs, the database's own words. */
 export class BrandError extends Error {

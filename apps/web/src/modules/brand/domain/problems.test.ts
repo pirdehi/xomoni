@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { BRAND_PROBLEM_MESSAGES, BrandError, LOAD_FAILED_MESSAGE, isAnswerProblem, problemOf } from './problems';
+import {
+  AI_FAILURE_PROBLEMS,
+  BRAND_PROBLEM_MESSAGES,
+  BrandError,
+  LOAD_FAILED_MESSAGE,
+  aiProblemOf,
+  isAiProblem,
+  isAnswerProblem,
+  problemOf,
+} from './problems';
 
 describe('brand problems (#541)', () => {
   it('words every problem plainly, without the database’s words', () => {
@@ -22,5 +31,42 @@ describe('brand problems (#541)', () => {
     expect(isAnswerProblem('too_long')).toBe(true);
     expect(isAnswerProblem('consent_required')).toBe(false);
     expect(isAnswerProblem(null)).toBe(false);
+  });
+});
+
+describe('the brand AI’s failures, as a person can act on them (#542)', () => {
+  it('says busy or slow is worth a retry shortly, a spent allowance tomorrow, and a broken answer try again', () => {
+    expect(aiProblemOf('rate_limited')).toBe('ai_busy');
+    expect(aiProblemOf('timeout')).toBe('ai_busy');
+    expect(aiProblemOf('quota_exhausted')).toBe('ai_tomorrow');
+    expect(aiProblemOf('budget_exhausted')).toBe('ai_tomorrow');
+    expect(aiProblemOf('unavailable')).toBe('ai_unavailable');
+    expect(aiProblemOf('upstream')).toBe('ai_unavailable');
+    expect(aiProblemOf('invalid_output')).toBe('ai_retry');
+    expect(aiProblemOf('unsafe_output')).toBe('ai_retry');
+    expect(aiProblemOf('content_filtered')).toBe('ai_retry');
+    expect(aiProblemOf('unauthenticated')).toBe('signed_out');
+    expect(aiProblemOf('bad_request')).toBe('failed');
+    expect(aiProblemOf('too_large')).toBe('failed');
+  });
+
+  it('treats a kind it doesn’t know, or an object’s own names, as failed', () => {
+    for (const kind of ['', 'something_new', 'toString', '__proto__', 'constructor'])
+      expect(aiProblemOf(kind), kind).toBe('failed');
+  });
+
+  it('words each one calmly: when to come back, and that nothing is lost', () => {
+    expect(BRAND_PROBLEM_MESSAGES.ai_busy).toMatch(/try again in a minute/i);
+    expect(BRAND_PROBLEM_MESSAGES.ai_tomorrow).toMatch(/come back tomorrow/i);
+    expect(BRAND_PROBLEM_MESSAGES.ai_unavailable).toMatch(/unavailable/i);
+    expect(BRAND_PROBLEM_MESSAGES.ai_retry).toMatch(/try again/i);
+    for (const problem of Object.values(AI_FAILURE_PROBLEMS))
+      expect(BRAND_PROBLEM_MESSAGES[problem]).not.toMatch(/model|glm|z\.ai|json|429|500/i);
+  });
+
+  it('knows which problems are the AI’s', () => {
+    for (const problem of ['ai_busy', 'ai_tomorrow', 'ai_unavailable', 'ai_retry'] as const)
+      expect(isAiProblem(problem)).toBe(true);
+    for (const problem of ['failed', 'busy', 'rate_limited', 'stale'] as const) expect(isAiProblem(problem)).toBe(false);
   });
 });

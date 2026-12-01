@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { charCount, issueLines, plainText } from './text';
+import { MARKUP_TAG, charCount, hasMarkup, issueLines, plainText } from './text';
 
 describe('charCount', () => {
   it('counts code points, as Postgres counts characters', () => {
@@ -18,7 +18,45 @@ describe('plainText', () => {
 
   it('keeps text exactly as written', () => {
     expect(field.parse(' ab')).toBe(' ab');
-    expect(field.parse('<b>')).toBe('<b>');
+    expect(field.parse('a<b')).toBe('a<b');
+  });
+
+  it('refuses HTML and XML tags, whatever their case or attributes (#542)', () => {
+    const long = plainText(200);
+    for (const text of [
+      '<b>',
+      '</p>',
+      'Hi <B>there</B>',
+      '<br/>',
+      '<br />',
+      '<img src=x onerror=alert(1)>',
+      '<script>alert(1)</script>',
+      '<a href="https://example.com">link</a>',
+      '<!-- a comment -->',
+      '<!DOCTYPE html>',
+      '<svg><circle/></svg>',
+      'Line one\n<p>\nline two',
+    ]) {
+      const result = long.safeParse(text);
+      expect(result.success, text).toBe(false);
+      expect(result.error?.issues.map((issue) => issue.message)).toContain('Plain text only, with no HTML tags.');
+    }
+  });
+
+  it('keeps a literal "<" in prose (#542)', () => {
+    const long = plainText(200);
+    for (const text of [
+      '< 5 years in the field',
+      'Teams of <10 people',
+      'x <= 3 and y >= 2',
+      'I <3 clear writing',
+      'Price < $50 > nothing',
+      '1 < 2',
+      'a <-> b',
+      'Use the [placeholder] notation',
+      '>> quoted',
+    ])
+      expect(long.safeParse(text).success, text).toBe(true);
   });
 
   it('refuses blank text', () => {
@@ -35,6 +73,15 @@ describe('plainText', () => {
   it('refuses what isn’t text', () => {
     expect(field.safeParse(12).success).toBe(false);
     expect(field.safeParse(null).success).toBe(false);
+  });
+});
+
+describe('hasMarkup', () => {
+  it('finds a tag anywhere in a text, by MARKUP_TAG', () => {
+    expect(hasMarkup('plain words')).toBe(false);
+    expect(hasMarkup('ends with <i>')).toBe(true);
+    expect(hasMarkup('< b >')).toBe(false);
+    expect(MARKUP_TAG.flags).toContain('i');
   });
 });
 

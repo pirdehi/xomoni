@@ -9,6 +9,10 @@ export const BRAND_ROUTES = {
   start: '/brand/start',
   /** The four tests: each one's state, date, results and retake. */
   tests: '/brand/tests',
+  /** The brand AI's follow-up questions, once the four tests are done (#542). */
+  interview: '/brand/interview',
+  /** The three analyses, each with every earlier one (#542). */
+  analyses: '/brand/analyses',
   /** The privacy policy's section on the brand book. */
   privacy: '/privacy#brand-book',
 } as const;
@@ -21,6 +25,11 @@ export function testPath(sessionId: string): string {
 /** The results page of one finished session. */
 export function resultsPath(sessionId: string): string {
   return `${testPath(sessionId)}/results`;
+}
+
+/** The page that shows one analysis, read-only (#542). */
+export function analysisPath(analysisId: string): string {
+  return `${BRAND_ROUTES.analyses}/${encodeURIComponent(analysisId)}`;
 }
 
 /** Whether `path` (a pathname, without query) is one of the brand book's pages. */

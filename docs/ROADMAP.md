@@ -339,7 +339,7 @@ From sign-up, Xomoni works on the person's own brand: four tests and a short int
 | --- | --- | --- | --- |
 | ✅ | BB.1 · The brand AI's own knowledge, from named sources: notes, the four tests, prompts, examples and evals, kept in a private repository | [#538](https://github.com/pirdehi/xomoni/issues/538) | Private knowledge base |
 | ✅ | BB.2 · The brand book's data on Xomoni's server: the three ADRs, the tables with Row Level Security, the functions that write what Xomoni makes, the super-admin's audited view, the brand module's rules (the tests' scoring, the stages, the book's blocks) and the seed tool with a synthetic seed | [#539](https://github.com/pirdehi/xomoni/issues/539) | PR #TBD |
-| ⬜ | BB.3 · The brand AI's gateway: the model, a guardrail that keeps it to your brand, answers drawn from its knowledge and checked, a daily limit, and a fake AI for the tests | [#540](https://github.com/pirdehi/xomoni/issues/540) | |
+| ✅ | BB.3 · The brand AI's gateway: the model, a guardrail that keeps it to your brand, answers drawn from its knowledge and checked, a daily limit, and a fake AI for the tests | [#540](https://github.com/pirdehi/xomoni/issues/540) | PR #549 |
 | ⬜ | BB.4 · Start your brand book: your goal and consent, then four tests saved after every answer, which you can resume, retake and compare | [#541](https://github.com/pirdehi/xomoni/issues/541) | |
 | ⬜ | BB.5 · A short interview with the brand AI, and your archetype, personality and professional analyses | [#542](https://github.com/pirdehi/xomoni/issues/542) | |
 | ⬜ | BB.6 · Your 20-section brand book: made section by section, edited block by block, with versions and a PDF | [#543](https://github.com/pirdehi/xomoni/issues/543) | |

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { analysisSchema, isSectionKey, sectionSchema } from '../domain/blocks';
-import { validatorOf } from '../domain/output';
 import { fakeModelClient } from '../infrastructure/fake-model';
+import { BRAND_OUTPUT_VALIDATORS } from '../server/validators';
 import { memoryBudget, memoryKnowledge, memoryPrompts, memoryUsageLog } from '../infrastructure/memory';
 import { EVAL_USER, evaluateGuardrail } from './eval';
 import type { BrandAiDeps } from './run-task';
@@ -14,11 +13,7 @@ function deps(): BrandAiDeps<unknown, unknown> {
     usage,
     budget: memoryBudget(100, usage),
     model: fakeModelClient(),
-    validators: {
-      section: () => validatorOf(sectionSchema),
-      analysis: () => validatorOf(analysisSchema),
-      isSectionKey,
-    },
+    validators: BRAND_OUTPUT_VALIDATORS,
     dailyCalls: 100,
     now: () => 0,
   };

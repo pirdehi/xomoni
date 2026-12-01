@@ -1,18 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { ModelRequest, Prompt } from '../application/ports';
 import { type BrandAiDeps, runBrandTask } from '../application/run-task';
-import {
-  type AnalysisContent,
-  SECTION_KEYS,
-  type Section,
-  analysisSchema,
-  isSectionKey,
-  sectionSchema,
-} from '../domain/blocks';
+import { BOOK_SECTION_KEYS as SECTION_KEYS, isBookSectionKey as isSectionKey } from '@/modules/brand/server/content';
 import { SAFE_FALLBACK } from '../domain/guardrail';
-import { classificationSchema, coachAnswerSchema, interviewSchema, validatorOf } from '../domain/output';
+import { classificationSchema, coachAnswerSchema, interviewSchema } from '../domain/output';
 import { assembleMessages } from '../domain/prompt';
 import { ANALYSIS_KINDS, CALL_SETTINGS } from '../domain/tasks';
+import { type AnalysisContent, BRAND_OUTPUT_VALIDATORS, type Section } from '../server/validators';
 import { FAKE_MARKERS, fakeClassification, fakeModelClient } from './fake-model';
 import { memoryBudget, memoryKnowledge, memoryPrompts, memoryUsageLog } from './memory';
 
@@ -42,11 +36,7 @@ function setup() {
     usage,
     budget: memoryBudget(1_000, usage),
     model,
-    validators: {
-      section: () => validatorOf(sectionSchema),
-      analysis: () => validatorOf(analysisSchema),
-      isSectionKey,
-    },
+    validators: BRAND_OUTPUT_VALIDATORS,
     dailyCalls: 1_000,
     now: () => 0,
   };
@@ -73,10 +63,10 @@ describe("the fake AI's shapes, for every prompt key (#540)", () => {
     if (!result.ok) return;
     const value: unknown = JSON.parse(result.content);
     if (key.startsWith('book.')) {
-      expect(sectionSchema.safeParse(value).success).toBe(true);
+      expect(BRAND_OUTPUT_VALIDATORS.section(key.slice('book.'.length))(value).ok).toBe(true);
       expect(value).toMatchObject({ key: key.slice('book.'.length) });
     } else if (key.startsWith('analysis.')) {
-      expect(analysisSchema.safeParse(value).success).toBe(true);
+      expect(BRAND_OUTPUT_VALIDATORS.analysis('archetype')(value).ok).toBe(true);
       expect(value).toMatchObject({ key: key.slice('analysis.'.length) });
     } else if (key === 'interview') {
       const parsed = interviewSchema.safeParse(value);

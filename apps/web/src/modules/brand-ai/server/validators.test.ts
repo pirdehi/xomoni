@@ -2,10 +2,21 @@ import { describe, expect, it } from 'vitest';
 import { BRAND_OUTPUT_VALIDATORS } from './validators';
 
 describe("the gateway's output validators (#540)", () => {
-  it('checks a section against the block schema', () => {
+  it("checks a section with the brand module's own schema", () => {
     const section = { key: 'voice', title: 'Voice', blocks: [{ type: 'paragraph', text: 'Warm.' }] };
     expect(BRAND_OUTPUT_VALIDATORS.section('voice')(section)).toEqual({ ok: true, value: section });
-    expect(BRAND_OUTPUT_VALIDATORS.section('voice')({ ...section, blocks: [] }).ok).toBe(false);
+    expect(BRAND_OUTPUT_VALIDATORS.section('voice')({ ...section, blocks: [{ type: 'image' }] })).toMatchObject({
+      ok: false,
+      problem: expect.stringContaining('blocks.0') as string,
+    });
+    expect(BRAND_OUTPUT_VALIDATORS.section('cover')(section)).toEqual({
+      ok: false,
+      problem: 'key: Expected the section "cover".',
+    });
+    expect(BRAND_OUTPUT_VALIDATORS.section('appendix')(section)).toEqual({
+      ok: false,
+      problem: 'no section "appendix"',
+    });
   });
 
   it('checks an analysis as its kind, a title and its blocks', () => {

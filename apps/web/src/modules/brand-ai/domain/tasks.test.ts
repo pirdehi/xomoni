@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SECTION_KEYS } from './blocks';
+import { BOOK_SECTION_KEYS as SECTION_KEYS } from '@/modules/brand/server/content';
 import {
   ANALYSIS_KINDS,
   type BrandTaskRequest,

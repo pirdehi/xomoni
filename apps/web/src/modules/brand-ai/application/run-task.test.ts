@@ -1,8 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { type AnalysisContent, type Section, analysisSchema, isSectionKey, sectionSchema } from '../domain/blocks';
 import type { ModelFailure } from '../domain/failures';
 import { DEFAULT_REFUSAL, SAFE_FALLBACK } from '../domain/guardrail';
-import { validatorOf } from '../domain/output';
 import { CALL_SETTINGS, type PersonData } from '../domain/tasks';
 import {
   type TaggedNote,
@@ -11,6 +9,7 @@ import {
   memoryPrompts,
   memoryUsageLog,
 } from '../infrastructure/memory';
+import { type AnalysisContent, BRAND_OUTPUT_VALIDATORS, type Section } from '../server/validators';
 import type { Budget, ModelClient, ModelRequest, ModelResult, Prompt } from './ports';
 import { type BrandAiDeps, runBrandTask } from './run-task';
 
@@ -107,11 +106,7 @@ function setup(
     usage,
     budget: budget ?? memoryBudget(dailyCalls, usage),
     model,
-    validators: {
-      section: () => validatorOf(sectionSchema),
-      analysis: () => validatorOf(analysisSchema),
-      isSectionKey,
-    },
+    validators: BRAND_OUTPUT_VALIDATORS,
     dailyCalls,
     now: () => (clock += 250),
   };

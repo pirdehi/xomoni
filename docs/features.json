@@ -802,6 +802,10 @@
     {
       "issue": 541,
       "reason": "The brand book's start, consent and four tests, behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
+    },
+    {
+      "issue": 542,
+      "reason": "The brand book's interview and three analyses, behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
     }
   ]
 }

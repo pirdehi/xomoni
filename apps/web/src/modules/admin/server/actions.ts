@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import * as useCases from '../application/console';
+import type { TestAnswers } from '../domain/brand-journey';
 import { plural } from '../domain/format';
 import { ADMIN_PROBLEM_MESSAGES, type AdminProblem } from '../domain/problems';
 import { CONSOLE_PATHS, userPath } from '../domain/routes';
@@ -64,4 +65,33 @@ export async function deleteUserAccount(target: unknown, email: unknown): Promis
   if (!result.ok) return failed(result, 'delete');
   refreshConsole();
   redirect(CONSOLE_PATHS.users);
+}
+
+/** What *Show answers* hands back: the test's answers, or why not, in words safe to show. */
+export interface TestAnswersState {
+  /** The answers, when the database gave them. */
+  readonly answers?: TestAnswers;
+  /** Why it didn't. */
+  readonly error?: string;
+}
+
+/** A session's id as the database writes it: a uuid, nothing else, so odd input never reaches it. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const isUuid = (value: unknown): value is string => typeof value === 'string' && UUID.test(value);
+
+/** The words for a test whose answers are gone: deleted with the person's brand data, or never there. */
+export const ANSWERS_GONE = 'These answers are gone: the test no longer exists. Reload the page to see what is left.';
+
+/**
+ * One test's answers, only when the super-admin asks (#545, ADR-0050): checks the caller first, as every console action
+ * does (`userId` is the account's page to come back to after a sign-in), then asks `admin_brand_answers`, which checks
+ * again and logs the look in the same transaction. Changes nothing, so nothing is refreshed.
+ */
+export async function showTestAnswers(userId: unknown, sessionId: unknown): Promise<TestAnswersState> {
+  if (!isUuid(sessionId) || !isTarget(userId)) return { error: ADMIN_PROBLEM_MESSAGES['not-found'] };
+  const { store } = await requireSuperadmin(userPath(userId));
+  const result = await useCases.testAnswers(store, sessionId);
+  if (result.ok) return { answers: result.value };
+  if (result.problem === 'not-found') return { error: ANSWERS_GONE };
+  return failed(result, 'show answers');
 }

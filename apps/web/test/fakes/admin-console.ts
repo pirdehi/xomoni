@@ -1,8 +1,11 @@
 // The super-admin console's data as the database answers (#516), and a console store of `vi.fn`s around it, for the
-// admin module's tests. Shapes follow `supabase/migrations/*_admin_console.sql`.
+// admin module's tests. Shapes follow `supabase/migrations/*_admin_console.sql`, and for the brand book's view (#545)
+// `*_brand_book.sql` and `*_admin_users_brand_stage.sql`.
 import { vi } from 'vitest';
 import type { ConsoleStore } from '@/modules/admin/application/ports';
 import { parseAuditLog } from '@/modules/admin/domain/audit';
+import { parseBrandJourney, parseFunnel, parseTestAnswers } from '@/modules/admin/domain/brand-journey';
+import { BOOK_SECTIONS } from '@/modules/brand/domain/book';
 import { parseOverview } from '@/modules/admin/domain/overview';
 import { parsePlan } from '@/modules/admin/domain/plan';
 import { parseUserDetail, parseUserPage } from '@/modules/admin/domain/users';
@@ -52,6 +55,8 @@ export const USER_ROW_JSON = {
   last_seen_at: '2026-11-28T07:00:00Z',
   jobs: 5,
   tier: 'plus',
+  stage: 'book_edited',
+  brand_activity_at: '2026-11-30T16:00:00+00:00',
 };
 
 /** `admin_user()` for that account. */
@@ -118,6 +123,246 @@ export const AUDIT_JSON = [
     detail: { sessions: 3 },
   },
 ];
+
+/** Grace's tests: the archetypes finished and retaken (in progress), and the professional questionnaire. */
+export const ARCHETYPES_SESSION = '7a000000-0000-4000-8000-000000000001';
+/** The professional questionnaire's session. */
+export const PROFESSIONAL_SESSION = '7a000000-0000-4000-8000-000000000002';
+/** The archetypes' retake, still in progress. */
+export const RETAKE_SESSION = '7a000000-0000-4000-8000-000000000003';
+
+/** A brand book's twenty sections, as a version stores them: a heading and a paragraph each. */
+export function bookSectionsJson(text = (key: string) => `About ${key}.`) {
+  return BOOK_SECTIONS.map((section) => ({
+    key: section.key,
+    title: section.title,
+    blocks: [
+      { type: 'heading', text: section.title },
+      { type: 'paragraph', text: text(section.key) },
+    ],
+  }));
+}
+
+/** `admin_brand_user()` for Grace: every part of the journey, up to an edited book with three versions. */
+export const BRAND_JSON = {
+  id: GRACE_ID,
+  email: 'grace@example.com',
+  created_at: '2026-11-01T09:00:00+00:00',
+  stage: 'book_edited',
+  profile: {
+    goal: 'Be known for French pastry',
+    role: 'Pastry chef',
+    career_stage: 'Mid-career',
+    stage: 'book_edited',
+    consent_at: '2026-11-20T10:00:00+00:00',
+    consent_version: 'v1',
+    updated_at: '2026-11-20T10:00:00+00:00',
+  },
+  events: [
+    {
+      id: 9,
+      kind: 'book_edited',
+      detail: { book_id: 'b1', version_id: 'v3' },
+      created_at: '2026-11-30T16:00:00+00:00',
+    },
+    { id: 8, kind: 'book_ready', detail: { book_id: 'b1' }, created_at: '2026-11-29T12:00:00+00:00' },
+    { id: 7, kind: 'analysed', detail: {}, created_at: '2026-11-28T12:00:00+00:00' },
+    { id: 6, kind: 'analysis_saved', detail: { kind: 'archetype' }, created_at: '2026-11-28T11:00:00+00:00' },
+    { id: 5, kind: 'interview_done', detail: {}, created_at: '2026-11-27T12:00:00+00:00' },
+    { id: 4, kind: 'tests_completed', detail: {}, created_at: '2026-11-26T12:00:00+00:00' },
+    {
+      id: 3,
+      kind: 'test_started',
+      detail: { instrument: 'archetypes', version: 1, retake: true },
+      created_at: '2026-11-30T09:00:00+00:00',
+    },
+    { id: 2, kind: 'test_completed', detail: { instrument: 'archetypes' }, created_at: '2026-11-21T10:30:00+00:00' },
+    { id: 1, kind: 'started', detail: { consent_version: 'v1' }, created_at: '2026-11-20T10:00:00+00:00' },
+  ],
+  tests: [
+    {
+      id: RETAKE_SESSION,
+      instrument: { key: 'archetypes', version: 1, kind: 'likert', title: 'Archetype inventory' },
+      status: 'in_progress',
+      started_at: '2026-11-30T09:00:00+00:00',
+      completed_at: null,
+      answers: 12,
+      scores: null,
+      computed_at: null,
+    },
+    {
+      id: PROFESSIONAL_SESSION,
+      instrument: { key: 'professional', version: 1, kind: 'questionnaire', title: 'Professional questionnaire' },
+      status: 'completed',
+      started_at: '2026-11-22T09:00:00+00:00',
+      completed_at: '2026-11-22T09:20:00+00:00',
+      answers: 5,
+      scores: {},
+      computed_at: '2026-11-22T09:20:00+00:00',
+    },
+    {
+      id: ARCHETYPES_SESSION,
+      instrument: { key: 'archetypes', version: 1, kind: 'likert', title: 'Archetype inventory' },
+      status: 'completed',
+      started_at: '2026-11-21T10:00:00+00:00',
+      completed_at: '2026-11-21T10:30:00+00:00',
+      answers: 48,
+      scores: { dimensions: { sage: 87.5, hero: 62.5, creator: 75 }, primary: 'sage', secondary: 'creator' },
+      computed_at: '2026-11-21T10:30:00+00:00',
+    },
+  ],
+  interview: [
+    { id: 'i1', role: 'assistant', content: 'What do you bake best?', created_at: '2026-11-27T11:00:00+00:00' },
+    {
+      id: 'i2',
+      role: 'user',
+      content: 'Croissants, and I teach on Saturdays.',
+      created_at: '2026-11-27T11:01:00+00:00',
+    },
+  ],
+  analyses: [
+    {
+      id: 'an1',
+      kind: 'archetype',
+      inputs: { primary: 'sage' },
+      content: {
+        title: 'The Sage, with the Creator',
+        blocks: [
+          { type: 'paragraph', text: 'You lead with knowledge.' },
+          { type: 'list', items: ['Teaches', 'Explains'] },
+        ],
+      },
+      model: 'glm-4.7-flash',
+      prompt_version: 2,
+      created_at: '2026-11-28T11:00:00+00:00',
+    },
+    {
+      id: 'an2',
+      kind: 'personality',
+      inputs: {},
+      content: { text: 'Open and conscientious.' },
+      model: 'glm-4.7-flash',
+      prompt_version: 1,
+      created_at: '2026-11-28T10:00:00+00:00',
+    },
+  ],
+  coach: [
+    {
+      id: 'c1',
+      role: 'user',
+      content: 'How do I sound warmer?',
+      in_domain: true,
+      created_at: '2026-11-30T15:00:00+00:00',
+    },
+    {
+      id: 'c2',
+      role: 'assistant',
+      content: 'Tell one story a week.',
+      in_domain: null,
+      created_at: '2026-11-30T15:00:05+00:00',
+    },
+    {
+      id: 'c3',
+      role: 'user',
+      content: 'What is the capital of France?',
+      in_domain: false,
+      created_at: '2026-11-30T15:01:00+00:00',
+    },
+  ],
+  books: [
+    {
+      id: 'b1',
+      title: 'Grace’s brand book',
+      created_at: '2026-11-29T11:00:00+00:00',
+      updated_at: '2026-11-30T16:00:00+00:00',
+      current: { id: 'v3', source: 'edited', created_at: '2026-11-30T16:00:00+00:00', sections: bookSectionsJson() },
+      versions: [
+        { id: 'v3', source: 'edited', created_at: '2026-11-30T16:00:00+00:00' },
+        { id: 'v2', source: 'restored', created_at: '2026-11-30T12:00:00+00:00' },
+        { id: 'v1', source: 'generated', created_at: '2026-11-29T12:00:00+00:00' },
+      ],
+      jobs: [
+        { section_key: 'cover', status: 'done', attempts: 1, error: null, updated_at: '2026-11-29T11:10:00+00:00' },
+        {
+          section_key: 'at-a-glance',
+          status: 'failed',
+          attempts: 3,
+          error: 'Timed out',
+          updated_at: '2026-11-29T11:20:00+00:00',
+        },
+      ],
+    },
+  ],
+  ai_usage: {
+    calls: 30,
+    failed: 2,
+    today: 1,
+    tokens_in: 42000,
+    tokens_out: 21000,
+    last_at: '2026-11-30T15:00:05+00:00',
+  },
+};
+
+/** `admin_brand_user()` for an account that signed up and did nothing else. */
+export const BRAND_EMPTY_JSON = {
+  id: GRACE_ID,
+  email: 'grace@example.com',
+  created_at: '2026-11-01T09:00:00+00:00',
+  stage: 'signed_up',
+  profile: null,
+  events: [],
+  tests: [],
+  interview: [],
+  analyses: [],
+  coach: [],
+  books: [],
+  ai_usage: { calls: 0, failed: 0, today: 0, tokens_in: 0, tokens_out: 0, last_at: null },
+};
+
+/** `admin_brand_answers()` for Grace's finished archetypes. */
+export const ANSWERS_JSON = {
+  session: {
+    id: ARCHETYPES_SESSION,
+    user_id: GRACE_ID,
+    status: 'completed',
+    started_at: '2026-11-21T10:00:00+00:00',
+    completed_at: '2026-11-21T10:30:00+00:00',
+  },
+  instrument: { key: 'archetypes', version: 1, kind: 'likert', title: 'Archetype inventory' },
+  answers: [
+    {
+      item_key: 'a01',
+      text: 'I look things up.',
+      dimension: 'sage',
+      reverse: false,
+      value: 5,
+      answered_at: '2026-11-21T10:01:00+00:00',
+    },
+    {
+      item_key: 'a02',
+      text: 'I avoid reading.',
+      dimension: 'sage',
+      reverse: true,
+      value: 2,
+      answered_at: '2026-11-21T10:02:00+00:00',
+    },
+  ],
+};
+
+/** `admin_brand_funnel()`: 120 accounts along the eight stages. */
+export const FUNNEL_JSON = {
+  total: 120,
+  stages: [
+    { stage: 'signed_up', rank: 0, accounts: 40, reached: 120 },
+    { stage: 'started', rank: 1, accounts: 20, reached: 80 },
+    { stage: 'testing', rank: 2, accounts: 25, reached: 60 },
+    { stage: 'tested', rank: 3, accounts: 10, reached: 35 },
+    { stage: 'interviewed', rank: 4, accounts: 5, reached: 25 },
+    { stage: 'analysed', rank: 5, accounts: 8, reached: 20 },
+    { stage: 'book_ready', rank: 6, accounts: 7, reached: 12 },
+    { stage: 'book_edited', rank: 7, accounts: 5, reached: 5 },
+  ],
+};
 
 /** The maintainer's published plan, as their tool writes it (Persian words as they come). */
 /** A plan with the single direction, the X gaps program's R1 and its sources, as the maintainer's tool publishes them. */
@@ -267,6 +512,11 @@ export function fakeConsoleStore(overrides: Partial<ConsoleStore> = {}): Console
     overview: vi.fn(() => Promise.resolve(parseOverview(OVERVIEW_JSON))),
     users: vi.fn(() => Promise.resolve(parseUserPage({ total: 1, rows: [USER_ROW_JSON] }))),
     user: vi.fn((id: string) => Promise.resolve(id === GRACE_ID ? parseUserDetail(USER_JSON) : null)),
+    brandJourney: vi.fn((id: string) => Promise.resolve(id === GRACE_ID ? parseBrandJourney(BRAND_JSON) : null)),
+    brandAnswers: vi.fn((sessionId: string) =>
+      Promise.resolve(sessionId === ARCHETYPES_SESSION ? parseTestAnswers(ANSWERS_JSON) : null),
+    ),
+    brandFunnel: vi.fn(() => Promise.resolve(parseFunnel(FUNNEL_JSON))),
     auditLog: vi.fn(() => Promise.resolve(parseAuditLog(AUDIT_JSON))),
     plan: vi.fn(() => Promise.resolve({ plan: parsePlan(PLAN_JSON), updatedAt: '2026-11-28T06:05:00Z' })),
     signOutUser: vi.fn(() => Promise.resolve(3)),

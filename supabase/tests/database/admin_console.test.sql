@@ -89,11 +89,13 @@ select is(
   (select string_agg(p.proname::text, ', ' order by p.proname)
    from pg_proc p
    where p.pronamespace = 'public'::regnamespace and p.proname like 'admin\_%'
+     and p.proname not like 'admin\_brand\_%'
      and p.prosecdef and p.proconfig = array['search_path=""']
      and has_function_privilege('authenticated', p.oid, 'execute')
      and not has_function_privilege('anon', p.oid, 'execute')),
   'admin_audit_log, admin_delete_user, admin_overview, admin_set_banned, admin_sign_out_user, admin_user, admin_users',
-  'the seven console functions run as their owner with an empty search path, for signed-in people only');
+  'the seven console functions run as their owner with an empty search path, for signed-in people only (the brand '
+    || 'book''s admin_brand_* are checked in brand_admin.test.sql)');
 
 -- ── The overview, before the seed ─────────────────────────────────────────────────────────────────
 set local role authenticated;

@@ -790,6 +790,10 @@
     {
       "issue": 150,
       "reason": "security.txt, SECURITY.md and CodeQL scanning: how the project receives and finds vulnerabilities, not something people use in Xomoni or on xomoni.com."
+    },
+    {
+      "issue": 539,
+      "reason": "The brand book's data foundation: its tables, rules and seed tool, with nothing people see yet. The brand book becomes a feature when it ships (#548)."
     }
   ]
 }

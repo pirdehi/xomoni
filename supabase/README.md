@@ -7,7 +7,7 @@ The Supabase project behind xomoni.com, described entirely by files in this fold
 | `config.toml` | Auth, API and local-stack settings. The top level is the **local** stack; `[remotes.production]` at the end holds production-only overrides (site URL, redirect URLs, Resend SMTP, the real Turnstile secret, stricter rate limits). |
 | `migrations/` | The database schema, applied in order. Every file starts with a comment explaining the change. |
 | `templates/` | Branded HTML for every auth email (confirmation, recovery, email change, invite, magic link, reauthentication) and the security notifications (password changed, email changed, sign-in method added, authenticator app added or removed). |
-| `tests/database/` | pgTAP tests for Row Level Security, `delete_account()`, `jobs.risk_level`, the per-account caps, the daily numbers with their choice, two-step verification's `aal2` rule, and the weekly email and the health alert with their sends, the plan with Polar's webhook ledger, the product documents with their public read, and the super-admin console with its log (`supabase test db`). |
+| `tests/database/` | pgTAP tests for Row Level Security, `delete_account()`, `jobs.risk_level`, the per-account caps, the daily numbers with their choice, two-step verification's `aal2` rule, and the weekly email and the health alert with their sends, the plan with Polar's webhook ledger, the product documents with their public read, the super-admin console with its log, and the brand book's data: each person's own rows, the functions that write what Xomoni makes, the private content's readers, the stage, the super-admin's audited view, and deleting and downloading one's own data (`brand_rls`, `brand_content`, `brand_tests`, `brand_book`, `brand_admin`, `brand_data`) (`supabase test db`). |
 | `.env` | **Git-ignored.** Secrets referenced from `config.toml` with `env(…)`: the Google OAuth client, `TURNSTILE_SECRET_KEY`, `RESEND_SMTP_API_KEY`. Never commit it. |
 
 ## Local stack
@@ -57,6 +57,18 @@ update public.billing_settings set live = true;   -- false closes sales again; n
 ```
 
 Anyone may ask whether sales are open (`billing_live()`, one boolean), so `/pricing` can say *Coming soon* to every visitor (#422). The service-role key may turn the switch too, which is how the browser tests open and close sales on the local stack.
+
+## Seeding the brand AI's content
+
+The brand book's instruments, knowledge-base notes and prompts ([ADR-0051](../docs/adr/0051-a-trained-domain-only-brand-ai.md)) live in a private repository and in the database, never here. `tooling/brand-seed.mjs` checks a seed directory (`instruments/<key>.json`, `kb/<slug>.md`, `prompts/<key>.md`) with the brand module's own rules and writes it as one transaction of upserts by key or slug and version, so running it again changes nothing:
+
+```bash
+node tooling/brand-seed.mjs <seed-dir> > brand-seed.sql                 # check the seed and print the SQL: read it first
+BRAND_SEED_DB_URL=<postgres-url> node tooling/brand-seed.mjs <seed-dir>   # apply it with psql (or --db-url <url>)
+node tooling/brand-seed.mjs <seed-dir> --partial                         # a seed that leaves out tests, prompts or notes
+```
+
+It reports every problem in the seed and writes nothing until there is none. For an instrument or a prompt, the version seeded becomes the active one; an instrument's version that people have taken can't be changed, so a change is a new version. Locally, `apps/web/test/fixtures/brand-seed/` is a synthetic seed to try it on. In production, seed only after the brand book's migration is pushed, printing the SQL first as a dry run. Prefer `BRAND_SEED_DB_URL` to `--db-url`, which shows in a process list and the shell's history.
 
 ## Changing auth or API settings
 

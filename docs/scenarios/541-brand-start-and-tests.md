@@ -178,8 +178,8 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a person on the values test
 - When they use the keyboard only: arrow keys along each statement's scale and Tab to the next, then Enter
-- Then each statement is answered Neutral and saved, the focus reaches Finish and see results, and Enter opens the
-  result
+- Then each statement is answered Somewhat, the scale's middle, and saved, the focus reaches Finish and see results,
+  and Enter opens the result
 - Test: apps/web/e2e/brand-start-and-tests.spec.ts
 
 ## S541-21 · a11y

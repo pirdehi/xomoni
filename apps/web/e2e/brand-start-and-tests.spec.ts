@@ -377,13 +377,14 @@ test.describe('the brand book’s start and tests (#541)', { tag: ['@task-541'] 
     await brandPerson(page, 'keyboard');
     await startBrand(page);
     await openTest(page, FIXTURE_TESTS.values);
-    const first = await hydrated(statement(page, 1).getByRole('radio', { name: 'Strongly disagree', exact: true }));
+    // The fixture values exercise's scale: Not me, A little, Somewhat, Mostly, Very much me.
+    const first = await hydrated(statement(page, 1).getByRole('radio', { name: 'Not me', exact: true }));
     await first.focus();
     for (let number = 1; number <= 3; number++) {
       // Arrow keys move along the scale and choose; Tab goes on to the next statement.
       await page.keyboard.press('ArrowRight');
       await page.keyboard.press('ArrowRight');
-      await expect(statement(page, number).getByRole('radio', { name: 'Neutral', exact: true })).toBeChecked();
+      await expect(statement(page, number).getByRole('radio', { name: 'Somewhat', exact: true })).toBeChecked();
       await page.keyboard.press('Tab');
     }
     await expect(page.getByText('All answers saved.')).toBeVisible();
@@ -406,17 +407,15 @@ test.describe('the brand book’s start and tests (#541)', { tag: ['@task-541'] 
     }
     await startBrand(page);
     const id = await finishArchetypes(page);
+    await page.goto('/brand/tests');
+    const open = await openTest(page, FIXTURE_TESTS.professional);
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
-      for (const path of ['/brand/tests', `/brand/tests/${id}/results`]) {
+      for (const path of ['/brand/tests', `/brand/tests/${open}`, `/brand/tests/${id}/results`]) {
         await page.goto(path);
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
         await expectNoSeriousA11yViolations(page);
       }
-      await page.goto('/brand/tests');
-      await (await hydrated(page.getByRole('button', { name: `Start ${FIXTURE_TESTS.professional}` }))).click();
-      await expect(page.getByRole('heading', { level: 1, name: FIXTURE_TESTS.professional })).toBeVisible();
-      await expectNoSeriousA11yViolations(page);
     }
   });
 

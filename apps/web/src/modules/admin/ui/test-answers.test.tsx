@@ -49,7 +49,11 @@ describe('TestAnswersToggle (#545)', () => {
         .getAllByRole('row')
         .map((r) => r.textContent),
     ).toEqual(['#QuestionAnswerScores', '1I look things up.5Sage', '2I avoid reading.2Sage (reversed)']);
-    expect(screen.getByRole('button', { name: 'Hide answers to Archetypes' })).toHaveAttribute('aria-expanded', 'true');
+    // The button says Loading answers… until the request has settled, a moment after the answers show.
+    expect(await screen.findByRole('button', { name: 'Hide answers to Archetypes' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
     await vi.waitFor(() => expect(region).toHaveFocus());
   });
 
@@ -57,7 +61,7 @@ describe('TestAnswersToggle (#545)', () => {
     toggle();
     await userEvent.click(show());
     await screen.findByRole('region', { name: 'Archetypes: answers' });
-    await userEvent.click(screen.getByRole('button', { name: 'Hide answers to Archetypes' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Hide answers to Archetypes' }));
     expect(screen.queryByRole('region', { name: 'Archetypes: answers' })).not.toBeInTheDocument();
     await userEvent.click(show());
     expect(screen.getByRole('region', { name: 'Archetypes: answers' })).toBeInTheDocument();
@@ -97,7 +101,7 @@ describe('TestAnswersToggle (#545)', () => {
     await userEvent.click(show());
     expect(await screen.findByRole('alert')).toHaveTextContent(ADMIN_PROBLEM_MESSAGES.forbidden);
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('region', { name: 'Archetypes: answers' })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });

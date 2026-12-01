@@ -23,7 +23,7 @@ function toggle(answerCount = 2) {
   );
 }
 
-const show = () => screen.getByRole('button', { name: 'Show the answers to Archetypes' });
+const show = () => screen.getByRole('button', { name: 'Show answers to Archetypes' });
 
 beforeEach(() => {
   vi.mocked(showTestAnswers).mockReset();
@@ -49,10 +49,7 @@ describe('TestAnswersToggle (#545)', () => {
         .getAllByRole('row')
         .map((r) => r.textContent),
     ).toEqual(['#QuestionAnswerScores', '1I look things up.5Sage', '2I avoid reading.2Sage (reversed)']);
-    expect(screen.getByRole('button', { name: 'Hide the answers to Archetypes' })).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
+    expect(screen.getByRole('button', { name: 'Hide answers to Archetypes' })).toHaveAttribute('aria-expanded', 'true');
     await vi.waitFor(() => expect(region).toHaveFocus());
   });
 
@@ -60,7 +57,7 @@ describe('TestAnswersToggle (#545)', () => {
     toggle();
     await userEvent.click(show());
     await screen.findByRole('region', { name: 'Archetypes: answers' });
-    await userEvent.click(screen.getByRole('button', { name: 'Hide the answers to Archetypes' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Hide answers to Archetypes' }));
     expect(screen.queryByRole('region', { name: 'Archetypes: answers' })).not.toBeInTheDocument();
     await userEvent.click(show());
     expect(screen.getByRole('region', { name: 'Archetypes: answers' })).toBeInTheDocument();

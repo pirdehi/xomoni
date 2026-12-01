@@ -275,10 +275,9 @@ export async function seedBrandJourney(
   }
   if (until === 'tested') return journey;
 
-  await person.insert('brand_interview_turns', [
-    { role: 'assistant', content: 'What do you bake best?' },
-    { role: 'user', content: 'Croissants, and I teach on Saturdays.' },
-  ]);
+  // One message at a time, as the interview goes: rows written together would share their time.
+  await person.insert('brand_interview_turns', { role: 'assistant', content: 'What do you bake best?' });
+  await person.insert('brand_interview_turns', { role: 'user', content: 'Croissants, and I teach on Saturdays.' });
   await person.rpc('brand_record_event', { kind: 'interview_done' });
   for (const kind of ['archetype', 'personality', 'professional'] as const) {
     await person.rpc('brand_save_analysis', {
@@ -309,11 +308,13 @@ export async function seedBrandJourney(
     sections: SECTION_KEYS.map((k, i) => sectionOf(k, i, { edited: true, long: opts.longStory ?? false })),
   });
 
-  await person.insert('brand_coach_messages', [
+  for (const message of [
     { role: 'user', content: 'How do I sound warmer?', in_domain: true },
     { role: 'assistant', content: 'Tell one story a week.', in_domain: null },
     { role: 'user', content: 'What is the capital of France?', in_domain: false },
-  ]);
+  ]) {
+    await person.insert('brand_coach_messages', message);
+  }
   return journey;
 }
 

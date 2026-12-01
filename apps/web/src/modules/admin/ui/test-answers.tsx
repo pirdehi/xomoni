@@ -103,7 +103,8 @@ export function TestAnswersToggle({
           disabled={pending}
           aria-expanded={open}
           aria-controls={open ? regionId : undefined}
-          aria-label={open ? `Hide the answers to ${testName}` : `Show the answers to ${testName}`}
+          // The visible words start the name (WCAG 2.5.3), the test's name follows.
+          aria-label={pending ? undefined : open ? `Hide answers to ${testName}` : `Show answers to ${testName}`}
           onClick={toggle}
         >
           {pending ? 'Loading answers…' : open ? 'Hide answers' : 'Show answers'}

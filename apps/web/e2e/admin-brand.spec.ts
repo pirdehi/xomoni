@@ -157,7 +157,7 @@ test.describe('the super-admin’s view of the brand journey', { tag: ['@task-54
     const professional = testArticle(page, title);
     await expect(professional).toContainText('This test has no scores: its answers are what it gives.');
     await expect(professional.getByText(PROFESSIONAL_ANSWER)).toHaveCount(0);
-    await professional.getByRole('button', { name: `Show the answers to ${title}` }).click();
+    await professional.getByRole('button', { name: `Show answers to ${title}` }).click();
     const answers = professional.getByRole('region', { name: `${title}: answers` });
     await expect(answers).toBeVisible();
     await expect(answers.getByRole('row', { name: new RegExp(PROFESSIONAL_ANSWER) })).toBeVisible();
@@ -266,7 +266,7 @@ test.describe('the super-admin’s view of the brand journey', { tag: ['@task-54
     await page.route(`**${personPath(world.grace.id)}`, (route) =>
       route.request().method() === 'POST' ? route.abort('internetdisconnected') : route.fallback(),
     );
-    await professional.getByRole('button', { name: `Show the answers to ${title}` }).click();
+    await professional.getByRole('button', { name: `Show answers to ${title}` }).click();
     await expect(professional.getByRole('alert')).toContainText(
       'Couldn’t load the answers. Check the connection and try again.',
     );
@@ -287,10 +287,10 @@ test.describe('the super-admin’s view of the brand journey', { tag: ['@task-54
         ? route.fulfill({ status: 500, contentType: 'text/plain', body: 'Internal Server Error' })
         : route.fallback(),
     );
-    await professional.getByRole('button', { name: `Show the answers to ${title}` }).click();
+    await professional.getByRole('button', { name: `Show answers to ${title}` }).click();
     await expect(professional.getByRole('alert')).toContainText('Couldn’t load the answers.');
     await expect(page.getByText(PROFESSIONAL_ANSWER)).toHaveCount(0);
-    await expect(professional.getByRole('button', { name: `Show the answers to ${title}` })).toBeEnabled();
+    await expect(professional.getByRole('button', { name: `Show answers to ${title}` })).toBeEnabled();
   });
 
   test('S545-11 the person deleted their brand data after the page opened: the answers are gone', async ({
@@ -306,7 +306,7 @@ test.describe('the super-admin’s view of the brand journey', { tag: ['@task-54
     await expect(card(page, 'Tests').getByRole('article')).toHaveCount(4);
     await person.rpc('brand_delete_my_data');
     await testArticle(page, title)
-      .getByRole('button', { name: `Show the answers to ${title}` })
+      .getByRole('button', { name: `Show answers to ${title}` })
       .click();
     await expect(testArticle(page, title).getByRole('alert')).toContainText(
       'These answers are gone: the test no longer exists.',
@@ -369,7 +369,7 @@ test.describe('the super-admin’s view of the brand journey', { tag: ['@task-54
     await page.goto(personPath(world.grace.id));
     const title = professionalTitle(world);
     await testArticle(page, title)
-      .getByRole('button', { name: `Show the answers to ${title}` })
+      .getByRole('button', { name: `Show answers to ${title}` })
       .click();
     await expect(page.getByRole('region', { name: `${title}: answers` })).toBeVisible();
     await page.goto('/product');
@@ -412,7 +412,7 @@ test.describe('the super-admin’s view of the brand journey', { tag: ['@task-54
 
     const title = professionalTitle(world);
     await testArticle(page, title)
-      .getByRole('button', { name: `Show the answers to ${title}` })
+      .getByRole('button', { name: `Show answers to ${title}` })
       .click();
     await expect(page.getByText(PROFESSIONAL_ANSWER)).toBeVisible();
     expect((await auditLinesOf(admin.id)).map((l) => l.action)).toContain('view_brand_answers');
@@ -461,11 +461,11 @@ test.describe('the super-admin’s view of the brand journey', { tag: ['@task-54
     await consoleSignIn(page, admin.email, personPath(world.grace.id));
     const title = professionalTitle(world);
     const professional = testArticle(page, title);
-    await professional.getByRole('button', { name: `Show the answers to ${title}` }).click();
+    await professional.getByRole('button', { name: `Show answers to ${title}` }).click();
     await expect(professional.getByRole('region', { name: `${title}: answers` })).toBeVisible();
-    await professional.getByRole('button', { name: `Hide the answers to ${title}` }).click();
+    await professional.getByRole('button', { name: `Hide answers to ${title}` }).click();
     await expect(professional.getByRole('region', { name: `${title}: answers` })).toHaveCount(0);
-    await professional.getByRole('button', { name: `Show the answers to ${title}` }).click();
+    await professional.getByRole('button', { name: `Show answers to ${title}` }).click();
     await expect(professional.getByRole('region', { name: `${title}: answers` })).toContainText(PROFESSIONAL_ANSWER);
     expect((await auditLinesOf(admin.id)).filter((l) => l.action === 'view_brand_answers')).toHaveLength(1);
   });
@@ -487,7 +487,7 @@ test.describe('the super-admin’s view of the brand journey', { tag: ['@task-54
     await consoleSignIn(page, world.admin.email, personPath(world.grace.id));
     const title = professionalTitle(world);
     await testArticle(page, title)
-      .getByRole('button', { name: `Show the answers to ${title}` })
+      .getByRole('button', { name: `Show answers to ${title}` })
       .click();
     await expect(page.getByRole('region', { name: `${title}: answers` })).toBeVisible();
     await card(page, 'Brand book')
@@ -514,7 +514,7 @@ test.describe('the super-admin’s view of the brand journey', { tag: ['@task-54
   }) => {
     await consoleSignIn(page, world.admin.email, personPath(world.grace.id));
     const title = professionalTitle(world);
-    const show = page.getByRole('button', { name: `Show the answers to ${title}` });
+    const show = page.getByRole('button', { name: `Show answers to ${title}` });
     await expect(show).toBeVisible();
     await page.getByRole('heading', { level: 2, name: 'Brand journey' }).click();
     for (let presses = 0; presses < 60 && !(await show.evaluate((el) => el === document.activeElement)); presses++) {
@@ -540,13 +540,14 @@ test.describe('the super-admin’s view of the brand journey', { tag: ['@task-54
       .getByRole('button', { name: /^Read the current version/ })
       .click();
     await expect(card(page, 'Brand book').getByText(/^Croissantsandmorecroissants/)).toBeVisible();
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    expect(overflow).toBeLessThanOrEqual(0);
+    // How far the page scrolls sideways, once its styles are in (a dev build adds them as it hydrates).
+    const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    await expect.poll(overflow).toBeLessThanOrEqual(0);
 
     await page.goto(`/product/users?q=${world.tag}`);
     await expect(stageBox(page)).toBeVisible();
     await expect(page.getByRole('row', { name: world.grace.email })).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    await expect.poll(overflow).toBeLessThanOrEqual(0);
   });
 
   test('S545-24 the stage stays in the address: after a reload, and back from a person’s page', async ({

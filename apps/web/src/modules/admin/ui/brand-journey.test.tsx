@@ -68,7 +68,7 @@ describe('BrandJourneySection (#545): a whole journey', () => {
         .getAllByRole('row')
         .map((r) => r.textContent),
     ).toEqual(['DimensionScore (0–100)', 'Sage87.5', 'Creator75', 'Hero62.5']);
-    expect(within(archetypes!).getByRole('button', { name: 'Show the answers to Archetype inventory' })).toBeEnabled();
+    expect(within(archetypes!).getByRole('button', { name: 'Show answers to Archetype inventory' })).toBeEnabled();
     expect(showTestAnswers).not.toHaveBeenCalled();
     expect(screen.queryByText('I look things up.')).not.toBeInTheDocument();
   });
@@ -76,7 +76,7 @@ describe('BrandJourneySection (#545): a whole journey', () => {
   it('asks for one test’s answers, by its session, when its button is pressed', async () => {
     render(<BrandJourneySection brand={grace} />);
     const archetypes = within(card('Tests')).getAllByRole('article')[2]!;
-    await userEvent.click(within(archetypes).getByRole('button', { name: /Show the answers/ }));
+    await userEvent.click(within(archetypes).getByRole('button', { name: /Show answers to/ }));
     expect(showTestAnswers).toHaveBeenCalledWith(GRACE_ID, ARCHETYPES_SESSION);
     expect(showTestAnswers).not.toHaveBeenCalledWith(GRACE_ID, RETAKE_SESSION);
   });

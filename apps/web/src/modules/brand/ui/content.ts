@@ -1,6 +1,7 @@
 // The brand book's words on the start page, the tests and the results (#541). Plain, non-clinical: the tests give
 // brand insight, never a diagnosis (ADR-0052). What is stored, who sees it and which AI processor reads the answers
 // follow ADR-0050 and ADR-0051; the privacy policy's section on the brand book says it in full.
+import { BRAND_AI_PROCESSOR } from '../domain/privacy';
 
 /** The note on every test and result. */
 export const NON_CLINICAL_NOTE = 'Brand insight, not a psychological assessment.';
@@ -17,7 +18,7 @@ export const ALREADY_STARTED =
 export const CONSENT_POINTS: readonly string[] = [
   'Xomoni stores your goal, role and career stage, your answers to the tests and their results on its server, and later your interview, analyses and brand book.',
   'Xomoni’s administrators can view your answers, results, analyses and brand book, to support you and to improve the quality of what Xomoni makes. Every view is logged.',
-  'Your answers are sent to Xomoni’s AI processor, Z.ai, to make your analyses and your brand book.',
+  `Your answers are sent to Xomoni’s AI processor, ${BRAND_AI_PROCESSOR.name}, to make your analyses and your brand book.`,
   'You can delete all of your brand data, or download it, at any time.',
   'The tests give brand insight, not a psychological assessment. They are for people 18 or over.',
 ];

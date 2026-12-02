@@ -261,7 +261,10 @@ describe('askCoach: what the brand AI is told (#546)', () => {
           ),
         ),
         currentBook: () =>
-          Promise.resolve([{ key: 'cover', title: 'Ada', blocks: [{ type: 'paragraph', text: 'Clear writing.' }] }]),
+          Promise.resolve([
+            { key: 'cover', title: 'Ada Lovelace', blocks: [{ type: 'heading', text: 'Ada Lovelace' }] },
+            { key: 'story', title: 'Ada', blocks: [{ type: 'paragraph', text: 'Clear writing.' }] },
+          ]),
       },
     );
     const ai = fakeBrandAi();
@@ -276,7 +279,7 @@ describe('askCoach: what the brand AI is told (#546)', () => {
     });
     expect(store.analysis).not.toHaveBeenCalledWith(ANALYSES.older);
     expect(input.book).toEqual([
-      { key: 'cover', title: 'Ada', blocks: [{ type: 'paragraph', text: 'Clear writing.' }] },
+      { key: 'story', title: 'Ada', blocks: [{ type: 'paragraph', text: 'Clear writing.' }] },
     ]);
   });
 

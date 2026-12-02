@@ -142,11 +142,20 @@ function analysesOf(analyses: Readonly<Partial<Record<AnalysisKind, unknown>>>):
   return Object.keys(read).length > 0 ? read : undefined;
 }
 
-/** The book's current sections as far as they can be read: each section with a key, its title and its blocks. */
+/**
+ * The sections of the book the coach never reads: the cover, where the person may put their name and their book's
+ * title, which never go to the AI (#543).
+ */
+export const SECTIONS_KEPT_FROM_AI: readonly string[] = ['cover'];
+
+/**
+ * The book's current sections as far as they can be read: each section with a key, its title and its blocks, without
+ * the cover (`SECTIONS_KEPT_FROM_AI`).
+ */
 function bookOf(sections: unknown): ContentInput[] | undefined {
   if (sections === null || sections === undefined) return undefined;
   const book = readBook(sections).sections.flatMap((section) =>
-    section.key !== null && section.blocks.length > 0
+    section.key !== null && !SECTIONS_KEPT_FROM_AI.includes(section.key) && section.blocks.length > 0
       ? [{ key: section.key, title: section.title, blocks: section.blocks }]
       : [],
   );

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { allFourTaken, coachInput, latestTakes, promptInput, sessionsOf, takenAt } from './ai-input';
+import {
+  SECTIONS_KEPT_FROM_AI,
+  allFourTaken,
+  coachInput,
+  latestTakes,
+  promptInput,
+  sessionsOf,
+  takenAt,
+} from './ai-input';
 import type { TestRecord } from './history';
 import { splitInterviews } from './interview';
 import type { BrandProfile } from './start';
@@ -164,10 +172,21 @@ describe('what the coach is told (#546)', () => {
       professional: analysis('professional', 'You serve founders.'),
     });
     expect(input.book).toEqual([
-      { key: 'cover', title: 'Ada’s brand', blocks: [{ type: 'heading', text: 'Clear writing' }] },
       { key: 'voice', title: 'Voice and tone', blocks: [{ type: 'list', items: ['Plain', 'Warm'] }] },
     ]);
     expect(input.answers.professional).toEqual({ role: 'Writer' });
+  });
+
+  it('never sends the book’s cover, where the person’s name and the book’s title may be (#543)', () => {
+    expect(SECTIONS_KEPT_FROM_AI).toEqual(['cover']);
+    const input = coachInput({
+      profile: PROFILE,
+      takes: {},
+      professional: {},
+      book: [{ key: 'cover', title: 'Ada Lovelace', blocks: [{ type: 'heading', text: 'Ada Lovelace, writer' }] }],
+    });
+    expect(input.book).toBeUndefined();
+    expect(JSON.stringify(input)).not.toMatch(/Ada/);
   });
 
   it('reads stored content field by field: an analysis of another shape, or a field it doesn’t know, never goes', () => {
@@ -181,13 +200,13 @@ describe('what the coach is told (#546)', () => {
         professional: 'just text',
       },
       book: [
-        { key: 'cover', title: 'T', blocks: [{ type: 'paragraph', text: 'P', email: 'ada@example.com' }], owner: 'u1' },
+        { key: 'story', title: 'T', blocks: [{ type: 'paragraph', text: 'P', email: 'ada@example.com' }], owner: 'u1' },
         { title: 'No key', blocks: [{ type: 'paragraph', text: 'Left out' }] },
         { key: 'story', blocks: [] },
       ],
     });
     expect(input.analyses).toBeUndefined();
-    expect(input.book).toEqual([{ key: 'cover', title: 'T', blocks: [{ type: 'paragraph', text: 'P' }] }]);
+    expect(input.book).toEqual([{ key: 'story', title: 'T', blocks: [{ type: 'paragraph', text: 'P' }] }]);
     expect(JSON.stringify(input)).not.toMatch(/secret|kept back|ada@example|u1|Left out/);
     expect(coachInput({ profile: PROFILE, takes: {}, professional: {}, book: 'not a book' }).book).toBeUndefined();
   });

@@ -37,7 +37,10 @@ export type Reply<C extends ActorCommand['cmd']> = C extends 'ping'
                   ? ArchivePressResult
                   : ActionResult;
 
-/** The worker tab was closed. The runner pauses the job; resuming opens a new worker. */
+/**
+ * The worker tab was closed. The runner pauses the job; resuming opens a new worker. A run never opens one again by
+ * itself: closing the X window is how the person stops a job (#535).
+ */
 export class WorkerGone extends Error {
   constructor() {
     super('The X window was closed');
@@ -60,7 +63,10 @@ export class PageError extends Error {}
 export interface XTab {
   /** The live tab's id, or null when none is open. */
   current(): Promise<number | null>;
-  /** Opens the tab in a window in front (#120), or returns the one already open. */
+  /**
+   * Opens the tab in a window in front (#120), or returns the one already open. In a run, only its first connection
+   * opens it, when the job starts or resumes (#535).
+   */
   open(): Promise<number>;
   /** Brings the tab's window to the front, restoring it if minimized. */
   focus(): Promise<void>;
@@ -70,12 +76,21 @@ export interface XTab {
   discarded(): Promise<boolean>;
   /** Resolves with the page's state once its content script answers (a new page load when `notBootId` is given). */
   waitReady(signal: AbortSignal, notBootId?: string): Promise<PageInfo>;
-  /** Loads `url` in the tab and resolves when the new page answers. */
+  /**
+   * Loads `url` in the tab and resolves when the new page answers. Throws `WorkerGone` when the tab is closed, before
+   * or during the load: it never opens one (#535).
+   */
   navigate(url: string, signal: AbortSignal): Promise<PageInfo>;
   /** The page's state, or null when the content script doesn't answer. */
   ping(): Promise<PageInfo | null>;
   /** Sends one command to the content script and returns its typed reply. */
   send<C extends ActorCommand>(command: C): Promise<Reply<C['cmd']>>;
+  /**
+   * Calls `listener` when the tab is closed, as when the person closes its window, until the returned function is
+   * called. Closing any other tab, such as one of the person's own x.com tabs, never calls it. The runner uses it to
+   * pause a job at once, even in the middle of a wait (#535).
+   */
+  onClosed(listener: () => void): () => void;
 }
 
 /** Desktop notifications; the adapter is `../shared/notify.ts`. */

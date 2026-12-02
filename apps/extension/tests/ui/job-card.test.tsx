@@ -369,6 +369,21 @@ describe('JobCard', () => {
       expect(screen.queryByRole('alertdialog', { name: 'Consent' })).not.toBeInTheDocument();
     });
 
+    it('resumes a job paused because the person closed the X window, keeping its progress (#535)', async () => {
+      await recordConsent(ME);
+      const stats = { matched: 10, done: 3, skipped: 1, failed: 0, scanned: 0 };
+      await show(job({ state: 'paused', stateReason: 'The X window was closed. Resume to open it again.', stats }));
+
+      expect(await badge('Paused')).toBeInTheDocument();
+      expect(screen.getByText('The X window was closed. Resume to open it again.')).toHaveAttribute(
+        'data-tone',
+        'neutral',
+      );
+      expect(screen.queryByText(/failed/)).not.toBeInTheDocument();
+      await userEvent.click(await screen.findByRole('button', { name: 'Resume' }));
+      await waitFor(() => expect(fake.runner.start).toHaveBeenCalledWith('job-1'));
+    });
+
     it('resumes a paused job', async () => {
       await recordConsent(ME);
       await show(job({ state: 'paused' }));
@@ -472,6 +487,18 @@ describe('JobCard', () => {
       expect(await badge('Stopping')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Pause' })).toBeDisabled();
       expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    });
+
+    // The person closed the X window: the job pauses at once, and nothing on the card opens the window (#535).
+    it('says the job is pausing when the person closed the X window, with nothing to press', async () => {
+      fake.set({ jobId: 'job-1', status: 'stopping', message: 'The X window was closed. Pausing…' });
+      await show(job({ state: 'running' }));
+
+      expect(await badge('Stopping')).toBeInTheDocument();
+      expect(screen.getByText('The X window was closed. Pausing…')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Pause' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+      expect(screen.queryByRole('button', { name: 'Open X window' })).not.toBeInTheDocument();
     });
 
     it('reads "Needs you" when X needs the person, with a way to the X window', async () => {

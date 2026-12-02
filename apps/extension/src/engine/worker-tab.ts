@@ -49,9 +49,11 @@ export function workerBounds(area = globalThis.screen as ScreenArea | undefined)
  */
 export class WorkerTab implements XTab {
   private tabId: number | null = null;
+  private following = false;
 
   /** Returns the live worker tab id, or null if none is open. */
   async current(): Promise<number | null> {
+    this.follow();
     const id = this.tabId ?? (await storedTabId());
     if (id == null) return null;
     try {
@@ -168,23 +170,66 @@ export class WorkerTab implements XTab {
       if (!info && !reloaded && (Date.now() - started > 10_000 || (await this.discarded()))) {
         reloaded = true;
         const id = await this.current();
-        if (id != null) await chrome.tabs.reload(id);
+        if (id != null) await this.gone(chrome.tabs.reload(id));
       }
       await sleep(500, signal);
     }
     throw new NotReady('The X window did not finish loading');
   }
 
-  /** Full navigation; X re-renders from scratch, which keeps state predictable. */
+  /**
+   * Full navigation; X re-renders from scratch, which keeps state predictable. Throws `WorkerGone` when the worker tab
+   * is closed, before or during the load: it never opens a new one, since closing the X window is how the person
+   * stops a job (#535). Only a run's start or resume opens it (`open`).
+   */
   async navigate(url: string, signal: AbortSignal): Promise<PageInfo> {
     const existing = await this.current();
-    if (existing == null) {
-      await this.open(url);
-      return this.waitReady(signal);
-    }
+    if (existing == null) throw new WorkerGone();
     const before = await this.ping();
-    await chrome.tabs.update(existing, { url });
+    await this.gone(chrome.tabs.update(existing, { url }));
     return this.waitReady(signal, before?.bootId);
+  }
+
+  /**
+   * Calls `listener` when the worker tab is closed, as when the person closes the X window, until the returned
+   * function is called (#535). Chrome reports every tab that closes; only the worker's calls it, never one of the
+   * person's own x.com tabs. `close` forgets the worker first, so closing it for a sign-out calls nobody.
+   */
+  onClosed(listener: () => void): () => void {
+    this.follow();
+    const removed = (tabId: number) => {
+      if (tabId === this.tabId) listener();
+    };
+    chrome.tabs.onRemoved.addListener(removed);
+    return () => chrome.tabs.onRemoved.removeListener(removed);
+  }
+
+  /**
+   * From the first use on, follows the worker tab when Chrome replaces it with a tab of another id, which it does when
+   * it unloads the tab to save memory (PLAYBOOK F5). The X window is still there, so a job goes on in it, reloading
+   * it; without this, its old id would read as the window closed, which pauses the job (#535). Chrome reports that as
+   * `onReplaced`, never as `onRemoved`.
+   */
+  private follow() {
+    if (this.following) return;
+    this.following = true;
+    chrome.tabs.onReplaced.addListener((added, removed) => void this.replaced(added, removed));
+  }
+
+  private async replaced(added: number, removed: number) {
+    if ((this.tabId ?? (await storedTabId())) !== removed) return;
+    this.tabId = added;
+    await chrome.storage.session.set({ [TAB_KEY]: added });
+  }
+
+  /** Waits for a call on the worker tab; Chrome's refusal because the tab closed meanwhile becomes `WorkerGone`. */
+  private async gone<T>(call: Promise<T>): Promise<T> {
+    try {
+      return await call;
+    } catch (err) {
+      if ((await this.current()) == null) throw new WorkerGone();
+      throw err;
+    }
   }
 }
 

@@ -45,6 +45,7 @@ const { runCleanup, refreshMatched, runScan, worker, notify, clearNotification }
     send: vi.fn<(command: ActorCommand) => Promise<unknown>>(),
     discarded: vi.fn<() => Promise<boolean>>(),
     navigate: vi.fn<(url: string, signal: AbortSignal) => Promise<PageInfo>>(),
+    onClosed: vi.fn<(listener: () => void) => () => void>(),
   },
   notify: vi.fn<typeof Notify.notify>(),
   clearNotification: vi.fn<typeof Notify.clearNotification>(),
@@ -103,6 +104,15 @@ const FILTER: CleanupFilter = {
 };
 const OPTIONS: CleanupOptions = { sweep: true, deep: true, ghostLikes: false };
 
+/** Who listens for the X window closing (`XTab.onClosed`): the running job, if any. */
+const closedListeners = new Set<() => void>();
+
+/** The person closes the X window: it is gone, and Chrome tells the worker tab's listeners (#535). */
+function closeXWindow() {
+  worker.current.mockResolvedValue(null);
+  for (const listener of [...closedListeners]) listener();
+}
+
 let locks: ReturnType<typeof stubLocks>;
 /** Every state the runner published during the test, in order. */
 let states: RunnerState[];
@@ -126,6 +136,11 @@ beforeEach(async () => {
   worker.discarded.mockResolvedValue(false);
   worker.navigate.mockResolvedValue(page());
   worker.send.mockResolvedValue({ clear: true, what: '' });
+  closedListeners.clear();
+  worker.onClosed.mockImplementation((listener) => {
+    closedListeners.add(listener);
+    return () => closedListeners.delete(listener);
+  });
   runCleanup.mockResolvedValue();
   runScan.mockResolvedValue();
   notify.mockResolvedValue();
@@ -685,6 +700,172 @@ describe('runner: X needs the person, interruptions', () => {
         message: 'The X page stopped answering — trying again in about 1 min',
       }),
     );
+  });
+});
+
+describe('runner: the person closes the X window (#535)', () => {
+  const CLOSED = 'The X window was closed. Resume to open it again.';
+  const RESTRICTION = 'X shows a restriction on this account: “Your account is temporarily limited”.';
+
+  it('pauses at once, in the middle of a wait, keeping what was done and failing nothing', async () => {
+    const job = await newCleanup();
+    let started!: () => void;
+    const waiting = new Promise<void>((resolve) => (started = resolve));
+    // Three posts removed, then the job paces before the next: a wait that only ends when the run is stopped.
+    runCleanup.mockImplementation(async (ctx) => {
+      ctx.job.stats.done = 3;
+      await ctx.save();
+      started();
+      return untilAborted(ctx.signal, () => new Aborted());
+    });
+    const running = runner.start(job.id);
+    await waiting;
+
+    closeXWindow();
+    expect(runner.getState()).toMatchObject({
+      status: 'stopping',
+      message: 'The X window was closed. Pausing…',
+      waitUntil: null,
+    });
+    await running;
+
+    const done = await stored(job.id);
+    expect(done).toMatchObject({ state: 'paused', stateReason: CLOSED, finishedAt: null });
+    expect(done.stats).toMatchObject({ done: 3, failed: 0 });
+    expect(await logLines(job.id)).toContainEqual([
+      'info',
+      `Paused “${TITLE}” — 3 done, 0 skipped, 0 failed. ${CLOSED}`,
+    ]);
+    // The person didn't press Pause, so they are told, as for any pause they didn't ask for.
+    expect(notify).toHaveBeenCalledWith(
+      FINISHED_ID,
+      `Xomoni: Paused “${TITLE}”`,
+      `3 done, 0 skipped, 0 failed. ${CLOSED}`,
+    );
+    // Opened when the job started, never again.
+    expect(worker.open).toHaveBeenCalledOnce();
+    expect(worker.navigate).not.toHaveBeenCalled();
+    expect(runner.getState()).toEqual(IDLE);
+  });
+
+  it.each<[string, () => Promise<Job>]>([
+    ['a cleanup', newCleanup],
+    ['a read from X', () => createScanJob(ACCOUNT, 'Complete my copy', 'complete')],
+    ['getting X’s archive', () => archiveJob(ACCOUNT, 'get')],
+    ['a watch', () => watchJob(ACCOUNT)],
+  ])('pauses %s the same way', async (_, create) => {
+    const job = await create();
+    runCleanup.mockImplementation((ctx) => untilAborted(ctx.signal, () => new Aborted()));
+    runScan.mockImplementation((ctx) => untilAborted(ctx.signal, () => new Aborted()));
+    // Closed as soon as the run has its X window.
+    worker.keepLoaded.mockImplementation(async () => closeXWindow());
+
+    const done = await run(job);
+
+    expect(done).toMatchObject({ state: 'paused', stateReason: CLOSED, finishedAt: null });
+    expect(done.stats.failed).toBe(0);
+    expect(worker.open).toHaveBeenCalledOnce();
+    expect(worker.navigate).not.toHaveBeenCalled();
+  });
+
+  it('pauses rather than open the X window again when it is gone after a wait', async () => {
+    const job = await newCleanup();
+    // X fails once, so the run waits and connects again; meanwhile the window was closed unseen.
+    runCleanup.mockRejectedValueOnce(new Interrupted('outage', 'X answered HTTP 503'));
+    worker.current.mockReset().mockResolvedValue(null);
+
+    const done = await run(job);
+
+    expect(done).toMatchObject({ state: 'paused', stateReason: CLOSED, stats: { failed: 0 } });
+    expect(worker.open).toHaveBeenCalledOnce();
+    expect(runCleanup).toHaveBeenCalledOnce();
+  });
+
+  it('opens the X window again when the person resumes, and goes on', async () => {
+    const job = await newCleanup();
+    runCleanup.mockImplementationOnce(async (ctx) => {
+      ctx.job.stats.done = 2;
+      closeXWindow();
+      return untilAborted(ctx.signal, () => new Aborted());
+    });
+    expect((await run(job)).stateReason).toBe(CLOSED);
+
+    worker.current.mockReset().mockResolvedValueOnce(null).mockResolvedValue(7);
+    const resumed = await run(await stored(job.id));
+
+    expect(resumed).toMatchObject({ state: 'completed', stats: { done: 2, failed: 0 } });
+    expect(worker.open).toHaveBeenCalledTimes(2);
+    expect(runCleanup).toHaveBeenCalledTimes(2);
+  });
+
+  it('pauses while waiting for the person, and takes down the “X needs you” notification', async () => {
+    const job = await newCleanup();
+    runCleanup.mockRejectedValue(new NeedsYou('login', LOGIN));
+    worker.ping.mockResolvedValue(LOGGED_OUT);
+    const closeWhenAsked = runner.subscribe(() => {
+      if (runner.getState().status === 'attention') queueMicrotask(closeXWindow);
+    });
+
+    const done = await run(job);
+    closeWhenAsked();
+
+    expect(done).toMatchObject({ state: 'paused', stateReason: CLOSED });
+    expect(runCleanup).toHaveBeenCalledOnce();
+    expect(clearNotification).toHaveBeenLastCalledWith(ATTENTION_ID);
+    expect(finishedNotified()).toBe(true);
+  });
+
+  it('keeps the person’s own Pause when they paused before closing the window', async () => {
+    const job = await newCleanup();
+    const started = runUntilStopped();
+    const running = runner.start(job.id);
+    await started;
+
+    runner.pause();
+    closeXWindow();
+    await running;
+
+    expect(await stored(job.id)).toMatchObject({ state: 'paused', stateReason: 'Paused by you.' });
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it('keeps a Cancel the person pressed before closing the window', async () => {
+    const job = await newCleanup();
+    const started = runUntilStopped();
+    const running = runner.start(job.id);
+    await started;
+
+    runner.cancel();
+    closeXWindow();
+    await running;
+
+    expect(await stored(job.id)).toMatchObject({ state: 'cancelled', stateReason: 'Cancelled by you.' });
+  });
+
+  it('still stops for safety when the window closes as X refuses the account', async () => {
+    const job = await newCleanup();
+    runCleanup.mockImplementation(async () => {
+      closeXWindow();
+      throw new Stop('blocked', RESTRICTION, 'restricted');
+    });
+
+    expect(await run(job)).toMatchObject({ state: 'blocked', stateReason: RESTRICTION });
+    expect((await db.risk.toArray()).map((e) => e.kind)).toEqual(['restricted']);
+  });
+
+  it('listens for the X window only while a job runs', async () => {
+    const job = await newCleanup();
+    runCleanup.mockImplementation(async () => {
+      expect(closedListeners.size).toBe(1);
+    });
+
+    expect((await run(job)).state).toBe('completed');
+    expect(closedListeners.size).toBe(0);
+
+    // Closed between jobs, the window changes nothing.
+    closeXWindow();
+    expect(states.at(-1)).toEqual(IDLE);
+    expect((await stored(job.id)).state).toBe('completed');
   });
 });
 

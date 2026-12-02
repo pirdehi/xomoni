@@ -24,6 +24,7 @@ function stubChrome(tab: { discarded: boolean }) {
       if (tab.discarded) throw new Error('Could not establish connection');
       return page;
     }),
+    onReplaced: { addListener: vi.fn() },
   };
   vi.stubGlobal('chrome', {
     tabs,

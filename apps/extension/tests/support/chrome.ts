@@ -3,6 +3,9 @@ import { vi } from 'vitest';
 /** The worker tab the stub reports, when one is open. */
 export const WORKER_TAB = { id: 7, windowId: 3 };
 
+/** A `chrome.tabs.onRemoved` listener: the closed tab's id, and whether its window closed with it. */
+type TabRemoved = (tabId: number, info: { windowId: number; isWindowClosing: boolean }) => void;
+
 /**
  * A minimal `chrome` for dashboard tests: every API the dashboard calls, as `vi.fn` mocks that answer like
  * Chrome does with no worker tab open. Tests override single methods, e.g.
@@ -18,6 +21,10 @@ export function stubChrome() {
   const emit = (key: string, oldValue: unknown, newValue: unknown) => {
     for (const listener of changeListeners) listener({ [key]: { oldValue, newValue } }, 'local');
   };
+  // chrome.tabs.onRemoved and onReplaced, keeping their listeners, so a test can close or replace a tab as Chrome
+  // reports it (`dispatch`).
+  const removedListeners = new Set<TabRemoved>();
+  const replacedListeners = new Set<(addedTabId: number, removedTabId: number) => void>();
   const chrome = {
     runtime: {
       id: 'test-extension',
@@ -30,7 +37,23 @@ export function stubChrome() {
       get: vi.fn((): Promise<typeof WORKER_TAB> => Promise.reject(new Error('No tab with id'))),
       update: vi.fn(() => Promise.resolve(WORKER_TAB)),
       sendMessage: vi.fn((): Promise<unknown> => Promise.reject(new Error('Could not establish connection'))),
-      onRemoved: { addListener: vi.fn(), removeListener: vi.fn() },
+      onRemoved: {
+        addListener: vi.fn((listener: TabRemoved) => void removedListeners.add(listener)),
+        removeListener: vi.fn((listener: TabRemoved) => void removedListeners.delete(listener)),
+        /** Test only: tells the listeners that `tabId` closed with its window, as when the person closes it. */
+        dispatch: (tabId: number, windowId = WORKER_TAB.windowId) => {
+          for (const listener of [...removedListeners]) listener(tabId, { windowId, isWindowClosing: true });
+        },
+      },
+      onReplaced: {
+        addListener: vi.fn((listener: (addedTabId: number, removedTabId: number) => void) => {
+          replacedListeners.add(listener);
+        }),
+        /** Test only: tells the listeners that Chrome replaced `removedTabId` with `addedTabId`, as when it unloads a tab. */
+        dispatch: (addedTabId: number, removedTabId: number) => {
+          for (const listener of [...replacedListeners]) listener(addedTabId, removedTabId);
+        },
+      },
     },
     windows: {
       create: vi.fn(() => Promise.resolve({ id: WORKER_TAB.windowId, tabs: [WORKER_TAB] })),

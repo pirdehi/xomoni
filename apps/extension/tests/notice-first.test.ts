@@ -59,6 +59,7 @@ const xTab = {
   navigate: vi.fn<(url: string, signal: AbortSignal) => Promise<PageInfo>>(),
   ping: vi.fn<() => Promise<PageInfo | null>>(),
   send: vi.fn<(command: ActorCommand) => Promise<unknown>>(),
+  onClosed: vi.fn<(listener: () => void) => () => void>(),
 };
 const ports: EnginePorts = {
   xTab: xTab as unknown as EnginePorts['xTab'],
@@ -106,6 +107,7 @@ beforeEach(async () => {
     return 7;
   });
   xTab.keepLoaded.mockResolvedValue();
+  xTab.onClosed.mockReturnValue(() => {});
   xTab.discarded.mockResolvedValue(false);
   xTab.waitReady.mockResolvedValue(SHELL);
   loads(drawn());

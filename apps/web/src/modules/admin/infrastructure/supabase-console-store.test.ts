@@ -1,7 +1,18 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@xomoni/db';
 import { describe, expect, it, vi } from 'vitest';
-import { AUDIT_JSON, GRACE_ID, OVERVIEW_JSON, PLAN_JSON, USER_JSON, USER_ROW_JSON } from '@test/fakes/admin-console';
+import {
+  ANSWERS_JSON,
+  ARCHETYPES_SESSION,
+  AUDIT_JSON,
+  BRAND_JSON,
+  FUNNEL_JSON,
+  GRACE_ID,
+  OVERVIEW_JSON,
+  PLAN_JSON,
+  USER_JSON,
+  USER_ROW_JSON,
+} from '@test/fakes/admin-console';
 import { AdminError } from '../domain/problems';
 import { createSupabaseConsoleStore, problemOfCode } from './supabase-console-store';
 
@@ -47,7 +58,7 @@ describe('createSupabaseConsoleStore (#516)', () => {
   it('reads a page of accounts with the search, sort, direction and page it was given', async () => {
     const { client, rpc } = fakeClient({ admin_users: ok({ total: 1, rows: [USER_ROW_JSON] }) });
     const page = await createSupabaseConsoleStore(client).users(
-      { search: 'grace', sort: 'email', descending: false, page: 2 },
+      { search: 'grace', stage: null, sort: 'email', descending: false, page: 2 },
       25,
     );
     expect(page.rows[0]?.email).toBe('grace@example.com');
@@ -58,6 +69,85 @@ describe('createSupabaseConsoleStore (#516)', () => {
       page_size: 25,
       page_index: 2,
     });
+  });
+
+  it('keeps the list to one brand stage only when asked, leaving the argument out otherwise (#545)', async () => {
+    const { client, rpc } = fakeClient({ admin_users: ok({ total: 1, rows: [USER_ROW_JSON] }) });
+    const store = createSupabaseConsoleStore(client);
+    const page = await store.users(
+      { search: '', stage: 'book_edited', sort: 'brand_activity_at', descending: true, page: 0 },
+      25,
+    );
+    expect(page.rows[0]?.stage).toBe('book_edited');
+    expect(rpc).toHaveBeenLastCalledWith('admin_users', {
+      search: '',
+      sort: 'brand_activity_at',
+      descending: true,
+      page_size: 25,
+      page_index: 0,
+      stage: 'book_edited',
+    });
+    await store.users({ search: '', stage: null, sort: 'created_at', descending: true, page: 0 }, 25);
+    expect(rpc).toHaveBeenLastCalledWith('admin_users', expect.not.objectContaining({ stage: expect.anything() }));
+  });
+
+  it('reads one person’s brand journey through admin_brand_user(), null when there is none (#545)', async () => {
+    const { client, rpc } = fakeClient({ admin_brand_user: ok(BRAND_JSON) });
+    const journey = await createSupabaseConsoleStore(client).brandJourney(GRACE_ID);
+    expect(journey?.stage).toBe('book_edited');
+    expect(journey?.tests).toHaveLength(3);
+    expect(rpc).toHaveBeenCalledWith('admin_brand_user', { target: GRACE_ID });
+
+    expect(
+      await createSupabaseConsoleStore(fakeClient({ admin_brand_user: ok(null) }).client).brandJourney(GRACE_ID),
+    ).toBeNull();
+    const badId = fakeClient({
+      admin_brand_user: { data: null, error: { message: 'invalid input syntax for type uuid', code: '22P02' } },
+    });
+    expect(await createSupabaseConsoleStore(badId.client).brandJourney('nope')).toBeNull();
+  });
+
+  it('reads one test’s answers through admin_brand_answers(), null when there is no such test', async () => {
+    const { client, rpc } = fakeClient({ admin_brand_answers: ok(ANSWERS_JSON) });
+    const answers = await createSupabaseConsoleStore(client).brandAnswers(ARCHETYPES_SESSION);
+    expect(answers?.answers.map((a) => a.itemKey)).toEqual(['a01', 'a02']);
+    expect(rpc).toHaveBeenCalledWith('admin_brand_answers', { session_id: ARCHETYPES_SESSION });
+
+    expect(
+      await createSupabaseConsoleStore(fakeClient({ admin_brand_answers: ok(null) }).client).brandAnswers(
+        ARCHETYPES_SESSION,
+      ),
+    ).toBeNull();
+    const badId = fakeClient({ admin_brand_answers: { data: null, error: { message: 'uuid', code: '22P02' } } });
+    expect(await createSupabaseConsoleStore(badId.client).brandAnswers('nope')).toBeNull();
+  });
+
+  it('reads the funnel through admin_brand_funnel()', async () => {
+    const { client, rpc } = fakeClient({ admin_brand_funnel: ok(FUNNEL_JSON) });
+    const funnel = await createSupabaseConsoleStore(client).brandFunnel();
+    expect(funnel.total).toBe(120);
+    expect(funnel.stages).toHaveLength(8);
+    expect(rpc).toHaveBeenCalledWith('admin_brand_funnel');
+  });
+
+  it('maps the database refusing a brand view (42501: not a super-admin, or a code owed) to refused', async () => {
+    const refused = { data: null, error: { message: 'Not allowed.', code: '42501' } };
+    const store = createSupabaseConsoleStore(
+      fakeClient({ admin_brand_user: refused, admin_brand_answers: refused, admin_brand_funnel: refused }).client,
+    );
+    await expect(store.brandJourney(GRACE_ID)).rejects.toMatchObject({
+      problem: 'forbidden',
+      message: 'admin_brand_user: Not allowed.',
+    });
+    await expect(store.brandAnswers(ARCHETYPES_SESSION)).rejects.toMatchObject({
+      problem: 'forbidden',
+      message: 'admin_brand_answers: Not allowed.',
+    });
+    await expect(store.brandFunnel()).rejects.toMatchObject({ problem: 'forbidden' });
+    const down = createSupabaseConsoleStore(
+      fakeClient({ admin_brand_funnel: { data: null, error: { message: 'down' } } }).client,
+    );
+    await expect(down.brandFunnel()).rejects.toMatchObject({ problem: 'failed', message: 'admin_brand_funnel: down' });
   });
 
   it('reads one account, null when there is none or the id can’t be one', async () => {
@@ -142,9 +232,9 @@ describe('createSupabaseConsoleStore (#516)', () => {
       ).client,
     );
     await expect(store.isSuperadmin()).rejects.toThrow('is_superadmin: boom');
-    await expect(store.users({ search: '', sort: 'created_at', descending: true, page: 0 }, 25)).rejects.toThrow(
-      'admin_users',
-    );
+    await expect(
+      store.users({ search: '', stage: null, sort: 'created_at', descending: true, page: 0 }, 25),
+    ).rejects.toThrow('admin_users');
     await expect(store.user(GRACE_ID)).rejects.toThrow('admin_user');
     await expect(store.auditLog(50)).rejects.toThrow('admin_audit_log');
     await expect(store.signOutUser(GRACE_ID)).rejects.toThrow('admin_sign_out_user');

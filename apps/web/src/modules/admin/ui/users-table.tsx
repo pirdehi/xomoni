@@ -1,6 +1,15 @@
 'use client';
 
-import { Button, SearchBox, makeStyles, mergeClasses, tokens, typographyStyles } from '@fluentui/react-components';
+import {
+  Button,
+  Field,
+  SearchBox,
+  Select,
+  makeStyles,
+  mergeClasses,
+  tokens,
+  typographyStyles,
+} from '@fluentui/react-components';
 import { ArrowDown16Regular, ArrowSort16Regular, ArrowUp16Regular } from '@fluentui/react-icons';
 import {
   createColumnHelper,
@@ -14,6 +23,7 @@ import {
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState, useTransition, type MouseEvent } from 'react';
+import { BRAND_STAGES, STAGE_LABELS, isBrandStage, stageLabel } from '../domain/brand';
 import { formatDate, formatNumber, formatWhen } from '../domain/format';
 import { tierLabel } from '../domain/overview';
 import { CONSOLE_PATHS, userPath } from '../domain/routes';
@@ -36,8 +46,9 @@ import { ConsolePage, LoadFailed, UserBadges } from './page-frame';
 export const SEARCH_DELAY_MS = 300;
 
 const useStyles = makeStyles({
-  bar: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: tokens.spacingHorizontalM },
+  bar: { display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: tokens.spacingHorizontalM },
   search: { width: '100%', maxWidth: '360px' },
+  stage: { width: '100%', maxWidth: '280px' },
   scroller: {
     overflowX: 'auto',
     borderRadius: tokens.borderRadiusLarge,
@@ -98,6 +109,12 @@ const COLUMNS = [
     header: 'Email',
     cell: (c) => <EmailCell row={c.row.original} />,
   }),
+  column.accessor('stage', { id: 'stage', header: 'Stage', cell: (c) => stageLabel(c.getValue()) }),
+  column.accessor('brandActivityAt', {
+    id: 'brand_activity_at',
+    header: 'Last brand activity',
+    cell: (c) => formatWhen(c.getValue(), 'None'),
+  }),
   column.accessor('createdAt', { id: 'created_at', header: 'Joined', cell: (c) => formatDate(c.getValue()) }),
   column.accessor('lastSignInAt', {
     id: 'last_sign_in_at',
@@ -143,11 +160,22 @@ function EmailCell({ row }: { row: UserRow }) {
   );
 }
 
+/** What the stage filter shows for every stage. */
+const ALL_STAGES = 'all';
+
+/** The empty list's words: what was asked for, or that there is nothing yet. */
+function emptyText(query: UserQuery): string {
+  const at = query.stage ? ` at the stage ${STAGE_LABELS[query.stage]}` : '';
+  if (query.search) return `No account matches “${query.search}”${at}.`;
+  return query.stage ? `No account is${at}.` : 'No accounts yet.';
+}
+
 /**
- * The console's users list (#516), on TanStack Table: every account, searched, sorted and paged on the server through
- * the address (`?q=&sort=&desc=&page=`), so a list can be shared and the back button works. Typing searches after a
- * short pause; a column header sorts by it (again: the other way); a row opens the account. `page` is null when the
- * database couldn't give it.
+ * The console's users list (#516), on TanStack Table: every account, searched, kept to one stage of the brand journey
+ * (#545), sorted and paged on the server through the address (`?q=&stage=&sort=&desc=&page=`), so a list can be shared
+ * and the back button works. Each row has its stage in words and its last brand activity. Typing searches after a short
+ * pause; a column header sorts by it (again: the other way); a row opens the account. `page` is null when the database
+ * couldn't give it.
  */
 export function UsersTable({ query, page, pageSize }: { query: UserQuery; page: UserPage | null; pageSize: number }) {
   const s = useStyles();
@@ -208,7 +236,11 @@ export function UsersTable({ query, page, pageSize }: { query: UserQuery; page: 
   return (
     <ConsolePage
       title="Users"
-      description={page ? `${formatNumber(total)} ${total === 1 ? 'account' : 'accounts'}` : undefined}
+      description={
+        page
+          ? `${formatNumber(total)} ${total === 1 ? 'account' : 'accounts'}${query.stage ? ` at the stage ${STAGE_LABELS[query.stage]}` : ''}`
+          : undefined
+      }
     >
       <div className={s.bar}>
         <SearchBox
@@ -219,17 +251,32 @@ export function UsersTable({ query, page, pageSize }: { query: UserQuery; page: 
           maxLength={MAX_SEARCH_LENGTH}
           onChange={(_, data) => setSearch(data.value)}
         />
+        <Field label="Stage" className={s.stage}>
+          <Select
+            value={query.stage ?? ALL_STAGES}
+            onChange={(_, data) => go({ ...query, stage: isBrandStage(data.value) ? data.value : null, page: 0 })}
+          >
+            <option value={ALL_STAGES}>All stages</option>
+            {BRAND_STAGES.map((stage) => (
+              <option key={stage} value={stage}>
+                {STAGE_LABELS[stage]}
+              </option>
+            ))}
+          </Select>
+        </Field>
       </div>
       {!page ? (
         <LoadFailed what="the accounts" />
       ) : rows.length === 0 ? (
         <p className={s.empty} role="status">
-          {query.search ? `No account matches “${query.search}”.` : 'No accounts yet.'}
+          {emptyText(query)}
         </p>
       ) : (
         <div className={s.scroller} role="region" aria-label="Accounts" tabIndex={0}>
           <table className={mergeClasses(s.table, pending && s.busy)} aria-busy={pending}>
-            <caption className={s.hidden}>Accounts, sorted by {query.sort.replace(/_/g, ' ')}</caption>
+            <caption className={s.hidden}>
+              {`Accounts${query.stage ? ` at the stage ${STAGE_LABELS[query.stage]}` : ''}, sorted by ${query.sort.replace(/_/g, ' ')}`}
+            </caption>
             <thead>
               {table.getHeaderGroups().map((group) => (
                 <tr key={group.id}>

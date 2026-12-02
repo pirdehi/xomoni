@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@xomoni/db';
 import type { ConsoleStore } from '../application/ports';
 import { parseAuditLog } from '../domain/audit';
+import { parseBrandJourney, parseFunnel, parseTestAnswers } from '../domain/brand-journey';
 import { parseOverview } from '../domain/overview';
 import { parsePlan } from '../domain/plan';
 import { AdminError, type AdminProblem } from '../domain/problems';
@@ -26,8 +27,8 @@ function fail(what: string, error: { message: string; code?: string }): never {
 
 /**
  * The console's store on Supabase (#516), as the signed-in person: every read and change goes through the database's
- * `admin_*` functions, which check for a super-admin themselves and write the audit log, and the published plan is read
- * from `public.product_plan`, which only a super-admin may read.
+ * `admin_*` functions, which check for a super-admin themselves and write the audit log (every action, and every look
+ * at brand data, #545), and the published plan is read from `public.product_plan`, which only a super-admin may read.
  */
 export function createSupabaseConsoleStore(supabase: Client): ConsoleStore {
   return {
@@ -48,6 +49,8 @@ export function createSupabaseConsoleStore(supabase: Client): ConsoleStore {
         descending: query.descending,
         page_size: pageSize,
         page_index: query.page,
+        // Left out for every stage, so the database's default (none) applies.
+        ...(query.stage ? { stage: query.stage } : {}),
       });
       if (error) fail('admin_users', error);
       return parseUserPage(data);
@@ -60,6 +63,28 @@ export function createSupabaseConsoleStore(supabase: Client): ConsoleStore {
         fail('admin_user', error);
       }
       return parseUserDetail(data);
+    },
+    async brandJourney(id) {
+      const { data, error } = await supabase.rpc('admin_brand_user', { target: id });
+      if (error) {
+        if (error.code === '22P02') return null;
+        fail('admin_brand_user', error);
+      }
+      return parseBrandJourney(data);
+    },
+    async brandAnswers(sessionId) {
+      const { data, error } = await supabase.rpc('admin_brand_answers', { session_id: sessionId });
+      if (error) {
+        // An id that isn't a uuid can't name a test.
+        if (error.code === '22P02') return null;
+        fail('admin_brand_answers', error);
+      }
+      return parseTestAnswers(data);
+    },
+    async brandFunnel() {
+      const { data, error } = await supabase.rpc('admin_brand_funnel');
+      if (error) fail('admin_brand_funnel', error);
+      return parseFunnel(data);
     },
     async auditLog(limit) {
       const { data, error } = await supabase.rpc('admin_audit_log', { page_size: limit });

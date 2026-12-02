@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-01
+- Amended: 2026-12-01, the console's own users list carries each account's stage and logs each look (#545)
 
 ## Context
 
@@ -85,6 +86,16 @@ None of this fits the rules Xomoni has kept so far:
 - The super-admin's console grows a brand section (BB.8), on the four functions. The audit log names the new actions in plain words.
 - `supabase/tests/database/brand_*.test.sql` proves the rules: isolation between two people on every table, the direct writes refused, the functions, the stage, the admin's gate and audit, delete and export. `exposure.test.sql` lists the new grants and functions.
 - A person who calls the functions directly can shape their own rows within the checks. If that is ever abused, rows from the server can be signed with a key only it holds.
+
+## Amended 2026-12-01: the stage on the console's users list (#545)
+
+The console's users list (`admin_users`, #516) shows each account's stage and last brand activity, keeps one stage, and sorts by the last activity, instead of a second list from `admin_brand_users`:
+
+1. `admin_users` takes a `stage`, refused with `22023` when it isn't one of the eight, and gives `stage` and `brand_activity_at` with each row. The last activity is `brand_last_activity(user)`, the newest of a change of the profile, an event, an answer, an interview or coach message; only the database's own functions call it.
+2. A stage is a person's brand data, so `admin_users` now writes `view_brand_users` to `admin_audit` on every call it answers, as `admin_brand_users` does, with the search, the stage and the page. It is no longer `stable`, so the Data API runs it in a transaction that may write.
+3. Why one function: the list's search, sorts and pages stay one call. Two lists, one with the console's columns and one with the stages, can't be stitched page by page, since each sorts and pages its own way. `admin_brand_users` stays, for any reader that needs only the stages; the console doesn't call it.
+
+The console names each look in its audit log in plain words, and shows a test's answers only when a super-admin asks (`admin_brand_answers`, one test at a time). Its database change is `supabase/migrations/*_admin_users_brand_stage.sql`, proven by `supabase/tests/database/admin_users_brand.test.sql`; the console is described in [`apps/web/src/modules/admin`](../../apps/web/src/modules/admin/README.md).
 
 ## Alternatives considered
 

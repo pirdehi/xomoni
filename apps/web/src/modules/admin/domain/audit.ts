@@ -1,5 +1,6 @@
 import { asArray, asNumber, asNullableNumber, asNullableString, asObject, asString, type JsonObject } from './json';
 import { plural } from './format';
+import { stageLabel } from './brand';
 
 /** One line of the console's audit log: who did what to which account, and when. */
 export interface AuditEntry {
@@ -11,7 +12,10 @@ export interface AuditEntry {
   readonly actor: string | null;
   /** The super-admin's email, or null once their account is gone. */
   readonly actorEmail: string | null;
-  /** What was done, as the database names it: `ban`, `unban`, `sign_out` or `delete`. */
+  /**
+   * What was done, as the database names it: `ban`, `unban`, `sign_out` or `delete`; or what brand data was looked at
+   * (#545): `view_brand_users`, `view_brand`, `view_brand_answers` or `view_brand_funnel`.
+   */
   readonly action: string;
   /** The account acted on, or null once it is gone (a deletion). */
   readonly target: string | null;
@@ -40,8 +44,20 @@ export function parseAuditLog(json: unknown): AuditEntry[] {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id);
 }
 
-/** The kinds of action the log names in plain words. */
-export type AuditKind = 'signed-out' | 'suspended' | 'restored' | 'deleted' | 'other';
+/** The kinds of line the log names in plain words: an action on an account, or a look at brand data (#545). */
+export type AuditKind =
+  | 'signed-out'
+  | 'suspended'
+  | 'restored'
+  | 'deleted'
+  | 'viewed-list'
+  | 'viewed-brand'
+  | 'viewed-answers'
+  | 'viewed-funnel'
+  | 'other';
+
+/** The kinds that are looks at a person's brand data rather than actions on an account (ADR-0050). */
+export const VIEW_KINDS: readonly AuditKind[] = ['viewed-list', 'viewed-brand', 'viewed-answers', 'viewed-funnel'];
 
 /**
  * What kind of action a line records, read from the database's name for it (`ban`, `unban`, `sign_out`, `delete`), so a
@@ -49,6 +65,13 @@ export type AuditKind = 'signed-out' | 'suspended' | 'restored' | 'deleted' | 'o
  */
 export function auditKind(entry: Pick<AuditEntry, 'action' | 'detail'>): AuditKind {
   const action = entry.action.toLowerCase().replace(/[^a-z]+/g, '_');
+  if (action.startsWith('view_')) {
+    if (action.includes('answer')) return 'viewed-answers';
+    if (action.includes('funnel')) return 'viewed-funnel';
+    if (action.includes('users')) return 'viewed-list';
+    if (action.includes('brand')) return 'viewed-brand';
+    return 'other';
+  }
   if (/sign_?out/.test(action)) return 'signed-out';
   if (action.includes('delete')) return 'deleted';
   if (/unban|restore|unsuspend/.test(action)) return 'restored';
@@ -60,6 +83,18 @@ export function auditKind(entry: Pick<AuditEntry, 'action' | 'detail'>): AuditKi
 function humanize(action: string): string {
   const words = action.replace(/[_.-]+/g, ' ').trim();
   return words ? words.charAt(0).toUpperCase() + words.slice(1) : 'Unknown action';
+}
+
+/** What a look at the accounts list asked for, in words: `search “grace”, stage Testing, page 2`; empty for none. */
+function listQuery(detail: JsonObject): string {
+  const parts: string[] = [];
+  const search = asNullableString(detail.search);
+  if (search) parts.push(`search “${search}”`);
+  const stage = asNullableString(detail.stage);
+  if (stage) parts.push(`stage ${stageLabel(stage)}`);
+  const page = asNullableNumber(detail.page_index);
+  if (page !== null && page > 0) parts.push(`page ${page + 1}`);
+  return parts.join(', ');
 }
 
 /** What a line of the log says happened, in plain words: "Signed out everywhere (3 sessions ended)". */
@@ -75,6 +110,16 @@ export function describeAudit(entry: Pick<AuditEntry, 'action' | 'detail'>): str
       return 'Restored the account';
     case 'deleted':
       return 'Deleted the account';
+    case 'viewed-list': {
+      const query = listQuery(entry.detail);
+      return query ? `Viewed the accounts’ brand stages (${query})` : 'Viewed the accounts’ brand stages';
+    }
+    case 'viewed-brand':
+      return 'Viewed the brand journey';
+    case 'viewed-answers':
+      return 'Viewed a test’s answers';
+    case 'viewed-funnel':
+      return 'Viewed the brand funnel';
     case 'other':
       return humanize(entry.action);
   }

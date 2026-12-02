@@ -3,6 +3,26 @@ import { render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import TermsPage from './page';
 
+describe('the terms of use and the brand book (#547)', () => {
+  it('add the brand book’s clause before the warranty, dated the day it was added', () => {
+    render(<TermsPage />);
+    expect(screen.getByText(/^Last updated/)).toHaveTextContent('Last updated December 1, 2026');
+    const clause = screen.getByRole('heading', { level: 2, name: 'The brand book' });
+    const warranty = screen.getByRole('heading', { level: 2, name: 'No warranty' });
+    expect(clause.compareDocumentPosition(warranty) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const main = screen.getByRole('main');
+    expect(main).toHaveTextContent('You must be 18 or over.');
+    expect(main).toHaveTextContent('written by an AI from what you give it');
+    expect(main).toHaveTextContent('not a psychological, medical or other professional assessment');
+    expect(main).toHaveTextContent('is your decision and your responsibility');
+    expect(
+      within(main)
+        .getAllByRole('link', { name: 'Privacy Policy' })
+        .map((link) => link.getAttribute('href')),
+    ).toEqual(['/privacy#brand-book', '/privacy']);
+  });
+});
+
 describe('the terms of use and paid plans (#420)', () => {
   afterEach(() => {
     vi.unstubAllEnvs();

@@ -1,5 +1,6 @@
 // The brand book's addresses on xomoni.com (#541). Every one of them is behind the `BRAND_BOOK` switch and needs a
 // session: signed out, a visitor goes to sign in and comes back. Pure.
+import { BRAND_PRIVACY_SECTION_ID } from './privacy';
 
 /** The brand book's pages. */
 export const BRAND_ROUTES = {
@@ -10,7 +11,7 @@ export const BRAND_ROUTES = {
   /** The four tests: each one's state, date, results and retake. */
   tests: '/brand/tests',
   /** The privacy policy's section on the brand book. */
-  privacy: '/privacy#brand-book',
+  privacy: `/privacy#${BRAND_PRIVACY_SECTION_ID}`,
 } as const;
 
 /** The page that takes one session of a test. */

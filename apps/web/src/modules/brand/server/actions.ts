@@ -4,13 +4,21 @@
 // authenticator app acts only from a session that gave a code), takes only ids and the form's fields from the page, and
 // never a score: the database scores a test when it is finished (ADR-0052). Answers are saved through the route
 // handler `answers-route.ts`, which a page can still reach as it closes.
+//
+// And *Delete my brand data*, from the account page (#547, ADR-0050). It needs no switch, since only someone with brand
+// data sees it, but it checks the session again too (`requireViewer`), then the typed word, before the database is
+// asked; the database deletes the caller's rows only, in one transaction. Nothing here acts on X (ADR-0006).
 import { redirect } from 'next/navigation';
+import { requireViewer } from '@/modules/auth/server/session';
+import { deleteBrandData } from '../application/my-data';
 import { beginTest, finishTest as finishTestCase, startBrand as startBrandCase } from '../application/use-cases';
 import { isSessionId } from '../domain/answer-write';
+import { DELETE_MESSAGES } from '../domain/my-data';
 import { BRAND_PROBLEM_MESSAGES, type BrandProblem } from '../domain/problems';
 import { BRAND_ROUTES, resultsPath, testPath } from '../domain/routes';
 import type { StartField } from '../domain/start';
 import { requireBrandSession } from './access';
+import { brandDataStore } from './brand-data';
 
 /** What the start form gets back when it didn't go on: each wrong field's message, or a message for the whole form. */
 export interface StartFormState {
@@ -72,4 +80,19 @@ export async function finishTest(sessionId: unknown): Promise<TestActionState> {
   const result = await finishTestCase(store, sessionId);
   if (!result.ok) return { error: messageFor(result.problem, 'finish test', result.detail) };
   redirect(resultsPath(result.value));
+}
+
+/** What the deletion hands back to the account page's card: done, or a message safe to show. */
+export interface BrandDataActionState {
+  /** The brand data is gone. */
+  deleted?: boolean;
+  /** Why nothing was deleted. */
+  error?: string;
+}
+
+/** Deletes all of the signed-in person's brand data, when the form's `confirm` field is exactly `delete`. */
+export async function deleteMyBrandData(form: FormData): Promise<BrandDataActionState> {
+  await requireViewer('/account');
+  const outcome = await deleteBrandData(await brandDataStore(), form.get('confirm'));
+  return outcome.ok ? { deleted: true } : { error: DELETE_MESSAGES[outcome.problem] };
 }

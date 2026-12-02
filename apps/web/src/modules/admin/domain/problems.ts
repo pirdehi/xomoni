@@ -15,6 +15,12 @@ export const ADMIN_PROBLEM_MESSAGES: Readonly<Record<AdminProblem, string>> = {
   failed: 'That didn’t work. Try again in a moment.',
 };
 
+/**
+ * The words for a test whose answers are gone (#545): deleted with the person's brand data after the page opened, or
+ * never there.
+ */
+export const ANSWERS_GONE = 'These answers are gone: the test no longer exists. Reload the page to see what is left.';
+
 /** A failure of the console's store, with the problem to show and the database's own words for the logs. */
 export class AdminError extends Error {
   /** What to tell the super-admin. */

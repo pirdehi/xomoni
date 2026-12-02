@@ -1057,6 +1057,7 @@ export type Database = {
           page_size?: number;
           search?: string;
           sort?: string;
+          stage?: string;
         };
         Returns: Json;
       };
@@ -1092,6 +1093,7 @@ export type Database = {
         Args: { max_entries?: number; query?: string; tags?: string[] };
         Returns: Json;
       };
+      brand_last_activity: { Args: { target: string }; Returns: string };
       brand_log_ai_usage: {
         Args: {
           model: string;

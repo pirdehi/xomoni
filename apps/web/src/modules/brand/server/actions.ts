@@ -9,20 +9,27 @@
 // updating one analysis. Each also takes the person's rate limit and runs one at a time per person and task; the
 // brand AI is called only from here, through the gateway, which checks the session and the budget again.
 //
+// And *Delete my brand data*, from the account page (#547, ADR-0050). It needs no switch, since only someone with brand
+// data sees it, but it checks the session again too (`requireViewer`), then the typed word, before the database is
+// asked; the database deletes the caller's rows only, in one transaction. Nothing here acts on X (ADR-0006).
+//
 // The brand book (#543): creating it, making each section, putting it together, saving an edit, restoring a version
 // and recording an export. Their work is in `book-actions.ts`; they are here because a page may call the server only
 // through this file.
 import { redirect } from 'next/navigation';
+import { requireViewer } from '@/modules/auth/server/session';
 import { type AnalysisMode, makeAnalysis } from '../application/analyses';
 import {
   answerInterview,
   finishInterview as finishInterviewCase,
   startInterview as startInterviewCase,
 } from '../application/interview';
+import { deleteBrandData } from '../application/my-data';
 import { beginTest, finishTest as finishTestCase, startBrand as startBrandCase } from '../application/use-cases';
 import type { AnalysisSummary } from '../domain/analyses';
 import { isSessionId } from '../domain/answer-write';
 import type { InterviewView } from '../domain/interview';
+import { DELETE_MESSAGES } from '../domain/my-data';
 import { BRAND_PROBLEM_MESSAGES, type BrandProblem, isAiProblem } from '../domain/problems';
 import { BRAND_ROUTES, resultsPath, testPath } from '../domain/routes';
 import type { StartField } from '../domain/start';
@@ -36,6 +43,7 @@ import {
   restoreBookVersionWork,
   saveBrandBookWork,
 } from './book-actions';
+import { brandDataStore } from './brand-data';
 import { aiLimiter, brandOnce, interviewLimiter } from './limits';
 
 /** What the start form gets back when it didn't go on: each wrong field's message, or a message for the whole form. */
@@ -185,6 +193,21 @@ export async function generateAnalysis(kind: unknown): Promise<BrandActionState 
  */
 export async function regenerateAnalysis(kind: unknown): Promise<BrandActionState & { analysis?: AnalysisSummary }> {
   return analysisAction(kind, 'update');
+}
+
+/** What the deletion hands back to the account page's card: done, or a message safe to show. */
+export interface BrandDataActionState {
+  /** The brand data is gone. */
+  deleted?: boolean;
+  /** Why nothing was deleted. */
+  error?: string;
+}
+
+/** Deletes all of the signed-in person's brand data, when the form's `confirm` field is exactly `delete`. */
+export async function deleteMyBrandData(form: FormData): Promise<BrandDataActionState> {
+  await requireViewer('/account');
+  const outcome = await deleteBrandData(await brandDataStore(), form.get('confirm'));
+  return outcome.ok ? { deleted: true } : { error: DELETE_MESSAGES[outcome.problem] };
 }
 
 // ── The brand book (#543) ────────────────────────────────────────────────────────────────────

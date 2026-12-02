@@ -1,4 +1,5 @@
 import type { AuditEntry } from '../domain/audit';
+import type { BrandFunnel, BrandJourney, TestAnswers } from '../domain/brand-journey';
 import type { Overview } from '../domain/overview';
 import type { PublishedPlan } from '../domain/plan';
 import type { ConsoleSignInProblem } from '../domain/sign-in';
@@ -15,10 +16,19 @@ export interface ConsoleStore {
   isSuperadmin(): Promise<boolean>;
   /** The overview's counts. */
   overview(): Promise<Overview>;
-  /** One page of accounts, searched and sorted. */
+  /** One page of accounts, searched, kept to one brand stage and sorted; the database logs the look (#545). */
   users(query: UserQuery, pageSize: number): Promise<UserPage>;
   /** One account in full, or null when there is none with this id. */
   user(id: string): Promise<UserDetail | null>;
+  /**
+   * One person's brand journey, whole but for their answers, or null when there is no such account (#545). The
+   * database logs the look, a missing account's too.
+   */
+  brandJourney(id: string): Promise<BrandJourney | null>;
+  /** One test's answers, only when asked, or null when there is no such test; the database logs the look. */
+  brandAnswers(sessionId: string): Promise<TestAnswers | null>;
+  /** How many accounts are at and past each stage of the brand journey; the database logs the look. */
+  brandFunnel(): Promise<BrandFunnel>;
   /** The newest lines of the audit log, at most `limit`. */
   auditLog(limit: number): Promise<AuditEntry[]>;
   /** The maintainer's published plan, or null before the first is published. */

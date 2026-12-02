@@ -22,6 +22,8 @@ export const BRAND_ROUTES = {
   bookVersions: '/brand/book/versions',
   /** The brand book as A4 pages, to print or save as a PDF (#543). */
   bookPrint: '/brand/book/print',
+  /** The brand coach: questions about the person's own brand, once they agreed (#546). */
+  coach: '/brand/coach',
   /** The privacy policy's section on the brand book. */
   privacy: `/privacy#${BRAND_PRIVACY_SECTION_ID}`,
 } as const;

@@ -7,7 +7,8 @@
 //
 // The interview and the analyses (#542): starting the interview, saving an answer, finishing it, and making or
 // updating one analysis. Each also takes the person's rate limit and runs one at a time per person and task; the
-// brand AI is called only from here, through the gateway, which checks the session and the budget again.
+// brand AI is called only from here, through the gateway, which checks the session and the budget again. The coach
+// (#546) asks one question the same way, its words its own (`domain/coach.ts`).
 //
 // And *Delete my brand data*, from the account page (#547, ADR-0050). It needs no switch, since only someone with brand
 // data sees it, but it checks the session again too (`requireViewer`), then the typed word, before the database is
@@ -19,6 +20,7 @@
 import { redirect } from 'next/navigation';
 import { requireViewer } from '@/modules/auth/server/session';
 import { type AnalysisMode, makeAnalysis } from '../application/analyses';
+import { type CoachExchange, askCoach as askCoachCase } from '../application/coach';
 import {
   answerInterview,
   finishInterview as finishInterviewCase,
@@ -28,6 +30,7 @@ import { deleteBrandData } from '../application/my-data';
 import { beginTest, finishTest as finishTestCase, startBrand as startBrandCase } from '../application/use-cases';
 import type { AnalysisSummary } from '../domain/analyses';
 import { isSessionId } from '../domain/answer-write';
+import { coachProblemMessage } from '../domain/coach';
 import type { InterviewView } from '../domain/interview';
 import { DELETE_MESSAGES } from '../domain/my-data';
 import { BRAND_PROBLEM_MESSAGES, type BrandProblem, isAiProblem } from '../domain/problems';
@@ -44,7 +47,7 @@ import {
   saveBrandBookWork,
 } from './book-actions';
 import { brandDataStore } from './brand-data';
-import { aiLimiter, brandOnce, interviewLimiter } from './limits';
+import { aiLimiter, brandOnce, coachLimiter, interviewLimiter } from './limits';
 
 /** What the start form gets back when it didn't go on: each wrong field's message, or a message for the whole form. */
 export interface StartFormState {
@@ -193,6 +196,28 @@ export async function generateAnalysis(kind: unknown): Promise<BrandActionState 
  */
 export async function regenerateAnalysis(kind: unknown): Promise<BrandActionState & { analysis?: AnalysisSummary }> {
   return analysisAction(kind, 'update');
+}
+
+/** What a question to the coach gets back: the question and its answer to show, or the problem and its message. */
+export interface CoachActionState extends BrandActionState {
+  readonly exchange?: CoachExchange;
+}
+
+/**
+ * Asks the brand coach `question` (#546), exactly as typed, at most 2,000 characters: the gateway classifies it,
+ * answers it within the brand domain, and checks the answer. Stored with the guardrail's verdict once answered: the
+ * answer, the fixed refusal for a question outside the domain, or the safe fallback for a clinical one. Before consent,
+ * the start page. A failure stores nothing and says what to do in the coach's own words, never the model's.
+ */
+export async function askCoach(question: unknown): Promise<CoachActionState> {
+  const { viewer, store } = await requireBrandSession(BRAND_ROUTES.coach);
+  const deps = { store, ai: brandAi, allow: coachLimiter, once: brandOnce };
+  const result = await askCoachCase(deps, viewer.id, question);
+  if (result.ok) return { exchange: result.value };
+  if (result.problem === 'consent_required') redirect(BRAND_ROUTES.start);
+  if (result.problem === 'failed' || isAiProblem(result.problem))
+    console.error('brand: ask coach failed', result.detail);
+  return { error: coachProblemMessage(result.problem), problem: result.problem };
 }
 
 /** What the deletion hands back to the account page's card: done, or a message safe to show. */

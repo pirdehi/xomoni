@@ -1,6 +1,7 @@
-import type { PromptInput } from '../domain/ai-input';
+import type { CoachInput, PromptInput } from '../domain/ai-input';
 import type { AnalysisContent, AnalysisKind, AnalysisRecord, AnalysisSummary } from '../domain/analyses';
 import type { AnswerChanges } from '../domain/answer-write';
+import type { CoachMessage, CoachRole, CoachTurn } from '../domain/coach';
 import type { TestRecord } from '../domain/history';
 import type { FinishedInterview, InterviewTurn, TurnRole } from '../domain/interview';
 import type { TestScores } from '../domain/scoring';
@@ -52,6 +53,14 @@ export interface BrandStore {
     model: string;
     promptVersion: number;
   }): Promise<string>;
+
+  // The brand coach (#546).
+  /** The person's latest `limit` coach messages, oldest first. */
+  coachMessages(limit: number): Promise<CoachMessage[]>;
+  /** Adds one message to the person's conversation with the coach, with the guardrail's verdict; the message as stored. */
+  addCoachMessage(role: CoachRole, content: string, inDomain: boolean): Promise<CoachMessage>;
+  /** The sections of the person's brand book's current version, as stored, or null before there is one (#543). */
+  currentBook(): Promise<unknown>;
 }
 
 /** Whether a person (by key) may write now; when not, how long until they may. */
@@ -76,6 +85,26 @@ export interface BrandAi {
   interview(input: PromptInput): Promise<AiOutcome<readonly string[]>>;
   /** One analysis of `kind` from the person's data and interview, as the brand book's blocks. */
   analysis(kind: AnalysisKind, input: PromptInput): Promise<AiOutcome<unknown>>;
+  /**
+   * The coach's answer to `question` (#546), with the conversation so far and the person's data, behind the domain
+   * guardrail on the question and on the answer: the answer, the fixed refusal, or the safe fallback. Costs two calls.
+   */
+  coach(question: string, history: readonly CoachTurn[], input: CoachInput): Promise<AiOutcome<CoachReply>>;
+  /** How many brand AI calls the person has left today, or null when that can't be told. Never calls the model. */
+  callsLeftToday(): Promise<number | null>;
+  /** What the coach answers instead of a clinical, diagnostic or medical statement, as the gateway words it. */
+  readonly safeFallback: string;
+}
+
+/**
+ * The coach's answer as the person sees it (#546): the model's answer (`none`), the fixed refusal for a question
+ * outside the brand domain (`refused`, never the model's words), or the safe fallback for an answer that made a
+ * clinical statement (`unsafe`). `inDomain` is what `brand_coach_messages.in_domain` keeps for the exchange.
+ */
+export interface CoachReply {
+  readonly answer: string;
+  readonly inDomain: boolean;
+  readonly guarded: 'none' | 'refused' | 'unsafe';
 }
 
 /**

@@ -1,0 +1,323 @@
+// @vitest-environment happy-dom
+import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Component, type ReactNode } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { COACH_ANSWER, DEFAULT_REFUSAL, SAFE_FALLBACK } from '@test/fakes/brand';
+import { COACH_PROBLEM_MESSAGES, type CoachEntry, coachProblemMessage } from '../domain/coach';
+import { BRAND_PROBLEM_MESSAGES } from '../domain/problems';
+import { type CoachActionState, askCoach } from '../server/actions';
+import { CoachChat } from './coach';
+import {
+  COACH_BOUNDARY,
+  COACH_EMPTY,
+  COACH_NEXT_STEPS,
+  COACH_STARTERS,
+  COACH_THINKING,
+  REFUSAL_TAG,
+  SAFETY_TAG,
+  questionsLeftText,
+} from './coach-content';
+
+vi.mock('../server/actions', () => ({ askCoach: vi.fn() }));
+const ask = vi.mocked(askCoach);
+
+/** One entry of the conversation. */
+const entry = (n: number, kind: CoachEntry['kind'], text: string): CoachEntry => ({
+  id: `e${String(n)}`,
+  kind,
+  text,
+  at: `2026-12-02T09:0${String(n)}:00Z`,
+});
+
+/** A question and its answer, as the action gives them back. */
+const exchange = (question: string, answer: string, kind: CoachEntry['kind'] = 'answer', left: number | null = 19) => ({
+  exchange: { question: entry(8, 'question', question), answer: entry(9, kind, answer), questionsLeft: left },
+});
+
+const box = () => screen.getByRole('textbox', { name: 'Your question' });
+const askButton = () => screen.getByRole('button', { name: /^(Ask|Asking…)$/ });
+const announcer = () => screen.getByTestId('coach-announcer');
+
+function renderChat(props: Partial<Parameters<typeof CoachChat>[0]> = {}) {
+  return render(<CoachChat entries={[]} questionsLeft={20} nextStep={null} {...props} />);
+}
+
+beforeEach(() => {
+  ask.mockReset();
+  ask.mockResolvedValue(exchange('How do I position my brand?', COACH_ANSWER));
+});
+
+describe('the coach’s page (#546): empty', () => {
+  it('says what the coach does, its boundary, and offers starter questions', () => {
+    renderChat();
+    expect(screen.getByRole('heading', { level: 1, name: 'Your brand coach' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Your conversation' })).toBeInTheDocument();
+    expect(screen.getByText(COACH_EMPTY)).toBeInTheDocument();
+    expect(screen.getByText(COACH_BOUNDARY)).toBeInTheDocument();
+    expect(screen.getByText(questionsLeftText(20))).toBeInTheDocument();
+    const starters = screen.getByRole('list', { name: 'Starter questions' });
+    expect(starters.querySelectorAll('button')).toHaveLength(COACH_STARTERS.length);
+  });
+
+  it('puts a starter in the box, focused, and asks nothing until the person asks', async () => {
+    renderChat();
+    await userEvent.click(screen.getByRole('button', { name: COACH_STARTERS[2] }));
+    expect(box()).toHaveValue(COACH_STARTERS[2]);
+    expect(box()).toHaveFocus();
+    expect(ask).not.toHaveBeenCalled();
+    await userEvent.click(askButton());
+    expect(ask).toHaveBeenCalledWith(COACH_STARTERS[2]);
+  });
+
+  it('says calmly what makes the answers better before the analyses, with a link to the next step', () => {
+    renderChat({ nextStep: 'interview' });
+    expect(screen.getByText(COACH_NEXT_STEPS.interview.text, { exact: false })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to your interview' })).toHaveAttribute('href', '/brand/interview');
+    const { unmount } = renderChat({ nextStep: null });
+    expect(screen.getAllByRole('link', { name: /^Go to your/ })).toHaveLength(1);
+    unmount();
+  });
+});
+
+describe('the coach’s page (#546): a question', () => {
+  it('sends the question as typed, shows the answer, reads it out, and gives the focus back to the box', async () => {
+    renderChat();
+    await userEvent.type(box(), 'How do I position my brand?');
+    await userEvent.click(askButton());
+    expect(ask).toHaveBeenCalledWith('How do I position my brand?');
+    expect(await screen.findByText(COACH_ANSWER)).toBeInTheDocument();
+    expect(screen.getByText('How do I position my brand?')).toBeInTheDocument();
+    expect(announcer()).toHaveAttribute('aria-live', 'polite');
+    expect(announcer()).toHaveTextContent(`The coach answered: ${COACH_ANSWER}`);
+    expect(box()).toHaveValue('');
+    expect(box()).toHaveFocus();
+    expect(screen.getByText(questionsLeftText(19))).toBeInTheDocument();
+    expect(screen.queryByText(COACH_EMPTY)).not.toBeInTheDocument();
+  });
+
+  it('brings a new exchange into view, and leaves the conversation as loaded where it is', async () => {
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => undefined);
+    renderChat({ entries: [entry(1, 'question', 'Hi?'), entry(2, 'answer', 'Hello.')] });
+    expect(scroll).not.toHaveBeenCalled();
+    await userEvent.type(box(), 'My brand?');
+    await userEvent.click(askButton());
+    await screen.findByText(COACH_ANSWER);
+    expect(scroll).toHaveBeenCalledWith({ block: 'nearest' });
+    scroll.mockRestore();
+  });
+
+  it('asks with Enter, and Shift+Enter starts a new line', async () => {
+    renderChat();
+    await userEvent.type(box(), 'First line{Shift>}{Enter}{/Shift}second line');
+    expect(box()).toHaveValue('First line\nsecond line');
+    expect(ask).not.toHaveBeenCalled();
+    await userEvent.type(box(), '{Enter}');
+    expect(ask).toHaveBeenCalledWith('First line\nsecond line');
+  });
+
+  it('works by keyboard alone: Tab to Ask, then Enter', async () => {
+    renderChat({ entries: [entry(1, 'question', 'Hi?'), entry(2, 'answer', 'Hello.')] });
+    await userEvent.click(box());
+    await userEvent.keyboard('My brand?');
+    await userEvent.tab();
+    expect(askButton()).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(ask).toHaveBeenCalledWith('My brand?');
+    await waitFor(() => expect(box()).toHaveFocus());
+  });
+
+  it('says the coach is thinking while it answers, and asks once however often Ask is pressed', async () => {
+    let resolve: ((value: CoachActionState) => void) | undefined;
+    ask.mockReturnValue(new Promise((r) => (resolve = r)));
+    renderChat();
+    await userEvent.type(box(), 'My brand?');
+    await userEvent.click(askButton());
+    expect(await screen.findByRole('status')).toHaveTextContent(COACH_THINKING);
+    expect(askButton()).toHaveTextContent('Asking…');
+    expect(askButton()).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(askButton());
+    await userEvent.type(box(), '{Enter}');
+    expect(ask).toHaveBeenCalledTimes(1);
+    await act(async () => resolve?.(exchange('My brand?', COACH_ANSWER)));
+    expect(await screen.findByText(COACH_ANSWER)).toBeInTheDocument();
+  });
+});
+
+describe('the coach’s page (#546): input that can’t be sent', () => {
+  it('refuses a blank question without asking', async () => {
+    renderChat();
+    await userEvent.type(box(), '   ');
+    await userEvent.click(askButton());
+    expect(screen.getByText(COACH_PROBLEM_MESSAGES.blank_answer!)).toBeInTheDocument();
+    expect(ask).not.toHaveBeenCalled();
+    expect(box()).toHaveFocus();
+  });
+
+  it('counts the characters, and refuses more than 2,000 at once', async () => {
+    renderChat();
+    expect(screen.getByText(/^0 of 2,000 characters\./)).toBeInTheDocument();
+    await userEvent.type(box(), 'Hi 😀');
+    expect(screen.getByText(/^4 of 2,000 characters\./)).toBeInTheDocument();
+    await userEvent.clear(box());
+    await userEvent.click(box());
+    await userEvent.paste('x'.repeat(2001));
+    expect(screen.getByText(/^2,001 of 2,000 characters\./)).toBeInTheDocument();
+    expect(screen.getByText(coachProblemMessage('too_large'))).toBeInTheDocument();
+    expect(askButton()).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.type(box(), '{Enter}');
+    expect(ask).not.toHaveBeenCalled();
+  });
+});
+
+describe('the coach’s page (#546): refusals and the safe fallback', () => {
+  it('shows a refusal calmly, tagged, never as an error', async () => {
+    ask.mockResolvedValue(exchange('Give me a pasta recipe.', DEFAULT_REFUSAL, 'refusal'));
+    renderChat();
+    await userEvent.type(box(), 'Give me a pasta recipe.');
+    await userEvent.click(askButton());
+    const refusal = (await screen.findByText(DEFAULT_REFUSAL)).closest('li');
+    expect(refusal).toHaveAttribute('data-kind', 'refusal');
+    expect(refusal).toHaveTextContent(`Coach · ${REFUSAL_TAG}`);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(announcer()).toHaveTextContent(DEFAULT_REFUSAL);
+  });
+
+  it('shows the safe fallback for a clinical question, tagged', async () => {
+    ask.mockResolvedValue(exchange('Do I have a disorder?', SAFE_FALLBACK, 'safety'));
+    renderChat();
+    await userEvent.type(box(), 'Do I have a disorder?');
+    await userEvent.click(askButton());
+    const fallback = (await screen.findByText(SAFE_FALLBACK)).closest('li');
+    expect(fallback).toHaveAttribute('data-kind', 'safety');
+    expect(fallback).toHaveTextContent(`Coach · ${SAFETY_TAG}`);
+  });
+
+  it('shows a stored conversation in order, each message by who wrote it', () => {
+    renderChat({
+      entries: [
+        entry(1, 'question', 'My brand?'),
+        entry(2, 'answer', COACH_ANSWER),
+        entry(3, 'question', 'A recipe?'),
+        entry(4, 'refusal', DEFAULT_REFUSAL),
+        entry(5, 'question', 'A disorder?'),
+        entry(6, 'safety', SAFE_FALLBACK),
+      ],
+    });
+    const items = screen.getAllByRole('listitem').filter((item) => item.hasAttribute('data-kind'));
+    expect(items.map((item) => item.getAttribute('data-kind'))).toEqual([
+      'question',
+      'answer',
+      'question',
+      'refusal',
+      'question',
+      'safety',
+    ]);
+    expect(items[0]).toHaveTextContent('You');
+    expect(items[1]).toHaveTextContent('Coach');
+    expect(screen.queryByRole('list', { name: 'Starter questions' })).not.toBeInTheDocument();
+  });
+
+  it('shows HTML in a question or an answer as text, never as markup', () => {
+    const html = '<b>bold</b><img src=x onerror="alert(1)"><script>alert(2)</script>';
+    const { container } = renderChat({ entries: [entry(1, 'question', html), entry(2, 'answer', `Answer ${html}`)] });
+    expect(screen.getByText(html)).toBeInTheDocument();
+    expect(screen.getByText(`Answer ${html}`)).toBeInTheDocument();
+    expect(container.querySelector('b, img, script')).toBeNull();
+  });
+});
+
+describe('the coach’s page (#546): failures', () => {
+  it('says calmly why there is no answer, keeps the question, and tries again', async () => {
+    ask.mockResolvedValueOnce({ error: BRAND_PROBLEM_MESSAGES.ai_busy, problem: 'ai_busy' });
+    renderChat();
+    await userEvent.type(box(), 'My brand?');
+    await userEvent.click(askButton());
+    expect(await screen.findByRole('alert')).toHaveTextContent(BRAND_PROBLEM_MESSAGES.ai_busy);
+    expect(box()).toHaveValue('My brand?');
+    expect(box()).toHaveFocus();
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText(COACH_ANSWER)).toBeInTheDocument();
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(ask).toHaveBeenLastCalledWith('My brand?');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('says it failed when the request didn’t get through, and when the answer has no message', async () => {
+    ask.mockRejectedValueOnce(new Error('offline'));
+    renderChat();
+    await userEvent.type(box(), 'My brand?');
+    await userEvent.click(askButton());
+    expect(await screen.findByRole('alert')).toHaveTextContent(BRAND_PROBLEM_MESSAGES.failed);
+    ask.mockResolvedValueOnce({});
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(COACH_PROBLEM_MESSAGES.failed!));
+  });
+
+  it('says to sign in again when the session has ended, keeping the question', async () => {
+    ask.mockResolvedValueOnce({ error: BRAND_PROBLEM_MESSAGES.signed_out, problem: 'signed_out' });
+    renderChat();
+    await userEvent.type(box(), 'My brand?');
+    await userEvent.click(askButton());
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sign in again');
+    expect(box()).toHaveValue('My brand?');
+  });
+
+  it('lets the not-found page take over when the brand book was switched off', async () => {
+    class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+      override state = { failed: false };
+      static getDerivedStateFromError() {
+        return { failed: true };
+      }
+      override render() {
+        return this.state.failed ? <p>Not found</p> : this.props.children;
+      }
+    }
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    ask.mockRejectedValueOnce(Object.assign(new Error('off'), { digest: 'NEXT_HTTP_ERROR_FALLBACK;404' }));
+    render(
+      <Boundary>
+        <CoachChat entries={[]} questionsLeft={20} nextStep={null} />
+      </Boundary>,
+    );
+    await userEvent.type(box(), 'My brand?');
+    await userEvent.click(askButton());
+    expect(await screen.findByText('Not found')).toBeInTheDocument();
+    quiet.mockRestore();
+  });
+});
+
+describe('the coach’s page (#546): the day’s questions', () => {
+  it('says come back tomorrow, calmly, once they are used, keeping the conversation', () => {
+    renderChat({ questionsLeft: 0, entries: [entry(1, 'question', 'My brand?'), entry(2, 'answer', COACH_ANSWER)] });
+    expect(screen.getByRole('status')).toHaveTextContent(COACH_PROBLEM_MESSAGES.ai_tomorrow!);
+    expect(screen.getByText(COACH_ANSWER)).toBeInTheDocument();
+    expect(box()).toBeDisabled();
+    expect(askButton()).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByText(questionsLeftText(0))).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('turns to come back tomorrow when the budget runs out on a question, keeping the question', async () => {
+    ask.mockResolvedValueOnce({ error: COACH_PROBLEM_MESSAGES.ai_tomorrow, problem: 'ai_tomorrow' });
+    renderChat({ questionsLeft: 1 });
+    expect(screen.getByText(questionsLeftText(1))).toBeInTheDocument();
+    await userEvent.type(box(), 'My brand?');
+    await userEvent.click(askButton());
+    expect(await screen.findByRole('status')).toHaveTextContent('Come back tomorrow');
+    expect(box()).toHaveValue('My brand?');
+    expect(box()).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  });
+
+  it('says nothing of the count when it can’t be told', () => {
+    renderChat({ questionsLeft: null });
+    expect(screen.queryByText(/left today/)).not.toBeInTheDocument();
+  });
+
+  it('words the count for one and for many', () => {
+    expect(questionsLeftText(1)).toBe('1 question left today.');
+    expect(questionsLeftText(1234)).toBe('1,234 questions left today.');
+    expect(questionsLeftText(0)).toBe('No questions left today.');
+  });
+});

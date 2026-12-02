@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { allFourTaken, latestTakes, promptInput, sessionsOf, takenAt } from './ai-input';
+import {
+  SECTIONS_KEPT_FROM_AI,
+  allFourTaken,
+  coachInput,
+  latestTakes,
+  promptInput,
+  sessionsOf,
+  takenAt,
+} from './ai-input';
 import type { TestRecord } from './history';
 import { splitInterviews } from './interview';
 import type { BrandProfile } from './start';
@@ -120,5 +128,95 @@ describe('what the brand AI is told (#542)', () => {
       { question: 'Who do you serve?', answer: 'Founders.' },
       { question: 'What changed?', answer: 'Tickets fell.' },
     ]);
+  });
+});
+
+describe('what the coach is told (#546)', () => {
+  const analysis = (key: string, text = 'Your archetype leads with wisdom.') => ({
+    key,
+    title: `Your ${key} analysis`,
+    blocks: [{ type: 'paragraph', text }],
+  });
+  const [interview] = splitInterviews([
+    { id: 'q1', role: 'assistant', content: 'Who do you serve?', createdAt: '2026-12-01T11:00:00Z' },
+    { id: 'a1', role: 'user', content: 'Founders.', createdAt: '2026-12-01T11:01:00Z' },
+  ]);
+
+  it('is what the person has so far: a test or two, and nothing yet of the interview, analyses or book', () => {
+    const takes = latestTakes(RECORDS.filter((record) => record.key === 'archetypes'));
+    expect(coachInput({ profile: PROFILE, takes, professional: {} })).toEqual({
+      profile: { goal: 'Be known for clear writing', role: 'Technical writer', career_stage: 'Mid-career' },
+      scores: { archetypes: { sage: 63, hero: 88 } },
+      answers: { professional: {} },
+    });
+    expect(coachInput({ profile: PROFILE, takes: {}, professional: {}, interview: null, book: null }).scores).toEqual(
+      {},
+    );
+  });
+
+  it('adds the interview, the latest analysis of each kind and the book’s current sections', () => {
+    const input = coachInput({
+      profile: PROFILE,
+      takes: latestTakes(RECORDS),
+      professional: { role: 'Writer' },
+      interview: interview!,
+      analyses: { archetype: analysis('archetype'), professional: analysis('professional', 'You serve founders.') },
+      book: [
+        { key: 'cover', title: 'Ada’s brand', blocks: [{ type: 'heading', text: 'Clear writing' }] },
+        { key: 'voice', blocks: [{ type: 'list', items: ['Plain', 'Warm'] }] },
+      ],
+    });
+    expect(input.interview).toEqual([{ question: 'Who do you serve?', answer: 'Founders.' }]);
+    expect(input.analyses).toEqual({
+      archetype: analysis('archetype'),
+      professional: analysis('professional', 'You serve founders.'),
+    });
+    expect(input.book).toEqual([
+      { key: 'voice', title: 'Voice and tone', blocks: [{ type: 'list', items: ['Plain', 'Warm'] }] },
+    ]);
+    expect(input.answers.professional).toEqual({ role: 'Writer' });
+  });
+
+  it('never sends the book’s cover, where the person’s name and the book’s title may be (#543)', () => {
+    expect(SECTIONS_KEPT_FROM_AI).toEqual(['cover']);
+    const input = coachInput({
+      profile: PROFILE,
+      takes: {},
+      professional: {},
+      book: [{ key: 'cover', title: 'Ada Lovelace', blocks: [{ type: 'heading', text: 'Ada Lovelace, writer' }] }],
+    });
+    expect(input.book).toBeUndefined();
+    expect(JSON.stringify(input)).not.toMatch(/Ada/);
+  });
+
+  it('reads stored content field by field: an analysis of another shape, or a field it doesn’t know, never goes', () => {
+    const input = coachInput({
+      profile: PROFILE,
+      takes: {},
+      professional: {},
+      analyses: {
+        archetype: { ...analysis('archetype'), secret: 'kept back' },
+        personality: analysis('archetype'),
+        professional: 'just text',
+      },
+      book: [
+        { key: 'story', title: 'T', blocks: [{ type: 'paragraph', text: 'P', email: 'ada@example.com' }], owner: 'u1' },
+        { title: 'No key', blocks: [{ type: 'paragraph', text: 'Left out' }] },
+        { key: 'story', blocks: [] },
+      ],
+    });
+    expect(input.analyses).toBeUndefined();
+    expect(input.book).toEqual([{ key: 'story', title: 'T', blocks: [{ type: 'paragraph', text: 'P' }] }]);
+    expect(JSON.stringify(input)).not.toMatch(/secret|kept back|ada@example|u1|Left out/);
+    expect(coachInput({ profile: PROFILE, takes: {}, professional: {}, book: 'not a book' }).book).toBeUndefined();
+  });
+
+  it('never carries the stage, the consent, a name, an email or anything else of the account', () => {
+    const profile = { ...PROFILE, name: 'Ada', email: 'ada@example.com', userId: 'u1' } as BrandProfile;
+    const input = coachInput({ profile, takes: latestTakes(RECORDS), professional: {}, interview: interview! });
+    const text = JSON.stringify(input);
+    for (const word of ['Ada', 'ada@example.com', 'u1', 'tested', 'brand-2026-12-01', 'consent', 'email', 'name'])
+      expect(text, word).not.toContain(word);
+    expect(Object.keys(input)).toEqual(['profile', 'scores', 'answers', 'interview']);
   });
 });

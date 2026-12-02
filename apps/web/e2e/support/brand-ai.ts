@@ -17,8 +17,16 @@ import { apiSignIn } from './two-factor';
 
 const PROMPTS = path.join(__dirname, '..', '..', 'test', 'fixtures', 'brand-seed', 'prompts');
 
-/** The prompts the interview and the analyses run. */
-const PROMPT_KEYS = ['interview', 'analysis.archetype', 'analysis.personality', 'analysis.professional'] as const;
+/** The prompts the interview, the analyses and the coach (#546, with the guardrail's two) run. */
+const PROMPT_KEYS = [
+  'interview',
+  'analysis.archetype',
+  'analysis.personality',
+  'analysis.professional',
+  'coach',
+  'guardrail.classify',
+  'guardrail.refusal',
+] as const;
 
 /** The consent's version the start page records (`domain/start.ts`). */
 const CONSENT_VERSION = 'brand-2026-12-01';

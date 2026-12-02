@@ -1,0 +1,305 @@
+'use client';
+// /brand/coach (#546): the person asks Xomoni's brand AI about their own brand. The conversation so far is shown oldest
+// first and kept across reloads; each question is sent as typed, and its answer arrives in a polite live region, with
+// the focus back in the question box. A question outside the brand domain gets the fixed refusal, and a clinical one
+// the safe fallback, both shown calmly, never the model's own words. Everything is plain text, as React text, never
+// HTML. The brand AI's failures are calm messages with *Try again*, the question kept; once today's questions are used,
+// the page says to come back tomorrow and keeps the conversation.
+import {
+  Button,
+  Field,
+  MessageBar,
+  MessageBarBody,
+  Spinner,
+  Textarea,
+  makeStyles,
+  mergeClasses,
+  tokens,
+} from '@fluentui/react-components';
+import { Info16Regular } from '@fluentui/react-icons';
+import { type KeyboardEvent, type SyntheticEvent, useEffect, useRef, useState, useTransition } from 'react';
+import { TextLink } from '@/shared/ui/links';
+import {
+  COACH_LIMITS,
+  COACH_PROBLEM_MESSAGES,
+  type CoachEntry,
+  type CoachNextStep,
+  checkQuestion,
+  coachProblemMessage,
+} from '../domain/coach';
+import type { BrandProblem } from '../domain/problems';
+import { charCount } from '../domain/text';
+import { type CoachActionState, askCoach } from '../server/actions';
+import { callAction } from './action-call';
+import { NonClinicalNote, useBrandStyles } from './brand-page';
+import {
+  COACH_BOUNDARY,
+  COACH_EMPTY,
+  COACH_KEYS_HINT,
+  COACH_LEAD,
+  COACH_NEXT_STEPS,
+  COACH_STARTERS,
+  COACH_THINKING,
+  COACH_TITLE,
+  REFUSAL_TAG,
+  SAFETY_TAG,
+  questionsLeftText,
+} from './coach-content';
+import { ProblemBar } from './interview';
+
+const useCoachStyles = makeStyles({
+  log: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: tokens.spacingVerticalM,
+    margin: 0,
+    padding: 0,
+    listStyleType: 'none',
+  },
+  entry: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: tokens.spacingVerticalXS,
+    maxWidth: '90%',
+    padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalM}`,
+    borderRadius: tokens.borderRadiusXLarge,
+    minWidth: 0,
+  },
+  question: {
+    alignSelf: 'flex-end',
+    backgroundColor: tokens.colorBrandBackground2,
+    color: tokens.colorNeutralForeground1,
+  },
+  answer: {
+    alignSelf: 'flex-start',
+    backgroundColor: tokens.colorNeutralBackground3,
+    color: tokens.colorNeutralForeground1,
+  },
+  guarded: {
+    alignSelf: 'flex-start',
+    backgroundColor: tokens.colorNeutralBackground2,
+    border: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
+    color: tokens.colorNeutralForeground2,
+  },
+  who: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: tokens.spacingHorizontalXS,
+    margin: 0,
+    fontSize: tokens.fontSizeBase200,
+    fontWeight: tokens.fontWeightSemibold,
+    color: tokens.colorNeutralForeground3,
+  },
+  text: { margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' },
+  starters: { display: 'flex', flexWrap: 'wrap', gap: tokens.spacingHorizontalS, margin: 0, padding: 0 },
+  starter: { listStyleType: 'none' },
+});
+
+/** Who wrote an entry, and its tag when it is the refusal or the safe fallback. */
+const WHO: Readonly<Record<CoachEntry['kind'], { readonly name: string; readonly tag: string | null }>> = {
+  question: { name: 'You', tag: null },
+  answer: { name: 'Coach', tag: null },
+  refusal: { name: 'Coach', tag: REFUSAL_TAG },
+  safety: { name: 'Coach', tag: SAFETY_TAG },
+};
+
+/** One message of the conversation, as plain text. */
+function Entry({ entry }: { entry: CoachEntry }) {
+  const c = useCoachStyles();
+  const who = WHO[entry.kind];
+  const look = entry.kind === 'question' ? c.question : entry.kind === 'answer' ? c.answer : c.guarded;
+  return (
+    <li className={mergeClasses(c.entry, look)} data-kind={entry.kind}>
+      <p className={c.who}>
+        {who.tag && <Info16Regular aria-hidden />}
+        {who.tag ? `${who.name} · ${who.tag}` : who.name}
+      </p>
+      <p className={c.text} dir="auto">
+        {entry.text}
+      </p>
+    </li>
+  );
+}
+
+/** Before the first question: what to do, and the starter questions, each put in the input when picked. */
+function Starters({ disabled, onPick }: { disabled: boolean; onPick: (question: string) => void }) {
+  const s = useBrandStyles();
+  const c = useCoachStyles();
+  return (
+    <>
+      <p className={s.text}>{COACH_EMPTY}</p>
+      <ul className={c.starters} aria-label="Starter questions">
+        {COACH_STARTERS.map((starter) => (
+          <li key={starter} className={c.starter}>
+            <Button size="small" disabled={disabled} onClick={() => onPick(starter)}>
+              {starter}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/** A refusal the page shows, with what to do next. */
+interface Problem {
+  readonly message: string;
+  readonly problem?: BrandProblem;
+}
+
+/** The coach's page: the conversation, the question box with its counter, and the questions left today. */
+export function CoachChat({
+  entries: initial,
+  questionsLeft: initialLeft,
+  nextStep,
+}: {
+  entries: readonly CoachEntry[];
+  questionsLeft: number | null;
+  nextStep: CoachNextStep;
+}) {
+  const s = useBrandStyles();
+  const c = useCoachStyles();
+  const [entries, setEntries] = useState(initial);
+  const [left, setLeft] = useState(initialLeft);
+  const [draft, setDraft] = useState('');
+  const [fieldError, setFieldError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const [announcement, setAnnouncement] = useState('');
+  const [pending, startTransition] = useTransition();
+  const input = useRef<HTMLTextAreaElement>(null);
+  const lastEntry = useRef<HTMLDivElement>(null);
+
+  // A new exchange is brought into view once it is drawn; the conversation as loaded is left where it is.
+  const loaded = useRef(initial.length);
+  useEffect(() => {
+    if (entries.length > loaded.current) lastEntry.current?.scrollIntoView({ block: 'nearest' });
+  }, [entries.length]);
+
+  const spent = left === 0;
+  const length = charCount(draft);
+  const tooLong = length > COACH_LIMITS.questionChars;
+  const step = nextStep ? COACH_NEXT_STEPS[nextStep] : null;
+
+  const ask = (question: string) => {
+    const check = checkQuestion(question);
+    if (!check.ok) {
+      setFieldError(coachProblemMessage(check.problem === 'too_long' ? 'too_large' : 'blank_answer'));
+      input.current?.focus();
+      return;
+    }
+    setFieldError(null);
+    setProblem(null);
+    setAnnouncement('');
+    startTransition(async () => {
+      const result: CoachActionState = await callAction(() => askCoach(check.text));
+      const exchange = result.exchange;
+      if (exchange) {
+        setEntries((shown) => [...shown, exchange.question, exchange.answer]);
+        setLeft(exchange.questionsLeft);
+        setDraft('');
+        setAnnouncement(`The coach answered: ${exchange.answer.text}`);
+      } else if (result.problem === 'ai_tomorrow') {
+        setLeft(0);
+      } else {
+        setProblem({ message: result.error ?? coachProblemMessage('failed'), problem: result.problem });
+      }
+      input.current?.focus();
+    });
+  };
+
+  const submit = (event: SyntheticEvent) => {
+    event.preventDefault();
+    if (!pending && !spent) ask(draft);
+  };
+
+  // Enter asks, as in any chat; Shift+Enter is a new line, and Enter while an input method composes a word does nothing.
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    if (!pending && !spent) ask(draft);
+  };
+
+  const pick = (starter: string) => {
+    setDraft(starter);
+    setFieldError(null);
+    input.current?.focus();
+  };
+
+  return (
+    <>
+      <h1 className={s.title}>{COACH_TITLE}</h1>
+      <p className={s.lead}>{COACH_LEAD}</p>
+      {step && (
+        <MessageBar intent="info">
+          <MessageBarBody>
+            {step.text} <TextLink href={step.href}>{step.link}</TextLink>
+          </MessageBarBody>
+        </MessageBar>
+      )}
+
+      <section className={s.card} aria-labelledby="brand-coach-conversation">
+        <h2 id="brand-coach-conversation" className={s.subtitle}>
+          Your conversation
+        </h2>
+        {entries.length === 0 ? (
+          <Starters disabled={pending || spent} onPick={pick} />
+        ) : (
+          <ol className={c.log}>
+            {entries.map((entry) => (
+              <Entry key={entry.id} entry={entry} />
+            ))}
+          </ol>
+        )}
+        <div ref={lastEntry} />
+        {pending && (
+          <div role="status">
+            <Spinner size="small" labelPosition="after" label={COACH_THINKING} />
+          </div>
+        )}
+      </section>
+
+      {/* The latest answer, read out once it arrives; the conversation above isn't read again. */}
+      <div aria-live="polite" aria-atomic="true" className={s.visuallyHidden} data-testid="coach-announcer">
+        {announcement}
+      </div>
+
+      {problem && !pending && <ProblemBar problem={problem} onRetry={() => ask(draft)} />}
+      {spent && (
+        <MessageBar intent="info" role="status">
+          <MessageBarBody>{COACH_PROBLEM_MESSAGES.ai_tomorrow}</MessageBarBody>
+        </MessageBar>
+      )}
+
+      <form className={s.stack} onSubmit={submit} noValidate>
+        <Field
+          label="Your question"
+          hint={`${length.toLocaleString('en')} of ${COACH_LIMITS.questionChars.toLocaleString('en')} characters. ${COACH_KEYS_HINT}`}
+          validationState={fieldError || tooLong ? 'error' : 'none'}
+          validationMessage={fieldError ?? (tooLong ? coachProblemMessage('too_large') : undefined)}
+        >
+          <Textarea
+            ref={input}
+            value={draft}
+            rows={3}
+            resize="vertical"
+            dir="auto"
+            readOnly={pending}
+            disabled={spent}
+            onKeyDown={onKeyDown}
+            onChange={(_, data) => {
+              setDraft(data.value);
+              if (fieldError) setFieldError(null);
+            }}
+          />
+        </Field>
+        <div className={s.row}>
+          <Button type="submit" appearance="primary" disabledFocusable={pending || spent || tooLong}>
+            {pending ? 'Asking…' : 'Ask'}
+          </Button>
+          {left !== null && <p className={s.muted}>{questionsLeftText(left)}</p>}
+        </div>
+        <NonClinicalNote text={COACH_BOUNDARY} />
+      </form>
+    </>
+  );
+}

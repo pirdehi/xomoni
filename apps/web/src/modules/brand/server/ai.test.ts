@@ -1,10 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
-import { FAKE_MARKERS, fakeRunner } from '@test/fakes/brand-ai';
-import type { PromptInput } from '../domain/ai-input';
+import { SAFE_FALLBACK } from '@test/fakes/brand';
+import { FAKE_MARKERS, FAKE_REFUSAL, fakeRunner } from '@test/fakes/brand-ai';
+import type { CoachInput, PromptInput } from '../domain/ai-input';
 import { ANALYSIS_KINDS, parseAnalysisContent } from '../domain/analyses';
 
-const gateway = vi.hoisted(() => ({ run: vi.fn() }));
-vi.mock('@/modules/brand-ai/server/gateway', () => ({ runBrandTask: gateway.run }));
+const gateway = vi.hoisted(() => ({ run: vi.fn(), left: vi.fn() }));
+vi.mock('@/modules/brand-ai/server/gateway', async () => ({
+  runBrandTask: gateway.run,
+  brandAiCallsLeft: gateway.left,
+  SAFE_FALLBACK: (await import('@/modules/brand-ai/domain/guardrail')).SAFE_FALLBACK,
+}));
 
 const { brandAi, brandAiOn } = await import('./ai');
 
@@ -80,5 +85,78 @@ describe('the brand AI as the brand book uses it (#542)', () => {
     gateway.run.mockResolvedValue({ ok: false, failure: { kind: 'unauthenticated' } });
     expect(await brandAi.interview(INPUT)).toEqual({ ok: false, failure: 'unauthenticated' });
     expect(gateway.run).toHaveBeenCalledWith({ kind: 'interview', data: INPUT });
+  });
+});
+
+describe('the coach as the brand book uses it (#546)', () => {
+  const COACH_INPUT: CoachInput = {
+    ...INPUT,
+    analyses: {
+      archetype: { key: 'archetype', title: 'Your archetype', blocks: [{ type: 'paragraph', text: 'Sage.' }] },
+    },
+  };
+
+  it('asks the gateway with the question, the history and the person’s data, and gives back the answer', async () => {
+    const { run, model, usage } = fakeRunner();
+    const history = [
+      { role: 'user' as const, content: 'How do I describe my brand?' },
+      { role: 'assistant' as const, content: 'Lead with a promise.' },
+    ];
+    const outcome = await brandAiOn(run).coach('What headline fits my results?', history, COACH_INPUT);
+    expect(outcome).toMatchObject({
+      ok: true,
+      model: 'fake',
+      promptVersion: 3,
+      value: { inDomain: true, guarded: 'none' },
+    });
+    if (!outcome.ok) throw new Error('answered');
+    expect(outcome.value.answer).toMatch(/fake AI about your personal brand/);
+    expect(model.requests.map((request) => request.purpose)).toEqual(['guardrail.classify', 'coach']);
+    const sent = JSON.parse(model.requests[1]?.messages.find((m) => m.role === 'user')?.content ?? '{}') as Record<
+      string,
+      unknown
+    >;
+    expect(sent).toMatchObject({ question: 'What headline fits my results?', history, analyses: COACH_INPUT.analyses });
+    expect(usage.rows).toHaveLength(2);
+  });
+
+  it('gives back the database’s fixed refusal for a question outside the brand, never the model’s words', async () => {
+    const { run, model } = fakeRunner();
+    const outcome = await brandAiOn(run).coach('Give me a pasta recipe', [], COACH_INPUT);
+    expect(outcome).toMatchObject({ ok: true, value: { answer: FAKE_REFUSAL, inDomain: false, guarded: 'refused' } });
+    expect(model.requests.map((request) => request.purpose)).toEqual(['guardrail.classify']);
+    const own = await brandAiOn(run).coach(`${FAKE_MARKERS.off_topic_answer} my brand`, [], COACH_INPUT);
+    expect(own).toMatchObject({ ok: true, value: { answer: FAKE_REFUSAL, inDomain: false, guarded: 'refused' } });
+  });
+
+  it('gives back the safe fallback for a clinical answer', async () => {
+    const { run } = fakeRunner();
+    const outcome = await brandAiOn(run).coach(`${FAKE_MARKERS.clinical} my brand`, [], COACH_INPUT);
+    expect(outcome).toMatchObject({ ok: true, value: { answer: SAFE_FALLBACK, inDomain: true, guarded: 'unsafe' } });
+  });
+
+  it.each([
+    [FAKE_MARKERS.rate_limited, 'rate_limited'],
+    [FAKE_MARKERS.timeout, 'timeout'],
+    [FAKE_MARKERS.invalid_json, 'invalid_output'],
+  ])('gives back the gateway’s failure for %s as its kind only', async (marker, failure) => {
+    const { run } = fakeRunner();
+    expect(await brandAiOn(run).coach(`${marker} my brand`, [], COACH_INPUT)).toEqual({ ok: false, failure });
+  });
+
+  it('needs two calls left, and asks for nothing with fewer', async () => {
+    const { run, model } = fakeRunner({ dailyCalls: 1 });
+    expect(await brandAiOn(run).coach('My brand?', [], COACH_INPUT)).toEqual({
+      ok: false,
+      failure: 'budget_exhausted',
+    });
+    expect(model.requests).toHaveLength(0);
+  });
+
+  it('reads the calls left from the gateway, and carries its safe fallback', async () => {
+    gateway.left.mockResolvedValue(17);
+    expect(await brandAi.callsLeftToday()).toBe(17);
+    expect(brandAi.safeFallback).toBe(SAFE_FALLBACK);
+    expect(await brandAiOn(undefined, () => Promise.resolve(null)).callsLeftToday()).toBeNull();
   });
 });

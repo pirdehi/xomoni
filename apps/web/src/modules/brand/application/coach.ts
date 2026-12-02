@@ -1,0 +1,160 @@
+// The brand coach's use cases (#546): reading the conversation, and asking one question. A question needs the person's
+// consent, and nothing else: the coach answers at every stage of the journey, better once the analyses are made. Each
+// question carries what the domain's builder makes of the person's data (never their name or email), the latest
+// exchanges as context, and fits the gateway's size cap; the gateway classifies it, answers it and checks the answer.
+// The question and the answer are stored only once the brand AI answered, with the guardrail's verdict; a failure
+// stores nothing, and the person asks again. A person's questions run one at a time and within their rate limit.
+import { type LatestTakes, coachInput } from '../domain/ai-input';
+import { ANALYSIS_KINDS, type AnalysisKind, type AnalysisSummary } from '../domain/analyses';
+import {
+  COACH_LIMITS,
+  type CoachEntry,
+  type CoachEntryKind,
+  type CoachNextStep,
+  checkQuestion,
+  coachEntries,
+  coachHistory,
+  coachNextStep,
+  fitCoachRequest,
+  questionsLeft,
+} from '../domain/coach';
+import { latestFinished } from '../domain/interview';
+import { aiProblemOf } from '../domain/problems';
+import { type BrandProfile, hasCurrentConsent } from '../domain/start';
+import { readJourney } from './journey';
+import type { BrandAi, BrandStore, CoachReply, OneAtATime, RateLimiter } from './ports';
+import { type BrandResult, guard, ok, refused } from './use-cases';
+
+/** What asking the coach needs: the store and the brand AI as the person, their rate limit, and one at a time. */
+export interface CoachDeps {
+  readonly store: BrandStore;
+  readonly ai: BrandAi;
+  /** The person's limit on coach questions. */
+  readonly allow: RateLimiter;
+  readonly once: OneAtATime;
+}
+
+/** What the coach's page shows. */
+export interface CoachPage {
+  readonly profile: BrandProfile | null;
+  /** The conversation so far, oldest first, at most {@link COACH_LIMITS.shownMessages} messages. */
+  readonly entries: readonly CoachEntry[];
+  /** How many questions are left today, or null when that can't be told. */
+  readonly questionsLeft: number | null;
+  /** Where the journey goes next for better answers, or null once the analyses are made. */
+  readonly nextStep: CoachNextStep;
+}
+
+/** One question answered: the question and the answer as the page shows them, and the questions left today. */
+export interface CoachExchange {
+  readonly question: CoachEntry;
+  readonly answer: CoachEntry;
+  readonly questionsLeft: number | null;
+}
+
+/** The most recent messages read to find the history's exchanges: room for refused ones among them. */
+const HISTORY_SCAN = 60;
+
+/** The key the person's questions run under, one at a time. */
+const coachKey = (userId: string) => `${userId}:coach`;
+
+/** The coach's page: the person's profile, their conversation, the questions left today and the journey's next step. */
+export async function loadCoach(store: BrandStore, ai: BrandAi): Promise<BrandResult<CoachPage>> {
+  return guard(async () => {
+    const [profile, messages, callsLeft] = await Promise.all([
+      store.profile(),
+      store.coachMessages(COACH_LIMITS.shownMessages),
+      ai.callsLeftToday(),
+    ]);
+    return ok({
+      profile,
+      entries: coachEntries(messages, ai.safeFallback),
+      questionsLeft: questionsLeft(callsLeft),
+      nextStep: coachNextStep(profile?.stage ?? ''),
+    });
+  });
+}
+
+/** The newest analysis of each kind among `summaries`. */
+function latestOfEach(summaries: readonly AnalysisSummary[]): AnalysisSummary[] {
+  return ANALYSIS_KINDS.flatMap((kind) => {
+    const latest = summaries
+      .filter((summary) => summary.kind === kind)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))[0];
+    return latest ? [latest] : [];
+  });
+}
+
+/** The content of the newest analysis of each kind the person has, read whole. */
+async function analysesContent(store: BrandStore): Promise<Partial<Record<AnalysisKind, unknown>>> {
+  const records = await Promise.all(latestOfEach(await store.analyses()).map((summary) => store.analysis(summary.id)));
+  return Object.fromEntries(records.flatMap((record) => (record ? [[record.kind, record.content]] : [])));
+}
+
+/** The professional questionnaire's answers of its latest finished take, or none before it is taken. */
+async function professionalAnswers(store: BrandStore, takes: LatestTakes) {
+  const take = takes.professional;
+  return take ? ((await store.session(take.id))?.answers ?? {}) : {};
+}
+
+/** How a reply is shown: the answer, the fixed refusal, or the safe fallback. */
+const kindOf = (reply: CoachReply): CoachEntryKind =>
+  reply.guarded === 'refused' ? 'refusal' : reply.guarded === 'unsafe' ? 'safety' : 'answer';
+
+/**
+ * Asks the coach the person's `question` (untrusted), as typed: at most {@link COACH_LIMITS.questionChars} characters,
+ * not blank, kept exactly as given. Needs the consent. The brand AI gets the person's data as the domain builds it and
+ * the latest exchanges as context, shortened to fit the gateway's cap; its failures come back as problems the person
+ * can act on (busy, tomorrow, unavailable, try again), and nothing is stored. Answered, the question and the answer
+ * (or the fixed refusal, or the safe fallback) are stored in that order with the guardrail's verdict, `in_domain`.
+ */
+export async function askCoach(
+  deps: CoachDeps,
+  userId: string,
+  question: unknown,
+): Promise<BrandResult<CoachExchange>> {
+  const allowed = deps.allow(userId);
+  if (!allowed.ok) return refused('rate_limited', { retryAfterMs: allowed.retryAfterMs });
+  const checked = checkQuestion(question);
+  if (!checked.ok)
+    return refused(
+      checked.problem === 'blank' ? 'blank_answer' : checked.problem === 'too_long' ? 'too_large' : 'bad_input',
+    );
+  const text = checked.text;
+  return guard(async () => {
+    const run = await deps.once(coachKey(userId), async (): Promise<BrandResult<CoachExchange>> => {
+      const { store, ai } = deps;
+      const [journey, messages, analyses, book] = await Promise.all([
+        readJourney(store),
+        store.coachMessages(HISTORY_SCAN),
+        analysesContent(store),
+        store.currentBook(),
+      ]);
+      const { profile, takes } = journey;
+      if (!hasCurrentConsent(profile) || profile === null) return refused('consent_required');
+
+      const input = coachInput({
+        profile,
+        takes,
+        professional: await professionalAnswers(store, takes),
+        interview: latestFinished(journey.interviews, journey.finished),
+        analyses,
+        book,
+      });
+      const fitted = fitCoachRequest(input, coachHistory(messages, ai.safeFallback), text);
+      const outcome = await ai.coach(text, fitted.history, fitted.data);
+      if (!outcome.ok) return refused(aiProblemOf(outcome.failure), { detail: `coach: ${outcome.failure}` });
+
+      const reply = outcome.value;
+      // In this order, one after the other, so the question is always stored before its answer.
+      const asked = await store.addCoachMessage('user', text, reply.inDomain);
+      const answered = await store.addCoachMessage('assistant', reply.answer, reply.inDomain);
+      return ok({
+        question: { id: asked.id, kind: 'question', text: asked.content, at: asked.createdAt },
+        answer: { id: answered.id, kind: kindOf(reply), text: answered.content, at: answered.createdAt },
+        questionsLeft: questionsLeft(await ai.callsLeftToday()),
+      });
+    });
+    return run.busy ? refused('busy') : run.value;
+  });
+}

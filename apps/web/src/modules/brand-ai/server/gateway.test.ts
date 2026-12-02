@@ -7,7 +7,7 @@ const rpc = vi.hoisted(() => vi.fn<(fn: string, args?: Record<string, unknown>) 
 vi.mock('@/modules/auth/server/session', () => ({ currentViewer: () => Promise.resolve(viewer.current) }));
 vi.mock('@/shared/supabase/server', () => ({ createServerSupabase: () => Promise.resolve({ rpc }) }));
 
-const { runBrandTask } = await import('./gateway');
+const { REQUEST_LIMITS, SAFE_FALLBACK, brandAiCallsLeft, callsNeeded, runBrandTask } = await import('./gateway');
 
 const USER = '22222222-2222-4222-8222-222222222222';
 const PROMPTS: Record<string, { key: string; version: number; body: string }> = {
@@ -118,5 +118,37 @@ describe('runBrandTask on the server (#540)', () => {
     expect(error).toHaveBeenCalledWith("brand-ai: a usage row couldn't be written (23514)");
     expect(JSON.stringify(error.mock.calls)).not.toContain('calm leadership');
     error.mockRestore();
+  });
+});
+
+describe('brandAiCallsLeft (#546)', () => {
+  it('is the daily budget less the calls the database counted today, with no call to the model', async () => {
+    rpc.mockImplementation((fn) =>
+      Promise.resolve(
+        fn === 'brand_ai_calls_today' ? { data: 14, error: null } : { data: null, error: { message: 'x', code: '1' } },
+      ),
+    );
+    expect(await brandAiCallsLeft()).toBe(46);
+    vi.stubEnv('BRAND_AI_DAILY_CALLS', '10');
+    expect(await brandAiCallsLeft()).toBe(0);
+    expect(rpc.mock.calls.map(([fn]) => fn)).toEqual(['brand_ai_calls_today', 'brand_ai_calls_today']);
+  });
+
+  it('is null signed out, without the gateway, or when the count can’t be read', async () => {
+    viewer.current = null;
+    expect(await brandAiCallsLeft()).toBeNull();
+    viewer.current = { id: USER };
+    vi.stubEnv('BRAND_AI_FAKE', '');
+    expect(await brandAiCallsLeft()).toBeNull();
+    expect(rpc).not.toHaveBeenCalled();
+    vi.stubEnv('BRAND_AI_FAKE', '1');
+    rpc.mockResolvedValue({ data: null, error: { message: 'down', code: '08006' } });
+    expect(await brandAiCallsLeft()).toBeNull();
+  });
+
+  it('shares the gateway’s own limits, the coach’s two calls and the safe fallback with the brand book', () => {
+    expect(callsNeeded('coach')).toBe(2);
+    expect(REQUEST_LIMITS.questionChars).toBe(2000);
+    expect(SAFE_FALLBACK).toMatch(/never a diagnosis/);
   });
 });

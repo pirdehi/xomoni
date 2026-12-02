@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { BUILT_PAGES } from '../src/modules/brand/domain/journey';
+import { BUILT_PAGES, brandTabs } from '../src/modules/brand/domain/journey';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { createConfirmedUser } from './support/admin';
 import {
@@ -158,9 +158,10 @@ test.describe('My Brand Book and the sign-up journey (#544)', { tag: ['@task-544
     await expect(notFoundText(page)).toBeVisible();
     await page.goto('/brand');
     const tabs = page.getByRole('navigation', { name: 'My Brand Book' });
-    await expect(tabs.getByRole('listitem')).toHaveCount(4);
+    await expect(tabs.getByRole('listitem')).toHaveCount(brandTabs().length);
     if (!BUILT_PAGES.book) await expect(tabs.getByRole('link', { name: /Brand book/ })).toHaveCount(0);
     if (!BUILT_PAGES.analyses) await expect(tabs.getByRole('link', { name: /Analyses/ })).toHaveCount(0);
+    if (!BUILT_PAGES.coach) await expect(tabs.getByRole('link', { name: /Brand coach/ })).toHaveCount(0);
     for (const href of await tabs.getByRole('link').evaluateAll((links) => links.map((l) => l.getAttribute('href'))))
       expect((await page.request.get(href ?? '/')).status(), href ?? '').toBe(200);
   });

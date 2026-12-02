@@ -29,6 +29,8 @@ async function replace(field: HTMLElement, text: string) {
 const pick = (value: string) =>
   userEvent.selectOptions(screen.getByRole('combobox', { name: 'Section to edit' }), value);
 
+/** A dialog's opening has its motion, slower on a busy machine. */
+const OPENS = { timeout: 5_000 };
 beforeEach(() => {
   save.mockReset();
   router.push.mockReset();
@@ -169,13 +171,13 @@ describe('changes not saved (#543)', () => {
     editor();
     await replace(screen.getByRole('textbox', { name: 'Book title' }), 'Ada’s brand');
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Leave without saving?' });
+    const dialog = await screen.findByRole('dialog', { name: 'Leave without saving?' }, OPENS);
     expect(dialog).toHaveTextContent(LEAVE_UNSAVED);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Stay and keep editing' }));
     expect(router.push).not.toHaveBeenCalled();
     expect(screen.getByRole('textbox', { name: 'Book title' })).toHaveValue('Ada’s brand');
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Leave without saving' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Leave without saving' }, OPENS));
     expect(router.push).toHaveBeenCalledWith('/brand/book');
     expect(save).not.toHaveBeenCalled();
   });
@@ -214,7 +216,7 @@ describe('changes not saved (#543)', () => {
     expect(held).toEqual([false, false, false, false]);
     click(site);
     expect(held).toEqual([false, false, false, false, true]);
-    await userEvent.click(await screen.findByRole('button', { name: 'Leave without saving' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Leave without saving' }, OPENS));
     expect(router.push).toHaveBeenCalledWith('/brand/tests');
   });
 });

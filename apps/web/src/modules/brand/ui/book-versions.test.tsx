@@ -12,6 +12,8 @@ import { BookVersionView, BookVersions } from './book-versions';
 vi.mock('../server/actions', () => ({ restoreBookVersion: vi.fn() }));
 const restore = vi.mocked(restoreBookVersion);
 
+/** A dialog's opening has its motion, slower on a busy machine. */
+const OPENS = { timeout: 5_000 };
 beforeEach(() => {
   restore.mockReset();
   router.push.mockReset();
@@ -57,7 +59,7 @@ describe('one version (#543)', () => {
   it('asks before restoring, and Cancel changes nothing', async () => {
     render(<BookVersionView book={MADE_BOOK} version={older} current={false} />);
     await userEvent.click(screen.getByRole('button', { name: 'Restore this version' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Restore this version?' });
+    const dialog = await screen.findByRole('dialog', { name: 'Restore this version?' }, OPENS);
     expect(dialog).toHaveTextContent(RESTORE_EXPLAINED);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(restore).not.toHaveBeenCalled();
@@ -66,7 +68,9 @@ describe('one version (#543)', () => {
   it('restores it as a new version and opens the book', async () => {
     render(<BookVersionView book={MADE_BOOK} version={older} current={false} />);
     await userEvent.click(screen.getByRole('button', { name: 'Restore this version' }));
-    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Restore' }));
+    await userEvent.click(
+      within(await screen.findByRole('dialog', {}, OPENS)).getByRole('button', { name: 'Restore' }),
+    );
     expect(restore).toHaveBeenCalledWith(VERSIONS.generated);
     expect(router.push).toHaveBeenCalledWith('/brand/book');
     expect(router.refresh).toHaveBeenCalled();
@@ -76,12 +80,14 @@ describe('one version (#543)', () => {
     restore.mockResolvedValueOnce({ error: BRAND_PROBLEM_MESSAGES.no_book, problem: 'no_book' });
     render(<BookVersionView book={MADE_BOOK} version={older} current={false} />);
     await userEvent.click(screen.getByRole('button', { name: 'Restore this version' }));
-    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Restore' }));
+    await userEvent.click(
+      within(await screen.findByRole('dialog', {}, OPENS)).getByRole('button', { name: 'Restore' }),
+    );
     expect(await screen.findByRole('alert')).toHaveTextContent(BRAND_PROBLEM_MESSAGES.no_book);
     expect(router.push).not.toHaveBeenCalled();
     restore.mockRejectedValueOnce(new Error('offline'));
     await userEvent.click(screen.getByRole('button', { name: 'Restore this version' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Restore' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Restore' }, OPENS));
     expect(await screen.findByText(BRAND_PROBLEM_MESSAGES.failed)).toBeInTheDocument();
   });
 });

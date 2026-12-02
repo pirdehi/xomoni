@@ -64,7 +64,7 @@ test.describe('the interview and the three analyses (#542)', { tag: ['@task-542'
     await page.goto('/brand/tests');
     await page.getByRole('link', { name: 'Go on to your interview' }).click();
     await expect(page).toHaveURL(/\/brand\/interview$/);
-    await expect(page.getByText('Brand insight, not a diagnosis.')).toBeVisible();
+    await expect(page.getByText('Brand insight, not a diagnosis.').filter({ visible: true })).toBeVisible();
     await atQuestion(page, 1);
     await answer(page, '  Clear API guides,\nwith numbers.');
     for (let number = 2; number <= 6; number++) {
@@ -124,7 +124,7 @@ test.describe('the interview and the three analyses (#542)', { tag: ['@task-542'
     await expect(page.getByRole('heading', { level: 2, name: 'Your archetype analysis' })).toBeVisible();
     await expect(page.getByText(/^Made up by the fake AI for tests/)).toBeVisible();
     await expect(page.getByRole('listitem').filter({ hasText: 'A first made-up insight' })).toBeVisible();
-    await expect(page.getByText('Brand insight, not a diagnosis.')).toBeVisible();
+    await expect(page.getByText('Brand insight, not a diagnosis.').filter({ visible: true })).toBeVisible();
     await expect(page.getByRole('textbox')).toHaveCount(0);
     await page.getByRole('link', { name: 'All your analyses' }).click();
     await expect(page).toHaveURL(/\/brand\/analyses$/);
@@ -440,19 +440,10 @@ test.describe('the interview and the three analyses (#542)', { tag: ['@task-542'
     ]);
   });
 
-  test('S542-23 no serious accessibility violation on the interview, the analyses and one analysis, light and dark', async ({
+  test('S542-23 no serious accessibility violation on the analyses, one analysis and the interview, light and dark', async ({
     page,
   }) => {
     const { client } = await testedPerson(page, 'axe');
-    for (const scheme of ['light', 'dark'] as const) {
-      await page.emulateMedia({ colorScheme: scheme });
-      await page.goto('/brand/interview');
-      await atQuestion(page, 1);
-      await page.getByRole('button', { name: 'Save and continue' }).click();
-      await expect(page.getByText('Write an answer before you go on.')).toBeVisible();
-      await expectNoSeriousA11yViolations(page);
-    }
-    // The interview the page started is left open; a finished one is added after it for the analyses.
     await finishedInterview(client);
     await page.goto('/brand/analyses');
     await allReady(page);
@@ -460,11 +451,31 @@ test.describe('the interview and the three analyses (#542)', { tag: ['@task-542'
     const href = (await read.getAttribute('href')) ?? '';
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
-      for (const path of ['/brand/interview', '/brand/analyses', href]) {
+      for (const path of ['/brand/analyses', href]) {
         await page.goto(path);
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
         await expectNoSeriousA11yViolations(page);
       }
+    }
+    // A retaken test: the finished interview offers a retake, whose first question shows its message.
+    await takeTest(client, 'values', 2);
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.goto('/brand/interview');
+      await expect(page.getByRole('region', { name: 'Your answers' })).toBeVisible();
+      await expectNoSeriousA11yViolations(page);
+    }
+    await (await hydrated(page.getByRole('button', { name: 'Retake the interview' }))).click();
+    await page
+      .getByRole('dialog', { name: 'Retake the interview?' })
+      .getByRole('button', { name: 'Retake the interview' })
+      .click();
+    await atQuestion(page, 1);
+    await page.getByRole('button', { name: 'Save and continue' }).click();
+    await expect(page.getByText('Write an answer before you go on.')).toBeVisible();
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await expectNoSeriousA11yViolations(page);
     }
   });
 

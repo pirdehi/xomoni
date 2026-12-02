@@ -198,7 +198,8 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 ## S542-23 · a11y
 
-- Given the interview with its message showing, the analyses, and one analysis
+- Given the analyses, one analysis, a finished interview, and a retaken interview's first question with its message
+  showing
 - When axe checks each, in light and in dark mode
 - Then it finds no serious or critical accessibility violation
 - Test: apps/web/e2e/brand-interview-analyses.spec.ts

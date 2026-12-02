@@ -11,6 +11,10 @@ import { ANSWER_PROBLEMS, type AnswerProblem } from './answers';
  * to answer, a page behind what another tab did, an interview with questions left, an empty answer, the same AI task
  * already running, and the brand AI's failures, as the person can act on them: busy (try again shortly), today's
  * allowance used (tomorrow), unavailable for now, or an answer that didn't come out right (try again).
+ *
+ * The brand book (#543) adds: the analyses not done yet, a book or version that isn't the person's or doesn't exist,
+ * a book changed in another tab since the page opened, an edit that doesn't fit the blocks' rules or is too large to
+ * save at once, and sections still being made.
  */
 export type BrandProblem =
   | 'signed_out'
@@ -34,7 +38,13 @@ export type BrandProblem =
   | 'ai_busy'
   | 'ai_tomorrow'
   | 'ai_unavailable'
-  | 'ai_retry';
+  | 'ai_retry'
+  | 'analyses_needed'
+  | 'no_book'
+  | 'book_stale'
+  | 'invalid_book'
+  | 'book_too_large'
+  | 'sections_pending';
 
 /** The words a person reads for each {@link BrandProblem}. */
 export const BRAND_PROBLEM_MESSAGES: Readonly<Record<BrandProblem, string>> = {
@@ -60,6 +70,12 @@ export const BRAND_PROBLEM_MESSAGES: Readonly<Record<BrandProblem, string>> = {
   ai_tomorrow: 'You’ve used today’s brand AI allowance. Come back tomorrow; everything you’ve done is kept.',
   ai_unavailable: 'Xomoni’s brand AI is unavailable for the moment. Try again later; everything you’ve done is kept.',
   ai_retry: 'The brand AI’s answer didn’t come out right this time. Try again.',
+  analyses_needed: 'Your analyses come first: your brand book builds on them.',
+  no_book: 'We can’t find this brand book or version. Open your brand book again.',
+  book_stale: 'Your brand book changed in another tab. Reload the page to see the latest; every version is kept.',
+  invalid_book: 'Something in your changes doesn’t fit. Check the fields marked in red and try again.',
+  book_too_large: 'Your changes are too large to save at once. Shorten some sections, then save again.',
+  sections_pending: 'Some sections aren’t made yet. Let the page finish making them first.',
 };
 
 /**

@@ -13,6 +13,14 @@ export const BRAND_ROUTES = {
   interview: '/brand/interview',
   /** The three analyses, each with every earlier one (#542). */
   analyses: '/brand/analyses',
+  /** The brand book (#543): made section by section, then read with its table of contents. */
+  book: '/brand/book',
+  /** The brand book's block editor (#543). */
+  bookEdit: '/brand/book/edit',
+  /** Every version of the brand book (#543). */
+  bookVersions: '/brand/book/versions',
+  /** The brand book as A4 pages, to print or save as a PDF (#543). */
+  bookPrint: '/brand/book/print',
   /** The privacy policy's section on the brand book. */
   privacy: '/privacy#brand-book',
 } as const;
@@ -30,6 +38,11 @@ export function resultsPath(sessionId: string): string {
 /** The page that shows one analysis, read-only (#542). */
 export function analysisPath(analysisId: string): string {
   return `${BRAND_ROUTES.analyses}/${encodeURIComponent(analysisId)}`;
+}
+
+/** The page that shows one version of the brand book, read-only, with *Restore* (#543). */
+export function bookVersionPath(versionId: string): string {
+  return `${BRAND_ROUTES.bookVersions}/${encodeURIComponent(versionId)}`;
 }
 
 /** Whether `path` (a pathname, without query) is one of the brand book's pages. */

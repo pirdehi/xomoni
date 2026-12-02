@@ -11,8 +11,8 @@ import type { PromptInput } from '../domain/ai-input';
 /** The gateway's one function, as this adapter calls it; a test hands in one on the fake AI. */
 export type RunBrandTask = typeof runBrandTask;
 
-/** The prompt input as the gateway's envelope: the same fields, as plain JSON. */
-const personData = (input: PromptInput): PersonData => JSON.parse(JSON.stringify(input)) as PersonData;
+/** The prompt input as the gateway's envelope: the same fields, as plain JSON (the brand book's sections too, #543). */
+export const personData = (input: PromptInput): PersonData => JSON.parse(JSON.stringify(input)) as PersonData;
 
 /**
  * The brand AI on `run` (the gateway's `runBrandTask`): the interview's questions as their words, an analysis as the

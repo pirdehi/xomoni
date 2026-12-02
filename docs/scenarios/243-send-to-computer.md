@@ -20,10 +20,11 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 ## S243-01 · happy
 
 - Given an iPhone with a share sheet, on the home page
-- When the person presses Send to my computer, which stands where the install button would be
+- When the person presses Send to my computer, which stands where the install button would be, with the tools for X
 - Then the share sheet gets Xomoni, "Open Xomoni on my computer" and the install guide's link, and the page says Sent.
   Open the link on your computer.
-- And no request went to any server, no Get the extension shows, and the page fits the screen
+- And no request went to any server, no Get the extension shows, the hero still offers the brand book, which needs no
+  extension, and the page fits the screen
 - Test: apps/web/e2e/send-to-computer.spec.ts
 
 ## S243-02 · happy
@@ -52,8 +53,8 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a store that lists Xomoni, and an iPhone
 - When the person opens the home page
-- Then no store's button shows, nor Get the extension: a phone can't install it, so both calls to action are Send to
-  my computer
+- Then no store's button shows, nor Get the extension: a phone can't install it, so the install button is Send to my
+  computer
 - Test: apps/web/e2e/send-to-computer.spec.ts
 
 ## S243-06 · empty

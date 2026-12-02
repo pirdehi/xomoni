@@ -2,72 +2,70 @@ import type { Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { expect, test } from './support/test';
 
-// The home page as Your Brand Management System (#528): its user scenarios, docs/scenarios/528-home-brand-system.md.
+// The home page as Your Brand Management System (#528), as #548 rewrote it brand first: its user scenarios,
+// docs/scenarios/528-home-brand-system.md. The brand book's own scenarios are in brand-home.spec.ts (#548).
 
-const H1 = 'Run your personal brand as one system, starting with X.';
-const STEPS = [
-  'Bring your record',
-  'Find your brand',
-  'Get your brand book',
-  'Clean up what doesn’t fit',
-  'Plan, draft and schedule',
-  'A daily AI agent',
+const H1 = 'Design your personal brand. Then live it, every day.';
+const STEPS = ['Discover', 'Design', 'Plan', 'Grow'];
+const TOOLS = [
+  'Your post history',
+  'Your activity, at a glance',
+  'Your archive, kept safe',
+  'Replies, from one place',
+  'LinkedIn',
 ];
 
 const main = (page: Page) => page.getByRole('main');
-const brand = (page: Page) => page.getByRole('region', { name: /^From your own record to a brand/ });
-const steps = (page: Page) => page.getByRole('list', { name: 'The brand system, step by step' }).getByRole('listitem');
+const how = (page: Page) => page.getByRole('region', { name: 'From who you are to what you post, in four steps.' });
+const steps = (page: Page) =>
+  how(page).getByRole('list', { name: 'How Xomoni works, step by step' }).getByRole('listitem');
+const tools = (page: Page) => page.getByRole('region', { name: 'Run your brand where you post.' });
+const toolCards = (page: Page) => tools(page).getByRole('list', { name: 'Tools' }).getByRole('listitem');
 const faq = (page: Page) => page.getByRole('region', { name: 'Questions people ask first.' });
 const question = (page: Page, name: string) => faq(page).getByRole('button', { name });
+const risk = (page: Page) => page.getByRole('note', { name: 'The risk' });
 
 /** The page's width beyond the window's, if anything on it is wider than the window. */
 const overflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-test.describe('the home page: Your Brand Management System (#528)', { tag: '@task-528' }, () => {
-  test('S528-01 opens with the new title, who it is for, what works today and what is planned', async ({ page }) => {
-    await page.goto('/');
-    await expect(page).toHaveTitle('Xomoni — Your Brand Management System');
-    await expect(page.getByRole('heading', { level: 1, name: H1 })).toBeVisible();
-    await expect(main(page)).toContainText('Your Brand Management System · Free and open source');
-    await expect(main(page)).toContainText('For founders and freelancers who grow their business on LinkedIn and X');
-    await expect(main(page)).toContainText('on X today, it finds what you have posted');
-    await expect(main(page)).toContainText('LinkedIn, your brand book and a daily AI agent are planned next.');
-  });
-
-  test('S528-02 the brand system follows the hero: six steps, three started on X and three planned', async ({
+test.describe('the home page: Your Brand Management System (#528, #548)', { tag: '@task-528' }, () => {
+  test('S528-01 opens brand first: the product, its title, and what Xomoni does for a person’s brand', async ({
     page,
   }) => {
     await page.goto('/');
-    const sections = main(page).locator('section[id]');
-    await expect(sections.first()).toHaveAttribute('id', 'brand');
-    await expect(steps(page).getByRole('heading', { level: 3 })).toHaveText(STEPS);
-    await expect(steps(page).getByText('Started on X')).toHaveCount(3);
-    for (const index of [0, 3, 5]) {
-      await expect(steps(page).nth(index)).toHaveAttribute('data-status', 'begun');
-      await expect(steps(page).nth(index).getByText('On X today', { exact: true })).toBeVisible();
-    }
-    for (const index of [1, 2, 4]) {
-      await expect(steps(page).nth(index)).toHaveAttribute('data-status', 'planned');
-      await expect(steps(page).nth(index).getByText('Planned', { exact: true })).toBeVisible();
-      await expect(steps(page).nth(index)).not.toContainText('today');
-    }
-    await expect(steps(page).nth(4)).toContainText('You approve each post and its time');
+    await expect(page).toHaveTitle('Xomoni — Your Brand Management System');
+    await expect(page.getByRole('heading', { level: 1, name: H1 })).toBeVisible();
+    const hero = main(page).locator('section').first();
+    await expect(hero).toContainText('Your Brand Management System');
+    await expect(hero).toContainText('on LinkedIn and X');
+    await expect(main(page)).not.toContainText('starting with X');
   });
 
-  test('S528-03 the places: X today, LinkedIn next by its official routes only, the rest later', async ({ page }) => {
+  test('S528-02 how it works follows the hero: four steps, each with where it stands', async ({ page }) => {
     await page.goto('/');
-    const places = page.getByRole('list', { name: 'Places' }).getByRole('listitem');
-    await expect(places).toHaveCount(3);
-    await expect(places.nth(0)).toHaveAttribute('data-status', 'today');
-    await expect(places.nth(1)).toHaveAttribute('data-status', 'next');
-    await expect(places.nth(1).getByRole('heading', { level: 3 })).toHaveText('LinkedIn');
-    await expect(places.nth(1)).toContainText('not available yet');
-    await expect(places.nth(1)).toContainText('LinkedIn’s official data export');
-    await expect(places.nth(1)).toContainText('Xomoni never runs on LinkedIn’s pages.');
-    await expect(places.nth(2)).toHaveAttribute('data-status', 'later');
-    await expect(places.nth(2)).toContainText('Instagram, your email and what search shows for your name');
-    await expect(main(page)).toContainText(
+    const sections = main(page).locator('section[id]');
+    await expect(sections.first()).toHaveAttribute('id', 'how');
+    await expect(steps(page).getByRole('heading', { level: 3 })).toHaveText(STEPS);
+    for (const index of [0, 1, 2]) await expect(steps(page).nth(index)).toHaveAttribute('data-status', 'open');
+    await expect(steps(page).nth(3)).toHaveAttribute('data-status', 'next');
+    await expect(steps(page).nth(3)).toContainText('Nothing is posted without your approval.');
+  });
+
+  test('S528-03 the tools: X’s available today, LinkedIn coming by its official routes only', async ({ page }) => {
+    await page.goto('/');
+    await expect(toolCards(page).getByRole('heading', { level: 3 })).toHaveText(TOOLS);
+    for (const index of [0, 1, 2]) {
+      await expect(toolCards(page).nth(index)).toHaveAttribute('data-status', 'x-today');
+      await expect(toolCards(page).nth(index)).toContainText('Available on X today');
+    }
+    const linkedin = toolCards(page).nth(4);
+    await expect(linkedin).toHaveAttribute('data-status', 'coming');
+    await expect(linkedin).toContainText('Coming');
+    await expect(linkedin).toContainText('only through LinkedIn’s official data export and APIs');
+    await expect(linkedin).toContainText('Xomoni never runs on LinkedIn’s pages');
+    await expect(toolCards(page).nth(3)).toContainText('only after you approve it');
+    await expect(tools(page)).toContainText(
       'not affiliated with, endorsed by or sponsored by X Corp. or LinkedIn Corporation.',
     );
   });
@@ -80,18 +78,15 @@ test.describe('the home page: Your Brand Management System (#528)', { tag: '@tas
     await expect(faq(page)).toContainText('through LinkedIn’s or X’s official API');
   });
 
-  test('S528-05 an old link to #what still lands on the five pillars, now what works today', async ({ page }) => {
+  test('S528-05 an old link to #what lands on the tools, what works on X today', async ({ page }) => {
     await page.goto('/#what');
-    const what = page.getByRole('region', { name: /^Find\sit, understand\sit/ });
-    await expect(what).toHaveAttribute('id', 'what');
-    await expect(what).toContainText('What works today');
-    await expect(what.getByText('On X today', { exact: true })).toHaveCount(5);
-    await expect(what.getByRole('heading', { level: 2 })).toBeInViewport();
+    await expect(tools(page).getByRole('heading', { level: 2 })).toBeInViewport();
+    await expect(toolCards(page).first()).toContainText('Available on X today');
   });
 
-  test('S528-06 a link to #brand opens at the brand system, its heading clear of the header', async ({ page }) => {
+  test('S528-06 an old link to #brand opens at how it works, its heading clear of the header', async ({ page }) => {
     await page.goto('/#brand');
-    const heading = brand(page).getByRole('heading', { level: 2 });
+    const heading = how(page).getByRole('heading', { level: 2 });
     await expect(heading).toBeInViewport();
     const header = (await page.getByRole('banner').boundingBox())!;
     await expect.poll(async () => (await heading.boundingBox())!.y).toBeGreaterThanOrEqual(header.y + header.height);
@@ -103,17 +98,17 @@ test.describe('the home page: Your Brand Management System (#528)', { tag: '@tas
     await page.goto('/?ref=linkedin&utm_source=x&utm_campaign=launch');
     await expect(page.getByRole('heading', { level: 1, name: H1 })).toBeVisible();
     await expect(steps(page)).toHaveCount(STEPS.length);
-    const installs = main(page).getByRole('link', { name: 'Get the extension' });
-    await expect(installs).toHaveCount(2);
-    for (const install of await installs.all()) await expect(install).toHaveAttribute('href', '/install');
+    const install = main(page).getByRole('link', { name: 'Get the extension' });
+    await expect(install).toHaveCount(1);
+    await expect(install).toHaveAttribute('href', '/install');
   });
 
   test('S528-08 without the screenshot, the story and its actions are all there', async ({ page }) => {
     await page.route(/\/screens\/|\/_next\/image/, (route) => route.abort());
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1, name: H1 })).toBeVisible();
-    await expect(main(page).getByRole('link', { name: 'Get the extension' }).first()).toBeVisible();
-    await expect(steps(page)).toHaveCount(STEPS.length);
+    await expect(main(page).getByRole('link', { name: 'Get the extension' })).toBeVisible();
+    await expect(toolCards(page)).toHaveCount(TOOLS.length);
     await expect(main(page).locator('img')).toHaveAttribute('alt', /^Xomoni’s Home for an X account/);
   });
 
@@ -123,10 +118,8 @@ test.describe('the home page: Your Brand Management System (#528)', { tag: '@tas
       await page.goto('/');
       await expect(page.getByRole('heading', { level: 1, name: H1 })).toBeVisible();
       await expect(steps(page)).toHaveCount(STEPS.length);
-      await expect(steps(page).getByText('Started on X')).toHaveCount(3);
-      await expect(page.getByRole('list', { name: 'Places' }).getByRole('listitem')).toHaveCount(3);
-      const install = main(page).getByRole('link', { name: 'Get the extension' }).first();
-      await expect(install).toHaveAttribute('href', '/install');
+      await expect(toolCards(page).getByText('Available on X today')).toHaveCount(3);
+      await expect(main(page).getByRole('link', { name: 'Get the extension' })).toHaveAttribute('href', '/install');
     });
   });
 
@@ -162,47 +155,59 @@ test.describe('the home page: Your Brand Management System (#528)', { tag: '@tas
     expect(elsewhere).toEqual([]);
   });
 
-  test('S528-12 nothing planned can be started: the brand section has no link, button or form', async ({ page }) => {
+  test('S528-12 nothing coming can be started: no link, button or form on a step or a tool that isn’t here yet', async ({
+    page,
+  }) => {
     await page.goto('/');
     await expect(steps(page)).toHaveCount(STEPS.length);
-    await expect(brand(page).getByRole('link')).toHaveCount(0);
-    await expect(brand(page).getByRole('button')).toHaveCount(0);
-    await expect(brand(page).locator('form, input, textarea, select')).toHaveCount(0);
+    for (const part of [how(page), tools(page).getByRole('list', { name: 'Tools' })]) {
+      await expect(part.getByRole('link')).toHaveCount(0);
+      await expect(part.getByRole('button')).toHaveCount(0);
+      await expect(part.locator('form, input, textarea, select')).toHaveCount(0);
+    }
   });
 
-  test('S528-13 the dashboard is the only picture: no platform’s logo on a step or a place', async ({ page }) => {
+  test('S528-13 the dashboard is the only picture: no platform’s logo on a step or a tool', async ({ page }) => {
     await page.goto('/');
     await expect(main(page).locator('img')).toHaveCount(1);
     await expect(main(page).getByRole('img')).toHaveCount(1);
-    // The steps' and places' icons are generic and hidden from screen readers; none is an image of its own.
-    await expect(brand(page).locator('svg:not([aria-hidden="true"])')).toHaveCount(0);
+    // The steps' and tools' icons are generic and hidden from screen readers; none is an image of its own.
+    for (const part of [how(page), tools(page).getByRole('list', { name: 'Tools' })]) {
+      const shown = await part
+        .locator('svg')
+        .evaluateAll((icons) => icons.filter((icon) => !icon.closest('[aria-hidden="true"]')).length);
+      expect(shown).toBe(0);
+    }
     await expect(main(page)).not.toContainText('𝕏');
   });
 
-  test('S528-14 with no store listing yet, both install buttons lead to /install', async ({ page }) => {
+  test('S528-14 with no store listing yet, the install button leads to /install', async ({ page }) => {
     await page.goto('/');
-    const installs = main(page).getByRole('link', { name: 'Get the extension' });
-    await expect(installs).toHaveCount(2);
-    for (const install of await installs.all()) await expect(install).toHaveAttribute('href', '/install');
-    await expect(main(page)).toContainText('Chrome Web Store listing coming soon.');
-    await installs.first().click();
+    const install = main(page).getByRole('link', { name: 'Get the extension' });
+    await expect(install).toHaveCount(1);
+    await expect(install).toHaveAttribute('href', '/install');
+    await expect(tools(page)).toContainText('Chrome Web Store listing coming soon.');
+    await install.click();
     await expect(page).toHaveURL(/\/install$/);
   });
 
-  test('S528-15 a first-time visitor is offered Sign in, and learns anyone with X can use what works today', async ({
+  test('S528-15 a first-time visitor is offered Sign in, and learns anyone with X can use its tools', async ({
     page,
   }) => {
     await page.goto('/');
     await expect(page.getByRole('banner').getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
-    await expect(main(page).getByRole('link', { name: 'Sign in to your dashboard' })).toHaveAttribute('href', '/login');
+    await expect(main(page).getByRole('link', { name: 'Sign in', exact: true }).first()).toHaveAttribute(
+      'href',
+      '/login',
+    );
     await question(page, 'Who is Xomoni for?').click();
-    await expect(faq(page)).toContainText('Anyone with an X account can use what works today.');
+    await expect(faq(page)).toContainText('The tools for X work for anyone with an X account.');
   });
 
   test('S528-16 an opened answer closes again, and the one opened before it stays open', async ({ page }) => {
     await page.goto('/');
     const post = question(page, 'Will Xomoni post for me?');
-    const ai = question(page, 'Does an AI read my posts?');
+    const ai = question(page, 'Does an AI read my X posts?');
     await post.click();
     await ai.click();
     await expect(faq(page)).toContainText('no AI reads them');
@@ -213,9 +218,10 @@ test.describe('the home page: Your Brand Management System (#528)', { tag: '@tas
     await expect(faq(page)).toContainText('Not today: Xomoni never posts in your name.');
   });
 
-  test('S528-17 back from the risks page returns to the home page, at its title', async ({ page }) => {
+  test('S528-17 back from the risks page returns to the home page', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('note', { name: 'The risk' }).getByRole('link', { name: 'Read the risks' }).click();
+    await expect(risk(page)).toContainText('X’s rules forbid automating its website');
+    await risk(page).getByRole('link', { name: 'Read the risks' }).click();
     await expect(page).toHaveURL(/\/risks$/);
     await page.goBack();
     await expect(page).toHaveURL(/\/$/);
@@ -231,20 +237,20 @@ test.describe('the home page: Your Brand Management System (#528)', { tag: '@tas
     }
   });
 
-  test('S528-19 keyboard only: the hero’s actions by Tab, named steps, and a question by Enter and Space', async ({
+  test('S528-19 keyboard only: the hero’s actions, then Get the extension, and a question by Enter and Space', async ({
     page,
   }) => {
     await page.goto('/');
     const reached: string[] = [];
-    for (let i = 0; i < 40 && !reached.includes('Sign in to your dashboard'); i++) {
+    for (let i = 0; i < 80 && !reached.includes('Get the extension'); i++) {
       await page.keyboard.press('Tab');
       reached.push(await page.evaluate(() => (document.activeElement as HTMLElement | null)?.innerText.trim() ?? ''));
     }
-    expect(reached).toContain('Get the extension');
-    expect(reached.indexOf('Sign in to your dashboard')).toBeGreaterThan(reached.indexOf('Get the extension'));
-    await expect(page.getByRole('list', { name: 'The brand system, step by step' })).toBeVisible();
+    expect(reached).toContain('Get your brand book');
+    expect(reached.indexOf('Get the extension')).toBeGreaterThan(reached.indexOf('Get your brand book'));
+    await expect(page.getByRole('list', { name: 'How Xomoni works, step by step' })).toBeVisible();
 
-    const ai = question(page, 'Does an AI read my posts?');
+    const ai = question(page, 'Does an AI read my X posts?');
     await ai.focus();
     await page.keyboard.press('Enter');
     await expect(ai).toHaveAttribute('aria-expanded', 'true');
@@ -255,16 +261,20 @@ test.describe('the home page: Your Brand Management System (#528)', { tag: '@tas
   test.describe('on a phone, in dark mode', () => {
     test.use({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' });
 
-    test('S528-20 the steps stand one under another, and nothing is wider than the screen', async ({ page }) => {
+    test('S528-20 the steps and the tools stand one under another, and nothing is wider than the screen', async ({
+      page,
+    }) => {
       await page.goto('/');
-      await expect(steps(page)).toHaveCount(STEPS.length);
-      const lefts = await steps(page).evaluateAll((items) => items.map((item) => item.getBoundingClientRect().left));
-      expect(new Set(lefts).size).toBe(1);
+      for (const items of [steps(page), toolCards(page)]) {
+        await expect(items.first()).toBeVisible();
+        const lefts = await items.evaluateAll((list) => list.map((item) => item.getBoundingClientRect().left));
+        expect(new Set(lefts).size).toBe(1);
+      }
       expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
   });
 
-  test('S528-21 a second tab at #brand opens there, with nothing kept of the first: its question is closed', async ({
+  test('S528-21 a second tab at #how opens there, with nothing kept of the first: its question is closed', async ({
     page,
     context,
   }) => {
@@ -274,8 +284,8 @@ test.describe('the home page: Your Brand Management System (#528)', { tag: '@tas
     await expect(post).toHaveAttribute('aria-expanded', 'true');
 
     const second = await context.newPage();
-    await second.goto('/#brand');
-    await expect(brand(second).getByRole('heading', { level: 2 })).toBeInViewport();
+    await second.goto('/#how');
+    await expect(how(second).getByRole('heading', { level: 2 })).toBeInViewport();
     await expect(question(second, 'Will Xomoni post for me?')).toHaveAttribute('aria-expanded', 'false');
     await second.close();
     await expect(post).toHaveAttribute('aria-expanded', 'true');

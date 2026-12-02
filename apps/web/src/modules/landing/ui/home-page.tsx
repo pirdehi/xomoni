@@ -1,11 +1,14 @@
 'use client';
-// xomoni.com's landing page on Fluent UI (ADR-0019), telling Xomoni as *Your Brand Management System* (#528, before it
-// a digital footprint manager, #313): the hero with the dashboard and the one line about risk, the brand system step by
-// step (what works on X today, and what is planned), the five things Xomoni does (with what each is on X today), the
-// places (X today, LinkedIn next, the rest later), how it works on X, its principles and safety rules, privacy,
-// questions and a closing call to action. Both install buttons are `InstallButton` (#304): a link to /install today,
-// the store's own button for the visitor's browser once a store lists Xomoni. On a phone or tablet, where Xomoni can't
-// be installed, `InstallOrSend` puts *Send to my computer* in their place (#243).
+// xomoni.com's landing page on Fluent UI (ADR-0019), telling Xomoni as *Your Brand Management System* (#548, the
+// founder's direction of 2026-12-02; #528 and #313 before): a service that designs the person's brand with them, gives
+// them their brand book and helps them live it on LinkedIn and X. The hero and its calls to action, how it works in
+// four steps, the brand book, the tools for LinkedIn and X (with everything about X: how the extension works there, its
+// safety rules, the risk and the install button), privacy for both, questions and a closing call to action.
+//
+// `brandBook` is the `BRAND_BOOK` switch, read on the server and passed down, so the page stays static (#548). Off, the
+// brand book is *opening soon* everywhere and its calls to action become *Create your account*; nothing says it is
+// open. The install button is `InstallButton` (#304): a link to /install today, the store's own button once a store
+// lists Xomoni. On a phone or tablet, `InstallOrSend` puts *Send to my computer* in its place (#243).
 import {
   Accordion,
   AccordionHeader,
@@ -19,40 +22,53 @@ import {
   typographyStyles,
 } from '@fluentui/react-components';
 import {
+  BookOpen24Regular,
   CheckmarkCircle16Filled,
   CheckmarkCircle20Filled,
   Cloud24Regular,
   DismissCircle20Filled,
-  Laptop24Regular,
+  LockClosed20Regular,
   LockClosed24Regular,
-  Phone24Regular,
   Prohibited24Regular,
   ShieldCheckmark16Regular,
   ShieldCheckmark24Regular,
+  ShieldPerson20Regular,
   Warning20Regular,
 } from '@fluentui/react-icons';
 import { getImageProps } from 'next/image';
 import { type ReactNode, useId } from 'react';
-import { GITHUB_URL } from '@/shared/config/site';
+import { BRAND_BOOK_CONTENTS, BRAND_BOOK_LINKS, BRAND_BOOK_SECTION_COUNT } from '@/modules/brand/ui/facts';
 import { ButtonLink, TextLink } from '@/shared/ui/links';
-import { GithubMark, SiteFooter, SiteHeader } from '@/shared/ui/site-chrome';
-import { BRAND_STEPS, PRODUCT_TITLE, isBegun, todayOf } from '../domain/brand-system';
-import { PILLARS, PILLAR_TEXT, PLACES, type Place, STATUS_LABEL, examplesOf, inStatusOrder } from '../domain/footprint';
+import { SiteFooter, SiteHeader } from '@/shared/ui/site-chrome';
+import {
+  PRODUCT_TITLE,
+  SERVICE_STATUS_LABEL,
+  SERVICE_STEPS,
+  type ServiceStatus,
+  partText,
+  statusOf,
+} from '../domain/home';
 import { listedStores, storeInSentence } from '../domain/store-install';
+import { TOOLS, TOOL_STATUS_LABEL, type ToolStatus } from '../domain/tools';
 import {
   ALWAYS,
-  FAQ,
+  BRAND_DATA,
+  BRAND_PRIVACY_LINE,
+  BRAND_PRIVACY_LINK,
   type Feature,
   HERO_FACTS,
   LIMITS,
   NEVER,
-  PILLAR_ICONS,
-  PRINCIPLES,
+  NOT_A_DIAGNOSIS,
   RISK_LINE,
   STAYS,
-  STEPS,
   SYNCS,
-  placeIcon,
+  TOOL_ICONS,
+  X_STEPS,
+  closingFor,
+  faqFor,
+  homeActions,
+  stepIcon,
 } from './content';
 import { InstallOrSend } from './install-or-send';
 import { InstallButton, useStoreListings } from './store-install';
@@ -81,9 +97,9 @@ const useStyles = makeStyles({
     flexDirection: 'column',
     alignItems: 'center',
     paddingTop: '64px',
-    paddingBottom: '56px',
+    paddingBottom: '80px',
     textAlign: 'center',
-    [WIDE]: { paddingTop: '96px' },
+    [WIDE]: { paddingTop: '96px', paddingBottom: '96px' },
   },
   title: {
     maxWidth: '920px',
@@ -125,7 +141,7 @@ const useStyles = makeStyles({
     alignItems: 'flex-start',
     gap: tokens.spacingHorizontalS,
     boxSizing: 'border-box',
-    maxWidth: '640px',
+    maxWidth: '832px',
     margin: `${tokens.spacingVerticalXL} 0 0`,
     padding: `${tokens.spacingVerticalM} ${tokens.spacingHorizontalL}`,
     border: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
@@ -152,13 +168,13 @@ const useStyles = makeStyles({
   fact: { display: 'inline-flex', alignItems: 'center', gap: tokens.spacingHorizontalXS },
   success: { color: tokens.colorStatusSuccessForeground1, flexShrink: 0 },
   danger: { color: tokens.colorStatusDangerForeground1, flexShrink: 0 },
-  shot: { paddingBottom: '80px' },
   frame: {
     overflow: 'hidden',
+    marginTop: tokens.spacingVerticalXXL,
     border: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke1}`,
     borderRadius: tokens.borderRadius2XLarge,
     backgroundColor: tokens.colorNeutralBackground1,
-    boxShadow: tokens.shadow64,
+    boxShadow: tokens.shadow16,
   },
   frameBar: {
     display: 'flex',
@@ -194,6 +210,9 @@ const useStyles = makeStyles({
     paddingBottom: '80px',
     [WIDE]: { paddingTop: '96px', paddingBottom: '96px' },
   },
+  // An old address's fragment (`/#what`), kept at the top of the section that took its place, clear of the header.
+  anchor: { display: 'block', height: 0, scrollMarginTop: '64px' },
+  eyebrowRow: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: tokens.spacingHorizontalM },
   eyebrow: {
     margin: 0,
     color: tokens.colorBrandForeground1,
@@ -223,11 +242,15 @@ const useStyles = makeStyles({
 
   grid: { display: 'grid', gap: tokens.spacingHorizontalL, margin: 0, padding: 0, listStyleType: 'none' },
   two: { [TWO_COLUMNS]: { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' } },
-  three: { [TWO_COLUMNS]: { gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' } },
   // Two columns on a tablet, three from 1024 px. The ranges don't overlap, so the order of the rules doesn't matter.
   twoThenThree: {
     '@media (min-width: 768px) and (max-width: 1023.98px)': { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
     [LARGE]: { gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' },
+  },
+  // Two columns on a tablet, four from 1024 px.
+  twoThenFour: {
+    '@media (min-width: 768px) and (max-width: 1023.98px)': { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
+    [LARGE]: { gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' },
   },
   card: {
     boxSizing: 'border-box',
@@ -238,7 +261,15 @@ const useStyles = makeStyles({
     boxShadow: tokens.shadow2,
   },
   compact: { padding: tokens.spacingHorizontalXL },
-  step: { display: 'flex', gap: tokens.spacingHorizontalL },
+  stack: { display: 'flex', flexDirection: 'column' },
+  // A part that isn't open yet is drawn as an outline: it is on the way, not here.
+  outline: {
+    ...shorthands.borderStyle('dashed'),
+    ...shorthands.borderColor(tokens.colorNeutralStroke1),
+    backgroundColor: 'transparent',
+    boxShadow: 'none',
+  },
+  cardHead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: tokens.spacingHorizontalM },
   tile: {
     display: 'inline-flex',
     flexShrink: 0,
@@ -258,13 +289,6 @@ const useStyles = makeStyles({
     margin: `${tokens.spacingVerticalL} 0 0`,
     color: tokens.colorNeutralForeground1,
   },
-  cardTitleRow: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: tokens.spacingHorizontalS,
-    marginTop: tokens.spacingVerticalL,
-  },
   flush: { margin: 0 },
   cardText: {
     margin: `${tokens.spacingVerticalS} 0 0`,
@@ -279,104 +303,87 @@ const useStyles = makeStyles({
     fontSize: tokens.fontSizeBase200,
     fontVariantNumeric: 'tabular-nums',
   },
-
-  pillars: {
-    margin: 0,
-    padding: 0,
-    listStyleType: 'none',
-    overflow: 'hidden',
-    border: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
-    borderRadius: tokens.borderRadius2XLarge,
-    backgroundColor: tokens.colorNeutralBackground1,
-    boxShadow: tokens.shadow2,
-  },
-  pillar: {
-    display: 'grid',
-    gridTemplateColumns: '44px minmax(0, 1fr)',
-    columnGap: tokens.spacingHorizontalL,
-    rowGap: tokens.spacingVerticalL,
-    alignItems: 'start',
-    padding: `${tokens.spacingVerticalXXL} ${tokens.spacingHorizontalXL}`,
-    ':not(:last-child)': { borderBottom: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}` },
-    [WIDE]: { padding: `${tokens.spacingVerticalXXL} ${tokens.spacingHorizontalXXL}` },
-    [TWO_COLUMNS]: {
-      gridTemplateColumns: '44px minmax(0, 2fr) minmax(0, 3fr)',
-      columnGap: tokens.spacingHorizontalXXL,
-    },
-  },
-  pillarName: { ...typographyStyles.subtitle2, margin: 0, color: tokens.colorNeutralForeground1 },
-  pillarSummary: {
-    margin: `${tokens.spacingVerticalXS} 0 0`,
-    color: tokens.colorNeutralForeground2,
-    fontSize: tokens.fontSizeBase400,
-    lineHeight: '1.5',
-  },
-  // Under the name on a phone; its own column from 768 px.
-  pillarToday: {
-    display: 'grid',
-    gap: tokens.spacingVerticalS,
-    gridColumn: '2 / -1',
-    [TWO_COLUMNS]: { gridColumn: 'auto' },
-  },
-  example: {
-    margin: 0,
+  stepNumberTop: { marginTop: tokens.spacingVerticalL, marginBottom: tokens.spacingVerticalXXS },
+  // A step's part with its own status, such as the coach: under the step's words, set off by a quiet background.
+  stepPart: {
+    margin: `${tokens.spacingVerticalM} 0 0`,
     padding: `${tokens.spacingVerticalM} ${tokens.spacingHorizontalL}`,
     borderRadius: tokens.borderRadiusLarge,
     backgroundColor: tokens.colorNeutralBackground2,
-  },
-  exampleLabel: {
-    display: 'block',
-    color: tokens.colorBrandForeground1,
-    fontSize: tokens.fontSizeBase200,
-    fontWeight: tokens.fontWeightSemibold,
-    lineHeight: tokens.lineHeightBase200,
-  },
-  exampleText: {
-    display: 'block',
-    marginTop: tokens.spacingVerticalXXS,
     color: tokens.colorNeutralForeground1,
     fontSize: tokens.fontSizeBase300,
     lineHeight: '1.55',
   },
 
-  // A brand step's two lines: what works on X today, then what is planned, drawn as an outline.
-  brandLine: { marginTop: tokens.spacingVerticalM },
-  plannedLine: {
-    padding: `${tokens.spacingVerticalM} ${tokens.spacingHorizontalL}`,
-    border: `${tokens.strokeWidthThin} dashed ${tokens.colorNeutralStroke1}`,
-    borderRadius: tokens.borderRadiusLarge,
+  // The brand book's contents: what it opens with, then the four layers, each with its sections.
+  opening: {
+    margin: 0,
+    color: tokens.colorNeutralForeground2,
+    fontSize: tokens.fontSizeBase400,
+    lineHeight: '1.6',
   },
-  plannedLabel: {
-    display: 'block',
-    color: tokens.colorNeutralForeground3,
-    fontSize: tokens.fontSizeBase200,
+  layers: { marginTop: tokens.spacingVerticalXL },
+  layerName: { ...typographyStyles.subtitle2, margin: 0, color: tokens.colorNeutralForeground1 },
+  layerQuestion: {
+    margin: `${tokens.spacingVerticalXXS} 0 0`,
+    color: tokens.colorBrandForeground1,
+    fontSize: tokens.fontSizeBase300,
     fontWeight: tokens.fontWeightSemibold,
-    lineHeight: tokens.lineHeightBase200,
   },
-
-  place: { display: 'flex', flexDirection: 'column' },
-  // A planned place is drawn as an outline: it is on the way, not here.
-  planned: {
-    ...shorthands.borderStyle('dashed'),
-    ...shorthands.borderColor(tokens.colorNeutralStroke1),
-    backgroundColor: 'transparent',
-    boxShadow: 'none',
+  sectionList: {
+    display: 'grid',
+    gap: tokens.spacingVerticalXS,
+    margin: `${tokens.spacingVerticalM} 0 0`,
+    paddingLeft: tokens.spacingHorizontalXL,
+    color: tokens.colorNeutralForeground2,
+    fontSize: tokens.fontSizeBase300,
+    lineHeight: '1.5',
   },
-  placeHead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: tokens.spacingHorizontalM },
+  // The brand book's two lines that must always show: not a diagnosis, and how its data is kept.
+  notes: {
+    display: 'grid',
+    gap: tokens.spacingVerticalM,
+    maxWidth: '832px',
+    marginTop: tokens.spacingVerticalXXL,
+    padding: `${tokens.spacingVerticalL} ${tokens.spacingHorizontalXL}`,
+    border: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
+    borderRadius: tokens.borderRadiusXLarge,
+    backgroundColor: tokens.colorNeutralBackground2,
+  },
+  noteLine: {
+    display: 'flex',
+    gap: tokens.spacingHorizontalS,
+    margin: 0,
+    color: tokens.colorNeutralForeground2,
+    fontSize: tokens.fontSizeBase300,
+    lineHeight: '1.55',
+  },
+  noteIcon: { flexShrink: 0, marginTop: '1px', color: tokens.colorBrandForeground1, fontSize: '20px' },
+  strong: { color: tokens.colorNeutralForeground1, fontWeight: tokens.fontWeightSemibold },
 
-  parts: { marginTop: '64px' },
-  partsTitle: {
+  part: { marginTop: '64px', scrollMarginTop: '64px' },
+  partTitle: {
     ...typographyStyles.subtitle1,
     margin: 0,
     color: tokens.colorNeutralForeground1,
   },
-  partsIntro: {
+  partIntro: {
     maxWidth: '680px',
     margin: `${tokens.spacingVerticalS} 0 ${tokens.spacingVerticalXL}`,
     color: tokens.colorNeutralForeground2,
     fontSize: tokens.fontSizeBase400,
     lineHeight: '1.6',
   },
+  xSteps: {
+    display: 'grid',
+    gap: tokens.spacingVerticalL,
+    margin: 0,
+    padding: 0,
+    listStyleType: 'none',
+    [TWO_COLUMNS]: { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', columnGap: tokens.spacingHorizontalXXL },
+  },
+  xStep: { display: 'flex', gap: tokens.spacingHorizontalL },
+  xStepTitle: { display: 'block', color: tokens.colorNeutralForeground1, fontWeight: tokens.fontWeightSemibold },
 
   listHeader: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalM },
   list: {
@@ -403,7 +410,7 @@ const useStyles = makeStyles({
   },
   dotSuccess: { backgroundColor: tokens.colorStatusSuccessForeground1 },
   dotNeutral: { backgroundColor: tokens.colorNeutralForeground3 },
-  rules: { marginTop: tokens.spacingVerticalXXXL },
+  dotBrand: { backgroundColor: tokens.colorBrandForeground1 },
   // The default pace: three figures in one card, side by side from 768 px.
   pace: {
     display: 'grid',
@@ -443,6 +450,12 @@ const useStyles = makeStyles({
     color: tokens.colorNeutralForeground2,
     fontSize: tokens.fontSizeBase300,
     lineHeight: tokens.lineHeightBase300,
+  },
+  install: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    marginTop: '48px',
   },
   aside: {
     maxWidth: '832px',
@@ -502,21 +515,22 @@ const useStyles = makeStyles({
   closingActions: { flexShrink: 0, marginTop: 0 },
 });
 
-/** The landing page at `/`: everything between the site header and footer. */
-export function HomePage() {
+/**
+ * The landing page at `/`: everything between the site header and footer. `brandBook` is the `BRAND_BOOK` switch as
+ * the server read it (`modules/landing/server/home.ts`).
+ */
+export function HomePage({ brandBook }: { brandBook: boolean }) {
   return (
     <>
       <SiteHeader />
       <main>
-        <Hero />
-        <BrandSystem />
-        <WhatItDoes />
-        <Places />
-        <HowItWorks />
-        <Safety />
-        <Privacy />
-        <Faq />
-        <ClosingCta />
+        <Hero brandBook={brandBook} />
+        <HowItWorks brandBook={brandBook} />
+        <BrandBook brandBook={brandBook} />
+        <Tools />
+        <Privacy brandBook={brandBook} />
+        <Faq brandBook={brandBook} />
+        <ClosingCta brandBook={brandBook} />
       </main>
       <SiteFooter />
     </>
@@ -525,13 +539,18 @@ export function HomePage() {
 
 function Section({
   id,
+  anchors = [],
   eyebrow,
+  status,
   title,
   intro,
   children,
 }: {
-  id?: string;
+  id: string;
+  /** Older addresses' fragments for this section (#548 kept #528's links working), as empty anchors at its top. */
+  anchors?: readonly string[];
   eyebrow: string;
+  status?: ReactNode;
   title: string;
   intro?: string;
   children: ReactNode;
@@ -540,8 +559,14 @@ function Section({
   const headingId = useId();
   return (
     <section id={id} className={s.section} aria-labelledby={headingId}>
+      {anchors.map((anchor) => (
+        <span key={anchor} id={anchor} className={s.anchor} />
+      ))}
       <div className={mergeClasses(s.container, s.sectionInner)}>
-        <p className={s.eyebrow}>{eyebrow}</p>
+        <div className={s.eyebrowRow}>
+          <p className={s.eyebrow}>{eyebrow}</p>
+          {status}
+        </div>
         <h2 id={headingId} className={s.heading}>
           {title}
         </h2>
@@ -564,6 +589,160 @@ function Tile({ icon: Icon, tone }: { icon: Feature['icon']; tone: Tone }) {
   );
 }
 
+/** Where a part of the service or a tool stands, as a chip: filled in green once open, an outline until then. */
+function StatusBadge({ status }: { status: ServiceStatus | ToolStatus }) {
+  const open = status === 'open' || status === 'x-today';
+  const label = status === 'x-today' || status === 'coming' ? TOOL_STATUS_LABEL[status] : SERVICE_STATUS_LABEL[status];
+  return (
+    <Badge shape="rounded" appearance={open ? 'tint' : 'outline'} color={open ? 'success' : 'informative'}>
+      {label}
+    </Badge>
+  );
+}
+
+/** The calls to action for the switch: the brand book's way in, or an account while it opens soon, and *Sign in*. */
+function Actions({ brandBook, className }: { brandBook: boolean; className?: string }) {
+  const { primary, secondary } = homeActions(brandBook);
+  return (
+    <div className={className}>
+      <ButtonLink href={primary.href} appearance="primary" size="large">
+        {primary.label}
+      </ButtonLink>
+      <ButtonLink href={secondary.href} size="large">
+        {secondary.label}
+      </ButtonLink>
+    </div>
+  );
+}
+
+function Hero({ brandBook }: { brandBook: boolean }) {
+  const s = useStyles();
+  return (
+    <section className={s.hero}>
+      <div className={mergeClasses(s.container, s.heroText)}>
+        <Badge appearance="tint" color="brand" shape="circular" size="extra-large" icon={<ShieldCheckmark16Regular />}>
+          {PRODUCT_TITLE}
+        </Badge>
+        <h1 className={s.title}>
+          Design your personal brand. <span className={s.titleAccent}>Then live it, every day.</span>
+        </h1>
+        <p className={s.lead}>
+          Xomoni designs your personal brand with you, gives you your brand book, and guides you step by step to create
+          content that fits it on LinkedIn and X.
+        </p>
+        <Actions brandBook={brandBook} className={mergeClasses(s.actions, s.centered)} />
+        <p className={s.note}>{homeActions(brandBook).note}</p>
+        <ul className={s.facts} aria-label="At a glance">
+          {HERO_FACTS.map((fact) => (
+            <li key={fact} className={s.fact}>
+              <CheckmarkCircle16Filled className={s.success} aria-hidden />
+              {fact}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * The service in four steps (#548), each with where it stands: the first three open with the brand book, and the
+ * content help of the fourth comes after it, while its coach opens with the book. A step not open yet is an outline.
+ */
+function HowItWorks({ brandBook }: { brandBook: boolean }) {
+  const s = useStyles();
+  return (
+    <Section
+      id="how"
+      anchors={['brand']}
+      eyebrow="How it works"
+      title="From who you are to what you post, in four steps."
+      intro="Xomoni starts with you, not with a network: your brand is designed first, and everything you create follows it."
+    >
+      <ol className={mergeClasses(s.grid, s.twoThenFour)} aria-label="How Xomoni works, step by step">
+        {SERVICE_STEPS.map((step, i) => {
+          const status = statusOf(step.opens, brandBook);
+          return (
+            <li
+              key={step.id}
+              className={mergeClasses(s.card, s.compact, s.stack, status !== 'open' && s.outline)}
+              data-status={status}
+            >
+              <div className={s.cardHead}>
+                <Tile icon={stepIcon(step)} tone={status === 'open' ? 'brand' : 'neutral'} />
+                <StatusBadge status={status} />
+              </div>
+              <p className={mergeClasses(s.stepNumber, s.stepNumberTop)}>Step {i + 1}</p>
+              <h3 className={mergeClasses(s.cardTitle, s.flush)}>{step.title}</h3>
+              <p className={mergeClasses(s.cardText, s.smallText)}>{step.body}</p>
+              {step.part && (
+                <p className={s.stepPart} data-status={statusOf(step.part.opens, brandBook)}>
+                  {partText(step.part, brandBook)}
+                </p>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </Section>
+  );
+}
+
+/**
+ * The brand book (#548): what it holds, by the framework's four layers and in the book's own sections, and the two
+ * lines it must always carry: not a diagnosis, for adults; and how its data is kept, linking the privacy policy's
+ * section. Shown in both states of the switch; off, it is *opening soon* and offers no way in.
+ */
+function BrandBook({ brandBook }: { brandBook: boolean }) {
+  const s = useStyles();
+  const { opening, layers } = BRAND_BOOK_CONTENTS;
+  return (
+    <Section
+      id="brand-book"
+      eyebrow="Your brand book"
+      status={<StatusBadge status={statusOf('with-brand-book', brandBook)} />}
+      title={`${String(BRAND_BOOK_SECTION_COUNT)} sections about you, written for you, yours to edit.`}
+      intro="Xomoni’s brand AI writes it from your tests and your interview, section by section. Edit any part, keep its versions and download it as a PDF."
+    >
+      <p className={s.opening}>
+        It opens with a {opening.map((title) => title.toLowerCase()).join(' and your ')}, then four parts:
+      </p>
+      <ul className={mergeClasses(s.grid, s.twoThenFour, s.layers)} aria-label="What your brand book holds">
+        {layers.map((layer) => (
+          <li key={layer.key} className={mergeClasses(s.card, s.compact)}>
+            <h3 className={s.layerName}>{layer.name}</h3>
+            <p className={s.layerQuestion}>{layer.question}</p>
+            <ul className={s.sectionList}>
+              {layer.sections.map((title) => (
+                <li key={title}>{title}</li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
+      <div className={s.notes}>
+        <p className={s.noteLine}>
+          <ShieldPerson20Regular className={s.noteIcon} aria-hidden />
+          <span className={s.strong}>{NOT_A_DIAGNOSIS}</span>
+        </p>
+        <p className={s.noteLine}>
+          <LockClosed20Regular className={s.noteIcon} aria-hidden />
+          <span>
+            {BRAND_PRIVACY_LINE} <TextLink href={BRAND_BOOK_LINKS.privacy}>{BRAND_PRIVACY_LINK}</TextLink>
+          </span>
+        </p>
+      </div>
+      {brandBook && (
+        <div className={s.actions}>
+          <ButtonLink href={BRAND_BOOK_LINKS.signUp} appearance="primary" size="large">
+            Get your brand book
+          </ButtonLink>
+        </div>
+      )}
+    </Section>
+  );
+}
+
 /**
  * Today's Home in the extension (#239), taken from `npm run preview:ui` at 1440 × 1000, light and dark. On a phone, the
  * same Home in a 700 × 900 window, its main column's top 460 × 580 at twice the pixels (#243): the whole page shrunk
@@ -576,9 +755,9 @@ const SHOT_ALT =
 const NARROW_SHOT = '(max-width: 639px)';
 
 /**
- * The dashboard screenshot, light or dark to match the visitor's system, and the narrow one on a phone. A <picture>
- * lets the browser fetch only the one it shows, so it can load eagerly as the page's largest image. Each <source> has
- * its own size, so the page keeps the right space for whichever is shown.
+ * The extension's dashboard, light or dark to match the visitor's system, and the narrow one on a phone. A <picture>
+ * lets the browser fetch only the one it shows; below the fold since #548, so it loads lazily. Each <source> has its
+ * own size, so the page keeps the right space for whichever is shown.
  */
 function DashboardShot({ className }: { className: string }) {
   const common = { alt: SHOT_ALT, width: 1440, height: 1000, sizes: '(min-width: 1152px) 1104px, 100vw' };
@@ -586,7 +765,7 @@ function DashboardShot({ className }: { className: string }) {
   const narrowDark = getImageProps({ ...narrow, src: '/screens/overview-narrow-dark.png' }).props.srcSet;
   const narrowLight = getImageProps({ ...narrow, src: '/screens/overview-narrow.png' }).props.srcSet;
   const dark = getImageProps({ ...common, src: '/screens/overview-dark.png' }).props.srcSet;
-  const { props: light } = getImageProps({ ...common, src: '/screens/overview.png', loading: 'eager' });
+  const { props: light } = getImageProps({ ...common, src: '/screens/overview.png', loading: 'lazy' });
   return (
     <picture>
       <source
@@ -597,13 +776,13 @@ function DashboardShot({ className }: { className: string }) {
       />
       <source media={NARROW_SHOT} srcSet={narrowLight} width={narrow.width} height={narrow.height} />
       <source media="(prefers-color-scheme: dark)" srcSet={dark} />
-      <img {...light} alt={SHOT_ALT} fetchPriority="high" className={className} />
+      <img {...light} alt={SHOT_ALT} className={className} />
     </picture>
   );
 }
 
 /**
- * Where Xomoni comes from, under the hero's buttons: the stores that list it, or, until one does, that the Chrome Web
+ * Where Xomoni comes from, under the install button: the stores that list it, or, until one does, that the Chrome Web
  * Store listing is coming.
  */
 function useWhereFrom(): string {
@@ -613,196 +792,49 @@ function useWhereFrom(): string {
     : `For Chrome, Edge and Brave on desktop, from ${stores.join(' or ')}.`;
 }
 
-function Hero() {
+/**
+ * The tools for LinkedIn and X (#548), each with where it stands, then everything about X in one place: how the
+ * extension works there with the dashboard's screenshot, its safety rules (`#safety`, which the header links to) with
+ * the risk, the install button and that Xomoni isn't X's or LinkedIn's. `#what` and `#places` (#528) land here.
+ */
+function Tools() {
   const s = useStyles();
   const whereFrom = useWhereFrom();
   return (
-    <section className={s.hero}>
-      <div className={mergeClasses(s.container, s.heroText)}>
-        <Badge appearance="tint" color="brand" shape="circular" size="extra-large" icon={<ShieldCheckmark16Regular />}>
-          {PRODUCT_TITLE} · Free and open source
-        </Badge>
-        <h1 className={s.title}>
-          Run your personal brand as one system, <span className={s.titleAccent}>starting with X.</span>
-        </h1>
-        <p className={s.lead}>
-          For founders and freelancers who grow their business on LinkedIn and X, without hours spent deciding what to
-          post or how to reply. Xomoni starts from your real record: on X today, it finds what you have posted, shows
-          what works and cleans up what no longer fits, from your own computer and only as you decide. LinkedIn, your
-          brand book and a daily AI agent are planned next.
-        </p>
-        <div className={mergeClasses(s.actions, s.centered)}>
-          <InstallOrSend align="center">
-            <InstallButton>Get the extension</InstallButton>
-          </InstallOrSend>
-          <ButtonLink href="/login" size="large">
-            Sign in to your dashboard
-          </ButtonLink>
-        </div>
-        <p className={s.note}>{whereFrom}</p>
-        <ul className={s.facts} aria-label="At a glance">
-          {HERO_FACTS.map((fact) => (
-            <li key={fact} className={s.fact}>
-              <CheckmarkCircle16Filled className={s.success} aria-hidden />
-              {fact}
-            </li>
-          ))}
-        </ul>
-        <div className={s.risk} role="note" aria-label="The risk">
-          <Warning20Regular className={s.riskIcon} aria-hidden />
-          <p className={s.riskText}>
-            {RISK_LINE} <TextLink href="/risks">Read the risks</TextLink>
-          </p>
-        </div>
-      </div>
-      <div className={mergeClasses(s.container, s.shot)}>
-        <figure className={mergeClasses(s.frame, s.flush)}>
-          <div className={s.frameBar} aria-hidden>
-            <span className={s.frameDot} />
-            <span className={s.frameDot} />
-            <span className={s.frameDot} />
-            <span className={s.frameTitle}>Xomoni dashboard</span>
-          </div>
-          <DashboardShot className={s.shotImage} />
-        </figure>
-      </div>
-    </section>
-  );
-}
-
-/**
- * The brand system in six steps (#528). A step begun on X shows what works there today, in the pillar's own line, and
- * then what is planned; a planned step is drawn as an outline, with no date.
- */
-function BrandSystem() {
-  const s = useStyles();
-  return (
     <Section
-      id="brand"
-      eyebrow={PRODUCT_TITLE}
-      title="From your own record to a brand that works for you every day."
-      intro="For founders and freelancers who win clients, partners and opportunities on LinkedIn and X. Xomoni learns your real record and your goals, plans your content, drafts in your voice, schedules what you approve and briefs you every day. Parts of it work on X today; the rest is planned, with no dates yet."
+      id="tools"
+      anchors={['what', 'places']}
+      eyebrow="Tools for LinkedIn and X"
+      title="Run your brand where you post."
+      intro="Tools that support your brand on the networks themselves. What works today is for X, through the Xomoni extension in your browser. LinkedIn is coming, through its official routes only."
     >
-      <ol className={mergeClasses(s.grid, s.twoThenThree)} aria-label="The brand system, step by step">
-        {BRAND_STEPS.map((step, i) => {
-          const begun = isBegun(step);
+      <ul className={mergeClasses(s.grid, s.twoThenThree)} aria-label="Tools">
+        {TOOLS.map((tool) => {
+          const today = tool.status === 'x-today';
           return (
             <li
-              key={step.id}
-              className={mergeClasses(s.card, s.compact, s.place, !begun && s.planned)}
-              data-status={begun ? 'begun' : 'planned'}
+              key={tool.id}
+              className={mergeClasses(s.card, s.compact, s.stack, !today && s.outline)}
+              data-status={tool.status}
             >
-              <div className={s.placeHead}>
-                <p className={s.stepNumber}>Step {i + 1}</p>
-                {begun ? (
-                  <Badge shape="rounded" appearance="tint" color="success">
-                    Started on X
-                  </Badge>
-                ) : (
-                  <Badge shape="rounded" appearance="outline" color="informative">
-                    Planned
-                  </Badge>
-                )}
+              <div className={s.cardHead}>
+                <Tile icon={TOOL_ICONS[tool.id]} tone={today ? 'success' : 'neutral'} />
+                <StatusBadge status={tool.status} />
               </div>
-              <h3 className={s.cardTitle}>{step.title}</h3>
-              {begun ? (
-                <>
-                  {todayOf(step).map(({ place, text }) => (
-                    <p key={place} className={mergeClasses(s.example, s.brandLine)}>
-                      <span className={s.exampleLabel}>On {place} today</span>{' '}
-                      <span className={s.exampleText}>{text}</span>
-                    </p>
-                  ))}
-                  <p className={mergeClasses(s.flush, s.brandLine, s.plannedLine)}>
-                    <span className={s.plannedLabel}>Planned</span>{' '}
-                    <span className={s.exampleText}>{step.planned}</span>
-                  </p>
-                </>
-              ) : (
-                <p className={mergeClasses(s.cardText, s.smallText)}>{step.planned}</p>
-              )}
+              <h3 className={s.cardTitle}>{tool.title}</h3>
+              <p className={mergeClasses(s.cardText, s.smallText)}>{tool.body}</p>
             </li>
           );
         })}
-      </ol>
-    </Section>
-  );
-}
-
-/** The five pillars as verbs. No-break spaces (`\u00a0`) keep each phrase whole, so it breaks only after a comma. */
-const PILLARS_TITLE = 'Find\u00a0it, understand\u00a0it, clean\u00a0it\u00a0up, protect\u00a0it, shape\u00a0it.';
-
-function WhatItDoes() {
-  const s = useStyles();
-  return (
-    <Section
-      id="what"
-      eyebrow="What works today"
-      title={PILLARS_TITLE}
-      intro="Your brand starts with what you have already said. Xomoni does the same five things in every place it covers, and they are the base the brand system is built on. Here is what each one is on X today."
-    >
-      <ol className={s.pillars} aria-label="The five things Xomoni does">
-        {PILLARS.map((pillar) => {
-          const { name, summary } = PILLAR_TEXT[pillar];
-          return (
-            <li key={pillar} className={s.pillar}>
-              <Tile icon={PILLAR_ICONS[pillar]} tone="brand" />
-              <div>
-                <h3 className={s.pillarName}>{name}</h3>
-                <p className={s.pillarSummary}>{summary}</p>
-              </div>
-              <div className={s.pillarToday}>
-                {examplesOf(pillar).map(({ place, text }) => (
-                  <p key={place} className={s.example}>
-                    <span className={s.exampleLabel}>On {place} today</span>{' '}
-                    <span className={s.exampleText}>{text}</span>
-                  </p>
-                ))}
-              </div>
-            </li>
-          );
-        })}
-      </ol>
-    </Section>
-  );
-}
-
-function PlaceCard({ place }: { place: Place }) {
-  const s = useStyles();
-  const today = place.status === 'today';
-  const badge = {
-    today: { appearance: 'filled', color: 'success' },
-    next: { appearance: 'tint', color: 'brand' },
-    later: { appearance: 'outline', color: 'informative' },
-  } as const;
-  return (
-    <li className={mergeClasses(s.card, s.place, !today && s.planned)} data-status={place.status}>
-      <div className={s.placeHead}>
-        <Tile icon={placeIcon(place.id)} tone={today ? 'success' : 'neutral'} />
-        <Badge shape="rounded" size="large" {...badge[place.status]}>
-          {STATUS_LABEL[place.status]}
-        </Badge>
+      </ul>
+      <XHow />
+      <XSafety />
+      <div className={s.install}>
+        <InstallOrSend>
+          <InstallButton>Get the extension</InstallButton>
+        </InstallOrSend>
+        <p className={s.note}>{whereFrom}</p>
       </div>
-      <h3 className={s.cardTitle}>{place.name}</h3>
-      <p className={s.cardText}>{place.summary}</p>
-    </li>
-  );
-}
-
-function Places() {
-  const s = useStyles();
-  return (
-    <Section
-      id="places"
-      eyebrow="Where it works"
-      title="X today. LinkedIn next. Then everywhere your brand lives."
-      intro="Xomoni adds one place at a time, and only where it can keep the same principles. Nothing beyond X has a date yet."
-    >
-      <ol className={mergeClasses(s.grid, s.three)} aria-label="Places">
-        {inStatusOrder(PLACES).map((place) => (
-          <PlaceCard key={place.id} place={place} />
-        ))}
-      </ol>
       <p className={mergeClasses(s.aside, s.asideSmall)}>
         Xomoni is an independent project, not affiliated with, endorsed by or sponsored by X Corp. or LinkedIn
         Corporation.
@@ -811,78 +843,39 @@ function Places() {
   );
 }
 
-function HowItWorks() {
-  const s = useStyles();
-  return (
-    <Section
-      id="how"
-      eyebrow="How it works on X"
-      title="A careful assistant in your browser, not a bot on a server."
-      intro="Xomoni never sends its own requests to X. It works the way you do, just more patiently."
-    >
-      <ol className={mergeClasses(s.grid, s.two)}>
-        {STEPS.map((step, i) => (
-          <li key={step.title} className={mergeClasses(s.card, s.step)}>
-            <Tile icon={step.icon} tone="brand" />
-            <div>
-              <p className={s.stepNumber}>Step {i + 1}</p>
-              <h3 className={mergeClasses(s.cardTitle, s.flush)}>{step.title}</h3>
-              <p className={s.cardText}>{step.body}</p>
-            </div>
-          </li>
-        ))}
-      </ol>
-      <TwoParts />
-    </Section>
-  );
-}
-
-/** The extension and xomoni.com: which one does the work, and what the website may do (ADR-0006, ADR-0027). */
-function TwoParts() {
+/** How the extension works on X, in four short steps, with the website's part and the dashboard's screenshot. */
+function XHow() {
   const s = useStyles();
   const headingId = useId();
   return (
-    <div className={s.parts} role="group" aria-labelledby={headingId}>
-      <h3 id={headingId} className={s.partsTitle}>
-        Two parts, one sign-in
+    <div className={s.part} role="group" aria-labelledby={headingId}>
+      <h3 id={headingId} className={s.partTitle}>
+        How it works on X
       </h3>
-      <p className={s.partsIntro}>
-        Create a free account on xomoni.com and sign in once: Xomoni in the same browser signs in with you. The account
-        is optional; the extension works without one.
+      <p className={s.partIntro}>
+        A careful assistant in your browser, not a bot on a server: Xomoni never sends its own requests to X. The
+        extension does the work, in the X tab on your computer and only after you type DELETE; xomoni.com shows and
+        plans, but can’t start or approve a deletion.
       </p>
-      <div className={mergeClasses(s.grid, s.two)}>
-        <div className={mergeClasses(s.card, s.step)}>
-          <Tile icon={Laptop24Regular} tone="brand" />
-          <div>
-            <div className={mergeClasses(s.cardTitleRow, s.flush)}>
-              <h4 className={mergeClasses(s.cardTitle, s.flush)}>In the extension</h4>
-              <Badge appearance="tint" color="success" shape="rounded">
-                Does the work
-              </Badge>
-            </div>
-            <p className={s.cardText}>
-              Plan a cleanup, preview it, back it up and start it. Deletions only ever run here, in the X tab on your
-              computer, and only after you type DELETE.
+      <ol className={s.xSteps} aria-label="How Xomoni works on X">
+        {X_STEPS.map((step) => (
+          <li key={step.title} className={s.xStep}>
+            <Tile icon={step.icon} tone="brand" />
+            <p className={mergeClasses(s.cardText, s.smallText, s.flush)}>
+              <span className={s.xStepTitle}>{step.title}</span> {step.body}
             </p>
-          </div>
+          </li>
+        ))}
+      </ol>
+      <figure className={mergeClasses(s.frame, s.flush)}>
+        <div className={s.frameBar} aria-hidden>
+          <span className={s.frameDot} />
+          <span className={s.frameDot} />
+          <span className={s.frameDot} />
+          <span className={s.frameTitle}>Xomoni dashboard</span>
         </div>
-        <div className={mergeClasses(s.card, s.step)}>
-          <Tile icon={Phone24Regular} tone="brand" />
-          <div>
-            <div className={mergeClasses(s.cardTitleRow, s.flush)}>
-              <h4 className={mergeClasses(s.cardTitle, s.flush)}>On xomoni.com</h4>
-              <Badge appearance="tint" color="informative" shape="rounded">
-                Shows and plans
-              </Badge>
-            </div>
-            <p className={s.cardText}>
-              See how your account is doing and follow each job live, from your phone or any computer. A cleanup planned
-              here only fills in Xomoni’s Cleanup page, where you start it. The website can’t start a deletion or
-              approve one, so a stolen login can’t wipe your account.
-            </p>
-          </div>
-        </div>
-      </div>
+        <DashboardShot className={s.shotImage} />
+      </figure>
     </div>
   );
 }
@@ -898,9 +891,9 @@ function RuleList({ title, items, kind }: { title: string; items: string[]; kind
     <div className={s.card}>
       <div className={s.listHeader}>
         <Tile icon={Header} tone={tone} />
-        <h3 id={headingId} className={mergeClasses(s.cardTitle, s.flush)}>
+        <h4 id={headingId} className={mergeClasses(s.cardTitle, s.flush)}>
           {title}
-        </h3>
+        </h4>
       </div>
       <ul className={s.list} aria-labelledby={headingId}>
         {items.map((item) => (
@@ -914,27 +907,22 @@ function RuleList({ title, items, kind }: { title: string; items: string[]; kind
   );
 }
 
-function Safety() {
+/**
+ * Safety on X (`#safety`): what Xomoni always and never does there, its default pace, and the one line about risk with
+ * the risks page. It says *limits*, never *rules*: X's rules forbid automating its website.
+ */
+function XSafety() {
   const s = useStyles();
+  const headingId = useId();
   return (
-    <Section
-      id="safety"
-      eyebrow="Principles and safety"
-      title="Under your oversight, within each platform’s limits."
-      intro="These hold in every place Xomoni works, today and later. No feature and no speed is worth breaking them."
-    >
-      <ul className={mergeClasses(s.grid, s.twoThenThree)} aria-label="Principles">
-        {PRINCIPLES.map((principle) => (
-          <li key={principle.title} className={mergeClasses(s.card, s.compact, s.step)}>
-            <Tile icon={principle.icon} tone="brand" />
-            <div>
-              <h3 className={mergeClasses(s.cardTitle, s.flush)}>{principle.title}</h3>
-              <p className={mergeClasses(s.cardText, s.smallText)}>{principle.body}</p>
-            </div>
-          </li>
-        ))}
-      </ul>
-      <div className={mergeClasses(s.grid, s.two, s.rules)}>
+    <div id="safety" className={s.part} role="group" aria-labelledby={headingId}>
+      <h3 id={headingId} className={s.partTitle}>
+        Safety on X
+      </h3>
+      <p className={s.partIntro}>
+        Under your oversight, within each platform’s limits. No feature and no speed is worth breaking them.
+      </p>
+      <div className={mergeClasses(s.grid, s.two)}>
         <RuleList title="On X, Xomoni always" items={ALWAYS} kind="always" />
         <RuleList title="On X, Xomoni never" items={NEVER} kind="never" />
       </div>
@@ -949,52 +937,80 @@ function Safety() {
           </li>
         ))}
       </ul>
-      <p className={s.aside}>
-        Only X decides what happens to an account, so <TextLink href="/risks">read the risks</TextLink> before your
-        first job.
-      </p>
-    </Section>
-  );
-}
-
-function DataList({ title, items, kind }: { title: string; items: string[]; kind: 'stays' | 'syncs' }) {
-  const s = useStyles();
-  const headingId = useId();
-  return (
-    <div className={s.card}>
-      <div className={s.listHeader}>
-        <Tile
-          icon={kind === 'stays' ? LockClosed24Regular : Cloud24Regular}
-          tone={kind === 'stays' ? 'success' : 'brand'}
-        />
-        <h3 id={headingId} className={mergeClasses(s.cardTitle, s.flush)}>
-          {title}
-        </h3>
+      <div className={s.risk} role="note" aria-label="The risk">
+        <Warning20Regular className={s.riskIcon} aria-hidden />
+        <p className={s.riskText}>
+          {RISK_LINE} Only X decides what happens to an account. <TextLink href="/risks">Read the risks</TextLink>
+        </p>
       </div>
-      <ul className={s.list} aria-labelledby={headingId}>
-        {items.map((item) => (
-          <li key={item} className={s.listItem}>
-            <span className={mergeClasses(s.dot, kind === 'stays' ? s.dotSuccess : s.dotNeutral)} aria-hidden />
-            {item}
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }
 
-function Privacy() {
+function DataList({
+  title,
+  items,
+  kind,
+  status,
+  children,
+}: {
+  title: string;
+  items: string[];
+  kind: 'stays' | 'syncs' | 'brand';
+  status?: ReactNode;
+  children?: ReactNode;
+}) {
+  const s = useStyles();
+  const headingId = useId();
+  const tile = { stays: LockClosed24Regular, syncs: Cloud24Regular, brand: BookOpen24Regular }[kind];
+  const dot = { stays: s.dotSuccess, syncs: s.dotNeutral, brand: s.dotBrand }[kind];
+  return (
+    <div className={mergeClasses(s.card, s.stack)}>
+      <div className={s.cardHead}>
+        <div className={s.listHeader}>
+          <Tile icon={tile} tone={kind === 'stays' ? 'success' : 'brand'} />
+          <h3 id={headingId} className={mergeClasses(s.cardTitle, s.flush)}>
+            {title}
+          </h3>
+        </div>
+        {status}
+      </div>
+      <ul className={s.list} aria-labelledby={headingId}>
+        {items.map((item) => (
+          <li key={item} className={s.listItem}>
+            <span className={mergeClasses(s.dot, dot)} aria-hidden />
+            {item}
+          </li>
+        ))}
+      </ul>
+      {children}
+    </div>
+  );
+}
+
+/** Privacy for both: X's data stays on the computer; the brand book's is kept on Xomoni's server, as BB.10 says. */
+function Privacy({ brandBook }: { brandBook: boolean }) {
   const s = useStyles();
   return (
     <Section
       id="privacy"
       eyebrow="Privacy"
-      title="Your posts never touch our servers."
-      intro="An account is optional. The extension works fully offline without one; signing in only adds the remote dashboard."
+      title="Your X posts never touch our servers. Your brand data is yours to download or delete."
+      intro="Two kinds of data, kept two different ways. An account is optional for the tools for X: the extension works without one."
     >
-      <div className={mergeClasses(s.grid, s.two)}>
+      <div className={mergeClasses(s.grid, s.twoThenThree)}>
         <DataList title="Stays on your computer" items={STAYS} kind="stays" />
         <DataList title="Synced when you sign in" items={SYNCS} kind="syncs" />
+        <DataList
+          title="Your brand book"
+          items={BRAND_DATA}
+          kind="brand"
+          status={brandBook ? undefined : <StatusBadge status="soon" />}
+        >
+          <p className={mergeClasses(s.cardText, s.smallText)}>
+            <TextLink href={BRAND_BOOK_LINKS.privacy}>{BRAND_PRIVACY_LINK}</TextLink>
+          </p>
+        </DataList>
       </div>
       <p className={s.aside}>
         Delete your account at any time from the dashboard; everything above goes with it. Read the{' '}
@@ -1004,13 +1020,13 @@ function Privacy() {
   );
 }
 
-function Faq() {
+function Faq({ brandBook }: { brandBook: boolean }) {
   const s = useStyles();
   return (
-    <Section eyebrow="FAQ" title="Questions people ask first.">
+    <Section id="faq" eyebrow="FAQ" title="Questions people ask first.">
       <div className={mergeClasses(s.card, s.faq)}>
         <Accordion multiple collapsible>
-          {FAQ.map(({ q, a, more }) => (
+          {faqFor(brandBook).map(({ q, a, more }) => (
             <AccordionItem key={q} value={q} className={s.faqItem}>
               <AccordionHeader as="h3" size="large" expandIconPosition="end">
                 {q}
@@ -1031,31 +1047,21 @@ function Faq() {
   );
 }
 
-function ClosingCta() {
+function ClosingCta({ brandBook }: { brandBook: boolean }) {
   const s = useStyles();
   const headingId = useId();
+  const { title, text } = closingFor(brandBook);
   return (
     <section className={s.closing} aria-labelledby={headingId}>
       <div className={s.container}>
         <div className={s.closingPanel}>
           <div>
             <h2 id={headingId} className={s.closingTitle}>
-              Start with your archive.
+              {title}
             </h2>
-            <p className={s.closingText}>
-              Your brand starts with what you have already said. Request your archive from X today (Settings → Your
-              account → Download an archive of your data), or let Xomoni ask X for it once it is installed. It can take
-              a day to arrive, and it is your backup before anything is deleted.
-            </p>
+            <p className={s.closingText}>{text}</p>
           </div>
-          <div className={mergeClasses(s.actions, s.closingActions)}>
-            <InstallOrSend>
-              <InstallButton>Get the extension</InstallButton>
-            </InstallOrSend>
-            <ButtonLink href={GITHUB_URL} size="large" icon={<GithubMark />}>
-              Star on GitHub
-            </ButtonLink>
-          </div>
+          <Actions brandBook={brandBook} className={mergeClasses(s.actions, s.closingActions)} />
         </div>
       </div>
     </section>

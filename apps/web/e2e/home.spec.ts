@@ -10,105 +10,90 @@ const overflow = (page: Page) =>
 const meta = (page: Page, key: string) =>
   page.locator(`meta[name="${key}"], meta[property="${key}"]`).first().getAttribute('content');
 
-test.describe('the home page: Your Brand Management System (#528, #313)', () => {
+test.describe('the home page: Your Brand Management System (#548, #528, #313)', () => {
   test('names Xomoni, its title and description, and shares them as the page’s own', async ({ page }) => {
     await page.goto('/');
     await expect(page).toHaveTitle('Xomoni — Your Brand Management System');
-    expect(await meta(page, 'description')).toContain('Your brand management system, starting with X');
-    expect(await meta(page, 'description')).toContain('from your own computer');
+    // The end-to-end build has the brand book switched on, so the description says it is open.
+    const description = 'Design your personal brand with Xomoni: four short tests and an interview';
+    expect(await meta(page, 'description')).toContain(description);
+    expect(await meta(page, 'description')).not.toContain('starting with X');
     expect(await meta(page, 'og:title')).toBe('Xomoni — Your Brand Management System');
-    expect(await meta(page, 'og:description')).toContain('starting with X');
+    expect(await meta(page, 'og:description')).toContain(description);
     expect(await meta(page, 'og:image')).toBe('https://xomoni.com/screens/overview.png');
 
-    // Another page keeps its own title for sharing, not the home page's.
+    // Another page keeps its own title for sharing, not the home page's, and the site's own description.
     await page.goto('/risks');
     await expect(page).toHaveTitle('Risks · Xomoni');
     expect(await meta(page, 'og:title')).toBe('Risks · Xomoni');
   });
 
-  test('tells the brand system step by step, what Xomoni does and where, with X the only place today', async ({
+  test('tells the service in four steps, the brand book, and the tools, with X the only place today', async ({
     page,
   }) => {
     await page.goto('/');
     await expect(
-      page.getByRole('heading', { level: 1, name: 'Run your personal brand as one system, starting with X.' }),
+      page.getByRole('heading', { level: 1, name: 'Design your personal brand. Then live it, every day.' }),
     ).toBeVisible();
-    await expect(page.getByRole('main')).toContainText('Your Brand Management System · Free and open source');
+    await expect(page.getByRole('main')).toContainText('Your Brand Management System');
 
-    const steps = page.getByRole('list', { name: 'The brand system, step by step' }).getByRole('listitem');
-    await expect(steps.getByRole('heading', { level: 3 })).toHaveText([
-      'Bring your record',
-      'Find your brand',
-      'Get your brand book',
-      'Clean up what doesn’t fit',
-      'Plan, draft and schedule',
-      'A daily AI agent',
-    ]);
-    await expect(steps.getByText('Started on X')).toHaveCount(3);
-    await expect(steps.getByText('Planned', { exact: true })).toHaveCount(6);
-    await expect(steps.nth(4)).toContainText('You approve each post and its time');
+    const steps = page.getByRole('list', { name: 'How Xomoni works, step by step' }).getByRole('listitem');
+    await expect(steps.getByRole('heading', { level: 3 })).toHaveText(['Discover', 'Design', 'Plan', 'Grow']);
 
-    const pillars = page.getByRole('list', { name: 'The five things Xomoni does' });
-    await expect(pillars.getByRole('heading', { level: 3 })).toHaveText([
-      'Discover',
-      'Understand',
-      'Clean up',
-      'Protect',
-      'Shape',
-    ]);
-    await expect(pillars.getByText('On X today')).toHaveCount(5);
+    const layers = page.getByRole('list', { name: 'What your brand book holds' });
+    await expect(layers.getByRole('heading', { level: 3 })).toHaveText(['Self', 'Substance', 'Position', 'Expression']);
 
-    const places = page.getByRole('list', { name: 'Places' }).getByRole('listitem');
-    await expect(places).toHaveCount(3);
-    await expect(places.nth(0)).toContainText('Today');
-    await expect(places.nth(0)).toContainText('X');
-    await expect(places.nth(1)).toContainText('LinkedIn');
-    await expect(places.nth(1)).toContainText('Next');
-    await expect(places.nth(1)).toContainText('not available yet');
-    await expect(places.nth(2)).toContainText('Later');
+    const tools = page.getByRole('list', { name: 'Tools' }).getByRole('listitem');
+    await expect(tools).toHaveCount(5);
+    await expect(tools.getByText('Available on X today')).toHaveCount(3);
+    await expect(tools.nth(4)).toContainText('LinkedIn');
+    await expect(tools.nth(4)).toContainText('Coming');
     await expect(page.getByRole('main')).toContainText(
       'not affiliated with, endorsed by or sponsored by X Corp. or LinkedIn Corporation.',
     );
   });
 
-  test('says near the top that acting on X carries a risk, one click from the risks page', async ({ page }) => {
+  test('says with the tools for X that acting on X carries a risk, one click from the risks page', async ({ page }) => {
     await page.goto('/');
-    const risk = page.getByRole('note', { name: 'The risk' });
+    const risk = page.getByRole('group', { name: 'Safety on X' }).getByRole('note', { name: 'The risk' });
     await expect(risk).toContainText('X’s rules forbid automating its website');
     await risk.getByRole('link', { name: 'Read the risks' }).click();
     await expect(page).toHaveURL(/\/risks$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Before you start: the risks' })).toBeVisible();
   });
 
-  test.describe('its install buttons (#304)', () => {
+  test.describe('its install button (#304)', () => {
     test.use({ userAgent: AGENTS.edge });
 
-    test('lead to /install with today’s words while no store lists Xomoni', async ({ page }) => {
+    test('leads to /install with today’s words while no store lists Xomoni', async ({ page }) => {
       await asBrowser(page, 'edge');
       await page.goto('/');
-      const installs = page.getByRole('main').getByRole('link', { name: 'Get the extension' });
-      await expect(installs).toHaveCount(2);
-      for (const install of await installs.all()) await expect(install).toHaveAttribute('href', '/install');
+      const install = page.getByRole('main').getByRole('link', { name: 'Get the extension' });
+      await expect(install).toHaveCount(1);
+      await expect(install).toHaveAttribute('href', '/install');
       await expect(page.getByRole('main')).toContainText('Chrome Web Store listing coming soon.');
-      await installs.last().click();
+      await install.click();
       await expect(page).toHaveURL(/\/install$/);
     });
 
-    test('are the store’s own button for the visitor’s browser once a store lists Xomoni', async ({ page }) => {
+    test('is the store’s own button for the visitor’s browser once a store lists Xomoni', async ({ page }) => {
       await asBrowser(page, 'edge');
       await listIn(page, { chrome: CHROME_STORE, edge: EDGE_STORE });
       await page.goto('/');
-      const adds = page.getByRole('main').getByRole('link', { name: 'Get it for Edge' });
-      await expect(adds).toHaveCount(2);
-      for (const add of await adds.all()) await expect(add).toHaveAttribute('href', EDGE_STORE);
+      const add = page.getByRole('main').getByRole('link', { name: 'Get it for Edge' });
+      await expect(add).toHaveCount(1);
+      await expect(add).toHaveAttribute('href', EDGE_STORE);
       await expect(page.getByRole('main').getByRole('link', { name: 'Get the extension' })).toHaveCount(0);
       await expect(page.getByRole('main')).toContainText('from the Chrome Web Store or Edge Add-ons.');
     });
   });
 
-  test('shows the whole dashboard on a computer', async ({ page }) => {
+  test('shows the whole dashboard on a computer, with the tools', async ({ page }) => {
     await page.goto('/');
-    const shot = page.getByRole('img', { name: /^Xomoni’s Home for an X account/ });
+    const shot = page
+      .getByRole('region', { name: 'Run your brand where you post.' })
+      .getByRole('img', { name: /^Xomoni’s Home for an X account/ });
+    await shot.scrollIntoViewIfNeeded();
     await expect(shot).toBeVisible();
     await expect.poll(() => shot.evaluate((img: HTMLImageElement) => img.currentSrc)).toContain('overview.png');
     const box = (await shot.boundingBox())!;
@@ -121,13 +106,13 @@ test.describe('the home page: Your Brand Management System (#528, #313)', () => 
     test('fits the screen, keeps the install path, and shows the dark dashboard', async ({ page }) => {
       await page.goto('/');
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-      const install = page.getByRole('main').getByRole('link', { name: 'Get the extension' }).first();
-      await expect(install).toBeVisible();
-      await expect(page.getByRole('list', { name: 'Places' }).getByRole('listitem')).toHaveCount(3);
+      await expect(page.getByRole('main').getByRole('link', { name: 'Get your brand book' }).first()).toBeVisible();
+      await expect(page.getByRole('list', { name: 'Tools' }).getByRole('listitem')).toHaveCount(5);
       // Nothing is wider than the phone.
       expect(await overflow(page)).toBeLessThanOrEqual(0);
       // The narrow part of the dashboard (#243), which reads at a phone's width, in its own proportions.
       const shot = page.getByRole('img', { name: /^Xomoni’s Home for an X account/ });
+      await shot.scrollIntoViewIfNeeded();
       await expect(shot).toBeVisible();
       await expect
         .poll(() => shot.evaluate((img: HTMLImageElement) => img.currentSrc))
@@ -135,6 +120,8 @@ test.describe('the home page: Your Brand Management System (#528, #313)', () => 
       const box = (await shot.boundingBox())!;
       expect(box.height / box.width).toBeCloseTo(1160 / 920, 1);
 
+      const install = page.getByRole('main').getByRole('link', { name: 'Get the extension' });
+      await install.scrollIntoViewIfNeeded();
       await install.click();
       await expect(page).toHaveURL(/\/install$/);
     });

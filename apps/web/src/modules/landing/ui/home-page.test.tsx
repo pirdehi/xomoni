@@ -4,23 +4,26 @@ import userEvent from '@testing-library/user-event';
 import { hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GITHUB_URL, INSTALL_PAGE_URL, INSTALL_URL } from '@/shared/config/site';
+import { BRAND_BOOK_CONTENTS } from '@/modules/brand/ui/facts';
+import { INSTALL_PAGE_URL, INSTALL_URL } from '@/shared/config/site';
 import type * as StoreListingsConfig from '@/shared/config/store-listings';
 import type { StoreListings } from '@/shared/config/store-listings';
-import { BRAND_STEPS, PRODUCT_TITLE, isBegun } from '../domain/brand-system';
-import { PILLARS, PILLAR_TEXT, PLACES, STATUS_LABEL, isAvailable } from '../domain/footprint';
+import { PRODUCT_TITLE, SERVICE_STEPS } from '../domain/home';
+import { TOOLS, TOOL_STATUS_LABEL } from '../domain/tools';
 import {
   ALWAYS,
-  FAQ,
+  BRAND_DATA,
+  BRAND_PRIVACY_LINE,
   HERO_FACTS,
   LIMITS,
   NEVER,
-  PRINCIPLES,
+  NOT_A_DIAGNOSIS,
   RISK_LINE,
   STAYS,
-  STEPS,
   SYNCS,
-  placeIcon,
+  X_STEPS,
+  faqFor,
+  stepIcon,
 } from './content';
 import { HomePage } from './home-page';
 
@@ -61,60 +64,457 @@ vi.mock('@/shared/supabase/browser-session', () => ({
   },
 }));
 
+const ON = true;
+const OFF = false;
+const SIGN_UP_TO_BRAND_BOOK = '/signup?next=%2Fbrand%2Fstart';
+const H1 = 'Design your personal brand. Then live it, every day.';
+const HOW = 'From who you are to what you post, in four steps.';
+const BOOK = '20 sections about you, written for you, yours to edit.';
+const TOOLS_HEADING = 'Run your brand where you post.';
+const PRIVACY = 'Your X posts never touch our servers. Your brand data is yours to download or delete.';
+const FAQ_HEADING = 'Questions people ask first.';
+const BRAND_QUESTIONS = [
+  'What is the brand book?',
+  'How long does it take?',
+  'Is it a psychological test?',
+  'Who can see my answers?',
+  'Which AI writes it, and where does my data go?',
+  'Can I edit, download or delete it?',
+  'Do I need the extension, or my X or LinkedIn account?',
+];
+const X_QUESTIONS = [
+  'Will Xomoni post for me?',
+  'Does an AI read my X posts?',
+  'Is it free?',
+  'Does it need my X password?',
+  'Can it delete more than 3,200 posts?',
+  'Why not use X’s API or a script?',
+  'Can my X account get restricted?',
+  'Does it work on my phone?',
+  'Is Xomoni made by X or LinkedIn?',
+];
+
 const region = (name: string | RegExp) => screen.getByRole('region', { name });
 const texts = (items: HTMLElement[]) => items.map((item) => item.textContent);
-const x = PLACES.find(isAvailable)!;
-// `\s` matches the no-break spaces that keep each phrase of the title whole.
-const PILLARS_HEADING = /^Find\sit, understand\sit, clean\sit\sup, protect\sit, shape\sit\.$/;
-const H1 = 'Run your personal brand as one system, starting with X.';
-const BRAND_HEADING = 'From your own record to a brand that works for you every day.';
-const PLACES_HEADING = 'X today. LinkedIn next. Then everywhere your brand lives.';
+const hero = () => screen.getByRole('main').querySelector('section')!;
+const main = () => screen.getByRole('main');
+const hrefs = () => [...document.querySelectorAll('a')].map((a) => a.getAttribute('href'));
 
 describe('HomePage', () => {
-  it('opens with what Xomoni is, who it is for, that it starts with X, the two calls to action and the facts', () => {
-    render(<HomePage />);
+  describe('with the brand book switched off', () => {
+    it('opens brand first, offers an account and Sign in, and says the brand book opens soon', () => {
+      render(<HomePage brandBook={OFF} />);
 
-    expect(screen.getByRole('heading', { level: 1, name: H1 })).toBeInTheDocument();
-    const main = screen.getByRole('main');
-    expect(main).toHaveTextContent(`${PRODUCT_TITLE} · Free and open source`);
-    expect(main).not.toHaveTextContent(/digital footprint manager/i);
-    expect(main).toHaveTextContent('For founders and freelancers who grow their business on LinkedIn and X');
-    expect(main).toHaveTextContent('on X today, it finds what you have posted');
-    expect(main).toHaveTextContent('LinkedIn, your brand book and a daily AI agent are planned next.');
-    const [install] = within(main).getAllByRole('link', { name: 'Get the extension' });
-    expect(install).toHaveAttribute('href', INSTALL_URL);
-    expect(install).toHaveAttribute('data-appearance', 'primary');
-    expect(within(main).getByRole('link', { name: 'Sign in to your dashboard' })).toHaveAttribute('href', '/login');
-    expect(texts(within(screen.getByRole('list', { name: 'At a glance' })).getAllByRole('listitem'))).toEqual(
-      HERO_FACTS,
-    );
+      expect(screen.getByRole('heading', { level: 1, name: H1 })).toBeInTheDocument();
+      expect(hero()).toHaveTextContent(PRODUCT_TITLE);
+      expect(hero()).toHaveTextContent(
+        'Xomoni designs your personal brand with you, gives you your brand book, and guides you step by step to create content that fits it on LinkedIn and X.',
+      );
+      const create = within(hero()).getByRole('link', { name: 'Create your account' });
+      expect(create).toHaveAttribute('href', '/signup');
+      expect(create).toHaveAttribute('data-appearance', 'primary');
+      expect(within(hero()).getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
+      expect(hero()).toHaveTextContent('Your brand book opens soon.');
+      expect(texts(within(screen.getByRole('list', { name: 'At a glance' })).getAllByRole('listitem'))).toEqual(
+        HERO_FACTS,
+      );
+    });
+
+    it('offers no way into the brand book anywhere: no Get your brand book, and no link to its start', () => {
+      render(<HomePage brandBook={OFF} />);
+
+      expect(screen.queryByRole('link', { name: 'Get your brand book' })).not.toBeInTheDocument();
+      for (const href of hrefs()) {
+        expect(href).not.toContain('/brand/');
+        expect(href).not.toContain('next=');
+      }
+      expect(main()).not.toHaveTextContent(/Available now|is available now/);
+    });
+
+    it('marks the first three steps opening soon and the fourth coming next, with the coach opening with the book', () => {
+      render(<HomePage brandBook={OFF} />);
+
+      const steps = within(
+        within(region(HOW)).getByRole('list', { name: 'How Xomoni works, step by step' }),
+      ).getAllByRole('listitem');
+      expect(steps.map((step) => step.getAttribute('data-status'))).toEqual(['soon', 'soon', 'soon', 'next']);
+      for (const step of steps.slice(0, 3)) expect(step).toHaveTextContent('Opening soon');
+      expect(steps[3]).toHaveTextContent('Coming next');
+      expect(steps[3]).toHaveTextContent('The brand coach opens with your brand book.');
+      expect(steps[3]).not.toHaveTextContent('available now');
+    });
+
+    it('still shows what the brand book holds, marked opening soon, with its two lines and no way in', () => {
+      render(<HomePage brandBook={OFF} />);
+
+      const book = region(BOOK);
+      expect(book).toHaveAttribute('id', 'brand-book');
+      expect(book).toHaveTextContent('Opening soon');
+      expect(book).toHaveTextContent(NOT_A_DIAGNOSIS);
+      expect(book).toHaveTextContent(BRAND_PRIVACY_LINE);
+      expect(within(book).getAllByRole('link')).toHaveLength(1);
+      expect(within(book).getByRole('link', { name: 'How your brand data is kept' })).toHaveAttribute(
+        'href',
+        '/privacy#brand-book',
+      );
+    });
+
+    it('asks, instead of the brand book’s questions, when it opens', async () => {
+      const user = userEvent.setup();
+      render(<HomePage brandBook={OFF} />);
+
+      const faq = region(FAQ_HEADING);
+      const questions = within(faq)
+        .getAllByRole('button')
+        .map((button) => button.textContent);
+      expect(questions).toEqual([
+        'What is Xomoni?',
+        'Who is Xomoni for?',
+        'When does the brand book open?',
+        ...X_QUESTIONS,
+      ]);
+      for (const name of BRAND_QUESTIONS) expect(within(faq).queryByRole('button', { name })).not.toBeInTheDocument();
+      await user.click(within(faq).getByRole('button', { name: 'When does the brand book open?' }));
+      expect(faq).toHaveTextContent('Soon, here on xomoni.com, with no date yet.');
+      await user.click(within(faq).getByRole('button', { name: 'What is Xomoni?' }));
+      expect(faq).toHaveTextContent('The brand book opens soon, and the content help comes after it.');
+    });
+
+    it('marks the brand book’s privacy opening soon, and closes with an account and Sign in', () => {
+      render(<HomePage brandBook={OFF} />);
+
+      const brandCard = within(region(PRIVACY))
+        .getByRole('heading', { level: 3, name: 'Your brand book' })
+        .closest('div')!.parentElement!;
+      expect(brandCard).toHaveTextContent('Opening soon');
+      const closing = region('Your brand book opens soon.');
+      expect(closing).toHaveTextContent('Create your account now, and start your brand book once it opens.');
+      expect(within(closing).getByRole('link', { name: 'Create your account' })).toHaveAttribute('href', '/signup');
+      expect(within(closing).getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
+    });
   });
 
-  it('says near the top that acting on X carries a risk, and links the risks page', () => {
-    render(<HomePage />);
+  describe('with the brand book switched on', () => {
+    it('leads to the brand book through sign-up, with Sign in beside it and how long it takes under them', () => {
+      render(<HomePage brandBook={ON} />);
 
-    const risk = screen.getByRole('note', { name: 'The risk' });
-    expect(risk).toHaveTextContent(RISK_LINE);
-    expect(risk).toHaveTextContent('X’s rules forbid automating its website');
-    expect(within(risk).getByRole('link', { name: 'Read the risks' })).toHaveAttribute('href', '/risks');
+      expect(screen.getByRole('heading', { level: 1, name: H1 })).toBeInTheDocument();
+      const get = within(hero()).getByRole('link', { name: 'Get your brand book' });
+      expect(get).toHaveAttribute('href', SIGN_UP_TO_BRAND_BOOK);
+      expect(get).toHaveAttribute('data-appearance', 'primary');
+      expect(within(hero()).getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
+      expect(within(hero()).queryByRole('link', { name: 'Create your account' })).not.toBeInTheDocument();
+      expect(hero()).toHaveTextContent(
+        'Four short tests and an interview, about 25 minutes, saved as you go. Content help is coming next.',
+      );
+      expect(hero()).not.toHaveTextContent('opens soon');
+    });
+
+    it('marks the first three steps available now, the content help still coming next, and the coach available', () => {
+      render(<HomePage brandBook={ON} />);
+
+      const steps = within(
+        within(region(HOW)).getByRole('list', { name: 'How Xomoni works, step by step' }),
+      ).getAllByRole('listitem');
+      expect(steps.map((step) => within(step).getByRole('heading', { level: 3 }).textContent)).toEqual(
+        SERVICE_STEPS.map((step) => step.title),
+      );
+      expect(steps.map((step) => step.getAttribute('data-status'))).toEqual(['open', 'open', 'open', 'next']);
+      for (const step of steps.slice(0, 3)) expect(step).toHaveTextContent('Available now');
+      expect(steps[3]).toHaveTextContent('Coming next');
+      expect(steps[3]).toHaveTextContent(
+        'The brand coach is available now: it answers questions about your brand, and nothing else.',
+      );
+      steps.forEach((item, i) => expect(item).toHaveTextContent(`Step ${String(i + 1)}`));
+    });
+
+    it('shows what the brand book holds by the four layers, its two lines, the privacy link and the way in', () => {
+      render(<HomePage brandBook={ON} />);
+
+      const book = region(BOOK);
+      expect(book).toHaveTextContent('Available now');
+      expect(book).toHaveTextContent('It opens with a cover and your brand at a glance, then four parts:');
+      const layers = within(within(book).getByRole('list', { name: 'What your brand book holds' })).getAllByRole(
+        'heading',
+        { level: 3 },
+      );
+      expect(texts(layers)).toEqual(['Self', 'Substance', 'Position', 'Expression']);
+      for (const layer of BRAND_BOOK_CONTENTS.layers) {
+        expect(book).toHaveTextContent(layer.question);
+        for (const title of layer.sections) expect(within(book).getByText(title)).toBeInTheDocument();
+      }
+      expect(book).toHaveTextContent('Brand insight, not a diagnosis. For people 18 and over.');
+      expect(book).toHaveTextContent(
+        'Your answers are kept on Xomoni’s server. Xomoni’s administrators can view them to support you, and every view is logged. They are sent to our AI processor, Z.ai, to write your results. Download or delete them at any time.',
+      );
+      expect(within(book).getByRole('link', { name: 'How your brand data is kept' })).toHaveAttribute(
+        'href',
+        '/privacy#brand-book',
+      );
+      expect(within(book).getByRole('link', { name: 'Get your brand book' })).toHaveAttribute(
+        'href',
+        SIGN_UP_TO_BRAND_BOOK,
+      );
+    });
+
+    it('adds the brand book’s seven questions after who Xomoni is for, each answered when opened and closed again', async () => {
+      const user = userEvent.setup();
+      render(<HomePage brandBook={ON} />);
+
+      const faq = region(FAQ_HEADING);
+      expect(
+        within(faq)
+          .getAllByRole('button')
+          .map((button) => button.textContent),
+      ).toEqual(['What is Xomoni?', 'Who is Xomoni for?', ...BRAND_QUESTIONS, ...X_QUESTIONS]);
+      expect(within(faq).queryByRole('button', { name: 'When does the brand book open?' })).not.toBeInTheDocument();
+      for (const { q, a } of faqFor(ON)) {
+        const question = within(faq).getByRole('button', { name: q });
+        expect(question).toHaveAttribute('aria-expanded', 'false');
+        await user.click(question);
+        expect(question).toHaveAttribute('aria-expanded', 'true');
+        expect(within(faq).getByText(a)).toBeVisible();
+      }
+      const first = within(faq).getByRole('button', { name: 'What is the brand book?' });
+      await user.click(first);
+      expect(first).toHaveAttribute('aria-expanded', 'false');
+      expect(within(faq).getByText(faqFor(ON)[3]!.a)).toBeInTheDocument();
+    });
+
+    it('answers the brand book’s questions plainly: non-clinical, who sees it, which AI, and no X or LinkedIn needed', async () => {
+      const user = userEvent.setup();
+      render(<HomePage brandBook={ON} />);
+
+      const faq = region(FAQ_HEADING);
+      const open = (name: string) => user.click(within(faq).getByRole('button', { name }));
+      await open('Is it a psychological test?');
+      expect(faq).toHaveTextContent('No. Your results are brand insight, never a diagnosis');
+      expect(faq).toHaveTextContent('public, non-clinical instruments, such as the IPIP Big Five');
+      expect(faq).toHaveTextContent('They are for people 18 and over.');
+      await open('Who can see my answers?');
+      expect(faq).toHaveTextContent('Every view of theirs is logged.');
+      await open('Which AI writes it, and where does my data go?');
+      expect(faq).toHaveTextContent('sent to Z.ai, our AI processor, to write your results');
+      expect(faq).toHaveTextContent('Z.ai processes them in Singapore');
+      expect(within(faq).getByRole('link', { name: 'How your brand data is kept' })).toHaveAttribute(
+        'href',
+        '/privacy#brand-book',
+      );
+      await open('Do I need the extension, or my X or LinkedIn account?');
+      expect(faq).toHaveTextContent('No. The brand book uses only what you tell Xomoni on xomoni.com');
+      await open('How long does it take?');
+      expect(faq).toHaveTextContent('About 25 minutes for the four short tests');
+    });
+
+    it('closes with the brand book’s way in and Sign in', () => {
+      render(<HomePage brandBook={ON} />);
+
+      const closing = region('Start your brand book.');
+      expect(within(closing).getByRole('link', { name: 'Get your brand book' })).toHaveAttribute(
+        'href',
+        SIGN_UP_TO_BRAND_BOOK,
+      );
+      expect(within(closing).getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
+      expect(main()).not.toHaveTextContent('opens soon');
+    });
   });
 
-  it('shows the dashboard in the visitor’s color scheme, light by default and dark on a dark system', () => {
-    const { container } = render(<HomePage />);
+  describe.each([
+    ['off', OFF],
+    ['on', ON],
+  ])('in both states (%s)', (_state, brandBook) => {
+    it('keeps the extension, the screenshot and the risk out of the hero, and never says starting with X', () => {
+      render(<HomePage brandBook={brandBook} />);
 
-    const image = screen.getByRole('img', { name: /^Xomoni’s Home for an X account: a paused job/ });
+      expect(within(hero()).queryByRole('link', { name: 'Get the extension' })).not.toBeInTheDocument();
+      expect(within(hero()).queryByRole('img')).not.toBeInTheDocument();
+      expect(within(hero()).queryByRole('note')).not.toBeInTheDocument();
+      expect(main()).not.toHaveTextContent(/starting with X/i);
+      expect(main()).not.toHaveTextContent(/digital footprint manager/i);
+    });
+
+    it('keeps its headings in order: one h1, then no level skipped', () => {
+      render(<HomePage brandBook={brandBook} />);
+
+      const levels = within(main())
+        .getAllByRole('heading')
+        .map((heading) => Number(heading.tagName.slice(1)));
+      expect(levels.filter((level) => level === 1)).toHaveLength(1);
+      expect(levels[0]).toBe(1);
+      levels.slice(1).forEach((level, i) => expect(level).toBeLessThanOrEqual(levels[i]! + 1));
+    });
+
+    it('has the sections the header links to, by id, the new ones, and #528’s old addresses', () => {
+      render(<HomePage brandBook={brandBook} />);
+
+      expect(region(HOW)).toHaveAttribute('id', 'how');
+      expect(region(BOOK)).toHaveAttribute('id', 'brand-book');
+      expect(region(TOOLS_HEADING)).toHaveAttribute('id', 'tools');
+      expect(region(PRIVACY)).toHaveAttribute('id', 'privacy');
+      expect(screen.getByRole('group', { name: 'Safety on X' })).toHaveAttribute('id', 'safety');
+      expect(region(TOOLS_HEADING).contains(document.getElementById('safety'))).toBe(true);
+      // Links from before #548 still land on what took their place.
+      expect(region(HOW).contains(document.getElementById('brand'))).toBe(true);
+      expect(region(TOOLS_HEADING).contains(document.getElementById('what'))).toBe(true);
+      expect(region(TOOLS_HEADING).contains(document.getElementById('places'))).toBe(true);
+      const ids = within(main())
+        .getAllByRole('region')
+        .map((section) => section.id);
+      expect(ids.slice(0, 5)).toEqual(['how', 'brand-book', 'tools', 'privacy', 'faq']);
+    });
+
+    it('names its lists, so a screen reader announces what each holds', () => {
+      render(<HomePage brandBook={brandBook} />);
+
+      for (const name of [
+        'At a glance',
+        'How Xomoni works, step by step',
+        'What your brand book holds',
+        'Tools',
+        'How Xomoni works on X',
+        'On X, Xomoni always',
+        'On X, Xomoni never',
+        'Default pace on X',
+        'Stays on your computer',
+        'Synced when you sign in',
+        'Your brand book',
+      ])
+        expect(screen.getByRole('list', { name })).toBeInTheDocument();
+      for (const link of within(main()).getAllByRole('link')) expect(link).toHaveAccessibleName();
+    });
+
+    it('shows the tools for LinkedIn and X: what works on X today, and LinkedIn and replying only as coming', () => {
+      render(<HomePage brandBook={brandBook} />);
+
+      const tools = within(within(region(TOOLS_HEADING)).getByRole('list', { name: 'Tools' })).getAllByRole('listitem');
+      expect(tools.map((tool) => within(tool).getByRole('heading', { level: 3 }).textContent)).toEqual(
+        TOOLS.map((tool) => tool.title),
+      );
+      TOOLS.forEach((tool, i) => {
+        expect(tools[i]).toHaveAttribute('data-status', tool.status);
+        expect(tools[i]).toHaveTextContent(TOOL_STATUS_LABEL[tool.status]);
+        expect(tools[i]).toHaveTextContent(tool.body);
+        // Nothing to start from a tool's card: the one action is the install button below them.
+        expect(within(tools[i]!).queryByRole('link')).not.toBeInTheDocument();
+        expect(within(tools[i]!).queryByRole('button')).not.toBeInTheDocument();
+      });
+      const linkedin = tools[TOOLS.findIndex((tool) => tool.id === 'linkedin')]!;
+      expect(linkedin).toHaveTextContent('Coming');
+      expect(linkedin).not.toHaveTextContent('Available');
+      expect(region(TOOLS_HEADING)).toHaveTextContent(
+        'not affiliated with, endorsed by or sponsored by X Corp. or LinkedIn Corporation.',
+      );
+    });
+
+    it('keeps everything about X with its tools: how it works there, its safety rules, its pace and the risk', () => {
+      render(<HomePage brandBook={brandBook} />);
+
+      const tools = region(TOOLS_HEADING);
+      const how = within(tools).getByRole('group', { name: 'How it works on X' });
+      expect(
+        texts(within(within(how).getByRole('list', { name: 'How Xomoni works on X' })).getAllByRole('listitem')),
+      ).toEqual(X_STEPS.map((step) => `${step.title} ${step.body}`));
+      expect(how).toHaveTextContent('only after you type DELETE');
+      expect(how).toHaveTextContent('xomoni.com shows and plans, but can’t start or approve a deletion');
+      const safety = within(tools).getByRole('group', { name: 'Safety on X' });
+      expect(
+        texts(within(within(safety).getByRole('list', { name: 'On X, Xomoni always' })).getAllByRole('listitem')),
+      ).toEqual(ALWAYS);
+      expect(
+        texts(within(within(safety).getByRole('list', { name: 'On X, Xomoni never' })).getAllByRole('listitem')),
+      ).toEqual(NEVER);
+      const pace = within(safety).getByRole('list', { name: 'Default pace on X' });
+      for (const { value, label } of LIMITS) {
+        expect(within(pace).getByText(value)).toBeInTheDocument();
+        expect(within(pace).getByText(label)).toBeInTheDocument();
+      }
+      const risk = within(safety).getByRole('note', { name: 'The risk' });
+      expect(risk).toHaveTextContent(RISK_LINE);
+      expect(within(risk).getByRole('link', { name: 'Read the risks' })).toHaveAttribute('href', '/risks');
+    });
+
+    it('never claims Xomoni follows X’s rules: it stays within the limits, and says X’s rules forbid automation', () => {
+      const { container } = render(<HomePage brandBook={brandBook} />);
+
+      const text = container.textContent;
+      expect(text).not.toMatch(/within (X’s|each platform’s) rules/i);
+      expect(text).not.toMatch(/follows X’s rules|allowed by X/i);
+      expect(text).toContain('within each platform’s limits');
+      expect(text).toContain('X’s rules forbid automating its website');
+    });
+
+    it('tells privacy for both: X’s data on the computer, the brand book’s on Xomoni’s server, with both policies linked', () => {
+      render(<HomePage brandBook={brandBook} />);
+
+      const privacy = region(PRIVACY);
+      expect(
+        texts(within(within(privacy).getByRole('list', { name: 'Stays on your computer' })).getAllByRole('listitem')),
+      ).toEqual(STAYS);
+      expect(
+        texts(within(within(privacy).getByRole('list', { name: 'Synced when you sign in' })).getAllByRole('listitem')),
+      ).toEqual(SYNCS);
+      expect(
+        texts(within(within(privacy).getByRole('list', { name: 'Your brand book' })).getAllByRole('listitem')),
+      ).toEqual(BRAND_DATA);
+      expect(within(privacy).getByRole('link', { name: 'How your brand data is kept' })).toHaveAttribute(
+        'href',
+        '/privacy#brand-book',
+      );
+      expect(within(privacy).getByRole('link', { name: 'privacy policy' })).toHaveAttribute('href', '/privacy');
+    });
+
+    it('names no price and no plan anywhere', () => {
+      const { container } = render(<HomePage brandBook={brandBook} />);
+
+      expect(container.textContent).not.toMatch(
+        /[$€£]|\bprices?\b|\bpricing\b|\bPlus\b|\bPro\b|subscription|per month/i,
+      );
+      expect(hrefs()).not.toContain('/pricing');
+    });
+
+    it('shows no platform’s logo: the dashboard is the page’s only picture, and no X glyph stands in for one', () => {
+      const { container } = render(<HomePage brandBook={brandBook} />);
+
+      expect(within(main()).getAllByRole('img')).toHaveLength(1);
+      expect(main().querySelectorAll('img')).toHaveLength(1);
+      expect(container.textContent).not.toContain('𝕏');
+    });
+
+    it('sits between the site header and footer', async () => {
+      render(<HomePage brandBook={brandBook} />);
+
+      expect(await within(screen.getByRole('banner')).findByRole('link', { name: 'Sign in' })).toHaveAttribute(
+        'href',
+        '/login',
+      );
+      expect(screen.getByRole('contentinfo')).toHaveTextContent('Not affiliated with X Corp.');
+    });
+  });
+
+  it('gives each step its own generic icon, and the plan’s to a step without one', () => {
+    const icons = SERVICE_STEPS.map(stepIcon);
+    expect(new Set(icons).size).toBe(SERVICE_STEPS.length);
+    expect(stepIcon({ id: 'somewhere new' })).toBe(stepIcon({ id: 'plan' }));
+  });
+
+  it('shows the dashboard with the tools, in the visitor’s color scheme, loaded only when it comes into view', () => {
+    const { container } = render(<HomePage brandBook={OFF} />);
+
+    const image = within(region(TOOLS_HEADING)).getByRole('img', {
+      name: /^Xomoni’s Home for an X account: a paused job/,
+    });
     expect(image).toHaveAttribute('src', expect.stringContaining('overview.png'));
     expect(image).toHaveAttribute('width', '1440');
     expect(image).toHaveAttribute('height', '1000');
-    // Eager, so the hero image isn't held back; the <picture> means only the matching file is fetched.
-    expect(image).toHaveAttribute('loading', 'eager');
+    // Below the fold since #548, so it waits until the visitor scrolls near it.
+    expect(image).toHaveAttribute('loading', 'lazy');
     const dark = container.querySelector('picture > source:not([media*="max-width"])');
     expect(dark).toHaveAttribute('media', '(prefers-color-scheme: dark)');
     expect(dark?.getAttribute('srcset')).toContain('overview-dark.png');
   });
 
   it('shows a narrower part of the dashboard on a phone, where the whole one can’t be read, in both schemes (#243)', () => {
-    const { container } = render(<HomePage />);
+    const { container } = render(<HomePage brandBook={OFF} />);
 
     const sources = [...container.querySelectorAll('picture > source')];
     // The first source that matches wins, so the phone's come before the computer's dark one.
@@ -131,361 +531,98 @@ describe('HomePage', () => {
     }
   });
 
-  it('shows no platform’s logo: the dashboard is the page’s only picture, and no X glyph stands in for one', () => {
-    const { container } = render(<HomePage />);
+  it('leads its one install button to /install, with today’s words, while no store lists Xomoni', () => {
+    render(<HomePage brandBook={ON} />);
 
-    const main = screen.getByRole('main');
-    expect(within(main).getAllByRole('img')).toHaveLength(1);
-    expect(main.querySelectorAll('img')).toHaveLength(1);
-    expect(container.textContent).not.toContain('𝕏');
-  });
-
-  it('has the sections the header links to, by id, and the new ones', () => {
-    render(<HomePage />);
-
-    expect(region('A careful assistant in your browser, not a bot on a server.')).toHaveAttribute('id', 'how');
-    expect(region('Under your oversight, within each platform’s limits.')).toHaveAttribute('id', 'safety');
-    expect(region('Your posts never touch our servers.')).toHaveAttribute('id', 'privacy');
-    expect(region(PILLARS_HEADING)).toHaveAttribute('id', 'what');
-    expect(region(PLACES_HEADING)).toHaveAttribute('id', 'places');
-    expect(region(BRAND_HEADING)).toHaveAttribute('id', 'brand');
-  });
-
-  it('tells the brand system right after the hero, before what works today (#528)', () => {
-    render(<HomePage />);
-
-    const ids = within(screen.getByRole('main'))
-      .getAllByRole('region')
-      .map((section) => section.id);
-    expect(ids.slice(0, 3)).toEqual(['brand', 'what', 'places']);
-  });
-
-  it('shows the brand system step by step: what works on X today, and the rest planned, with no dates (#528)', () => {
-    render(<HomePage />);
-
-    const brand = region(BRAND_HEADING);
-    expect(brand).toHaveTextContent(PRODUCT_TITLE);
-    expect(brand).toHaveTextContent('For founders and freelancers who win clients, partners and opportunities');
-    expect(brand).toHaveTextContent('Parts of it work on X today; the rest is planned, with no dates yet.');
-    const steps = within(within(brand).getByRole('list', { name: 'The brand system, step by step' })).getAllByRole(
-      'listitem',
-    );
-    expect(steps).toHaveLength(BRAND_STEPS.length);
-    BRAND_STEPS.forEach((step, i) => {
-      const item = steps[i]!;
-      expect(item).toHaveTextContent(`Step ${i + 1}`);
-      expect(within(item).getByRole('heading', { level: 3, name: step.title })).toBeInTheDocument();
-      expect(item).toHaveTextContent(step.planned);
-      if (isBegun(step)) {
-        expect(item).toHaveAttribute('data-status', 'begun');
-        expect(item).toHaveTextContent('Started on X');
-        // What works today is X's own line for the pillar, word for word, as What it does shows it.
-        expect(item).toHaveTextContent(`On X today ${x.does[step.today!]}`);
-        expect(item).toHaveTextContent(`Planned ${step.planned}`);
-      } else {
-        expect(item).toHaveAttribute('data-status', 'planned');
-        expect(within(item).getByText('Planned')).toBeInTheDocument();
-        expect(item).not.toHaveTextContent('today');
-      }
-    });
-  });
-
-  it('keeps its headings in order, one h1 and no level skipped', () => {
-    render(<HomePage />);
-
-    const levels = within(screen.getByRole('main'))
-      .getAllByRole('heading')
-      .map((heading) => Number(heading.tagName.slice(1)));
-    expect(levels.filter((level) => level === 1)).toHaveLength(1);
-    expect(levels[0]).toBe(1);
-    levels.slice(1).forEach((level, i) => expect(level).toBeLessThanOrEqual(levels[i]! + 1));
-  });
-
-  it('names the five things Xomoni does, in order, each with what it is on X today', () => {
-    render(<HomePage />);
-
-    const pillars = within(region(PILLARS_HEADING)).getByRole('list', {
-      name: 'The five things Xomoni does',
-    });
-    const items = within(pillars).getAllByRole('listitem');
-    expect(items).toHaveLength(PILLARS.length);
-    PILLARS.forEach((pillar, i) => {
-      const item = items[i]!;
-      expect(within(item).getByRole('heading', { level: 3, name: PILLAR_TEXT[pillar].name })).toBeInTheDocument();
-      expect(item).toHaveTextContent(PILLAR_TEXT[pillar].summary);
-      expect(item).toHaveTextContent(`On X today ${x.does[pillar]}`);
-      // Only X: no line for a place that is only planned.
-      expect(item).not.toHaveTextContent(/email/i);
-    });
-  });
-
-  it('shows the places in order with where each stands, says email isn’t available yet, and isn’t X’s', () => {
-    render(<HomePage />);
-
-    const places = region(PLACES_HEADING);
-    const cards = within(within(places).getByRole('list', { name: 'Places' })).getAllByRole('listitem');
-    expect(cards.map((card) => within(card).getByRole('heading', { level: 3 }).textContent)).toEqual(
-      PLACES.map((place) => place.name),
-    );
-    PLACES.forEach((place, i) => {
-      expect(cards[i]).toHaveAttribute('data-status', place.status);
-      expect(cards[i]).toHaveTextContent(STATUS_LABEL[place.status]);
-      expect(cards[i]).toHaveTextContent(place.summary);
-    });
-    expect(cards[0]).toHaveTextContent('Today');
-    expect(cards[1]).toHaveTextContent('Next');
-    expect(cards[1]).toHaveTextContent('not available yet');
-    expect(cards[2]).toHaveTextContent('Later');
-    expect(places).toHaveTextContent('Nothing beyond X has a date yet.');
-    expect(places).toHaveTextContent(
-      'not affiliated with, endorsed by or sponsored by X Corp. or LinkedIn Corporation.',
-    );
-  });
-
-  it('gives each place a generic icon, and the globe to a place without its own', () => {
-    expect(placeIcon('x')).not.toBe(placeIcon('linkedin'));
-    expect(placeIcon('linkedin')).not.toBe(placeIcon('everywhere'));
-    expect(placeIcon('somewhere new')).toBe(placeIcon('everywhere'));
-  });
-
-  it('explains how it works on X in four steps, in order', () => {
-    render(<HomePage />);
-
-    const how = region(/^A careful assistant/);
-    const steps = within(within(how).getAllByRole('list')[0]!).getAllByRole('listitem');
-    expect(steps).toHaveLength(STEPS.length);
-    STEPS.forEach((step, i) => {
-      expect(steps[i]).toHaveTextContent(`Step ${i + 1}`);
-      expect(within(steps[i]!).getByRole('heading', { level: 3, name: step.title })).toBeInTheDocument();
-    });
-  });
-
-  it('says deletions run only in the extension, and the website shows and plans but can’t start one', () => {
-    render(<HomePage />);
-
-    const parts = within(region(/^A careful assistant/)).getByRole('group', { name: 'Two parts, one sign-in' });
-    expect(parts).toHaveTextContent('sign in once');
-    expect(parts).toHaveTextContent('The account is optional');
-    expect(within(parts).getByRole('heading', { level: 4, name: 'In the extension' })).toBeInTheDocument();
-    expect(within(parts).getByRole('heading', { level: 4, name: 'On xomoni.com' })).toBeInTheDocument();
-    expect(parts).toHaveTextContent('Does the work');
-    expect(parts).toHaveTextContent(
-      'Deletions only ever run here, in the X tab on your computer, and only after you type DELETE.',
-    );
-    expect(parts).toHaveTextContent('Shows and plans');
-    expect(parts).toHaveTextContent('only fills in Xomoni’s Cleanup page, where you start it');
-    expect(parts).toHaveTextContent('The website can’t start a deletion or approve one');
-    expect(parts).not.toHaveTextContent('View only');
-  });
-
-  it('lists the principles, what Xomoni always and never does on X, its default pace and the risks', () => {
-    render(<HomePage />);
-
-    const safety = region('Under your oversight, within each platform’s limits.');
-    const principles = within(safety).getByRole('list', { name: 'Principles' });
-    expect(
-      within(principles)
-        .getAllByRole('heading', { level: 3 })
-        .map((h) => h.textContent),
-    ).toEqual(PRINCIPLES.map((principle) => principle.title));
-    for (const { body } of PRINCIPLES) expect(principles).toHaveTextContent(body);
-    // What the servers hold, with the daily numbers on and off (#450).
-    expect(principles).toHaveTextContent(
-      'Our servers hold your account and job status, and your daily numbers only if you turn them on.',
-    );
-    expect(
-      texts(within(within(safety).getByRole('list', { name: 'On X, Xomoni always' })).getAllByRole('listitem')),
-    ).toEqual(ALWAYS);
-    expect(
-      texts(within(within(safety).getByRole('list', { name: 'On X, Xomoni never' })).getAllByRole('listitem')),
-    ).toEqual(NEVER);
-    const pace = within(safety).getByRole('list', { name: 'Default pace on X' });
-    for (const { value, label } of LIMITS) {
-      expect(within(pace).getByText(value)).toBeInTheDocument();
-      expect(within(pace).getByText(label)).toBeInTheDocument();
-    }
-    expect(within(safety).getByRole('link', { name: 'read the risks' })).toHaveAttribute('href', '/risks');
-  });
-
-  it('never claims Xomoni follows X’s rules: it stays within X’s limits, and says X’s rules forbid automation', () => {
-    const { container } = render(<HomePage />);
-
-    const text = container.textContent;
-    expect(text).not.toMatch(/within (X’s|each platform’s) rules/i);
-    expect(text).not.toMatch(/follows X’s rules|allowed by X/i);
-    expect(text).toContain('within each platform’s limits');
-  });
-
-  it('separates what stays on the computer from what syncs, and links the privacy policy', () => {
-    render(<HomePage />);
-
-    const privacy = region('Your posts never touch our servers.');
-    expect(
-      texts(within(within(privacy).getByRole('list', { name: 'Stays on your computer' })).getAllByRole('listitem')),
-    ).toEqual(STAYS);
-    expect(
-      texts(within(within(privacy).getByRole('list', { name: 'Synced when you sign in' })).getAllByRole('listitem')),
-    ).toEqual(SYNCS);
-    expect(within(privacy).getByRole('link', { name: 'privacy policy' })).toHaveAttribute('href', '/privacy');
-  });
-
-  it('answers each question when it is opened, and hides it again', async () => {
-    const user = userEvent.setup();
-    render(<HomePage />);
-
-    const faq = region('Questions people ask first.');
-    for (const { q, a } of FAQ) {
-      const question = within(faq).getByRole('button', { name: q });
-      expect(question).toHaveAttribute('aria-expanded', 'false');
-      expect(within(faq).queryByText(a)).not.toBeInTheDocument();
-
-      await user.click(question);
-
-      expect(question).toHaveAttribute('aria-expanded', 'true');
-      expect(within(faq).getByText(a)).toBeVisible();
-    }
-    // Several answers can be open at once, and each closes on its own.
-    const first = within(faq).getByRole('button', { name: FAQ[0]!.q });
-    await user.click(first);
-    expect(first).toHaveAttribute('aria-expanded', 'false');
-    expect(within(faq).getByText(FAQ[1]!.a)).toBeInTheDocument();
-  });
-
-  it('answers what a brand management system is, where it works without promising a date, and the risk with its page', async () => {
-    const user = userEvent.setup();
-    render(<HomePage />);
-
-    const faq = region('Questions people ask first.');
-    await user.click(within(faq).getByRole('button', { name: 'What is a brand management system?' }));
-    expect(faq).toHaveTextContent('are planned, with no dates yet');
-    await user.click(within(faq).getByRole('button', { name: 'Which places does Xomoni work in?' }));
-    expect(faq).toHaveTextContent(
-      'Today Xomoni works only on X: it doesn’t open your LinkedIn, your email or any other account.',
-    );
-    expect(faq).toHaveTextContent('LinkedIn is planned next');
-
-    expect(within(faq).queryByRole('link', { name: 'Read the risks' })).not.toBeInTheDocument();
-    await user.click(within(faq).getByRole('button', { name: 'Can my account get restricted?' }));
-    expect(faq).toHaveTextContent('X’s rules forbid automating its website');
-    expect(within(faq).getByRole('link', { name: 'Read the risks' })).toHaveAttribute('href', '/risks');
-    await user.click(within(faq).getByRole('button', { name: 'Is Xomoni made by X or LinkedIn?' }));
-    expect(faq).toHaveTextContent('not affiliated with, endorsed by or sponsored by X Corp. or LinkedIn Corporation.');
-  });
-
-  it('answers who it is for, that it posts nothing without approval, and that no AI reads the posts today', async () => {
-    const user = userEvent.setup();
-    render(<HomePage />);
-
-    const faq = region('Questions people ask first.');
-    await user.click(within(faq).getByRole('button', { name: 'Who is Xomoni for?' }));
-    expect(faq).toHaveTextContent('Founders and freelancers who win clients, partners and opportunities');
-    await user.click(within(faq).getByRole('button', { name: 'Will Xomoni post for me?' }));
-    expect(faq).toHaveTextContent('Not today: Xomoni never posts in your name.');
-    expect(faq).toHaveTextContent('you approve each post and its time');
-    expect(faq).toHaveTextContent('It never drives LinkedIn’s pages');
-    await user.click(within(faq).getByRole('button', { name: 'Does an AI read my posts?' }));
-    expect(faq).toHaveTextContent('Not today: your posts and likes stay on your computer, and no AI reads them.');
-    expect(faq).toHaveTextContent('only a short brand summary that you have read and approved goes to the AI');
-  });
-
-  it('keeps its principle about the person’s name: nothing posted today, and later only what they approve', () => {
-    render(<HomePage />);
-
-    const principles = within(region('Under your oversight, within each platform’s limits.')).getByRole('list', {
-      name: 'Principles',
-    });
-    expect(principles).toHaveTextContent('Today Xomoni never posts, replies or writes anything in your name.');
-    expect(principles).toHaveTextContent(
-      'only after you approve it and its time, and only through the network’s official API',
-    );
-  });
-
-  it('closes with the archive advice, the extension and the repository', () => {
-    render(<HomePage />);
-
-    const closing = region('Start with your archive.');
-    expect(closing).toHaveTextContent('Your brand starts with what you have already said.');
-    expect(closing).toHaveTextContent('Download an archive of your data');
-    expect(within(closing).getByRole('link', { name: 'Get the extension' })).toHaveAttribute('href', INSTALL_URL);
-    expect(within(closing).getByRole('link', { name: 'Star on GitHub' })).toHaveAttribute('href', GITHUB_URL);
-  });
-
-  it('leads both install buttons to /install, with today’s words, while no store lists Xomoni', () => {
-    render(<HomePage />);
-
-    const main = screen.getByRole('main');
-    const installs = within(main).getAllByRole('link', { name: 'Get the extension' });
-    expect(installs).toHaveLength(2);
-    for (const install of installs) {
-      expect(install).toHaveAttribute('href', INSTALL_URL);
-      expect(install).toHaveAttribute('data-appearance', 'primary');
-      expect(install).toHaveAttribute('data-size', 'large');
-    }
-    expect(main).toHaveTextContent('For Chrome, Edge and Brave on desktop. Chrome Web Store listing coming soon.');
-    expect(within(main).queryByRole('link', { name: /^(Add to Chrome|Get it for Edge)$/ })).not.toBeInTheDocument();
+    const installs = within(main()).getAllByRole('link', { name: 'Get the extension' });
+    expect(installs).toHaveLength(1);
+    expect(region(TOOLS_HEADING).contains(installs[0]!)).toBe(true);
+    expect(installs[0]).toHaveAttribute('href', INSTALL_URL);
+    expect(installs[0]).toHaveAttribute('data-appearance', 'primary');
+    expect(installs[0]).toHaveAttribute('data-size', 'large');
+    expect(main()).toHaveTextContent('For Chrome, Edge and Brave on desktop. Chrome Web Store listing coming soon.');
+    expect(within(main()).queryByRole('link', { name: /^(Add to Chrome|Get it for Edge)$/ })).not.toBeInTheDocument();
   });
 
   it('offers the store’s own button for the visitor’s browser once a store lists Xomoni, and says where from', () => {
     configured.listings = { chrome: CHROME_STORE, edge: EDGE_STORE };
     Object.defineProperty(window.navigator, 'userAgent', { value: EDGE_UA, configurable: true });
-    render(<HomePage />);
+    render(<HomePage brandBook={ON} />);
 
-    const main = screen.getByRole('main');
-    const adds = within(main).getAllByRole('link', { name: 'Get it for Edge' });
-    expect(adds).toHaveLength(2);
-    for (const add of adds) expect(add).toHaveAttribute('href', EDGE_STORE);
-    expect(within(region('Start with your archive.')).getByRole('link', { name: 'Get it for Edge' })).toBeVisible();
-    expect(within(main).queryByRole('link', { name: 'Get the extension' })).not.toBeInTheDocument();
-    expect(main).toHaveTextContent('For Chrome, Edge and Brave on desktop, from the Chrome Web Store or Edge Add-ons.');
-    expect(main).not.toHaveTextContent('coming soon');
+    const add = within(region(TOOLS_HEADING)).getByRole('link', { name: 'Get it for Edge' });
+    expect(add).toHaveAttribute('href', EDGE_STORE);
+    expect(within(main()).getAllByRole('link', { name: 'Get it for Edge' })).toHaveLength(1);
+    expect(within(main()).queryByRole('link', { name: 'Get the extension' })).not.toBeInTheDocument();
+    expect(main()).toHaveTextContent(
+      'For Chrome, Edge and Brave on desktop, from the Chrome Web Store or Edge Add-ons.',
+    );
+    expect(main()).not.toHaveTextContent('listing coming soon');
   });
 
   it('renders the Chrome Web Store’s button on the server, and Edge’s once hydrated in Edge, with no mismatch', async () => {
     configured.listings = { chrome: CHROME_STORE, edge: EDGE_STORE };
     Object.defineProperty(window.navigator, 'userAgent', { value: EDGE_UA, configurable: true });
-    const html = renderToString(<HomePage />);
+    const html = renderToString(<HomePage brandBook={ON} />);
     expect(html).toContain(CHROME_STORE);
     expect(html).not.toContain(EDGE_STORE);
+    expect(html).toContain('href="/signup?next=%2Fbrand%2Fstart"');
 
     const container = document.createElement('div');
     container.innerHTML = html;
     document.body.append(container);
     const errors: unknown[] = [];
     await act(async () => {
-      hydrateRoot(container, <HomePage />, { onRecoverableError: (error) => errors.push(error) });
+      hydrateRoot(container, <HomePage brandBook={ON} />, { onRecoverableError: (error) => errors.push(error) });
     });
     expect(errors).toEqual([]);
-    expect(within(container).getAllByRole('link', { name: 'Get it for Edge' })).toHaveLength(2);
+    expect(within(container).getAllByRole('link', { name: 'Get it for Edge' })).toHaveLength(1);
+    container.remove();
+  });
+
+  it('renders the page with the switch off on the server, as the browser hydrates it, with no mismatch', async () => {
+    const html = renderToString(<HomePage brandBook={OFF} />);
+    expect(html).toContain('Create your account');
+    expect(html).not.toContain('Get your brand book');
+
+    const container = document.createElement('div');
+    container.innerHTML = html;
+    document.body.append(container);
+    const errors: unknown[] = [];
+    await act(async () => {
+      hydrateRoot(container, <HomePage brandBook={OFF} />, { onRecoverableError: (error) => errors.push(error) });
+    });
+    expect(errors).toEqual([]);
     container.remove();
   });
 
   it('offers nothing to send on a computer', () => {
-    render(<HomePage />);
+    render(<HomePage brandBook={ON} />);
     expect(screen.queryByRole('button', { name: 'Send to my computer' })).not.toBeInTheDocument();
   });
 
-  it('on a phone, offers to send the install guide to the computer instead of installing, in the hero and at the end', async () => {
+  it('on a phone, offers to send the install guide to the computer instead of installing, with the tools', async () => {
     Object.defineProperty(window.navigator, 'userAgent', { value: IPHONE, configurable: true });
     const share = vi.fn(() => Promise.resolve());
     Object.defineProperty(window.navigator, 'share', { value: share, configurable: true });
-    render(<HomePage />);
+    render(<HomePage brandBook={ON} />);
 
-    const main = screen.getByRole('main');
-    expect(within(main).queryByRole('link', { name: 'Get the extension' })).not.toBeInTheDocument();
-    const [hero, closing] = within(main).getAllByRole('button', { name: 'Send to my computer' });
-    expect(within(main).getByRole('link', { name: 'Sign in to your dashboard' })).toHaveAttribute('href', '/login');
-    expect(within(region('Start with your archive.')).getByRole('button', { name: 'Send to my computer' })).toBe(
-      closing,
+    expect(within(main()).queryByRole('link', { name: 'Get the extension' })).not.toBeInTheDocument();
+    const send = within(region(TOOLS_HEADING)).getByRole('button', { name: 'Send to my computer' });
+    expect(within(main()).getAllByRole('button', { name: 'Send to my computer' })).toEqual([send]);
+    // The brand book's way in is the same on a phone: it needs no extension.
+    expect(within(hero()).getByRole('link', { name: 'Get your brand book' })).toHaveAttribute(
+      'href',
+      SIGN_UP_TO_BRAND_BOOK,
     );
 
-    await userEvent.click(hero!);
+    await userEvent.click(send);
     expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: INSTALL_PAGE_URL }));
   });
 
   it('on a phone, sends the install guide even once a store lists Xomoni: the server’s store button gives way, with no mismatch', async () => {
     configured.listings = { chrome: CHROME_STORE, edge: EDGE_STORE };
     Object.defineProperty(window.navigator, 'userAgent', { value: IPHONE, configurable: true });
-    const html = renderToString(<HomePage />);
+    const html = renderToString(<HomePage brandBook={ON} />);
     // The server can't tell a phone: it renders the computer's button, the Chrome Web Store's while the browser is
     // unknown.
     expect(html).toContain(CHROME_STORE);
@@ -496,23 +633,13 @@ describe('HomePage', () => {
     document.body.append(container);
     const errors: unknown[] = [];
     await act(async () => {
-      hydrateRoot(container, <HomePage />, { onRecoverableError: (error) => errors.push(error) });
+      hydrateRoot(container, <HomePage brandBook={ON} />, { onRecoverableError: (error) => errors.push(error) });
     });
     expect(errors).toEqual([]);
-    const main = within(container).getByRole('main');
-    expect(within(main).getAllByRole('button', { name: 'Send to my computer' })).toHaveLength(2);
-    const install = within(main).queryByRole('link', { name: /^(Add to Chrome|Get it for Edge|Get the extension)$/ });
+    const page = within(container).getByRole('main');
+    expect(within(page).getAllByRole('button', { name: 'Send to my computer' })).toHaveLength(1);
+    const install = within(page).queryByRole('link', { name: /^(Add to Chrome|Get it for Edge|Get the extension)$/ });
     expect(install).not.toBeInTheDocument();
     container.remove();
-  });
-
-  it('sits between the site header and footer', async () => {
-    render(<HomePage />);
-
-    expect(await within(screen.getByRole('banner')).findByRole('link', { name: 'Sign in' })).toHaveAttribute(
-      'href',
-      '/login',
-    );
-    expect(screen.getByRole('contentinfo')).toHaveTextContent('Not affiliated with X Corp.');
   });
 });

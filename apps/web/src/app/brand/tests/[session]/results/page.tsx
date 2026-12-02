@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { resultPageData } from '@/modules/brand/server/pages';
-import { BrandLoadError, BrandMain, BrandSkeleton } from '@/modules/brand/ui/brand-page';
+import { BrandLoadError, BrandSkeleton } from '@/modules/brand/ui/brand-page';
+import { MyBrandBookSection } from '@/modules/brand/ui/brand-section';
 import { TestResults } from '@/modules/brand/ui/results';
 import { SiteFooter, SiteHeader } from '@/shared/ui/site-chrome';
 
@@ -16,18 +17,19 @@ export const instant = false;
 type Props = { params: Promise<{ session: string }> };
 
 /**
- * `/brand/tests/<session>/results`: a finished test's result, with the change since the take before it (#541). Still in
- * progress, the test; a session that isn't the person's, the not-found page.
+ * `/brand/tests/<session>/results`: a finished test's result, with the change since the take before it (#541), under
+ * My Brand Book's Tests tab, in the dashboard's menus (#544). Still in progress, the test; a session that isn't the
+ * person's, the not-found page.
  */
 export default function BrandResultsPage({ params }: Props) {
   return (
     <>
       <SiteHeader app />
-      <BrandMain>
+      <MyBrandBookSection tab="tests" within>
         <Suspense fallback={<BrandSkeleton label="Loading your results" />}>
           <Results session={params.then((p) => p.session)} />
         </Suspense>
-      </BrandMain>
+      </MyBrandBookSection>
       <SiteFooter />
     </>
   );

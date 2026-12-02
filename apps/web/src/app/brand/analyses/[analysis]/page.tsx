@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { analysisPageData } from '@/modules/brand/server/pages';
 import { AnalysisView } from '@/modules/brand/ui/analysis-view';
-import { BrandLoadError, BrandMain, BrandSkeleton } from '@/modules/brand/ui/brand-page';
+import { BrandLoadError, BrandSkeleton } from '@/modules/brand/ui/brand-page';
+import { MyBrandBookSection } from '@/modules/brand/ui/brand-section';
 import { SiteFooter, SiteHeader } from '@/shared/ui/site-chrome';
 
 export const metadata: Metadata = { title: 'Your brand analysis', robots: { index: false, follow: false } };
@@ -23,11 +24,11 @@ export default function BrandAnalysisPage({ params }: Props) {
   return (
     <>
       <SiteHeader app />
-      <BrandMain>
+      <MyBrandBookSection tab="analyses" within>
         <Suspense fallback={<BrandSkeleton label="Loading your analysis" />}>
           <Analysis analysis={params.then((p) => p.analysis)} />
         </Suspense>
-      </BrandMain>
+      </MyBrandBookSection>
       <SiteFooter />
     </>
   );

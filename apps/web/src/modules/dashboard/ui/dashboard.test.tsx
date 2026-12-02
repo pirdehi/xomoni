@@ -179,6 +179,59 @@ describe('Dashboard', () => {
     vi.useRealTimers();
   });
 
+  describe('the brand book (#544)', () => {
+    const NOT_STARTED = {
+      started: false,
+      next: { step: 'start' as const, label: 'Start your brand book', href: '/brand/start', note: 'Begin.' },
+    };
+
+    function renderWithBrand(brand: { active: boolean; card?: typeof NOT_STARTED | null }, section: SectionId) {
+      const path = section === 'overview' ? '/dashboard' : `/dashboard/${section}`;
+      setLocation(path);
+      window.history.replaceState(null, '', path);
+      return render(
+        <Dashboard viewer={VIEWER} initial={{ devices: [], jobs: [] }} section={place(section)} brand={brand} />,
+      );
+    }
+
+    it('puts My Brand Book first in the menus, and its card first on Overview, while it is on', () => {
+      renderWithBrand({ active: true, card: NOT_STARTED }, 'overview');
+
+      const sidebar = screen.getByRole('navigation', { name: 'Dashboard' });
+      expect(within(sidebar).getAllByRole('link')[0]).toHaveTextContent('My Brand Book');
+      const card = screen.getByRole('region', { name: 'Get your brand book' });
+      expect(within(card).getByRole('link', { name: 'Get your brand book' })).toHaveAttribute('href', '/brand');
+      // First on the page, before the bar that offers to connect Xomoni.
+      const setup = screen.getByRole('region', { name: 'Connect Xomoni to see your account here' });
+      expect(card.compareDocumentPosition(setup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('shows the card only on Overview', () => {
+      renderWithBrand({ active: true, card: NOT_STARTED }, 'activity');
+      expect(screen.queryByRole('region', { name: 'Get your brand book' })).not.toBeInTheDocument();
+      expect(within(screen.getByRole('navigation', { name: 'Dashboard' })).getAllByRole('link')[0]).toHaveTextContent(
+        'My Brand Book',
+      );
+    });
+
+    it('shows no card once there is none, keeping the menu entry', () => {
+      renderWithBrand({ active: true, card: null }, 'overview');
+      expect(screen.queryByRole('region', { name: /brand book/i })).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'My Brand Book' })).toHaveAttribute('href', '/brand');
+    });
+
+    it('shows nothing of the brand book while it is off, as before', () => {
+      renderWithBrand({ active: false, card: NOT_STARTED }, 'overview');
+      expect(screen.queryByText(/brand book/i)).not.toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'My Brand Book' })).not.toBeInTheDocument();
+    });
+
+    it('shows nothing of it without the server’s answer', () => {
+      renderDashboard({ devices: [], jobs: [] });
+      expect(screen.queryByText(/brand book/i)).not.toBeInTheDocument();
+    });
+  });
+
   describe('the frame (#245)', () => {
     it('leaves who is signed in, the account page and Sign out to the header’s menu (#239)', () => {
       renderDashboard({ devices: [], jobs: [] });

@@ -1,7 +1,8 @@
 'use client';
 // The dashboard's frame (#245, docs/reports/2026-11/DASHBOARD-PLAN-2026-11-19.md): every place in a sidebar on a
-// computer, a bottom bar on a phone, and the account and period pickers on every page, kept in the address. On Fluent
-// UI (ADR-0019).
+// computer, a bottom bar on a phone, and the account and period pickers on every page, kept in the address. While the
+// brand book is on, My Brand Book comes first in every menu, and its pages sit in the same menus (#544). On Fluent UI
+// (ADR-0019).
 import {
   Badge,
   Button,
@@ -37,6 +38,7 @@ import {
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { MY_BRAND_BOOK } from '@/modules/brand/ui/menu-entry';
 import { PERIODS, type Period, type Scope, parseScope, scopeQuery } from '../domain/scope';
 import { GROUPS, SECTIONS, type Section, type SectionId, sectionHref } from '../domain/sections';
 
@@ -219,6 +221,8 @@ const useStyles = makeStyles({
     cursor: 'pointer',
   },
   phoneCurrent: { color: tokens.colorBrandForeground1, fontWeight: tokens.fontWeightSemibold },
+  // With My Brand Book first, the bar has five items.
+  phoneBarFive: { gridTemplateColumns: 'repeat(5, 1fr)' },
 });
 
 /**
@@ -244,54 +248,64 @@ export function useScope(): [Scope, (change: (current: Scope) => Scope) => void]
   return [scope, change];
 }
 
+/** The place a page of the dashboard's frame shows: one of the dashboard's own, or My Brand Book (#544). */
+export type FramePlace = SectionId | 'brand';
+
 /**
- * The frame around every place of the dashboard (#245):
- * - a sidebar of every place in four groups on a computer, with *Soon* on places not built yet;
- * - a bottom bar on a phone (*Overview, Insights, Comments, More*), and the current group's places as a row of links;
- * - the place's title and purpose, the account and period pickers (kept in the address), and whether the page is
- *   live.
- * Links keep the account and period.
+ * The dashboard's menus around a page (#245, #544): every place in the sidebar on a computer, in four groups, with
+ * *Soon* on places not built yet, and the bottom bar on a phone (*Overview, Insights, Comments, More*). While the brand
+ * book is on (`brandBook`), My Brand Book comes first in the sidebar, the bar and *More*, marked as the current place
+ * (`aria-current="true"`) on any of its pages, whose own tabs mark the page. `current` marks the place shown;
+ * `query` (the account and period, without `?`) rides on every link to a place of the dashboard. The page itself is
+ * `children`, which brings its own heading. {@link DashboardFrame} puts a dashboard place in it; My Brand Book's pages
+ * use it as it is.
  */
-export function DashboardFrame({
-  section,
-  accounts,
-  live,
+export function DashboardLayout({
+  current,
+  query = '',
+  brandBook = false,
   children,
 }: {
-  section: Section;
-  /** The X accounts to pick from. */
-  accounts: readonly string[];
-  /** Whether the live feed is connected. */
-  live: boolean;
+  current: FramePlace;
+  query?: string;
+  brandBook?: boolean;
   children: ReactNode;
 }) {
   const s = useStyles();
-  const [scope, setScope] = useScope();
-  const query = scopeQuery(scope);
-  const siblings = SECTIONS.filter((other) => other.group === section.group);
-  // An account the address names but no job here ran on (an old link, another device's) is still what the page
-  // shows, so the picker names it rather than showing nothing.
-  const choices =
-    scope.account && !accounts.includes(scope.account)
-      ? [...accounts, scope.account].sort((a, b) => a.localeCompare(b))
-      : accounts;
+  const currentGroup = current === 'brand' ? null : (SECTIONS.find((x) => x.id === current)?.group ?? null);
+  const BrandIcon = MY_BRAND_BOOK.icon;
+  const onBrand = current === 'brand';
 
   return (
     <div className={s.frame}>
       <nav className={s.sidebar} aria-label="Dashboard" data-print="hide">
+        {brandBook && (
+          <ul className={s.group}>
+            <li className={s.item}>
+              <Link
+                href={MY_BRAND_BOOK.href}
+                className={mergeClasses(s.link, onBrand && s.current)}
+                aria-current={onBrand ? 'true' : undefined}
+              >
+                <BrandIcon aria-hidden />
+                <span className={s.linkLabel}>{MY_BRAND_BOOK.label}</span>
+              </Link>
+            </li>
+          </ul>
+        )}
         {GROUPS.map((group) => (
           <div key={group.id}>
             {group.id !== 'overview' && <p className={s.groupLabel}>{group.label}</p>}
             <ul className={s.group}>
               {SECTIONS.filter((item) => item.group === group.id).map((item) => {
                 const Icon = SECTION_ICON[item.id];
-                const current = item.id === section.id;
+                const isCurrent = item.id === current;
                 return (
                   <li key={item.id} className={s.item}>
                     <Link
                       href={sectionHref(item.id, query)}
-                      className={mergeClasses(s.link, current && s.current)}
-                      aria-current={current ? 'page' : undefined}
+                      className={mergeClasses(s.link, isCurrent && s.current)}
+                      aria-current={isCurrent ? 'page' : undefined}
                     >
                       <Icon aria-hidden />
                       <span className={s.linkLabel}>{item.label}</span>
@@ -309,76 +323,32 @@ export function DashboardFrame({
         ))}
       </nav>
 
-      <div className={s.main}>
-        {siblings.length > 1 && (
-          <nav aria-label={GROUPS.find((g) => g.id === section.group)?.label} data-print="hide">
-            <ul className={s.tabs}>
-              {siblings.map((item) => (
-                <li key={item.id} className={s.item}>
-                  <Link
-                    href={sectionHref(item.id, query)}
-                    className={mergeClasses(s.tab, item.id === section.id && s.tabCurrent)}
-                    aria-current={item.id === section.id ? 'page' : undefined}
-                  >
-                    {item.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
+      <div className={s.main}>{children}</div>
+
+      <nav
+        className={mergeClasses(s.phoneBar, brandBook && s.phoneBarFive)}
+        aria-label="Dashboard, on a phone"
+        data-print="hide"
+      >
+        {brandBook && (
+          <Link
+            href={MY_BRAND_BOOK.href}
+            className={mergeClasses(s.phoneItem, onBrand && s.phoneCurrent)}
+            aria-current={onBrand ? 'true' : undefined}
+          >
+            <BrandIcon aria-hidden />
+            {MY_BRAND_BOOK.shortLabel}
+          </Link>
         )}
-
-        <div className={s.toolbar}>
-          <div className={s.heading}>
-            <h1 className={s.title}>{section.label}</h1>
-            <p className={s.summary}>{section.summary}</p>
-          </div>
-          <div className={s.pickers} data-print="hide">
-            <span className={mergeClasses(s.live, s.liveRow)} role="status">
-              <span className={mergeClasses(s.dot, live && s.dotOn)} aria-hidden />
-              {live ? 'Live' : 'Connecting…'}
-            </span>
-            <Select
-              className={s.picker}
-              aria-label="X account"
-              value={scope.account ?? ''}
-              onChange={(_, data) => setScope((current) => ({ ...current, account: data.value || null }))}
-            >
-              <option value="">All accounts</option>
-              {choices.map((handle) => (
-                <option key={handle} value={handle}>
-                  @{handle}
-                </option>
-              ))}
-            </Select>
-            <Select
-              className={s.picker}
-              aria-label="Period"
-              value={scope.period}
-              onChange={(_, data) => setScope((current) => ({ ...current, period: data.value as Period }))}
-            >
-              {PERIODS.map((period) => (
-                <option key={period.id} value={period.id}>
-                  {period.label}
-                </option>
-              ))}
-            </Select>
-          </div>
-        </div>
-
-        {children}
-      </div>
-
-      <nav className={s.phoneBar} aria-label="Dashboard, on a phone" data-print="hide">
         {PHONE_BAR.map((item) => {
           const Icon = item.icon;
-          const current = SECTIONS.find((x) => x.id === item.id)?.group === section.group;
+          const inGroup = SECTIONS.find((x) => x.id === item.id)?.group === currentGroup;
           return (
             <Link
               key={item.id}
               href={sectionHref(item.id, query)}
-              className={mergeClasses(s.phoneItem, current && s.phoneCurrent)}
-              aria-current={item.id === section.id ? 'page' : undefined}
+              className={mergeClasses(s.phoneItem, inGroup && s.phoneCurrent)}
+              aria-current={item.id === current ? 'page' : undefined}
             >
               <Icon aria-hidden />
               {item.label}
@@ -393,6 +363,11 @@ export function DashboardFrame({
           </MenuTrigger>
           <MenuPopover>
             <MenuList>
+              {brandBook && (
+                <MenuItemLink href={MY_BRAND_BOOK.href} icon={<BrandIcon />}>
+                  {MY_BRAND_BOOK.label}
+                </MenuItemLink>
+              )}
               {SECTIONS.map((item) => {
                 const Icon = SECTION_ICON[item.id];
                 return (
@@ -406,5 +381,103 @@ export function DashboardFrame({
         </Menu>
       </nav>
     </div>
+  );
+}
+
+/**
+ * The frame around every place of the dashboard (#245), in {@link DashboardLayout}'s menus:
+ * - the current group's places as a row of links on a phone;
+ * - the place's title and purpose, the account and period pickers (kept in the address), and whether the page is
+ *   live.
+ * Links keep the account and period. While the brand book is on (`brandBook`), My Brand Book comes first in the menus
+ * (#544).
+ */
+export function DashboardFrame({
+  section,
+  accounts,
+  live,
+  brandBook = false,
+  children,
+}: {
+  section: Section;
+  /** The X accounts to pick from. */
+  accounts: readonly string[];
+  /** Whether the live feed is connected. */
+  live: boolean;
+  /** Whether the brand book is on: My Brand Book first in every menu (#544). */
+  brandBook?: boolean;
+  children: ReactNode;
+}) {
+  const s = useStyles();
+  const [scope, setScope] = useScope();
+  const query = scopeQuery(scope);
+  const siblings = SECTIONS.filter((other) => other.group === section.group);
+  // An account the address names but no job here ran on (an old link, another device's) is still what the page
+  // shows, so the picker names it rather than showing nothing.
+  const choices =
+    scope.account && !accounts.includes(scope.account)
+      ? [...accounts, scope.account].sort((a, b) => a.localeCompare(b))
+      : accounts;
+
+  return (
+    <DashboardLayout current={section.id} query={query} brandBook={brandBook}>
+      {siblings.length > 1 && (
+        <nav aria-label={GROUPS.find((g) => g.id === section.group)?.label} data-print="hide">
+          <ul className={s.tabs}>
+            {siblings.map((item) => (
+              <li key={item.id} className={s.item}>
+                <Link
+                  href={sectionHref(item.id, query)}
+                  className={mergeClasses(s.tab, item.id === section.id && s.tabCurrent)}
+                  aria-current={item.id === section.id ? 'page' : undefined}
+                >
+                  {item.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+
+      <div className={s.toolbar}>
+        <div className={s.heading}>
+          <h1 className={s.title}>{section.label}</h1>
+          <p className={s.summary}>{section.summary}</p>
+        </div>
+        <div className={s.pickers} data-print="hide">
+          <span className={mergeClasses(s.live, s.liveRow)} role="status">
+            <span className={mergeClasses(s.dot, live && s.dotOn)} aria-hidden />
+            {live ? 'Live' : 'Connecting…'}
+          </span>
+          <Select
+            className={s.picker}
+            aria-label="X account"
+            value={scope.account ?? ''}
+            onChange={(_, data) => setScope((current) => ({ ...current, account: data.value || null }))}
+          >
+            <option value="">All accounts</option>
+            {choices.map((handle) => (
+              <option key={handle} value={handle}>
+                @{handle}
+              </option>
+            ))}
+          </Select>
+          <Select
+            className={s.picker}
+            aria-label="Period"
+            value={scope.period}
+            onChange={(_, data) => setScope((current) => ({ ...current, period: data.value as Period }))}
+          >
+            {PERIODS.map((period) => (
+              <option key={period.id} value={period.id}>
+                {period.label}
+              </option>
+            ))}
+          </Select>
+        </div>
+      </div>
+
+      {children}
+    </DashboardLayout>
   );
 }

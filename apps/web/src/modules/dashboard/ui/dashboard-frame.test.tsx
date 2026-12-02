@@ -4,17 +4,17 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { resetNavigation, router, setLocation } from '@test/fakes/navigation';
 import { SECTIONS, type SectionId } from '../domain/sections';
-import { DashboardFrame } from './dashboard-frame';
+import { DashboardFrame, DashboardLayout } from './dashboard-frame';
 
 const place = (id: SectionId) => SECTIONS.find((section) => section.id === id)!;
 
-function renderFrame(id: SectionId, query = '', accounts = ['ada', 'bob'], live = true) {
+function renderFrame(id: SectionId, query = '', accounts = ['ada', 'bob'], live = true, brandBook?: boolean) {
   const path = id === 'overview' ? '/dashboard' : `/dashboard/${id}`;
   setLocation(path, query);
   // The address the browser holds, which a change reads and writes (#452).
   window.history.replaceState(null, '', query ? `${path}?${query}` : path);
   return render(
-    <DashboardFrame section={place(id)} accounts={accounts} live={live}>
+    <DashboardFrame section={place(id)} accounts={accounts} live={live} brandBook={brandBook}>
       <p>Page content</p>
     </DashboardFrame>,
   );
@@ -135,5 +135,56 @@ describe('DashboardFrame (#245)', () => {
     renderFrame('overview', '', [], false);
     expect(screen.getByRole('status')).toHaveTextContent('Connecting…');
     expect(within(screen.getByRole('combobox', { name: 'X account' })).getAllByRole('option')).toHaveLength(1);
+  });
+});
+
+describe('My Brand Book in the dashboard’s menus (#544)', () => {
+  it('comes first in the sidebar, the phone’s bar and More while the brand book is on', async () => {
+    renderFrame('audience', 'period=7d', ['ada'], true, true);
+
+    const sidebar = screen.getByRole('navigation', { name: 'Dashboard' });
+    const links = within(sidebar).getAllByRole('link');
+    expect(links).toHaveLength(SECTIONS.length + 1);
+    expect(links[0]).toHaveTextContent('My Brand Book');
+    // The brand book isn't scoped to an X account or a period.
+    expect(links[0]).toHaveAttribute('href', '/brand');
+    expect(links[0]).not.toHaveAttribute('aria-current');
+    expect(within(sidebar).getByRole('link', { current: 'page' })).toHaveTextContent('Audience');
+
+    const bar = screen.getByRole('navigation', { name: 'Dashboard, on a phone' });
+    expect(
+      within(bar)
+        .getAllByRole('link')
+        .map((l) => l.textContent),
+    ).toEqual(['Brand', 'Overview', 'Insights', 'Comments']);
+    await userEvent.click(within(bar).getByRole('button', { name: 'More' }));
+    const items = await screen.findAllByRole('menuitem');
+    expect(items[0]).toHaveTextContent('My Brand Book');
+    expect(items[0]).toHaveAttribute('href', '/brand');
+  });
+
+  it('is nowhere while the brand book is off', () => {
+    renderFrame('overview');
+    expect(screen.queryByText('My Brand Book')).not.toBeInTheDocument();
+    expect(screen.queryByText('Brand')).not.toBeInTheDocument();
+  });
+
+  it('frames another page in the same menus, with My Brand Book as the current place and no pickers', () => {
+    setLocation('/brand');
+    render(
+      <DashboardLayout current="brand" brandBook>
+        <h1>My Brand Book</h1>
+      </DashboardLayout>,
+    );
+
+    const sidebar = screen.getByRole('navigation', { name: 'Dashboard' });
+    expect(within(sidebar).getByRole('link', { name: 'My Brand Book' })).toHaveAttribute('aria-current', 'true');
+    expect(within(sidebar).queryByRole('link', { current: 'page' })).not.toBeInTheDocument();
+    expect(within(sidebar).getByRole('link', { name: 'Activity' })).toHaveAttribute('href', '/dashboard/activity');
+    const bar = screen.getByRole('navigation', { name: 'Dashboard, on a phone' });
+    expect(within(bar).getByRole('link', { name: 'Brand' })).toHaveAttribute('aria-current', 'true');
+    expect(within(bar).getByRole('link', { name: 'Overview' })).not.toHaveAttribute('aria-current');
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 });

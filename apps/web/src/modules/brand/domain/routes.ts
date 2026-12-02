@@ -4,7 +4,7 @@ import { BRAND_PRIVACY_SECTION_ID } from './privacy';
 
 /** The brand book's pages. */
 export const BRAND_ROUTES = {
-  /** Every brand page is under this prefix. */
+  /** Every brand page is under this prefix; the page itself is My Brand Book's overview (#544). */
   root: '/brand',
   /** The goal, role, career stage and consent. */
   start: '/brand/start',
@@ -14,6 +14,8 @@ export const BRAND_ROUTES = {
   interview: '/brand/interview',
   /** The three analyses, each with every earlier one (#542). */
   analyses: '/brand/analyses',
+  /** The 20-section brand book: read, edit block by block, versions and the print view (#543). */
+  book: '/brand/book',
   /** The brand coach: questions about the person's own brand, once they agreed (#546). */
   coach: '/brand/coach',
   /** The privacy policy's section on the brand book. */

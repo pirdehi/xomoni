@@ -81,7 +81,11 @@ test.describe('the brand book (#543)', { tag: ['@task-543'] }, () => {
     await create(page);
     await bookReady(page);
     const contents = page.getByRole('navigation', { name: 'Contents' }).getByRole('link');
-    await expect(contents).toHaveText(SECTIONS.map(([, title]) => title));
+    // Each section's own title, as the brand AI wrote it; the links in the book's order.
+    await expect(contents).toHaveCount(20);
+    expect(await contents.evaluateAll((links) => links.map((link) => link.getAttribute('href')))).toEqual(
+      SECTIONS.map(([key]) => `#section-${key}`),
+    );
     await expect(page.getByRole('main').getByText(`Version of ${today()} · Made by the brand AI`)).toBeVisible();
     expect(await bookCallsOf(id)).toEqual(SECTIONS.map(([key]) => `book.${key}`));
     const book = await bookOf(id);

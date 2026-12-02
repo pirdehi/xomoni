@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import type { Page } from '@playwright/test';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { finishedInterview, rest, testedPerson } from './brand-ai';
@@ -7,12 +5,10 @@ import { finishedInterview, rest, testedPerson } from './brand-ai';
 /**
  * The brand book (#543) on the local stack. The site runs with the fake AI (`BRAND_AI_FAKE=1` in playwright.config.ts),
  * which writes each section in its shape and plays a failure for a marker in the person's data. Its prompts still come
- * from the database, so the synthetic seed's twenty `book.*` prompts are written here with the stack's service-role key.
+ * from the database, so a made-up `book.*` prompt for each section is written here with the stack's service-role key.
  * A person gets to their analyses, and when a test needs it to their made book, through the database's own functions,
  * as themselves: the way the pages would take them there, only quicker.
  */
-
-const PROMPTS = path.join(__dirname, '..', '..', 'test', 'fixtures', 'brand-seed', 'prompts');
 
 /** The twenty sections, in order, with the titles they start with (`modules/brand/domain/book.ts`). */
 export const SECTIONS = [
@@ -46,7 +42,10 @@ function must<T>(what: string, result: { data: T; error: { message: string } | n
 
 let seeded = false;
 
-/** Writes the synthetic seed's twenty `book.*` prompts, active, unless a version of each is active already. */
+/**
+ * Writes an active prompt for each of the twenty sections (`book.<section>`), unless one is active already. The fake AI
+ * answers by the prompt's key, whatever its words, so each is a made-up line here rather than a file read and sent.
+ */
 export async function seedBookPrompts(): Promise<void> {
   if (seeded) return;
   for (const [section] of SECTIONS) {
@@ -55,12 +54,9 @@ export async function seedBookPrompts(): Promise<void> {
       method: 'GET',
     });
     if (active.length > 0) continue;
-    const file = readFileSync(path.join(PROMPTS, `${key}.md`), 'utf8');
-    const version = Number(/^version:\s*(\d+)/m.exec(file)?.[1] ?? '1');
-    const body = file.replace(/^---[\s\S]*?---\s*/, '').trim();
     await rest('brand_prompts?on_conflict=key,version', {
       method: 'POST',
-      body: { key, version, body, active: true },
+      body: { key, version: 1, body: `A made-up prompt for the tests: write the section ${section}.`, active: true },
       prefer: 'resolution=merge-duplicates,return=minimal',
     });
   }

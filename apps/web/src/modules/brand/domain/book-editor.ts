@@ -207,11 +207,13 @@ export function checkBookSave(json: unknown): SaveCheck {
 
   const checkedTitle = title === undefined ? null : bookTitleSchema.safeParse(title);
   if (checkedTitle && !checkedTitle.success) return { ok: false, problem: 'invalid_book' };
+  // Keyed by the book's own section keys, never by a name the page sent.
   const changed: Partial<Record<BookSectionKey, BookSection>> = {};
-  for (const [key, section] of entries) {
-    const checked = sectionSchema.safeParse(section);
+  for (const key of BOOK_SECTION_KEYS) {
+    if (!Object.hasOwn(sections, key)) continue;
+    const checked = sectionSchema.safeParse(sections[key]);
     if (!checked.success) return { ok: false, problem: 'invalid_book' };
-    changed[key as BookSectionKey] = checked.data;
+    changed[key] = checked.data;
   }
   return {
     ok: true,

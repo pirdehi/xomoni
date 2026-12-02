@@ -36,6 +36,8 @@ describe('UsersTable (#516)', () => {
     table();
     expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
       'Email',
+      'Stage',
+      'Last brand activity',
       'Joined',
       'Last sign-in',
       'Sign-in methods',
@@ -53,6 +55,8 @@ describe('UsersTable (#516)', () => {
         .map((c) => c.textContent),
     ).toEqual([
       'grace@example.com',
+      'Brand book edited or exported',
+      '30 Nov 2026, 16:00 UTC',
       '1 Nov 2026',
       '27 Nov 2026, 08:00 UTC',
       'Password, Google',
@@ -102,13 +106,13 @@ describe('UsersTable (#516)', () => {
 
   it('only sorts by the columns the database sorts by', () => {
     table();
-    for (const name of ['Sign-in methods', '2FA', 'Jobs', 'Plan', 'Status']) {
+    for (const name of ['Stage', 'Sign-in methods', '2FA', 'Jobs', 'Plan', 'Status']) {
       expect(within(header(name)).queryByRole('button')).not.toBeInTheDocument();
     }
   });
 
   it('keeps the search when sorting, and goes back to the first page', async () => {
-    table({ search: 'grace', sort: 'created_at', descending: true, page: 2 });
+    table({ search: 'grace', stage: null, sort: 'created_at', descending: true, page: 2 });
     await userEvent.click(within(header('Email')).getByRole('button'));
     expect(router.replace).toHaveBeenLastCalledWith('/product/users?q=grace&sort=email');
   });
@@ -160,6 +164,76 @@ describe('UsersTable (#516)', () => {
     expect(screen.getByRole('status')).toHaveTextContent('No accounts yet.');
     rerender(<UsersTable query={DEFAULT_USER_QUERY} page={null} pageSize={25} />);
     expect(screen.getByRole('alert')).toHaveTextContent('Couldn’t load the accounts.');
+  });
+});
+
+describe('UsersTable’s brand stage (#545)', () => {
+  beforeEach(() => resetNavigation());
+  const stageBox = () => screen.getByRole('combobox', { name: 'Stage' });
+
+  it('offers every stage in plain words, all of them chosen by default', () => {
+    table();
+    expect(stageBox()).toHaveValue('all');
+    expect(
+      within(stageBox())
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual([
+      'All stages',
+      'Signed up',
+      'Started (goal and consent)',
+      'Testing',
+      'All four tests done',
+      'Interviewed',
+      'Analysed',
+      'Brand book ready',
+      'Brand book edited or exported',
+    ]);
+  });
+
+  it('keeps the list to a stage through the address, from the first page, keeping the search and sort', async () => {
+    table({ ...DEFAULT_USER_QUERY, search: 'grace', sort: 'email', descending: false, page: 3 });
+    await userEvent.selectOptions(stageBox(), 'Testing');
+    expect(router.replace).toHaveBeenLastCalledWith('/product/users?q=grace&stage=testing&sort=email');
+  });
+
+  it('shows the stage the address holds, says it in the count, and goes back to every stage', async () => {
+    table({ ...DEFAULT_USER_QUERY, stage: 'tested' });
+    expect(stageBox()).toHaveValue('tested');
+    expect(screen.getByText('53 accounts at the stage All four tests done')).toBeInTheDocument();
+    await userEvent.selectOptions(stageBox(), 'All stages');
+    expect(router.replace).toHaveBeenLastCalledWith('/product/users');
+  });
+
+  it('sorts by the last brand activity, newest first', async () => {
+    table();
+    await userEvent.click(within(header('Last brand activity')).getByRole('button'));
+    expect(router.replace).toHaveBeenLastCalledWith('/product/users?sort=brand_activity_at');
+  });
+
+  it('says none for an account with no brand activity, and a stage it doesn’t know in plain words', () => {
+    const rows = parseUserPage({
+      total: 2,
+      rows: [
+        { ...USER_ROW_JSON, stage: 'signed_up', brand_activity_at: null },
+        { ...USER_ROW_JSON, id: 'z1', email: 'zed@example.com', stage: 'book_shared' },
+      ],
+    });
+    table(DEFAULT_USER_QUERY, rows);
+    const grace = screen.getByRole('row', { name: /grace@example.com/ });
+    expect(within(grace).getAllByRole('cell')[1]).toHaveTextContent('Signed up');
+    expect(within(grace).getAllByRole('cell')[2]).toHaveTextContent('None');
+    expect(screen.getByRole('row', { name: /zed@example.com/ })).toHaveTextContent('Book shared');
+  });
+
+  it('says when nobody is at a stage, with a search or without', () => {
+    const empty = parseUserPage({ total: 0, rows: [] });
+    const { rerender } = table({ ...DEFAULT_USER_QUERY, stage: 'book_ready' }, empty);
+    expect(screen.getByRole('status')).toHaveTextContent('No account is at the stage Brand book ready.');
+    rerender(
+      <UsersTable query={{ ...DEFAULT_USER_QUERY, stage: 'testing', search: 'ada' }} page={empty} pageSize={25} />,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('No account matches “ada” at the stage Testing.');
   });
 });
 

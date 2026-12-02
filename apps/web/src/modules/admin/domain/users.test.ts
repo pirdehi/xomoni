@@ -23,6 +23,7 @@ describe('parseUserQuery', () => {
   it('reads a search, a sort, a direction and a page counted from 1', () => {
     expect(parseUserQuery({ q: '  grace ', sort: 'email', desc: '1', page: '3' })).toEqual({
       search: 'grace',
+      stage: null,
       sort: 'email',
       descending: true,
       page: 2,
@@ -36,6 +37,21 @@ describe('parseUserQuery', () => {
     for (const sort of USER_SORTS) expect(descendingByDefault(sort)).toBe(sort !== 'email');
   });
 
+  it('keeps one stage of the brand journey (#545)', () => {
+    expect(parseUserQuery({ stage: 'testing' }).stage).toBe('testing');
+    expect(parseUserQuery({ stage: ['book_edited', 'testing'] }).stage).toBe('book_edited');
+    expect(parseUserQuery({ sort: 'brand_activity_at' })).toMatchObject({
+      sort: 'brand_activity_at',
+      descending: true,
+    });
+  });
+
+  it('reads a stage it doesn’t know as every stage, so the database never refuses the list', () => {
+    for (const stage of ['done', 'Testing', '', ' testing', 'signed_up;drop']) {
+      expect(parseUserQuery({ stage }).stage).toBeNull();
+    }
+  });
+
   it('falls back on anything it doesn’t know, and cuts a long search', () => {
     expect(parseUserQuery({ sort: 'password', page: '-4', desc: 'maybe' })).toEqual(DEFAULT_USER_QUERY);
     expect(parseUserQuery({ page: '1.5' }).page).toBe(0);
@@ -45,21 +61,35 @@ describe('parseUserQuery', () => {
   });
 
   it('only sorts by the columns admin_users() takes', () => {
-    expect(USER_SORTS).toEqual(['created_at', 'email', 'last_sign_in_at', 'last_seen_at', 'devices']);
+    expect(USER_SORTS).toEqual([
+      'created_at',
+      'email',
+      'last_sign_in_at',
+      'last_seen_at',
+      'devices',
+      'brand_activity_at',
+    ]);
   });
 });
 
 describe('userQueryString', () => {
   it('leaves out the defaults, so the plain list has a plain address', () => {
     expect(userQueryString(DEFAULT_USER_QUERY)).toBe('');
-    expect(userQueryString({ search: 'a b&c', sort: 'email', descending: true, page: 1 })).toBe(
+    expect(userQueryString({ search: 'a b&c', stage: null, sort: 'email', descending: true, page: 1 })).toBe(
       '?q=a+b%26c&sort=email&desc=1&page=2',
     );
+    expect(userQueryString({ ...DEFAULT_USER_QUERY, stage: 'tested' })).toBe('?stage=tested');
     expect(userQueryString({ ...DEFAULT_USER_QUERY, descending: false })).toBe('?desc=0');
   });
 
   it('round-trips through parseUserQuery', () => {
-    const query = { search: 'grace', sort: 'last_sign_in_at', descending: false, page: 4 } as const;
+    const query = {
+      search: 'grace',
+      stage: 'interviewed',
+      sort: 'last_sign_in_at',
+      descending: false,
+      page: 4,
+    } as const;
     expect(parseUserQuery(Object.fromEntries(new URLSearchParams(userQueryString(query))))).toEqual(query);
   });
 });
@@ -91,6 +121,17 @@ describe('parseUserPage', () => {
       lastSeenAt: '2026-11-28T07:00:00Z',
       jobs: 5,
       tier: 'plus',
+      stage: 'book_edited',
+      brandActivityAt: '2026-11-30T16:00:00+00:00',
+    });
+  });
+
+  it('reads a row without a stage as signed up, with no brand activity (#545)', () => {
+    const { stage: _, brand_activity_at: __, ...older } = USER_ROW_JSON;
+    expect(parseUserPage({ rows: [older] }).rows[0]).toMatchObject({ stage: 'signed_up', brandActivityAt: null });
+    expect(parseUserPage({ rows: [{ ...USER_ROW_JSON, stage: 7, brand_activity_at: 0 }] }).rows[0]).toMatchObject({
+      stage: 'signed_up',
+      brandActivityAt: null,
     });
   });
 

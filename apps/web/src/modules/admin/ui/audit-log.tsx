@@ -32,19 +32,22 @@ const useStyles = makeStyles({
 });
 
 /**
- * The console's audit log (#516): every action a super-admin took on an account, newest first, in plain words. The
- * database writes each line in the same transaction as the action, so the log can't miss one. `entries` is null when
- * the database couldn't give it.
+ * The console's audit log (#516): every action a super-admin took on an account, and every look at a person's brand
+ * data (#545, ADR-0050), newest first, in plain words. The database writes each line in the same transaction as the
+ * action or the read, so the log can't miss one. `entries` is null when the database couldn't give it.
  */
 export function AuditLog({ entries }: { entries: readonly AuditEntry[] | null }) {
   const s = useStyles();
   return (
-    <ConsolePage title="Audit log" description="What super-admins did to accounts, newest first.">
+    <ConsolePage
+      title="Audit log"
+      description="What super-admins did to accounts, and which brand data they looked at, newest first."
+    >
       {!entries ? (
         <LoadFailed what="the audit log" />
       ) : entries.length === 0 ? (
         <p className={s.muted} role="status">
-          Nothing yet: no super-admin has acted on an account.
+          Nothing yet: no super-admin has acted on an account or looked at brand data.
         </p>
       ) : (
         <div className={s.scroller} role="region" aria-label="Audit log" tabIndex={0}>

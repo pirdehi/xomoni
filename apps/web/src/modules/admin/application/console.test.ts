@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ADMIN, GRACE_ID, USER_JSON, fakeConsoleStore } from '@test/fakes/admin-console';
+import { ADMIN, ARCHETYPES_SESSION, GRACE_ID, USER_JSON, fakeConsoleStore } from '@test/fakes/admin-console';
 import { AdminError } from '../domain/problems';
 import { parseUserDetail } from '../domain/users';
-import { AUDIT_LOG_LIMIT, deleteAccount, setSuspended, signOutEverywhere } from './console';
+import { AUDIT_LOG_LIMIT, deleteAccount, setSuspended, signOutEverywhere, testAnswers } from './console';
 
 const OTHER_ADMIN = 'c0000000-0000-4000-8000-000000000003';
 
@@ -121,7 +121,36 @@ describe('deleteAccount', () => {
 });
 
 describe('AUDIT_LOG_LIMIT', () => {
-  it('shows the newest 50 lines, within what admin_audit_log() takes', () => {
-    expect(AUDIT_LOG_LIMIT).toBe(50);
+  it('shows the newest 200 lines, the most admin_audit_log() takes, since every look at brand data is one (#545)', () => {
+    expect(AUDIT_LOG_LIMIT).toBe(200);
+  });
+});
+
+describe('testAnswers (#545)', () => {
+  it('gives one test’s answers, asking the database for that test only', async () => {
+    const s = store();
+    const result = await testAnswers(s, ARCHETYPES_SESSION);
+    expect(result.ok && result.value.answers).toHaveLength(2);
+    expect(s.brandAnswers).toHaveBeenCalledWith(ARCHETYPES_SESSION);
+    expect(s.user).not.toHaveBeenCalled();
+  });
+
+  it('says not-found for a test that is gone', async () => {
+    expect(await testAnswers(store(), '7a000000-0000-4000-8000-0000000000ff')).toEqual({
+      ok: false,
+      problem: 'not-found',
+      detail: undefined,
+    });
+  });
+
+  it('passes the database’s refusal on, and reads anything else as failed', async () => {
+    const refused = store({ brandAnswers: vi.fn(() => Promise.reject(new AdminError('forbidden', 'Not allowed.'))) });
+    expect(await testAnswers(refused, ARCHETYPES_SESSION)).toEqual({
+      ok: false,
+      problem: 'forbidden',
+      detail: 'Not allowed.',
+    });
+    const odd = store({ brandAnswers: vi.fn().mockRejectedValue('down') });
+    expect(await testAnswers(odd, ARCHETYPES_SESSION)).toEqual({ ok: false, problem: 'failed', detail: 'down' });
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ADMIN, AUDIT_JSON, GRACE_ID } from '@test/fakes/admin-console';
-import { auditKind, auditTarget, describeAudit, parseAuditLog } from './audit';
+import { VIEW_KINDS, auditKind, auditTarget, describeAudit, parseAuditLog } from './audit';
 
 describe('parseAuditLog', () => {
   it('reads admin_audit_log(), newest first', () => {
@@ -55,5 +55,50 @@ describe('the audit log in plain words', () => {
     expect(auditTarget(deleted!)).toBe('An account at example.org');
     expect(auditTarget({ target: 'u9', targetEmail: null, detail: {} })).toBe('u9');
     expect(auditTarget({ target: null, targetEmail: null, detail: {} })).toBe('—');
+  });
+});
+
+describe('looks at brand data in plain words (#545)', () => {
+  it('names each of the four views the database logs', () => {
+    expect(describeAudit({ action: 'view_brand', detail: {} })).toBe('Viewed the brand journey');
+    expect(describeAudit({ action: 'view_brand_answers', detail: { session_id: 's1' } })).toBe(
+      'Viewed a test’s answers',
+    );
+    expect(describeAudit({ action: 'view_brand_funnel', detail: {} })).toBe('Viewed the brand funnel');
+    expect(describeAudit({ action: 'view_brand_users', detail: { page_index: 0 } })).toBe(
+      'Viewed the accounts’ brand stages',
+    );
+    expect(VIEW_KINDS).toEqual(
+      ['view_brand_users', 'view_brand', 'view_brand_answers', 'view_brand_funnel'].map((action) =>
+        auditKind({ action, detail: {} }),
+      ),
+    );
+  });
+
+  it('says what a look at the accounts list asked for: the search, the stage and the page', () => {
+    expect(
+      describeAudit({ action: 'view_brand_users', detail: { search: 'grace', stage: 'testing', page_index: 1 } }),
+    ).toBe('Viewed the accounts’ brand stages (search “grace”, stage Testing, page 2)');
+    expect(describeAudit({ action: 'view_brand_users', detail: { stage: 'book_edited' } })).toBe(
+      'Viewed the accounts’ brand stages (stage Brand book edited or exported)',
+    );
+    expect(describeAudit({ action: 'view_brand_users', detail: { search: 7, stage: null, page_index: 'x' } })).toBe(
+      'Viewed the accounts’ brand stages',
+    );
+  });
+
+  it('never mistakes a look for an action, and names an unknown look in the database’s words', () => {
+    for (const action of ['view_brand_users', 'view_brand', 'view_brand_answers', 'view_brand_funnel']) {
+      expect(['signed-out', 'suspended', 'restored', 'deleted']).not.toContain(auditKind({ action, detail: {} }));
+    }
+    expect(describeAudit({ action: 'view_settings', detail: {} })).toBe('View settings');
+  });
+
+  it('names the person whose brand was viewed, and nobody for a list or the funnel', () => {
+    const [line] = parseAuditLog([
+      { id: 9, action: 'view_brand', target: 'u1', target_email: 'grace@example.com', detail: {} },
+    ]);
+    expect(auditTarget(line!)).toBe('grace@example.com');
+    expect(auditTarget({ target: null, targetEmail: null, detail: { search: 'x' } })).toBe('—');
   });
 });

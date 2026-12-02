@@ -155,11 +155,15 @@ test('a super-admin runs the console: overview, a user found and signed out, sus
   await page.getByRole('searchbox', { name: 'Search by email' }).fill(goneEmail);
   await expect(page.getByText(`No account matches “${goneEmail}”.`)).toBeVisible();
 
-  // Every action is in the audit log, newest first.
+  // Every action is in the audit log, newest first. Each look at her page is a line too, since it shows her brand
+  // journey (#545, e2e/admin-brand.spec.ts); here, the actions.
   await sidebar(page).getByRole('link', { name: 'Audit log' }).click();
   await expect(page).toHaveURL((url) => url.pathname === '/product/audit');
   const log = page.getByRole('region', { name: 'Audit log' });
-  const graceLines = log.getByRole('row').filter({ hasText: graceEmail });
+  await expect(
+    log.getByRole('row').filter({ hasText: graceEmail }).filter({ hasText: 'Viewed the brand journey' }),
+  ).not.toHaveCount(0);
+  const graceLines = log.getByRole('row').filter({ hasText: graceEmail }).filter({ hasNotText: 'Viewed' });
   await expect(graceLines).toHaveCount(3);
   await expect(graceLines.nth(0)).toContainText('Restored the account');
   await expect(graceLines.nth(1)).toContainText('Suspended the account');

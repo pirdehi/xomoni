@@ -295,6 +295,7 @@ export function fakeBrandStore(overrides: Partial<BrandStore> = {}) {
     saveAnswers: vi.fn<BrandStore['saveAnswers']>(() => Promise.resolve()),
     completeTest: vi.fn<BrandStore['completeTest']>(() => Promise.resolve({ dimensions: { owl: 50 } })),
     tests: vi.fn<BrandStore['tests']>(() => Promise.resolve(RECORDS)),
+    recordSignedUp: vi.fn<BrandStore['recordSignedUp']>(() => Promise.resolve()),
     interviewTurns: vi.fn<BrandStore['interviewTurns']>(() => Promise.resolve([])),
     addInterviewTurn: vi.fn<BrandStore['addInterviewTurn']>((role, content) => {
       turns += 1;

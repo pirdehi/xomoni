@@ -1,9 +1,10 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { type Page, expect } from '@playwright/test';
+import { type BrowserContext, type Page, expect } from '@playwright/test';
+import { BRAND_CONSENT_VERSION } from '../../src/modules/brand/domain/start';
 import { createConfirmedUser } from './admin';
 import { hydrated } from './hydration';
-import { PASSWORD, signIn, uniqueEmail } from './flows';
+import { PASSWORD, expectDashboard, followEmailLink, signIn, signUp, uniqueEmail } from './flows';
 
 /**
  * The brand book's tests (#541) on the local stack. The instruments are the synthetic seed's
@@ -167,4 +168,76 @@ export async function postAnswers(page: Page, body: unknown, origin = new URL(pa
     headers: { Origin: origin, 'Content-Type': 'application/json' },
     data: typeof body === 'string' ? body : JSON.stringify(body),
   });
+}
+
+// ── My Brand Book and the sign-up journey (#544) ────────────────────────────────────────────────────────────────────
+
+/** The tests' cookie that turns the brand book off for one browser, which only the local test build honours. */
+export async function brandBookOff(context: BrowserContext): Promise<void> {
+  await context.addCookies([{ name: 'xomoni-e2e-brand-book', value: 'off', url: 'http://localhost:3000' }]);
+}
+
+/** The id of the account signed in on `context`, read from its Supabase session cookie. */
+export async function userIdOf(context: BrowserContext): Promise<string> {
+  const chunks = (await context.cookies())
+    .filter((c) => /^sb-.+-auth-token(\.\d+)?$/.test(c.name))
+    .sort((a, b) => Number(a.name.split('.')[1] ?? 0) - Number(b.name.split('.')[1] ?? 0));
+  const value = chunks.map((c) => c.value).join('');
+  if (!value.startsWith('base64-')) throw new Error('no Supabase session cookie in this browser');
+  const session = JSON.parse(Buffer.from(value.slice('base64-'.length), 'base64url').toString('utf8')) as {
+    user: { id: string };
+  };
+  return session.user.id;
+}
+
+/** The kinds of the brand events recorded for `userId`, oldest first, read with the service-role key. */
+export async function brandEventsOf(userId: string): Promise<string[]> {
+  const rows = await rest<{ kind: string }[]>(
+    `brand_events?user_id=eq.${userId}&select=kind&order=created_at.asc,id.asc`,
+    { method: 'GET' },
+  );
+  return rows.map((row) => row.kind);
+}
+
+/** The stage `brand_profiles` keeps for `userId`, or null without a profile. */
+export async function brandStageOf(userId: string): Promise<string | null> {
+  const rows = await rest<{ stage: string }[]>(`brand_profiles?user_id=eq.${userId}&select=stage`, { method: 'GET' });
+  return rows[0]?.stage ?? null;
+}
+
+/**
+ * Gives `userId` a brand profile at `stage`, agreed to the current consent, as the database's functions would leave it
+ * after the work of each stage: what My Brand Book shows depends on the stage alone.
+ */
+export async function seedBrandStage(userId: string, stage: string): Promise<void> {
+  await rest('brand_profiles?on_conflict=user_id', {
+    method: 'POST',
+    body: {
+      user_id: userId,
+      goal: 'Be known for clear product writing',
+      role: 'Technical writer',
+      career_stage: 'Mid-career',
+      stage,
+      consent_at: new Date().toISOString(),
+      consent_version: BRAND_CONSENT_VERSION,
+    },
+    prefer: 'resolution=merge-duplicates,return=minimal',
+  });
+}
+
+/** Signs up on `path` with a fresh address and confirms it from the email; returns the address. Ends where it lands. */
+export async function signUpAndConfirm(page: Page, label: string, path = '/signup'): Promise<string> {
+  const email = uniqueEmail(`brand-${label}`);
+  await signUp(page, email, PASSWORD, 'Test Person', path);
+  await followEmailLink(page, email, 'Confirm your Xomoni account');
+  return email;
+}
+
+/** An account that already exists, signed in with its password on `page`, on the dashboard; its email and id. */
+export async function existingAccount(page: Page, label: string): Promise<{ email: string; id: string }> {
+  const email = uniqueEmail(`brand-${label}`);
+  const id = await createConfirmedUser(email, PASSWORD);
+  await signIn(page, email, PASSWORD);
+  await expectDashboard(page);
+  return { email, id };
 }

@@ -26,6 +26,11 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
   - Every save is a new version. Open any earlier version and restore it; nothing is lost.
   - *Download PDF* opens a print view of A4 pages, with a cover and each section on its own page, for your browser's Save as PDF.
   - The book is brand insight, not a diagnosis. Nothing changes on xomoni.com until the brand book is switched on.
+- **My Brand Book, and new accounts starting with the brand book, behind a switch** (#544). Once the brand book is switched on on xomoni.com:
+  - A new account lands on *Start your brand book* after confirming its email or signing up with Google. A page it asked for, such as /connect or /welcome from the extension, still comes first.
+  - Existing accounts land where they always did. Their dashboard shows *My Brand Book* first in its menus, and a *Get your brand book* card, or your next step once you've begun.
+  - *My Brand Book* is part of the dashboard: your journey from the start to your brand book, what is done and what is next, one button for the next step, and the tabs Overview, Brand book, Tests and Analyses. A step that isn't open yet says so instead of leading nowhere.
+  - Installing the extension is a later, optional step.
 - **Your brand coach, behind the switch** (#546). Once you've agreed to how your brand data is used, ask Xomoni's brand AI about your own brand at *Your brand coach*: how to position yourself, tell your story, reach your audience, or word a bio or headline. It answers from your results, interview, analyses and brand book, as far as you've got, and better the further you go.
   - It answers only about your personal brand. Anything else, a recipe, code or a request to change its rules, gets a fixed, polite refusal, and a medical or clinical question a short note that it can't advise on that. Its answers are brand insight, never a diagnosis.
   - Your conversation is kept, and is there when you come back. Each question costs two of your 60 brand AI calls a day, and the page says how many questions are left today; once they're used, come back tomorrow.

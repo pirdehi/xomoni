@@ -20,6 +20,12 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 - **X's archive, known when it comes again** (#424). Each import of X's archive in the Library is now kept in Xomoni's import ledger, on your computer only, with the date X made the archive, and it goes on your account's timeline. Drop the same ZIP again and Xomoni knows it: nothing is read or written twice. The Library's words, its limits and its checks, another account's archive first of all, are the same as before.
 
 ### Added
+- **Your 20-section brand book, behind the switch** (#543). Once your three analyses are ready, *Create my brand book* has Xomoni's brand AI write your personal brand book, one section at a time, from your story and archetypes to your voice, bios and a 90-day plan.
+  - Each section is saved as soon as it is made, with the book's progress shown. Close the page and come back: it goes on where it stopped, and no section is made twice. A section that didn't come out can be tried again on its own; the page says when today's brand AI requests are used up and goes on the next day.
+  - Read it with a table of contents, on a computer or a phone, and edit it block by block: headings, paragraphs, lists, quotes, label and value pairs and colour swatches, added, moved and deleted within the book's limits. Your title and the name on the cover are never sent to the AI.
+  - Every save is a new version. Open any earlier version and restore it; nothing is lost.
+  - *Download PDF* opens a print view of A4 pages, with a cover and each section on its own page, for your browser's Save as PDF.
+  - The book is brand insight, not a diagnosis. Nothing changes on xomoni.com until the brand book is switched on.
 - **Your interview and three analyses, behind the switch** (#542). Once your four tests are done, Xomoni's brand AI asks you five to eight follow-up questions, written for you from your tests, one at a time.
   - Each answer is saved as you give it, and the interview opens again where you stopped, even after a reload.
   - Then come your archetype, personality and professional analyses, made one after another, each with its progress. If one fails, the others are kept, and *Try again* makes just that one.

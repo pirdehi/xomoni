@@ -28,6 +28,7 @@ import {
   saveBrandBook,
 } from './actions';
 import { requireBookSession } from './book-access';
+import { createBrandBookWork, recordBookExportWork } from './book-actions';
 
 vi.mock('./book-access', () => ({ requireBookSession: vi.fn() }));
 const session = vi.mocked(requireBookSession);
@@ -114,6 +115,12 @@ describe('every brand book action (#543)', () => {
     expect(await redirectOf(act())).toBe('/login?next=%2Fbrand%2Fbook');
     session.mockRejectedValue(new NavigationThrow('not-found'));
     expect(await redirectOf(act())).toBe('not-found');
+  });
+
+  it('is its work in book-actions.ts, exposed as a Server Action', async () => {
+    as(analysedStore(), madeBookStore());
+    expect(await createBrandBook()).toEqual(await createBrandBookWork());
+    expect(await recordBookExport(BOOK_ID)).toEqual(await recordBookExportWork(BOOK_ID));
   });
 
   it('comes back to the brand book after signing in', async () => {

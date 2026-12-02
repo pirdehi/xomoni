@@ -47,7 +47,8 @@ const useStyles = makeStyles({
     display: 'flex',
     flexDirection: 'column',
     gap: tokens.spacingVerticalXXL,
-    '@media print': { maxWidth: 'none', padding: 0, gap: 0 },
+    // On paper, the paper's own white.
+    '@media print': { maxWidth: 'none', padding: 0, gap: 0, backgroundColor: 'transparent' },
   },
   cover: {
     display: 'flex',

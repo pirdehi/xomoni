@@ -4,6 +4,9 @@
 /** The note on every page of the book, and in the printed book. */
 export const BOOK_NOT_A_DIAGNOSIS = 'Brand insight, not a diagnosis.';
 
+/** The way on from the analyses, once all three are ready. */
+export const GO_TO_BOOK = 'Go on to your brand book';
+
 /** The book's page before the book is made. */
 export const BOOK_INTRO =
   'Your brand book puts your tests, interview and analyses together in twenty sections: your story, your archetypes, your audience, your positioning, your voice, your bios, a 90-day plan and more. Xomoni’s brand AI writes it one section at a time, and every section is yours to edit.';

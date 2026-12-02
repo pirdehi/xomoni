@@ -38,7 +38,10 @@ describe('the blocks', () => {
   });
 
   it('keep text as plain text, at most 2,000 characters and never blank', () => {
-    expect(passes({ type: 'paragraph', text: '<script>alert(1)</script>' })).toBe(true);
+    expect(passes({ type: 'paragraph', text: '<script>alert(1)</script>' })).toBe(false);
+    expect(passes({ type: 'list', items: ['Fine', 'Bold <b>this</b>'] })).toBe(false);
+    expect(passes({ type: 'pairs', items: [{ label: '<i>Tone</i>', value: 'Warm' }] })).toBe(false);
+    expect(passes({ type: 'paragraph', text: 'Under 5 years: < 5, and growing' })).toBe(true);
     expect(passes({ type: 'paragraph', text: 'x'.repeat(BLOCK_LIMITS.textLength) })).toBe(true);
     expect(passes({ type: 'paragraph', text: 'x'.repeat(BLOCK_LIMITS.textLength + 1) })).toBe(false);
     expect(passes({ type: 'paragraph', text: '🦉'.repeat(BLOCK_LIMITS.textLength) })).toBe(true);

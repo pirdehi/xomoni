@@ -14,8 +14,8 @@ export type LaterPage = 'interview' | 'analyses' | 'book' | 'coach';
  * until then My Brand Book shows its step and tab without a link, as *Soon*.
  */
 export const BUILT_PAGES: Readonly<Record<LaterPage, boolean>> = {
-  interview: false,
-  analyses: false,
+  interview: true,
+  analyses: true,
   book: false,
   coach: false,
 };

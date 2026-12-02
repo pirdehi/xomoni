@@ -3,7 +3,12 @@ import 'server-only';
 // (#544), the start page, the tests' overview, a test in progress and a result. Each sends the person where they belong
 // first: to the start page before consent to the current text, to a result once a test is finished, to the test while
 // it isn't; a session that isn't theirs is the site's not-found page, the same as one that doesn't exist.
+//
+// The interview and the analyses (#542): the interview once the four tests are done (before them, the tests), the
+// analyses once an interview is finished (before it, the interview), and one analysis, the person's own or not found.
 import { notFound, redirect } from 'next/navigation';
+import { type AnalysesPage, loadAnalyses, loadAnalysis } from '../application/analyses';
+import { type InterviewPage, loadInterview } from '../application/interview';
 import {
   type BrandFailure,
   type Overview,
@@ -13,10 +18,11 @@ import {
   loadResult,
   loadSession,
 } from '../application/use-cases';
+import type { AnalysisRecord } from '../domain/analyses';
 import { allTestsDone } from '../domain/history';
 import { type Journey, journey } from '../domain/journey';
 import { LOAD_FAILED_MESSAGE } from '../domain/problems';
-import { BRAND_ROUTES, resultsPath, testPath } from '../domain/routes';
+import { BRAND_ROUTES, analysisPath, resultsPath, testPath } from '../domain/routes';
 import type { TestSession } from '../domain/session';
 import { type BrandProfile, hasCurrentConsent } from '../domain/start';
 import { type BrandDeps, brandDeps, requireBrandSession } from './access';
@@ -89,4 +95,43 @@ export async function resultPageData(
   if (!session) notFound();
   if (session.status !== 'completed') redirect(testPath(session.id));
   return { ok: true, data: { session, previous } };
+}
+
+/**
+ * The interview: the latest interview, whether a retake is allowed, and how many came before. Before consent, the
+ * start page; before the four tests are done, the tests.
+ */
+export async function interviewPageData(deps: BrandDeps = brandDeps): Promise<PageData<InterviewPage>> {
+  const { store } = await requireBrandSession(BRAND_ROUTES.interview, deps);
+  const result = await loadInterview(store);
+  if (!result.ok) return couldNotLoad('interview', result);
+  if (!hasCurrentConsent(result.value.profile)) redirect(BRAND_ROUTES.start);
+  if (!result.value.testsDone) redirect(BRAND_ROUTES.tests);
+  return { ok: true, data: result.value };
+}
+
+/**
+ * The analyses: one card per analysis with every earlier one, and what is out of date. Before consent, the start page;
+ * before the four tests, the tests; before a finished interview, the interview.
+ */
+export async function analysesPageData(deps: BrandDeps = brandDeps): Promise<PageData<AnalysesPage>> {
+  const { store } = await requireBrandSession(BRAND_ROUTES.analyses, deps);
+  const result = await loadAnalyses(store);
+  if (!result.ok) return couldNotLoad('analyses', result);
+  if (!hasCurrentConsent(result.value.profile)) redirect(BRAND_ROUTES.start);
+  if (!result.value.testsDone) redirect(BRAND_ROUTES.tests);
+  if (!result.value.interviewDone) redirect(BRAND_ROUTES.interview);
+  return { ok: true, data: result.value };
+}
+
+/** One of the person's analyses, read-only; another person's, or one that doesn't exist, is the not-found page. */
+export async function analysisPageData(
+  analysisId: string,
+  deps: BrandDeps = brandDeps,
+): Promise<PageData<{ analysis: AnalysisRecord }>> {
+  const { store } = await requireBrandSession(analysisPath(analysisId), deps);
+  const result = await loadAnalysis(store, analysisId);
+  if (!result.ok) return couldNotLoad('analysis', result);
+  if (!result.value) notFound();
+  return { ok: true, data: { analysis: result.value } };
 }

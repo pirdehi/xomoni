@@ -1,9 +1,11 @@
 // The brand book's test data (#541): made-up tests in the real tests' shape, a person's profile and sessions, and a
 // brand store whose every method is a `vi.fn` answering from them. Never the private content.
 import { vi } from 'vitest';
-import type { BrandStore } from '@/modules/brand/application/ports';
+import type { BrandAi, BrandStore } from '@/modules/brand/application/ports';
 import type { BrandDeps } from '@/modules/brand/server/access';
+import type { AnalysisBasis, AnalysisContent, AnalysisRecord, AnalysisSummary } from '@/modules/brand/domain/analyses';
 import type { TestRecord } from '@/modules/brand/domain/history';
+import type { FinishedInterview, InterviewTurn } from '@/modules/brand/domain/interview';
 import type { PublicLikert, PublicQuestionnaire } from '@/modules/brand/domain/instrument';
 import type { ActiveInstrument, TestSession } from '@/modules/brand/domain/session';
 import { BRAND_CONSENT_VERSION, type BrandProfile } from '@/modules/brand/domain/start';
@@ -149,9 +151,139 @@ export const RECORDS: TestRecord[] = [
   },
 ];
 
+// ── The interview and the analyses (#542) ─────────────────────────────────────────────────────
+
+/** Ada's latest finished takes of the other three tests, and her finished questionnaire. */
+export const TAKEN = {
+  bigFive: '00000000-0000-4000-b000-000000000005',
+  values: '00000000-0000-4000-b000-000000000006',
+  professional: '00000000-0000-4000-b000-000000000007',
+} as const;
+
+/** Ada's finished professional questionnaire. */
+export const PROFESSIONAL_SESSION: TestSession = {
+  id: TAKEN.professional,
+  status: 'completed',
+  startedAt: '2026-12-01T11:00:00Z',
+  completedAt: '2026-12-01T11:10:00Z',
+  instrument: QUESTIONNAIRE,
+  answers: { role: 'Writer', stage: 'Late', skills: ['Writing'], years: 9 },
+  scores: {},
+};
+
+/** A finished take of `key`. */
+const finished = (id: string, key: string, completedAt: string, scores: TestRecord['scores']): TestRecord => ({
+  id,
+  key,
+  version: 1,
+  status: 'completed',
+  startedAt: completedAt,
+  completedAt,
+  scores,
+  progress: null,
+});
+
+/** Ada's takes once all four tests are done: the archetypes (twice), the traits, the values and the questionnaire. */
+export const ALL_TAKEN: TestRecord[] = [
+  ...RECORDS.filter((record) => record.status === 'completed'),
+  finished(TAKEN.bigFive, 'big-five', '2026-12-01T10:30:00Z', { dimensions: { calm: 75, bold: 40 } }),
+  finished(TAKEN.values, 'values', '2026-12-01T10:45:00Z', { dimensions: { care: 91.7 } }),
+  finished(TAKEN.professional, 'professional', PROFESSIONAL_SESSION.completedAt ?? '', {}),
+];
+
+/** Ada once all four tests are done. */
+export const TESTED_PROFILE: BrandProfile = { ...PROFILE, stage: 'tested' };
+
+/** The six questions of Ada's interview, as the fake AI asks them. */
+export const QUESTIONS: readonly string[] = [
+  'What do people come to you for first?',
+  'Which piece of work are you proudest of, and what changed because of it?',
+  'Who do you most want to reach in the next year?',
+  'Which moment made you choose this work?',
+  'Which part of your work would you rather be known less for?',
+  'What would make the next 90 days a success for your brand?',
+];
+
+/** The id of the turn `n` of Ada's interview (questions first, then answers). */
+export const turnId = (n: number) => `00000000-0000-4000-c000-${String(n).padStart(12, '0')}`;
+
+/** Ada's interview's id: its first question's. */
+export const INTERVIEW_ID = turnId(1);
+
+/** Ada's interview, its six questions asked on 1 December 2026 just after noon, with the first `answered` answered. */
+export function interviewTurns(answered = 0, questions: readonly string[] = QUESTIONS, first = 1): InterviewTurn[] {
+  const asked = questions.map((content, i) => ({
+    id: turnId(first + i),
+    role: 'assistant' as const,
+    content,
+    createdAt: `2026-12-01T12:00:0${String(i)}.000000+00:00`,
+  }));
+  const answers = Array.from({ length: answered }, (_, i) => ({
+    id: turnId(first + questions.length + i),
+    role: 'user' as const,
+    content: `Answer ${String(i + 1)}.`,
+    createdAt: `2026-12-01T12:0${String(i + 1)}:00.000000+00:00`,
+  }));
+  return [...asked, ...answers];
+}
+
+/** The finish of Ada's interview. */
+export const INTERVIEW_DONE: FinishedInterview = { interviewId: INTERVIEW_ID, at: '2026-12-01T12:30:00Z' };
+
+/** What Ada's analyses were built from: her latest takes and her interview. */
+export const BASIS: AnalysisBasis = {
+  sessions: {
+    archetypes: SESSIONS.second,
+    'big-five': TAKEN.bigFive,
+    values: TAKEN.values,
+    professional: TAKEN.professional,
+  },
+  interview: INTERVIEW_ID,
+};
+
+/** Ada's analyses' ids. */
+export const ANALYSES = {
+  archetype: '00000000-0000-4000-d000-000000000001',
+  personality: '00000000-0000-4000-d000-000000000002',
+  professional: '00000000-0000-4000-d000-000000000003',
+  older: '00000000-0000-4000-d000-000000000004',
+} as const;
+
+/** One of Ada's analyses, without its content. */
+export function analysisSummary(kind: AnalysisSummary['kind'], over: Partial<AnalysisSummary> = {}): AnalysisSummary {
+  return {
+    id: ANALYSES[kind],
+    kind,
+    title: `Your ${kind} analysis`,
+    createdAt: '2026-12-01T13:00:00Z',
+    basis: BASIS,
+    ...over,
+  };
+}
+
+/** An analysis's content, as the fake AI writes it. */
+export function analysisContent(kind: AnalysisContent['key']): AnalysisContent {
+  return {
+    key: kind,
+    title: `Your ${kind} analysis`,
+    blocks: [
+      { type: 'paragraph', text: `A made-up ${kind} analysis.` },
+      { type: 'list', items: ['One insight', 'Another insight'] },
+    ],
+  };
+}
+
+/** One of Ada's analyses, whole. */
+export function analysisRecord(kind: AnalysisSummary['kind'], over: Partial<AnalysisRecord> = {}): AnalysisRecord {
+  return { ...analysisSummary(kind), content: analysisContent(kind), model: 'fake', promptVersion: 1, ...over };
+}
+
 /** A brand store as Ada, answering from the data above; each method is a `vi.fn` a test may script. */
 export function fakeBrandStore(overrides: Partial<BrandStore> = {}) {
-  const sessions = new Map([OPEN_SESSION, DONE_SESSION, QUESTIONS_SESSION].map((session) => [session.id, session]));
+  const sessions = new Map(
+    [OPEN_SESSION, DONE_SESSION, QUESTIONS_SESSION, PROFESSIONAL_SESSION].map((session) => [session.id, session]),
+  );
+  let turns = 100;
   return {
     profile: vi.fn<BrandStore['profile']>(() => Promise.resolve(PROFILE)),
     start: vi.fn<BrandStore['start']>(() => Promise.resolve()),
@@ -162,8 +294,38 @@ export function fakeBrandStore(overrides: Partial<BrandStore> = {}) {
     completeTest: vi.fn<BrandStore['completeTest']>(() => Promise.resolve({ dimensions: { owl: 50 } })),
     tests: vi.fn<BrandStore['tests']>(() => Promise.resolve(RECORDS)),
     recordSignedUp: vi.fn<BrandStore['recordSignedUp']>(() => Promise.resolve()),
+    interviewTurns: vi.fn<BrandStore['interviewTurns']>(() => Promise.resolve([])),
+    addInterviewTurn: vi.fn<BrandStore['addInterviewTurn']>((role, content) => {
+      turns += 1;
+      return Promise.resolve({
+        id: turnId(turns),
+        role,
+        content,
+        createdAt: `2026-12-02T09:00:00.${String(turns)}+00:00`,
+      });
+    }),
+    finishedInterviews: vi.fn<BrandStore['finishedInterviews']>(() => Promise.resolve([])),
+    finishInterview: vi.fn<BrandStore['finishInterview']>(() => Promise.resolve()),
+    analyses: vi.fn<BrandStore['analyses']>(() => Promise.resolve([])),
+    analysis: vi.fn<BrandStore['analysis']>(() => Promise.resolve(null)),
+    saveAnalysis: vi.fn<BrandStore['saveAnalysis']>(() => Promise.resolve(ANALYSES.older)),
     ...overrides,
   };
+}
+
+/** Ada's store once all four tests are done, with `answered` answers to her interview, finished or not. */
+export function testedStore(
+  interview: { answered?: number; finished?: boolean; asked?: boolean } = {},
+  overrides: Partial<BrandStore> = {},
+) {
+  const { answered = 0, finished: done = false, asked = true } = interview;
+  return fakeBrandStore({
+    profile: () => Promise.resolve(TESTED_PROFILE),
+    tests: () => Promise.resolve(ALL_TAKEN),
+    interviewTurns: vi.fn<BrandStore['interviewTurns']>(() => Promise.resolve(asked ? interviewTurns(answered) : [])),
+    finishedInterviews: vi.fn<BrandStore['finishedInterviews']>(() => Promise.resolve(done ? [INTERVIEW_DONE] : [])),
+    ...overrides,
+  });
 }
 
 /** The brand book's request, scripted: on, signed in as Ada, with `store` (the fake store by default). */
@@ -174,5 +336,18 @@ export function fakeBrandDeps(over: Partial<BrandDeps> = {}, store: BrandStore =
     currentViewer: vi.fn<BrandDeps['currentViewer']>(() => Promise.resolve({ id: ADA_ID })),
     store: vi.fn<BrandDeps['store']>(() => Promise.resolve(store)),
     ...over,
+  };
+}
+
+/** Ada's brand AI, answering her six questions and each analysis in its shape, with `fake` as the model. */
+export function fakeBrandAi(overrides: Partial<BrandAi> = {}) {
+  return {
+    interview: vi.fn<BrandAi['interview']>(() =>
+      Promise.resolve({ ok: true as const, value: QUESTIONS, model: 'fake', promptVersion: 3 }),
+    ),
+    analysis: vi.fn<BrandAi['analysis']>((kind) =>
+      Promise.resolve({ ok: true as const, value: analysisContent(kind), model: 'fake', promptVersion: 2 }),
+    ),
+    ...overrides,
   };
 }

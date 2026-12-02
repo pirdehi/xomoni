@@ -40,6 +40,18 @@ const STATUS: Readonly<Record<BrandProblem, number>> = {
   too_large: 413,
   rate_limited: 429,
   failed: 503,
+  // The interview's and the analyses' (#542): never this route's own answer, but every problem has a status.
+  tests_needed: 409,
+  interview_needed: 409,
+  no_interview: 404,
+  stale: 409,
+  unanswered: 409,
+  blank_answer: 400,
+  busy: 409,
+  ai_busy: 503,
+  ai_tomorrow: 429,
+  ai_unavailable: 503,
+  ai_retry: 503,
 };
 
 const NO_STORE = { 'Cache-Control': 'no-store' };

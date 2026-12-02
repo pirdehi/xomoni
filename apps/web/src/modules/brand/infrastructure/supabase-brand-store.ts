@@ -1,7 +1,16 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database, Json } from '@xomoni/db';
 import type { BrandStore } from '../application/ports';
+import {
+  type AnalysisKind,
+  type AnalysisRecord,
+  type AnalysisSummary,
+  isAnalysisKind,
+  readBasis,
+  titleOf,
+} from '../domain/analyses';
 import type { TestRecord } from '../domain/history';
+import type { FinishedInterview, InterviewTurn } from '../domain/interview';
 import { BrandError, type BrandProblem, isAnswerProblem } from '../domain/problems';
 import { progress } from '../domain/scoring';
 import { type TestSession, parseActiveInstruments, parseScores, parseTestSession } from '../domain/session';
@@ -17,6 +26,49 @@ interface DbError {
 
 /** The most sessions the overview reads: four tests with many retakes each. */
 const MAX_SESSIONS = 200;
+
+/** The most interview turns read: about sixty interviews of eight questions and answers. */
+const MAX_TURNS = 1000;
+
+/** The most analyses the page lists: three kinds with many updates each. */
+const MAX_ANALYSES = 200;
+
+/** A row of `brand_interview_turns`. */
+interface TurnRow {
+  readonly id: string;
+  readonly role: string;
+  readonly content: string;
+  readonly created_at: string;
+}
+
+/** A turn from its row; a role the table doesn't allow is read as the person's. */
+const turnOf = (row: TurnRow): InterviewTurn => ({
+  id: row.id,
+  role: row.role === 'assistant' ? 'assistant' : 'user',
+  content: row.content,
+  createdAt: row.created_at,
+});
+
+/** A row of `brand_analyses`, with its content's title only, or whole. */
+interface AnalysisRow {
+  readonly id: string;
+  readonly kind: string;
+  readonly inputs: unknown;
+  readonly created_at: string;
+}
+
+/** An analysis's summary from its row and its content's title, or null for a kind this version doesn't know. */
+function summaryOf(row: AnalysisRow, title: unknown): AnalysisSummary | null {
+  if (!isAnalysisKind(row.kind)) return null;
+  const kind: AnalysisKind = row.kind;
+  return { id: row.id, kind, title: titleOf(kind, title), createdAt: row.created_at, basis: readBasis(row.inputs) };
+}
+
+/** The title an analysis's stored content gives, if it has one. */
+const contentTitle = (content: unknown): unknown =>
+  typeof content === 'object' && content !== null && !Array.isArray(content)
+    ? (content as Record<string, unknown>).title
+    : undefined;
 
 /**
  * The problem behind a database error from the brand functions and tables (#541):
@@ -190,6 +242,96 @@ export function createSupabaseBrandStore(supabase: Client): BrandStore {
     async recordSignedUp() {
       const { error } = await supabase.rpc('brand_record_event', { kind: 'signed_up' });
       if (error) fail('brand_record_event', error);
+    },
+
+    async interviewTurns() {
+      const { data, error } = await supabase
+        .from('brand_interview_turns')
+        .select('id, role, content, created_at')
+        .order('created_at', { ascending: true })
+        .order('id', { ascending: true })
+        .limit(MAX_TURNS);
+      if (error) fail('brand_interview_turns', error);
+      return data.map(turnOf);
+    },
+
+    async addInterviewTurn(role, content) {
+      const { data, error } = await supabase
+        .from('brand_interview_turns')
+        .insert({ role, content })
+        .select('id, role, content, created_at')
+        .single();
+      if (error) fail('brand_interview_turns', error, error.code === '23514' ? 'too_large' : problemOfDbError(error));
+      return turnOf(data);
+    },
+
+    async finishedInterviews() {
+      const { data, error } = await supabase
+        .from('brand_events')
+        .select('detail, created_at')
+        .eq('kind', 'interview_done')
+        .order('created_at', { ascending: true })
+        .limit(MAX_TURNS);
+      if (error) fail('brand_events', error);
+      return data.flatMap((row): FinishedInterview[] => {
+        const detail = row.detail;
+        const id =
+          typeof detail === 'object' && detail !== null && !Array.isArray(detail) ? detail.interview : undefined;
+        return typeof id === 'string' ? [{ interviewId: id, at: row.created_at }] : [];
+      });
+    },
+
+    async finishInterview(interviewId, questions) {
+      const { error } = await supabase.rpc('brand_record_event', {
+        kind: 'interview_done',
+        detail: { interview: interviewId, questions },
+      });
+      if (error) fail('brand_record_event', error);
+    },
+
+    async analyses() {
+      const { data, error } = await supabase
+        .from('brand_analyses')
+        .select('id, kind, inputs, created_at, title:content->title')
+        .order('created_at', { ascending: false })
+        .limit(MAX_ANALYSES);
+      if (error) fail('brand_analyses', error);
+      return data.flatMap((row) => summaryOf(row, row.title) ?? []);
+    },
+
+    async analysis(id) {
+      const { data, error } = await supabase
+        .from('brand_analyses')
+        .select('id, kind, inputs, content, model, prompt_version, created_at')
+        .eq('id', id)
+        .maybeSingle();
+      if (error) {
+        // An id that isn't a uuid can't name an analysis.
+        if (error.code === '22P02') return null;
+        fail('brand_analyses', error);
+      }
+      if (!data) return null;
+      const summary = summaryOf(data, contentTitle(data.content));
+      return summary
+        ? ({
+            ...summary,
+            content: data.content,
+            model: data.model,
+            promptVersion: data.prompt_version,
+          } satisfies AnalysisRecord)
+        : null;
+    },
+
+    async saveAnalysis({ kind, inputs, content, model, promptVersion }) {
+      const { data, error } = await supabase.rpc('brand_save_analysis', {
+        kind,
+        inputs: inputs as Json,
+        content: content as unknown as Json,
+        model,
+        prompt_version: promptVersion,
+      });
+      if (error) fail('brand_save_analysis', error, error.code === '22023' ? 'bad_input' : problemOfDbError(error));
+      return data;
     },
   };
 }

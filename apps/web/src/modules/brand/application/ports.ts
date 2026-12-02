@@ -1,5 +1,8 @@
+import type { PromptInput } from '../domain/ai-input';
+import type { AnalysisContent, AnalysisKind, AnalysisRecord, AnalysisSummary } from '../domain/analyses';
 import type { AnswerChanges } from '../domain/answer-write';
 import type { TestRecord } from '../domain/history';
+import type { FinishedInterview, InterviewTurn, TurnRole } from '../domain/interview';
 import type { TestScores } from '../domain/scoring';
 import type { ActiveInstrument, TestSession } from '../domain/session';
 import type { BrandProfile, StartInput } from '../domain/start';
@@ -32,9 +35,60 @@ export interface BrandStore {
    * timeline. It makes their profile, at `signed_up`, when they have none; the landing calls it once, for a new account.
    */
   recordSignedUp(): Promise<void>;
+
+  // The interview and the analyses (#542).
+  /** Every turn of every interview the person had, oldest first. */
+  interviewTurns(): Promise<InterviewTurn[]>;
+  /** Adds one turn to the person's interview (a question or an answer); the turn as stored, with its id and time. */
+  addInterviewTurn(role: TurnRole, content: string): Promise<InterviewTurn>;
+  /** The interviews the person finished: each `interview_done` event, with the interview it names. */
+  finishedInterviews(): Promise<FinishedInterview[]>;
+  /** Records that the person finished the interview `interviewId` (`brand_record_event`), which moves them on. */
+  finishInterview(interviewId: string, questions: number): Promise<void>;
+  /** Every analysis the person has, without its content, newest first. */
+  analyses(): Promise<AnalysisSummary[]>;
+  /** One of the person's analyses, whole, or null when there is no such analysis of theirs. */
+  analysis(id: string): Promise<AnalysisRecord | null>;
+  /** Keeps a new analysis (`brand_save_analysis`); its id. The database moves the person on once all three exist. */
+  saveAnalysis(analysis: {
+    kind: AnalysisKind;
+    inputs: Readonly<Record<string, unknown>>;
+    content: AnalysisContent;
+    model: string;
+    promptVersion: number;
+  }): Promise<string>;
 }
 
 /** Whether a person (by key) may write now; when not, how long until they may. */
 export type RateLimiter = (
   key: string,
 ) => { readonly ok: true } | { readonly ok: false; readonly retryAfterMs: number };
+
+/**
+ * What the brand AI answered: the value with the model and the prompt's version that made it, or the gateway's
+ * failure kind (`rate_limited`, `timeout`, `budget_exhausted`, …), which the use cases turn into a problem to show.
+ */
+export type AiOutcome<T> =
+  | { readonly ok: true; readonly value: T; readonly model: string; readonly promptVersion: number }
+  | { readonly ok: false; readonly failure: string };
+
+/**
+ * Xomoni's brand AI (#540), as the interview and the analyses use it (#542): the gateway checks the session, the
+ * budget, the size, the output's shape and the clinical rules itself, and answers a failure rather than throwing.
+ */
+export interface BrandAi {
+  /** Five to eight follow-up questions for the person, from their profile, scores and questionnaire. */
+  interview(input: PromptInput): Promise<AiOutcome<readonly string[]>>;
+  /** One analysis of `kind` from the person's data and interview, as the brand book's blocks. */
+  analysis(kind: AnalysisKind, input: PromptInput): Promise<AiOutcome<unknown>>;
+}
+
+/**
+ * Runs one piece of work per key at a time in this server process, such as one person's interview writes: a second
+ * call while the first runs is told `busy` rather than run. Enough to stop a double click or a second tab from making
+ * the same AI call twice; the database's rules stand behind it.
+ */
+export type OneAtATime = <T>(
+  key: string,
+  work: () => Promise<T>,
+) => Promise<{ busy: true } | { busy: false; value: T }>;

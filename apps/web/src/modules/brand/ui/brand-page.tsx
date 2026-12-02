@@ -100,13 +100,13 @@ export function BrandLoadError({ title, message }: { title: string; message: str
   );
 }
 
-/** The note on every test and result: insight, never a diagnosis. */
-export function NonClinicalNote() {
+/** The note on every test and result, and on the interview and the analyses (#542): insight, never a diagnosis. */
+export function NonClinicalNote({ text = NON_CLINICAL_NOTE }: { text?: string }) {
   const s = useBrandStyles();
   return (
     <p className={s.note}>
       <Info16Regular aria-hidden />
-      {NON_CLINICAL_NOTE}
+      {text}
     </p>
   );
 }

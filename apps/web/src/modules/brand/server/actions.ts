@@ -5,20 +5,34 @@
 // never a score: the database scores a test when it is finished (ADR-0052). Answers are saved through the route
 // handler `answers-route.ts`, which a page can still reach as it closes.
 //
+// The interview and the analyses (#542): starting the interview, saving an answer, finishing it, and making or
+// updating one analysis. Each also takes the person's rate limit and runs one at a time per person and task; the
+// brand AI is called only from here, through the gateway, which checks the session and the budget again.
+//
 // And *Delete my brand data*, from the account page (#547, ADR-0050). It needs no switch, since only someone with brand
 // data sees it, but it checks the session again too (`requireViewer`), then the typed word, before the database is
 // asked; the database deletes the caller's rows only, in one transaction. Nothing here acts on X (ADR-0006).
 import { redirect } from 'next/navigation';
 import { requireViewer } from '@/modules/auth/server/session';
+import { type AnalysisMode, makeAnalysis } from '../application/analyses';
+import {
+  answerInterview,
+  finishInterview as finishInterviewCase,
+  startInterview as startInterviewCase,
+} from '../application/interview';
 import { deleteBrandData } from '../application/my-data';
 import { beginTest, finishTest as finishTestCase, startBrand as startBrandCase } from '../application/use-cases';
+import type { AnalysisSummary } from '../domain/analyses';
 import { isSessionId } from '../domain/answer-write';
+import type { InterviewView } from '../domain/interview';
 import { DELETE_MESSAGES } from '../domain/my-data';
-import { BRAND_PROBLEM_MESSAGES, type BrandProblem } from '../domain/problems';
+import { BRAND_PROBLEM_MESSAGES, type BrandProblem, isAiProblem } from '../domain/problems';
 import { BRAND_ROUTES, resultsPath, testPath } from '../domain/routes';
 import type { StartField } from '../domain/start';
 import { requireBrandSession } from './access';
+import { brandAi } from './ai';
 import { brandDataStore } from './brand-data';
+import { aiLimiter, brandOnce, interviewLimiter } from './limits';
 
 /** What the start form gets back when it didn't go on: each wrong field's message, or a message for the whole form. */
 export interface StartFormState {
@@ -33,9 +47,12 @@ export interface TestActionState {
   readonly error?: string;
 }
 
-/** The message for `problem`, with the store's detail logged when it is an unexpected failure. */
+/**
+ * The message for `problem`, with the store's detail logged when it is an unexpected failure, and the brand AI's
+ * failure kind when it is one of the AI's (never any text the person or the model wrote).
+ */
 function messageFor(problem: BrandProblem, action: string, detail?: string): string {
-  if (problem === 'failed') console.error(`brand: ${action} failed`, detail);
+  if (problem === 'failed' || isAiProblem(problem)) console.error(`brand: ${action} failed`, detail);
   return BRAND_PROBLEM_MESSAGES[problem];
 }
 
@@ -80,6 +97,90 @@ export async function finishTest(sessionId: unknown): Promise<TestActionState> {
   const result = await finishTestCase(store, sessionId);
   if (!result.ok) return { error: messageFor(result.problem, 'finish test', result.detail) };
   redirect(resultsPath(result.value));
+}
+
+/** What an interview or analysis action gets back when it didn't go on: the problem, and a message safe to show. */
+export interface BrandActionState {
+  readonly error?: string;
+  /** Why, for the page to offer the right next step: *Try again* for the brand AI's, *Reload* for `stale`. */
+  readonly problem?: BrandProblem;
+}
+
+/** The refusal of an action, after the redirects a problem calls for: the start page, the tests, the interview. */
+function refusal(problem: BrandProblem, action: string, detail?: string): BrandActionState {
+  if (problem === 'consent_required') redirect(BRAND_ROUTES.start);
+  if (problem === 'tests_needed') redirect(BRAND_ROUTES.tests);
+  if (problem === 'interview_needed') redirect(BRAND_ROUTES.interview);
+  return { error: messageFor(problem, action, detail), problem };
+}
+
+/** The interview's own: the store, the brand AI, the person's limit and one write at a time. */
+const interviewDeps = (store: Awaited<ReturnType<typeof requireBrandSession>>['store'], ai: boolean) => ({
+  store,
+  ai: brandAi,
+  allow: ai ? aiLimiter : interviewLimiter,
+  once: brandOnce,
+});
+
+/**
+ * Starts the person's interview once their four tests are done: the brand AI's five to eight questions, stored. The
+ * interview already open, or a finished one with no test retaken since, comes back as it is with no call; after a
+ * retake it is a new interview, the old one kept. Takes nothing from the page.
+ */
+export async function startInterview(): Promise<BrandActionState & { interview?: InterviewView }> {
+  const { viewer, store } = await requireBrandSession(BRAND_ROUTES.interview);
+  const result = await startInterviewCase(interviewDeps(store, true), viewer.id);
+  if (!result.ok) return refusal(result.problem, 'start interview', result.detail);
+  return { interview: result.value };
+}
+
+/**
+ * Saves one answer of the person's latest interview, exactly as given: `{ interview, question, answer }`, the
+ * interview's id, the question's place from 0 and the answer, at most 2,000 characters. The page reloads on `stale`.
+ */
+export async function saveInterviewAnswer(
+  input: unknown,
+): Promise<BrandActionState & { answered?: number; total?: number }> {
+  const { viewer, store } = await requireBrandSession(BRAND_ROUTES.interview);
+  const result = await answerInterview(interviewDeps(store, false), viewer.id, input);
+  if (!result.ok) return refusal(result.problem, 'save interview answer', result.detail);
+  return { answered: result.value.answered, total: result.value.total };
+}
+
+/** Finishes the person's latest interview (`interviewId`) once every question is answered, then opens the analyses. */
+export async function finishInterview(interviewId: unknown): Promise<BrandActionState> {
+  const { viewer, store } = await requireBrandSession(BRAND_ROUTES.interview);
+  const result = await finishInterviewCase(interviewDeps(store, false), viewer.id, interviewId);
+  if (!result.ok) return refusal(result.problem, 'finish interview', result.detail);
+  redirect(BRAND_ROUTES.analyses);
+}
+
+/** Makes or updates one analysis, as {@link generateAnalysis} and {@link regenerateAnalysis} say. */
+async function analysisAction(
+  kind: unknown,
+  mode: AnalysisMode,
+): Promise<BrandActionState & { analysis?: AnalysisSummary }> {
+  const { viewer, store } = await requireBrandSession(BRAND_ROUTES.analyses);
+  const deps = { store, ai: brandAi, allow: aiLimiter, once: brandOnce, now: () => new Date() };
+  const result = await makeAnalysis(deps, viewer.id, kind, mode);
+  if (!result.ok) return refusal(result.problem, `${mode === 'first' ? 'make' : 'update'} analysis`, result.detail);
+  return { analysis: result.value };
+}
+
+/**
+ * Makes the person's analysis of `kind` (`archetype`, `personality` or `professional`) when they have none yet: on the
+ * analyses page's first visit, and to try one again after it failed. One already there comes back with no call.
+ */
+export async function generateAnalysis(kind: unknown): Promise<BrandActionState & { analysis?: AnalysisSummary }> {
+  return analysisAction(kind, 'first');
+}
+
+/**
+ * *Update my analyses*: makes a new analysis of `kind` when the latest was built before a test or the interview was
+ * retaken, keeping the old one. One already built from the latest takes and interview comes back with no call.
+ */
+export async function regenerateAnalysis(kind: unknown): Promise<BrandActionState & { analysis?: AnalysisSummary }> {
+  return analysisAction(kind, 'update');
 }
 
 /** What the deletion hands back to the account page's card: done, or a message safe to show. */

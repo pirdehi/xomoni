@@ -32,6 +32,11 @@ export function resultsPath(sessionId: string): string {
   return `${testPath(sessionId)}/results`;
 }
 
+/** The page that shows one analysis, read-only (#542). */
+export function analysisPath(analysisId: string): string {
+  return `${BRAND_ROUTES.analyses}/${encodeURIComponent(analysisId)}`;
+}
+
 /** Whether `path` (a pathname, without query) is one of the brand book's pages. */
 export function isBrandPath(path: string): boolean {
   return path === BRAND_ROUTES.root || path.startsWith(`${BRAND_ROUTES.root}/`);

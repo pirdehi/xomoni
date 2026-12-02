@@ -29,15 +29,18 @@ export interface BrandFailure {
 /** What a use case did: its value, or a {@link BrandFailure}. */
 export type BrandResult<T = null> = { readonly ok: true; readonly value: T } | BrandFailure;
 
-const ok = <T>(value: T): BrandResult<T> => ({ ok: true, value });
-const refused = (problem: BrandProblem, more: Omit<BrandFailure, 'ok' | 'problem'> = {}): BrandFailure => ({
+/** A use case's value. */
+export const ok = <T>(value: T): BrandResult<T> => ({ ok: true, value });
+
+/** A use case's refusal with its problem, and what the page or the logs need with it. */
+export const refused = (problem: BrandProblem, more: Omit<BrandFailure, 'ok' | 'problem'> = {}): BrandFailure => ({
   ok: false,
   problem,
   ...more,
 });
 
-/** Runs `work`, turning anything the store threw into its problem. */
-async function guard<T>(work: () => Promise<BrandResult<T>>): Promise<BrandResult<T>> {
+/** Runs `work`, turning anything the store threw into its problem (the interview's and analyses' use cases too). */
+export async function guard<T>(work: () => Promise<BrandResult<T>>): Promise<BrandResult<T>> {
   try {
     return await work();
   } catch (error) {

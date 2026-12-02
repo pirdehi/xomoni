@@ -1,12 +1,13 @@
 'use client';
 // /brand/tests (#541): the four tests in the order they are taken, each with its state and date, *Start*, *Continue*
-// where it stopped, its results, *Retake*, and every earlier result, which a retake keeps.
+// where it stopped, its results, *Retake*, and every earlier result, which a retake keeps. Once all four are done, the
+// way on to the interview (#542).
 import { Badge, MessageBar, MessageBarBody, ProgressBar } from '@fluentui/react-components';
 import { ButtonLink, TextLink } from '@/shared/ui/links';
 import { type TestCard, anyTestBegun, formatDay } from '../domain/history';
-import { resultsPath, testPath } from '../domain/routes';
+import { BRAND_ROUTES, resultsPath, testPath } from '../domain/routes';
 import { useBrandStyles } from './brand-page';
-import { ALL_DONE, NO_TESTS, NO_TEST_BEGUN, TESTS_LEAD } from './content';
+import { ALL_DONE, GO_TO_INTERVIEW, NO_TESTS, NO_TEST_BEGUN, TESTS_LEAD } from './content';
 import { RetakeTestButton, StartTestButton } from './test-actions';
 
 /** The badge of a test's state. */
@@ -112,9 +113,16 @@ export function TestsOverview({ cards, allDone }: { cards: readonly TestCard[]; 
           <MessageBarBody>{NO_TEST_BEGUN}</MessageBarBody>
         </MessageBar>
       ) : allDone ? (
-        <MessageBar intent="success">
-          <MessageBarBody>{ALL_DONE}</MessageBarBody>
-        </MessageBar>
+        <>
+          <MessageBar intent="success">
+            <MessageBarBody>{ALL_DONE}</MessageBarBody>
+          </MessageBar>
+          <div className={s.row}>
+            <ButtonLink href={BRAND_ROUTES.interview} appearance="primary">
+              {GO_TO_INTERVIEW}
+            </ButtonLink>
+          </div>
+        </>
       ) : null}
       {cards.map((card, index) => (
         <TestCardView key={card.instrument.key} card={card} index={index} />

@@ -1,6 +1,7 @@
 'use client';
 // My Brand Book as a section of the dashboard (#544): its pages sit in the dashboard's own menus, with My Brand Book
-// marked as the current place, and its tabs (the overview, the brand book, the tests and the analyses) above the page.
+// marked as the current place, and its tabs (the overview, the brand book, the tests, the analyses and the coach) above
+// the page.
 // A tab whose page isn't in this build yet is shown, as *Soon*, but is never a link. The start page and a test in
 // progress keep their own focused page, without the menus. On Fluent UI (ADR-0019).
 import { Badge, makeStyles, mergeClasses, tokens, typographyStyles } from '@fluentui/react-components';

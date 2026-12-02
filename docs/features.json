@@ -812,6 +812,10 @@
       "reason": "The brand book's interview and three analyses, behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
     },
     {
+      "issue": 546,
+      "reason": "The brand book's coach, behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
+    },
+    {
       "issue": 547,
       "reason": "The brand book's privacy section, terms clause and consent texts, and downloading or deleting one's brand data: part of the brand book, which becomes a feature when it ships (#548)."
     },

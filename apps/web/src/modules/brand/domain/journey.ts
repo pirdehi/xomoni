@@ -17,7 +17,7 @@ export const BUILT_PAGES: Readonly<Record<LaterPage, boolean>> = {
   interview: true,
   analyses: true,
   book: false,
-  coach: false,
+  coach: true,
 };
 
 /** The journey's steps, in order. */
@@ -202,7 +202,7 @@ export function journey(
 }
 
 /** A tab of My Brand Book. */
-export type BrandTabId = 'overview' | 'book' | 'tests' | 'analyses';
+export type BrandTabId = 'overview' | 'book' | 'tests' | 'analyses' | 'coach';
 
 /** One tab: its words, and its page, or null while the page isn't in this build. */
 export interface BrandTab {
@@ -211,13 +211,17 @@ export interface BrandTab {
   readonly href: string | null;
 }
 
-/** My Brand Book's tabs, in order: the overview, then the brand book, the tests and the analyses (PRD §5.7). */
+/**
+ * My Brand Book's tabs, in order: the overview, then the brand book, the tests and the analyses (PRD §5.7), and the
+ * brand coach (§5.8, #546).
+ */
 export function brandTabs(built: Readonly<Record<LaterPage, boolean>> = BUILT_PAGES): readonly BrandTab[] {
   return [
     { id: 'overview', label: 'Overview', href: BRAND_ROUTES.root },
     { id: 'book', label: 'Brand book', href: built.book ? BRAND_ROUTES.book : null },
     { id: 'tests', label: 'Tests', href: BRAND_ROUTES.tests },
     { id: 'analyses', label: 'Analyses', href: built.analyses ? BRAND_ROUTES.analyses : null },
+    { id: 'coach', label: 'Brand coach', href: built.coach ? BRAND_ROUTES.coach : null },
   ];
 }
 

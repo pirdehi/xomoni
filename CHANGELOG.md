@@ -25,6 +25,11 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
   - Existing accounts land where they always did. Their dashboard shows *My Brand Book* first in its menus, and a *Get your brand book* card, or your next step once you've begun.
   - *My Brand Book* is part of the dashboard: your journey from the start to your brand book, what is done and what is next, one button for the next step, and the tabs Overview, Brand book, Tests and Analyses. A step that isn't open yet says so instead of leading nowhere.
   - Installing the extension is a later, optional step.
+- **Your brand coach, behind the switch** (#546). Once you've agreed to how your brand data is used, ask Xomoni's brand AI about your own brand at *Your brand coach*: how to position yourself, tell your story, reach your audience, or word a bio or headline. It answers from your results, interview, analyses and brand book, as far as you've got, and better the further you go.
+  - It answers only about your personal brand. Anything else, a recipe, code or a request to change its rules, gets a fixed, polite refusal, and a medical or clinical question a short note that it can't advise on that. Its answers are brand insight, never a diagnosis.
+  - Your conversation is kept, and is there when you come back. Each question costs two of your 60 brand AI calls a day, and the page says how many questions are left today; once they're used, come back tomorrow.
+  - Only your goal, role and career stage, scores, answers, interview, analyses and book go to the AI, never your name or email.
+  - Nothing changes on xomoni.com until the brand book is switched on.
 - **Your interview and three analyses, behind the switch** (#542). Once your four tests are done, Xomoni's brand AI asks you five to eight follow-up questions, written for you from your tests, one at a time.
   - Each answer is saved as you give it, and the interview opens again where you stopped, even after a reload.
   - Then come your archetype, personality and professional analyses, made one after another, each with its progress. If one fails, the others are kept, and *Try again* makes just that one.

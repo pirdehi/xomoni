@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { AI_REQUESTS_PER_MINUTE, INTERVIEW_WRITES_PER_MINUTE, aiLimiter, brandOnce, interviewLimiter } from './limits';
+import {
+  AI_REQUESTS_PER_MINUTE,
+  COACH_QUESTIONS_PER_MINUTE,
+  INTERVIEW_WRITES_PER_MINUTE,
+  aiLimiter,
+  brandOnce,
+  coachLimiter,
+  interviewLimiter,
+} from './limits';
 
 describe('the interview’s and the analyses’ limits (#542)', () => {
   it('lets a person send 30 interview writes a minute, then asks them to wait', () => {
@@ -17,6 +25,14 @@ describe('the interview’s and the analyses’ limits (#542)', () => {
     const refused = aiLimiter(person);
     expect(refused.ok).toBe(false);
     if (!refused.ok) expect(refused.retryAfterMs).toBeGreaterThan(0);
+  });
+
+  it('lets a person ask the coach 10 questions a minute, then asks them to wait (#546)', () => {
+    expect(COACH_QUESTIONS_PER_MINUTE).toBe(10);
+    const person = 'limits-coach';
+    for (let i = 0; i < COACH_QUESTIONS_PER_MINUTE; i++) expect(coachLimiter(person)).toEqual({ ok: true });
+    expect(coachLimiter(person)).toMatchObject({ ok: false });
+    expect(coachLimiter('someone-else')).toEqual({ ok: true });
   });
 
   it('runs one piece of work per key at a time', async () => {

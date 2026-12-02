@@ -44,6 +44,7 @@ describe('MyBrandBookSection (#544)', () => {
       `Brand book${BUILT_PAGES.book ? '' : 'Soon'}`,
       'Tests',
       `Analyses${BUILT_PAGES.analyses ? '' : 'Soon'}`,
+      `Brand coach${BUILT_PAGES.coach ? '' : 'Soon'}`,
     ]);
     expect(within(tabs).getByRole('link', { name: 'Overview' })).toHaveAttribute('href', '/brand');
     expect(within(tabs).getByRole('link', { name: 'Tests' })).toHaveAttribute('aria-current', 'page');

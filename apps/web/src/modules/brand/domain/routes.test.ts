@@ -24,6 +24,7 @@ describe('the brand book’s addresses (#541)', () => {
       BRAND_ROUTES.interview,
       BRAND_ROUTES.analyses,
       analysisPath('x'),
+      BRAND_ROUTES.coach,
     ])
       expect(isBrandPath(path), path).toBe(true);
     for (const path of ['/brands', '/branding/start', '/', '/dashboard/brand'])

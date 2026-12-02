@@ -16,7 +16,7 @@ export const BRAND_ROUTES = {
   analyses: '/brand/analyses',
   /** The 20-section brand book: read, edit block by block, versions and the print view (#543). */
   book: '/brand/book',
-  /** The brand coach, which answers only about the person's own brand (#546). */
+  /** The brand coach: questions about the person's own brand, once they agreed (#546). */
   coach: '/brand/coach',
   /** The privacy policy's section on the brand book. */
   privacy: `/privacy#${BRAND_PRIVACY_SECTION_ID}`,

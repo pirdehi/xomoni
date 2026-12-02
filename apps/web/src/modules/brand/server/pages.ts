@@ -6,8 +6,11 @@ import 'server-only';
 //
 // The interview and the analyses (#542): the interview once the four tests are done (before them, the tests), the
 // analyses once an interview is finished (before it, the interview), and one analysis, the person's own or not found.
+// The coach (#546) once the person agreed, at any stage after it.
 import { notFound, redirect } from 'next/navigation';
 import { type AnalysesPage, loadAnalyses, loadAnalysis } from '../application/analyses';
+import type { BrandAi } from '../application/ports';
+import { type CoachPage, loadCoach } from '../application/coach';
 import { type InterviewPage, loadInterview } from '../application/interview';
 import {
   type BrandFailure,
@@ -26,6 +29,7 @@ import { BRAND_ROUTES, analysisPath, resultsPath, testPath } from '../domain/rou
 import type { TestSession } from '../domain/session';
 import { type BrandProfile, hasCurrentConsent } from '../domain/start';
 import { type BrandDeps, brandDeps, requireBrandSession } from './access';
+import { brandAi } from './ai';
 
 /** A page's data, or the message to show when it couldn't be read. */
 export type PageData<T> = { readonly ok: true; readonly data: T } | { readonly ok: false; readonly message: string };
@@ -134,4 +138,16 @@ export async function analysisPageData(
   if (!result.ok) return couldNotLoad('analysis', result);
   if (!result.value) notFound();
   return { ok: true, data: { analysis: result.value } };
+}
+
+/**
+ * The coach: the conversation so far, the questions left today, and where the journey goes next for better answers.
+ * Before consent, the start page; after it, at any stage.
+ */
+export async function coachPageData(deps: BrandDeps = brandDeps, ai: BrandAi = brandAi): Promise<PageData<CoachPage>> {
+  const { store } = await requireBrandSession(BRAND_ROUTES.coach, deps);
+  const result = await loadCoach(store, ai);
+  if (!result.ok) return couldNotLoad('coach', result);
+  if (!hasCurrentConsent(result.value.profile)) redirect(BRAND_ROUTES.start);
+  return { ok: true, data: result.value };
 }

@@ -1,9 +1,11 @@
 // The brand book's test data (#541): made-up tests in the real tests' shape, a person's profile and sessions, and a
 // brand store whose every method is a `vi.fn` answering from them. Never the private content.
 import { vi } from 'vitest';
+import { DEFAULT_REFUSAL, SAFE_FALLBACK } from '@/modules/brand-ai/domain/guardrail';
 import type { BrandAi, BrandStore } from '@/modules/brand/application/ports';
 import type { BrandDeps } from '@/modules/brand/server/access';
 import type { AnalysisBasis, AnalysisContent, AnalysisRecord, AnalysisSummary } from '@/modules/brand/domain/analyses';
+import type { CoachMessage } from '@/modules/brand/domain/coach';
 import type { TestRecord } from '@/modules/brand/domain/history';
 import type { FinishedInterview, InterviewTurn } from '@/modules/brand/domain/interview';
 import type { PublicLikert, PublicQuestionnaire } from '@/modules/brand/domain/instrument';
@@ -309,6 +311,18 @@ export function fakeBrandStore(overrides: Partial<BrandStore> = {}) {
     analyses: vi.fn<BrandStore['analyses']>(() => Promise.resolve([])),
     analysis: vi.fn<BrandStore['analysis']>(() => Promise.resolve(null)),
     saveAnalysis: vi.fn<BrandStore['saveAnalysis']>(() => Promise.resolve(ANALYSES.older)),
+    coachMessages: vi.fn<BrandStore['coachMessages']>(() => Promise.resolve([])),
+    addCoachMessage: vi.fn<BrandStore['addCoachMessage']>((role, content, inDomain) => {
+      turns += 1;
+      return Promise.resolve({
+        id: coachId(turns),
+        role,
+        content,
+        inDomain,
+        createdAt: `2026-12-02T10:00:00.${String(turns)}+00:00`,
+      });
+    }),
+    currentBook: vi.fn<BrandStore['currentBook']>(() => Promise.resolve(null)),
     ...overrides,
   };
 }
@@ -339,9 +353,51 @@ export function fakeBrandDeps(over: Partial<BrandDeps> = {}, store: BrandStore =
   };
 }
 
+/** A coach message's id, by its place (#546). */
+export const coachId = (n: number) => `00000000-0000-4000-e000-${String(n).padStart(12, '0')}`;
+
+/** What the made-up coach answers (#546). */
+export const COACH_ANSWER = 'Lead with one clear promise to your audience, and show proof of it in every bio.';
+
+/** The gateway's two fixed copies, as the coach stores them (#546). */
+export { DEFAULT_REFUSAL, SAFE_FALLBACK };
+
+/** One coach message of Ada's, the `n`th, a minute apart from 09:00 (#546). */
+export function coachMessage(n: number, role: CoachMessage['role'], content: string, inDomain: boolean | null = true) {
+  return {
+    id: coachId(n),
+    role,
+    content,
+    inDomain,
+    createdAt: `2026-12-02T09:${String(n).padStart(2, '0')}:00+00:00`,
+  } satisfies CoachMessage;
+}
+
+/** Ada's conversation with the coach: an answer, a refusal, a safe fallback, then another answer (#546). */
+export const COACH_MESSAGES: CoachMessage[] = [
+  coachMessage(1, 'user', 'How do I describe my brand?'),
+  coachMessage(2, 'assistant', COACH_ANSWER),
+  coachMessage(3, 'user', 'Give me a pasta recipe.', false),
+  coachMessage(4, 'assistant', DEFAULT_REFUSAL, false),
+  coachMessage(5, 'user', 'Is my personality a disorder?'),
+  coachMessage(6, 'assistant', SAFE_FALLBACK),
+  coachMessage(7, 'user', 'What headline fits my results?'),
+  coachMessage(8, 'assistant', 'Try: Technical writer who makes APIs feel obvious.'),
+];
+
 /** Ada's brand AI, answering her six questions and each analysis in its shape, with `fake` as the model. */
 export function fakeBrandAi(overrides: Partial<BrandAi> = {}) {
   return {
+    safeFallback: SAFE_FALLBACK,
+    coach: vi.fn<BrandAi['coach']>(() =>
+      Promise.resolve({
+        ok: true as const,
+        value: { answer: COACH_ANSWER, inDomain: true, guarded: 'none' as const },
+        model: 'fake',
+        promptVersion: 1,
+      }),
+    ),
+    callsLeftToday: vi.fn<BrandAi['callsLeftToday']>(() => Promise.resolve(40)),
     interview: vi.fn<BrandAi['interview']>(() =>
       Promise.resolve({ ok: true as const, value: QUESTIONS, model: 'fake', promptVersion: 3 }),
     ),

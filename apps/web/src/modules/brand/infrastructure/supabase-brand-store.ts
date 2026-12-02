@@ -9,6 +9,7 @@ import {
   readBasis,
   titleOf,
 } from '../domain/analyses';
+import type { CoachMessage } from '../domain/coach';
 import type { TestRecord } from '../domain/history';
 import type { FinishedInterview, InterviewTurn } from '../domain/interview';
 import { BrandError, type BrandProblem, isAnswerProblem } from '../domain/problems';
@@ -46,6 +47,24 @@ const turnOf = (row: TurnRow): InterviewTurn => ({
   id: row.id,
   role: row.role === 'assistant' ? 'assistant' : 'user',
   content: row.content,
+  createdAt: row.created_at,
+});
+
+/** A row of `brand_coach_messages`. */
+interface CoachRow {
+  readonly id: string;
+  readonly role: string;
+  readonly content: string;
+  readonly in_domain: boolean | null;
+  readonly created_at: string;
+}
+
+/** A coach message from its row; a role the table doesn't allow is read as the person's. */
+const coachMessageOf = (row: CoachRow): CoachMessage => ({
+  id: row.id,
+  role: row.role === 'assistant' ? 'assistant' : 'user',
+  content: row.content,
+  inDomain: row.in_domain,
   createdAt: row.created_at,
 });
 
@@ -327,6 +346,39 @@ export function createSupabaseBrandStore(supabase: Client): BrandStore {
       });
       if (error) fail('brand_save_analysis', error, error.code === '22023' ? 'bad_input' : problemOfDbError(error));
       return data;
+    },
+
+    async coachMessages(limit) {
+      const { data, error } = await supabase
+        .from('brand_coach_messages')
+        .select('id, role, content, in_domain, created_at')
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .limit(Math.max(1, Math.min(1000, Math.floor(limit))));
+      if (error) fail('brand_coach_messages', error);
+      return data.map(coachMessageOf).reverse();
+    },
+
+    async addCoachMessage(role, content, inDomain) {
+      const { data, error } = await supabase
+        .from('brand_coach_messages')
+        .insert({ role, content, in_domain: inDomain })
+        .select('id, role, content, in_domain, created_at')
+        .single();
+      if (error) fail('brand_coach_messages', error, error.code === '23514' ? 'too_large' : problemOfDbError(error));
+      return coachMessageOf(data);
+    },
+
+    async currentBook() {
+      const { data, error } = await supabase
+        .from('brand_books')
+        .select('current:brand_book_versions!brand_books_current_version_id_fkey(sections)')
+        .not('current_version_id', 'is', null)
+        .order('updated_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) fail('brand_books', error);
+      return data?.current?.sections ?? null;
     },
   };
 }

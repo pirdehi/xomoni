@@ -1,0 +1,39 @@
+import { NavigationThrow } from '@test/fakes/navigation';
+import { redirectOf } from '@test/server-helpers';
+import { describe, expect, it, vi } from 'vitest';
+import { ADA_ID } from '@test/fakes/brand';
+import { analysedStore, fakeBookDeps, fakeBookStore } from '@test/fakes/brand-book';
+import { bookRequestDeps, requireBookSession } from './book-access';
+
+describe('requireBookSession (#543)', () => {
+  it('gives the person, their brand data and their books, as them', async () => {
+    const store = analysedStore();
+    const books = fakeBookStore();
+    const deps = fakeBookDeps({}, store, books);
+    expect(await requireBookSession('/brand/book', deps)).toEqual({ viewer: { id: ADA_ID }, store, books });
+    expect(deps.requireViewer).toHaveBeenCalledWith('/brand/book');
+  });
+
+  it('is the 404 while the brand book is off, before the session or the books', async () => {
+    const deps = fakeBookDeps({ active: vi.fn(() => Promise.resolve(false)) });
+    expect(await redirectOf(requireBookSession('/brand/book', deps))).toBe('not-found');
+    expect(deps.requireViewer).not.toHaveBeenCalled();
+    expect(deps.books).not.toHaveBeenCalled();
+  });
+
+  it('sends a signed-out visitor to sign in and back', async () => {
+    const deps = fakeBookDeps({
+      requireViewer: vi.fn(() => Promise.reject(new NavigationThrow('/login?next=%2Fbrand%2Fbook%2Fedit'))),
+    });
+    expect(await redirectOf(requireBookSession('/brand/book/edit', deps))).toBe('/login?next=%2Fbrand%2Fbook%2Fedit');
+    expect(deps.books).not.toHaveBeenCalled();
+  });
+
+  it('reads the day’s budget from the gateway’s settings', () => {
+    vi.stubEnv('BRAND_AI_DAILY_CALLS', '25');
+    expect(bookRequestDeps.dailyCalls()).toBe(25);
+    vi.stubEnv('BRAND_AI_DAILY_CALLS', '');
+    expect(bookRequestDeps.dailyCalls()).toBe(60);
+    vi.unstubAllEnvs();
+  });
+});

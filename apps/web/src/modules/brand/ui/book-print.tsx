@@ -26,7 +26,12 @@ import { BOOK_NOT_A_DIAGNOSIS, PRINT_LEAD } from './book-content';
 
 const useStyles = makeStyles({
   // The light theme's own background, so the sheet is light on screen in a dark system too.
-  root: { minHeight: '100dvh', backgroundColor: tokens.colorNeutralBackground3, color: tokens.colorNeutralForeground1 },
+  root: {
+    minHeight: '100dvh',
+    backgroundColor: tokens.colorNeutralBackground3,
+    color: tokens.colorNeutralForeground1,
+    '@media print': { minHeight: 'auto' },
+  },
   bar: {
     display: 'flex',
     flexWrap: 'wrap',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BRAND_ROUTES, analysisPath, isBrandPath, resultsPath, testPath } from './routes';
+import { BRAND_ROUTES, analysisPath, bookVersionPath, isBrandPath, resultsPath, testPath } from './routes';
 
 describe('the brand book’s addresses (#541)', () => {
   it('builds a test’s page and its results from the session’s id, encoded', () => {
@@ -32,5 +32,18 @@ describe('the brand book’s addresses (#541)', () => {
 
   it('points to the privacy policy’s section on the brand book', () => {
     expect(BRAND_ROUTES.privacy).toBe('/privacy#brand-book');
+  });
+});
+
+describe('the brand book’s addresses (#543)', () => {
+  it('has the book, its editor, its versions and its print view, and one version by its id, encoded', () => {
+    expect(BRAND_ROUTES.book).toBe('/brand/book');
+    expect(BRAND_ROUTES.bookEdit).toBe('/brand/book/edit');
+    expect(BRAND_ROUTES.bookVersions).toBe('/brand/book/versions');
+    expect(BRAND_ROUTES.bookPrint).toBe('/brand/book/print');
+    expect(bookVersionPath('abc')).toBe('/brand/book/versions/abc');
+    expect(bookVersionPath('a/b?c')).toBe('/brand/book/versions/a%2Fb%3Fc');
+    for (const path of [BRAND_ROUTES.book, BRAND_ROUTES.bookEdit, BRAND_ROUTES.bookPrint, bookVersionPath('x')])
+      expect(isBrandPath(path), path).toBe(true);
   });
 });

@@ -186,7 +186,7 @@ A person asks Xomoni's brand AI about their own brand once they agreed to the cu
 | `/brand/interview` | The interview (#542), one question at a time, picked up where the person stopped; once finished, its answers and the way on to the analyses. Before the four tests are done, the tests. |
 | `/brand/analyses` | The three analyses (#542), each with its date and every earlier one; the missing ones made as the page opens. Before a finished interview, the interview. |
 | `/brand/analyses/<id>` | One analysis, read-only (#542). Not the person's, the not-found page. |
-| `/brand/book` | The brand book (#543): *Create my brand book*, the book being made, or the book to read. Before the analyses, the step the person is on. |
+| `/brand/book` | The brand book (#543), My Brand Book's *Brand book* tab, with its editor and its versions under it: *Create my brand book*, the book being made, or the book to read. Before the analyses, the step the person is on. |
 | `/brand/book/edit` | The block editor (#543). Before the book is made, the book's page. |
 | `/brand/book/versions` | Every version (#543). Before the book is made, the book's page. |
 | `/brand/book/versions/<id>` | One version, read-only, with *Restore* (#543). Not the person's, the not-found page. |

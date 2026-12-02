@@ -2,21 +2,22 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { bookVersionsData } from '@/modules/brand/server/book-pages';
 import { BookVersions } from '@/modules/brand/ui/book-versions';
-import { BrandLoadError, BrandMain, BrandSkeleton } from '@/modules/brand/ui/brand-page';
+import { BrandLoadError, BrandSkeleton } from '@/modules/brand/ui/brand-page';
+import { MyBrandBookSection } from '@/modules/brand/ui/brand-section';
 import { SiteFooter, SiteHeader } from '@/shared/ui/site-chrome';
 
 export const metadata: Metadata = { title: 'Versions of your brand book', robots: { index: false, follow: false } };
 
-/** `/brand/book/versions`: every version of the brand book, newest first (#543). Before it is made, its page. */
+/** `/brand/book/versions`: every version of the brand book, newest first (#543), under My Brand Book's *Brand book* tab (#544). Before it is made, its page. */
 export default function BrandBookVersionsPage() {
   return (
     <>
       <SiteHeader app />
-      <BrandMain>
+      <MyBrandBookSection tab="book" within>
         <Suspense fallback={<BrandSkeleton label="Loading your versions" />}>
           <Versions />
         </Suspense>
-      </BrandMain>
+      </MyBrandBookSection>
       <SiteFooter />
     </>
   );

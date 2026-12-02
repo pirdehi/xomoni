@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { router } from '@test/fakes/navigation';
@@ -72,7 +72,7 @@ describe('one version (#543)', () => {
       within(await screen.findByRole('dialog', {}, OPENS)).getByRole('button', { name: 'Restore' }),
     );
     expect(restore).toHaveBeenCalledWith(VERSIONS.generated);
-    expect(router.push).toHaveBeenCalledWith('/brand/book');
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/brand/book'), OPENS);
     expect(router.refresh).toHaveBeenCalled();
   });
 

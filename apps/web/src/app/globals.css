@@ -152,6 +152,8 @@ body {
     page: book;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
+    /* The paper's own white behind the book. */
+    background: transparent !important;
   }
 
   [data-print='book'] :is(li, dl, figure, blockquote, p) {

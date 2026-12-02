@@ -47,6 +47,7 @@ import { COVER_PRIVATE, EDITOR_LEAD, LEAVE_UNSAVED } from './book-content';
 import { BookProblemBar } from './book-maker';
 import { versionLine } from './book-reader';
 import { useBrandStyles } from './brand-page';
+import { useDialogExit } from './dialog-exit';
 
 const useStyles = makeStyles({
   picker: { display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: tokens.spacingHorizontalS },
@@ -103,10 +104,18 @@ function useUnsavedGuard(dirty: boolean, onLeave: (href: string) => void) {
   }, [dirty, onLeave]);
 }
 
-/** The dialog that asks before changes not saved are left behind. */
+/**
+ * The dialog that asks before changes not saved are left behind. *Leave without saving* closes it and leaves once it
+ * is gone, so the next page isn't left hidden from assistive technology.
+ */
 function LeaveDialog({ open, onStay, onLeave }: { open: boolean; onStay: () => void; onLeave: () => void }) {
+  const { surfaceMotion, exited } = useDialogExit();
+  const leave = () => {
+    void exited().then(onLeave);
+    onStay();
+  };
   return (
-    <Dialog open={open} onOpenChange={(_, data) => (data.open ? undefined : onStay())}>
+    <Dialog open={open} onOpenChange={(_, data) => (data.open ? undefined : onStay())} surfaceMotion={surfaceMotion}>
       <DialogSurface>
         <DialogBody>
           <DialogTitle>Leave without saving?</DialogTitle>
@@ -115,7 +124,7 @@ function LeaveDialog({ open, onStay, onLeave }: { open: boolean; onStay: () => v
             <Button appearance="primary" onClick={onStay}>
               Stay and keep editing
             </Button>
-            <Button onClick={onLeave}>Leave without saving</Button>
+            <Button onClick={leave}>Leave without saving</Button>
           </DialogActions>
         </DialogBody>
       </DialogSurface>

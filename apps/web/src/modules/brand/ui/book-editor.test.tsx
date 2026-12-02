@@ -178,7 +178,7 @@ describe('changes not saved (#543)', () => {
     expect(screen.getByRole('textbox', { name: 'Book title' })).toHaveValue('Ada’s brand');
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Leave without saving' }, OPENS));
-    expect(router.push).toHaveBeenCalledWith('/brand/book');
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/brand/book'), OPENS);
     expect(save).not.toHaveBeenCalled();
   });
 
@@ -217,6 +217,6 @@ describe('changes not saved (#543)', () => {
     click(site);
     expect(held).toEqual([false, false, false, false, true]);
     await userEvent.click(await screen.findByRole('button', { name: 'Leave without saving' }, OPENS));
-    expect(router.push).toHaveBeenCalledWith('/brand/tests');
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/brand/tests'), OPENS);
   });
 });

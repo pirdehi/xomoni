@@ -61,6 +61,10 @@ async function editSection(page: Page, key: string): Promise<void> {
 /** One block of the section being edited, by its place and kind. */
 const block = (page: Page, n: number, kind: string) => page.getByRole('group', { name: `Block ${String(n)}: ${kind}` });
 
+/** My Brand Book's Brand book tab, which the book's pages sit under (#544). */
+const brandBookTab = (page: Page) =>
+  page.getByRole('navigation', { name: 'My Brand Book' }).getByRole('link', { name: 'Brand book' });
+
 /** Today as the pages show a day. */
 const today = () =>
   new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -74,6 +78,7 @@ test.describe('the brand book (#543)', { tag: ['@task-543'] }, () => {
     await page.getByRole('link', { name: 'Go on to your brand book' }).click();
     await expect(page).toHaveURL(/\/brand\/book$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Your brand book' })).toBeVisible();
+    await expect(brandBookTab(page)).toHaveAttribute('aria-current', 'page');
     await expect(page.getByRole('main').getByText('Brand insight, not a diagnosis.')).toBeVisible();
     await expect(
       page.getByRole('main').getByText('Your book needs 20 requests to Xomoni’s brand AI. You have 60 left today.'),
@@ -100,6 +105,7 @@ test.describe('the brand book (#543)', { tag: ['@task-543'] }, () => {
     await page.goto('/brand/book');
     await page.getByRole('link', { name: 'Edit your book' }).click();
     await expect(page).toHaveURL(/\/brand\/book\/edit$/);
+    await expect(brandBookTab(page)).toHaveAttribute('aria-current', 'true');
     await (await hydrated(page.getByRole('textbox', { name: 'Book title' }))).fill('Ada’s brand');
     await page.getByRole('textbox', { name: /Name on the cover/ }).fill('Ada Lovelace');
     await expect(
@@ -114,7 +120,7 @@ test.describe('the brand book (#543)', { tag: ['@task-543'] }, () => {
     await block(page, 4, 'List').getByRole('textbox', { name: 'Item 2' }).fill('No jargon');
     await block(page, 4, 'List').getByRole('button', { name: 'Move block 4 up' }).click();
     await expect(block(page, 3, 'List').getByRole('textbox', { name: 'Item 2' })).toHaveValue('No jargon');
-    await expect(page.getByRole('main').getByRole('status')).toHaveText(
+    await expect(page.getByRole('main').getByRole('status').filter({ hasText: 'changed' })).toHaveText(
       '2 sections changed, and the title. Not saved yet.',
     );
     await page.getByRole('button', { name: 'Save changes' }).click();
@@ -211,7 +217,7 @@ test.describe('the brand book (#543)', { tag: ['@task-543'] }, () => {
     await block(page, 2, 'Paragraph').getByRole('textbox', { name: 'Paragraph' }).fill('');
     await expect(block(page, 2, 'Paragraph').getByText('Write something here.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Save changes' })).toBeDisabled();
-    await expect(page.getByRole('main').getByRole('status')).toHaveText(
+    await expect(page.getByRole('main').getByRole('status').filter({ hasText: 'Fix the fields' })).toHaveText(
       'Fix the fields marked in red before you save.',
     );
     await expect(page.getByRole('option', { name: '3. Your story (to fix)' })).toBeAttached();

@@ -29,6 +29,7 @@ import { callAction } from './action-call';
 import { BOOK_NOT_A_DIAGNOSIS, RESTORE_EXPLAINED, VERSIONS_LEAD } from './book-content';
 import { BookProblemBar } from './book-maker';
 import { BookContents, versionLine } from './book-reader';
+import { useDialogExit } from './dialog-exit';
 import { NonClinicalNote, useBrandStyles } from './brand-page';
 
 const useStyles = makeStyles({
@@ -86,14 +87,18 @@ function RestoreVersion({ version }: { version: BookVersion }) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<{ message: string; problem?: BrandProblem } | null>(null);
+  const { surfaceMotion, exited } = useDialogExit();
 
   const restore = async () => {
+    const closed = exited();
     setOpen(false);
     setProblem(null);
     setPending(true);
     try {
       const result = await callAction(() => restoreBookVersion(version.id));
       if ('versionId' in result && result.versionId) {
+        // Once the dialog is gone, so the book opens visible to assistive technology.
+        await closed;
         router.push(BRAND_ROUTES.book);
         router.refresh();
         return;
@@ -106,7 +111,7 @@ function RestoreVersion({ version }: { version: BookVersion }) {
 
   return (
     <>
-      <Dialog open={open} onOpenChange={(_, data) => setOpen(data.open)}>
+      <Dialog open={open} onOpenChange={(_, data) => setOpen(data.open)} surfaceMotion={surfaceMotion}>
         <DialogTrigger disableButtonEnhancement>
           <Button appearance="primary" disabled={pending}>
             Restore this version

@@ -3,7 +3,7 @@
 // done (its section kept) or failed (with the gateway's failure kind as its error, never the model's words). The page
 // drives the jobs one after another; this file decides which section comes next, whether one may start, how far the
 // book is, and what the brand AI is told for one section. Pure.
-import type { PromptInput } from './ai-input';
+import { type PromptInput, SECTIONS_KEPT_FROM_AI } from './ai-input';
 import type { AnalysisKind } from './analyses';
 import { type BookSection, parseSection } from './blocks';
 import { BOOK_SECTION_KEYS, type BookSectionKey, isBookSectionKey } from './book';
@@ -142,13 +142,14 @@ export interface WrittenSection {
 
 /**
  * The sections written before `key`, in the book's order, for the brand AI to stay consistent with: each one that is
- * done and valid. Never the cover, which holds the name the person puts on their book, and nothing after `key`.
+ * done and valid. Never the cover, which holds the name the person puts on their book (`SECTIONS_KEPT_FROM_AI`, which
+ * the coach keeps from the AI too), and nothing after `key`.
  */
 export function sectionsBefore(written: readonly WrittenSection[], key: BookSectionKey): BookSection[] {
   const place = BOOK_SECTION_KEYS.indexOf(key);
   const byKey = new Map(written.filter((entry) => isBookSectionKey(entry.key)).map((entry) => [entry.key, entry]));
   return BOOK_SECTION_KEYS.slice(0, place).flatMap((before) => {
-    if (before === 'cover') return [];
+    if (SECTIONS_KEPT_FROM_AI.includes(before)) return [];
     const entry = byKey.get(before);
     if (!entry) return [];
     const checked = parseSection(entry.section, before);

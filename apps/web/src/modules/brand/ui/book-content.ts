@@ -43,7 +43,8 @@ export const EDITOR_LEAD =
   'Change any block, add new ones, move them or delete them. Saving keeps your changes as a new version; every earlier version is kept.';
 
 /** The editor's note on the cover: the name and the title stay the person's own. */
-export const COVER_PRIVATE = 'Your book’s title and the name on its cover are never sent to Xomoni’s brand AI.';
+export const COVER_PRIVATE =
+  'Your book’s title and the name on its cover are never sent to Xomoni’s brand AI. The other sections are, when your brand coach answers you, so keep your name to the cover.';
 
 /** When the person leaves the editor with changes not saved. */
 export const LEAVE_UNSAVED =

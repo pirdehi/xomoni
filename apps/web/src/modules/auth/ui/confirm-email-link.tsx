@@ -9,7 +9,7 @@ import { ROUTES } from '../domain/routes';
 import { AuthCard, AuthLink } from './auth-card';
 import { SubmitButton } from './fields';
 import { FormAlert } from './form-alert';
-import { useSignedInNavigation } from './navigation';
+import { replacePage, useSignedInNavigation } from './navigation';
 
 const useStyles = makeStyles({
   stack: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalL },
@@ -45,6 +45,9 @@ const COPY = {
   },
 } satisfies Record<string, Copy>;
 
+/** Whether `path` is the landing after a sign-up, with or without its `next` (#544). */
+const isLanding = (path: string) => path === ROUTES.landing || path.startsWith(`${ROUTES.landing}?`);
+
 /** Whether `type` is a kind of link this page has its own copy for. */
 const isKnownType = (type: string | null): type is keyof typeof COPY => !!type && Object.hasOwn(COPY, type);
 
@@ -69,8 +72,10 @@ export function ConfirmEmailLink() {
   function confirm() {
     startTransition(async () => {
       const result = await browserAuth.confirmEmailLink(query);
-      if (result.ok) navigate(result.next);
-      else setError(AUTH_ERROR_MESSAGES[result.code]);
+      if (!result.ok) setError(AUTH_ERROR_MESSAGES[result.code]);
+      // A sign-up's confirmation goes through the landing, a route handler, so the server decides where it lands (#544).
+      else if (isLanding(result.next)) replacePage(result.next);
+      else navigate(result.next);
     });
   }
 

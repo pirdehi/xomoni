@@ -10,6 +10,7 @@ export const ROUTES = {
   dashboard: '/dashboard',
   oauthCallback: '/auth/callback',
   emailConfirm: '/auth/confirm',
+  landing: '/auth/landing',
   signOut: '/auth/signout',
   product: '/product',
   productSignIn: '/product/login',
@@ -80,6 +81,16 @@ export function isGuestOnly(path: string): boolean {
 export function withNext(path: string, next?: string | null): string {
   const target = safeNextPath(next);
   return target === ROUTES.dashboard ? path : `${path}?next=${encodeURIComponent(target)}`;
+}
+
+/**
+ * Where a sign-up goes once signed in (#544): `/auth/landing`, which decides on the server where the person lands, then
+ * on to `next`. An email sign-up's confirmation and a Google sign-in go there, as either can be an account's first
+ * sign-in; with the brand book on, a new account that asked for no page starts the brand book. `next` is kept as
+ * {@link withNext} keeps it, and the landing checks it again.
+ */
+export function landingPath(next?: string | null): string {
+  return withNext(ROUTES.landing, next);
 }
 
 /**

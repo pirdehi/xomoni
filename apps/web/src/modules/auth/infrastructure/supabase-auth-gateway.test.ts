@@ -111,3 +111,32 @@ describe('signing up (#244)', () => {
     );
   });
 });
+
+describe('the account’s dates (#544)', () => {
+  const gatewayWith = (getUser: () => Promise<unknown>) =>
+    createSupabaseAuthGateway({ auth: { getUser } } as unknown as SupabaseClient<Database>);
+
+  it('reads when the account was made and its email confirmed, from the Auth server', async () => {
+    const user = { created_at: '2026-12-02T09:00:00Z', email_confirmed_at: '2026-12-02T09:05:00Z' };
+    expect(await gatewayWith(async () => ({ data: { user }, error: null })).accountDates()).toEqual({
+      createdAt: '2026-12-02T09:00:00Z',
+      confirmedAt: '2026-12-02T09:05:00Z',
+    });
+  });
+
+  it('falls back to the account’s confirmation, then to none', async () => {
+    const confirmed = { created_at: 'a', confirmed_at: 'b' };
+    expect(await gatewayWith(async () => ({ data: { user: confirmed }, error: null })).accountDates()).toEqual({
+      createdAt: 'a',
+      confirmedAt: 'b',
+    });
+    expect(
+      await gatewayWith(async () => ({ data: { user: { created_at: 'a' } }, error: null })).accountDates(),
+    ).toEqual({ createdAt: 'a', confirmedAt: null });
+  });
+
+  it('is null when signed out', async () => {
+    const error = { message: 'Auth session missing!', status: 400 };
+    expect(await gatewayWith(async () => ({ data: { user: null }, error })).accountDates()).toBeNull();
+  });
+});

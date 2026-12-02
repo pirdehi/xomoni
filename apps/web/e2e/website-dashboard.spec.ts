@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { addDevice, createConfirmedUser } from './support/admin';
+import { brandBookOff } from './support/brand';
 import { PASSWORD, signIn, uniqueEmail } from './support/flows';
 import { expect, test } from './support/test';
 
@@ -78,6 +79,9 @@ async function withJobs(page: Page) {
 /** A new account with nothing yet, signed in. */
 async function fresh(page: Page) {
   const email = uniqueEmail('shell-new');
+  // The dashboard's own places, as they are with the brand book switched off: My Brand Book's entry in these menus and
+  // on a phone, with the switch on, is My Brand Book's to prove (docs/scenarios/544-my-brand-book.md).
+  await brandBookOff(page.context());
   await createConfirmedUser(email, PASSWORD);
   await signIn(page, email, PASSWORD);
   await page.waitForURL(/\/dashboard/);

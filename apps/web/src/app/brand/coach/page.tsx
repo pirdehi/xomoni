@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { coachPageData } from '@/modules/brand/server/pages';
-import { BrandLoadError, BrandMain, BrandSkeleton } from '@/modules/brand/ui/brand-page';
+import { BrandLoadError, BrandSkeleton } from '@/modules/brand/ui/brand-page';
+import { MyBrandBookSection } from '@/modules/brand/ui/brand-section';
 import { CoachChat } from '@/modules/brand/ui/coach';
 import { SiteFooter, SiteHeader } from '@/shared/ui/site-chrome';
 
@@ -15,11 +16,11 @@ export default function BrandCoachPage() {
   return (
     <>
       <SiteHeader app />
-      <BrandMain>
+      <MyBrandBookSection tab="coach">
         <Suspense fallback={<BrandSkeleton label="Loading your brand coach" />}>
           <Coach />
         </Suspense>
-      </BrandMain>
+      </MyBrandBookSection>
       <SiteFooter />
     </>
   );

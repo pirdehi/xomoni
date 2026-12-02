@@ -31,6 +31,11 @@ export interface BrandStore {
   completeTest(sessionId: string): Promise<TestScores>;
   /** Every take of every test the person began, with scores or progress. */
   tests(): Promise<TestRecord[]>;
+  /**
+   * Records that the person signed up (`brand_record_event('signed_up')`, #544), for the super-admin's funnel and
+   * timeline. It makes their profile, at `signed_up`, when they have none; the landing calls it once, for a new account.
+   */
+  recordSignedUp(): Promise<void>;
 
   // The interview and the analyses (#542).
   /** Every turn of every interview the person had, oldest first. */

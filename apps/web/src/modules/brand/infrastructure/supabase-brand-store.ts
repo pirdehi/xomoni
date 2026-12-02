@@ -258,6 +258,11 @@ export function createSupabaseBrandStore(supabase: Client): BrandStore {
       });
     },
 
+    async recordSignedUp() {
+      const { error } = await supabase.rpc('brand_record_event', { kind: 'signed_up' });
+      if (error) fail('brand_record_event', error);
+    },
+
     async interviewTurns() {
       const { data, error } = await supabase
         .from('brand_interview_turns')

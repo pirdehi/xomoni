@@ -1,0 +1,25 @@
+// @vitest-environment happy-dom
+import { render, screen, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { PROFILE } from '@test/fakes/brand';
+import { brandCard, journey } from '../domain/journey';
+import { BrandBookCard } from './brand-card';
+import { CARD_LEAD } from './content';
+
+describe('BrandBookCard (#544)', () => {
+  it('offers the brand book to a person who never started, leading to My Brand Book', () => {
+    render(<BrandBookCard card={brandCard(journey(null))!} />);
+
+    const card = screen.getByRole('region', { name: 'Get your brand book' });
+    expect(card).toHaveTextContent(CARD_LEAD);
+    expect(within(card).getByRole('link', { name: 'Get your brand book' })).toHaveAttribute('href', '/brand');
+  });
+
+  it('gives a person on their way their next step, leading to My Brand Book', () => {
+    render(<BrandBookCard card={brandCard(journey(PROFILE))!} />);
+
+    const card = screen.getByRole('region', { name: 'Your brand book' });
+    expect(card).toHaveTextContent('Your next step: Continue your tests.');
+    expect(within(card).getByRole('link', { name: 'Open My Brand Book' })).toHaveAttribute('href', '/brand');
+  });
+});

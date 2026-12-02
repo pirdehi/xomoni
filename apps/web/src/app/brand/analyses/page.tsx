@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { analysesPageData } from '@/modules/brand/server/pages';
 import { AnalysesOverview } from '@/modules/brand/ui/analyses';
-import { BrandLoadError, BrandMain, BrandSkeleton } from '@/modules/brand/ui/brand-page';
+import { BrandLoadError, BrandSkeleton } from '@/modules/brand/ui/brand-page';
+import { MyBrandBookSection } from '@/modules/brand/ui/brand-section';
 import { SiteFooter, SiteHeader } from '@/shared/ui/site-chrome';
 
 export const metadata: Metadata = { title: 'Your brand analyses', robots: { index: false, follow: false } };
@@ -15,11 +16,11 @@ export default function BrandAnalysesPage() {
   return (
     <>
       <SiteHeader app />
-      <BrandMain>
+      <MyBrandBookSection tab="analyses">
         <Suspense fallback={<BrandSkeleton label="Loading your analyses" />}>
           <Analyses />
         </Suspense>
-      </BrandMain>
+      </MyBrandBookSection>
       <SiteFooter />
     </>
   );

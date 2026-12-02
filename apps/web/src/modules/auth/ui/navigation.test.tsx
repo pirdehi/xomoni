@@ -2,7 +2,7 @@
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetNavigation, router } from '@test/fakes/navigation';
-import { loadPage, useSignedInNavigation } from './navigation';
+import { loadPage, replacePage, useSignedInNavigation } from './navigation';
 
 describe('useSignedInNavigation', () => {
   beforeEach(() => {
@@ -37,6 +37,17 @@ describe('loadPage (#173)', () => {
     loadPage('/reset-password', { assign });
 
     expect(assign).toHaveBeenCalledWith('/reset-password');
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+});
+
+describe('replacePage (#544)', () => {
+  it('loads the landing anew in this page’s place, so Back skips the used-up confirmation', () => {
+    const replace = vi.fn();
+
+    replacePage('/auth/landing?next=%2Fconnect', { replace });
+
+    expect(replace).toHaveBeenCalledWith('/auth/landing?next=%2Fconnect');
     expect(router.replace).not.toHaveBeenCalled();
   });
 });

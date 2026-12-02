@@ -14,6 +14,8 @@ export const BRAND_ROUTES = {
   interview: '/brand/interview',
   /** The three analyses, each with every earlier one (#542). */
   analyses: '/brand/analyses',
+  /** The brand coach: questions about the person's own brand, once they agreed (#546). */
+  coach: '/brand/coach',
   /** The privacy policy's section on the brand book. */
   privacy: `/privacy#${BRAND_PRIVACY_SECTION_ID}`,
 } as const;

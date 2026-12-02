@@ -20,8 +20,10 @@ import { type AnalysisContent, BRAND_OUTPUT_VALIDATORS, type Section } from './v
 export type { CoachAnswer, TaskMeta, TaskOutcome } from '../application/run-task';
 export type { BrandAiFailure } from '../domain/failures';
 export { isTransient } from '../domain/failures';
+export { SAFE_FALLBACK } from '../domain/guardrail';
 export type { InterviewQuestions, Classification } from '../domain/output';
 export type { AnalysisKind, BrandTaskKind, BrandTaskRequest, ChatTurn, PersonData } from '../domain/tasks';
+export { REQUEST_LIMITS, callsNeeded } from '../domain/tasks';
 export type { AnalysisContent, Section } from './validators';
 
 /** What each kind of task answers, with the brand book's own section and analysis types. */
@@ -60,4 +62,22 @@ export async function runBrandTask<K extends BrandTaskKind>(
     onUsageError: reportUsageError,
   };
   return runTask(deps, viewer.id, request);
+}
+
+/**
+ * How many brand AI calls the signed-in person has left today (UTC), by the same count the gateway checks before a
+ * task (`brand_ai_calls_today()` and `BRAND_AI_DAILY_CALLS`), for a page to say how many coach questions are left (#546).
+ * Null when it can't be told: nobody signed in, the gateway unavailable, or the database's count unreadable. Reading it
+ * costs no call to the model.
+ */
+export async function brandAiCallsLeft(): Promise<number | null> {
+  const viewer = await currentViewer();
+  if (!viewer) return null;
+  const settings = currentBrandAiSettings();
+  if (settings.mode === 'unavailable') return null;
+  try {
+    return await supabaseBudget(await createServerSupabase(), settings.dailyCalls).callsLeftToday(viewer.id);
+  } catch {
+    return null;
+  }
 }

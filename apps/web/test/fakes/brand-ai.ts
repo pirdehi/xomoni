@@ -12,10 +12,21 @@ import { ADA_ID } from './brand';
 
 export { FAKE_MARKERS } from '@/modules/brand-ai/infrastructure/fake-model';
 
-/** The prompts the interview and the analyses run, made up. */
-const PROMPTS: Prompt[] = ['interview', 'analysis.archetype', 'analysis.personality', 'analysis.professional'].map(
-  (key) => ({ key, version: 3, body: `Made-up prompt ${key}.` }),
-);
+/** The fixed refusal the fake runner's database holds (`guardrail.refusal`), as the coach shows it (#546). */
+export const FAKE_REFUSAL = 'I help only with your personal brand. Ask me about your positioning, story or audience.';
+
+/** The prompts the interview, the analyses and the coach (#546) run, made up; the refusal is the database's copy. */
+const PROMPTS: Prompt[] = [
+  ...[
+    'interview',
+    'analysis.archetype',
+    'analysis.personality',
+    'analysis.professional',
+    'coach',
+    'guardrail.classify',
+  ].map((key) => ({ key, version: 3, body: `Made-up prompt ${key}.` })),
+  { key: 'guardrail.refusal', version: 2, body: FAKE_REFUSAL },
+];
 
 /** The gateway's runner on the fake AI, as Ada, with `dailyCalls` AI calls a day; its model and usage log to read. */
 export function fakeRunner({ dailyCalls = 60 }: { dailyCalls?: number } = {}) {

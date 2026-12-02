@@ -1,9 +1,13 @@
 // What the brand AI is told about a person (#542): only what the task needs, in the envelope its prompts read (#538's
 // prompt input). The interview gets the person's goal, role and career stage from the start page, the latest score of
 // each dimension of each Likert test, and the professional questionnaire's answers; each analysis gets the same and the
-// interview. Never the person's name, email or anything of their account, and nothing of X. Built field by field, so a
-// field added to a profile or a session later never reaches the AI by accident. Pure.
+// interview. The coach (#546) gets what the person has so far of the same, with the latest analysis of each kind and
+// the brand book's current version. Never the person's name, email or anything of their account, and nothing of X.
+// Built field by field, so a field added to a profile or a session later never reaches the AI by accident. Pure.
+import { ANALYSIS_KINDS, type AnalysisKind, parseAnalysisContent } from './analyses';
 import type { Answers, AnswerValue } from './answers';
+import type { Block } from './blocks';
+import { readBook } from './display';
 import { type TestRecord, displayScore } from './history';
 import { INSTRUMENT_KEYS, type InstrumentKey } from './instrument';
 import { type Interview, interviewPairs } from './interview';
@@ -67,12 +71,12 @@ function profileOf(profile: BrandProfile): PromptInput['profile'] {
   };
 }
 
-/** Each Likert test's latest scores as whole numbers; a questionnaire has none and is left out. */
-function scoresOf(takes: Record<InstrumentKey, TestRecord>): PromptInput['scores'] {
+/** Each Likert test's latest scores as whole numbers; a questionnaire, or a test not taken yet, is left out. */
+function scoresOf(takes: LatestTakes): PromptInput['scores'] {
   const scores: Record<string, Record<string, number>> = {};
   for (const key of INSTRUMENT_KEYS) {
     const take = takes[key];
-    if (!isLikertScores(take.scores)) continue;
+    if (!take || !isLikertScores(take.scores)) continue;
     scores[key] = Object.fromEntries(
       Object.entries(take.scores.dimensions).map(([dimension, score]) => [dimension, displayScore(score)]),
     );
@@ -106,4 +110,81 @@ export function promptInput(parts: {
     answers: { professional: professionalOf(parts.professional) },
   };
   return parts.interview ? { ...input, interview: interviewPairs(parts.interview) } : input;
+}
+
+/** An analysis or a book's section as the coach reads it: its key, its title and its blocks, all plain text. */
+export interface ContentInput {
+  readonly key: string;
+  readonly title: string;
+  readonly blocks: readonly Block[];
+}
+
+/**
+ * The coach's prompt input (#546): {@link PromptInput}'s fields from what the person has so far, with the analyses
+ * (`analyses`, by kind) and the brand book's current sections (`book`) when they exist.
+ */
+export interface CoachInput {
+  readonly profile: PromptInput['profile'];
+  readonly scores: PromptInput['scores'];
+  readonly answers: PromptInput['answers'];
+  readonly interview?: PromptInput['interview'];
+  readonly analyses?: Readonly<Partial<Record<AnalysisKind, ContentInput>>>;
+  readonly book?: readonly ContentInput[];
+}
+
+/** The latest stored analysis of each kind, checked against the analyses' schema; one that isn't is left out. */
+function analysesOf(analyses: Readonly<Partial<Record<AnalysisKind, unknown>>>): CoachInput['analyses'] {
+  const read: Partial<Record<AnalysisKind, ContentInput>> = {};
+  for (const kind of ANALYSIS_KINDS) {
+    const content = parseAnalysisContent(analyses[kind], kind);
+    if (content) read[kind] = { key: content.key, title: content.title, blocks: content.blocks };
+  }
+  return Object.keys(read).length > 0 ? read : undefined;
+}
+
+/**
+ * The sections of the book the coach never reads: the cover, where the person may put their name and their book's
+ * title, which never go to the AI (#543).
+ */
+export const SECTIONS_KEPT_FROM_AI: readonly string[] = ['cover'];
+
+/**
+ * The book's current sections as far as they can be read: each section with a key, its title and its blocks, without
+ * the cover (`SECTIONS_KEPT_FROM_AI`).
+ */
+function bookOf(sections: unknown): ContentInput[] | undefined {
+  if (sections === null || sections === undefined) return undefined;
+  const book = readBook(sections).sections.flatMap((section) =>
+    section.key !== null && !SECTIONS_KEPT_FROM_AI.includes(section.key) && section.blocks.length > 0
+      ? [{ key: section.key, title: section.title, blocks: section.blocks }]
+      : [],
+  );
+  return book.length > 0 ? book : undefined;
+}
+
+/**
+ * The coach's prompt input from whatever the person has: the start page's three answers, the latest scores of each
+ * Likert test taken, the professional questionnaire's answers once taken (`professional`, its latest finished take's),
+ * the latest finished interview, the latest analysis of each kind and the book's current version (`book`, its stored
+ * sections). Each part the person hasn't reached yet is left out; none of it is required.
+ */
+export function coachInput(parts: {
+  readonly profile: BrandProfile;
+  readonly takes: LatestTakes;
+  readonly professional: Answers;
+  readonly interview?: Interview | null;
+  readonly analyses?: Readonly<Partial<Record<AnalysisKind, unknown>>>;
+  readonly book?: unknown;
+}): CoachInput {
+  const interview = parts.interview ? interviewPairs(parts.interview) : [];
+  const analyses = analysesOf(parts.analyses ?? {});
+  const book = bookOf(parts.book);
+  return {
+    profile: profileOf(parts.profile),
+    scores: scoresOf(parts.takes),
+    answers: { professional: professionalOf(parts.professional) },
+    ...(interview.length > 0 ? { interview } : {}),
+    ...(analyses ? { analyses } : {}),
+    ...(book ? { book } : {}),
+  };
 }

@@ -21,7 +21,7 @@ import {
 } from '@fluentui/react-components';
 import { Add16Regular, ArrowDown16Regular, ArrowUp16Regular, Delete16Regular } from '@fluentui/react-icons';
 import type { ReactNode } from 'react';
-import { BLOCK_LIMITS, type Block, type BlockType, type BookSection, HEX_COLOUR } from '../domain/blocks';
+import { type Block, type BlockType, type BookSection, HEX_COLOUR } from '../domain/blocks';
 import {
   BLOCKS_FULL,
   BLOCK_NAMES,
@@ -398,7 +398,6 @@ export function SectionEditor({
       <Field
         label="Section title"
         {...(problem ? { validationMessage: problem, validationState: 'error' as const } : {})}
-        hint={`At most ${String(BLOCK_LIMITS.titleLength)} characters.`}
       >
         <Input value={section.title} dir="auto" onChange={(_, data) => onChange({ ...section, title: data.value })} />
       </Field>

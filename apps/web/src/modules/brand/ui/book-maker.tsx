@@ -138,6 +138,7 @@ export function BookMaker({
   const [phase, setPhase] = useState<'idle' | 'creating' | 'making' | 'waiting' | 'finishing' | 'stopped'>('idle');
   const [problem, setProblem] = useState<Problem | null>(null);
   const running = useRef(false);
+  const opened = useRef(false);
   // Thrown while rendering, so it reaches Next.js's boundary as an error thrown by the page would.
   const [, setCrash] = useState<null>(null);
   const crash = useCallback((error: unknown) => {
@@ -221,6 +222,8 @@ export function BookMaker({
         }
         current.current = jobsByKey(queued);
         setStates(current.current);
+        // Made here, so the page's own start as it opens doesn't make it again.
+        opened.current = true;
         setBookId(made.id);
         void run(made.id);
         return;
@@ -233,7 +236,6 @@ export function BookMaker({
   }, [crash, run, router]);
 
   // A book being made goes on as the page opens, unless the day's requests are known to be used up.
-  const opened = useRef(false);
   useEffect(() => {
     if (opened.current || bookId === null) return;
     opened.current = true;

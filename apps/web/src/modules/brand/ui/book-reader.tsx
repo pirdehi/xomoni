@@ -49,7 +49,8 @@ export function versionLine(version: BookVersion): string {
 export function BookContents({ sections }: { sections: unknown }) {
   const own = useStyles();
   const document = readBook(sections);
-  if (document.unreadable || document.sections.length === 0) return <BrandBookView sections={sections} headingLevel={2} />;
+  if (document.unreadable || document.sections.length === 0)
+    return <BrandBookView sections={sections} headingLevel={2} />;
   return (
     <>
       <nav className={own.contents} aria-labelledby="book-contents">
@@ -59,7 +60,9 @@ export function BookContents({ sections }: { sections: unknown }) {
         <ol className={own.contentsList}>
           {document.sections.map((section, i) => (
             <li key={`${section.key ?? 'part'}-${String(i)}`}>
-              <TextLink href={`#${sectionAnchor(section.key ?? String(i))}`}>{section.title || `Part ${String(i + 1)}`}</TextLink>
+              <TextLink href={`#${sectionAnchor(section.key ?? String(i))}`}>
+                {section.title || `Part ${String(i + 1)}`}
+              </TextLink>
             </li>
           ))}
         </ol>

@@ -3,7 +3,12 @@ import type { Database, Json } from '@xomoni/db';
 import type { BookStore } from '../application/book-ports';
 import { isBookSectionKey } from '../domain/book';
 import { DEFAULT_BOOK_TITLE } from '../domain/book-editor';
-import { type SectionJob, SECTION_JOB_STATUSES, type SectionJobStatus, isSectionError } from '../domain/book-generation';
+import {
+  type SectionJob,
+  SECTION_JOB_STATUSES,
+  type SectionJobStatus,
+  isSectionError,
+} from '../domain/book-generation';
 import { type BookRecord, isBookSource } from '../domain/book-versions';
 import { BrandError, type BrandProblem } from '../domain/problems';
 import { problemOfDbError } from './supabase-brand-store';

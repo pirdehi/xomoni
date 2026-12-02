@@ -27,7 +27,10 @@ const named = () =>
   version(undefined, {
     sections: sampleBook().map((section) =>
       section.key === 'cover'
-        ? { ...sampleSection('cover'), blocks: [{ type: 'heading' as const, text: 'Ada Lovelace' }, ...section.blocks.slice(1)] }
+        ? {
+            ...sampleSection('cover'),
+            blocks: [{ type: 'heading' as const, text: 'Ada Lovelace' }, ...section.blocks.slice(1)],
+          }
         : section,
     ),
   });
@@ -45,11 +48,15 @@ describe('the brand book’s print view (#543)', () => {
   it('lists the contents and every section after the cover, on its own page, with no site chrome', () => {
     const { container } = render(<BookPrint book={MADE_BOOK} version={named()} />);
     const contents = screen.getByRole('navigation', { name: 'Contents' });
-    expect(within(contents).getAllByRole('listitem').map((item) => item.textContent)).toEqual(
-      BOOK_SECTIONS.slice(1).map((section) => section.title),
-    );
+    expect(
+      within(contents)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(BOOK_SECTIONS.slice(1).map((section) => section.title));
     for (const section of BOOK_SECTIONS.slice(1))
-      expect(screen.getByRole('heading', { level: 2, name: new RegExp(`\\. ${section.title.replace(/[()?]/g, '.')}$`) })).toBeInTheDocument();
+      expect(
+        screen.getByRole('heading', { level: 2, name: new RegExp(`\\. ${section.title.replace(/[()?]/g, '.')}$`) }),
+      ).toBeInTheDocument();
     expect(container.querySelector('[data-print="book"]')).not.toBeNull();
     expect(screen.queryByRole('banner')).not.toBeInTheDocument();
     expect(screen.queryByRole('contentinfo')).not.toBeInTheDocument();

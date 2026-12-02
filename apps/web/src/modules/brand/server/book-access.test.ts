@@ -5,6 +5,17 @@ import { ADA_ID } from '@test/fakes/brand';
 import { analysedStore, fakeBookDeps, fakeBookStore } from '@test/fakes/brand-book';
 import { bookRequestDeps, requireBookSession } from './book-access';
 
+const brand = vi.hoisted(() => ({
+  active: vi.fn(() => Promise.resolve(true)),
+  requireViewer: vi.fn(() => Promise.resolve({ id: 'ada' })),
+  currentViewer: vi.fn(() => Promise.resolve(null)),
+  store: vi.fn(() => Promise.resolve({})),
+}));
+vi.mock('./access', async (original) => ({ ...(await original<Record<string, unknown>>()), brandDeps: brand }));
+vi.mock('@/shared/supabase/server', () => ({
+  createServerSupabase: () => Promise.resolve({ from: vi.fn(), rpc: vi.fn() }),
+}));
+
 describe('requireBookSession (#543)', () => {
   it('gives the person, their brand data and their books, as them', async () => {
     const store = analysedStore();
@@ -27,6 +38,16 @@ describe('requireBookSession (#543)', () => {
     });
     expect(await redirectOf(requireBookSession('/brand/book/edit', deps))).toBe('/login?next=%2Fbrand%2Fbook%2Fedit');
     expect(deps.books).not.toHaveBeenCalled();
+  });
+
+  it('asks the brand module for the switch, the person and their store, and reads the books as them', async () => {
+    expect(await bookRequestDeps.active()).toBe(true);
+    expect(await bookRequestDeps.requireViewer('/brand/book')).toEqual({ id: 'ada' });
+    expect(brand.requireViewer).toHaveBeenCalledWith('/brand/book');
+    expect(await bookRequestDeps.currentViewer()).toBeNull();
+    expect(await bookRequestDeps.store()).toEqual({});
+    const books = await bookRequestDeps.books();
+    expect(typeof books.latestBook).toBe('function');
   });
 
   it('reads the day’s budget from the gateway’s settings', () => {

@@ -29,12 +29,7 @@ export default function BrandBookPage() {
 async function Book() {
   const page = await bookPageData();
   return page.ok ? (
-    <BookHome
-      book={page.data.book}
-      jobs={page.data.jobs}
-      current={page.data.current}
-      callsLeft={page.data.callsLeft}
-    />
+    <BookHome book={page.data.book} jobs={page.data.jobs} current={page.data.current} callsLeft={page.data.callsLeft} />
   ) : (
     <BrandLoadError title="Your brand book" message={page.message} />
   );

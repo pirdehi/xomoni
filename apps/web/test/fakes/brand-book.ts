@@ -1,7 +1,7 @@
 // The brand book's test data (#543): Ada's book, its section jobs and versions, a whole made-up book in the blocks'
 // shape, a book store whose every method is a `vi.fn` answering from them, a brand AI that writes each section, and
 // the gateway's runner on the fake AI with every prompt the book runs. Never the private content.
-import { vi } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import type { BookAi, BookStore } from '@/modules/brand/application/book-ports';
 import type { BookSection } from '@/modules/brand/domain/blocks';
 import { BOOK_SECTIONS, type BookSectionKey } from '@/modules/brand/domain/book';
@@ -71,7 +71,14 @@ export function sampleBook(): BookSection[] {
 
 /** One section's job. */
 export function job(key: BookSectionKey, status: SectionJobStatus, over: Partial<SectionJob> = {}): SectionJob {
-  return { key, status, attempts: status === 'queued' ? 0 : 1, error: null, updatedAt: '2026-12-02T09:00:00Z', ...over };
+  return {
+    key,
+    status,
+    attempts: status === 'queued' ? 0 : 1,
+    error: null,
+    updatedAt: '2026-12-02T09:00:00Z',
+    ...over,
+  };
 }
 
 /** The twenty jobs, the first `done` of them done and the rest queued. */
@@ -81,7 +88,14 @@ export function jobs(done = 0): SectionJob[] {
 
 /** A version of Ada's book. */
 export function version(id: string = VERSIONS.generated, over: Partial<BookVersion> = {}): BookVersion {
-  return { id, bookId: BOOK_ID, source: 'generated', createdAt: '2026-12-02T10:00:00Z', sections: sampleBook(), ...over };
+  return {
+    id,
+    bookId: BOOK_ID,
+    source: 'generated',
+    createdAt: '2026-12-02T10:00:00Z',
+    sections: sampleBook(),
+    ...over,
+  };
 }
 
 /** Ada's versions: the generated one, then her edit. */
@@ -90,15 +104,22 @@ export const VERSION_LIST: BookVersionSummary[] = [
   { id: VERSIONS.generated, source: 'generated', createdAt: '2026-12-02T10:00:00Z' },
 ];
 
+/** A book store whose every method is a `vi.fn`. */
+export type MockBookStore = { [K in keyof BookStore]: Mock<BookStore[K]> };
+
 /** A book store as Ada, while her book is being made with `done` sections done; each method a `vi.fn`. */
-export function fakeBookStore(overrides: Partial<BookStore> = {}, done = 0) {
+export function fakeBookStore(overrides: Partial<MockBookStore> = {}, done = 0): MockBookStore {
   return {
     latestBook: vi.fn<BookStore['latestBook']>(() => Promise.resolve(NEW_BOOK)),
     createBook: vi.fn<BookStore['createBook']>(() => Promise.resolve(NEW_BOOK)),
     queueBook: vi.fn<BookStore['queueBook']>(() => Promise.resolve()),
     jobs: vi.fn<BookStore['jobs']>(() => Promise.resolve(jobs(done))),
     writtenSections: vi.fn<BookStore['writtenSections']>(() =>
-      Promise.resolve(sampleBook().slice(0, done).map((section) => ({ key: section.key, section }))),
+      Promise.resolve(
+        sampleBook()
+          .slice(0, done)
+          .map((section) => ({ key: section.key, section })),
+      ),
     ),
     startSection: vi.fn<BookStore['startSection']>(() => Promise.resolve()),
     finishSection: vi.fn<BookStore['finishSection']>(() => Promise.resolve()),
@@ -117,9 +138,16 @@ export function fakeBookStore(overrides: Partial<BookStore> = {}, done = 0) {
   };
 }
 
-/** Ada's book store once her book is made, showing `current`. */
-export function madeBookStore(overrides: Partial<BookStore> = {}) {
-  return fakeBookStore({ latestBook: vi.fn(() => Promise.resolve(MADE_BOOK)), jobs: vi.fn(() => Promise.resolve(jobs(20))), ...overrides }, 20);
+/** Ada's book store once her book is made, showing its first version. */
+export function madeBookStore(overrides: Partial<MockBookStore> = {}): MockBookStore {
+  return fakeBookStore(
+    {
+      latestBook: vi.fn<BookStore['latestBook']>(() => Promise.resolve(MADE_BOOK)),
+      jobs: vi.fn<BookStore['jobs']>(() => Promise.resolve(jobs(20))),
+      ...overrides,
+    },
+    20,
+  );
 }
 
 /** Ada's brand store once her three analyses are made, after her finished interview. */
@@ -141,7 +169,9 @@ export function analysedStore(overrides: Parameters<typeof fakeBrandStore>[0] = 
 }
 
 /** Ada's brand AI for the book: each section in its shape, with `fake` as the model. */
-export function fakeBookAi(overrides: Partial<BookAi> = {}) {
+export function fakeBookAi(overrides: Partial<{ section: Mock<BookAi['section']> }> = {}): {
+  section: Mock<BookAi['section']>;
+} {
   return {
     section: vi.fn<BookAi['section']>((key) =>
       Promise.resolve({ ok: true as const, value: sampleSection(key), model: 'fake', promptVersion: 5 }),

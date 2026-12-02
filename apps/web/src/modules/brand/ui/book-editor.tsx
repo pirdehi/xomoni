@@ -86,8 +86,6 @@ function useUnsavedGuard(dirty: boolean, onLeave: (href: string) => void) {
     if (!dirty) return;
     const beforeUnload = (event: BeforeUnloadEvent) => {
       event.preventDefault();
-      // Older browsers ask only when a return value is set.
-      event.returnValue = '';
     };
     // In the capture phase, before Next.js's links act on the click.
     const click = (event: MouseEvent) => {
@@ -280,7 +278,11 @@ export function BookEditor({
           <MessageBarBody>{BRAND_PROBLEM_MESSAGES.invalid_book}</MessageBarBody>
         </MessageBar>
       )}
-      <LeaveDialog open={leaving !== null} onStay={() => setLeaving(null)} onLeave={() => go(leaving ?? BRAND_ROUTES.book)} />
+      <LeaveDialog
+        open={leaving !== null}
+        onStay={() => setLeaving(null)}
+        onLeave={() => go(leaving ?? BRAND_ROUTES.book)}
+      />
     </>
   );
 }

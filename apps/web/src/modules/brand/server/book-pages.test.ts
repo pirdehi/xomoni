@@ -58,9 +58,11 @@ describe('every brand book page (#543)', () => {
   it.each(PAGES)('the %s page sends a person to the step they are on before their analyses', async (_, read) => {
     expect(await redirectOf(read(fakeBookDeps({}, at('tested'), madeBookStore())))).toBe('/brand/interview');
     expect(await redirectOf(read(fakeBookDeps({}, at('started'), madeBookStore())))).toBe('/brand/tests');
-    expect(await redirectOf(read(fakeBookDeps({}, fakeBrandStore({ profile: () => Promise.resolve(null) }), madeBookStore())))).toBe(
-      '/brand/start',
-    );
+    expect(
+      await redirectOf(
+        read(fakeBookDeps({}, fakeBrandStore({ profile: () => Promise.resolve(null) }), madeBookStore())),
+      ),
+    ).toBe('/brand/start');
   });
 
   it.each(PAGES)('the %s page says calmly when it couldn’t read', async (_, read) => {
@@ -106,7 +108,9 @@ describe('bookEditorData and bookPrintData (#543)', () => {
   });
 
   it('say so when the version shown can’t be edited', async () => {
-    const books = madeBookStore({ version: vi.fn(() => Promise.resolve(version(VERSIONS.generated, { sections: [{}] }))) });
+    const books = madeBookStore({
+      version: vi.fn(() => Promise.resolve(version(VERSIONS.generated, { sections: [{}] }))),
+    });
     expect(await bookEditorData(fakeBookDeps({}, analysedStore(), books))).toEqual({
       ok: false,
       message: NOT_EDITABLE_MESSAGE,
@@ -120,10 +124,12 @@ describe('bookVersionsData and bookVersionData (#543)', () => {
       ok: true,
       data: { versions: VERSION_LIST },
     });
-    expect(await bookVersionData(VERSIONS.generated, fakeBookDeps({}, analysedStore(), madeBookStore()))).toMatchObject({
-      ok: true,
-      data: { version: { id: VERSIONS.generated }, current: true },
-    });
+    expect(await bookVersionData(VERSIONS.generated, fakeBookDeps({}, analysedStore(), madeBookStore()))).toMatchObject(
+      {
+        ok: true,
+        data: { version: { id: VERSIONS.generated }, current: true },
+      },
+    );
     expect(await bookVersionData(VERSIONS.edited, fakeBookDeps({}, analysedStore(), madeBookStore()))).toMatchObject({
       data: { current: false },
     });

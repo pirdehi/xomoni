@@ -163,7 +163,7 @@ export const BOOK_SAVE_MAX_BYTES = 800_000;
 
 /** The bytes of `value` as UTF-8 JSON. */
 export function jsonBytes(value: unknown): number {
-  return new TextEncoder().encode(JSON.stringify(value) ?? '').length;
+  return new TextEncoder().encode(JSON.stringify(value)).length;
 }
 
 /**

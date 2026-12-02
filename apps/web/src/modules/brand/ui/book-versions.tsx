@@ -45,13 +45,7 @@ const useStyles = makeStyles({
 });
 
 /** `/brand/book/versions`: every version, newest first, the one shown marked. */
-export function BookVersions({
-  book,
-  versions,
-}: {
-  book: BookRecord;
-  versions: readonly BookVersionSummary[];
-}) {
+export function BookVersions({ book, versions }: { book: BookRecord; versions: readonly BookVersionSummary[] }) {
   const s = useBrandStyles();
   const own = useStyles();
   return (

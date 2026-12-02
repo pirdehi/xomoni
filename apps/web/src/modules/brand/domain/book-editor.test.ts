@@ -139,9 +139,7 @@ describe('a block’s problems (#543)', () => {
 describe('what changed (#543)', () => {
   it('finds the sections that differ, field by field', () => {
     const base = sampleBook();
-    const draft = base.map((section) =>
-      section.key === 'voice' ? { ...section, title: 'How I sound' } : section,
-    );
+    const draft = base.map((section) => (section.key === 'voice' ? { ...section, title: 'How I sound' } : section));
     expect(Object.keys(changedSections(base, draft))).toEqual(['voice']);
     expect(changedSections(base, base)).toEqual({});
     expect(sameSection(sampleSection('story'), sampleSection('story'))).toBe(true);
@@ -222,7 +220,10 @@ describe('what a save sends (#543)', () => {
       ...sampleSection('voice'),
       blocks: Array.from({ length: 41 }, () => ({ type: 'paragraph', text: 'x' })),
     };
-    const items = { ...sampleSection('voice'), blocks: [{ type: 'list', items: Array.from({ length: 31 }, () => 'x') }] };
+    const items = {
+      ...sampleSection('voice'),
+      blocks: [{ type: 'list', items: Array.from({ length: 31 }, () => 'x') }],
+    };
     const colour = { ...sampleSection('voice'), blocks: [{ type: 'swatches', items: [{ name: 'Ink', hex: 'red' }] }] };
     const unknown = { ...sampleSection('voice'), blocks: [{ type: 'html', text: 'x' }] };
     for (const section of [html, empty, long, many, items, colour, unknown])

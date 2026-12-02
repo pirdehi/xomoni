@@ -73,8 +73,7 @@ vi.mock('@/shared/supabase/server', () => ({
     }),
 }));
 
-const as = (store: BrandStore, books: BookStore) =>
-  session.mockResolvedValue({ viewer: { id: ADA_ID }, store, books });
+const as = (store: BrandStore, books: BookStore) => session.mockResolvedValue({ viewer: { id: ADA_ID }, store, books });
 
 /** Ada with a marker in her goal, so the brand AI plays that failure for every section. */
 const marked = (marker: string) =>
@@ -188,7 +187,10 @@ describe('generateBookSection (#543)', () => {
       { book: 'nope', section: 'cover' },
       { book: BOOK_ID, section: 'cover', html: '<script>' },
     ])
-      expect(await generateBookSection(input)).toEqual({ error: BRAND_PROBLEM_MESSAGES.bad_input, problem: 'bad_input' });
+      expect(await generateBookSection(input)).toEqual({
+        error: BRAND_PROBLEM_MESSAGES.bad_input,
+        problem: 'bad_input',
+      });
     expect(books.startSection).not.toHaveBeenCalled();
   });
 
@@ -209,15 +211,18 @@ describe('generateBookSection (#543)', () => {
     [FAKE_MARKERS.quota, 'ai_tomorrow', 'quota_exhausted'],
     [FAKE_MARKERS.upstream, 'ai_unavailable', 'upstream'],
     [FAKE_MARKERS.clinical, 'ai_retry', 'unsafe_output'],
-  ])('says calmly when the brand AI fails (%s), keeping the kind on the section, never the model’s words', async (marker, problem, kind) => {
-    const books = fakeBookStore();
-    as(marked(marker), books);
-    const result = await generateBookSection({ book: BOOK_ID, section: 'cover' });
-    expect(result).toEqual({ error: BRAND_PROBLEM_MESSAGES[problem as 'ai_busy'], problem });
-    expect(books.failSection).toHaveBeenCalledWith(BOOK_ID, 'cover', kind);
-    expect(books.finishSection).not.toHaveBeenCalled();
-    expect(JSON.stringify(error.mock.calls)).not.toMatch(/Be known|sertraline/);
-  });
+  ])(
+    'says calmly when the brand AI fails (%s), keeping the kind on the section, never the model’s words',
+    async (marker, problem, kind) => {
+      const books = fakeBookStore();
+      as(marked(marker), books);
+      const result = await generateBookSection({ book: BOOK_ID, section: 'cover' });
+      expect(result).toEqual({ error: BRAND_PROBLEM_MESSAGES[problem as 'ai_busy'], problem });
+      expect(books.failSection).toHaveBeenCalledWith(BOOK_ID, 'cover', kind);
+      expect(books.finishSection).not.toHaveBeenCalled();
+      expect(JSON.stringify(error.mock.calls)).not.toMatch(/Be known|sertraline/);
+    },
+  );
 
   it('makes the section after one answer that wasn’t JSON, within one request', async () => {
     const books = fakeBookStore();
@@ -251,7 +256,7 @@ describe('generateBookSection (#543)', () => {
     as(analysedStore(), books);
     expect(await generateBookSection({ book: BOOK_ID, section: 'cover' })).toMatchObject({ problem: 'rate_limited' });
     limit.ai.mockReturnValue({ ok: true });
-    let release = () => undefined as void;
+    let release: () => void = () => undefined;
     const slow = fakeBookStore({ startSection: vi.fn(() => new Promise<void>((resolve) => (release = resolve))) });
     as(analysedStore(), slow);
     const first = generateBookSection({ book: BOOK_ID, section: 'cover' });
@@ -323,7 +328,7 @@ describe('saveBrandBook (#543)', () => {
       [edit({ sections: block([{ type: 'paragraph', text: 'x'.repeat(900_000) }]) }), 'book_too_large'],
     ];
     for (const [input, problem] of cases)
-      expect(await saveBrandBook(input), String(JSON.stringify(input)).slice(0, 80)).toEqual({
+      expect(await saveBrandBook(input), problem).toEqual({
         error: BRAND_PROBLEM_MESSAGES[problem],
         problem,
       });
@@ -334,7 +339,10 @@ describe('saveBrandBook (#543)', () => {
   it('refuses another person’s book, and an edit over a newer version', async () => {
     as(analysedStore(), madeBookStore());
     expect(await saveBrandBook(edit({ book: VERSIONS.other }))).toMatchObject({ problem: 'no_book' });
-    as(analysedStore(), madeBookStore({ latestBook: vi.fn(() => Promise.resolve({ ...MADE_BOOK, currentVersionId: VERSIONS.edited })) }));
+    as(
+      analysedStore(),
+      madeBookStore({ latestBook: vi.fn(() => Promise.resolve({ ...MADE_BOOK, currentVersionId: VERSIONS.edited })) }),
+    );
     expect(await saveBrandBook(edit())).toEqual({ error: BRAND_PROBLEM_MESSAGES.book_stale, problem: 'book_stale' });
   });
 
@@ -347,7 +355,9 @@ describe('saveBrandBook (#543)', () => {
 
 describe('restoreBookVersion (#543)', () => {
   it('restores an earlier version as a new one', async () => {
-    const books = madeBookStore({ latestBook: vi.fn(() => Promise.resolve({ ...MADE_BOOK, currentVersionId: VERSIONS.edited })) });
+    const books = madeBookStore({
+      latestBook: vi.fn(() => Promise.resolve({ ...MADE_BOOK, currentVersionId: VERSIONS.edited })),
+    });
     as(analysedStore(), books);
     expect(await restoreBookVersion(VERSIONS.generated)).toEqual({ versionId: VERSIONS.edited });
     expect(books.restoreVersion).toHaveBeenCalledWith(VERSIONS.generated);
@@ -356,7 +366,10 @@ describe('restoreBookVersion (#543)', () => {
   it('refuses another person’s version, a bad id and too many restores', async () => {
     const books = madeBookStore();
     as(analysedStore(), books);
-    expect(await restoreBookVersion(VERSIONS.other)).toEqual({ error: BRAND_PROBLEM_MESSAGES.no_book, problem: 'no_book' });
+    expect(await restoreBookVersion(VERSIONS.other)).toEqual({
+      error: BRAND_PROBLEM_MESSAGES.no_book,
+      problem: 'no_book',
+    });
     expect(await restoreBookVersion('../x')).toMatchObject({ problem: 'no_book' });
     limit.writes.mockReturnValue({ ok: false, retryAfterMs: 5_000 } as never);
     expect(await restoreBookVersion(VERSIONS.generated)).toMatchObject({ problem: 'rate_limited' });

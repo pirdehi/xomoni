@@ -19,7 +19,7 @@ function Harness({ initial }: { initial: BookSection }) {
 }
 
 const sectionOf = (blocks: Block[], title = 'Voice and tone'): BookSection => ({ key: 'voice', title, blocks });
-const now = () => JSON.parse(screen.getByTestId('section').textContent ?? '{}') as BookSection;
+const now = () => JSON.parse(screen.getByTestId('section').textContent) as BookSection;
 const block = (n: number, name: string) => screen.getByRole('group', { name: `Block ${String(n)}: ${name}` });
 
 /** Replaces a field's text with `text`, as a person would by selecting it all and typing or pasting. */
@@ -83,7 +83,14 @@ describe('a section’s title and blocks (#543)', () => {
 
 describe('each kind of block (#543)', () => {
   it('edits a heading and a paragraph as text, with no HTML and within 2,000 characters', async () => {
-    render(<Harness initial={sectionOf([{ type: 'heading', text: 'Hi' }, { type: 'paragraph', text: 'Body' }])} />);
+    render(
+      <Harness
+        initial={sectionOf([
+          { type: 'heading', text: 'Hi' },
+          { type: 'paragraph', text: 'Body' },
+        ])}
+      />,
+    );
     const heading = within(block(1, 'Heading')).getByRole('textbox', { name: 'Heading' });
     await replace(heading, 'Plain & clear <3');
     expect(now().blocks[0]).toEqual({ type: 'heading', text: 'Plain & clear <3' });
@@ -124,7 +131,11 @@ describe('each kind of block (#543)', () => {
   });
 
   it('holds a list to 30 items, saying so', () => {
-    render(<Harness initial={sectionOf([{ type: 'list', items: Array.from({ length: 30 }, (_, i) => `Item ${String(i)}`) }])} />);
+    render(
+      <Harness
+        initial={sectionOf([{ type: 'list', items: Array.from({ length: 30 }, (_, i) => `Item ${String(i)}`) }])}
+      />,
+    );
     expect(screen.getByRole('button', { name: 'Add an item' })).toBeDisabled();
     expect(screen.getByText(ITEMS_FULL)).toBeInTheDocument();
   });

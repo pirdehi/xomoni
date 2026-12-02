@@ -65,9 +65,7 @@ export async function createBrandBookWork(): Promise<BookActionState & { status?
 }
 
 /** Makes one section, `{ book, section }`, or returns it done with no call; its job as it is now. */
-export async function generateBookSectionWork(
-  input: unknown,
-): Promise<BookActionState & { job?: SectionJob }> {
+export async function generateBookSectionWork(input: unknown): Promise<BookActionState & { job?: SectionJob }> {
   const { userId, deps } = await session(false);
   const result = await generateSection(deps, userId, input);
   if (!result.ok) return refusal(result.problem, 'make book section', result.detail);

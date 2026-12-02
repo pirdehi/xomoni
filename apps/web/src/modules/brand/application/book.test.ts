@@ -13,12 +13,14 @@ import {
   saveBook,
 } from './book';
 import { oneAtATime } from './one-at-a-time';
+import type { OneAtATime } from './ports';
 import { BrandError } from '../domain/problems';
 import { RUNNING_STALE_MS } from '../domain/book-generation';
 import { ADA_ID, TESTED_PROFILE, analysisSummary, fakeBrandStore } from '@test/fakes/brand';
 import {
   ANALYSED_PROFILE,
   BOOK_ID,
+  type MockBookStore,
   MADE_BOOK,
   NEW_BOOK,
   VERSIONS,
@@ -35,8 +37,18 @@ import {
 
 const NOW = new Date('2026-12-02T09:10:00Z');
 
+/** What a test replaces of the deps: each part a fake whose calls it reads. */
+interface TestDeps {
+  store: ReturnType<typeof analysedStore>;
+  books: MockBookStore;
+  ai: ReturnType<typeof fakeBookAi>;
+  allow: BookDeps['allow'];
+  once: OneAtATime;
+  now: () => Date;
+}
+
 /** The book's use cases' deps as Ada, analysed, with her book being made; each part replaceable. */
-function deps(over: Partial<BookDeps> = {}) {
+function deps(over: Partial<TestDeps> = {}): TestDeps {
   return {
     store: analysedStore(),
     books: fakeBookStore(),
@@ -51,7 +63,8 @@ function deps(over: Partial<BookDeps> = {}) {
 const limited = () => vi.fn<BookDeps['allow']>(() => ({ ok: false, retryAfterMs: 4_000 }));
 
 /** A store that isn't far enough on for the book: `stage`, with or without consent. */
-const atStage = (stage: string) => analysedStore({ profile: vi.fn(() => Promise.resolve({ ...ANALYSED_PROFILE, stage })) });
+const atStage = (stage: string) =>
+  analysedStore({ profile: vi.fn(() => Promise.resolve({ ...ANALYSED_PROFILE, stage })) });
 
 describe('loadBookPage (#543)', () => {
   it('names the step a person must take first, reading no book', async () => {
@@ -74,10 +87,7 @@ describe('loadBookPage (#543)', () => {
   });
 
   it('while the book is made, has its jobs; the requests left are unknown when they can’t be read', async () => {
-    const books = fakeBookStore(
-      { aiCallsToday: vi.fn(() => Promise.reject(new BrandError('failed', 'x'))) },
-      3,
-    );
+    const books = fakeBookStore({ aiCallsToday: vi.fn(() => Promise.reject(new BrandError('failed', 'x'))) }, 3);
     const result = await loadBookPage(analysedStore(), books, 60);
     expect(result.ok && result.value.jobs.filter((found) => found.status === 'done')).toHaveLength(3);
     expect(result.ok && result.value.callsLeft).toBeNull();
@@ -88,7 +98,10 @@ describe('loadBookPage (#543)', () => {
   it('once made, has the version shown and no jobs', async () => {
     const books = madeBookStore();
     const result = await loadBookPage(analysedStore(), books, 60);
-    expect(result).toMatchObject({ ok: true, value: { book: MADE_BOOK, current: { id: VERSIONS.generated }, jobs: [] } });
+    expect(result).toMatchObject({
+      ok: true,
+      value: { book: MADE_BOOK, current: { id: VERSIONS.generated }, jobs: [] },
+    });
     expect(books.jobs).not.toHaveBeenCalled();
   });
 
@@ -196,7 +209,11 @@ describe('generateSection (#543)', () => {
     const d = deps({ books });
     expect(await generateSection(d, ADA_ID, ask('personality'))).toMatchObject({ ok: true });
     const input = d.ai.section.mock.calls[0]?.[1];
-    expect(input?.profile).toEqual({ goal: 'Be known for clear writing', role: 'Technical writer', career_stage: 'Mid-career' });
+    expect(input?.profile).toEqual({
+      goal: 'Be known for clear writing',
+      role: 'Technical writer',
+      career_stage: 'Mid-career',
+    });
     expect(Object.keys(input?.analyses ?? {})).toEqual(['archetype', 'personality', 'professional']);
     expect(input?.interview).toHaveLength(6);
     expect(input?.book.map((section) => section.key)).toEqual([
@@ -213,7 +230,10 @@ describe('generateSection (#543)', () => {
 
   it('returns a section already made with no call, so a reload or a second tab never makes it twice', async () => {
     const d = deps({ books: fakeBookStore({}, 3) });
-    expect(await generateSection(d, ADA_ID, ask('story'))).toMatchObject({ ok: true, value: { key: 'story', status: 'done' } });
+    expect(await generateSection(d, ADA_ID, ask('story'))).toMatchObject({
+      ok: true,
+      value: { key: 'story', status: 'done' },
+    });
     expect(d.ai.section).not.toHaveBeenCalled();
     expect(d.books.startSection).not.toHaveBeenCalled();
   });
@@ -241,7 +261,9 @@ describe('generateSection (#543)', () => {
 
   it('tries a failed section again', async () => {
     const books = fakeBookStore({
-      jobs: vi.fn(() => Promise.resolve([job('cover', 'failed', { error: 'timeout', attempts: 2 }), ...jobs().slice(1)])),
+      jobs: vi.fn(() =>
+        Promise.resolve([job('cover', 'failed', { error: 'timeout', attempts: 2 }), ...jobs().slice(1)]),
+      ),
     });
     const d = deps({ books });
     expect(await generateSection(d, ADA_ID, ask())).toMatchObject({ ok: true, value: { status: 'done', attempts: 3 } });
@@ -261,12 +283,19 @@ describe('generateSection (#543)', () => {
     const d = deps({ ai });
     const result = await generateSection(d, ADA_ID, ask());
     expect(result).toMatchObject({ ok: false, problem });
-    expect(d.books.failSection).toHaveBeenCalledWith(BOOK_ID, 'cover', failure === 'something new' ? 'failed' : failure);
+    expect(d.books.failSection).toHaveBeenCalledWith(
+      BOOK_ID,
+      'cover',
+      failure === 'something new' ? 'failed' : failure,
+    );
     expect(d.books.finishSection).not.toHaveBeenCalled();
   });
 
   it('refuses an answer that can’t be stored as the section asked for', async () => {
-    for (const value of [sampleSection('story'), { key: 'cover', title: 'x', blocks: [{ type: 'paragraph', text: '<b>x</b>' }] }]) {
+    for (const value of [
+      sampleSection('story'),
+      { key: 'cover', title: 'x', blocks: [{ type: 'paragraph', text: '<b>x</b>' }] },
+    ]) {
       const ai = fakeBookAi({
         section: vi.fn(() => Promise.resolve({ ok: true as const, value, model: 'fake', promptVersion: 1 })),
       });
@@ -295,7 +324,10 @@ describe('generateSection (#543)', () => {
 
   it('refuses another person’s book, or a book that isn’t the person’s latest, as none', async () => {
     const d = deps();
-    expect(await generateSection(d, ADA_ID, ask('cover', VERSIONS.other))).toMatchObject({ ok: false, problem: 'no_book' });
+    expect(await generateSection(d, ADA_ID, ask('cover', VERSIONS.other))).toMatchObject({
+      ok: false,
+      problem: 'no_book',
+    });
     const none = deps({ books: fakeBookStore({ latestBook: vi.fn(() => Promise.resolve(null)) }) });
     expect(await generateSection(none, ADA_ID, ask())).toMatchObject({ ok: false, problem: 'no_book' });
     const unqueued = deps({ books: fakeBookStore({ jobs: vi.fn(() => Promise.resolve([])) }) });
@@ -327,7 +359,9 @@ describe('generateSection (#543)', () => {
     expect(d.ai.section).not.toHaveBeenCalled();
     const once = vi.fn(() => Promise.resolve({ busy: true as const }));
     expect(await generateSection(deps({ once }), ADA_ID, ask())).toEqual({ ok: false, problem: 'busy' });
-    const books = fakeBookStore({ startSection: vi.fn(() => Promise.reject(new BrandError('busy', 'bad_transition'))) });
+    const books = fakeBookStore({
+      startSection: vi.fn(() => Promise.reject(new BrandError('busy', 'bad_transition'))),
+    });
     expect(await generateSection(deps({ books }), ADA_ID, ask())).toMatchObject({ ok: false, problem: 'busy' });
   });
 
@@ -349,13 +383,19 @@ describe('generateSection (#543)', () => {
 describe('finishBook (#543)', () => {
   it('puts the twenty sections together as the first version', async () => {
     const books = fakeBookStore({}, 20);
-    expect(await finishBook(deps({ books }), ADA_ID, BOOK_ID)).toEqual({ ok: true, value: { versionId: VERSIONS.generated } });
+    expect(await finishBook(deps({ books }), ADA_ID, BOOK_ID)).toEqual({
+      ok: true,
+      value: { versionId: VERSIONS.generated },
+    });
     expect(books.finishBook).toHaveBeenCalledWith(BOOK_ID);
   });
 
   it('returns the version a made book has, with no new one', async () => {
     const books = madeBookStore();
-    expect(await finishBook(deps({ books }), ADA_ID, BOOK_ID)).toEqual({ ok: true, value: { versionId: VERSIONS.generated } });
+    expect(await finishBook(deps({ books }), ADA_ID, BOOK_ID)).toEqual({
+      ok: true,
+      value: { versionId: VERSIONS.generated },
+    });
     expect(books.finishBook).not.toHaveBeenCalled();
   });
 
@@ -382,7 +422,10 @@ describe('saveBook (#543)', () => {
 
   it('keeps the changed sections as a new version of the whole book', async () => {
     const books = madeBookStore();
-    expect(await saveBook(deps({ books }), ADA_ID, edit())).toEqual({ ok: true, value: { versionId: VERSIONS.edited } });
+    expect(await saveBook(deps({ books }), ADA_ID, edit())).toEqual({
+      ok: true,
+      value: { versionId: VERSIONS.edited },
+    });
     const saved = books.saveVersion.mock.calls[0]?.[1];
     expect(saved).toHaveLength(20);
     expect(saved?.find((section) => section.key === 'voice')?.title).toBe('How I sound');
@@ -392,12 +435,18 @@ describe('saveBook (#543)', () => {
 
   it('renames the book with no new version when only the title changed, or a section is as it was', async () => {
     const books = madeBookStore();
-    const result = await saveBook(deps({ books }), ADA_ID, { book: BOOK_ID, base: VERSIONS.generated, title: 'Ada’s brand' });
+    const result = await saveBook(deps({ books }), ADA_ID, {
+      book: BOOK_ID,
+      base: VERSIONS.generated,
+      title: 'Ada’s brand',
+    });
     expect(result).toEqual({ ok: true, value: { versionId: VERSIONS.generated } });
     expect(books.rename).toHaveBeenCalledWith(BOOK_ID, 'Ada’s brand');
     expect(books.saveVersion).not.toHaveBeenCalled();
     const same = madeBookStore();
-    expect(await saveBook(deps({ books: same }), ADA_ID, edit({ sections: { voice: sampleSection('voice') } }))).toEqual({
+    expect(
+      await saveBook(deps({ books: same }), ADA_ID, edit({ sections: { voice: sampleSection('voice') } })),
+    ).toEqual({
       ok: true,
       value: { versionId: VERSIONS.generated },
     });
@@ -416,7 +465,9 @@ describe('saveBook (#543)', () => {
   });
 
   it('refuses an edit made over a version saved meanwhile in another tab', async () => {
-    const books = madeBookStore({ latestBook: vi.fn(() => Promise.resolve({ ...MADE_BOOK, currentVersionId: VERSIONS.edited })) });
+    const books = madeBookStore({
+      latestBook: vi.fn(() => Promise.resolve({ ...MADE_BOOK, currentVersionId: VERSIONS.edited })),
+    });
     expect(await saveBook(deps({ books }), ADA_ID, edit())).toEqual({ ok: false, problem: 'book_stale' });
     expect(books.saveVersion).not.toHaveBeenCalled();
   });
@@ -460,7 +511,9 @@ describe('saveBook (#543)', () => {
 
 describe('restoreVersion (#543)', () => {
   it('restores an earlier version as a new one', async () => {
-    const books = madeBookStore({ latestBook: vi.fn(() => Promise.resolve({ ...MADE_BOOK, currentVersionId: VERSIONS.edited })) });
+    const books = madeBookStore({
+      latestBook: vi.fn(() => Promise.resolve({ ...MADE_BOOK, currentVersionId: VERSIONS.edited })),
+    });
     expect(await restoreVersion(deps({ books }), ADA_ID, VERSIONS.generated)).toEqual({
       ok: true,
       value: { versionId: VERSIONS.edited },
@@ -478,8 +531,13 @@ describe('restoreVersion (#543)', () => {
   });
 
   it('refuses another person’s version, one that doesn’t exist, a bad id, with no book, and too many', async () => {
-    const other = madeBookStore({ version: vi.fn(() => Promise.resolve(version(VERSIONS.other, { bookId: VERSIONS.other }))) });
-    expect(await restoreVersion(deps({ books: other }), ADA_ID, VERSIONS.other)).toEqual({ ok: false, problem: 'no_book' });
+    const other = madeBookStore({
+      version: vi.fn(() => Promise.resolve(version(VERSIONS.other, { bookId: VERSIONS.other }))),
+    });
+    expect(await restoreVersion(deps({ books: other }), ADA_ID, VERSIONS.other)).toEqual({
+      ok: false,
+      problem: 'no_book',
+    });
     expect(other.restoreVersion).not.toHaveBeenCalled();
     expect(await restoreVersion(deps({ books: madeBookStore() }), ADA_ID, VERSIONS.other)).toEqual({
       ok: false,
@@ -487,7 +545,10 @@ describe('restoreVersion (#543)', () => {
     });
     expect(await restoreVersion(deps(), ADA_ID, 'x')).toEqual({ ok: false, problem: 'no_book' });
     const none = fakeBookStore({ latestBook: vi.fn(() => Promise.resolve(null)) });
-    expect(await restoreVersion(deps({ books: none }), ADA_ID, VERSIONS.generated)).toEqual({ ok: false, problem: 'no_book' });
+    expect(await restoreVersion(deps({ books: none }), ADA_ID, VERSIONS.generated)).toEqual({
+      ok: false,
+      problem: 'no_book',
+    });
     expect(await restoreVersion(deps({ allow: limited() }), ADA_ID, VERSIONS.generated)).toMatchObject({
       problem: 'rate_limited',
     });
@@ -539,11 +600,21 @@ describe('the made book’s pages (#543)', () => {
     });
     expect(await loadVersion(analysedStore(), madeBookStore(), VERSIONS.other)).toEqual({ ok: true, value: null });
     expect(await loadVersion(analysedStore(), madeBookStore(), 'not-an-id')).toEqual({ ok: true, value: null });
-    const theirs = madeBookStore({ version: vi.fn(() => Promise.resolve(version(VERSIONS.other, { bookId: VERSIONS.other }))) });
+    const theirs = madeBookStore({
+      version: vi.fn(() => Promise.resolve(version(VERSIONS.other, { bookId: VERSIONS.other }))),
+    });
     expect(await loadVersion(analysedStore(), theirs, VERSIONS.other)).toEqual({ ok: true, value: null });
     const none = fakeBookStore({ latestBook: vi.fn(() => Promise.resolve(null)) });
-    expect(await loadVersion(analysedStore(), none, VERSIONS.edited)).toMatchObject({ value: { book: null, version: null } });
-    expect(await loadVersion(fakeBrandStore({ profile: () => Promise.resolve(TESTED_PROFILE) }), madeBookStore(), VERSIONS.edited)).toMatchObject({
+    expect(await loadVersion(analysedStore(), none, VERSIONS.edited)).toMatchObject({
+      value: { book: null, version: null },
+    });
+    expect(
+      await loadVersion(
+        fakeBrandStore({ profile: () => Promise.resolve(TESTED_PROFILE) }),
+        madeBookStore(),
+        VERSIONS.edited,
+      ),
+    ).toMatchObject({
       value: { step: '/brand/interview' },
     });
   });

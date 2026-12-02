@@ -136,7 +136,12 @@ export function BookMaker({
   const current = useRef(states);
   const [making, setMaking] = useState<BookSectionKey | null>(null);
   const [phase, setPhase] = useState<'idle' | 'creating' | 'making' | 'waiting' | 'finishing' | 'stopped'>('idle');
-  const [problem, setProblem] = useState<Problem | null>(null);
+  // A book being made when the day's requests are known to be used up: say so, rather than ask.
+  const [problem, setProblem] = useState<Problem | null>(() =>
+    book && jobs.length > 0 && callsLeft === 0 && callsNeeded(jobs) > 0
+      ? { message: BRAND_PROBLEM_MESSAGES.ai_tomorrow, problem: 'ai_tomorrow' }
+      : null,
+  );
   const running = useRef(false);
   const opened = useRef(false);
   // Thrown while rendering, so it reaches Next.js's boundary as an error thrown by the page would.
@@ -182,8 +187,7 @@ export function BookMaker({
             continue;
           }
           const was = current.current[key];
-          if (was)
-            keep(key, { ...was, status: 'failed', updatedAt: new Date().toISOString() });
+          if (was) keep(key, { ...was, status: 'failed', updatedAt: new Date().toISOString() });
           setMaking(null);
           setProblem({ message: result.error ?? BRAND_PROBLEM_MESSAGES.failed, problem: result.problem, key });
           setPhase('stopped');
@@ -236,13 +240,17 @@ export function BookMaker({
   }, [crash, run, router]);
 
   // A book being made goes on as the page opens, unless the day's requests are known to be used up.
+  const spent = callsLeft === 0 && callsNeeded(jobs) > 0;
+  // Started on the next turn, so the first render shows the book as it is; unmounted first, it never starts.
   useEffect(() => {
-    if (opened.current || bookId === null) return;
+    if (opened.current || bookId === null || spent) return;
     opened.current = true;
-    if (callsLeft === 0 && callsNeeded(jobs) > 0)
-      setProblem({ message: BRAND_PROBLEM_MESSAGES.ai_tomorrow, problem: 'ai_tomorrow' });
-    else void run(bookId);
-  }, [bookId, callsLeft, jobs, run]);
+    const start = setTimeout(() => void run(bookId), 0);
+    return () => {
+      clearTimeout(start);
+      opened.current = false;
+    };
+  }, [bookId, spent, run]);
 
   const done = BOOK_SECTION_KEYS.filter((key) => states[key]?.status === 'done').length;
   const busy = phase === 'making' || phase === 'waiting' || phase === 'finishing' || phase === 'creating';
@@ -272,7 +280,9 @@ export function BookMaker({
       <p className={s.lead}>{BOOK_MAKING_LEAD}</p>
       <NonClinicalNote text={BOOK_NOT_A_DIAGNOSIS} />
       <p className={s.text} role="status">
-        {phase === 'finishing' ? PUTTING_TOGETHER : `${String(done)} of ${String(BOOK_SECTION_KEYS.length)} sections made.`}
+        {phase === 'finishing'
+          ? PUTTING_TOGETHER
+          : `${String(done)} of ${String(BOOK_SECTION_KEYS.length)} sections made.`}
       </p>
       <ProgressBar value={done / BOOK_SECTION_KEYS.length} aria-label="Sections made" thickness="large" />
       {phase === 'waiting' && <p className={s.muted}>{WAITING_FOR_OTHER_TAB}</p>}

@@ -15,10 +15,22 @@ export interface BookRequestDeps extends BrandDeps {
   readonly dailyCalls: () => number;
 }
 
-/** The request's own: the brand module's, the books on the person's Supabase session, and the gateway's budget. */
+/**
+ * The request's own: the brand module's (`brandDeps`, read when called, so a test that replaces that module still
+ * loads this one), the books on the person's Supabase session, and the gateway's budget.
+ */
 export const bookRequestDeps: BookRequestDeps = {
-  ...brandDeps,
+  /** The brand book's switch for this request. */
+  active: () => brandDeps.active(),
+  /** The signed-in person, or a redirect to sign in and back. */
+  requireViewer: (returnTo) => brandDeps.requireViewer(returnTo),
+  /** The signed-in person, or null. */
+  currentViewer: () => brandDeps.currentViewer(),
+  /** The brand store as the person. */
+  store: () => brandDeps.store(),
+  /** The book store on the request's Supabase session. */
   books: async () => createSupabaseBookStore(await createServerSupabase()),
+  /** The gateway's own setting, so the page counts the same budget the gateway keeps. */
   dailyCalls: () => currentBrandAiSettings().dailyCalls,
 };
 

@@ -77,7 +77,12 @@ describe('the brand book’s editor (#543)', () => {
     expect(screen.getByRole('option', { name: '14. Voice and tone (changed)' })).toBeInTheDocument();
     await userEvent.click(saveButton());
     expect(save).toHaveBeenCalledTimes(1);
-    const sent = save.mock.calls[0]?.[0] as { book: string; base: string; title: string; sections: Record<string, unknown> };
+    const sent = save.mock.calls[0]?.[0] as {
+      book: string;
+      base: string;
+      title: string;
+      sections: Record<string, unknown>;
+    };
     expect(sent.book).toBe(BOOK_ID);
     expect(sent.base).toBe(VERSIONS.generated);
     expect(sent.title).toBe('Ada’s brand');
@@ -125,8 +130,7 @@ describe('the brand book’s editor (#543)', () => {
   }, 60_000);
 
   it('says why a save didn’t happen, with Reload when another tab saved first', async () => {
-    const reload = vi.fn();
-    vi.stubGlobal('location', { ...window.location, reload });
+    const reload = vi.spyOn(window.location, 'reload').mockImplementation(() => undefined);
     save.mockResolvedValueOnce({ error: BRAND_PROBLEM_MESSAGES.book_stale, problem: 'book_stale' });
     editor();
     await replace(screen.getByRole('textbox', { name: 'Book title' }), 'Ada’s brand');
@@ -135,7 +139,7 @@ describe('the brand book’s editor (#543)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Reload' }));
     expect(reload).toHaveBeenCalled();
     expect(router.push).not.toHaveBeenCalled();
-    vi.unstubAllGlobals();
+    reload.mockRestore();
   });
 
   it('says calmly when the request didn’t get through, and Try again saves again', async () => {

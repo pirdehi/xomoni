@@ -4,13 +4,7 @@
 // then the contents and each section on a new page, in light colours whatever the system's theme. *Download PDF*
 // records the export (which moves the person to `book_edited`) and opens the print dialog; the bar it sits in never
 // prints (`data-print="hide"`). The paper size and the page breaks are in `app/globals.css` (`@page book`).
-import {
-  Button,
-  FluentProvider,
-  makeStyles,
-  tokens,
-  typographyStyles,
-} from '@fluentui/react-components';
+import { Button, FluentProvider, makeStyles, tokens, typographyStyles } from '@fluentui/react-components';
 import { Print16Regular } from '@fluentui/react-icons';
 import { useState } from 'react';
 import { siteLight } from '@/shared/ui/fluent-provider';

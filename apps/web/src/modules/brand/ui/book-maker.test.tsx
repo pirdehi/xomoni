@@ -29,7 +29,7 @@ const sections = () => screen.getByRole('region', { name: 'Sections' });
 const line = (title: string) =>
   within(sections())
     .getAllByRole('listitem')
-    .find((item) => item.textContent?.includes(title)) as HTMLElement;
+    .find((item) => item.textContent.includes(title)) as HTMLElement;
 
 beforeEach(() => {
   create.mockReset();
@@ -50,7 +50,9 @@ describe('the brand book before it is made (#543)', () => {
     render(<BookMaker book={null} jobs={[]} callsLeft={56} />);
     expect(screen.getByRole('heading', { level: 1, name: 'Your brand book' })).toBeInTheDocument();
     expect(screen.getByText(/twenty sections/)).toBeInTheDocument();
-    expect(screen.getByText('Your book needs 20 requests to Xomoni’s brand AI. You have 56 left today.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Your book needs 20 requests to Xomoni’s brand AI. You have 56 left today.'),
+    ).toBeInTheDocument();
     expect(screen.getByText(BOOK_NOT_A_DIAGNOSIS)).toBeInTheDocument();
     expect(generate).not.toHaveBeenCalled();
   });
@@ -161,7 +163,9 @@ describe('the brand book being made (#543)', () => {
   it('says come back tomorrow when the requests run out on the way', async () => {
     generate.mockImplementation((input) =>
       Promise.resolve(
-        keyOf(input) === 'strengths' ? { error: BRAND_PROBLEM_MESSAGES.ai_tomorrow, problem: 'ai_tomorrow' } : made(input),
+        keyOf(input) === 'strengths'
+          ? { error: BRAND_PROBLEM_MESSAGES.ai_tomorrow, problem: 'ai_tomorrow' }
+          : made(input),
       ),
     );
     render(<BookMaker book={NEW_BOOK} jobs={jobs(5)} callsLeft={3} />);
@@ -202,7 +206,9 @@ describe('the brand book being made (#543)', () => {
 
   it('passes a redirect the action asked for (signed out, an earlier step) on to Next.js’s boundary', async () => {
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    generate.mockRejectedValueOnce(Object.assign(new Error('NEXT_REDIRECT'), { digest: 'NEXT_REDIRECT;push;/login;307;' }));
+    generate.mockRejectedValueOnce(
+      Object.assign(new Error('NEXT_REDIRECT'), { digest: 'NEXT_REDIRECT;push;/login;307;' }),
+    );
     render(
       <Boundary>
         <BookMaker book={NEW_BOOK} jobs={jobs(2)} callsLeft={40} />
@@ -215,7 +221,9 @@ describe('the brand book being made (#543)', () => {
 
   it('passes a redirect from creating the book on too', async () => {
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    create.mockRejectedValueOnce(Object.assign(new Error('NEXT_REDIRECT'), { digest: 'NEXT_REDIRECT;push;/brand/analyses;307;' }));
+    create.mockRejectedValueOnce(
+      Object.assign(new Error('NEXT_REDIRECT'), { digest: 'NEXT_REDIRECT;push;/brand/analyses;307;' }),
+    );
     render(
       <Boundary>
         <BookMaker book={null} jobs={[]} callsLeft={40} />
@@ -229,9 +237,10 @@ describe('the brand book being made (#543)', () => {
 
 describe('BookProblemBar (#543)', () => {
   it('offers Reload for a book changed in another tab, Try again for the brand AI, and nothing otherwise', async () => {
-    const reload = vi.fn();
-    vi.stubGlobal('location', { ...window.location, reload });
-    const { rerender } = render(<BookProblemBar problem={{ message: 'Stale', problem: 'book_stale' }} onRetry={vi.fn()} />);
+    const reload = vi.spyOn(window.location, 'reload').mockImplementation(() => undefined);
+    const { rerender } = render(
+      <BookProblemBar problem={{ message: 'Stale', problem: 'book_stale' }} onRetry={vi.fn()} />,
+    );
     await userEvent.click(screen.getByRole('button', { name: 'Reload' }));
     expect(reload).toHaveBeenCalled();
     const retry = vi.fn();
@@ -240,6 +249,6 @@ describe('BookProblemBar (#543)', () => {
     expect(retry).toHaveBeenCalled();
     rerender(<BookProblemBar problem={{ message: 'Bad', problem: 'invalid_book' }} onRetry={retry} />);
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
-    vi.unstubAllGlobals();
+    reload.mockRestore();
   });
 });

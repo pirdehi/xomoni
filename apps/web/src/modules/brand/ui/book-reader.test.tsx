@@ -8,7 +8,12 @@ import { BookContents, BookReader, sectionAnchor, versionLine } from './book-rea
 
 describe('the brand book to read (#543)', () => {
   it('shows its title, the version shown, the way on, and that it is insight', () => {
-    render(<BookReader book={{ ...MADE_BOOK, title: 'Ada’s brand' }} version={version(VERSIONS.edited, { source: 'edited' })} />);
+    render(
+      <BookReader
+        book={{ ...MADE_BOOK, title: 'Ada’s brand' }}
+        version={version(VERSIONS.edited, { source: 'edited' })}
+      />,
+    );
     expect(screen.getByRole('heading', { level: 1, name: 'Ada’s brand' })).toBeInTheDocument();
     expect(screen.getByText('Version of 2 December 2026 · Edited by you')).toBeInTheDocument();
     expect(screen.getByText(BOOK_NOT_A_DIAGNOSIS)).toBeInTheDocument();

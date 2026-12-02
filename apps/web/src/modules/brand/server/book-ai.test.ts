@@ -34,7 +34,15 @@ describe('the brand book’s AI (#543)', () => {
       string,
       unknown
     >;
-    expect(Object.keys(message).sort()).toEqual(['analyses', 'answers', 'book', 'interview', 'knowledge', 'profile', 'scores']);
+    expect(Object.keys(message).sort()).toEqual([
+      'analyses',
+      'answers',
+      'book',
+      'interview',
+      'knowledge',
+      'profile',
+      'scores',
+    ]);
     expect(message.book).toEqual(INPUT.book);
   });
 

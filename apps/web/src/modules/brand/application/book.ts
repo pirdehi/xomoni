@@ -195,7 +195,11 @@ const doneJob = (job: SectionJob, now: Date): SectionJob => ({
  * A failure is kept on the section's job as the gateway's kind, and the person reads it as a calm problem. Returns the
  * section's job as it is now.
  */
-export async function generateSection(deps: BookDeps, userId: string, input: unknown): Promise<BrandResult<SectionJob>> {
+export async function generateSection(
+  deps: BookDeps,
+  userId: string,
+  input: unknown,
+): Promise<BrandResult<SectionJob>> {
   const allowed = deps.allow(userId);
   if (!allowed.ok) return refused('rate_limited', { retryAfterMs: allowed.retryAfterMs });
   const request = readSectionRequest(input);
@@ -336,11 +340,7 @@ export async function restoreVersion(
  * Records that the person printed or saved their book as a PDF (`book_exported`, which moves them to `book_edited`),
  * with the version they printed. Only for their own book, once it has a version.
  */
-export async function recordExport(
-  deps: BookWriteDeps,
-  userId: string,
-  bookId: unknown,
-): Promise<BrandResult<null>> {
+export async function recordExport(deps: BookWriteDeps, userId: string, bookId: unknown): Promise<BrandResult> {
   const allowed = deps.allow(userId);
   if (!allowed.ok) return refused('rate_limited', { retryAfterMs: allowed.retryAfterMs });
   if (!isSessionId(bookId)) return refused('bad_input');

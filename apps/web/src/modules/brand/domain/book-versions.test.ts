@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  BOOK_SOURCES,
-  SOURCE_LABELS,
-  isBookSource,
-  newestFirst,
-} from './book-versions';
+import { BOOK_SOURCES, SOURCE_LABELS, isBookSource, newestFirst } from './book-versions';
 
 describe('a brand book’s versions (#543)', () => {
   it('knows the three sources, each with its words', () => {

@@ -165,7 +165,11 @@ function BlockFields({
     case 'heading':
       return (
         <Field label="Heading" {...errorAt(problems, 'text')}>
-          <Input value={block.text} dir="auto" onChange={(_, data) => onChange({ type: 'heading', text: data.value })} />
+          <Input
+            value={block.text}
+            dir="auto"
+            onChange={(_, data) => onChange({ type: 'heading', text: data.value })}
+          />
         </Field>
       );
     case 'paragraph':
@@ -282,7 +286,11 @@ function BlockFields({
                   style={HEX_COLOUR.test(swatch.hex) ? { backgroundColor: swatch.hex } : undefined}
                   aria-hidden
                 />
-                <Field className={own.grow} label={`Colour name ${n}`} {...errorAt(problems, `items.${String(i)}.name`)}>
+                <Field
+                  className={own.grow}
+                  label={`Colour name ${n}`}
+                  {...errorAt(problems, `items.${String(i)}.name`)}
+                >
                   <Input
                     value={swatch.name}
                     dir="auto"

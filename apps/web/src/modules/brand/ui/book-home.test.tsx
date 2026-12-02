@@ -5,7 +5,11 @@ import { MADE_BOOK, NEW_BOOK, jobs, version } from '@test/fakes/brand-book';
 import { finishBrandBook, generateBookSection } from '../server/actions';
 import { BookHome } from './book-home';
 
-vi.mock('../server/actions', () => ({ createBrandBook: vi.fn(), generateBookSection: vi.fn(), finishBrandBook: vi.fn() }));
+vi.mock('../server/actions', () => ({
+  createBrandBook: vi.fn(),
+  generateBookSection: vi.fn(),
+  finishBrandBook: vi.fn(),
+}));
 
 beforeEach(() => {
   vi.mocked(generateBookSection).mockReturnValue(new Promise(() => undefined));

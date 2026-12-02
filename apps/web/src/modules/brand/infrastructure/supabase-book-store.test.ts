@@ -15,7 +15,10 @@ const failed = (error: DbError): Result => ({ data: null, error });
  * A scripted client for the book's calls (#543): `from()` records each call of its chain and resolves to
  * `tables[table][operation]`, and `rpc` records its function and arguments and answers from `rpcs` by name.
  */
-function fakeClient(tables: Record<string, Partial<Record<Operation, Result>>> = {}, rpcs: Record<string, Result> = {}) {
+function fakeClient(
+  tables: Record<string, Partial<Record<Operation, Result>>> = {},
+  rpcs: Record<string, Result> = {},
+) {
   const calls: [string, string, unknown[]][] = [];
   const from = vi.fn((table: string) => {
     let operation: Operation = 'select';
@@ -109,7 +112,13 @@ describe('the book store: books (#543)', () => {
 });
 
 describe('the book store: section jobs (#543)', () => {
-  const JOB = { section_key: 'story', status: 'failed', attempts: 2, error: 'timeout', updated_at: '2026-12-02T09:05:00Z' };
+  const JOB = {
+    section_key: 'story',
+    status: 'failed',
+    attempts: 2,
+    error: 'timeout',
+    updated_at: '2026-12-02T09:05:00Z',
+  };
 
   it('reads the book’s jobs, each status and error as known, skipping a section it doesn’t know', async () => {
     const { client, calls } = fakeClient({
@@ -152,7 +161,10 @@ describe('the book store: section jobs (#543)', () => {
     expect(rpc.mock.calls).toEqual([
       ['brand_queue_book', { book_id: BOOK_ID }],
       ['brand_update_section_job', { book_id: BOOK_ID, section_key: 'story', status: 'running' }],
-      ['brand_update_section_job', { book_id: BOOK_ID, section_key: 'story', status: 'done', section: sampleSection('story') }],
+      [
+        'brand_update_section_job',
+        { book_id: BOOK_ID, section_key: 'story', status: 'done', section: sampleSection('story') },
+      ],
       ['brand_update_section_job', { book_id: BOOK_ID, section_key: 'voice', status: 'failed', error: 'rate_limited' }],
     ]);
   });
@@ -176,7 +188,13 @@ describe('the book store: section jobs (#543)', () => {
 });
 
 describe('the book store: versions (#543)', () => {
-  const ROW = { id: VERSIONS.generated, book_id: BOOK_ID, source: 'generated', sections: sampleBook(), created_at: '2026-12-02T10:00:00Z' };
+  const ROW = {
+    id: VERSIONS.generated,
+    book_id: BOOK_ID,
+    source: 'generated',
+    sections: sampleBook(),
+    created_at: '2026-12-02T10:00:00Z',
+  };
 
   it('puts the book together, saves an edit and restores a version through the database’s functions', async () => {
     const { client, rpc } = fakeClient(
@@ -268,15 +286,17 @@ describe('the book store: export and the day’s calls (#543)', () => {
   });
 
   it('counts the day’s brand AI calls, refusing an answer of another shape', async () => {
-    expect(
-      await createSupabaseBookStore(fakeClient({}, { brand_ai_calls_today: ok(7) }).client).aiCallsToday(),
-    ).toBe(7);
+    expect(await createSupabaseBookStore(fakeClient({}, { brand_ai_calls_today: ok(7) }).client).aiCallsToday()).toBe(
+      7,
+    );
     expect(
       await problemOf(createSupabaseBookStore(fakeClient({}, { brand_ai_calls_today: ok('7') }).client).aiCallsToday()),
     ).toBe('failed');
     expect(
       await problemOf(
-        createSupabaseBookStore(fakeClient({}, { brand_ai_calls_today: failed({ message: 'x', code: '42501' }) }).client).aiCallsToday(),
+        createSupabaseBookStore(
+          fakeClient({}, { brand_ai_calls_today: failed({ message: 'x', code: '42501' }) }).client,
+        ).aiCallsToday(),
       ),
     ).toBe('signed_out');
   });

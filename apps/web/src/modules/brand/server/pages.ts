@@ -1,8 +1,8 @@
 import 'server-only';
-// What each brand page reads on the server (#541), after the brand book's access check: the start page, the tests'
-// overview, a test in progress and a result. Each sends the person where they belong first: to the start page before
-// consent to the current text, to a result once a test is finished, to the test while it isn't; a session that isn't
-// theirs is the site's not-found page, the same as one that doesn't exist.
+// What each brand page reads on the server (#541), after the brand book's access check: My Brand Book's overview
+// (#544), the start page, the tests' overview, a test in progress and a result. Each sends the person where they belong
+// first: to the start page before consent to the current text, to a result once a test is finished, to the test while
+// it isn't; a session that isn't theirs is the site's not-found page, the same as one that doesn't exist.
 import { notFound, redirect } from 'next/navigation';
 import {
   type BrandFailure,
@@ -14,6 +14,7 @@ import {
   loadSession,
 } from '../application/use-cases';
 import { allTestsDone } from '../domain/history';
+import { type Journey, journey } from '../domain/journey';
 import { LOAD_FAILED_MESSAGE } from '../domain/problems';
 import { BRAND_ROUTES, resultsPath, testPath } from '../domain/routes';
 import type { TestSession } from '../domain/session';
@@ -26,6 +27,17 @@ export type PageData<T> = { readonly ok: true; readonly data: T } | { readonly o
 function couldNotLoad(page: string, failure: BrandFailure): PageData<never> {
   console.error(`brand: ${page} could not load`, failure.problem, failure.detail);
   return { ok: false, message: LOAD_FAILED_MESSAGE };
+}
+
+/**
+ * My Brand Book's overview (#544): the person's journey from their stored stage, with the next step. Unlike the tests,
+ * it opens before consent: a person who never started sees where the brand book begins.
+ */
+export async function overviewPageData(deps: BrandDeps = brandDeps): Promise<PageData<{ journey: Journey }>> {
+  const { store } = await requireBrandSession(BRAND_ROUTES.root, deps);
+  const result = await loadProfile(store);
+  if (!result.ok) return couldNotLoad('overview', result);
+  return { ok: true, data: { journey: journey(result.value) } };
 }
 
 /** The start page's data: the person's profile, if any, and whether they already agreed to the current consent. */

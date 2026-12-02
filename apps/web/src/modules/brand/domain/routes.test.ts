@@ -15,6 +15,17 @@ describe('the brand book’s addresses (#541)', () => {
       expect(isBrandPath(path), path).toBe(false);
   });
 
+  it('names the later tasks’ pages, every one under the brand book’s prefix (#544)', () => {
+    expect([BRAND_ROUTES.interview, BRAND_ROUTES.analyses, BRAND_ROUTES.book, BRAND_ROUTES.coach]).toEqual([
+      '/brand/interview',
+      '/brand/analyses',
+      '/brand/book',
+      '/brand/coach',
+    ]);
+    for (const path of [BRAND_ROUTES.interview, BRAND_ROUTES.analyses, BRAND_ROUTES.book, BRAND_ROUTES.coach])
+      expect(isBrandPath(path), path).toBe(true);
+  });
+
   it('points to the privacy policy’s section on the brand book', () => {
     expect(BRAND_ROUTES.privacy).toBe('/privacy#brand-book');
   });

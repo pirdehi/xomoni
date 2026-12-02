@@ -3,12 +3,20 @@
 
 /** The brand book's pages. */
 export const BRAND_ROUTES = {
-  /** Every brand page is under this prefix. */
+  /** Every brand page is under this prefix; the page itself is My Brand Book's overview (#544). */
   root: '/brand',
   /** The goal, role, career stage and consent. */
   start: '/brand/start',
   /** The four tests: each one's state, date, results and retake. */
   tests: '/brand/tests',
+  /** The brand AI's follow-up questions, once the four tests are done (#542). */
+  interview: '/brand/interview',
+  /** The three analyses, each with every earlier one (#542). */
+  analyses: '/brand/analyses',
+  /** The 20-section brand book: read, edit block by block, versions and the print view (#543). */
+  book: '/brand/book',
+  /** The brand coach, which answers only about the person's own brand (#546). */
+  coach: '/brand/coach',
   /** The privacy policy's section on the brand book. */
   privacy: '/privacy#brand-book',
 } as const;

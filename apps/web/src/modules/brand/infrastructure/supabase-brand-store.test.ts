@@ -328,4 +328,17 @@ describe('createSupabaseBrandStore', () => {
     );
     expect((await createSupabaseBrandStore(client).tests())[0]?.scores).toBeNull();
   });
+
+  it('records the sign-up through brand_record_event, saying why when it can’t (#544)', async () => {
+    const { client, rpc } = fakeClient({ brand_record_event: ok('signed_up') });
+    await createSupabaseBrandStore(client).recordSignedUp();
+    expect(rpc).toHaveBeenCalledWith('brand_record_event', { kind: 'signed_up' });
+    const signedOut = fakeClient({ brand_record_event: failed({ message: 'Sign in first.', code: '42501' }) });
+    await expect(createSupabaseBrandStore(signedOut.client).recordSignedUp()).rejects.toMatchObject({
+      problem: 'signed_out',
+      message: 'brand_record_event: Sign in first.',
+    });
+    const down = fakeClient({ brand_record_event: failed({ message: 'timeout', code: '57014' }) });
+    await expect(createSupabaseBrandStore(down.client).recordSignedUp()).rejects.toMatchObject({ problem: 'failed' });
+  });
 });

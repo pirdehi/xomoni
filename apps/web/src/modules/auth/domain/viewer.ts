@@ -22,6 +22,15 @@ export interface AccountDetails extends Viewer {
   secondFactors: SecondFactor[];
 }
 
+/**
+ * When the account was made, and when its email was confirmed (null before), as Supabase Auth keeps them (ISO 8601):
+ * the landing after a sign-up reads them to tell a new account (#544).
+ */
+export interface AccountDates {
+  createdAt: string;
+  confirmedAt: string | null;
+}
+
 /** The subset of verified access-token claims Xomoni reads. */
 export interface IdentityClaims {
   /** Subject: the user id. */

@@ -1,7 +1,7 @@
 import type { AuthFailure, AuthResult } from '../domain/auth-error';
 import type { EmailLinkType } from '../domain/email-link';
 import type { SecondFactor, TotpEnrollment } from '../domain/two-factor';
-import type { IdentityClaims } from '../domain/viewer';
+import type { AccountDates, IdentityClaims } from '../domain/viewer';
 
 /** OAuth providers the website offers. */
 export type OAuthProvider = 'google';
@@ -17,6 +17,8 @@ export interface AuthGateway {
   currentClaims(): Promise<IdentityClaims | null>;
   /** The account's current and pending email, read fresh from the provider, or `null` when signed out. */
   currentAccount(): Promise<{ email: string; pendingEmail: string | null } | null>;
+  /** When the account was made and its email confirmed, read fresh from the provider, or `null` when signed out (#544). */
+  accountDates(): Promise<AccountDates | null>;
   /** Starts an OAuth sign-in and returns the provider URL to send the browser to. */
   startOAuth(provider: OAuthProvider, redirectTo: string): Promise<{ ok: true; url: string } | AuthFailure>;
   /** Trades a one-time OAuth code for a session cookie. */

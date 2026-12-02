@@ -20,6 +20,12 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 - **X's archive, known when it comes again** (#424). Each import of X's archive in the Library is now kept in Xomoni's import ledger, on your computer only, with the date X made the archive, and it goes on your account's timeline. Drop the same ZIP again and Xomoni knows it: nothing is read or written twice. The Library's words, its limits and its checks, another account's archive first of all, are the same as before.
 
 ### Added
+- **My Brand Book, and new accounts starting with the brand book, behind a switch** (#544). Once the brand book is switched on on xomoni.com:
+  - A new account lands on *Start your brand book* after confirming its email or signing up with Google. A page it asked for, such as /connect or /welcome from the extension, still comes first.
+  - Existing accounts land where they always did. Their dashboard shows *My Brand Book* first in its menus, and a *Get your brand book* card, or your next step once you've begun.
+  - *My Brand Book* is part of the dashboard: your journey from the start to your brand book, what is done and what is next, one button for the next step, and the tabs Overview, Brand book, Tests and Analyses. A step that isn't open yet says so instead of leading nowhere.
+  - Installing the extension is a later, optional step.
+  - Nothing changes on xomoni.com until the brand book is switched on.
 - **Start your brand book, behind a switch** (#541). On xomoni.com, once the brand book is switched on, you give your goal, your role and where you are in your career, say you are 18 or over, and agree to how your brand data is used: what is stored, that Xomoni's administrators can view it to support you, that your answers go to Xomoni's AI processor, and that you can delete or download it all. Then come four tests: the archetypes, your personality, your values and a professional questionnaire.
   - Each answer is saved as you give it, and a test opens again where you stopped, even after closing the tab.
   - Your results show each score as a whole number out of 100, your primary and secondary archetype, and what changed since your last take. They are brand insight, not a psychological assessment.

@@ -39,3 +39,27 @@ export const ALL_DONE =
 /** What a retake does, in the dialog that asks first. */
 export const RETAKE_EXPLAINED =
   'You’ll answer every question again from the start. Your earlier result is kept, and your new result shows how it changed.';
+
+// My Brand Book (#544).
+
+/** What My Brand Book is, under its title. */
+export const OVERVIEW_LEAD =
+  'Your personal brand, worked out with you: four short tests, a short interview with Xomoni’s brand AI, three analyses, and a 20-section brand book that is yours to edit.';
+
+/** The overview for a person who hasn't started: calm, with what to expect. */
+export const OVERVIEW_EMPTY =
+  'You haven’t started yet. It begins with your goal and four short tests, about 25 minutes in all. Every answer is saved as you give it, so you can stop and come back.';
+
+/** The dashboard card's lead, for a person who never started. */
+export const CARD_LEAD =
+  'Four short tests and a short interview, then Xomoni’s brand AI writes your 20-section brand book. Start in a few minutes and stop at any time.';
+
+/** Before the dashboard card's next step, for a person on their way. */
+export const CARD_NEXT = 'Your next step:';
+
+/** A step whose page isn't open yet. */
+export const STEP_SOON = 'This step opens soon. We’ll show it here as soon as it does.';
+
+/** The extension, offered as a later, optional step. */
+export const EXTENSION_OPTIONAL =
+  'Optional. Xomoni’s browser extension cleans up and watches your X account. Your brand book doesn’t need it, so add it whenever you like.';

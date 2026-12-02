@@ -7,6 +7,7 @@ import { expect, test } from './support/test';
 import {
   NEW_PASSWORD,
   PASSWORD,
+  expectBrandStart,
   expectDashboard,
   followEmailLink,
   passwordInput,
@@ -41,7 +42,9 @@ const INTERACTIVE_TURNSTILE = `
 const formAlert = (page: Page) => page.getByRole('main').getByRole('alert');
 
 test.describe('sign-up and email confirmation', () => {
-  test('creates an account, confirms it by email and opens the dashboard', async ({ page }) => {
+  // The tests' build has the brand book on, so a new account starts with it (#544); with it off, the dashboard opens
+  // (e2e/my-brand-book.spec.ts, S544-14).
+  test('creates an account, confirms it by email and starts the brand book', async ({ page }) => {
     const email = uniqueEmail('signup');
     await signUp(page, email);
     await expect(page.getByText(email)).toBeVisible();
@@ -50,8 +53,7 @@ test.describe('sign-up and email confirmation', () => {
     expect(message.html).toContain('Confirm email address');
 
     await followEmailLink(page, email, 'Confirm your Xomoni account');
-    await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
+    await expectBrandStart(page);
     // Who is signed in is the header's account menu now, on every page (#239, #245).
     await expect(page.getByRole('button', { name: `Account menu for ${email}` })).toBeVisible();
   });
@@ -69,7 +71,9 @@ test.describe('sign-up and email confirmation', () => {
     await signUp(page, email, undefined, undefined, '/signup?next=https%3A%2F%2Fevil.example%2F');
     const link = await followEmailLink(page, email, 'Confirm your Xomoni account');
     expect(new URL(link, 'http://site').searchParams.get('next')).toBe('/dashboard');
-    await expect(page).toHaveURL(/\/dashboard$/);
+    // No page asked for, so the new account starts the brand book (#544), on this site.
+    await expectBrandStart(page);
+    expect(new URL(page.url()).origin).toBe('http://localhost:3000');
   });
 
   test('shows the password rules and rejects weak passwords before sending anything', async ({ page }) => {
@@ -113,7 +117,7 @@ test.describe('sign-up and email confirmation', () => {
     await waitForEmail(email, 'Confirm your Xomoni account', 2);
 
     await followEmailLink(page, email, 'Confirm your Xomoni account', 2);
-    await expectDashboard(page);
+    await expectBrandStart(page);
   });
 });
 

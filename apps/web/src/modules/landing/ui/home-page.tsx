@@ -361,7 +361,9 @@ const useStyles = makeStyles({
   noteIcon: { flexShrink: 0, marginTop: '1px', color: tokens.colorBrandForeground1, fontSize: '20px' },
   strong: { color: tokens.colorNeutralForeground1, fontWeight: tokens.fontWeightSemibold },
 
-  part: { marginTop: '64px', scrollMarginTop: '64px' },
+  // A part of a section, such as Safety on X (`#safety`). Its top lands just under the header when the header links to
+  // it, so its own padding keeps the heading clear of the header's border.
+  part: { marginTop: '40px', paddingTop: '24px', scrollMarginTop: '64px' },
   partTitle: {
     ...typographyStyles.subtitle1,
     margin: 0,

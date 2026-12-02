@@ -92,14 +92,15 @@ const footerLinks = (page: Page) =>
  * margin), with its heading in view under the header: after the page's smooth scroll, if any.
  */
 async function expectSectionAtTop(page: Page, id: string) {
-  const section = page.locator(`section#${id}`);
+  // A section, or since #548 a part of one: Safety on X is a part of the tools for LinkedIn and X.
+  const section = page.locator(`#${id}`);
   await expect
     .poll(() => section.evaluate((element) => Math.round(element.getBoundingClientRect().top)), {
       message: `#${id} lands below the header`,
     })
     .toBe(64);
   const bar = (await header(page).boundingBox())!;
-  const heading = (await section.getByRole('heading', { level: 2 }).boundingBox())!;
+  const heading = (await section.getByRole('heading').first().boundingBox())!;
   expect(heading.y).toBeGreaterThanOrEqual(bar.y + bar.height);
   expect(heading.y + heading.height).toBeLessThanOrEqual(PHONE.height);
 }
@@ -146,9 +147,7 @@ test.describe('xomoni.com on a phone', { tag: ['@task-242'] }, () => {
     await expect(page).toHaveURL(/\/#safety$/);
     await expect(menu(page)).toBeHidden();
     await expectSectionAtTop(page, 'safety');
-    await expect(
-      page.getByRole('heading', { level: 2, name: 'Under your oversight, within each platform’s limits.' }),
-    ).toBeInViewport();
+    await expect(page.getByRole('heading', { level: 3, name: 'Safety on X' })).toBeInViewport();
   });
 
   test('S242-02 GitHub from the menu opens the project’s repository', async ({ page, context }) => {
@@ -215,7 +214,7 @@ test.describe('xomoni.com on a phone', { tag: ['@task-242'] }, () => {
     await expect(page).toHaveURL(/\/#how$/);
     await expectSectionAtTop(page, 'how');
     await expect(
-      page.getByRole('heading', { level: 2, name: 'A careful assistant in your browser, not a bot on a server.' }),
+      page.getByRole('heading', { level: 2, name: 'From who you are to what you post, in four steps.' }),
     ).toBeInViewport();
   });
 
@@ -619,9 +618,7 @@ test.describe('xomoni.com on a phone', { tag: ['@task-242'] }, () => {
     await page.reload();
     await expect(page).toHaveURL(/\/#safety$/);
     await expect(menu(page)).toBeHidden();
-    await expect(
-      page.getByRole('heading', { level: 2, name: 'Under your oversight, within each platform’s limits.' }),
-    ).toBeInViewport();
+    await expect(page.getByRole('heading', { level: 3, name: 'Safety on X' })).toBeInViewport();
     await openMenu(page);
     await expect(menu(page).getByRole('menuitem')).toHaveCount(MENU.length);
   });

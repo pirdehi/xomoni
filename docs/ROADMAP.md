@@ -347,7 +347,7 @@ From sign-up, Xomoni works on the person's own brand: four tests and a short int
 | ✅ | BB.8 · The super-admin's view of each person's brand journey: the stage, the timeline, the results and the book, and the funnel, every view logged | [#545](https://github.com/pirdehi/xomoni/issues/545) | [#555](https://github.com/pirdehi/xomoni/pull/555) |
 | ✅ | BB.9 · The brand coach: ask Xomoni's brand AI about your brand, and nothing else | [#546](https://github.com/pirdehi/xomoni/issues/546) | PR #557 |
 | ✅ | BB.10 · Privacy, terms and consent for your brand data, and deleting or downloading it | [#547](https://github.com/pirdehi/xomoni/issues/547) | [#553](https://github.com/pirdehi/xomoni/pull/553) |
-| ⬜ | BB.11 · The launch: the brand AI's content in production, the brand book switched on, *Get your brand book* on the home page, and a live check | [#548](https://github.com/pirdehi/xomoni/issues/548) | The home page, brand first with *Get your brand book*: PR #TBD; the production seed, the switch and the live check remain |
+| ⬜ | BB.11 · The launch: the brand AI's content in production, the brand book switched on, *Get your brand book* on the home page, and a live check | [#548](https://github.com/pirdehi/xomoni/issues/548) | The home page, brand first with *Get your brand book*: [#560](https://github.com/pirdehi/xomoni/pull/560); the production seed, the switch and the live check remain |
 
 ## Dropped
 

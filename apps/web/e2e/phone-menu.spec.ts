@@ -466,7 +466,8 @@ test.describe('xomoni.com on a phone', { tag: ['@task-242'] }, () => {
     const url = page.url();
     await openMenu(page);
     const scrolled = await page.evaluate(() => window.scrollY);
-    await page.getByRole('heading', { level: 1 }).click();
+    // At the heading's start: since #571 the hero's words sit higher, and the open menu covers the heading's middle.
+    await page.getByRole('heading', { level: 1 }).click({ position: { x: 8, y: 8 } });
     await expect(menu(page)).toBeHidden();
     expect(page.url()).toBe(url);
     expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);

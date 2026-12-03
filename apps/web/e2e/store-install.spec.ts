@@ -126,14 +126,15 @@ test.describe('/install once a store lists Xomoni (#304)', { tag: '@task-304' },
       await expect(page.getByRole('link', { name: 'Download the latest version' })).toBeVisible();
       await expect(zip(page)).toHaveCount(0);
     });
-    test('S304-04 the home page’s two calls to action become Add to Chrome, to the store', async ({ page }) => {
+    test('S304-04 the home page’s call to install becomes Add to Chrome, to the store', async ({ page }) => {
       await asBrowser(page, 'chrome');
       await listIn(page, { chrome: CHROME_STORE, edge: EDGE_STORE });
       await page.goto('/');
 
-      const adds = page.getByRole('main').getByRole('link', { name: 'Add to Chrome' });
-      await expect(adds).toHaveCount(2);
-      for (const add of await adds.all()) await expect(add).toHaveAttribute('href', CHROME_STORE);
+      // One install button since #548, with the tools for X: the hero leads to the brand book.
+      const add = page.getByRole('main').getByRole('link', { name: 'Add to Chrome' });
+      await expect(add).toHaveCount(1);
+      await expect(add).toHaveAttribute('href', CHROME_STORE);
       await expect(page.getByRole('main').getByRole('link', { name: 'Get the extension' })).toHaveCount(0);
       await expect(page.getByRole('main')).not.toContainText('listing coming soon');
     });

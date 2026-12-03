@@ -5,9 +5,9 @@ title: The home page tells Xomoni as Your Brand Management System
 
 # The home page: Your Brand Management System
 
-The home page tells Xomoni as *Your Brand Management System* (#528), for founders and freelancers who build their brand on LinkedIn and X. Right after the hero, the brand system goes step by step, from the person's own record to a daily AI agent. A step that works in part today shows X's own line for one pillar under *On X today*. A planned step is an outline marked *Planned*, with no date. Then come what works today (the five pillars) and the places: X today, LinkedIn next, then Instagram, email and what search shows for a name. The page offers nothing that doesn't exist: no sign-up and no button for a planned part, and no request to any platform.
+The home page tells Xomoni as _Your Brand Management System_ (#528). On 2026-12-02 the founder's direction made it brand first (#548): Xomoni designs a person's brand with them, gives them their brand book, and helps them live it on LinkedIn and X. Under the hero, _How it works_ tells the service in four steps, Discover, Design, Plan and Grow, each with where it stands. _Your brand book_ follows. Then _Tools for LinkedIn and X_: what works on X today through the extension is _Available on X today_, and replying from one place and LinkedIn are _Coming_, LinkedIn only through its official data export and APIs. Everything about X is there with them: how the extension works on X with the dashboard's screenshot, _Safety on X_ with the risk and _Read the risks_, and _Get the extension_. The page offers nothing that doesn't exist: no link, button or form on a step or a tool that isn't here yet, and no request to any platform. These scenarios were rewritten for #548's page, keeping what each proved; the brand book's own are in [`548-brand-home.md`](548-brand-home.md).
 
-The tests run xomoni.com in a real browser. No account is needed. Run them with:
+The tests run xomoni.com in a real browser, with the brand book switched on as in the end-to-end build. No account is needed. Run them with:
 
 ```bash
 supabase start
@@ -20,29 +20,27 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a visitor on a computer
 - When they open xomoni.com
-- Then the tab says Xomoni — Your Brand Management System, and the page opens with Run your personal brand as one
-  system, starting with X. under the badge Your Brand Management System · Free and open source
-- And the lead says who it is for, founders and freelancers on LinkedIn and X, what works on X today, and that
-  LinkedIn, a brand book and a daily AI agent are planned next
+- Then the tab says Xomoni — Your Brand Management System, and the page opens with Design your personal brand. Then
+  live it, every day. under the badge Your Brand Management System
+- And the hero says what Xomoni does for their brand on LinkedIn and X, and never says starting with X
 - Test: apps/web/e2e/home-brand.spec.ts
 
 ## S528-02 · happy
 
 - Given a visitor on the home page
 - When they scroll past the hero
-- Then the next section is Your Brand Management System, with six steps in order, from Bring your record to A daily
-  AI agent
-- And three steps say Started on X, each with X's line under On X today and then what is planned, and three are
-  outlines marked Planned
+- Then the next section is How it works, with four steps in order, from Discover to Grow
+- And Grow is marked coming next, and promises nothing posted without the person's approval
 - Test: apps/web/e2e/home-brand.spec.ts
 
 ## S528-03 · happy
 
 - Given a visitor on the home page
-- When they reach Where it works
-- Then X is marked Today, LinkedIn Next and everywhere else the brand lives Later
-- And LinkedIn's card says it is not available yet, would use only LinkedIn's official data export and API, and that
-  Xomoni never runs on LinkedIn's pages
+- When they reach Tools for LinkedIn and X
+- Then the post history, the activity and the archive are Available on X today
+- And replying from one place is Coming, each reply only after the person approves it
+- And LinkedIn is Coming, only through LinkedIn's official data export and APIs, and Xomoni never runs on LinkedIn's
+  pages
 - And the page says Xomoni isn't affiliated with X Corp. or LinkedIn Corporation
 - Test: apps/web/e2e/home-brand.spec.ts
 
@@ -56,16 +54,16 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 ## S528-05 · invalid
 
-- Given an old link to the home page's #what
+- Given an old link to the home page's #what, from before #548
 - When a visitor follows it
-- Then the page opens at the five pillars, now titled What works today, each with what it is on X today
+- Then the page opens at the tools for LinkedIn and X, which took the place of what works today
 - Test: apps/web/e2e/home-brand.spec.ts
 
 ## S528-06 · invalid
 
-- Given a link straight to /#brand
+- Given an old link straight to /#brand, from before #548
 - When a visitor follows it
-- Then the page opens at the brand system, its heading in view below the site's header, not hidden under it
+- Then the page opens at How it works, its heading in view below the site's header, not hidden under it
 - Test: apps/web/e2e/home-brand.spec.ts
 
 ## S528-07 · invalid
@@ -80,15 +78,15 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given the dashboard's screenshot can't be loaded
 - When a visitor opens the home page
-- Then the hero, its actions and the brand steps are still there, and the screenshot's place keeps its description
+- Then the hero, the tools and the install button are still there, and the screenshot's place keeps its description
 - Test: apps/web/e2e/home-brand.spec.ts
 
 ## S528-09 · error
 
 - Given the site's scripts can't be loaded
 - When a visitor opens the home page
-- Then the page the server sent still tells the story: the title, the six brand steps with Started on X and Planned,
-  the places, and an install link to /install
+- Then the page the server sent still tells the story: the title, the four steps, the three tools available on X
+  today, and an install link to /install
 - Test: apps/web/e2e/home-brand.spec.ts
 
 ## S528-10 · error
@@ -108,45 +106,46 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 ## S528-12 · security
 
-- Given the brand system, which is mostly planned
-- When a visitor looks for a way to start a planned part
-- Then the brand section has no link, button or form: nothing planned can be signed up for, bought or started
+- Given the steps and the tools, some of them still coming
+- When a visitor looks for a way to start one of them
+- Then neither How it works nor the tools' cards has a link, button or form: nothing coming can be signed up for,
+  bought or started there
 - Test: apps/web/e2e/home-brand.spec.ts
 
 ## S528-13 · security
 
 - Given the rule that platforms are named in words only
 - When a visitor reads the home page
-- Then the dashboard's screenshot is its only picture, and no step or place shows a platform's logo
+- Then the dashboard's screenshot is its only picture, and no step or tool shows a platform's logo
 - Test: apps/web/e2e/home-brand.spec.ts
 
 ## S528-14 · empty
 
 - Given no store lists Xomoni yet
-- When a visitor looks for how to get it
-- Then both install buttons lead to /install, and the hero says the Chrome Web Store listing is coming soon
+- When a visitor looks for how to get the extension
+- Then its one install button, with the tools, leads to /install, and says the Chrome Web Store listing is coming soon
 - Test: apps/web/e2e/home-brand.spec.ts
 
 ## S528-15 · empty
 
 - Given a first-time visitor with no account
 - When they open the home page
-- Then the header offers Sign in, the hero Sign in to your dashboard at /login, and Who is Xomoni for? says anyone with
-  an X account can use what works today
+- Then the header offers Sign in, the hero Sign in at /login, and Who is Xomoni for? says the tools for X work for
+  anyone with an X account
 - Test: apps/web/e2e/home-brand.spec.ts
 
 ## S528-16 · cancel
 
-- Given a visitor who opened Does an AI read my posts?
+- Given a visitor who opened Does an AI read my X posts?
 - When they press it again
 - Then its answer closes, and the answer they opened before it stays open
 - Test: apps/web/e2e/home-brand.spec.ts
 
 ## S528-17 · cancel
 
-- Given a visitor who followed Read the risks from the hero
+- Given a visitor who followed Read the risks from Safety on X
 - When they go back
-- Then they are on the home page again, at its title
+- Then they are on the home page again
 - Test: apps/web/e2e/home-brand.spec.ts
 
 ## S528-18 · a11y
@@ -160,21 +159,21 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a keyboard and no mouse
 - When the visitor tabs from the top of the page
-- Then Get the extension and Sign in to your dashboard are reached in the hero, the brand steps' list has its name,
-  and a question opens with Enter and closes with Space
+- Then Get your brand book is reached in the hero, then Get the extension with the tools, the steps' list has its
+  name, and a question opens with Enter and closes with Space
 - Test: apps/web/e2e/home-brand.spec.ts
 
 ## S528-20 · browser
 
 - Given a phone 390 pixels wide in dark mode
-- When the visitor reads the brand system
-- Then the steps stand one under another, and nothing on the page is wider than the screen
+- When the visitor reads the steps and the tools
+- Then each stands one under another, and nothing on the page is wider than the screen
 - Test: apps/web/e2e/home-brand.spec.ts
 
 ## S528-21 · persistence
 
 - Given a visitor on the home page who opened Will Xomoni post for me?
-- When they open xomoni.com/#brand in a second tab
-- Then the second tab opens at the brand system with that question closed: the page keeps nothing of a visit
+- When they open xomoni.com/#how in a second tab
+- Then the second tab opens at How it works with that question closed: the page keeps nothing of a visit
 - And the first tab still has the question open
 - Test: apps/web/e2e/home-brand.spec.ts

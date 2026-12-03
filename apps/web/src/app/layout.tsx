@@ -9,9 +9,11 @@ import './globals.css';
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] });
 const geistMono = Geist_Mono({ variable: '--font-geist-mono', subsets: ['latin'] });
 
-// Xomoni, Your Brand Management System (#528; a digital footprint manager before, #313): X today, LinkedIn next. The
-// description says only what works today. Open Graph and Twitter take each page's own title and description (Next.js
-// fills them in when `openGraph` has none), so they are not repeated here.
+// Xomoni, Your Brand Management System (#548; #528 and a digital footprint manager, #313, before): a service for a
+// person's brand on LinkedIn and X. The site's default description says what Xomoni is for, true whether or not the
+// brand book is switched on; the home page has its own, for the switch (`modules/landing/server/home.ts`). Open Graph
+// and Twitter take each page's own title and description (Next.js fills them in when `openGraph` has none), so they
+// are not repeated here.
 export const metadata: Metadata = {
   metadataBase: new URL('https://xomoni.com'),
   title: {
@@ -19,7 +21,7 @@ export const metadata: Metadata = {
     template: '%s · Xomoni',
   },
   description:
-    'Your brand management system, starting with X: find, understand and clean up what you have posted, from your own computer. No X password. Free and open source.',
+    'Xomoni, your brand management system: your personal brand, designed with you and run on LinkedIn and X under your control. Open source.',
   applicationName: 'Xomoni',
   authors: [{ name: 'Omid Pirdehi', url: 'https://github.com/pirdehi' }],
   openGraph: {

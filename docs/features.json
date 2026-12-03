@@ -826,6 +826,10 @@
     {
       "issue": 543,
       "reason": "The brand book itself: made section by section, edited block by block, with versions and a print view, behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
+    },
+    {
+      "issue": 564,
+      "reason": "A deployment switch: BRAND_BOOK=preview shows the brand book to super-admins only, so it can be used in production before it launches. Nothing changes for anyone else; the brand book becomes a feature when it ships (#548)."
     }
   ]
 }

@@ -54,6 +54,8 @@ function supabaseSession(
 }
 
 const visit = (path: string) => updateSession(new NextRequest(`${SITE}${path}`));
+const visitSuperadminsOnly = (path: string) =>
+  updateSession(new NextRequest(`${SITE}${path}`), { superadminsOnly: true });
 
 function redirectTarget(response: Response): URL {
   expect(response.status).toBe(307);
@@ -362,5 +364,63 @@ describe('updateSession: reading the session', () => {
     });
 
     expect(redirectTarget(await visit('/dashboard')).pathname).toBe('/login');
+  });
+});
+
+describe('updateSession: a page for super-admins only, such as the brand book’s preview (#564)', () => {
+  it.each(['/brand', '/brand/start', '/brand/tests/s1/results'])(
+    'answers a signed-out visitor on %s with the site’s 404, never a sign-in page that says it exists',
+    async (path) => {
+      supabaseSession(false);
+      const response = await visitSuperadminsOnly(path);
+      expect(response.headers.get('location')).toBeNull();
+      expect(rewriteTarget(response).href).toBe(`${SITE}/_console-not-found`);
+      expect(response.headers.get('cache-control')).toBe('private, no-store');
+      expect(rpc).not.toHaveBeenCalled();
+    },
+  );
+
+  it('answers anyone signed in who isn’t a super-admin with the 404 too', async () => {
+    supabaseSession(true, undefined, { aal: 'aal2' });
+    const response = await visitSuperadminsOnly('/brand/start');
+    expect(rewriteTarget(response).pathname).toBe('/_console-not-found');
+    expect(rpc).toHaveBeenCalledWith('is_superadmin');
+  });
+
+  it('stays closed when the database can’t say who is a super-admin', async () => {
+    supabaseSession(true, undefined, { aal: 'aal2', superadmin: 'error' });
+    expect(rewriteTarget(await visitSuperadminsOnly('/brand/tests')).pathname).toBe('/_console-not-found');
+  });
+
+  it('answers a stranger who owes a code with the 404, never the code page', async () => {
+    supabaseSession(true, undefined, { aal: 'aal1', factors: [PHONE] });
+    const response = await visitSuperadminsOnly('/brand/start');
+    expect(response.headers.get('location')).toBeNull();
+    expect(rewriteTarget(response).pathname).toBe('/_console-not-found');
+  });
+
+  it('lets a signed-in super-admin through, never cached', async () => {
+    supabaseSession(true, undefined, { aal: 'aal2', superadmin: true });
+    for (const path of ['/brand', '/brand/start', '/brand/book']) {
+      const response = await visitSuperadminsOnly(path);
+      expectPassThrough(response);
+      expect(response.headers.get('x-middleware-rewrite')).toBeNull();
+    }
+  });
+
+  it('carries a renewed session cookie on the 404 too', async () => {
+    supabaseSession(true, [{ name: 'sb-auth-token', value: 'fresh', options: { path: '/', httpOnly: true } }], {
+      aal: 'aal2',
+    });
+    const response = await visitSuperadminsOnly('/brand/start');
+    expect(rewriteTarget(response).pathname).toBe('/_console-not-found');
+    expect(response.headers.get('set-cookie')).toMatch(/^sb-auth-token=fresh;/);
+  });
+
+  it('changes nothing without the option: a brand page is the brand pages’ own to check', async () => {
+    supabaseSession(false);
+    const response = await visit('/brand/start');
+    expect(response.headers.get('x-middleware-rewrite')).toBeNull();
+    expect(rpc).not.toHaveBeenCalled();
   });
 });

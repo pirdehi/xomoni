@@ -101,7 +101,8 @@ jobs:
   # extension on x.com pages served from synthetic fixtures with no network (ADR-0040), which needs neither the site
   # nor Supabase. Each part fails on a failed flow, a blocked policy or a serious accessibility violation (axe). The
   # website's tests take five shards: two outgrew 30 minutes in Edge (#423), then three (#548), and four left the shard
-  # holding the brand book's tests at 24–30 minutes there (#563). The gate below, `e2e`, is what branch protection requires.
+  # holding the brand book's tests at 24–30 minutes there (#563). The extension's take five too: with four, its last
+  # shard ran 28–30 minutes against 9–17 for the others (#563). The gate below, `e2e`, is what branch protection requires.
   e2e-parts:
     name: e2e (${{ matrix.part }})
     runs-on: ubuntu-latest
@@ -127,16 +128,19 @@ jobs:
             shard: 5/5
           - part: extension-1
             suite: extension
-            shard: 1/4
+            shard: 1/5
           - part: extension-2
             suite: extension
-            shard: 2/4
+            shard: 2/5
           - part: extension-3
             suite: extension
-            shard: 3/4
+            shard: 3/5
           - part: extension-4
             suite: extension
-            shard: 4/4
+            shard: 4/5
+          - part: extension-5
+            suite: extension
+            shard: 5/5
     env:
       SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID: ci-placeholder
       SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET: ci-placeholder
@@ -219,16 +223,19 @@ jobs:
             shard: 5/5
           - part: extension-1
             suite: extension
-            shard: 1/4
+            shard: 1/5
           - part: extension-2
             suite: extension
-            shard: 2/4
+            shard: 2/5
           - part: extension-3
             suite: extension
-            shard: 3/4
+            shard: 3/5
           - part: extension-4
             suite: extension
-            shard: 4/4
+            shard: 4/5
+          - part: extension-5
+            suite: extension
+            shard: 5/5
     env:
       SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID: ci-placeholder
       SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET: ci-placeholder

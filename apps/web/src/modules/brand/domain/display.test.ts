@@ -194,3 +194,32 @@ describe('readDocument (an analysis, whatever its shape)', () => {
     });
   });
 });
+
+describe('readBlock’s typography block (#566)', () => {
+  const pair = {
+    type: 'typography',
+    heading: { font: 'Fraunces', why: 'Soft and crafted.' },
+    body: { font: 'Inter' },
+  };
+
+  it('reads a heading font and a body font of the list, with why each fits when there is a text', () => {
+    expect(readBlock(pair)).toEqual({ block: pair, skipped: 0 });
+    expect(readBlock({ ...pair, body: { font: 'Inter', why: '  ' }, extra: 1 })).toEqual({
+      block: pair,
+      skipped: 0,
+    });
+  });
+
+  it('never takes a font outside the list, so a stored name can’t reach a style', () => {
+    for (const font of ['Comic Sans', 'inter', 'Inter; background: url(x)', '', 3, null])
+      expect(readBlock({ ...pair, heading: { font } }), String(font)).toEqual({ block: null, skipped: 1 });
+  });
+
+  it('needs both roles, each an object', () => {
+    expect(readBlock({ type: 'typography', heading: { font: 'Inter' } })).toEqual({ block: null, skipped: 1 });
+    expect(readBlock({ type: 'typography', heading: 'Inter', body: { font: 'Inter' } })).toEqual({
+      block: null,
+      skipped: 1,
+    });
+  });
+});

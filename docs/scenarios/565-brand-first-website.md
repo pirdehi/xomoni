@@ -19,8 +19,8 @@ shows eight steps, each with what it gives, how long it takes and its status (Do
 7. the goals and 90-day plan, both milestones inside the book;
 8. content help on LinkedIn and X, which isn't open yet.
 
-There is one primary button, for the step to do now. Once the book is ready, home shows the brand at a glance first and
-what comes next. The menu is brand first: *My brand* (Roadmap, Brand book, Tests, Analyses, Coach), then *Tools for X*
+There is one primary button, for the step to do now. Once the book is ready, home shows the brand at a glance first
+(#566's card) and what comes next. The menu is brand first: *My brand* (Roadmap, Brand book, Tests, Analyses, Coach), then *Tools for X*
 with every place about X, then *Account*. Every old address still works. On a phone, a bottom bar holds Roadmap, Brand
 book, Coach and More, with touch targets of at least 44 px and nothing wider than a 360 px screen. While the brand book
 is off for the person, the dashboard is as it was.
@@ -59,10 +59,9 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a person whose brand book is ready
 - When they open the roadmap
-- Then it shows Your brand at a glance first: their primary archetype from the archetype test, Read your archetype
-  analysis, and Open your brand book as the one primary button
-- And What comes next says content help on LinkedIn and X isn't open yet, all seven steps are done, and See your visual
-  identity opens the book at its Visual direction section
+- Then it shows Your brand at a glance first, #566's card, with their primary archetype and Open your brand book
+- And What comes next follows it, saying content help on LinkedIn and X isn't open yet; all seven steps are done, and
+  step 6's See your visual identity opens the book at its Visual direction section
 - Test: apps/web/e2e/brand-roadmap.spec.ts
 
 ## S565-04 · happy

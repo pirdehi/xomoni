@@ -2,9 +2,11 @@
 // The brand book's block editor (#543): each kind of block edited with Fluent UI's own fields and buttons, never
 // contenteditable or HTML, so nothing typed is ever parsed as markup and the site's Trusted Types policy is never
 // asked (ADR-0014). A heading and a paragraph are text fields; a list's items, a pairs block's rows and a swatches
-// block's colours can be added, removed and moved; a quote has its words and who said them. Each field shows the
-// blocks' own rule when it is broken (empty, too long, HTML, a colour that isn't #RRGGBB), and a section's blocks can
-// be added, moved and deleted within the contract's limits.
+// block's colours can be added, removed and moved; a quote has its words and who said them. A palette shows its
+// contrast check as it is edited, with *Use …* for the suggestion; a typography block picks its heading and body
+// fonts from the curated list only, with a live specimen of each (#566). Each field shows the blocks' own rule when it
+// is broken (empty, too long, HTML, a colour that isn't #RRGGBB), and a section's blocks can be added, moved and
+// deleted within the contract's limits.
 import {
   Button,
   Field,
@@ -14,6 +16,7 @@ import {
   MenuList,
   MenuPopover,
   MenuTrigger,
+  Select,
   Textarea,
   makeStyles,
   tokens,
@@ -22,11 +25,14 @@ import {
 import { Add16Regular, ArrowDown16Regular, ArrowUp16Regular, Delete16Regular } from '@fluentui/react-icons';
 import type { ReactNode } from 'react';
 import { type Block, type BlockType, type BookSection, HEX_COLOUR } from '../domain/blocks';
+import { checkPalette } from '../domain/contrast';
+import { type BrandFontName, FONT_CATEGORIES, fontsOf, isBrandFontName } from '../domain/fonts';
 import {
   BLOCKS_FULL,
   BLOCK_NAMES,
   BLOCK_TYPES,
   type BlockProblems,
+  type FontRole,
   ITEMS_FULL,
   NEW_SWATCH_HEX,
   blockProblems,
@@ -39,8 +45,12 @@ import {
   removeAt,
   replaceAt,
   titleProblem,
+  withFont,
+  withFontWhy,
   withQuoteBy,
 } from '../domain/book-editor';
+import { PaletteCheckNote } from './palette-check';
+import { FontPair } from './type-specimen';
 
 const useStyles = makeStyles({
   block: {
@@ -147,6 +157,49 @@ function AddEntry({ items, label, onAdd }: { items: readonly unknown[]; label: s
       </div>
       {!canAddItem(items) && <p className={own.limit}>{ITEMS_FULL}</p>}
     </div>
+  );
+}
+
+/** Each role's picker label. */
+const FONT_LABELS: Readonly<Record<FontRole, string>> = { heading: 'Heading font', body: 'Body font' };
+
+/**
+ * A font from the curated list, by kind, for one role: a native select, so it works the same with a keyboard, a screen
+ * reader and a phone's own picker. A value outside the list (never stored) can't be chosen.
+ */
+function FontPicker({
+  role,
+  value,
+  problem,
+  onChange,
+}: {
+  role: FontRole;
+  value: BrandFontName;
+  problem: string | undefined;
+  onChange: (font: BrandFontName) => void;
+}) {
+  return (
+    <Field
+      label={FONT_LABELS[role]}
+      {...(problem ? { validationMessage: problem, validationState: 'error' as const } : {})}
+    >
+      <Select
+        value={value}
+        onChange={(_, data) => {
+          if (isBrandFontName(data.value)) onChange(data.value);
+        }}
+      >
+        {FONT_CATEGORIES.map((category) => (
+          <optgroup key={category.key} label={category.name}>
+            {fontsOf(category.key).map((font) => (
+              <option key={font.name} value={font.name}>
+                {font.name}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+      </Select>
+    </Field>
   );
 }
 
@@ -329,6 +382,46 @@ function BlockFields({
             label="Add a colour"
             onAdd={() => onChange({ type: 'swatches', items: [...block.items, { name: '', hex: NEW_SWATCH_HEX }] })}
           />
+          <PaletteCheckNote
+            check={checkPalette(block.items)}
+            onUse={(fix) =>
+              onChange({
+                type: 'swatches',
+                items: block.items.map((swatch) => (swatch === fix.from ? { ...swatch, hex: fix.hex } : swatch)),
+              })
+            }
+          />
+        </div>
+      );
+    case 'typography':
+      return (
+        <div className={own.stack}>
+          {(['heading', 'body'] as const).map((role) => (
+            <div key={role} className={own.stack}>
+              <FontPicker
+                role={role}
+                value={block[role].font}
+                problem={problems[`${role}.font`]}
+                onChange={(font) => onChange(withFont(block, role, font))}
+              />
+              <Field
+                label={
+                  role === 'heading' ? 'Why the heading font fits (optional)' : 'Why the body font fits (optional)'
+                }
+                {...errorAt(problems, `${role}.why`)}
+              >
+                <Textarea
+                  value={block[role].why ?? ''}
+                  dir="auto"
+                  resize="vertical"
+                  rows={2}
+                  onChange={(_, data) => onChange(withFontWhy(block, role, data.value))}
+                />
+              </Field>
+            </div>
+          ))}
+          {/* The two fonts as they look, drawn in themselves, as the person picks them. */}
+          <FontPair heading={{ font: block.heading.font }} body={{ font: block.body.font }} />
         </div>
       );
   }
@@ -365,7 +458,7 @@ export function BlockEditor({
   );
 }
 
-/** *Add a block* with the six kinds to choose from, or the limit's message once the section is full. */
+/** *Add a block* with the seven kinds to choose from, or the limit's message once the section is full. */
 function AddBlock({ blocks, onAdd }: { blocks: readonly Block[]; onAdd: (type: BlockType) => void }) {
   const own = useStyles();
   if (!canAddBlock(blocks)) return <p className={own.limit}>{BLOCKS_FULL}</p>;

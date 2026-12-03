@@ -4,6 +4,7 @@
 // ever treated as HTML. Pure.
 import { HEX_COLOUR, type Block } from './blocks';
 import { isBookSectionKey, sectionNumber, sectionTitle } from './book';
+import { type BrandFontName, isBrandFontName } from './fonts';
 
 /** One section as shown: its title, its number in the book when it is one of the twenty, and its readable blocks. */
 export interface DisplaySection {
@@ -50,10 +51,18 @@ function entries<T>(value: unknown, read: (item: unknown) => T | null): { items:
   return { items, skipped: raw.length - items.length };
 }
 
+/** One role of a typography block: a font of the list, exactly, and why it fits when there is a text; else null. */
+function fontChoice(value: unknown): { font: BrandFontName; why?: string } | null {
+  if (!isObject(value) || !isBrandFontName(value.font)) return null;
+  const why = text(value.why);
+  return why === null ? { font: value.font } : { font: value.font, why };
+}
+
 /**
- * One block, as far as it can be read: the six kinds of the contract, each with what it needs (a heading's text, a
- * list's entries). Unknown fields are ignored; an entry that can't be read is dropped and counted. Null when nothing of
- * the block can be shown.
+ * One block, as far as it can be read: the seven kinds of the contract, each with what it needs (a heading's text, a
+ * list's entries, a typography block's two fonts of the list). Unknown fields are ignored; an entry that can't be read
+ * is dropped and counted. Null when nothing of the block can be shown: a font that isn't one of the list is never
+ * shown, so a stored name can't reach a style.
  */
 export function readBlock(value: unknown): { block: Block | null; skipped: number } {
   if (!isObject(value)) return { block: null, skipped: 1 };
@@ -90,6 +99,13 @@ export function readBlock(value: unknown): { block: Block | null; skipped: numbe
         return name !== null && hex !== null ? { name, hex } : null;
       });
       return items.length ? { block: { type: 'swatches', items }, skipped } : { block: null, skipped: skipped + 1 };
+    }
+    case 'typography': {
+      const heading = fontChoice(value.heading);
+      const body = fontChoice(value.body);
+      return heading && body
+        ? { block: { type: 'typography', heading, body }, skipped: 0 }
+        : { block: null, skipped: 1 };
     }
     default:
       return { block: null, skipped: 1 };

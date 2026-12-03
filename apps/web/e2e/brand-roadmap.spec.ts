@@ -127,22 +127,21 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
     await expect(
       page.getByText('Your brand book is ready. Here is your brand at a glance, and what comes next.'),
     ).toBeVisible();
+    // #566's card, first: the primary archetype from the archetype test, and the way to the book.
     const glance = page.getByRole('region', { name: 'Your brand at a glance' });
-    await expect(glance).toContainText(/Your primary archetypeThe Fixture (Owl|Fox|Elk)/);
-    await expect(glance.getByRole('link', { name: 'Read your archetype analysis' })).toHaveAttribute(
-      'href',
-      /^\/brand\/analyses\/[0-9a-f-]{36}$/,
-    );
+    await expect(glance).toContainText(/Primary archetypeThe Fixture (Owl|Fox|Elk)/);
     await expect(glance.getByRole('link', { name: 'Open your brand book' })).toHaveAttribute('href', '/brand/book');
-    await expect(page.locator('main [data-appearance="primary"]')).toHaveCount(1);
     const next = page.getByRole('region', { name: 'What comes next' });
+    expect(
+      await glance.evaluate((card, after) => !!(card.compareDocumentPosition(after!) & 4), await next.elementHandle()),
+    ).toBe(true);
     await expect(next).toContainText('Content help on LinkedIn and X isn’t open yet.');
     await expect(next.getByRole('link', { name: 'Ask your brand coach' })).toHaveAttribute('href', '/brand/coach');
     await expect(page.getByText('7 of 7 steps done')).toBeVisible();
     await expect(
       step(page, 'Your goals and 90-day plan').getByRole('link', { name: 'See your 90-day plan' }),
     ).toHaveAttribute('href', '/brand/book#section-plan-90');
-    await glance.getByRole('link', { name: 'See your visual identity' }).click();
+    await step(page, 'Your visual identity').getByRole('link', { name: 'See your visual identity' }).click();
     await expect(page).toHaveURL(/\/brand\/book#section-visual$/);
     await expect(page.locator('#section-visual')).toBeVisible();
   });

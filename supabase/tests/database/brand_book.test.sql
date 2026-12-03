@@ -3,7 +3,7 @@
 -- version, every edit and restore another, all kept; the analyses are kept, each one; the AI usage log counts the
 -- day's calls. Each moves the stage forward, and only on the person's own book. Run with `supabase test db`.
 begin;
-select plan(65);
+select plan(76);
 
 -- Dee makes a book; Eli tries to touch it; Fay has her analyses made.
 insert into auth.users (id, email, aud, role)
@@ -90,6 +90,36 @@ select ok(not public.brand_valid_section(jsonb_build_object('key', 'appendix', '
   'no other section');
 select ok(not public.brand_valid_section(jsonb_build_object('key', 'voice', 'title', ' ', 'blocks', '[]'::jsonb)),
   'and a title that isn''t blank');
+-- The typography block (#566): a heading font and a body font, each one of fonts.ts's list, with an optional why.
+select is(public.brand_book_fonts(),
+  array['Playfair Display', 'EB Garamond', 'Lora', 'Merriweather', 'Source Serif 4', 'Inter', 'Source Sans 3',
+    'IBM Plex Sans', 'Work Sans', 'Manrope', 'Montserrat', 'Nunito', 'Fraunces', 'Space Grotesk', 'Oswald'],
+  'the fifteen fonts, as fonts.ts lists them');
+create function pg_temp.typography(heading jsonb, body jsonb, extra jsonb default '{}') returns jsonb
+language sql immutable as $$
+  select jsonb_build_object('key', 'visual', 'title', 'V', 'blocks',
+    jsonb_build_array(jsonb_build_object('type', 'typography', 'heading', heading, 'body', body) || extra))
+$$;
+select ok(public.brand_valid_section(pg_temp.typography('{"font": "Fraunces", "why": "Soft and crafted."}',
+  '{"font": "Inter"}')), 'a typography block of two listed fonts, the why optional');
+select ok(not public.brand_valid_section(pg_temp.typography('{"font": "Comic Sans"}', '{"font": "Inter"}')),
+  'no font outside the list');
+select ok(not public.brand_valid_section(pg_temp.typography('{"font": "inter"}', '{"font": "Inter"}')),
+  'named exactly as listed');
+select ok(not public.brand_valid_section(pg_temp.typography('{"font": "Inter; background: url(x)"}',
+  '{"font": "Inter"}')), 'never a CSS value');
+select ok(not public.brand_valid_section(pg_temp.typography('{}', '{"font": "Inter"}')), 'each role names its font');
+select ok(not public.brand_valid_section(pg_temp.typography('"Inter"', '{"font": "Inter"}')), 'as an object');
+select ok(not public.brand_valid_section(pg_temp.typography('{"font": "Inter", "css": "x"}', '{"font": "Inter"}')),
+  'with no other field in a role');
+select ok(not public.brand_valid_section(pg_temp.typography('{"font": "Inter"}', '{"font": "Inter"}',
+  '{"style": "x"}')), 'nor in the block');
+select ok(not public.brand_valid_section(jsonb_build_object('key', 'visual', 'title', 'V', 'blocks',
+  jsonb_build_array(jsonb_build_object('type', 'typography', 'heading', '{"font": "Inter"}'::jsonb)))),
+  'and both roles');
+select ok(not public.brand_valid_section(pg_temp.typography(
+  jsonb_build_object('font', 'Inter', 'why', repeat('x', 2001)), '{"font": "Inter"}')),
+  'a why of at most 2,000 characters');
 select ok(not public.brand_valid_book(jsonb_path_query_array((select body from fixtures where name = 'book'), '$[1 to last]')),
   'a book has all twenty sections');
 

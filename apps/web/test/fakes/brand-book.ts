@@ -218,3 +218,55 @@ export function fakeBookRunner({ dailyCalls = 60 }: { dailyCalls?: number } = {}
   const run = ((request) => runBrandTask(deps, ADA_ID, request)) as RunBrandTask;
   return { run, model, usage };
 }
+
+// ── The visual identity (#566) ─────────────────────────────────────────────────────────────────
+
+/** Ada's palette: five colours, a dark text neutral (Ink) and a light background one (Paper), 14:1 apart. */
+export const PALETTE = [
+  { name: 'Ink', hex: '#1F2937' },
+  { name: 'Paper', hex: '#FAFAF7' },
+  { name: 'Accent', hex: '#2563EB' },
+  { name: 'Sage', hex: '#6B8F71' },
+  { name: 'Sand', hex: '#E9DFC9' },
+] as const;
+
+/** Ada's fonts: Fraunces for headings, Inter for text, each with why it fits. */
+export const TYPOGRAPHY = {
+  type: 'typography',
+  heading: { font: 'Fraunces', why: 'Soft and crafted, like your Creator side.' },
+  body: { font: 'Inter', why: 'Clear and calm for long reading.' },
+} as const satisfies BookSection['blocks'][number];
+
+/**
+ * Ada's book with its visual identity: the visual direction with `palette` and the font pair, the personality
+ * profile and the 90-day plan with words of their own.
+ */
+export function visualBook(palette: readonly { name: string; hex: string }[] = PALETTE): BookSection[] {
+  return sampleBook().map((section) => {
+    if (section.key === 'visual')
+      return {
+        ...section,
+        blocks: [
+          { type: 'paragraph', text: 'Calm colours and a soft serif.' },
+          { type: 'swatches', items: palette.map((colour) => ({ ...colour })) },
+          TYPOGRAPHY,
+        ],
+      };
+    if (section.key === 'personality')
+      return {
+        ...section,
+        blocks: [
+          { type: 'paragraph', text: 'You explain hard things simply. You think before you speak, and it shows.' },
+        ],
+      };
+    if (section.key === 'plan-90')
+      return {
+        ...section,
+        blocks: [
+          { type: 'heading', text: 'Weeks 1–4' },
+          { type: 'list', items: ['Rewrite your headline around clear writing.', 'Publish one guide a week.'] },
+        ],
+      };
+    return section;
+  });
+}

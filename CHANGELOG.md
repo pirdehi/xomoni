@@ -6,6 +6,7 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Changed
 
+- **The extension's short description, its promo tile and the README no longer say "starting with X"** (#548). Xomoni is a personal-branding service, and its tools for X support your brand. The extension's description now reads *Review and remove your old posts, replies, reposts and likes on X, on your computer, so your record fits your brand.* It reaches the stores with the next release.
 - **xomoni.com tells Xomoni as Your Brand Management System** (#528). The home page opens with *Run your personal brand as one system, starting with X.*, for founders and freelancers who build their brand on LinkedIn and X.
   - A new section walks through the brand system step by step, from your record to a daily AI agent. Each step shows what works on X today and what is planned, with no dates.
   - The places are now X today, LinkedIn next (only through its official data export and API, each post approved by you, never on its pages), then Instagram, email and search.

@@ -3,7 +3,7 @@
   "name": "Xomoni — Digital footprint manager",
   "short_name": "Xomoni",
   "version": "0.6.0",
-  "description": "Manage your digital footprint, starting with X: review and remove your old posts, replies, reposts and likes, on your computer.",
+  "description": "Review and remove your old posts, replies, reposts and likes on X, on your computer, so your record fits your brand.",
   "homepage_url": "https://xomoni.com",
   "minimum_chrome_version": "116",
   "permissions": ["storage", "unlimitedStorage", "notifications", "idle", "power", "downloads"],

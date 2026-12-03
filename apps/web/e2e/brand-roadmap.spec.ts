@@ -133,7 +133,7 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
     await expect(glance.getByRole('link', { name: 'Open your brand book' })).toHaveAttribute('href', '/brand/book');
     const next = page.getByRole('region', { name: 'What comes next' });
     expect(
-      await glance.evaluate((card, after) => !!(card.compareDocumentPosition(after!) & 4), await next.elementHandle()),
+      await glance.evaluate((card, after) => !!(card.compareDocumentPosition(after) & 4), await next.elementHandle()),
     ).toBe(true);
     await expect(next).toContainText('Content help on LinkedIn and X isn’t open yet.');
     await expect(next.getByRole('link', { name: 'Ask your brand coach' })).toHaveAttribute('href', '/brand/coach');

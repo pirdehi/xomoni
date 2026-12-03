@@ -52,7 +52,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 - When they reach Your brand book
 - Then it is marked Available now, and lists the book's sections under Self, Substance, Position and Expression
 - And it says Brand insight, not a diagnosis. For people 18 and over., and that the answers are kept on Xomoni's
-  server, viewed by its administrators only to support them with every view logged, sent to the AI processor Z.ai,
+  server, viewed only by its technical and support team to support them and develop the product with every view logged, never sold or shared outside Xomoni unless a court order requires it, sent to the AI processor Z.ai,
   and theirs to download or delete
 - And How your brand data is kept opens the privacy policy at If you use the brand book
 - Test: apps/web/e2e/brand-home.spec.ts

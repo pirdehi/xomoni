@@ -245,7 +245,7 @@ describe('HomePage', () => {
       }
       expect(book).toHaveTextContent('Brand insight, not a diagnosis. For people 18 and over.');
       expect(book).toHaveTextContent(
-        'Your answers are kept on Xomoni’s server. Xomoni’s administrators can view them to support you, and every view is logged. They are sent to our AI processor, Z.ai, to write your results. Download or delete them at any time.',
+        'Your answers are kept on Xomoni’s server. Only Xomoni’s technical and support team can view them, to support you and develop the product, and every view is logged. We never sell them or share them with any other company or organisation, unless a court order requires it. They are sent to our AI processor, Z.ai, to write your results. Download or delete them at any time.',
       );
       expect(within(book).getByRole('link', { name: 'How your brand data is kept' })).toHaveAttribute(
         'href',

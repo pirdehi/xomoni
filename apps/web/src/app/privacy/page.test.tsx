@@ -106,7 +106,7 @@ describe('the privacy policy', () => {
 describe('the privacy policy and the brand book (#547, ADR-0050)', () => {
   it('is dated the day the brand book’s section was added', () => {
     render(<PrivacyPage />);
-    expect(screen.getByText(/^Last updated/)).toHaveTextContent('Last updated December 2, 2026');
+    expect(screen.getByText(/^Last updated/)).toHaveTextContent('Last updated December 4, 2026');
   });
 
   it('has the brand book’s section at the anchor the consent links to, after what an account stores', () => {
@@ -123,7 +123,10 @@ describe('the privacy policy and the brand book (#547, ADR-0050)', () => {
     render(<PrivacyPage />);
     const summary = screen.getByText(/If you use the brand book, what you tell it/).closest('li');
     expect(summary).toHaveTextContent('kept on our server');
-    expect(summary).toHaveTextContent('so can Xomoni’s administrators, to support you, with every view logged');
+    expect(summary).toHaveTextContent(
+      'so can Xomoni’s technical and support team, only to support you and to develop the product, with every view logged',
+    );
+    expect(summary).toHaveTextContent('unless a court order legally requires it');
     expect(summary).toHaveTextContent('Your answers are sent to our AI processor, Z.ai');
     expect(summary).toHaveTextContent('You can download or delete it at any time.');
     expect(within(summary!).getByRole('link', { name: 'More about the brand book' })).toHaveAttribute(

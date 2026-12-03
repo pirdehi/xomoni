@@ -6,6 +6,7 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Changed
 
+- **Who sees your brand data, and the promise about it** (#573). The consent, the privacy policy and the home page now say that Xomoni's technical and support team can see your brand data, only to support you and to develop the product, with every view logged. Xomoni never sells it and never gives it to any other company, organisation or authority, for commercial or any other purpose, unless a court order legally requires it. The services that run Xomoni for us (our hosting and the AI processor, Z.ai) process it only on our behalf. The consent has a new version, so if you agreed to the earlier text you are asked to read and agree again.
 - **xomoni.com is brand first: your brand roadmap is home after sign-in** (#565). While the brand book is on, signing in without asking for a page opens *Your brand roadmap*, for new and existing accounts alike. A page you asked for, such as one from the extension, still opens instead.
   - The roadmap shows every step to your brand book: your goal and consent, four tests, the interview with the brand AI, your analyses, your 20-section brand book, your visual identity and your goals and 90-day plan from the book. Each step says what it gives you, how long it takes, and whether it is done, now or next, with one button for the step to do now. Each of the four tests shows its own status, with *See results* and *Retake*.
   - Content help on LinkedIn and X is listed as coming next, and marked *Not open yet*.

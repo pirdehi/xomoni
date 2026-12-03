@@ -358,7 +358,7 @@ The website is the product, and later the mobile app. After sign-in, a person's 
 | --- | --- | --- | --- |
 | ⬜ | The brand book in preview for super-admins in production (`BRAND_BOOK=preview`): everyone else gets what they get while it is off | [#564](https://github.com/pirdehi/xomoni/issues/564) | |
 | ⬜ | The brand roadmap is home after sign-in, *My brand* first in the menu, and mobile first | [#565](https://github.com/pirdehi/xomoni/issues/565) | |
-| ✅ | Visual identity in the brand book: named fonts, the palette checked, and your brand at a glance | [#566](https://github.com/pirdehi/xomoni/issues/566) | PR_566 |
+| ✅ | Visual identity in the brand book: named fonts, the palette checked, and your brand at a glance | [#566](https://github.com/pirdehi/xomoni/issues/566) | [#570](https://github.com/pirdehi/xomoni/pull/570) |
 
 ## Dropped
 

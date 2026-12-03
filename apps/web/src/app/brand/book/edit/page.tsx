@@ -8,17 +8,20 @@ import { SiteFooter, SiteHeader } from '@/shared/ui/site-chrome';
 
 export const metadata: Metadata = { title: 'Edit your brand book', robots: { index: false, follow: false } };
 
+/** The query: `section`, the section the editor opens on (#566); the editor checks it. */
+type Props = { searchParams: Promise<{ section?: string | string[] }> };
+
 /**
  * `/brand/book/edit`: the brand book's block editor (#543), under My Brand Book's *Brand book* tab (#544). Saving keeps the changes as a new version. Before the book
- * is made, the book's page.
+ * is made, the book's page. `?section=visual` opens on that section (#566).
  */
-export default function BrandBookEditPage() {
+export default function BrandBookEditPage({ searchParams }: Props) {
   return (
     <>
       <SiteHeader app />
       <MyBrandBookSection tab="book" within>
         <Suspense fallback={<BrandSkeleton label="Loading your brand book" />}>
-          <Editor />
+          <Editor searchParams={searchParams} />
         </Suspense>
       </MyBrandBookSection>
       <SiteFooter />
@@ -26,8 +29,8 @@ export default function BrandBookEditPage() {
   );
 }
 
-async function Editor() {
-  const page = await bookEditorData();
+async function Editor({ searchParams }: Props) {
+  const [page, { section }] = await Promise.all([bookEditorData(), searchParams]);
   return page.ok ? (
     // Keyed by the version, so an editor left open never edits over a newer one.
     <BookEditor
@@ -35,6 +38,7 @@ async function Editor() {
       book={page.data.book}
       version={page.data.version}
       sections={page.data.sections}
+      start={typeof section === 'string' ? section : undefined}
     />
   ) : (
     <BrandLoadError title="Edit your brand book" message={page.message} />

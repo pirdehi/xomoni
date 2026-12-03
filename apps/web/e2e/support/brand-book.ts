@@ -205,3 +205,85 @@ export async function editedVersion(client: SupabaseClient, bookId: string, sect
     await client.rpc('brand_save_book_version', { book_id: bookId, sections }),
   ) as string;
 }
+
+// ── The visual identity (#566) ─────────────────────────────────────────────────────────────────
+
+/** A palette of five colours with a dark text neutral (Ink) and a light background one (Paper), 14:1 apart. */
+export const PALETTE = [
+  { name: 'Ink', hex: '#1F2937' },
+  { name: 'Paper', hex: '#FAFAF7' },
+  { name: 'Accent', hex: '#2563EB' },
+  { name: 'Sage', hex: '#6B8F71' },
+  { name: 'Sand', hex: '#E9DFC9' },
+] as const;
+
+/**
+ * A palette whose text doesn't read on its background: Stone, its darkest colour, on Paper is 3.0:1. Its accents are
+ * lighter than Stone, so Stone stands for the text.
+ */
+export const FAILING_PALETTE = [
+  { name: 'Stone', hex: '#9A8F80' },
+  { name: 'Paper', hex: '#FAFAF7' },
+  { name: 'Coral', hex: '#F4A582' },
+  { name: 'Sand', hex: '#E9DFC9' },
+] as const;
+
+/** The words the made-up book's personality profile and 90-day plan start with. */
+export const IDENTITY_WORDS = {
+  personality: 'You explain hard things simply.',
+  firstStep: 'Rewrite your headline around clear product writing.',
+} as const;
+
+/**
+ * Made-up sections with a visual identity (#566): the visual direction with `palette` and a heading and a body font
+ * (`fonts`, each with why it fits; none for a book made before #566), and a personality profile and a 90-day plan with
+ * words of their own; every other section as `madeUpSection` writes it.
+ */
+export function identitySection(
+  palette: readonly { name: string; hex: string }[] = PALETTE,
+  fonts: { heading: string; body: string } | null = { heading: 'Fraunces', body: 'Inter' },
+) {
+  return (key: string, title: string) => {
+    if (key === 'visual')
+      return {
+        key,
+        title,
+        blocks: [
+          { type: 'paragraph', text: 'Calm colours and a soft, crafted serif.' },
+          { type: 'swatches', items: palette.map((colour) => ({ ...colour })) },
+          ...(fonts
+            ? [
+                {
+                  type: 'typography',
+                  heading: { font: fonts.heading, why: 'Soft and crafted, like your Creator side.' },
+                  body: { font: fonts.body, why: 'Clear and calm for long reading.' },
+                },
+              ]
+            : []),
+        ],
+      };
+    if (key === 'personality')
+      return {
+        key,
+        title,
+        blocks: [{ type: 'paragraph', text: `${IDENTITY_WORDS.personality} You think before you speak.` }],
+      };
+    if (key === 'plan-90')
+      return {
+        key,
+        title,
+        blocks: [{ type: 'list', items: [IDENTITY_WORDS.firstStep, 'Publish one guide a week.'] }],
+      };
+    return madeUpSection(key, title);
+  };
+}
+
+/** A person at their made book with a visual identity: analysed, then their book made with `section`'s content. */
+export async function identityPerson(
+  page: Page,
+  label: string,
+  section: (key: string, title: string) => unknown = identitySection(),
+) {
+  const person = await analysedPerson(page, label);
+  return { ...person, ...(await madeBook(person.client, section)) };
+}

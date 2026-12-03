@@ -5,6 +5,7 @@
 // soon. On Fluent UI (ADR-0019).
 import { Badge, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import { CheckmarkCircle20Filled, Circle20Regular, CircleHalfFill20Regular } from '@fluentui/react-icons';
+import type { ReactNode } from 'react';
 import { ButtonLink, TextLink } from '@/shared/ui/links';
 import type { Journey, JourneyStep } from '../domain/journey';
 import { NonClinicalNote, useBrandStyles } from './brand-page';
@@ -92,8 +93,11 @@ function StepMarker({ step }: { step: JourneyStep }) {
   );
 }
 
-/** My Brand Book's overview for `journey`. */
-export function BrandOverview({ journey }: { journey: Journey }) {
+/**
+ * My Brand Book's overview for `journey`. `glance`, once the book is ready, is the person's brand at a glance (#566),
+ * shown right under the next step.
+ */
+export function BrandOverview({ journey, glance }: { journey: Journey; glance?: ReactNode }) {
   const b = useBrandStyles();
   const s = useStyles();
   const { next } = journey;
@@ -124,6 +128,8 @@ export function BrandOverview({ journey }: { journey: Journey }) {
           </p>
         )}
       </section>
+
+      {glance}
 
       <section className={b.stack} aria-labelledby="brand-journey-title">
         <h2 id="brand-journey-title" className={b.subtitle}>

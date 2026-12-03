@@ -28,6 +28,14 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 - **X's archive, known when it comes again** (#424). Each import of X's archive in the Library is now kept in Xomoni's import ledger, on your computer only, with the date X made the archive, and it goes on your account's timeline. Drop the same ZIP again and Xomoni knows it: nothing is read or written twice. The Library's words, its limits and its checks, another account's archive first of all, are the same as before.
 
 ### Added
+
+- **The brand book in preview** (#564). With `BRAND_BOOK=preview`, xomoni.com shows the brand book to super-admins only, so the journey can be used in production before it opens to everyone. Everyone else sees the site as before.
+- **Your brand book settles your colours and fonts, and your brand fits on one card, behind the switch** (#566).
+  - *Visual direction* now names your two fonts, one for headings and one for body text, chosen from fifteen free, open-licensed families, from classic serifs to a few distinctive faces, with why each fits your archetypes and your voice. Each is shown in itself, in your book, its versions, the PDF and the editor, where you can pick others from the same list.
+  - The fonts are served by xomoni.com itself: your browser never asks Google or any other font service for them, and only the fonts on the page are downloaded.
+  - Your palette is checked: your text and background colours are tested for readable contrast (WCAG AA, 4.5:1). When they fall short, a calm note says by how much and suggests the nearest colour that reads; in the editor, *Use* takes it.
+  - *Your brand at a glance*, on My Brand Book's overview once your book is ready: your primary archetype, your personality in a line, your palette, your two fonts, your goal and the first step of your 90-day plan, with links to your book and to editing your colours and fonts.
+  - New brand books get a palette of four to six colours, with a dark text colour and a light background, and the two fonts. Books made before keep their visual direction; you can add the fonts in the editor.
 - **Your 20-section brand book, behind the switch** (#543). Once your three analyses are ready, *Create my brand book* has Xomoni's brand AI write your personal brand book, one section at a time, from your story and archetypes to your voice, bios and a 90-day plan.
   - Each section is saved as soon as it is made, with the book's progress shown. Close the page and come back: it goes on where it stopped, and no section is made twice. A section that didn't come out can be tried again on its own; the page says when today's brand AI requests are used up and goes on the next day.
   - Read it with a table of contents, on a computer or a phone, and edit it block by block: headings, paragraphs, lists, quotes, label and value pairs and colour swatches, added, moved and deleted within the book's limits. Your title and the name on the cover are never sent to the AI.
@@ -109,7 +117,6 @@ New in this version: Watch follows what is said about you, an email when X warns
 
 ### Added
 
-- **The brand book in preview** (#564). With `BRAND_BOOK=preview`, xomoni.com shows the brand book to super-admins only, so the journey can be used in production before it opens to everyone. Everyone else sees the site as before.
 - **An email when X warns your account, if you ask for it** (#407). Turn on *Email me when X warns my account* in Settings on xomoni.com. When X warns one of your X accounts and Xomoni stops there (Retreat or above on its risk ladder; never for a single rate limit), you get one email: the account's @handle, when Xomoni may go on at the earliest, and to rest the account meanwhile. It holds nothing X showed and nothing you posted, links only to your dashboard, and comes at most once every six hours. Every email has a link that stops it without signing in. It is off until you turn it on, and xomoni.com sends it only once its email key is set up.
 
 - **Reach** (#429), a new page in the menu: how many times X says each of your posts and replies was seen, from X's own numbers, against your usual (the median of your posts of the same kind in the 8 weeks before, once there are 15 of them).

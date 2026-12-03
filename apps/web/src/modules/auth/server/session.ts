@@ -1,8 +1,10 @@
 import 'server-only';
 import { redirect } from 'next/navigation';
+import { createServerSupabase } from '@/shared/supabase/server';
 import { getAccount, getAccountDates, getSessionState } from '../application/use-cases';
 import { ROUTES, safeNextPath, signInPathFor, twoFactorPath } from '../domain/routes';
 import type { AccountDates, AccountDetails, Viewer } from '../domain/viewer';
+import { isSuperadmin } from '../infrastructure/supabase-superadmin';
 import { authDeps } from './deps';
 
 export type { AccountDates, AccountDetails, Viewer } from '../domain/viewer';
@@ -48,6 +50,20 @@ export async function requireViewer(returnTo?: string): Promise<Viewer> {
   if (state.status === 'signed_out') redirect(signInFor(returnTo));
   if (state.status === 'second_factor_needed') redirect(twoFactorPath(returnTo));
   return state.viewer;
+}
+
+/**
+ * Whether the person signed in on this request is a super-admin (`public.is_superadmin()`, ADR-0048), for what a
+ * super-admin sees before everyone else, such as the brand book's preview (#564). Signed out, a session that still owes
+ * a code from the account's authenticator app, or any error is a no: closed when in doubt.
+ */
+export async function viewerIsSuperadmin(): Promise<boolean> {
+  try {
+    if ((await currentViewer()) === null) return false;
+    return await isSuperadmin(await createServerSupabase());
+  } catch {
+    return false;
+  }
 }
 
 /**

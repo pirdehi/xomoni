@@ -794,6 +794,38 @@
     {
       "issue": 539,
       "reason": "The brand book's data foundation: its tables, rules and seed tool, with nothing people see yet. The brand book becomes a feature when it ships (#548)."
+    },
+    {
+      "issue": 540,
+      "reason": "The brand AI's gateway on xomoni.com's server: the model client, the guardrail, the limits and the fake AI the Brand Book's tasks will use. Nothing a person sees or uses until those tasks ship it behind the BRAND_BOOK flag."
+    },
+    {
+      "issue": 541,
+      "reason": "The brand book's start, consent and four tests, behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
+    },
+    {
+      "issue": 544,
+      "reason": "My Brand Book in the dashboard and new accounts starting with the brand book, behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
+    },
+    {
+      "issue": 542,
+      "reason": "The brand book's interview and three analyses, behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
+    },
+    {
+      "issue": 546,
+      "reason": "The brand book's coach, behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
+    },
+    {
+      "issue": 547,
+      "reason": "The brand book's privacy section, terms clause and consent texts, and downloading or deleting one's brand data: part of the brand book, which becomes a feature when it ships (#548)."
+    },
+    {
+      "issue": 545,
+      "reason": "The super-admin console's view of each person's brand journey: for Xomoni's administrators only, nothing people use on xomoni.com. The brand book becomes a feature when it ships (#548)."
+    },
+    {
+      "issue": 543,
+      "reason": "The brand book itself: made section by section, edited block by block, with versions and a print view, behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
     }
   ]
 }

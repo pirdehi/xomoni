@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { BrandPrivacySection } from '@/modules/brand/ui/legal-sections';
 import { billingPagesOn } from '@/shared/config/billing-pages';
 import { LegalPage } from '@/shared/ui/legal-page';
 import { CONTACT_EMAIL, GITHUB_URL } from '@/shared/config/site';
@@ -8,14 +9,15 @@ export const metadata: Metadata = { title: 'Privacy Policy' };
 
 /**
  * `/privacy`: the privacy policy. While the server shows the pages for paid plans (`BILLING_PAGES=1`, #420), it also
- * names Polar and what Xomoni keeps about a plan, as a draft until the maintainer approves it.
+ * names Polar and what Xomoni keeps about a plan, as a draft until the maintainer approves it. Its brand book section,
+ * `#brand-book`, is the brand module's (#547), in force for anyone who uses the brand book.
  */
 export default function PrivacyPage() {
   const billing = billingPagesOn();
   return (
     <LegalPage
       title="Privacy Policy"
-      updated="November 24, 2026"
+      updated="December 2, 2026"
       draft={
         billing ? 'The parts about paid plans wait for the maintainer’s approval, and aren’t in force yet.' : undefined
       }
@@ -39,6 +41,12 @@ export default function PrivacyPage() {
           If you create an account, we store your email address (and name, if you give one), the browsers you connect,
           summaries of your jobs and, only while you have them on, your daily numbers. Nothing else from the extension
           reaches us.
+        </li>
+        <li>
+          If you use the brand book, what you tell it and what Xomoni makes from it are kept on our server. You can read
+          it, and so can Xomoni’s administrators, to support you, with every view logged. Your answers are sent to our
+          AI processor, Z.ai, to write your results. You can download or delete it at any time.{' '}
+          <a href="#brand-book">More about the brand book</a>.
         </li>
         <li>No ads, no selling of data, no tracking or analytics cookies.</li>
         {billing && (
@@ -163,6 +171,8 @@ export default function PrivacyPage() {
         content or IDs of your posts.
       </p>
 
+      <BrandPrivacySection />
+
       <h2>Emails we send</h2>
       <p>
         We send emails about your account: confirming your address, resetting your password, confirming an email change,
@@ -201,6 +211,11 @@ export default function PrivacyPage() {
           <strong>Google</strong> handles “Sign in with Google”. Xomoni requests only your basic profile and email.
         </li>
         <li>
+          <strong>Z.ai</strong> runs the AI models that write the brand book’s analyses, book and coach answers, if you
+          use the brand book. It receives what the <a href="#brand-book">brand book section</a> above says, and
+          processes it in Singapore.
+        </li>
+        <li>
           <strong>Resend</strong> delivers our account emails, and the weekly email and the alert when X warns your
           account if you asked for them (servers in the United States). It receives your email address and the message.
         </li>
@@ -227,8 +242,9 @@ export default function PrivacyPage() {
       <p>
         We keep account data until you delete it. Disconnecting a browser in the dashboard removes that browser and its
         job summaries. Turning your daily numbers off deletes every day already sent.{' '}
-        <strong>Delete my Xomoni account</strong> on your account page removes your account, browsers, job summaries and
-        daily numbers immediately, with everything kept for the alert when X warns your account; copies may remain in
+        <strong>Delete my brand data</strong> on your account page removes your brand data immediately and keeps your
+        account. <strong>Delete my Xomoni account</strong> removes your account, browsers, job summaries, daily numbers
+        and brand data immediately, with everything kept for the alert when X warns your account; copies may remain in
         our providers’ backups for a short period before they expire. Removing the extension deletes the data it stored
         in your browser.
       </p>
@@ -241,12 +257,16 @@ export default function PrivacyPage() {
 
       <h2>Your rights</h2>
       <p>
-        You can see and delete your data yourself from the dashboard and your account page. For any other request,
-        including a copy of your data, email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
+        You can see and delete your data yourself from the dashboard and your account page, and download your brand data
+        there as one JSON file. For any other request, including a copy of the rest of your data, email{' '}
+        <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
       </p>
 
       <h2>Children</h2>
-      <p>Xomoni is not intended for anyone under 13, or under the minimum age to use X where you live.</p>
+      <p>
+        Xomoni is not intended for anyone under 13, or under the minimum age to use X where you live. The brand book is
+        for people 18 or over.
+      </p>
 
       <h2>Changes</h2>
       <p>

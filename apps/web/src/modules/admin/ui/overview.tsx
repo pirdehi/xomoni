@@ -3,7 +3,9 @@
 import { makeStyles, tokens, typographyStyles } from '@fluentui/react-components';
 import { ColumnChart } from '@/modules/dashboard/ui/charts';
 import { formatNumber } from '../domain/format';
+import type { BrandFunnel } from '../domain/brand-journey';
 import { signupSeries, tierLabel, type Overview } from '../domain/overview';
+import { BrandFunnelCard } from './brand-funnel';
 import { ConsolePage, LoadFailed } from './page-frame';
 
 const useStyles = makeStyles({
@@ -113,22 +115,32 @@ function CountTable({
 }
 
 /**
- * The console's overview (#516): accounts, browsers, jobs and emails as tiles, sign-ups per day for the last 30 days
- * as columns (the dashboard's chart, with its hover and table view), and the Xomoni versions and plans in use.
- * `overview` is null when the database couldn't give it.
+ * The console's overview (#516): accounts, browsers, jobs and emails as tiles, the brand journey's funnel by stage
+ * (#545, with its table view), sign-ups per day for the last 30 days as columns (the dashboard's chart, with its hover
+ * and table view), and the Xomoni versions and plans in use. `overview` and `funnel` are null when the database
+ * couldn't give them; each fails alone.
  */
-export function ConsoleOverview({ overview, today }: { overview: Overview | null; today: string }) {
+export function ConsoleOverview({
+  overview,
+  funnel,
+  today,
+}: {
+  overview: Overview | null;
+  funnel: BrandFunnel | null;
+  today: string;
+}) {
   const s = useStyles();
   if (!overview) {
     return (
       <ConsolePage title="Overview">
         <LoadFailed what="the overview" />
+        <BrandFunnelCard funnel={funnel} />
       </ConsolePage>
     );
   }
   const { users, devices, jobs, emails } = overview;
   return (
-    <ConsolePage title="Overview" description="Xomoni accounts, browsers and jobs, right now.">
+    <ConsolePage title="Overview" description="Xomoni accounts, their brand journeys, browsers and jobs, right now.">
       <div className={s.tiles}>
         <Tile label="Accounts" value={users.total} note={`${formatNumber(users.confirmed)} confirmed`} />
         <Tile label="New in 7 days" value={users.new7d} note={`${formatNumber(users.new30d)} in 30 days`} />
@@ -148,6 +160,7 @@ export function ConsoleOverview({ overview, today }: { overview: Overview | null
           note={`${formatNumber(emails.healthAlerts)} with X warnings`}
         />
       </div>
+      <BrandFunnelCard funnel={funnel} />
       <section className={s.section} aria-label="Sign-ups per day">
         <h2 className={s.heading}>Sign-ups per day, last 30 days</h2>
         <ColumnChart points={signupSeries(overview.signups, today)} label="Sign-ups" today={today} />

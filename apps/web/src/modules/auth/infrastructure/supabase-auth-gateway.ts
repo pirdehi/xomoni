@@ -92,6 +92,14 @@ export function createSupabaseAuthGateway(supabase: SupabaseClient<Database>): A
       return { email: data.user.email ?? '', pendingEmail: data.user.new_email ?? null };
     },
 
+    async accountDates() {
+      // getUser asks the Auth server: the token's claims carry neither date.
+      const { data, error } = await supabase.auth.getUser();
+      if (error) return null;
+      const { created_at: createdAt, confirmed_at: confirmed, email_confirmed_at: emailConfirmed } = data.user;
+      return { createdAt, confirmedAt: emailConfirmed ?? confirmed ?? null };
+    },
+
     async startOAuth(provider, redirectTo) {
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider,

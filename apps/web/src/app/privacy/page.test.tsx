@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import PrivacyPage from './page';
 
@@ -75,7 +75,9 @@ describe('the privacy policy', () => {
       name: 'Keeping and deleting your data',
     }).nextElementSibling;
     expect(deleting).toHaveTextContent('Turning your daily numbers off deletes every day already sent.');
-    expect(deleting).toHaveTextContent('removes your account, browsers, job summaries and daily numbers immediately');
+    expect(deleting).toHaveTextContent(
+      'removes your account, browsers, job summaries, daily numbers and brand data immediately',
+    );
   });
 
   it('describes both ways to connect a browser, keeping codes and keys only as one-way hashes (ADR-0024)', () => {
@@ -98,6 +100,70 @@ describe('the privacy policy', () => {
     expect(screen.getByText(/Delete my Xomoni account/).closest('p')).toHaveTextContent(
       'with everything kept for the alert when X warns your account',
     );
+  });
+});
+
+describe('the privacy policy and the brand book (#547, ADR-0050)', () => {
+  it('is dated the day the brand book’s section was added', () => {
+    render(<PrivacyPage />);
+    expect(screen.getByText(/^Last updated/)).toHaveTextContent('Last updated December 2, 2026');
+  });
+
+  it('has the brand book’s section at the anchor the consent links to, after what an account stores', () => {
+    render(<PrivacyPage />);
+    const section = screen.getByRole('heading', { level: 2, name: 'If you use the brand book' });
+    expect(section).toHaveAttribute('id', 'brand-book');
+    expect(document.querySelectorAll('#brand-book')).toHaveLength(1);
+    const after = (a: Node, b: Node) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(after(screen.getByRole('heading', { level: 2, name: 'What we store if you sign in' }), section)).toBe(true);
+    expect(after(section, screen.getByRole('heading', { level: 2, name: 'Emails we send' }))).toBe(true);
+  });
+
+  it('sums the brand book up at the top, with a link down to its section', () => {
+    render(<PrivacyPage />);
+    const summary = screen.getByText(/If you use the brand book, what you tell it/).closest('li');
+    expect(summary).toHaveTextContent('kept on our server');
+    expect(summary).toHaveTextContent('so can Xomoni’s administrators, to support you, with every view logged');
+    expect(summary).toHaveTextContent('Your answers are sent to our AI processor, Z.ai');
+    expect(summary).toHaveTextContent('You can download or delete it at any time.');
+    expect(within(summary!).getByRole('link', { name: 'More about the brand book' })).toHaveAttribute(
+      'href',
+      '#brand-book',
+    );
+  });
+
+  it('names Z.ai among the providers, only for the brand book, processing in Singapore', () => {
+    render(<PrivacyPage />);
+    const zai = screen.getByText('Z.ai', { selector: 'strong' }).closest('li');
+    expect(zai).toHaveTextContent('if you use the brand book');
+    expect(zai).toHaveTextContent('processes it in Singapore');
+    expect(within(zai!).getByRole('link', { name: 'brand book section' })).toHaveAttribute('href', '#brand-book');
+  });
+
+  it('says how to delete the brand data alone, that deleting the account deletes it, and how to download it', () => {
+    render(<PrivacyPage />);
+    const deleting = screen.getByRole('heading', {
+      level: 2,
+      name: 'Keeping and deleting your data',
+    }).nextElementSibling;
+    expect(deleting).toHaveTextContent('Delete my brand data on your account page removes your brand data immediately');
+    expect(deleting).toHaveTextContent('and keeps your account');
+    expect(screen.getByRole('heading', { level: 2, name: 'Your rights' }).nextElementSibling).toHaveTextContent(
+      'download your brand data there as one JSON file',
+    );
+    expect(screen.getByRole('heading', { level: 2, name: 'Children' }).nextElementSibling).toHaveTextContent(
+      'The brand book is for people 18 or over.',
+    );
+  });
+
+  it('keeps saying X content never reaches us (ADR-0004)', () => {
+    render(<PrivacyPage />);
+    expect(
+      screen.getByText(
+        'Your X password, session cookies, posts, replies, likes, archive and activity log never leave your computer.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('main')).toHaveTextContent('No content from your X or LinkedIn accounts is ever sent.');
   });
 });
 

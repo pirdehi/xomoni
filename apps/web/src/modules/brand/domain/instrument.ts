@@ -200,12 +200,15 @@ export interface PublicQuestionnaire {
   readonly items: readonly Question[];
 }
 
+/** A test as a person taking it sees it: a Likert test without its scoring key, or a questionnaire. */
+export type PublicInstrument = PublicLikert | PublicQuestionnaire;
+
 /**
  * The instrument without its hidden fields, as `brand_instrument(key)` returns it: a Likert item's `dimension` and
  * `reverse` are the scoring key, which stays in the database, so nobody can steer a result by reading it. Built field
  * by field, so a field added to a definition later is never shown by accident.
  */
-export function publicInstrument(instrument: Instrument): PublicLikert | PublicQuestionnaire {
+export function publicInstrument(instrument: Instrument): PublicInstrument {
   const { key, version, title, intro } = instrument;
   if (instrument.kind === 'questionnaire')
     return {

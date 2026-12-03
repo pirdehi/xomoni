@@ -6,9 +6,15 @@ import { resetNavigation, router, setLocation } from '@test/fakes/navigation';
 import { browserAuth } from '../client/auth';
 import { AUTH_ERROR_MESSAGES } from '../domain/auth-error';
 import { ConfirmEmailLink } from './confirm-email-link';
+import type * as Navigation from './navigation';
+import { replacePage } from './navigation';
 
 vi.mock('../client/auth', () => ({
   browserAuth: { confirmEmailLink: vi.fn() },
+}));
+vi.mock('./navigation', async (actual) => ({
+  ...(await actual<typeof Navigation>()),
+  replacePage: vi.fn(),
 }));
 
 const confirmLink = vi.mocked(browserAuth.confirmEmailLink);
@@ -19,6 +25,7 @@ describe('ConfirmEmailLink', () => {
   beforeEach(() => {
     resetNavigation();
     confirmLink.mockReset();
+    vi.mocked(replacePage).mockReset();
   });
 
   it('does not use up the one-time link just by opening the page', () => {
@@ -41,6 +48,31 @@ describe('ConfirmEmailLink', () => {
     expect(confirmLink).toHaveBeenCalledWith({ token_hash: TOKEN_HASH, type: 'signup', next: '/dashboard' });
     expect(router.replace).toHaveBeenCalledWith('/dashboard');
     expect(router.refresh).toHaveBeenCalled();
+  });
+
+  it.each(['/auth/landing', '/auth/landing?next=%2Fconnect'])(
+    'loads the landing %s anew after a sign-up’s confirmation, for the server to decide (#544)',
+    async (landing) => {
+      setLocation('/auth/confirm', `token_hash=${TOKEN_HASH}&type=email&next=/dashboard`);
+      confirmLink.mockResolvedValue({ ok: true, next: landing });
+      render(<ConfirmEmailLink />);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Confirm and continue' }));
+
+      expect(replacePage).toHaveBeenCalledWith(landing);
+      expect(router.replace).not.toHaveBeenCalled();
+    },
+  );
+
+  it('goes through the client router for any other page, such as a path that only starts like the landing', async () => {
+    setLocation('/auth/confirm', `token_hash=${TOKEN_HASH}&type=recovery`);
+    confirmLink.mockResolvedValue({ ok: true, next: '/auth/landingpage' });
+    render(<ConfirmEmailLink />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+
+    expect(router.replace).toHaveBeenCalledWith('/auth/landingpage');
+    expect(replacePage).not.toHaveBeenCalled();
   });
 
   it('passes missing parameters on as null, for the use case to reject', async () => {

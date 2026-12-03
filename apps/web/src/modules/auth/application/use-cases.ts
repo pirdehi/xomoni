@@ -9,9 +9,15 @@ import {
   validate,
 } from '../domain/credentials';
 import { parseEmailLink } from '../domain/email-link';
-import { ROUTES, safeNextPath, twoFactorPath } from '../domain/routes';
+import { ROUTES, landingPath, safeNextPath, twoFactorPath } from '../domain/routes';
 import { assuranceOf, secondFactorCodeSchema, secondFactorNeeded, type SessionState } from '../domain/two-factor';
-import { signedInWithin, viewerFromClaims, type AccountDetails, type Viewer } from '../domain/viewer';
+import {
+  signedInWithin,
+  viewerFromClaims,
+  type AccountDates,
+  type AccountDetails,
+  type Viewer,
+} from '../domain/viewer';
 import type { AuthGateway, OAuthProvider, TwoFactorGateway } from './ports';
 
 /** Dependencies every auth use case receives from a composition root. */
@@ -80,6 +86,28 @@ export async function nextAfterSignIn(
 }
 
 /**
+ * Where a sign-in that may be the account's first goes (#544), a Google sign-in's callback: the code page first when
+ * the account has an authenticator app, as {@link nextAfterSignIn}; otherwise the landing, which decides on the server
+ * (a new account may start the brand book) and goes on to `next`.
+ */
+export async function nextAfterSignUp(
+  deps: Pick<AuthDeps, 'auth' | 'twoFactor'>,
+  next: string | null,
+): Promise<string> {
+  const state = await getSessionState(deps);
+  return state.status === 'second_factor_needed' ? twoFactorPath(next) : landingPath(next);
+}
+
+/**
+ * When the signed-in account was made and its email confirmed (#544), for the landing after a sign-up; `null` when
+ * signed out or still owing a code from the account's authenticator app, so only a signed-in person is ever told new.
+ */
+export async function getAccountDates(deps: Pick<AuthDeps, 'auth' | 'twoFactor'>): Promise<AccountDates | null> {
+  const state = await getSessionState(deps);
+  return state.status === 'signed_in' ? deps.auth.accountDates() : null;
+}
+
+/**
  * Returns the signed-in person with their current and pending email and their authenticator apps, or `null` when
  * signed out.
  */
@@ -110,7 +138,7 @@ export async function startOAuthSignIn(deps: AuthDeps, provider: OAuthProvider, 
 
 /**
  * Completes OAuth sign-in from the callback's query; returns where to send the browser: the code page first when the
- * account has an authenticator app (#173).
+ * account has an authenticator app (#173), else the landing (#544), since a Google sign-in can make the account.
  */
 export async function completeOAuthSignIn(
   deps: Pick<AuthDeps, 'auth' | 'twoFactor'>,
@@ -118,7 +146,7 @@ export async function completeOAuthSignIn(
 ): Promise<Navigate | AuthFailure> {
   if (!query.code) return authFailure('provider_error', query.error ?? 'missing code');
   const result = await deps.auth.exchangeCode(query.code);
-  return result.ok ? { ok: true, next: await nextAfterSignIn(deps, query.next) } : result;
+  return result.ok ? { ok: true, next: await nextAfterSignUp(deps, query.next) } : result;
 }
 
 /**
@@ -183,7 +211,10 @@ export async function resendConfirmation(deps: AuthDeps, input: FormInput): Prom
   return result.ok || !SAFE_TO_SHOW.has(result.code) ? { ok: true, email: form.value.email } : result;
 }
 
-/** Verifies a link from an email (sign-up, reset, email change) and returns where to go next. */
+/**
+ * Verifies a link from an email (sign-up, reset, email change) and returns where to go next. A sign-up's confirmation
+ * (`email`) is the account's first sign-in, so it goes through the landing (#544), on to the link's `next`.
+ */
 export async function confirmEmailLink(
   { auth }: Pick<AuthDeps, 'auth'>,
   query: { token_hash?: string | null; type?: string | null; next?: string | null },
@@ -191,7 +222,8 @@ export async function confirmEmailLink(
   const link = parseEmailLink(query);
   if (!link) return authFailure('link_invalid_or_expired', 'malformed link');
   const result = await auth.verifyEmailLink(link);
-  return result.ok ? { ok: true, next: link.next } : result;
+  if (!result.ok) return result;
+  return { ok: true, next: link.type === 'email' ? landingPath(link.next) : link.next };
 }
 
 /** Sets a new password for the signed-in account, typically right after a reset link signed the person in. */

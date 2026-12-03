@@ -1,11 +1,11 @@
 import 'server-only';
 import { redirect } from 'next/navigation';
-import { getAccount, getSessionState } from '../application/use-cases';
+import { getAccount, getAccountDates, getSessionState } from '../application/use-cases';
 import { ROUTES, safeNextPath, signInPathFor, twoFactorPath } from '../domain/routes';
-import type { AccountDetails, Viewer } from '../domain/viewer';
+import type { AccountDates, AccountDetails, Viewer } from '../domain/viewer';
 import { authDeps } from './deps';
 
-export type { AccountDetails, Viewer } from '../domain/viewer';
+export type { AccountDates, AccountDetails, Viewer } from '../domain/viewer';
 
 // The super-admin console's pages have their own sign-in page (#516); every other page uses the site's.
 const signInFor = (returnTo?: string) =>
@@ -48,6 +48,14 @@ export async function requireViewer(returnTo?: string): Promise<Viewer> {
   if (state.status === 'signed_out') redirect(signInFor(returnTo));
   if (state.status === 'second_factor_needed') redirect(twoFactorPath(returnTo));
   return state.viewer;
+}
+
+/**
+ * When the signed-in account was made and its email confirmed, for the landing after a sign-up (#544); `null` when
+ * signed out or still owing a code from the account's authenticator app. Asks the provider, so call it once per landing.
+ */
+export async function currentAccountDates(): Promise<AccountDates | null> {
+  return getAccountDates(await authDeps());
 }
 
 /**

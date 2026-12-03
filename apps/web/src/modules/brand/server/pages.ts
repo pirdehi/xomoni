@@ -1,0 +1,153 @@
+import 'server-only';
+// What each brand page reads on the server (#541), after the brand book's access check: My Brand Book's overview
+// (#544), the start page, the tests' overview, a test in progress and a result. Each sends the person where they belong
+// first: to the start page before consent to the current text, to a result once a test is finished, to the test while
+// it isn't; a session that isn't theirs is the site's not-found page, the same as one that doesn't exist.
+//
+// The interview and the analyses (#542): the interview once the four tests are done (before them, the tests), the
+// analyses once an interview is finished (before it, the interview), and one analysis, the person's own or not found.
+// The coach (#546) once the person agreed, at any stage after it.
+import { notFound, redirect } from 'next/navigation';
+import { type AnalysesPage, loadAnalyses, loadAnalysis } from '../application/analyses';
+import type { BrandAi } from '../application/ports';
+import { type CoachPage, loadCoach } from '../application/coach';
+import { type InterviewPage, loadInterview } from '../application/interview';
+import {
+  type BrandFailure,
+  type Overview,
+  type ResultView,
+  loadOverview,
+  loadProfile,
+  loadResult,
+  loadSession,
+} from '../application/use-cases';
+import type { AnalysisRecord } from '../domain/analyses';
+import { allTestsDone } from '../domain/history';
+import { type Journey, journey } from '../domain/journey';
+import { LOAD_FAILED_MESSAGE } from '../domain/problems';
+import { BRAND_ROUTES, analysisPath, resultsPath, testPath } from '../domain/routes';
+import type { TestSession } from '../domain/session';
+import { type BrandProfile, hasCurrentConsent } from '../domain/start';
+import { type BrandDeps, brandDeps, requireBrandSession } from './access';
+import { brandAi } from './ai';
+
+/** A page's data, or the message to show when it couldn't be read. */
+export type PageData<T> = { readonly ok: true; readonly data: T } | { readonly ok: false; readonly message: string };
+
+function couldNotLoad(page: string, failure: BrandFailure): PageData<never> {
+  console.error(`brand: ${page} could not load`, failure.problem, failure.detail);
+  return { ok: false, message: LOAD_FAILED_MESSAGE };
+}
+
+/**
+ * My Brand Book's overview (#544): the person's journey from their stored stage, with the next step. Unlike the tests,
+ * it opens before consent: a person who never started sees where the brand book begins.
+ */
+export async function overviewPageData(deps: BrandDeps = brandDeps): Promise<PageData<{ journey: Journey }>> {
+  const { store } = await requireBrandSession(BRAND_ROUTES.root, deps);
+  const result = await loadProfile(store);
+  if (!result.ok) return couldNotLoad('overview', result);
+  return { ok: true, data: { journey: journey(result.value) } };
+}
+
+/** The start page's data: the person's profile, if any, and whether they already agreed to the current consent. */
+export async function startPageData(
+  deps: BrandDeps = brandDeps,
+): Promise<PageData<{ profile: BrandProfile | null; started: boolean }>> {
+  const { store } = await requireBrandSession(BRAND_ROUTES.start, deps);
+  const result = await loadProfile(store);
+  if (!result.ok) return couldNotLoad('start', result);
+  return { ok: true, data: { profile: result.value, started: hasCurrentConsent(result.value) } };
+}
+
+/** The tests' overview: one card per test, and whether all four are done. Before consent, the start page. */
+export async function testsPageData(deps: BrandDeps = brandDeps): Promise<PageData<Overview & { allDone: boolean }>> {
+  const { store } = await requireBrandSession(BRAND_ROUTES.tests, deps);
+  const result = await loadOverview(store);
+  if (!result.ok) return couldNotLoad('tests', result);
+  if (!hasCurrentConsent(result.value.profile)) redirect(BRAND_ROUTES.start);
+  return { ok: true, data: { ...result.value, allDone: allTestsDone(result.value.cards) } };
+}
+
+/**
+ * A test in progress, to take or pick up where it stopped. Before consent, the start page; once finished, its result;
+ * a session that isn't the person's, the not-found page.
+ */
+export async function testPageData(
+  sessionId: string,
+  deps: BrandDeps = brandDeps,
+): Promise<PageData<{ session: TestSession }>> {
+  const { store } = await requireBrandSession(testPath(sessionId), deps);
+  const result = await loadSession(store, sessionId);
+  if (!result.ok) return couldNotLoad('test', result);
+  if (!hasCurrentConsent(result.value.profile)) redirect(BRAND_ROUTES.start);
+  const { session } = result.value;
+  if (!session) notFound();
+  if (session.status === 'completed') redirect(resultsPath(session.id));
+  return { ok: true, data: { session } };
+}
+
+/** A finished test's result, with the take before it. Still in progress, the test; not the person's, not found. */
+export async function resultPageData(
+  sessionId: string,
+  deps: BrandDeps = brandDeps,
+): Promise<PageData<ResultView & { session: TestSession }>> {
+  const { store } = await requireBrandSession(resultsPath(sessionId), deps);
+  const result = await loadResult(store, sessionId);
+  if (!result.ok) return couldNotLoad('result', result);
+  const { session, previous } = result.value;
+  if (!session) notFound();
+  if (session.status !== 'completed') redirect(testPath(session.id));
+  return { ok: true, data: { session, previous } };
+}
+
+/**
+ * The interview: the latest interview, whether a retake is allowed, and how many came before. Before consent, the
+ * start page; before the four tests are done, the tests.
+ */
+export async function interviewPageData(deps: BrandDeps = brandDeps): Promise<PageData<InterviewPage>> {
+  const { store } = await requireBrandSession(BRAND_ROUTES.interview, deps);
+  const result = await loadInterview(store);
+  if (!result.ok) return couldNotLoad('interview', result);
+  if (!hasCurrentConsent(result.value.profile)) redirect(BRAND_ROUTES.start);
+  if (!result.value.testsDone) redirect(BRAND_ROUTES.tests);
+  return { ok: true, data: result.value };
+}
+
+/**
+ * The analyses: one card per analysis with every earlier one, and what is out of date. Before consent, the start page;
+ * before the four tests, the tests; before a finished interview, the interview.
+ */
+export async function analysesPageData(deps: BrandDeps = brandDeps): Promise<PageData<AnalysesPage>> {
+  const { store } = await requireBrandSession(BRAND_ROUTES.analyses, deps);
+  const result = await loadAnalyses(store);
+  if (!result.ok) return couldNotLoad('analyses', result);
+  if (!hasCurrentConsent(result.value.profile)) redirect(BRAND_ROUTES.start);
+  if (!result.value.testsDone) redirect(BRAND_ROUTES.tests);
+  if (!result.value.interviewDone) redirect(BRAND_ROUTES.interview);
+  return { ok: true, data: result.value };
+}
+
+/** One of the person's analyses, read-only; another person's, or one that doesn't exist, is the not-found page. */
+export async function analysisPageData(
+  analysisId: string,
+  deps: BrandDeps = brandDeps,
+): Promise<PageData<{ analysis: AnalysisRecord }>> {
+  const { store } = await requireBrandSession(analysisPath(analysisId), deps);
+  const result = await loadAnalysis(store, analysisId);
+  if (!result.ok) return couldNotLoad('analysis', result);
+  if (!result.value) notFound();
+  return { ok: true, data: { analysis: result.value } };
+}
+
+/**
+ * The coach: the conversation so far, the questions left today, and where the journey goes next for better answers.
+ * Before consent, the start page; after it, at any stage.
+ */
+export async function coachPageData(deps: BrandDeps = brandDeps, ai: BrandAi = brandAi): Promise<PageData<CoachPage>> {
+  const { store } = await requireBrandSession(BRAND_ROUTES.coach, deps);
+  const result = await loadCoach(store, ai);
+  if (!result.ok) return couldNotLoad('coach', result);
+  if (!hasCurrentConsent(result.value.profile)) redirect(BRAND_ROUTES.start);
+  return { ok: true, data: result.value };
+}

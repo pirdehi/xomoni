@@ -11,6 +11,7 @@ import {
 import type { AuthGateway, FactorList } from '../application/ports';
 import { authDeps } from './deps';
 import {
+  currentAccountDates,
   currentViewer,
   requireAccount,
   requireSecondFactorStep,
@@ -239,5 +240,24 @@ describe('sign-in helpers for the console (#516)', () => {
     expect(secondFactorPath('/product/users?q=a&page=2')).toBe(
       '/login/two-factor?next=%2Fproduct%2Fusers%3Fq%3Da%26page%3D2',
     );
+  });
+});
+
+describe('currentAccountDates (#544)', () => {
+  it('gives a signed-in account’s dates, read from the provider', async () => {
+    const gateway = session();
+    expect(await currentAccountDates()).toEqual({
+      createdAt: '2026-12-02T09:00:00Z',
+      confirmedAt: '2026-12-02T09:01:00Z',
+    });
+    expect(gateway.accountDates).toHaveBeenCalledOnce();
+  });
+
+  it('is null when signed out, or while a code from the account’s app is owed', async () => {
+    session(SIGNED_OUT);
+    expect(await currentAccountDates()).toBeNull();
+    const owing = session({}, WITH_APP);
+    expect(await currentAccountDates()).toBeNull();
+    expect(owing.accountDates).not.toHaveBeenCalled();
   });
 });

@@ -26,3 +26,12 @@ export function useSignedInNavigation(): (path: string) => void {
 export function loadPage(path: string, location: Pick<Location, 'assign'> = window.location): void {
   location.assign(path);
 }
+
+/**
+ * Leaves this page for `path` with a full load that takes this page's place in the history, for a route handler the
+ * client router can't render, such as the landing after a sign-up (#544): Back then skips the confirmation page, whose
+ * link is used up. `path` must already be a same-site path.
+ */
+export function replacePage(path: string, location: Pick<Location, 'replace'> = window.location): void {
+  location.replace(path);
+}

@@ -14,14 +14,28 @@ export function charCount(text: string): number {
 }
 
 /**
- * A string that isn't blank and has at most `max` characters (code points). It is kept exactly as written: plain text,
- * never HTML, and never trimmed, so what a person typed is what is stored.
+ * What looks like an HTML or XML tag: `<` then a letter, `/` or `!`, up to the next `>` (`<b>`, `</p>`, `<br/>`,
+ * `<!-- -->`, `<script src=…>`). A `<` that a letter doesn't follow is prose (`< 5 years`, `x <= 3`, `<3`), and passes.
+ */
+export const MARKUP_TAG = /<\/?[a-z!][^>]*>/i;
+
+/** Whether `text` holds what looks like an HTML or XML tag ({@link MARKUP_TAG}). */
+export function hasMarkup(text: string): boolean {
+  return MARKUP_TAG.test(text);
+}
+
+/**
+ * A string that isn't blank, has at most `max` characters (code points) and holds no HTML or XML tag (#542: the
+ * brand book's text is plain text, so a tag in it is refused rather than stored and shown as text). It is kept
+ * exactly as written, never trimmed or cleaned, so what a person typed or the AI wrote is what is stored. A literal
+ * `<` in prose (`< 5 years`) passes.
  */
 export function plainText(max: number) {
   return z
     .string()
     .refine((text) => text.trim() !== '', { message: 'Write something here.' })
-    .refine((text) => charCount(text) <= max, { message: `At most ${max} characters.` });
+    .refine((text) => charCount(text) <= max, { message: `At most ${max} characters.` })
+    .refine((text) => !hasMarkup(text), { message: 'Plain text only, with no HTML tags.' });
 }
 
 /** The problems zod found, one line each, with where: `items.3.dimension: No dimension "x".` */

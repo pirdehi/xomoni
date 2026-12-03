@@ -14,7 +14,10 @@ export const instant = false;
 /** The route's one segment: the account's id. */
 type Props = { params: Promise<{ id: string }> };
 
-/** `/product/users/<id>`: one account and the super-admin's actions on it (#516); a 404 for everyone else. */
+/**
+ * `/product/users/<id>`: one account, its brand journey and the super-admin's actions on it (#516, #545); a 404 for
+ * everyone else.
+ */
 export default function ConsoleUserPage({ params }: Props) {
   return (
     <Suspense fallback={<ConsoleSkeleton />}>
@@ -24,6 +27,6 @@ export default function ConsoleUserPage({ params }: Props) {
 }
 
 async function User({ params }: { params: Promise<{ id: string }> }) {
-  const { user, admin } = await loadUserPage((await params).id);
-  return <UserDetailView user={user} viewerId={admin.id} />;
+  const { user, brand, admin } = await loadUserPage((await params).id);
+  return <UserDetailView user={user} viewerId={admin.id} brand={brand.ok ? brand.value : 'failed'} />;
 }

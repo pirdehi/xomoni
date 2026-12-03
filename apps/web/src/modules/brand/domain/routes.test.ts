@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest';
+import { BRAND_ROUTES, analysisPath, bookVersionPath, isBrandPath, resultsPath, testPath } from './routes';
+
+describe('the brand book’s addresses (#541)', () => {
+  it('builds a test’s page and its results from the session’s id, encoded', () => {
+    expect(testPath('abc')).toBe('/brand/tests/abc');
+    expect(resultsPath('abc')).toBe('/brand/tests/abc/results');
+    expect(testPath('a/b?c')).toBe('/brand/tests/a%2Fb%3Fc');
+  });
+
+  it('builds an analysis’s page from its id, encoded (#542)', () => {
+    expect(BRAND_ROUTES.interview).toBe('/brand/interview');
+    expect(BRAND_ROUTES.analyses).toBe('/brand/analyses');
+    expect(analysisPath('abc')).toBe('/brand/analyses/abc');
+    expect(analysisPath('a/b?c')).toBe('/brand/analyses/a%2Fb%3Fc');
+  });
+
+  it('knows every brand page and nothing else', () => {
+    for (const path of [
+      BRAND_ROUTES.root,
+      BRAND_ROUTES.start,
+      BRAND_ROUTES.tests,
+      resultsPath('x'),
+      BRAND_ROUTES.interview,
+      BRAND_ROUTES.analyses,
+      analysisPath('x'),
+      BRAND_ROUTES.coach,
+    ])
+      expect(isBrandPath(path), path).toBe(true);
+    for (const path of ['/brands', '/branding/start', '/', '/dashboard/brand'])
+      expect(isBrandPath(path), path).toBe(false);
+  });
+
+  it('names the later tasks’ pages, every one under the brand book’s prefix (#544)', () => {
+    expect([BRAND_ROUTES.interview, BRAND_ROUTES.analyses, BRAND_ROUTES.book, BRAND_ROUTES.coach]).toEqual([
+      '/brand/interview',
+      '/brand/analyses',
+      '/brand/book',
+      '/brand/coach',
+    ]);
+    for (const path of [BRAND_ROUTES.interview, BRAND_ROUTES.analyses, BRAND_ROUTES.book, BRAND_ROUTES.coach])
+      expect(isBrandPath(path), path).toBe(true);
+  });
+
+  it('points to the privacy policy’s section on the brand book', () => {
+    expect(BRAND_ROUTES.privacy).toBe('/privacy#brand-book');
+  });
+});
+
+describe('the brand book’s addresses (#543)', () => {
+  it('has the book, its editor, its versions and its print view, and one version by its id, encoded', () => {
+    expect(BRAND_ROUTES.book).toBe('/brand/book');
+    expect(BRAND_ROUTES.bookEdit).toBe('/brand/book/edit');
+    expect(BRAND_ROUTES.bookVersions).toBe('/brand/book/versions');
+    expect(BRAND_ROUTES.bookPrint).toBe('/brand/book/print');
+    expect(bookVersionPath('abc')).toBe('/brand/book/versions/abc');
+    expect(bookVersionPath('a/b?c')).toBe('/brand/book/versions/a%2Fb%3Fc');
+    for (const path of [BRAND_ROUTES.book, BRAND_ROUTES.bookEdit, BRAND_ROUTES.bookPrint, bookVersionPath('x')])
+      expect(isBrandPath(path), path).toBe(true);
+  });
+});

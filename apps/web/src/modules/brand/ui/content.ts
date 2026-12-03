@@ -1,0 +1,105 @@
+// The brand book's words on the start page, the tests and the results (#541). Plain, non-clinical: the tests give
+// brand insight, never a diagnosis (ADR-0052). What is stored, who sees it and which AI processor reads the answers
+// follow ADR-0050 and ADR-0051; the privacy policy's section on the brand book says it in full.
+import { BRAND_AI_PROCESSOR } from '../domain/privacy';
+
+/** The note on every test and result. */
+export const NON_CLINICAL_NOTE = 'Brand insight, not a psychological assessment.';
+
+/** The start page's lead. */
+export const START_LEAD =
+  'Tell us what you want from your brand, then agree to how your answers are used. Four short tests follow, about 25 minutes in all, each answer saved as you give it.';
+
+/** What the start page says to a person who already agreed to the current consent. */
+export const ALREADY_STARTED =
+  'You’ve already started. Change your answers here and agree again, or go on to your tests.';
+
+/** The consent's summary: what is stored, who can see it, the AI processor, and deleting and downloading. */
+export const CONSENT_POINTS: readonly string[] = [
+  'Xomoni stores your goal, role and career stage, your answers to the tests and their results on its server, and later your interview, analyses and brand book.',
+  'Xomoni’s administrators can view your answers, results, analyses and brand book, to support you and to improve the quality of what Xomoni makes. Every view is logged.',
+  `Your answers are sent to Xomoni’s AI processor, ${BRAND_AI_PROCESSOR.name}, to make your analyses and your brand book.`,
+  'You can delete all of your brand data, or download it, at any time.',
+  'The tests give brand insight, not a psychological assessment. They are for people 18 or over.',
+];
+
+/** The tests' overview's lead. */
+export const TESTS_LEAD =
+  'Four tests, about 25 minutes in all. Each answer is saved as you give it, so you can stop and come back where you left off.';
+
+/** The overview before any test is begun. */
+export const NO_TEST_BEGUN = 'You haven’t started a test yet. Begin with the first one; you can stop at any time.';
+
+/** The overview when no test is available. */
+export const NO_TESTS = 'The tests aren’t available right now. Come back a little later.';
+
+/** The overview once all four are done. */
+export const ALL_DONE =
+  'All four tests are done. You can look at each result, or retake a test: earlier results are kept.';
+
+/** What a retake does, in the dialog that asks first. */
+export const RETAKE_EXPLAINED =
+  'You’ll answer every question again from the start. Your earlier result is kept, and your new result shows how it changed.';
+
+// My Brand Book (#544).
+
+/** What My Brand Book is, under its title. */
+export const OVERVIEW_LEAD =
+  'Your personal brand, worked out with you: four short tests, a short interview with Xomoni’s brand AI, three analyses, and a 20-section brand book that is yours to edit.';
+
+/** The overview for a person who hasn't started: calm, with what to expect. */
+export const OVERVIEW_EMPTY =
+  'You haven’t started yet. It begins with your goal and four short tests, about 25 minutes in all. Every answer is saved as you give it, so you can stop and come back.';
+
+/** The dashboard card's lead, for a person who never started. */
+export const CARD_LEAD =
+  'Four short tests and a short interview, then Xomoni’s brand AI writes your 20-section brand book. Start in a few minutes and stop at any time.';
+
+/** Before the dashboard card's next step, for a person on their way. */
+export const CARD_NEXT = 'Your next step:';
+
+/** A step whose page isn't open yet. */
+export const STEP_SOON = 'This step opens soon. We’ll show it here as soon as it does.';
+
+/** The extension, offered as a later, optional step. */
+export const EXTENSION_OPTIONAL =
+  'Optional. Xomoni’s browser extension cleans up and watches your X account. Your brand book doesn’t need it, so add it whenever you like.';
+
+// ── The interview and the analyses (#542) ─────────────────────────────────────────────────────
+
+/** The note on the interview's and the analyses' pages: what the brand AI writes is insight, never a diagnosis. */
+export const NOT_A_DIAGNOSIS = 'Brand insight, not a diagnosis.';
+
+/** The interview's lead. */
+export const INTERVIEW_LEAD =
+  'A few follow-up questions from Xomoni’s brand AI, written for you from your tests, to fill the gaps before your analyses. Answer in your own words; examples, moments and numbers help most.';
+
+/** What the page says while the brand AI writes the questions. */
+export const PREPARING_QUESTIONS = 'Writing your questions… This takes up to a minute.';
+
+/** How an answer is kept. */
+export const ANSWER_HINT = 'Your answer is saved when you go on, exactly as you wrote it.';
+
+/** Once every question is answered, before finishing. */
+export const ALL_ANSWERED = 'You’ve answered every question. Finish your interview to go on to your analyses.';
+
+/** A finished interview. */
+export const INTERVIEW_DONE_TEXT = 'Your interview is done. Your analyses build on it.';
+
+/** What a retake of the interview does, in the dialog that asks first. */
+export const INTERVIEW_RETAKE_EXPLAINED =
+  'You retook a test since this interview, so Xomoni’s brand AI will write new questions for your latest results. This interview and its answers are kept.';
+
+/** The analyses' lead. */
+export const ANALYSES_LEAD =
+  'Three short analyses from your tests and interview, each one to two pages: your archetype, your personality and your professional profile. Each takes up to a minute to make, and every one is kept.';
+
+/** When an analysis is out of date: a test or the interview was retaken since. */
+export const ANALYSES_OUTDATED =
+  'You retook a test or the interview since some of these analyses were made. Update them to use your latest answers; the current ones are kept.';
+
+/** When a test was retaken since the interview, on the analyses page. */
+export const INTERVIEW_OUTDATED = 'You retook a test since your interview. You can retake the interview first, too.';
+
+/** The interview's step on the tests' overview, once all four are done. */
+export const GO_TO_INTERVIEW = 'Go on to your interview';

@@ -21,7 +21,7 @@ import {
   Clock16Regular,
   LockClosed16Regular,
 } from '@fluentui/react-icons';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { ButtonLink, TextLink } from '@/shared/ui/links';
 import { formatDay } from '../domain/history';
 import {
@@ -449,7 +449,12 @@ export function BrandRoadmap({
 
       {roadmap.glance ? (
         <>
-          {glance ?? <BrandGlanceSlot glance={roadmap.glance} label={roadmap.now.label} href={roadmap.now.href} />}
+          {/* The card comes from the server's page (#566): keyed, so React never takes it for a list's child. */}
+          {glance ? (
+            <Fragment key="glance-card">{glance}</Fragment>
+          ) : (
+            <BrandGlanceSlot glance={roadmap.glance} label={roadmap.now.label} href={roadmap.now.href} />
+          )}
           <WhatComesNext />
         </>
       ) : (

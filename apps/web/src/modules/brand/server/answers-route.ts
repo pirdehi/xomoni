@@ -52,6 +52,13 @@ const STATUS: Readonly<Record<BrandProblem, number>> = {
   ai_tomorrow: 429,
   ai_unavailable: 503,
   ai_retry: 503,
+  // The brand book's (#543), likewise.
+  analyses_needed: 409,
+  no_book: 404,
+  book_stale: 409,
+  invalid_book: 422,
+  book_too_large: 413,
+  sections_pending: 409,
 };
 
 const NO_STORE = { 'Cache-Control': 'no-store' };

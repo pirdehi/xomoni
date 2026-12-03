@@ -13,6 +13,10 @@
 // And *Delete my brand data*, from the account page (#547, ADR-0050). It needs no switch, since only someone with brand
 // data sees it, but it checks the session again too (`requireViewer`), then the typed word, before the database is
 // asked; the database deletes the caller's rows only, in one transaction. Nothing here acts on X (ADR-0006).
+//
+// The brand book (#543): creating it, making each section, putting it together, saving an edit, restoring a version
+// and recording an export. Their work is in `book-actions.ts`; they are here because a page may call the server only
+// through this file.
 import { redirect } from 'next/navigation';
 import { requireViewer } from '@/modules/auth/server/session';
 import { type AnalysisMode, makeAnalysis } from '../application/analyses';
@@ -34,6 +38,14 @@ import { BRAND_ROUTES, resultsPath, testPath } from '../domain/routes';
 import type { StartField } from '../domain/start';
 import { requireBrandSession } from './access';
 import { brandAi } from './ai';
+import {
+  createBrandBookWork,
+  finishBrandBookWork,
+  generateBookSectionWork,
+  recordBookExportWork,
+  restoreBookVersionWork,
+  saveBrandBookWork,
+} from './book-actions';
 import { brandDataStore } from './brand-data';
 import { aiLimiter, brandOnce, coachLimiter, interviewLimiter } from './limits';
 
@@ -221,4 +233,50 @@ export async function deleteMyBrandData(form: FormData): Promise<BrandDataAction
   await requireViewer('/account');
   const outcome = await deleteBrandData(await brandDataStore(), form.get('confirm'));
   return outcome.ok ? { deleted: true } : { error: DELETE_MESSAGES[outcome.problem] };
+}
+
+// ── The brand book (#543) ────────────────────────────────────────────────────────────────────
+
+export type { BookActionState } from './book-actions';
+
+/**
+ * *Create my brand book*: starts the person's book and queues its twenty sections, once their analyses are made. The
+ * book they already have comes back as it is, so a double click or a second tab never starts two. Takes nothing from
+ * the page. Before the analyses, the step the person is on.
+ */
+export async function createBrandBook(): ReturnType<typeof createBrandBookWork> {
+  return createBrandBookWork();
+}
+
+/**
+ * Makes one section of the person's book with the brand AI, `{ book, section }`: the book's id and the section's key.
+ * A done section comes back with no call, so a reload or a second tab never makes it twice; one being made elsewhere
+ * is `busy`. A failure is kept on the section and comes back as a calm message.
+ */
+export async function generateBookSection(input: unknown): ReturnType<typeof generateBookSectionWork> {
+  return generateBookSectionWork(input);
+}
+
+/** Puts the person's twenty sections together as their book's first version, once all are made; its id. */
+export async function finishBrandBook(bookId: unknown): ReturnType<typeof finishBrandBookWork> {
+  return finishBrandBookWork(bookId);
+}
+
+/**
+ * Saves the person's edit: `{ book, base, title?, sections? }`, the book, the version the edit started from, the title
+ * and the sections that changed, each checked by the blocks' rules (plain text, the limits). The sections make a new
+ * version; an edit over a version saved meanwhile in another tab is refused as stale.
+ */
+export async function saveBrandBook(input: unknown): ReturnType<typeof saveBrandBookWork> {
+  return saveBrandBookWork(input);
+}
+
+/** Restores one of the person's earlier versions as a new version, so nothing is lost; the version shown after it. */
+export async function restoreBookVersion(versionId: unknown): ReturnType<typeof restoreBookVersionWork> {
+  return restoreBookVersionWork(versionId);
+}
+
+/** Records that the person printed or saved their book as a PDF, which moves them to `book_edited`. */
+export async function recordBookExport(bookId: unknown): ReturnType<typeof recordBookExportWork> {
+  return recordBookExportWork(bookId);
 }

@@ -16,7 +16,7 @@ export type LaterPage = 'interview' | 'analyses' | 'book' | 'coach';
 export const BUILT_PAGES: Readonly<Record<LaterPage, boolean>> = {
   interview: true,
   analyses: true,
-  book: false,
+  book: true,
   coach: true,
 };
 

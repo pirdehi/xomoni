@@ -5,7 +5,7 @@
 
 # Xomoni
 
-**Digital footprint manager.** Manage your digital footprint, starting with X: review and remove your own old posts, replies, reposts and likes from a dashboard on your computer. No API keys. Paced to stay within X's limits.
+**Your Brand Management System.** Xomoni designs your personal brand with you, gives you a brand book you can edit, and helps you create content that fits it on LinkedIn and X. For X, the extension reviews and removes your own old posts, replies, reposts and likes from a dashboard on your computer. No API keys. Paced to stay within X's limits.
 
 [![CI](https://github.com/pirdehi/xomoni/actions/workflows/ci.yml/badge.svg)](https://github.com/pirdehi/xomoni/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)

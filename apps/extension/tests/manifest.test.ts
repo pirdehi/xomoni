@@ -173,6 +173,11 @@ describe('the manifest names the product (#312)', () => {
       expect(text).not.toMatch(/X account manager/i);
       expect(text).not.toMatch(/twitter/i);
     }
-    expect(String(manifest.description)).toMatch(/^Manage your digital footprint/);
+  });
+
+  it('brand first, never X first: the summary ties the tools to your brand and never says "starting with X" (#548)', () => {
+    const summary = String(manifest.description);
+    expect(summary).not.toMatch(/start(s|ing)? with X/i);
+    expect(summary).toMatch(/your brand\.$/);
   });
 });

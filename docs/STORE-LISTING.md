@@ -81,7 +81,7 @@ The short description follows the name (#312). The detailed description needs th
 At most 132 characters; the manifest carries it, and a test checks they agree:
 
 <!-- summary:start -->
-Manage your digital footprint, starting with X: review and remove your old posts, replies, reposts and likes, on your computer.
+Review and remove your old posts, replies, reposts and likes on X, on your computer, so your record fits your brand.
 <!-- summary:end -->
 
 ### Detailed description

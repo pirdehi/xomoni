@@ -286,7 +286,9 @@ test.describe('the terms of sale and the refund policy (#420)', () => {
     await expect(heading(page, 'Refund Policy')).toBeVisible();
     await page.goBack();
     await expect(page).toHaveURL(/\/$/);
-    await expect(heading(page, 'Design your personal brand. Then live it, every day.')).toBeVisible();
+    await expect(
+      heading(page, 'Who am I? What’s my purpose? What are my core values? What’s my legacy?'),
+    ).toBeVisible();
   });
 
   test(

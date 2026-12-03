@@ -6,6 +6,14 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Changed
 
+- **xomoni.com's home page opens with the threshold scene** (#571). On the right, stairs rise to a door standing in the sky, with warm light inside it, and a ghostly traveller in a long coat and a scarf climbs them; clouds drift slowly, the door's light breathes and dust rises in it. On the left, the four questions every personal brand begins with take turns, each rising out of a cloud and dissolving back into it: *Who am I?*, *What's my purpose?*, *What are my core values?* and *What's my legacy?*
+  - Under them: every personal brand begins with these four questions, and Xomoni helps you answer them, with *Get your brand book* and *See how it works*. While the brand book isn't open yet, it says the brand book *will* help, offers *Create your account*, and says it opens soon.
+  - Along the bottom, the four questions in a row, the current one marked. They take the place of the four short promises under the buttons, which the page still makes further down.
+  - Over the hero, the header has no bar: its links sit in a glass pill, and *Get your brand book* is an orange button beside *Sign in*. Every link and the phone's menu are as before.
+  - *Pause motion* stops everything that moves. Motion also stops when the hero is off screen or the tab is hidden, and with *reduce motion* on, nothing drifts and the questions only fade from one to the next.
+  - On a phone, the words come first and the scene below them.
+  - The scene is drawn on the server, so the page arrives ready and with nothing to run first; its fonts come from xomoni.com, never from a font service.
+
 - **xomoni.com is brand first: your brand roadmap is home after sign-in** (#565). While the brand book is on, signing in without asking for a page opens *Your brand roadmap*, for new and existing accounts alike. A page you asked for, such as one from the extension, still opens instead.
   - The roadmap shows every step to your brand book: your goal and consent, four tests, the interview with the brand AI, your analyses, your 20-section brand book, your visual identity and your goals and 90-day plan from the book. Each step says what it gives you, how long it takes, and whether it is done, now or next, with one button for the step to do now. Each of the four tests shows its own status, with *See results* and *Retake*.
   - Content help on LinkedIn and X is listed as coming next, and marked *Not open yet*.

@@ -49,7 +49,7 @@ const FOOTER = [
 
 /** The pages with the site's header and its phone menu, each with its main heading. */
 const PUBLIC_PAGES = [
-  ['/', 'Design your personal brand. Then live it, every day.'],
+  ['/', 'Who am I? What’s my purpose? What are my core values? What’s my legacy?'],
   ['/install', 'Install Xomoni'],
   ['/risks', 'Before you start: the risks'],
   ['/privacy', 'Privacy Policy'],

@@ -1,0 +1,153 @@
+// @vitest-environment happy-dom
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { TRAVELLER } from '../domain/hero-scene';
+import { HeroScene } from './hero-scene';
+import css from './home-hero.module.css';
+
+// The scene as the server sends it: static markup, parsed back into a document to read it (no styles: the tests'
+// DOM takes none, so the motion rules are checked on the classes each layer carries).
+function scene(): Document {
+  return new DOMParser().parseFromString(renderToStaticMarkup(<HeroScene />), 'text/html');
+}
+
+/** A class of the hero's CSS Module, which must exist. */
+function cls(key: string): string {
+  const name = css[key];
+  if (!name) throw new Error(`home-hero.module.css has no .${key}`);
+  return name;
+}
+const classes = (element: Element) => (element.getAttribute('class') ?? '').split(/\s+/).filter(Boolean);
+const has = (element: Element, key: string) => classes(element).includes(cls(key));
+const layers = (doc: Document) => [...doc.querySelectorAll(`.${cls('stage')} > svg, .${cls('stage')} > span`)];
+const part = (element: Element) => element.getAttribute('data-part');
+
+describe('HeroScene (#571)', () => {
+  it('is static markup, the same every time, with no script and nothing from another host', () => {
+    const html = renderToStaticMarkup(<HeroScene />);
+    expect(renderToStaticMarkup(<HeroScene />)).toBe(html);
+    expect(html).not.toMatch(/<script|on[a-z]+=|javascript:/i);
+    expect(html).not.toMatch(/https?:\/\//);
+  });
+
+  it('draws the scene back to front: sky, far clouds, the door, the stairs, the traveller, dust, near clouds, grain', () => {
+    const doc = scene();
+    const order = layers(doc).map((layer) => {
+      if (has(layer, 'sky')) return 'sky';
+      if (has(layer, 'grain')) return 'grain';
+      if (has(layer, 'defs')) return 'defs';
+      return part(layer);
+    });
+    const squeezed = order.filter((name, i) => name !== order[i - 1]);
+    expect(squeezed).toEqual([
+      'defs',
+      'sky',
+      'cloud-far',
+      'halo',
+      'door',
+      'door-light',
+      'cloud-mid',
+      'spill',
+      'stairs',
+      'aura',
+      'traveller',
+      'mist',
+      'mote',
+      'cloud-near',
+      'grain',
+    ]);
+    expect(order.filter((name) => name === 'mote')).toHaveLength(16);
+  });
+
+  it('gives every moving part an element of its own, and moves nothing inside an SVG', () => {
+    const doc = scene();
+    const moving = ['drift', 'glow', 'spill', 'mote'];
+    for (const layer of layers(doc))
+      for (const inner of layer.querySelectorAll('*'))
+        for (const name of moving) expect(has(inner, name), `${inner.tagName} inside a layer moves`).toBe(false);
+    const count = (name: string) => layers(doc).filter((layer) => has(layer, name)).length;
+    // Nine clouds drift; the door's halo, its light and the traveller's aura breathe; the light spills; dust rises.
+    expect(count('drift')).toBe(9);
+    expect(count('glow')).toBe(3);
+    expect(count('spill')).toBe(1);
+    expect(count('mote')).toBe(16);
+    // Which parts: the clouds drift, the halo, the door's light and the aura breathe.
+    expect(
+      layers(doc)
+        .filter((layer) => has(layer, 'glow'))
+        .map(part),
+    ).toEqual(['halo', 'door-light', 'aura']);
+    expect(
+      layers(doc)
+        .filter((layer) => has(layer, 'drift'))
+        .every((layer) => part(layer)?.startsWith('cloud-')),
+    ).toBe(true);
+  });
+
+  it('paints each cloud alone in its layer, so its paint filter is drawn once and the layer moves as a picture', () => {
+    const doc = scene();
+    for (const layer of layers(doc).filter((l) => l.querySelector('[filter*="hero-paint"]'))) {
+      expect(has(layer, 'drift')).toBe(true);
+      expect(layer.querySelectorAll('linearGradient[id^="hero-cloud-"]')).toHaveLength(1);
+      // It drifts by a share of its own width, set on the layer.
+      const style = layer.getAttribute('style') ?? '';
+      expect(style).toMatch(/--dur:\d+s/);
+      expect(style).toMatch(/--from:-[\d.]+%/);
+      expect(style).toMatch(/--to:[\d.]+%/);
+    }
+  });
+
+  it('defines every gradient, filter and mask it uses, each id once', () => {
+    const doc = scene();
+    const ids = [...doc.querySelectorAll('[id]')].map((element) => element.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const id of ids) expect(id.startsWith('hero-')).toBe(true);
+    const used = [...doc.body.innerHTML.matchAll(/url\(#([\w-]+)\)/g)].map((m) => m[1]);
+    expect(used.length).toBeGreaterThan(20);
+    for (const id of used) expect(ids, `url(#${id})`).toContain(id);
+  });
+
+  it('draws the approved traveller: every path, fading to the feet, lit along the right, with after-images and mist', () => {
+    const doc = scene();
+    const paths = [...doc.querySelectorAll('path')].map((p) => p.getAttribute('d'));
+    for (const [part, d] of Object.entries(TRAVELLER)) expect(paths, part).toContain(d);
+    const body = doc.querySelector('g[mask="url(#hero-ghost)"]')!;
+    expect(body).toHaveAttribute('filter', 'url(#hero-fig-soft)');
+    expect(body).toHaveAttribute('opacity', '0.94');
+    expect(doc.querySelector('#hero-ghost-fade stop:last-child')).toHaveAttribute('stop-opacity', '0.18');
+    // The rim light: six strokes from the door along the right side, blended as light.
+    const rim = body.querySelector('g[stroke="#ffdca2"]')!;
+    expect(rim.querySelectorAll('path')).toHaveLength(6);
+    expect(rim.getAttribute('style')).toContain('mix-blend-mode:screen');
+    // The scarf thins into air.
+    expect(doc.querySelector('#hero-scarf stop:last-child')).toHaveAttribute('stop-opacity', '0');
+    // Two after-images of the steps just taken.
+    expect([...doc.querySelectorAll('g[fill="#e9efff"]')].map((g) => g.getAttribute('opacity'))).toEqual([
+      '0.07',
+      '0.15',
+    ]);
+    // The aura breathes as the door's light does; the mist at the feet is light on the steps.
+    const aura = doc.querySelector('ellipse[fill="#ffe3ae"]')!;
+    expect(has(aura.closest('svg')!, 'glow')).toBe(true);
+    expect(has(aura.closest('svg')!, 'screen')).toBe(true);
+    // The prototype's 0.34 was overridden by its breathing: the aura breathes from 0.78 to 1, as approved.
+    expect(aura).not.toHaveAttribute('opacity');
+    expect(has(doc.querySelector('g[fill="#fff1d6"]')!.closest('svg')!, 'screen')).toBe(true);
+  });
+
+  it('places every layer on the canvas in percent, so the scene scales as one picture', () => {
+    for (const layer of layers(scene()).filter((l) => has(l, 'layer') || has(l, 'mote'))) {
+      const style = layer.getAttribute('style') ?? '';
+      for (const side of ['left', 'top', 'width', 'height']) expect(style).toMatch(new RegExp(`${side}:-?[\\d.]+%`));
+    }
+  });
+
+  it('raises each mote by its own size’s share of the rise, from below its brightest', () => {
+    for (const mote of layers(scene()).filter((l) => part(l) === 'mote')) {
+      const style = mote.getAttribute('style') ?? '';
+      expect(style).toMatch(/--rise:-\d+(\.\d+)?%/);
+      expect(style).toMatch(/--delay:-[\d.]+s/);
+      expect(style).toMatch(/--o:0\.\d+/);
+    }
+  });
+});

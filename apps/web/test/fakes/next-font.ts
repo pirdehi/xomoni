@@ -1,19 +1,25 @@
 // Stands in for `next/font/google` in unit tests (aliased in vitest.config.mts). Next.js's compiler replaces each
 // loader call at build time; outside it, the real module only throws. Each fake loader returns what the compiled one
 // does, `{ className, style: { fontFamily } }`, with the family's own name first in the stack, so a component test can
-// tell which font a specimen is drawn in.
+// tell which font a specimen is drawn in. A loader given a `variable` returns its class as `variable` too, as the
+// compiled one does for the CSS-variable method (the hero's fonts, #571).
 
 /** The options a test sees a loader called with (the real ones take more; the fake reads only the fallbacks). */
 interface FontOptions {
   readonly fallback?: readonly string[];
+  readonly variable?: string;
 }
 
 /** A loader for `family`, as the compiled one returns it. */
 function loader(family: string) {
-  return (options: FontOptions = {}) => ({
-    className: `font-${family.toLowerCase().replace(/\s+/g, '-')}`,
-    style: { fontFamily: [`'${family}'`, ...(options.fallback ?? [])].join(', ') },
-  });
+  return (options: FontOptions = {}) => {
+    const className = `font-${family.toLowerCase().replace(/\s+/g, '-')}`;
+    return {
+      className,
+      style: { fontFamily: [`'${family}'`, ...(options.fallback ?? [])].join(', ') },
+      variable: `${className}-variable`,
+    };
+  };
 }
 
 /** Playfair Display. */

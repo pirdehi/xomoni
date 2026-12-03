@@ -5,7 +5,8 @@ import { expect, test } from './support/test';
 // The home page as Your Brand Management System (#528), as #548 rewrote it brand first: its user scenarios,
 // docs/scenarios/528-home-brand-system.md. The brand book's own scenarios are in brand-home.spec.ts (#548).
 
-const H1 = 'Design your personal brand. Then live it, every day.';
+// The hero's heading since #571: the four questions every personal brand begins with.
+const H1 = 'Who am I? What’s my purpose? What are my core values? What’s my legacy?';
 const STEPS = ['Discover', 'Design', 'Plan', 'Grow'];
 const TOOLS = [
   'Your post history',
@@ -37,8 +38,9 @@ test.describe('the home page: Your Brand Management System (#528, #548)', { tag:
     await expect(page).toHaveTitle('Xomoni — Your Brand Management System');
     await expect(page.getByRole('heading', { level: 1, name: H1 })).toBeVisible();
     const hero = main(page).locator('section').first();
-    await expect(hero).toContainText('Your Brand Management System');
-    await expect(hero).toContainText('on LinkedIn and X');
+    await expect(hero).toContainText('Personal branding · Your brand book first');
+    await expect(hero).toContainText('Xomoni helps you answer them, step by step');
+    await expect(main(page)).toContainText('on LinkedIn and X');
     await expect(main(page)).not.toContainText('starting with X');
   });
 

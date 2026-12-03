@@ -50,9 +50,10 @@ const useStyles = makeStyles({
 /**
  * "Sign in" for visitors; for signed-in people, a Dashboard button (except on the dashboard) and a menu named after
  * their email with the dashboard, the account page and "Sign out". The session comes from this browser's cookie (`watchSessionEmail`),
- * so it only decides what is shown; a placeholder holds the space until it is read.
+ * so it only decides what is shown; a placeholder holds the space until it is read. `signInClassName` adds to "Sign
+ * in"'s look, such as the home page's glass over its hero (#571).
  */
-export function HeaderAccount() {
+export function HeaderAccount({ signInClassName }: { signInClassName?: string } = {}) {
   const s = useStyles();
   const pathname = usePathname();
   const person = useSession();
@@ -60,7 +61,7 @@ export function HeaderAccount() {
   if (person === undefined) return <span className={s.placeholder} aria-hidden data-testid="account-loading" />;
   if (person === null) {
     return (
-      <ButtonLink href={ACCOUNT_PATHS.signIn} appearance="primary">
+      <ButtonLink href={ACCOUNT_PATHS.signIn} appearance="primary" className={signInClassName}>
         Sign in
       </ButtonLink>
     );

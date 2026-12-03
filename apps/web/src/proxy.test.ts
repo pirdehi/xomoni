@@ -16,7 +16,7 @@ describe('proxy', () => {
     const request = new NextRequest('https://xomoni.test/dashboard');
 
     expect(await proxy(request)).toBe(response);
-    expect(updateSession).toHaveBeenCalledWith(request);
+    expect(updateSession).toHaveBeenCalledWith(request, { superadminsOnly: false });
   });
 
   it('runs on every page that needs a session and every guest-only page', () => {
@@ -48,6 +48,23 @@ describe('proxy', () => {
       const on = NextResponse.next();
       vi.mocked(updateSession).mockResolvedValue(on);
       expect(await proxy(new NextRequest('https://xomoni.test/brand/start'))).toBe(on);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('keeps a brand page for super-admins only while the brand book is in preview, and nothing else (#564)', async () => {
+    vi.mocked(updateSession).mockClear();
+    vi.stubEnv('BRAND_BOOK', 'preview');
+    try {
+      const next = NextResponse.next();
+      vi.mocked(updateSession).mockResolvedValue(next);
+      const brand = new NextRequest('https://xomoni.test/brand/start');
+      expect(await proxy(brand)).toBe(next);
+      expect(updateSession).toHaveBeenLastCalledWith(brand, { superadminsOnly: true });
+      const dashboard = new NextRequest('https://xomoni.test/dashboard');
+      await proxy(dashboard);
+      expect(updateSession).toHaveBeenLastCalledWith(dashboard, { superadminsOnly: false });
     } finally {
       vi.unstubAllEnvs();
     }

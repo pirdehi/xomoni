@@ -5,14 +5,18 @@ import {
   BRAND_NOT_FOUND_PATH,
   E2E_BRAND_BOOK_COOKIE,
   brandBookActive,
+  brandBookForSuperadminsOnly,
   brandBookGate,
+  brandBookMode,
   brandBookOn,
   brandBookOnFor,
 } from './flag';
 
 vi.mock('next/headers', () => ({ cookies: vi.fn() }));
+vi.mock('@/modules/auth/server/session', () => ({ viewerIsSuperadmin: vi.fn() }));
 
 const ON = { BRAND_BOOK: 'on' };
+const PREVIEW = { BRAND_BOOK: 'preview' };
 const TESTING = { BRAND_BOOK: 'on', XOMONI_E2E_BRAND_FLAG: '1' };
 const LOCAL = 'http://localhost:3000';
 
@@ -90,5 +94,54 @@ describe('brandBookGate, the proxy’s check', () => {
   it('leaves every other page alone', () => {
     for (const path of ['/dashboard', '/brands', '/account'])
       expect(brandBookGate(request(path), {}, LOCAL)).toBeNull();
+  });
+});
+
+describe('the preview, for super-admins only (#564)', () => {
+  beforeEach(() => withCookie(undefined));
+
+  it('is a state of its own: exactly `on` or `preview`, and off for anything else', () => {
+    expect(brandBookMode(ON)).toBe('on');
+    expect(brandBookMode(PREVIEW)).toBe('preview');
+    for (const value of [undefined, '', 'off', 'Preview', 'PREVIEW', ' preview', 'preview ', 'previews', 'true'])
+      expect(brandBookMode({ BRAND_BOOK: value }), String(value)).toBe('off');
+  });
+
+  it('is not on for everyone: the home page and every page that is the same for all stay as while it is off', () => {
+    expect(brandBookOn(PREVIEW)).toBe(false);
+    expect(brandBookOnFor(undefined, PREVIEW, LOCAL)).toBe(false);
+  });
+
+  it('is on for a request only when the signed-in person is a super-admin', async () => {
+    const yes = vi.fn().mockResolvedValue(true);
+    const no = vi.fn().mockResolvedValue(false);
+    expect(await brandBookActive(yes, PREVIEW)).toBe(true);
+    expect(await brandBookActive(no, PREVIEW)).toBe(false);
+    expect(yes).toHaveBeenCalledOnce();
+  });
+
+  it('is closed when the check fails', async () => {
+    expect(await brandBookActive(() => Promise.reject(new Error('down')), PREVIEW)).toBe(false);
+  });
+
+  it('asks nobody who is a super-admin while it is on for everyone, or off', async () => {
+    const check = vi.fn().mockResolvedValue(true);
+    expect(await brandBookActive(check, ON)).toBe(true);
+    expect(await brandBookActive(check, {})).toBe(false);
+    expect(await brandBookActive(check, { BRAND_BOOK: 'Preview' })).toBe(false);
+    expect(check).not.toHaveBeenCalled();
+  });
+
+  it('lets a brand page past the first gate in preview, for the session’s check to decide', () => {
+    expect(brandBookGate(request('/brand/start'), PREVIEW, LOCAL)).toBeNull();
+    expect(brandBookForSuperadminsOnly(request('/brand/start'), PREVIEW)).toBe(true);
+    expect(brandBookForSuperadminsOnly(request('/brand'), PREVIEW)).toBe(true);
+  });
+
+  it('keeps every other page, and every other state, out of the super-admins-only check', () => {
+    for (const path of ['/dashboard', '/brands', '/account', '/'])
+      expect(brandBookForSuperadminsOnly(request(path), PREVIEW), path).toBe(false);
+    expect(brandBookForSuperadminsOnly(request('/brand/start'), ON)).toBe(false);
+    expect(brandBookForSuperadminsOnly(request('/brand/start'), {})).toBe(false);
   });
 });

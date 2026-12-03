@@ -28,6 +28,8 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 - **X's archive, known when it comes again** (#424). Each import of X's archive in the Library is now kept in Xomoni's import ledger, on your computer only, with the date X made the archive, and it goes on your account's timeline. Drop the same ZIP again and Xomoni knows it: nothing is read or written twice. The Library's words, its limits and its checks, another account's archive first of all, are the same as before.
 
 ### Added
+
+- **The brand book in preview** (#564). With `BRAND_BOOK=preview`, xomoni.com shows the brand book to super-admins only, so the journey can be used in production before it opens to everyone. Everyone else sees the site as before.
 - **Your brand book settles your colours and fonts, and your brand fits on one card, behind the switch** (#566).
   - *Visual direction* now names your two fonts, one for headings and one for body text, chosen from fifteen free, open-licensed families, from classic serifs to a few distinctive faces, with why each fits your archetypes and your voice. Each is shown in itself, in your book, its versions, the PDF and the editor, where you can pick others from the same list.
   - The fonts are served by xomoni.com itself: your browser never asks Google or any other font service for them, and only the fonts on the page are downloaded.

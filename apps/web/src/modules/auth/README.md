@@ -54,5 +54,5 @@ A sign-up's confirmation link (`type=email`) and a Google sign-in's callback sen
 ## Used by
 
 - Routes: `app/login`, `app/signup`, `app/forgot-password`, `app/reset-password`, `app/account`, `app/auth/*`, `app/dashboard`; and `src/proxy.ts`.
-- `modules/brand` (#544): `currentAccountDates` and `sameSitePath` from `server/session.ts`, for the landing after a sign-up.
+- `modules/brand` (#544): `currentAccountDates` and `sameSitePath` from `server/session.ts`, for the landing after a sign-up; `viewerIsSuperadmin` (#564), for the brand book's preview, a no when signed out, owing a code, or on any error. The app's proxy passes `superadminsOnly` to `updateSession` for a brand page in preview, which answers the site's 404 to anyone but a signed-in super-admin, as for the console's pages.
 - `modules/admin` (the super-admin console, #516): `requireViewer`, `currentViewer`, `sameSitePath` and `secondFactorPath` from `server/session.ts`; the fields, security check, form alert and navigation from `ui/` for its own sign-in at `/product/login`.

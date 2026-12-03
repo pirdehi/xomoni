@@ -21,8 +21,8 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a visitor on the home page, on a phone, where the header shows the logo, Menu and Sign in, but no section links
 - When they open the Menu and choose Safety
-- Then the menu closes, the address ends in /#safety, and the Safety section sits at the top of the screen, its
-  heading just below the header
+- Then the menu closes, the address ends in /#safety, and Safety on X, with the tools for X since #548, sits at the top
+  of the screen, its heading just below the header
 - Test: apps/web/e2e/phone-menu.spec.ts
 
 ## S242-02 · happy

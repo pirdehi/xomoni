@@ -6,7 +6,14 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Changed
 
+- **xomoni.com's home page, brand first** (#548). The home page now says what Xomoni is for: it designs your personal brand with you, gives you your brand book, and helps you live it on LinkedIn and X. It opens with *Design your personal brand. Then live it, every day.*, and no longer says *starting with X*.
+  - *How it works* tells the service in four steps, Discover, Design, Plan and Grow, each marked with where it stands. The help to create content is *Coming next*.
+  - *Your brand book* shows what the book holds, by its four layers, with *Brand insight, not a diagnosis. For people 18 and over.* and how its data is kept, linking the privacy policy's brand book section.
+  - *Tools for LinkedIn and X* gathers everything about X: what works there today through the extension (your post history and its cleanup, your numbers and replies, your archive), how it works there, its safety rules, the risk and *Get the extension*. Replying from one place and LinkedIn are *Coming*, LinkedIn only through its official export and APIs.
+  - Privacy covers both: your X posts stay on your computer, and your brand book's answers are kept on Xomoni's server, as the privacy policy says.
+  - Once the brand book is switched on, the hero's button is *Get your brand book*, through sign-up to the start of your brand book, and the questions answer what it is, how long it takes, who can see your answers and which AI writes it. Until then, the hero offers *Create your account* and says the brand book opens soon.
 - **The extension's short description, its promo tile and the README no longer say "starting with X"** (#548). Xomoni is a personal-branding service, and its tools for X support your brand. The extension's description now reads *Review and remove your old posts, replies, reposts and likes on X, on your computer, so your record fits your brand.* It reaches the stores with the next release.
+
 - **xomoni.com tells Xomoni as Your Brand Management System** (#528). The home page opens with *Run your personal brand as one system, starting with X.*, for founders and freelancers who build their brand on LinkedIn and X.
   - A new section walks through the brand system step by step, from your record to a daily AI agent. Each step shows what works on X today and what is planned, with no dates.
   - The places are now X today, LinkedIn next (only through its official data export and API, each post approved by you, never on its pages), then Instagram, email and search.

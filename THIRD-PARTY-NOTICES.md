@@ -33,4 +33,6 @@ The brand book's fifteen fonts (#566), a person's heading and body fonts, loaded
 | Space Grotesk | Copyright 2020 The Space Grotesk Project Authors | [Space-Grotesk-OFL.txt](licenses/fonts/Space-Grotesk-OFL.txt) |
 | Oswald | Copyright 2016 The Oswald Project Authors | [Oswald-OFL.txt](licenses/fonts/Oswald-OFL.txt) |
 
+Two of them, Fraunces and Inter, are also the home page's hero's fonts (#571, `apps/web/src/modules/landing/ui/hero-fonts.ts`), self-hosted the same way.
+
 The files are the ones Google Fonts publishes for each family's Latin subset, served unmodified, and never sold on their own. Adding a font to the list means adding its license file here, which `apps/web/src/modules/brand/domain/fonts.test.ts` checks.

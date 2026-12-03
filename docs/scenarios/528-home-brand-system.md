@@ -20,9 +20,10 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a visitor on a computer
 - When they open xomoni.com
-- Then the tab says Xomoni — Your Brand Management System, and the page opens with Design your personal brand. Then
-  live it, every day. under the badge Your Brand Management System
-- And the hero says what Xomoni does for their brand on LinkedIn and X, and never says starting with X
+- Then the tab says Xomoni — Your Brand Management System, and the page opens with the four questions every
+  personal brand begins with, under Personal branding · Your brand book first (#571)
+- And the hero says Xomoni helps them answer them, the page says what Xomoni does for their brand on LinkedIn and X,
+  and it never says starting with X
 - Test: apps/web/e2e/home-brand.spec.ts
 
 ## S528-02 · happy
@@ -130,8 +131,8 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a first-time visitor with no account
 - When they open the home page
-- Then the header offers Sign in, the hero Sign in at /login, and Who is Xomoni for? says the tools for X work for
-  anyone with an X account
+- Then the header offers Sign in, and so does the closing call to action, at /login, and Who is Xomoni for? says the
+  tools for X work for anyone with an X account
 - Test: apps/web/e2e/home-brand.spec.ts
 
 ## S528-16 · cancel

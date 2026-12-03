@@ -132,6 +132,132 @@ describe('SiteHeader', () => {
     expect(await screen.findByRole('menu')).toBeInTheDocument();
   });
 
+  describe('over the home page’s hero (#571)', () => {
+    const HERO = { action: { label: 'Get your brand book', href: '/signup?next=%2Fbrand%2Fstart' } };
+
+    /** An IntersectionObserver the test drives: the hero's entry, and the options it was made with. */
+    function stubObserver() {
+      const made: { callback: IntersectionObserverCallback; options?: IntersectionObserverInit; target?: Element }[] =
+        [];
+      vi.stubGlobal(
+        'IntersectionObserver',
+        class {
+          private readonly entry: (typeof made)[number];
+          constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+            this.entry = { callback, options };
+            made.push(this.entry);
+          }
+          observe(target: Element) {
+            this.entry.target = target;
+          }
+          unobserve() {}
+          disconnect() {}
+          takeRecords() {
+            return [];
+          }
+        },
+      );
+      // The header's own observer: the one watching the hero (Fluent's components make others).
+      const header = () => made.find((m) => m.target?.hasAttribute('data-hero'))!;
+      return {
+        header,
+        report(isIntersecting: boolean) {
+          const { callback, target } = header();
+          act(() => callback([{ isIntersecting, target } as IntersectionObserverEntry], {} as IntersectionObserver));
+        },
+      };
+    }
+
+    function withHero() {
+      const hero = document.createElement('section');
+      hero.setAttribute('data-hero', '');
+      document.body.append(hero);
+      return hero;
+    }
+
+    /** Sets how far the page is scrolled, as the browser would, and tells the page. */
+    function scrollTo(y: number) {
+      Object.defineProperty(window, 'scrollY', { value: y, configurable: true });
+      act(() => {
+        window.dispatchEvent(new Event('scroll'));
+      });
+    }
+
+    afterEach(() => {
+      document.querySelector('[data-hero]')?.remove();
+      Reflect.deleteProperty(window, 'scrollY');
+    });
+
+    it('keeps every link and its target, the phone’s menu, and adds the hero’s way in', async () => {
+      withHero();
+      render(<SiteHeader hero={HERO} />);
+      await screen.findByRole('link', { name: 'Sign in' });
+
+      const banner = screen.getByRole('banner');
+      for (const [name, href] of [
+        ['Xomoni', '/'],
+        ['How it works', '/#how'],
+        ['Safety', '/#safety'],
+        ['Privacy', '/#privacy'],
+        ['GitHub', GITHUB_URL],
+        ['Install', '/install'],
+        ['Sign in', '/login'],
+        ['Get your brand book', HERO.action.href],
+      ])
+        expect(within(banner).getByRole('link', { name })).toHaveAttribute('href', href);
+      expect(within(banner).getByRole('navigation', { name: 'Main' })).toBeInTheDocument();
+      expect(within(banner).getByRole('button', { name: 'Menu' })).toBeInTheDocument();
+      // Install sits with the other links in the pill, so the hero's way in is the one call to action.
+      expect(within(banner).getByRole('link', { name: 'Install' })).toHaveAttribute('data-appearance', 'subtle');
+    });
+
+    it('is clear over the hero at the top, frosted glass once scrolled, and the usual bar past the hero', () => {
+      withHero();
+      const observer = stubObserver();
+      render(<SiteHeader hero={HERO} />);
+      const banner = screen.getByRole('banner');
+
+      expect(banner).toHaveAttribute('data-look', 'clear');
+      // The hero counts as under the header until its bottom passes the 64-pixel bar.
+      expect(observer.header().options?.rootMargin).toBe('-64px 0px 0px 0px');
+      expect(observer.header().target).toBe(document.querySelector('[data-hero]'));
+
+      scrollTo(120);
+      expect(banner).toHaveAttribute('data-look', 'glass');
+      observer.report(false);
+      expect(banner).toHaveAttribute('data-look', 'bar');
+      observer.report(true);
+      expect(banner).toHaveAttribute('data-look', 'glass');
+      scrollTo(0);
+      expect(banner).toHaveAttribute('data-look', 'clear');
+    });
+
+    it('opens the same phone menu, with every link', async () => {
+      withHero();
+      render(<SiteHeader hero={HERO} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Menu' }));
+      const menu = await screen.findByRole('menu');
+      expect(
+        within(menu)
+          .getAllByRole('menuitem')
+          .map((item) => [item.textContent, item.getAttribute('href')]),
+      ).toEqual([
+        ['How it works', '/#how'],
+        ['Safety', '/#safety'],
+        ['Privacy', '/#privacy'],
+        ['Install', '/install'],
+        ['GitHub', GITHUB_URL],
+      ]);
+    });
+
+    it('stays as on every other page without a hero: no look of its own and no extra call to action', () => {
+      render(<SiteHeader />);
+      const banner = screen.getByRole('banner');
+      expect(banner).not.toHaveAttribute('data-look');
+      expect(within(banner).queryByRole('link', { name: 'Get your brand book' })).not.toBeInTheDocument();
+    });
+  });
+
   it('shows only the account corner on pages of the signed-in app', () => {
     render(<SiteHeader app />);
 

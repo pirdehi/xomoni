@@ -32,10 +32,14 @@ test.describe('the home page: Your Brand Management System (#548, #528, #313)', 
     page,
   }) => {
     await page.goto('/');
+    // The hero's heading is the four questions (#571); the product's name stays the page's title.
     await expect(
-      page.getByRole('heading', { level: 1, name: 'Design your personal brand. Then live it, every day.' }),
+      page.getByRole('heading', {
+        level: 1,
+        name: 'Who am I? What’s my purpose? What are my core values? What’s my legacy?',
+      }),
     ).toBeVisible();
-    await expect(page.getByRole('main')).toContainText('Your Brand Management System');
+    await expect(page.getByRole('main')).toContainText('Personal branding · Your brand book first');
 
     const steps = page.getByRole('list', { name: 'How Xomoni works, step by step' }).getByRole('listitem');
     await expect(steps.getByRole('heading', { level: 3 })).toHaveText(['Discover', 'Design', 'Plan', 'Grow']);

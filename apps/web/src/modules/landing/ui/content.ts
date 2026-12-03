@@ -22,6 +22,7 @@ import {
   Timer24Regular,
 } from '@fluentui/react-icons';
 import { BRAND_BOOK_AI, BRAND_BOOK_LINKS } from '@/modules/brand/ui/facts';
+import type { Action } from './actions';
 import type { ServiceStep } from '../domain/home';
 import type { Tool } from '../domain/tools';
 
@@ -31,48 +32,6 @@ export interface Feature {
   title: string;
   body: string;
 }
-
-/** A link the page offers as a button: its words and where it goes. */
-export interface Action {
-  label: string;
-  href: string;
-}
-
-/** The hero's and the closing section's calls to action, and the line under them, for the brand book's switch. */
-export interface HomeActions {
-  primary: Action;
-  secondary: Action;
-  /** A short line under the buttons. */
-  note: string;
-}
-
-/**
- * The calls to action (#548). On: *Get your brand book*, through sign-up to the start page. Off: *Create your account*,
- * with the honest line that the brand book opens soon. *Sign in* either way. The extension is not here: it has its
- * own place, with the tools for X.
- */
-export function homeActions(brandBookOn: boolean): HomeActions {
-  const secondary = { label: 'Sign in', href: '/login' };
-  return brandBookOn
-    ? {
-        primary: { label: 'Get your brand book', href: BRAND_BOOK_LINKS.signUp },
-        secondary,
-        note: 'Four short tests and an interview, about 25 minutes, saved as you go. Content help is coming next.',
-      }
-    : {
-        primary: { label: 'Create your account', href: '/signup' },
-        secondary,
-        note: 'Your brand book opens soon, and the content help comes after it.',
-      };
-}
-
-/** The short promises under the hero's buttons, brand first. Each holds whether the brand book is open or not. */
-export const HERO_FACTS = [
-  'Brand insight, not a diagnosis',
-  'Your brand book is yours to edit',
-  'Nothing is posted without your approval',
-  'Download or delete your data at any time',
-];
 
 /** Each step of the service's icon: generic Fluent icons. */
 export const STEP_ICONS: Readonly<Record<string, FluentIcon>> = {

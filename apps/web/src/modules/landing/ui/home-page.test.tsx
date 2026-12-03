@@ -8,13 +8,13 @@ import { BRAND_BOOK_CONTENTS } from '@/modules/brand/ui/facts';
 import { INSTALL_PAGE_URL, INSTALL_URL } from '@/shared/config/site';
 import type * as StoreListingsConfig from '@/shared/config/store-listings';
 import type { StoreListings } from '@/shared/config/store-listings';
-import { PRODUCT_TITLE, SERVICE_STEPS } from '../domain/home';
+import { HERO_QUESTIONS_TEXT } from '../domain/hero';
+import { SERVICE_STEPS } from '../domain/home';
 import { TOOLS, TOOL_STATUS_LABEL } from '../domain/tools';
 import {
   ALWAYS,
   BRAND_DATA,
   BRAND_PRIVACY_LINE,
-  HERO_FACTS,
   LIMITS,
   NEVER,
   NOT_A_DIAGNOSIS,
@@ -26,6 +26,7 @@ import {
   stepIcon,
 } from './content';
 import { HomePage } from './home-page';
+import { HomeSections } from './home-sections';
 
 // The site's configured listings, as each test sets them: none, as in the code until the stores list Xomoni (#304).
 const configured = vi.hoisted(() => {
@@ -67,7 +68,8 @@ vi.mock('@/shared/supabase/browser-session', () => ({
 const ON = true;
 const OFF = false;
 const SIGN_UP_TO_BRAND_BOOK = '/signup?next=%2Fbrand%2Fstart';
-const H1 = 'Design your personal brand. Then live it, every day.';
+// The hero's heading (#571): the four questions, read once.
+const H1 = HERO_QUESTIONS_TEXT;
 const HOW = 'From who you are to what you post, in four steps.';
 const BOOK = '20 sections about you, written for you, yours to edit.';
 const TOOLS_HEADING = 'Run your brand where you post.';
@@ -102,22 +104,23 @@ const hrefs = () => [...document.querySelectorAll('a')].map((a) => a.getAttribut
 
 describe('HomePage', () => {
   describe('with the brand book switched off', () => {
-    it('opens brand first, offers an account and Sign in, and says the brand book opens soon', () => {
+    it('opens with the four questions, offers an account and See how it works, and says the brand book opens soon', () => {
       render(<HomePage brandBook={OFF} />);
 
       expect(screen.getByRole('heading', { level: 1, name: H1 })).toBeInTheDocument();
-      expect(hero()).toHaveTextContent(PRODUCT_TITLE);
+      expect(hero()).toHaveTextContent('Personal branding · Your brand book first');
+      // Never presents the unreleased as available: its brand book *will* help (#571).
       expect(hero()).toHaveTextContent(
-        'Xomoni designs your personal brand with you, gives you your brand book, and guides you step by step to create content that fits it on LinkedIn and X.',
+        'Every personal brand begins with these four questions. Xomoni’s brand book will help you answer them, step by step',
       );
       const create = within(hero()).getByRole('link', { name: 'Create your account' });
       expect(create).toHaveAttribute('href', '/signup');
       expect(create).toHaveAttribute('data-appearance', 'primary');
-      expect(within(hero()).getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
+      expect(within(hero()).getByRole('link', { name: 'See how it works' })).toHaveAttribute('href', '#how');
       expect(hero()).toHaveTextContent('Your brand book opens soon, and the content help comes after it.');
-      expect(texts(within(screen.getByRole('list', { name: 'At a glance' })).getAllByRole('listitem'))).toEqual(
-        HERO_FACTS,
-      );
+      // Sign in is the header's, as on every page; over the hero, its call to action is the hero's own.
+      const banner = screen.getByRole('banner');
+      expect(within(banner).getByRole('link', { name: 'Create your account' })).toHaveAttribute('href', '/signup');
     });
 
     it('offers no way into the brand book anywhere: no Get your brand book, and no link to its start', () => {
@@ -195,14 +198,19 @@ describe('HomePage', () => {
   });
 
   describe('with the brand book switched on', () => {
-    it('leads to the brand book through sign-up, with Sign in beside it and how long it takes under them', () => {
+    it('leads to the brand book through sign-up, with See how it works beside it and how long it takes under them', () => {
       render(<HomePage brandBook={ON} />);
 
       expect(screen.getByRole('heading', { level: 1, name: H1 })).toBeInTheDocument();
+      expect(hero()).toHaveTextContent('Xomoni helps you answer them, step by step');
       const get = within(hero()).getByRole('link', { name: 'Get your brand book' });
       expect(get).toHaveAttribute('href', SIGN_UP_TO_BRAND_BOOK);
       expect(get).toHaveAttribute('data-appearance', 'primary');
-      expect(within(hero()).getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
+      expect(within(hero()).getByRole('link', { name: 'See how it works' })).toHaveAttribute('href', '#how');
+      expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Get your brand book' })).toHaveAttribute(
+        'href',
+        SIGN_UP_TO_BRAND_BOOK,
+      );
       expect(within(hero()).queryByRole('link', { name: 'Create your account' })).not.toBeInTheDocument();
       expect(hero()).toHaveTextContent(
         'Four short tests and an interview, about 25 minutes, saved as you go. Content help is coming next.',
@@ -357,17 +365,23 @@ describe('HomePage', () => {
       expect(region(HOW).contains(document.getElementById('brand'))).toBe(true);
       expect(region(TOOLS_HEADING).contains(document.getElementById('what'))).toBe(true);
       expect(region(TOOLS_HEADING).contains(document.getElementById('places'))).toBe(true);
-      const ids = within(main())
-        .getAllByRole('region')
-        .map((section) => section.id);
-      expect(ids.slice(0, 5)).toEqual(['how', 'brand-book', 'tools', 'privacy', 'faq']);
+      // The hero comes first, named by its heading (#571), then the sections.
+      const regions = within(main()).getAllByRole('region');
+      expect(regions[0]).toBe(hero());
+      expect(regions[0]).toHaveAccessibleName(H1);
+      expect(regions.slice(1, 6).map((section) => section.id)).toEqual([
+        'how',
+        'brand-book',
+        'tools',
+        'privacy',
+        'faq',
+      ]);
     });
 
     it('names its lists, so a screen reader announces what each holds', () => {
       render(<HomePage brandBook={brandBook} />);
 
       for (const name of [
-        'At a glance',
         'How Xomoni works, step by step',
         'What your brand book holds',
         'Tools',
@@ -489,6 +503,20 @@ describe('HomePage', () => {
       );
       expect(screen.getByRole('contentinfo')).toHaveTextContent('Not affiliated with X Corp.');
     });
+  });
+
+  it('renders the sections below the hero on their own, in order, with no h1 of their own', () => {
+    render(<HomeSections brandBook={ON} />);
+
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('region').map((section) => section.id)).toEqual([
+      'how',
+      'brand-book',
+      'tools',
+      'privacy',
+      'faq',
+      expect.any(String),
+    ]);
   });
 
   it('gives each step its own generic icon, and the plan’s to a step without one', () => {

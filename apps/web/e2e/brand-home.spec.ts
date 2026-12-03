@@ -9,7 +9,8 @@ import { expect, test } from './support/test';
 // proven by the unit tests (`modules/landing/ui/home-page.test.tsx`).
 
 const SIGN_UP = '/signup?next=%2Fbrand%2Fstart';
-const H1 = 'Design your personal brand. Then live it, every day.';
+// The hero's heading since #571: the four questions every personal brand begins with.
+const H1 = 'Who am I? What’s my purpose? What are my core values? What’s my legacy?';
 const BOOK = '20 sections about you, written for you, yours to edit.';
 const NOT_A_DIAGNOSIS = 'Brand insight, not a diagnosis. For people 18 and over.';
 const PRIVACY_LINE =
@@ -47,24 +48,34 @@ async function signUpHere(page: Page, email: string) {
 }
 
 test.describe('the home page’s way into the brand book (#548)', { tag: '@task-548' }, () => {
-  test('S548-01 the hero offers Get your brand book through sign-up, Sign in beside it, and no extension', async ({
+  test('S548-01 the hero offers Get your brand book through sign-up, See how it works beside it, and no extension', async ({
     page,
   }) => {
     await page.goto('/');
     await expect(page).toHaveTitle('Xomoni — Your Brand Management System');
     await expect(page.getByRole('heading', { level: 1, name: H1 })).toBeVisible();
     await expect(hero(page)).toContainText(
-      'Xomoni designs your personal brand with you, gives you your brand book, and guides you step by step',
+      'Every personal brand begins with these four questions. Xomoni helps you answer them, step by step',
     );
     await expect(getBrandBook(page)).toHaveAttribute('href', SIGN_UP);
     await expect(getBrandBook(page)).toHaveAttribute('data-appearance', 'primary');
-    await expect(hero(page).getByRole('link', { name: 'Sign in', exact: true })).toHaveAttribute('href', '/login');
+    await expect(hero(page).getByRole('link', { name: 'See how it works', exact: true })).toHaveAttribute(
+      'href',
+      '#how',
+    );
+    // Sign in is the header's, as on every page.
+    await expect(page.getByRole('banner').getByRole('link', { name: 'Sign in', exact: true })).toHaveAttribute(
+      'href',
+      '/login',
+    );
     await expect(hero(page)).toContainText('Four short tests and an interview, about 25 minutes, saved as you go.');
-    await expect(hero(page).getByRole('list', { name: 'At a glance' }).getByRole('listitem')).toHaveText([
-      'Brand insight, not a diagnosis',
-      'Your brand book is yours to edit',
-      'Nothing is posted without your approval',
-      'Download or delete your data at any time',
+    // The four questions along the bottom take the place of #560's four facts (#571), which the brand book's section
+    // and the questions below still say.
+    await expect(hero(page).locator('ol > li')).toHaveText([
+      /^01Who am I\?/,
+      /^02What’s my purpose\?/,
+      /^03What are my core values\?/,
+      /^04What’s my legacy\?/,
     ]);
     await expect(hero(page).getByRole('link', { name: 'Get the extension' })).toHaveCount(0);
     await expect(hero(page)).not.toContainText('starting with X');
@@ -306,7 +317,7 @@ test.describe('the home page’s way into the brand book (#548)', { tag: '@task-
     }
   });
 
-  test('S548-20 keyboard only: Get your brand book comes first, then Sign in, and the headings keep their order', async ({
+  test('S548-20 keyboard only: Get your brand book comes first, then See how it works, and the headings keep their order', async ({
     page,
   }) => {
     await page.goto('/');
@@ -322,7 +333,7 @@ test.describe('the home page’s way into the brand book (#548)', { tag: '@task-
     }
     expect(reached.filter(Boolean)[0]).toBe('Get your brand book');
     await page.keyboard.press('Tab');
-    await expect(hero(page).getByRole('link', { name: 'Sign in', exact: true })).toBeFocused();
+    await expect(hero(page).getByRole('link', { name: 'See how it works', exact: true })).toBeFocused();
     const levels = await main(page)
       .locator('h1, h2, h3, h4, h5, h6')
       .evaluateAll((headings) => headings.map((h) => Number(h.tagName.slice(1))));

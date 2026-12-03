@@ -128,7 +128,7 @@ function promoTile(iconBase64) {
   <div>
     <h1>Xomoni</h1>
     <p class="what">Digital footprint manager</p>
-    <p class="how">Starting with X: review and remove your old posts and likes.</p>
+    <p class="how">Review and remove your old X posts and likes.</p>
   </div>
 </body></html>`;
 }

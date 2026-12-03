@@ -36,6 +36,7 @@ import { BRAND_ROUTES, analysisPath } from '../domain/routes';
 import { type BrandActionState, generateAnalysis, regenerateAnalysis } from '../server/actions';
 import { callAction } from './action-call';
 import { NonClinicalNote, useBrandStyles } from './brand-page';
+import { GO_TO_BOOK } from './book-content';
 import { ANALYSES_LEAD, ANALYSES_OUTDATED, INTERVIEW_OUTDATED, NOT_A_DIAGNOSIS } from './content';
 import { ProblemBar } from './interview';
 
@@ -263,6 +264,14 @@ export function AnalysesOverview({
       <p className={s.muted} role="status">
         {busy ? `Making your analyses: ${String(ready)} of 3 ready.` : `${String(ready)} of 3 ready.`}
       </p>
+      {/* The journey's next step once all three are ready: the brand book (#543). */}
+      {!busy && ready === 3 && (
+        <div className={s.row}>
+          <ButtonLink href={BRAND_ROUTES.book} appearance="primary">
+            {GO_TO_BOOK}
+          </ButtonLink>
+        </div>
+      )}
       {outdated.length > 0 && (
         <MessageBar intent="info">
           <MessageBarBody>

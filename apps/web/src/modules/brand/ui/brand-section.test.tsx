@@ -49,6 +49,7 @@ describe('MyBrandBookSection (#544)', () => {
     expect(within(tabs).getByRole('link', { name: 'Overview' })).toHaveAttribute('href', '/brand');
     expect(within(tabs).getByRole('link', { name: 'Tests' })).toHaveAttribute('aria-current', 'page');
     if (!BUILT_PAGES.book) expect(within(tabs).queryByRole('link', { name: /Brand book/ })).not.toBeInTheDocument();
+    else expect(within(tabs).getByRole('link', { name: 'Brand book' })).toHaveAttribute('href', '/brand/book');
     if (!BUILT_PAGES.analyses) expect(within(tabs).queryByRole('link', { name: /Analyses/ })).not.toBeInTheDocument();
   });
 

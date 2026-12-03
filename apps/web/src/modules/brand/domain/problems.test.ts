@@ -71,3 +71,19 @@ describe('the brand AI’s failures, as a person can act on them (#542)', () => 
       expect(isAiProblem(problem)).toBe(false);
   });
 });
+
+describe('the brand book’s problems (#543)', () => {
+  it('says what to do, and that nothing saved is lost', () => {
+    expect(BRAND_PROBLEM_MESSAGES.analyses_needed).toMatch(/analyses come first/i);
+    expect(BRAND_PROBLEM_MESSAGES.no_book).toMatch(/can’t find/i);
+    expect(BRAND_PROBLEM_MESSAGES.book_stale).toMatch(/another tab.*reload.*kept/i);
+    expect(BRAND_PROBLEM_MESSAGES.invalid_book).toMatch(/marked in red/i);
+    expect(BRAND_PROBLEM_MESSAGES.book_too_large).toMatch(/too large/i);
+    expect(BRAND_PROBLEM_MESSAGES.sections_pending).toMatch(/aren’t made yet/i);
+  });
+
+  it('isn’t the brand AI’s, so the page offers its own next step', () => {
+    for (const problem of ['analyses_needed', 'no_book', 'book_stale', 'invalid_book', 'book_too_large'] as const)
+      expect(isAiProblem(problem)).toBe(false);
+  });
+});

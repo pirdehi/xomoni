@@ -217,3 +217,17 @@ describe('the analyses’ page (#542): where the server sends the person', () =>
     quiet.mockRestore();
   });
 });
+
+describe('the analyses’ page: the way on (#543)', () => {
+  it('leads on to the brand book once all three are ready, and not before', async () => {
+    const { unmount } = render(<AnalysesOverview cards={analysisCards(ALL, BASIS)} interviewOutdated={false} />);
+    expect(screen.getByRole('link', { name: 'Go on to your brand book' })).toHaveAttribute('href', '/brand/book');
+    unmount();
+    let finish: (() => void) | undefined;
+    generate.mockImplementationOnce(() => new Promise((resolve) => (finish = () => resolve(made('archetype')))));
+    render(<AnalysesOverview cards={analysisCards([], BASIS)} interviewOutdated={false} />);
+    expect(screen.queryByRole('link', { name: 'Go on to your brand book' })).not.toBeInTheDocument();
+    finish?.();
+    expect(await screen.findByRole('link', { name: 'Go on to your brand book' })).toBeInTheDocument();
+  });
+});

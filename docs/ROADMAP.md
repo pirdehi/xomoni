@@ -342,7 +342,7 @@ From sign-up, Xomoni works on the person's own brand: four tests and a short int
 | ✅ | BB.3 · The brand AI's gateway: the model, a guardrail that keeps it to your brand, answers drawn from its knowledge and checked, a daily limit, and a fake AI for the tests | [#540](https://github.com/pirdehi/xomoni/issues/540) | PR #549 |
 | ✅ | BB.4 · Start your brand book: your goal and consent, then four tests saved after every answer, which you can resume, retake and compare | [#541](https://github.com/pirdehi/xomoni/issues/541) | PR #554 |
 | ✅ | BB.5 · A short interview with the brand AI, and your archetype, personality and professional analyses | [#542](https://github.com/pirdehi/xomoni/issues/542) | PR #556 |
-| ⬜ | BB.6 · Your 20-section brand book: made section by section, edited block by block, with versions and a PDF | [#543](https://github.com/pirdehi/xomoni/issues/543) | |
+| ✅ | BB.6 · Your 20-section brand book: made section by section, edited block by block, with versions and a PDF | [#543](https://github.com/pirdehi/xomoni/issues/543) | PR #559 |
 | ✅ | BB.7 · My Brand Book in your dashboard, and new accounts starting with the brand book | [#544](https://github.com/pirdehi/xomoni/issues/544) | [#558](https://github.com/pirdehi/xomoni/pull/558) |
 | ✅ | BB.8 · The super-admin's view of each person's brand journey: the stage, the timeline, the results and the book, and the funnel, every view logged | [#545](https://github.com/pirdehi/xomoni/issues/545) | [#555](https://github.com/pirdehi/xomoni/pull/555) |
 | ✅ | BB.9 · The brand coach: ask Xomoni's brand AI about your brand, and nothing else | [#546](https://github.com/pirdehi/xomoni/issues/546) | PR #557 |

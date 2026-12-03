@@ -121,7 +121,8 @@ body {
 
 /*
   Printing, for Reports' Save as PDF (#257): what is marked `data-print="hide"` (the site's header and footer, the
-  dashboard's menus, pickers and buttons) stays off paper, and the page prints dark on white in either theme.
+  dashboard's menus, pickers and buttons) stays off paper, and the page prints dark on white in either theme. The brand
+  book's print view (`data-print="book"`, #543) is already light, and keeps its own colours: its colour swatches.
 */
 @media print {
   [data-print='hide'] {
@@ -129,9 +130,38 @@ body {
   }
 
   body,
-  body * {
+  body *:not([data-print='book'], [data-print='book'] *) {
     color: #0b0b0b !important;
     background: transparent !important;
     box-shadow: none !important;
+  }
+}
+
+/*
+  The brand book on paper (#543): A4 pages with the book's own margins, each section on a new page (`ui/book-print.tsx`),
+  a block never split across two pages where it fits on one, a heading never left alone at a page's foot, and its
+  colours printed as they are.
+*/
+@page book {
+  size: A4;
+  margin: 18mm 16mm;
+}
+
+@media print {
+  [data-print='book'] {
+    page: book;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+    /* The paper's own white behind the book. */
+    background: transparent !important;
+  }
+
+  [data-print='book'] :is(li, dl, figure, blockquote, p) {
+    break-inside: avoid;
+  }
+
+  [data-print='book'] :is(h1, h2, h3, h4, h5, h6) {
+    break-after: avoid;
+    break-inside: avoid;
   }
 }

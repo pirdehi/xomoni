@@ -15,8 +15,9 @@ export type RunBrandTask = typeof runBrandTask;
 /** The gateway's count of the person's calls left today, as this adapter reads it; a test hands in its own. */
 export type CallsLeft = typeof brandAiCallsLeft;
 
-/** The prompt input as the gateway's envelope: the same fields, as plain JSON. */
-const personData = (input: PromptInput | CoachInput): PersonData => JSON.parse(JSON.stringify(input)) as PersonData;
+/** The prompt input as the gateway's envelope: the same fields, as plain JSON (the brand book's sections too, #543). */
+export const personData = (input: PromptInput | CoachInput): PersonData =>
+  JSON.parse(JSON.stringify(input)) as PersonData;
 
 /**
  * The brand AI on `run` (the gateway's `runBrandTask`) and `callsLeft`: the interview's questions as their words, an

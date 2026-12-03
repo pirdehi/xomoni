@@ -1,6 +1,6 @@
 import 'server-only';
-// What each brand page reads on the server (#541), after the brand book's access check: My Brand Book's overview
-// (#544), the start page, the tests' overview, a test in progress and a result. Each sends the person where they belong
+// What each brand page reads on the server (#541), after the brand book's access check: the brand roadmap, home (#565,
+// before it My Brand Book's overview, #544), the start page, the tests' overview, a test in progress and a result. Each sends the person where they belong
 // first: to the start page before consent to the current text, to a result once a test is finished, to the test while
 // it isn't; a session that isn't theirs is the site's not-found page, the same as one that doesn't exist.
 //
@@ -12,6 +12,7 @@ import { type AnalysesPage, loadAnalyses, loadAnalysis } from '../application/an
 import type { BrandAi } from '../application/ports';
 import { type CoachPage, loadCoach } from '../application/coach';
 import { type InterviewPage, loadInterview } from '../application/interview';
+import { type RoadmapRead, loadRoadmap } from '../application/roadmap';
 import {
   type BrandFailure,
   type Overview,
@@ -23,7 +24,6 @@ import {
 } from '../application/use-cases';
 import type { AnalysisRecord } from '../domain/analyses';
 import { allTestsDone } from '../domain/history';
-import { type Journey, journey } from '../domain/journey';
 import { LOAD_FAILED_MESSAGE } from '../domain/problems';
 import { BRAND_ROUTES, analysisPath, resultsPath, testPath } from '../domain/routes';
 import type { TestSession } from '../domain/session';
@@ -40,14 +40,19 @@ function couldNotLoad(page: string, failure: BrandFailure): PageData<never> {
 }
 
 /**
- * My Brand Book's overview (#544): the person's journey from their stored stage, with the next step. Unlike the tests,
- * it opens before consent: a person who never started sees where the brand book begins.
+ * The brand roadmap, home after sign-in (#565): every step from the person's stored stage, their tests and analyses,
+ * and the one button for the step to do now. Like the old overview, it opens before consent: a person who never
+ * started sees the whole way first. A part other than the profile that can't be read is logged and left out.
  */
-export async function overviewPageData(deps: BrandDeps = brandDeps): Promise<PageData<{ journey: Journey }>> {
+export async function roadmapPageData(
+  deps: BrandDeps = brandDeps,
+): Promise<PageData<Pick<RoadmapRead, 'roadmap' | 'incomplete'>>> {
   const { store } = await requireBrandSession(BRAND_ROUTES.root, deps);
-  const result = await loadProfile(store);
-  if (!result.ok) return couldNotLoad('overview', result);
-  return { ok: true, data: { journey: journey(result.value) } };
+  const result = await loadRoadmap(store);
+  if (!result.ok) return couldNotLoad('roadmap', result);
+  for (const failure of result.value.failures)
+    console.error('brand: part of the roadmap could not load', failure.problem, failure.detail);
+  return { ok: true, data: { roadmap: result.value.roadmap, incomplete: result.value.incomplete } };
 }
 
 /** The start page's data: the person's profile, if any, and whether they already agreed to the current consent. */

@@ -8,7 +8,13 @@ import { type LandingDeps, MAX_NEXT_LENGTH, handleLanding, landingTarget } from 
 vi.mock('@/shared/supabase/server', () => ({ createServerSupabase: vi.fn() }));
 vi.mock('@/modules/auth/server/session', async () => {
   const { safeNextPath } = await import('@/modules/auth/domain/routes');
-  return { currentAccountDates: vi.fn(), sameSitePath: safeNextPath, requireViewer: vi.fn(), currentViewer: vi.fn() };
+  return {
+    LANDING_FROM_SIGN_IN: 'sign-in',
+    currentAccountDates: vi.fn(),
+    sameSitePath: safeNextPath,
+    requireViewer: vi.fn(),
+    currentViewer: vi.fn(),
+  };
 });
 
 const SITE = 'https://xomoni.test';
@@ -39,16 +45,16 @@ function location(response: Response): URL {
   return new URL(header!);
 }
 
-describe('GET /auth/landing (#544)', () => {
+describe('GET /auth/landing (#544, #565)', () => {
   const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   afterEach(() => error.mockClear());
 
-  it('starts a new account’s brand book and records it as signed up, once', async () => {
+  it('sends a new account home to the brand roadmap and records it as signed up, once', async () => {
     const store = fakeBrandStore({ profile: () => Promise.resolve(null) });
     const response = await land('', deps({}, store));
 
     expect(response.status).toBe(303);
-    expect(location(response).href).toBe(`${SITE}/brand/start`);
+    expect(location(response).href).toBe(`${SITE}/brand`);
     expect(response.headers.get('cache-control')).toBe('private, no-store');
     expect(store.recordSignedUp).toHaveBeenCalledTimes(1);
   });
@@ -61,18 +67,24 @@ describe('GET /auth/landing (#544)', () => {
     expect(store.recordSignedUp).toHaveBeenCalledTimes(1);
   });
 
-  it('sends a returning account where it was going, as before', async () => {
+  it('sends a returning account home too, with no 30-minute rule, recording nothing', async () => {
     const store = fakeBrandStore({ profile: () => Promise.resolve(null) });
     const response = await land('', deps({ account: () => Promise.resolve(LONG_AGO) }, store));
 
-    expect(location(response).href).toBe(`${SITE}/dashboard`);
+    expect(location(response).href).toBe(`${SITE}/brand`);
     expect(store.recordSignedUp).not.toHaveBeenCalled();
   });
 
-  it('sends an account that already has a brand profile to the dashboard, recording nothing again', async () => {
+  it('sends an account that already has a brand profile home, recording nothing again', async () => {
     const store = fakeBrandStore();
-    expect(location(await land('', deps({}, store))).href).toBe(`${SITE}/dashboard`);
+    expect(location(await land('', deps({}, store))).href).toBe(`${SITE}/brand`);
     expect(store.recordSignedUp).not.toHaveBeenCalled();
+  });
+
+  it('keeps a page a returning account asked for, such as one of the dashboard’s places', async () => {
+    const old = deps({ account: () => Promise.resolve(LONG_AGO) }, fakeBrandStore());
+    const response = await land(`?next=${encodeURIComponent('/dashboard/reach?period=7d')}`, old);
+    expect(location(response).href).toBe(`${SITE}/dashboard/reach?period=7d`);
   });
 
   it('reads nothing while the brand book is off: today’s landing exactly', async () => {
@@ -103,48 +115,78 @@ describe('GET /auth/landing (#544)', () => {
     for (const d of [deps(), deps({ account: () => Promise.resolve(LONG_AGO) })]) {
       const target = location(await land(`?next=${encodeURIComponent(next)}`, d));
       expect(target.origin).toBe(SITE);
-      expect(['/brand/start', '/dashboard', '/%2F%2Fevil.example']).toContain(target.pathname);
+      expect(['/brand', '/%2F%2Fevil.example']).toContain(target.pathname);
     }
   });
 
-  it('starts a new account whose next leaves the site, as one that asked for no page', async () => {
-    expect(location(await land(`?next=${encodeURIComponent('//evil.example')}`, deps())).href).toBe(
-      `${SITE}/brand/start`,
-    );
+  it('sends home any account whose next leaves the site, as one that asked for no page', async () => {
+    expect(location(await land(`?next=${encodeURIComponent('//evil.example')}`, deps())).href).toBe(`${SITE}/brand`);
   });
 
   it('treats a next longer than it follows as no page asked for', async () => {
     const long = `/connect?x=${'a'.repeat(MAX_NEXT_LENGTH)}`;
-    expect(location(await land(`?next=${encodeURIComponent(long)}`, deps())).href).toBe(`${SITE}/brand/start`);
+    expect(location(await land(`?next=${encodeURIComponent(long)}`, deps())).href).toBe(`${SITE}/brand`);
     const old = deps({ account: () => Promise.resolve(LONG_AGO) });
-    expect(location(await land(`?next=${encodeURIComponent(long)}`, old)).href).toBe(`${SITE}/dashboard`);
+    expect(location(await land(`?next=${encodeURIComponent(long)}`, old)).href).toBe(`${SITE}/brand`);
   });
 
   it('redirects on the request’s own origin, whatever the Host claims', async () => {
     const response = await handleLanding(new NextRequest('http://localhost:3000/auth/landing'), deps());
-    expect(location(response).href).toBe('http://localhost:3000/brand/start');
+    expect(location(response).href).toBe('http://localhost:3000/brand');
   });
 
-  it('lands on next when the brand profile can’t be read, and says why in the logs', async () => {
+  it('lands home when the brand profile can’t be read, and says why in the logs', async () => {
     const store = fakeBrandStore({ profile: () => Promise.reject(new BrandError('failed', 'brand_profiles: down')) });
-    expect(location(await land('', deps({}, store))).href).toBe(`${SITE}/dashboard`);
+    expect(location(await land('', deps({}, store))).href).toBe(`${SITE}/brand`);
     expect(error).toHaveBeenCalledWith('brand: landing', 'failed', 'brand_profiles: down');
   });
 
-  it('still starts the brand book when the sign-up can’t be recorded', async () => {
+  it('still lands home when the sign-up can’t be recorded', async () => {
     const store = fakeBrandStore({
       profile: () => Promise.resolve(null),
       recordSignedUp: () => Promise.reject(new BrandError('signed_out', 'brand_record_event: Sign in first.')),
     });
-    expect(location(await land('', deps({}, store))).href).toBe(`${SITE}/brand/start`);
+    expect(location(await land('', deps({}, store))).href).toBe(`${SITE}/brand`);
     expect(error).toHaveBeenCalledWith('brand: landing', 'signed_out', 'brand_record_event: Sign in first.');
   });
 
-  it('never fails a landing, even when the session can’t be read', async () => {
+  it('never fails a landing, even when the session can’t be read: the page asked for, or home', async () => {
     const d = deps({ account: () => Promise.reject(new Error('Auth is down')) });
     const response = await land(`?next=${encodeURIComponent('/connect')}`, d);
     expect(location(response).href).toBe(`${SITE}/connect`);
     expect(error).toHaveBeenCalledWith('brand: landing', 'failed', 'Auth is down');
+    expect(location(await land('', d)).href).toBe(`${SITE}/brand`);
+  });
+
+  it('lands a password sign-in home, reading and recording nothing (#565)', async () => {
+    const store = fakeBrandStore({ profile: () => Promise.resolve(null) });
+    const d = deps({}, store);
+    expect(location(await land('?from=sign-in', d)).href).toBe(`${SITE}/brand`);
+    expect(d.account).not.toHaveBeenCalled();
+    expect(d.store).not.toHaveBeenCalled();
+    expect(store.recordSignedUp).not.toHaveBeenCalled();
+    // A page it asked for still wins, and a next off the site is still no page.
+    const asked = `?from=sign-in&next=${encodeURIComponent('/dashboard/reach')}`;
+    expect(location(await land(asked, d)).href).toBe(`${SITE}/dashboard/reach`);
+    const evil = `?from=sign-in&next=${encodeURIComponent('//evil.example')}`;
+    expect(location(await land(evil, d)).href).toBe(`${SITE}/brand`);
+  });
+
+  it('lands a password sign-in on the dashboard while the brand book is off, as before', async () => {
+    const d = deps({ active: () => Promise.resolve(false) });
+    expect(location(await land('?from=sign-in', d)).href).toBe(`${SITE}/dashboard`);
+  });
+
+  it('records a sign-up for any other mark, or none: only `sign-in` skips it', async () => {
+    const store = fakeBrandStore({ profile: () => Promise.resolve(null) });
+    expect(location(await land('?from=elsewhere', deps({}, store))).href).toBe(`${SITE}/brand`);
+    expect(store.recordSignedUp).toHaveBeenCalledTimes(1);
+  });
+
+  it('goes on to next when the switch itself can’t be read, as while it is off', async () => {
+    const d = deps({ active: () => Promise.reject(new Error('cookies unavailable')) });
+    expect(location(await land('', d)).href).toBe(`${SITE}/dashboard`);
+    expect(d.account).not.toHaveBeenCalled();
   });
 });
 

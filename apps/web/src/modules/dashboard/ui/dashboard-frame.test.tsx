@@ -138,53 +138,111 @@ describe('DashboardFrame (#245)', () => {
   });
 });
 
-describe('My Brand Book in the dashboard’s menus (#544)', () => {
-  it('comes first in the sidebar, the phone’s bar and More while the brand book is on', async () => {
+describe('the brand-first menus (#544, #565)', () => {
+  const sidebar = () => screen.getByRole('navigation', { name: 'Dashboard' });
+  const bar = () => screen.getByRole('navigation', { name: 'Dashboard, on a phone' });
+
+  it('puts My brand first in the sidebar, then Tools for X with every place about X, then Account', () => {
     renderFrame('audience', 'period=7d', ['ada'], true, true);
 
-    const sidebar = screen.getByRole('navigation', { name: 'Dashboard' });
-    const links = within(sidebar).getAllByRole('link');
-    expect(links).toHaveLength(SECTIONS.length + 1);
-    expect(links[0]).toHaveTextContent('My Brand Book');
-    // The brand book isn't scoped to an X account or a period.
-    expect(links[0]).toHaveAttribute('href', '/brand');
-    expect(links[0]).not.toHaveAttribute('aria-current');
-    expect(within(sidebar).getByRole('link', { current: 'page' })).toHaveTextContent('Audience');
+    const labels = within(sidebar())
+      .getAllByText(/^(My brand|Tools for X|Account|Insights|Manage|History & account)$/)
+      .map((label) => label.textContent);
+    expect(labels).toEqual(['My brand', 'Tools for X', 'Account']);
+    const links = within(sidebar()).getAllByRole('link');
+    // The five brand places, every dashboard place, and the account page: none removed.
+    expect(links).toHaveLength(5 + SECTIONS.length + 1);
+    expect(links.slice(0, 5).map((link) => link.textContent)).toEqual([
+      'Roadmap',
+      'Brand book',
+      'Tests',
+      'Analyses',
+      'Coach',
+    ]);
+    expect(links.slice(0, 5).map((link) => link.getAttribute('href'))).toEqual([
+      '/brand',
+      '/brand/book',
+      '/brand/tests',
+      '/brand/analyses',
+      '/brand/coach',
+    ]);
+    // The brand isn't scoped to an X account or a period; the dashboard's places keep them.
+    expect(links[5]).toHaveTextContent('Overview');
+    expect(links[5]).toHaveAttribute('href', '/dashboard?period=7d');
+    expect(links.at(-3)).toHaveTextContent('Browsers');
+    expect(links.at(-2)).toHaveTextContent('Settings');
+    expect(links.at(-1)).toHaveTextContent('Your account');
+    expect(links.at(-1)).toHaveAttribute('href', '/account');
+    expect(within(sidebar()).getByRole('link', { current: 'page' })).toHaveTextContent('Audience');
+  });
 
-    const bar = screen.getByRole('navigation', { name: 'Dashboard, on a phone' });
+  it('gives a phone Roadmap, Brand book, Coach and More, with everything else in More by group', async () => {
+    renderFrame('audience', 'period=7d', ['ada'], true, true);
+
     expect(
-      within(bar)
+      within(bar())
+        .getAllByRole('link')
+        .map((l) => [l.textContent, l.getAttribute('href')]),
+    ).toEqual([
+      ['Roadmap', '/brand'],
+      ['Brand book', '/brand/book'],
+      ['Coach', '/brand/coach'],
+    ]);
+    await userEvent.click(within(bar()).getByRole('button', { name: 'More' }));
+    const items = await screen.findAllByRole('menuitem');
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Tests',
+      'Analyses',
+      ...SECTIONS.map((section) => section.label),
+      'Your account',
+    ]);
+    expect(items.find((item) => item.textContent === 'Audience')).toHaveAttribute(
+      'href',
+      '/dashboard/audience?period=7d',
+    );
+    for (const group of ['My brand', 'Tools for X', 'Account'])
+      expect(screen.getByRole('menu')).toHaveTextContent(group);
+  });
+
+  it('is nowhere while the brand book is off: the menus exactly as before', () => {
+    renderFrame('overview');
+    for (const word of ['My brand', 'Roadmap', 'Tools for X', 'Your account', 'Coach'])
+      expect(screen.queryByText(word)).not.toBeInTheDocument();
+    expect(within(sidebar()).getAllByRole('link')).toHaveLength(SECTIONS.length);
+    expect(
+      within(bar())
         .getAllByRole('link')
         .map((l) => l.textContent),
-    ).toEqual(['Brand', 'Overview', 'Insights', 'Comments']);
-    await userEvent.click(within(bar).getByRole('button', { name: 'More' }));
-    const items = await screen.findAllByRole('menuitem');
-    expect(items[0]).toHaveTextContent('My Brand Book');
-    expect(items[0]).toHaveAttribute('href', '/brand');
+    ).toEqual(['Overview', 'Insights', 'Comments']);
   });
 
-  it('is nowhere while the brand book is off', () => {
-    renderFrame('overview');
-    expect(screen.queryByText('My Brand Book')).not.toBeInTheDocument();
-    expect(screen.queryByText('Brand')).not.toBeInTheDocument();
-  });
-
-  it('frames another page in the same menus, with My Brand Book as the current place and no pickers', () => {
+  it('frames a brand page in the same menus, with its place current and no pickers', () => {
     setLocation('/brand');
     render(
-      <DashboardLayout current="brand" brandBook>
-        <h1>My Brand Book</h1>
+      <DashboardLayout current={{ brand: 'roadmap' }} brandBook>
+        <h1>Your brand roadmap</h1>
       </DashboardLayout>,
     );
 
-    const sidebar = screen.getByRole('navigation', { name: 'Dashboard' });
-    expect(within(sidebar).getByRole('link', { name: 'My Brand Book' })).toHaveAttribute('aria-current', 'true');
-    expect(within(sidebar).queryByRole('link', { current: 'page' })).not.toBeInTheDocument();
-    expect(within(sidebar).getByRole('link', { name: 'Activity' })).toHaveAttribute('href', '/dashboard/activity');
-    const bar = screen.getByRole('navigation', { name: 'Dashboard, on a phone' });
-    expect(within(bar).getByRole('link', { name: 'Brand' })).toHaveAttribute('aria-current', 'true');
-    expect(within(bar).getByRole('link', { name: 'Overview' })).not.toHaveAttribute('aria-current');
+    expect(within(sidebar()).getByRole('link', { name: 'Roadmap' })).toHaveAttribute('aria-current', 'page');
+    expect(within(sidebar()).getAllByRole('link', { current: 'page' })).toHaveLength(1);
+    expect(within(sidebar()).getByRole('link', { name: 'Activity' })).toHaveAttribute('href', '/dashboard/activity');
+    expect(within(bar()).getByRole('link', { name: 'Roadmap' })).toHaveAttribute('aria-current', 'page');
+    expect(within(bar()).getByRole('link', { name: 'Coach' })).not.toHaveAttribute('aria-current');
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('marks the place of a page under it, such as a test’s result under Tests, as current but not the page', () => {
+    setLocation('/brand/tests/x/results');
+    render(
+      <DashboardLayout current={{ brand: 'tests', within: true }} brandBook>
+        <h1>Result</h1>
+      </DashboardLayout>,
+    );
+    expect(within(sidebar()).getByRole('link', { name: 'Tests' })).toHaveAttribute('aria-current', 'true');
+    expect(within(sidebar()).queryByRole('link', { current: 'page' })).not.toBeInTheDocument();
+    // Tests isn't in the phone's bar: nothing there is marked.
+    expect(within(bar()).queryByRole('link', { current: true })).not.toBeInTheDocument();
   });
 });

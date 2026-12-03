@@ -20,8 +20,8 @@ import { expect, test } from './support/test';
 
 // The brand book's visual identity (#566), against the local stack with the synthetic seed and the fake AI that
 // playwright.config.ts runs the site with: the visual direction's palette, checked for contrast, and its two fonts from
-// the curated list, each drawn in itself from the site's own files; and the brand at a glance on My Brand Book's
-// overview. A person reaches their analyses or their made book through the database's own functions, as themselves.
+// the curated list, each drawn in itself from the site's own files; and the brand at a glance first on the brand
+// roadmap (#565). A person reaches their analyses or their made book through the database's own functions, as themselves.
 
 /** The book's visual direction, the seventeenth section, as the reader and the print view draw it, whatever its title. */
 const visualSection = (page: Page) => page.getByRole('region', { name: /^17\. / });
@@ -420,7 +420,7 @@ test.describe('the brand book’s visual identity (#566)', { tag: ['@task-566'] 
   test('S566-16 before the book is ready there is no glance card, only the next step', async ({ page }) => {
     await testedPerson(page, 'identity-not-yet');
     await page.goto('/brand');
-    await expect(page.getByRole('heading', { level: 1, name: 'My Brand Book' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Your brand roadmap' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Your next step' })).toBeVisible();
     await expect(glanceCard(page)).toHaveCount(0);
   });
@@ -529,7 +529,8 @@ test.describe('the brand book’s visual identity (#566)', { tag: ['@task-566'] 
     const again = await browser.newContext();
     const later = await again.newPage();
     await signIn(later, email, PASSWORD);
-    await expect(later).toHaveURL(/\/dashboard$/);
+    // A sign-in that asks for no page lands home, on the brand roadmap (#565).
+    await expect(later).toHaveURL(/\/brand$/);
     await later.goto('/brand');
     await expect(glanceCard(later).getByRole('figure', { name: 'Heading font: EB Garamond' })).toBeVisible();
     const versions = await versionsOf(bookId);

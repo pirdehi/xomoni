@@ -1,5 +1,5 @@
 import 'server-only';
-// What the dashboard shows of the brand book (#544): while the switch is on, My Brand Book first in its menus and, on
+// What the dashboard shows of the brand book (#544): while the switch is on, its menus brand first (#565) and, on
 // its Overview, a card with the person's next step, until their brand book is ready. While it is off, nothing: the
 // dashboard is exactly what it was. The dashboard never fails because of the brand book: a profile it can't read only
 // leaves the card out.

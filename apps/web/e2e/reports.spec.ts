@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import type { Download, Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { type SeedJob, addDailyNumbers, addDevice, addJobs, createConfirmedUser, weeklyEmailOf } from './support/admin';
-import { PASSWORD, expectDashboard, signIn, uniqueEmail } from './support/flows';
+import { PASSWORD, uniqueEmail, signInToDashboard } from './support/flows';
 import { expect, test } from './support/test';
 
 // Reports and a weekly email (docs/scenarios/257-reports.md, #257, ADR-0031, #345): weekly, monthly and the year in
@@ -18,8 +18,7 @@ async function onReports(page: Page, days: Parameters<typeof addDailyNumbers>[1]
   const email = uniqueEmail('reports');
   const userId = await createConfirmedUser(email, PASSWORD);
   if (days) await addDailyNumbers(userId, days);
-  await signIn(page, email, PASSWORD);
-  await expectDashboard(page);
+  await signInToDashboard(page, email, PASSWORD);
   await page.goto('/dashboard/reports');
   await hydrated(page);
   return userId;

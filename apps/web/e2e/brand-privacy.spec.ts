@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import type { Download, Locator, Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { createConfirmedUser } from './support/admin';
-import { PASSWORD, signIn } from './support/flows';
+import { PASSWORD, signInToDashboard } from './support/flows';
 import { expect, test } from './support/test';
 import { apiSignIn } from './support/two-factor';
 
@@ -61,8 +61,7 @@ async function profilesOf(userId: string): Promise<number> {
 
 /** Signs in and opens the account page. */
 async function openAccount(page: Page, email: string) {
-  await signIn(page, email, PASSWORD);
-  await page.waitForURL(/\/dashboard/);
+  await signInToDashboard(page, email, PASSWORD);
   await page.goto('/account');
   await expect(page.getByRole('heading', { level: 2, name: 'Delete account' })).toBeVisible();
 }

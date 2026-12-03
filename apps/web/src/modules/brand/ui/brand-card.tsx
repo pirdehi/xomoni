@@ -1,7 +1,7 @@
 'use client';
 // The dashboard Overview's card for the brand book (#544), while the brand book is on and until it is ready: *Get your
-// brand book* for a person who never started, their next step for one on their way. It leads to My Brand Book, where
-// the journey and the next step are. In the dashboard's card style, on Fluent UI (ADR-0019).
+// brand book* for a person who never started, their next step for one on their way. It leads to the brand roadmap
+// (#565), where every step and the next one are. In the dashboard's card style, on Fluent UI (ADR-0019).
 import { makeStyles, tokens, typographyStyles } from '@fluentui/react-components';
 import { BookStar20Regular } from '@fluentui/react-icons';
 import { ButtonLink } from '@/shared/ui/links';
@@ -42,7 +42,7 @@ const useStyles = makeStyles({
   },
 });
 
-/** The card: what the brand book is, or the person's next step, and the way to My Brand Book. */
+/** The card: what the brand book is, or the person's next step, and the way to the brand roadmap (#565). */
 export function BrandBookCard({ card }: { card: BrandCard }) {
   const s = useStyles();
   return (
@@ -57,7 +57,7 @@ export function BrandBookCard({ card }: { card: BrandCard }) {
         <p className={s.text}>{card.started ? `${CARD_NEXT} ${card.next.label}.` : CARD_LEAD}</p>
       </div>
       <ButtonLink href={BRAND_ROUTES.root} appearance="primary">
-        {card.started ? 'Open My Brand Book' : 'Get your brand book'}
+        {card.started ? 'Open your roadmap' : 'Get your brand book'}
       </ButtonLink>
     </section>
   );

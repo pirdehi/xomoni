@@ -15,7 +15,7 @@ describe('the brand book on the dashboard (#544)', () => {
     expect(deps.store).not.toHaveBeenCalled();
   });
 
-  it('puts My Brand Book in the menus without reading anything on places other than Overview', async () => {
+  it('turns the menus brand first without reading anything on places other than Overview', async () => {
     const deps = fakeBrandDeps();
     expect(await brandOnDashboard(false, deps)).toEqual({ active: true, card: null });
     expect(deps.store).not.toHaveBeenCalled();

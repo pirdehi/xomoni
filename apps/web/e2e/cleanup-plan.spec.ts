@@ -1,7 +1,7 @@
 import type { Page, Request } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { createConfirmedUser } from './support/admin';
-import { PASSWORD, signIn, uniqueEmail } from './support/flows';
+import { PASSWORD, uniqueEmail, signInToDashboard } from './support/flows';
 import { expect, test } from './support/test';
 
 // A cleanup planned on xomoni.com (docs/scenarios/235-website-cleanup-plan.md, #235, #345): the three questions of
@@ -111,8 +111,7 @@ async function openCleanup(page: Page, given: Partial<Answers> = {}, query = '')
   const fake = await installFakeXomoni(page, given);
   await page.goto(`/#ext=${EXT}`);
   await expect(page).toHaveURL(/\/$/);
-  await signIn(page, email, PASSWORD);
-  await page.waitForURL(/\/dashboard/);
+  await signInToDashboard(page, email, PASSWORD);
   await expect.poll(() => fake.state.connection?.deviceId).toBeTruthy();
   await page.goto(`/dashboard/cleanup${query}`);
   return fake;
@@ -122,8 +121,7 @@ async function openCleanup(page: Page, given: Partial<Answers> = {}, query = '')
 async function openCleanupAlone(page: Page) {
   const email = uniqueEmail('plan-alone');
   await createConfirmedUser(email, PASSWORD);
-  await signIn(page, email, PASSWORD);
-  await page.waitForURL(/\/dashboard/);
+  await signInToDashboard(page, email, PASSWORD);
   await page.goto('/dashboard/cleanup');
 }
 

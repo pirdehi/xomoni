@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { createConfirmedUser } from './support/admin';
-import { PASSWORD, signIn, uniqueEmail } from './support/flows';
+import { PASSWORD, signIn, uniqueEmail, signInToDashboard } from './support/flows';
 import { expect, test } from './support/test';
 
 const EXT = 'abcdefghijklmnopabcdefghijklmnop';
@@ -77,8 +77,7 @@ test.describe('connecting a browser from the extension’s Sign in (#228, ADR-00
   test('without Xomoni in the browser, it says what to check and sends nothing', async ({ page }) => {
     const email = uniqueEmail('connect-none');
     await createConfirmedUser(email, PASSWORD);
-    await signIn(page, email, PASSWORD);
-    await page.waitForURL(/\/dashboard/);
+    await signInToDashboard(page, email, PASSWORD);
 
     await page.goto(OPENED_BY_XOMONI);
 

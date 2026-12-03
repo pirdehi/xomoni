@@ -41,11 +41,7 @@ export const ALL_DONE =
 export const RETAKE_EXPLAINED =
   'You’ll answer every question again from the start. Your earlier result is kept, and your new result shows how it changed.';
 
-// My Brand Book (#544).
-
-/** What My Brand Book is, under its title. */
-export const OVERVIEW_LEAD =
-  'Your personal brand, worked out with you: four short tests, a short interview with Xomoni’s brand AI, three analyses, and a 20-section brand book that is yours to edit.';
+// My Brand Book (#544), now the brand roadmap (#565).
 
 /** The overview for a person who hasn't started: calm, with what to expect. */
 export const OVERVIEW_EMPTY =
@@ -64,6 +60,31 @@ export const STEP_SOON = 'This step opens soon. We’ll show it here as soon as 
 /** The extension, offered as a later, optional step. */
 export const EXTENSION_OPTIONAL =
   'Optional. Xomoni’s browser extension cleans up and watches your X account. Your brand book doesn’t need it, so add it whenever you like.';
+
+// ── Your brand roadmap (#565) ─────────────────────────────────────────────────────────────────
+
+/** The roadmap's title: the home after sign-in while the brand book is on. */
+export const ROADMAP_TITLE = 'Your brand roadmap';
+
+/** The roadmap's lead, until the book is ready. */
+export const ROADMAP_LEAD =
+  'Your personal brand comes first. Here is every step, what each gives you and how long it takes. Everything you answer is saved as you go, and it ends in your 20-section brand book.';
+
+/** The roadmap's lead once the book is ready. */
+export const ROADMAP_READY_LEAD = 'Your brand book is ready. Here is your brand at a glance, and what comes next.';
+
+/** When part of the roadmap couldn't be read: the steps still show, without the parts missing. */
+export const ROADMAP_INCOMPLETE = 'Part of your roadmap couldn’t be loaded. Reload the page to see all of it.';
+
+/** What comes next, once the book is ready: honest that content help isn't open, and what there is today. */
+export const ROADMAP_WHAT_NEXT =
+  'Content help on LinkedIn and X isn’t open yet. Until it is, ask your brand coach about your brand, and use Tools for X to look after your X account.';
+
+/** Where the primary archetype comes from, under it in the glance. */
+export const GLANCE_ARCHETYPE_SOURCE = 'From your archetype test, which your archetype analysis is built on.';
+
+/** The glance when the primary archetype can't be shown. */
+export const GLANCE_NO_ARCHETYPE = 'Your archetype is in your brand book and your archetype analysis.';
 
 // ── The interview and the analyses (#542) ─────────────────────────────────────────────────────
 

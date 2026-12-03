@@ -6,10 +6,16 @@ import { resetNavigation, router, setLocation } from '@test/fakes/navigation';
 import { TEST_TOKEN, resetTurnstile, turnstile } from '@test/fakes/turnstile';
 import { browserAuth } from '../client/auth';
 import { AUTH_ERROR_MESSAGES } from '../domain/auth-error';
+import type * as Navigation from './navigation';
+import { replacePage } from './navigation';
 import { SignInForm } from './sign-in-form';
 
 vi.mock('../client/auth', () => ({
   browserAuth: { signIn: vi.fn(), resendConfirmation: vi.fn() },
+}));
+vi.mock('./navigation', async (actual) => ({
+  ...(await actual<typeof Navigation>()),
+  replacePage: vi.fn(),
 }));
 
 const signIn = vi.mocked(browserAuth.signIn);
@@ -27,6 +33,7 @@ describe('SignInForm', () => {
     resetTurnstile();
     signIn.mockReset();
     resend.mockReset();
+    vi.mocked(replacePage).mockReset();
   });
 
   it('signs in with the captcha token and goes where the person was headed', async () => {
@@ -48,6 +55,28 @@ describe('SignInForm', () => {
     expect(turnstile.resets).toBe(1);
   });
 
+  it('loads the landing anew when the sign-in asked for no page, for the server to decide home (#565)', async () => {
+    setLocation('/login');
+    signIn.mockResolvedValue({ ok: true, next: '/auth/landing?from=sign-in' });
+    render(<SignInForm />);
+
+    await fillAndSubmit();
+
+    expect(signIn).toHaveBeenCalledWith(expect.objectContaining({ next: null }));
+    expect(replacePage).toHaveBeenCalledWith('/auth/landing?from=sign-in');
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('goes through the client router for a page that only starts like the landing', async () => {
+    signIn.mockResolvedValue({ ok: true, next: '/auth/landingpage' });
+    render(<SignInForm />);
+
+    await fillAndSubmit();
+
+    expect(router.replace).toHaveBeenCalledWith('/auth/landingpage');
+    expect(replacePage).not.toHaveBeenCalled();
+  });
+
   it('keeps the button off until the security check passes', () => {
     turnstile.outcome = 'silent';
     render(<SignInForm />);
@@ -64,6 +93,7 @@ describe('SignInForm', () => {
 
     expect(await screen.findByText(AUTH_ERROR_MESSAGES.invalid_credentials)).toBeInTheDocument();
     expect(router.replace).not.toHaveBeenCalled();
+    expect(replacePage).not.toHaveBeenCalled();
   });
 
   it('offers to resend the confirmation link when the email is not confirmed', async () => {

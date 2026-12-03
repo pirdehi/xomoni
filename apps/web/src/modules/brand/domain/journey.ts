@@ -201,10 +201,10 @@ export function journey(
   };
 }
 
-/** A tab of My Brand Book. */
-export type BrandTabId = 'overview' | 'book' | 'tests' | 'analyses' | 'coach';
+/** A place of the person's brand (#565): a tab of its pages, and an entry of the menu's *My brand* group. */
+export type BrandTabId = 'roadmap' | 'book' | 'tests' | 'analyses' | 'coach';
 
-/** One tab: its words, and its page, or null while the page isn't in this build. */
+/** One place: its words, and its page, or null while the page isn't in this build. */
 export interface BrandTab {
   readonly id: BrandTabId;
   readonly label: string;
@@ -212,16 +212,16 @@ export interface BrandTab {
 }
 
 /**
- * My Brand Book's tabs, in order: the overview, then the brand book, the tests and the analyses (PRD §5.7), and the
- * brand coach (§5.8, #546).
+ * The person's brand's places, in order (#565): the roadmap, home, then the brand book, the tests, the analyses and
+ * the brand coach. The menu's *My brand* group lists them, and a brand page shows them as tabs on a phone.
  */
 export function brandTabs(built: Readonly<Record<LaterPage, boolean>> = BUILT_PAGES): readonly BrandTab[] {
   return [
-    { id: 'overview', label: 'Overview', href: BRAND_ROUTES.root },
+    { id: 'roadmap', label: 'Roadmap', href: BRAND_ROUTES.root },
     { id: 'book', label: 'Brand book', href: built.book ? BRAND_ROUTES.book : null },
     { id: 'tests', label: 'Tests', href: BRAND_ROUTES.tests },
     { id: 'analyses', label: 'Analyses', href: built.analyses ? BRAND_ROUTES.analyses : null },
-    { id: 'coach', label: 'Brand coach', href: built.coach ? BRAND_ROUTES.coach : null },
+    { id: 'coach', label: 'Coach', href: built.coach ? BRAND_ROUTES.coach : null },
   ];
 }
 

@@ -29,29 +29,35 @@ npm run test:e2e -w @xomoni/web -- --grep @task-544
 
 CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edge`).
 
+The brand-first website (#565) changed what some of these see, and their scenarios say so: every sign-in that asks for
+no page, a new account's included, now lands home on the brand roadmap at `/brand` (the 30-minute rule now decides only
+whether a new account is recorded as signed up), `/brand` is Your brand roadmap, and the menus are brand first (*My
+brand*, *Tools for X*, *Account*), the phone's bar Roadmap, Brand book, Coach and More. The roadmap's own scenarios are
+[565-brand-first-website.md](565-brand-first-website.md).
+
 ## S544-01 · happy
 
 - Given the brand book is on
 - When a person signs up with their email and confirms it from the email
-- Then they land on Start your brand book, signed in
+- Then they land on Your brand roadmap, signed in (#565; before it, Start your brand book)
 - And their account is recorded as signed up exactly once, at the stage signed_up
 - Test: apps/web/e2e/my-brand-book.spec.ts
 
 ## S544-02 · happy
 
-- Given an account that already exists
-- When it signs in with its password
-- Then it lands on the dashboard's Overview, as before, with My Brand Book first in the sidebar
-- And a Get your brand book card leads to My Brand Book, which shows Start here
+- Given an account that already exists, signed in
+- When it opens the dashboard's Overview
+- Then the sidebar is brand first, with Roadmap its first link (#565)
+- And a Get your brand book card leads to the roadmap, which shows Start here
 - Test: apps/web/e2e/my-brand-book.spec.ts
 
 ## S544-03 · happy
 
 - Given a person who agreed and began their tests
-- When they open My Brand Book from the dashboard's sidebar
+- When they open the roadmap from the dashboard's sidebar
 - Then the start is Done and the tests are the current step, with Continue your tests
-- And Continue your tests opens their tests inside the dashboard's menus, My Brand Book current and the Tests tab
-  current
+- And Continue your tests opens their tests inside the dashboard's menus, with Tests current in the sidebar's My brand
+  group (#565)
 - Test: apps/web/e2e/my-brand-book.spec.ts
 
 ## S544-04 · happy
@@ -75,14 +81,14 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a sign-up's confirmation link whose next was changed to another site
 - When the person opens it and confirms
-- Then they land on Start your brand book on this site, never the other one
+- Then they land on Your brand roadmap on this site, never the other one (#565)
 - Test: apps/web/e2e/my-brand-book.spec.ts
 
 ## S544-07 · invalid
 
 - Given a signed-in account that already has a brand profile
 - When it opens the landing with a next of javascript:, a relative address, nothing, or 3,000 characters
-- Then each lands on the dashboard, as if no page was asked for
+- Then each lands home, on the brand roadmap, as if no page was asked for (#565)
 - Test: apps/web/e2e/my-brand-book.spec.ts
 
 ## S544-08 · invalid
@@ -90,7 +96,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 - Given a signed-in person
 - When they open an address under My Brand Book that names no page
 - Then the site's not-found page answers with a 404
-- And My Brand Book's four tabs link only to pages that answer, the others shown as Soon
+- And My brand's tabs, on a phone, link only to pages that answer, the others shown as Soon (#565)
 - Test: apps/web/e2e/my-brand-book.spec.ts
 
 ## S544-09 · error
@@ -106,7 +112,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 - Given a person on their confirmation page
 - When the network is down as they confirm
 - Then the page says something went wrong and stays where it is
-- And once back online, a reload and Confirm and continue land them on Start your brand book
+- And once back online, a reload and Confirm and continue land them on Your brand roadmap (#565)
 - Test: apps/web/e2e/my-brand-book.spec.ts
 
 ## S544-11 · error
@@ -121,8 +127,8 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a signed-in account that already has a brand profile
 - When it opens the landing with a next of https://evil.example, //evil.example, /\evil.example or /.//evil.example
-- Then each lands on this site's dashboard, never another site
-- And a new account given //evil.example lands on its brand book's start, on this site
+- Then each lands on this site's brand roadmap, never another site (#565)
+- And a new account given //evil.example lands on its brand roadmap too, on this site
 - Test: apps/web/e2e/my-brand-book.spec.ts
 
 ## S544-13 · security
@@ -130,15 +136,15 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 - Given a visitor who isn't signed in
 - When they open the landing, then My Brand Book
 - Then the landing sends them to sign in, recording nothing, and My Brand Book does too
-- And after signing in they are back on My Brand Book
+- And after signing in they are back on the roadmap, My Brand Book's page
 - Test: apps/web/e2e/my-brand-book.spec.ts
 
 ## S544-14 · security
 
 - Given the brand book switched off
 - When a person signs up and confirms their email
-- Then they land on the dashboard, as before, with no My Brand Book in the sidebar, the phone's bar or More, and no
-  card
+- Then they land on the dashboard, as before, with nothing of the brand in the sidebar, the phone's bar or More, and
+  no card
 - And /brand answers 404, and nothing is recorded for them
 - Test: apps/web/e2e/my-brand-book.spec.ts
 
@@ -154,31 +160,31 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 - Given a person who never started
 - When they open My Brand Book
 - Then it says calmly that they haven't started, with Start your brand book as the one button
-- And every later step waits, Later or Soon, with no link, the note says Brand insight, not a psychological
-  assessment, and the extension is offered as optional
+- And every later step waits, Next or Not open yet (#565), with no link, the note says Brand insight, not a
+  psychological assessment, and the extension is offered as optional
 - Test: apps/web/e2e/my-brand-book.spec.ts
 
 ## S544-17 · empty
 
 - Given an account with nothing of the brand book on its dashboard yet
 - When it starts, and later its brand book is ready
-- Then the card first offers Get your brand book, then names the next step, Take your tests, with Open My Brand Book
+- Then the card first offers Get your brand book, then names the next step, Take your tests, with Open your roadmap
 - And once the brand book is ready the card is gone
 - Test: apps/web/e2e/my-brand-book.spec.ts
 
 ## S544-18 · cancel
 
-- Given a new account on Start your brand book
-- When the person leaves for the dashboard from the header
+- Given a new account on its roadmap, which opens Start your brand book
+- When the person leaves the start for the dashboard from the header
 - Then the dashboard opens, with the Get your brand book card
 - And nothing is started: the stage is still signed_up
 - Test: apps/web/e2e/my-brand-book.spec.ts
 
 ## S544-19 · cancel
 
-- Given a new account that landed on Start your brand book
+- Given a new account that landed on its roadmap
 - When the person signs out without starting, and signs in again with their password
-- Then they land on the dashboard with the card, not on the start again
+- Then they land on the roadmap again, at Start here (#565; before it, the dashboard)
 - And the sign-up is still recorded only once
 - Test: apps/web/e2e/my-brand-book.spec.ts
 
@@ -193,7 +199,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a person on the dashboard using the keyboard only
 - When they press Tab through the page
-- Then My Brand Book comes before Overview in the sidebar, and Enter opens it
+- Then Roadmap comes before Overview in the sidebar, and Enter opens it (#565)
 - And Tab reaches Start your brand book, and Enter opens the start
 - Test: apps/web/e2e/my-brand-book.spec.ts
 
@@ -201,13 +207,13 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a 390 px phone with a touch screen
 - When a person opens the dashboard
-- Then Brand comes first in the bottom bar and My Brand Book first in More
-- And tapping My Brand Book opens it, fitting the screen with no sideways scrolling, Brand marked current
+- Then Roadmap comes first in the bottom bar, and More begins with My brand's other places, Tests first (#565)
+- And tapping Roadmap opens it, fitting the screen with no sideways scrolling, Roadmap marked current
 - Test: apps/web/e2e/my-brand-book.spec.ts
 
 ## S544-23 · persistence
 
 - Given a person in the middle of their tests
-- When they reload My Brand Book, open it in a second tab, and sign out and in again
+- When they reload the roadmap, open it in a second tab, and sign out and in again, landing on it (#565)
 - Then each time it shows Continue your tests, and the dashboard's card names the same next step
 - Test: apps/web/e2e/my-brand-book.spec.ts

@@ -2,7 +2,15 @@ import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { createConfirmedUser } from './support/admin';
 import { AGENTS } from './support/browsers';
-import { PASSWORD, followEmailLink, passwordInput, signIn, signOut, submit, uniqueEmail } from './support/flows';
+import {
+  PASSWORD,
+  followEmailLink,
+  passwordInput,
+  signOut,
+  submit,
+  uniqueEmail,
+  signInToDashboard,
+} from './support/flows';
 import { hydrated } from './support/hydration';
 import { expect, test } from './support/test';
 
@@ -476,8 +484,7 @@ test.describe('the welcome checklist (#244)', { tag: '@task-244' }, () => {
   }) => {
     const email = uniqueEmail('welcome-noext');
     await createConfirmedUser(email, PASSWORD);
-    await signIn(page, email, PASSWORD);
-    await page.waitForURL(/\/dashboard/);
+    await signInToDashboard(page, email, PASSWORD);
 
     await page.goto('/welcome');
     await expect(steps(page)).toHaveText([INSTALLED, `${ACCOUNT}: done`, CONNECTED]);

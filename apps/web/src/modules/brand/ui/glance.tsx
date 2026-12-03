@@ -2,8 +2,8 @@
 // Your brand at a glance (#566): one card with what the person's brand book settles, read from its current version.
 // Their primary archetype, their personality in a line, their goal and the first step of their 90-day plan; their
 // palette with its contrast check (a failing pair said calmly, with where to see the suggestion); and their two fonts
-// as specimens drawn in themselves. A part the book doesn't hold is left out. Shown on My Brand Book's overview once
-// the book is ready, and made to sit on the roadmap home (#565). Every text is a React text node; a colour reaches a
+// as specimens drawn in themselves. A part the book doesn't hold is left out. Shown first on the brand roadmap, home,
+// once the book is ready (#565). Every text is a React text node; a colour reaches a
 // style only as #RRGGBB, a font only as one of the list.
 import { makeStyles, tokens, typographyStyles } from '@fluentui/react-components';
 import { CheckmarkCircle16Regular, Warning16Regular } from '@fluentui/react-icons';

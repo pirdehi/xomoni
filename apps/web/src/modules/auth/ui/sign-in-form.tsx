@@ -5,12 +5,12 @@ import { useState, useTransition, type SubmitEvent } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { browserAuth } from '../client/auth';
 import { AUTH_ERROR_MESSAGES, type AuthFailure } from '../domain/auth-error';
-import { ROUTES } from '../domain/routes';
+import { ROUTES, isLandingPath } from '../domain/routes';
 import { AuthLink } from './auth-card';
 import { CaptchaStatus, useCaptcha } from './captcha';
 import { PasswordField, SubmitButton, TextField } from './fields';
 import { FormAlert } from './form-alert';
-import { useSignedInNavigation } from './navigation';
+import { replacePage, useSignedInNavigation } from './navigation';
 
 const useStyles = makeStyles({
   form: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalL },
@@ -39,7 +39,9 @@ export function SignInForm() {
     startTransition(async () => {
       const result = await browserAuth.signIn(input);
       captcha.reset();
-      if (result.ok) navigate(result.next);
+      // A sign-in that asked for no page goes through the landing, a route handler, which decides home (#565).
+      if (result.ok && isLandingPath(result.next)) replacePage(result.next);
+      else if (result.ok) navigate(result.next);
       else setFailure(result);
     });
   }

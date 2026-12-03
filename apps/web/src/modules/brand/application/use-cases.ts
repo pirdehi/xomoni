@@ -197,34 +197,34 @@ export async function loadResult(store: BrandStore, sessionId: string): Promise<
   });
 }
 
-/** Where a sign-up lands (#544), and why the brand book's part of it didn't happen, if it didn't. */
+/** Where a sign-in lands (#544, #565), and why the brand book's part of it didn't happen, if it didn't. */
 export interface Landing {
   /** A same-site path. */
   readonly to: string;
-  /** The profile couldn't be read (the person goes to `next`), or `signed_up` couldn't be recorded (they still start). */
+  /** The profile couldn't be read, or `signed_up` couldn't be recorded: the person lands all the same. */
   readonly failure?: BrandFailure;
 }
 
 /**
- * Where a sign-up lands, with the brand book on (#544): `next` is a same-site path already checked, `account` the
- * signed-in account's dates and `now` the time in milliseconds. A new account (`isNewAccount`: no brand profile, its
- * email confirmed just now) is recorded as signed up, which makes its profile, so this happens once; it goes to the
- * brand book's start unless it asked for another page. Anyone else goes to `next`. Nothing here stops a landing: an
- * unreadable profile lands on `next`, and a failed recording still starts the brand book.
+ * Where a sign-in lands, with the brand book on (#565): `next` is a same-site path already checked, `account` the
+ * signed-in account's dates and `now` the time in milliseconds. Every account goes home, the brand roadmap, unless it
+ * asked for another page (`landingFor`), new or not, at any stage. A new account (`isNewAccount`: no brand profile, its
+ * email confirmed just now) is first recorded as signed up, which makes its profile, so this happens once (#544).
+ * Nothing here stops a landing: an unreadable profile or a failed recording is said, and the person lands all the same.
  */
-export async function landAfterSignUp(
+export async function landAfterSignIn(
   store: BrandStore,
   account: AccountDates,
   next: string,
   now: number,
 ): Promise<Landing> {
+  const to = landingFor(next);
   const read = await loadProfile(store);
-  if (!read.ok) return { to: next, failure: read };
-  if (!isNewAccount(account, read.value, now)) return { to: next };
+  if (!read.ok) return { to, failure: read };
+  if (!isNewAccount(account, read.value, now)) return { to };
   const recorded = await guard(async () => {
     await store.recordSignedUp();
     return ok(null);
   });
-  const to = landingFor(next, true);
   return recorded.ok ? { to } : { to, failure: recorded };
 }

@@ -5,7 +5,7 @@ title: 'Visual identity in the brand book: named fonts, the palette checked, and
 
 # Visual identity in the brand book
 
-The brand book's *Visual direction* settles the person's visual identity (#566). Its palette is checked: the darkest and lightest colours, the text and background neutrals, must reach WCAG AA's 4.5:1 for body text, and a pair that doesn't is said calmly with the nearest colour that would read. Its two fonts, one for headings and one for body text, come from fifteen open-licensed families that xomoni.com serves itself, so no browser asks a font service; each is drawn as a specimen in itself, in the book, its editor (where the person picks from the same list), its versions and its print view. *Your brand at a glance*, on My Brand Book's overview once the book is ready, shows the primary archetype, the personality in a line, the palette, the two fonts, the goal and the 90-day plan's first step. The contract and the database refuse any font outside the list, and a stored name is only ever a key into it. Everything is behind the `BRAND_BOOK` switch, and every page says it is brand insight, not a diagnosis.
+The brand book's *Visual direction* settles the person's visual identity (#566). Its palette is checked: the darkest and lightest colours, the text and background neutrals, must reach WCAG AA's 4.5:1 for body text, and a pair that doesn't is said calmly with the nearest colour that would read. Its two fonts, one for headings and one for body text, come from fifteen open-licensed families that xomoni.com serves itself, so no browser asks a font service; each is drawn as a specimen in itself, in the book, its editor (where the person picks from the same list), its versions and its print view. *Your brand at a glance*, first on the brand roadmap once the book is ready (#565), shows the primary archetype, the personality in a line, the palette, the two fonts, the goal and the 90-day plan's first step. The contract and the database refuse any font outside the list, and a stored name is only ever a key into it. Everything is behind the `BRAND_BOOK` switch, and every page says it is brand insight, not a diagnosis.
 
 The tests run against the local stack with the synthetic seed's made-up tests and prompts, and the fake AI that `playwright.config.ts` runs the site with (`BRAND_AI_FAKE=1`): its visual section has five colours, Ink and Paper at 14:1, and Fraunces and Inter. A person reaches their analyses, or their made book with a visual identity (`e2e/support/brand-book.ts`'s `identitySection`), through the database's own functions, as themselves.
 
@@ -37,7 +37,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 ## S566-03 · happy
 
 - Given a person whose book is ready
-- When they open My Brand Book's overview
+- When they open their brand roadmap
 - Then Your brand at a glance shows their primary archetype, their personality in one line, their goal and the first
   step of their 90-day plan, their five colours with Text on background: 14.0:1, easy to read, and Fraunces and
   Inter drawn in themselves
@@ -122,7 +122,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 ## S566-13 · security
 
 - Given two people with their own books, one in violet with Oswald and Lora
-- When the other opens their overview
+- When the other opens their roadmap
 - Then their glance card shows only their own palette and fonts, never the other person's
 - And the owner's card shows their own
 - Test: apps/web/e2e/brand-visual-identity.spec.ts
@@ -139,7 +139,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 ## S566-15 · empty
 
 - Given a person whose book was made before its fonts were named: a palette and no typography
-- When they read it, open the overview, then add Fonts in the editor and save
+- When they read it, open the roadmap, then add Fonts in the editor and save
 - Then the book shows the palette without specimens, and the glance card the palette without fonts
 - And the new block starts on Source Serif 4 and Inter, which the book then shows
 - Test: apps/web/e2e/brand-visual-identity.spec.ts
@@ -147,7 +147,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 ## S566-16 · empty
 
 - Given a person who has taken their tests but has no book yet
-- When they open My Brand Book's overview
+- When they open their brand roadmap
 - Then it shows their next step and no glance card
 - Test: apps/web/e2e/brand-visual-identity.spec.ts
 

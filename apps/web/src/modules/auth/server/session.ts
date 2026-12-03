@@ -8,6 +8,7 @@ import { isSuperadmin } from '../infrastructure/supabase-superadmin';
 import { authDeps } from './deps';
 
 export type { AccountDates, AccountDetails, Viewer } from '../domain/viewer';
+export { LANDING_FROM_SIGN_IN } from '../domain/routes';
 
 // The super-admin console's pages have their own sign-in page (#516); every other page uses the site's.
 const signInFor = (returnTo?: string) =>

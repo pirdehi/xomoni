@@ -2,7 +2,7 @@ import type { BrowserContext, Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { createConfirmedUser } from './support/admin';
 import { AGENTS } from './support/browsers';
-import { PASSWORD, signIn, uniqueEmail } from './support/flows';
+import { PASSWORD, uniqueEmail, signInToDashboard } from './support/flows';
 import { hydrated } from './support/hydration';
 import { refreshTokenOf } from './support/session';
 import { expect, test } from './support/test';
@@ -130,8 +130,7 @@ async function playGithub(context: BrowserContext) {
 async function newAccount(page: Page) {
   const email = uniqueEmail('phone-menu');
   const userId = await createConfirmedUser(email, PASSWORD);
-  await signIn(page, email, PASSWORD);
-  await page.waitForURL(/\/dashboard/);
+  await signInToDashboard(page, email, PASSWORD);
   return { email, userId };
 }
 

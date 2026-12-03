@@ -1,7 +1,7 @@
 import type { Page, Request } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { createConfirmedUser } from './support/admin';
-import { PASSWORD, signIn, uniqueEmail } from './support/flows';
+import { PASSWORD, uniqueEmail, signInToDashboard } from './support/flows';
 import { expect, test } from './support/test';
 
 // *Your vault* on xomoni.com (docs/scenarios/426-vault-export.md, S426-31 on; ADR-0028 as amended; #426): what the vault in
@@ -121,8 +121,7 @@ async function openVault(page: Page, given: Partial<Holds> = {}) {
   const fake = await installFakeXomoni(page, given);
   await page.goto(`/#ext=${EXT}`);
   await expect(page).toHaveURL(/\/$/);
-  await signIn(page, email, PASSWORD);
-  await page.waitForURL(/\/dashboard/);
+  await signInToDashboard(page, email, PASSWORD);
   await expect.poll(() => fake.state.connection?.deviceId).toBeTruthy();
   await page.goto('/dashboard/library');
   return fake;
@@ -132,8 +131,7 @@ async function openVault(page: Page, given: Partial<Holds> = {}) {
 async function openAlone(page: Page) {
   const email = uniqueEmail('vault-alone');
   await createConfirmedUser(email, PASSWORD);
-  await signIn(page, email, PASSWORD);
-  await page.waitForURL(/\/dashboard/);
+  await signInToDashboard(page, email, PASSWORD);
   await page.goto('/dashboard/library');
 }
 

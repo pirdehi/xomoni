@@ -433,7 +433,7 @@ export function Dashboard({
    */
   reach?: FeatureAccess;
   /**
-   * The brand book, as the server read it (#544): while it is on, My Brand Book comes first in every menu, and Overview
+   * The brand book, as the server read it (#544): while it is on, the menus are brand first (#565), and Overview
    * shows its card, if there is one. Without it, the dashboard is as it was before the brand book.
    */
   brand?: DashboardBrandBook;

@@ -9,7 +9,7 @@ import {
   validate,
 } from '../domain/credentials';
 import { parseEmailLink } from '../domain/email-link';
-import { ROUTES, landingPath, safeNextPath, twoFactorPath } from '../domain/routes';
+import { ROUTES, afterSignInPath, landingPath, safeNextPath, twoFactorPath } from '../domain/routes';
 import { assuranceOf, secondFactorCodeSchema, secondFactorNeeded, type SessionState } from '../domain/two-factor';
 import {
   signedInWithin,
@@ -76,13 +76,16 @@ export async function getSessionState({
     : { status: 'signed_in', viewer };
 }
 
-/** Where to go once a sign-in succeeded: `next`, or first the code page when the account has an authenticator app. */
+/**
+ * Where to go once a sign-in succeeded: the page `next` asked for, or the landing when it asked for none, which decides
+ * home on the server (#565); first the code page when the account has an authenticator app (#173).
+ */
 export async function nextAfterSignIn(
   deps: Pick<AuthDeps, 'auth' | 'twoFactor'>,
   next: string | null,
 ): Promise<string> {
   const state = await getSessionState(deps);
-  return state.status === 'second_factor_needed' ? twoFactorPath(next) : safeNextPath(next);
+  return state.status === 'second_factor_needed' ? twoFactorPath(next) : afterSignInPath(next);
 }
 
 /**
@@ -170,8 +173,8 @@ export async function signUp(deps: AuthDeps, input: FormInput): Promise<EmailSen
 }
 
 /**
- * Signs in with email and password; returns the same-site path to open next, or first the code page when the account
- * has an authenticator app (#173).
+ * Signs in with email and password; returns the same-site path to open next (the landing when no page was asked for,
+ * #565), or first the code page when the account has an authenticator app (#173).
  */
 export async function signInWithPassword(deps: AuthDeps, input: FormInput): Promise<Navigate | AuthFailure> {
   const form = validate(signInSchema, input);

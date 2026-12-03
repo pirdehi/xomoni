@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { addDevice, createConfirmedUser } from './support/admin';
 import { brandBookOff } from './support/brand';
-import { PASSWORD, signIn, uniqueEmail } from './support/flows';
+import { PASSWORD, signIn, uniqueEmail, signInToDashboard } from './support/flows';
 import { expect, test } from './support/test';
 
 // The dashboard on xomoni.com (docs/scenarios/245-website-dashboard.md, #245, #248, #345): every place at its own
@@ -71,20 +71,18 @@ async function withJobs(page: Page) {
     job(deviceId, userId, 'ada', 'Delete posts before 2024', 3),
     job(deviceId, userId, 'ada', 'Unlike before 2022', 40),
   ]);
-  await signIn(page, email, PASSWORD);
-  await page.waitForURL(/\/dashboard/);
+  await signInToDashboard(page, email, PASSWORD);
   return { email, userId, deviceId };
 }
 
 /** A new account with nothing yet, signed in. */
 async function fresh(page: Page) {
   const email = uniqueEmail('shell-new');
-  // The dashboard's own places, as they are with the brand book switched off: My Brand Book's entry in these menus and
-  // on a phone, with the switch on, is My Brand Book's to prove (docs/scenarios/544-my-brand-book.md).
+  // The dashboard's own places, as they are with the brand book switched off: the brand-first menus, with the switch
+  // on, are the brand roadmap's to prove (docs/scenarios/565-brand-first-website.md).
   await brandBookOff(page.context());
   await createConfirmedUser(email, PASSWORD);
-  await signIn(page, email, PASSWORD);
-  await page.waitForURL(/\/dashboard/);
+  await signInToDashboard(page, email, PASSWORD);
   return email;
 }
 

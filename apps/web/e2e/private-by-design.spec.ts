@@ -1,7 +1,7 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { createConfirmedUser } from './support/admin';
-import { PASSWORD, expectDashboard, signIn, uniqueEmail } from './support/flows';
+import { PASSWORD, uniqueEmail, signInToDashboard } from './support/flows';
 import { withFakePolar } from './support/polar';
 import { expect, test } from './support/test';
 
@@ -158,8 +158,7 @@ test.describe('private by design: xomoni.com', { tag: '@task-143' }, () => {
     const seen = origins(context);
     await page.goto('/login');
     // The sign-in form's bot check comes from Cloudflare: the one other site, and only on the forms.
-    await signIn(page, email, PASSWORD);
-    await expectDashboard(page);
+    await signInToDashboard(page, email, PASSWORD);
     seen.clear();
     for (const place of ['activity', 'audience', 'reports', 'browsers']) {
       await page.goto(`/dashboard/${place}`);
@@ -190,8 +189,7 @@ test.describe('private by design: xomoni.com', { tag: '@task-143' }, () => {
   test('S143-14 X content slipped into a job report is dropped: the database has no place for it', async ({ page }) => {
     const email = uniqueEmail('private-report');
     const userId = await createConfirmedUser(email, PASSWORD);
-    await signIn(page, email, PASSWORD);
-    await expectDashboard(page);
+    await signInToDashboard(page, email, PASSWORD);
     await page.goto('/dashboard/browsers');
     await expect(page.getByText('Live', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Get a code to connect a browser' }).click();
@@ -247,8 +245,7 @@ test.describe('private by design: xomoni.com', { tag: '@task-143' }, () => {
     // A page the extension opened: once the site has kept the id, it clears it from the address. Signing in before
     // that leaves the site without the id, so it never signs Xomoni in (slower browsers, such as Edge on CI).
     await expect(page).toHaveURL(/\/$/);
-    await signIn(page, email, PASSWORD);
-    await page.waitForURL(/\/dashboard/);
+    await signInToDashboard(page, email, PASSWORD);
     await expect.poll(() => fake.state.deviceId).toBeTruthy();
 
     await page.goto('/dashboard/library');
@@ -297,8 +294,7 @@ test.describe('private by design: xomoni.com', { tag: '@task-143' }, () => {
   test('S143-23 deleting the account deletes its browsers and job history from xomoni.com', async ({ page }) => {
     const email = uniqueEmail('private-delete');
     const userId = await createConfirmedUser(email, PASSWORD);
-    await signIn(page, email, PASSWORD);
-    await expectDashboard(page);
+    await signInToDashboard(page, email, PASSWORD);
     await page.goto('/dashboard/browsers');
     await expect(page.getByText('Live', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Get a code to connect a browser' }).click();
@@ -335,8 +331,7 @@ test.describe('private by design: xomoni.com', { tag: '@task-143' }, () => {
   }) => {
     const email = uniqueEmail('private-nothere');
     await createConfirmedUser(email, PASSWORD);
-    await signIn(page, email, PASSWORD);
-    await expectDashboard(page);
+    await signInToDashboard(page, email, PASSWORD);
     const seen = origins(context);
     await page.goto('/dashboard/library');
     await expect(
@@ -357,8 +352,7 @@ test.describe('private by design: xomoni.com', { tag: '@task-143' }, () => {
     // A page the extension opened: once the site has kept the id, it clears it from the address. Signing in before
     // that leaves the site without the id, so it never signs Xomoni in (slower browsers, such as Edge on CI).
     await expect(page).toHaveURL(/\/$/);
-    await signIn(page, email, PASSWORD);
-    await page.waitForURL(/\/dashboard/);
+    await signInToDashboard(page, email, PASSWORD);
     await expect.poll(() => fake.state.deviceId).toBeTruthy();
     // The person signed out of Xomoni in this browser since.
     fake.state.refuse = 'signed_out';

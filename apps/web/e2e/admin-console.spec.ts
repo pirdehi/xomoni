@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { createConfirmedUser, makeSuperadmin } from './support/admin';
-import { PASSWORD, passwordInput, signIn, submit, uniqueEmail } from './support/flows';
+import { PASSWORD, passwordInput, signIn, submit, uniqueEmail, signInToDashboard } from './support/flows';
 import { expect, test } from './support/test';
 
 // The super-admin console at /product (#516): its own sign-in, a true 404 for everyone else (the proxy answers before
@@ -61,8 +61,7 @@ test('an ordinary account signed in normally gets the site’s 404, with a 404 s
 }) => {
   const email = uniqueEmail('console-ordinary');
   await createConfirmedUser(email, PASSWORD);
-  await signIn(page, email, PASSWORD);
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await signInToDashboard(page, email, PASSWORD);
 
   for (const path of ['/product', '/product/users', '/product/documents', '/product/audit', '/product/roadmap']) {
     const response = await page.goto(path);
@@ -96,8 +95,7 @@ test('a super-admin runs the console: overview, a user found and signed out, sus
   // Grace is signed in elsewhere.
   const elsewhere = await browser.newContext();
   const gracePage = await elsewhere.newPage();
-  await signIn(gracePage, graceEmail, PASSWORD);
-  await expect(gracePage).toHaveURL(/\/dashboard$/);
+  await signInToDashboard(gracePage, graceEmail, PASSWORD);
 
   await consoleSignIn(page, adminEmail, PASSWORD, '/product/login?next=%2Fproduct');
   await expect(page).toHaveURL(/\/product$/);
@@ -139,8 +137,7 @@ test('a super-admin runs the console: overview, a user found and signed out, sus
   await page.getByRole('button', { name: 'Restore' }).click();
   await expect(page.getByText('Restored: the account can sign in again.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Suspend' })).toBeVisible();
-  await signIn(gracePage, graceEmail, PASSWORD);
-  await expect(gracePage).toHaveURL(/\/dashboard$/);
+  await signInToDashboard(gracePage, graceEmail, PASSWORD);
   await elsewhere.close();
 
   // Delete another account, typing its email in the dialog.

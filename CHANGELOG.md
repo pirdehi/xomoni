@@ -6,6 +6,14 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Changed
 
+- **xomoni.com is brand first: your brand roadmap is home after sign-in** (#565). While the brand book is on, signing in without asking for a page opens *Your brand roadmap*, for new and existing accounts alike. A page you asked for, such as one from the extension, still opens instead.
+  - The roadmap shows every step to your brand book: your goal and consent, four tests, the interview with the brand AI, your analyses, your 20-section brand book, your visual identity and your goals and 90-day plan from the book. Each step says what it gives you, how long it takes, and whether it is done, now or next, with one button for the step to do now. Each of the four tests shows its own status, with *See results* and *Retake*.
+  - Content help on LinkedIn and X is listed as coming next, and marked *Not open yet*.
+  - Once your brand book is ready, the roadmap opens with your brand at a glance (your primary archetype, and links to your visual identity and your 90-day plan) and what comes next.
+  - The menu puts your brand first: *My brand* (Roadmap, Brand book, Tests, Analyses, Coach), then *Tools for X* with every page about X, then *Account*. Every page keeps its address.
+  - On a phone, a bar at the bottom holds Roadmap, Brand book, Coach and More, with larger touch targets, and pages fit a 360-pixel screen.
+  - While the brand book is off, the dashboard is as it was.
+
 - **xomoni.com's home page, brand first** (#548). The home page now says what Xomoni is for: it designs your personal brand with you, gives you your brand book, and helps you live it on LinkedIn and X. It opens with *Design your personal brand. Then live it, every day.*, and no longer says *starting with X*.
   - *How it works* tells the service in four steps, Discover, Design, Plan and Grow, each marked with where it stands. The help to create content is *Coming next*.
   - *Your brand book* shows what the book holds, by its four layers, with *Brand insight, not a diagnosis. For people 18 and over.* and how its data is kept, linking the privacy policy's brand book section.

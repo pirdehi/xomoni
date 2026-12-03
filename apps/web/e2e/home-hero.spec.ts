@@ -128,7 +128,7 @@ test.describe('the home page’s hero: the threshold scene (#571)', { tag: '@tas
       ['Install', '/install'],
       ['Sign in', '/login'],
       ['Get your brand book', SIGN_UP],
-    ]) {
+    ] as const) {
       const link = banner(page).getByRole('link', { name, exact: true });
       await expect(link).toBeVisible();
       await expect(link).toHaveAttribute('href', href);

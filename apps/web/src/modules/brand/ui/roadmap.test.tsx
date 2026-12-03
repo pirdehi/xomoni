@@ -174,6 +174,29 @@ describe('BrandRoadmap (#565)', () => {
     expect(within(step(/Coming next/)).queryByRole('link')).not.toBeInTheDocument();
   });
 
+  it('puts the glance card it is given first once the book is ready, in place of its own (#566)', () => {
+    render(
+      <BrandRoadmap
+        roadmap={at('book_ready')}
+        glance={
+          <section aria-label="The card">
+            <p>Palette and fonts</p>
+          </section>
+        }
+      />,
+    );
+    const card = screen.getByRole('region', { name: 'The card' });
+    expect(card).toHaveTextContent('Palette and fonts');
+    expect(screen.queryByRole('region', { name: 'Your brand at a glance' })).not.toBeInTheDocument();
+    const next = screen.getByRole('region', { name: 'What comes next' });
+    expect(card.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('shows no glance card before the book is ready, even when given one', () => {
+    render(<BrandRoadmap roadmap={at('analysed')} glance={<section aria-label="The card" />} />);
+    expect(screen.queryByRole('region', { name: 'The card' })).not.toBeInTheDocument();
+  });
+
   it('keeps the glance when the archetype can’t be shown, saying where it is', () => {
     render(<BrandRoadmap roadmap={at('book_edited')} />);
     const glance = screen.getByRole('region', { name: 'Your brand at a glance' });

@@ -2,8 +2,8 @@
 // /brand, Your brand roadmap (#565): the home of xomoni.com after sign-in while the brand book is on. Every step from
 // the goal and consent to the brand book and what it gives, each with what it gives, how long it takes and its status
 // (Done, Now, Next, or Not open yet), the four tests and the three analyses as sub-steps, and one primary button for the
-// step to do now. Once the book is ready: the brand at a glance first (the place #566's glance card takes), what comes
-// next, then the whole roadmap, done. Mobile first: one column, no sideways scroll at 360 px, touch targets of at
+// step to do now. Once the book is ready: the brand at a glance first (#566's card, or the roadmap's own when the card
+// has nothing to show), what comes next, then the whole roadmap, done. Mobile first: one column, no sideways scroll at 360 px, touch targets of at
 // least 44 px on a phone. On Fluent UI (ADR-0019).
 import {
   Badge,
@@ -21,6 +21,7 @@ import {
   Clock16Regular,
   LockClosed16Regular,
 } from '@fluentui/react-icons';
+import type { ReactNode } from 'react';
 import { ButtonLink, TextLink } from '@/shared/ui/links';
 import { formatDay } from '../domain/history';
 import {
@@ -347,11 +348,10 @@ function NowCard({ roadmap }: { roadmap: Roadmap }) {
 }
 
 /**
- * Your brand at a glance, once the book is ready (#565). **The place of #566's glance card**: it replaces this
- * section's body with its own card (the palette, the fonts and the brand in brief), keeping the section and its
- * heading, so the roadmap's tests still find it. Until then it shows what exists today: the primary archetype from the
- * archetype test's result, the archetype analysis, the book's visual direction and 90-day plan, and the one primary
- * button, *Open your brand book*.
+ * Your brand at a glance when #566's card has nothing to show or couldn't be read, once the book is ready (#565): what
+ * the roadmap read itself, the primary archetype from the archetype test's result, the archetype analysis, the book's
+ * visual direction and 90-day plan, and *Open your brand book*. The card (`ui/glance.tsx`, #566) takes this place
+ * whenever the page has it.
  */
 function BrandGlanceSlot({ glance, label, href }: { glance: BrandGlance; label: string; href: string | null }) {
   const s = useStyles();
@@ -415,8 +415,20 @@ function WhatComesNext() {
   );
 }
 
-/** Your brand roadmap for `roadmap`; `incomplete` says part of it couldn't be read and offers to load it again. */
-export function BrandRoadmap({ roadmap, incomplete = false }: { roadmap: Roadmap; incomplete?: boolean }) {
+/**
+ * Your brand roadmap for `roadmap`; `incomplete` says part of it couldn't be read and offers to load it again. `glance`,
+ * once the book is ready, is the brand at a glance card (#566, `ui/glance.tsx`), shown first; without it, the roadmap's
+ * own glance stands in.
+ */
+export function BrandRoadmap({
+  roadmap,
+  incomplete = false,
+  glance,
+}: {
+  roadmap: Roadmap;
+  incomplete?: boolean;
+  glance?: ReactNode;
+}) {
   const b = useBrandStyles();
   const s = useStyles();
   const taken = roadmap.steps.filter((step) => step.id !== 'content');
@@ -437,7 +449,7 @@ export function BrandRoadmap({ roadmap, incomplete = false }: { roadmap: Roadmap
 
       {roadmap.glance ? (
         <>
-          <BrandGlanceSlot glance={roadmap.glance} label={roadmap.now.label} href={roadmap.now.href} />
+          {glance ?? <BrandGlanceSlot glance={roadmap.glance} label={roadmap.now.label} href={roadmap.now.href} />}
           <WhatComesNext />
         </>
       ) : (

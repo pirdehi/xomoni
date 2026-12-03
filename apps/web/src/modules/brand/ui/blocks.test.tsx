@@ -130,3 +130,88 @@ describe('BrandContentView', () => {
     expect(screen.getByRole('heading', { level: 6, name: 'Deeper' })).toBeInTheDocument();
   });
 });
+
+describe('the visual identity in the book (#566)', () => {
+  const pair = {
+    type: 'typography',
+    heading: { font: 'Fraunces', why: 'Soft and crafted.' },
+    body: { font: 'Inter' },
+  } as const;
+
+  it('draws a typography block as two specimens, each in its own font, with why it fits', () => {
+    render(<BrandBlocks blocks={[pair]} />);
+    const fonts = screen.getByRole('list', { name: 'Fonts' });
+    const heading = within(fonts).getByRole('figure', { name: 'Heading font: Fraunces' });
+    const body = within(fonts).getByRole('figure', { name: 'Body font: Inter' });
+    expect(within(heading).getByText('Fraunces').style.fontFamily).toContain('Fraunces');
+    expect(within(body).getByText('Inter').style.fontFamily).toContain('Inter');
+    expect(heading).toHaveTextContent('Soft and crafted.');
+    expect(heading).toHaveTextContent('Distinctive · A soft, characterful old-style serif');
+    expect(body).toHaveTextContent('Body text');
+  });
+
+  it('never draws a stored font outside the list, nor a style that rode along', () => {
+    const { container } = render(
+      <BrandBookView
+        sections={[
+          {
+            key: 'visual',
+            title: 'Visual direction',
+            blocks: [
+              { type: 'typography', heading: { font: 'Inter; background: url(x)' }, body: { font: 'Inter' } },
+              { type: 'typography', heading: { font: 'Inter', style: 'color: red' }, body: { font: 'Lora' }, css: 'x' },
+            ],
+          },
+        ]}
+      />,
+    );
+    expect(screen.queryByRole('figure', { name: /background/ })).toBeNull();
+    expect(screen.getByRole('figure', { name: 'Heading font: Inter' })).toBeInTheDocument();
+    expect(screen.getByText('1 part couldn’t be shown.')).toBeInTheDocument();
+    expect(container.innerHTML).not.toContain('url(x)');
+    expect(container.innerHTML).not.toContain('color: red');
+  });
+
+  it('checks a palette under it: quietly when it reads, calmly with a suggestion when it doesn’t', () => {
+    const { unmount } = render(
+      <BrandBlocks
+        blocks={[
+          {
+            type: 'swatches',
+            items: [
+              { name: 'Ink', hex: '#1F2937' },
+              { name: 'Paper', hex: '#FAFAF7' },
+            ],
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByRole('note')).toHaveTextContent(
+      'Text and background read well. Ink (#1F2937) on Paper (#FAFAF7): 14.0:1, above the 4.5:1 that WCAG AA asks for body text.',
+    );
+    unmount();
+    render(
+      <BrandBlocks
+        blocks={[
+          {
+            type: 'swatches',
+            items: [
+              { name: 'Stone', hex: '#9A8F80' },
+              { name: 'Paper', hex: '#FAFAF7' },
+            ],
+          },
+        ]}
+      />,
+    );
+    const note = screen.getByRole('note', { name: 'Contrast to check' });
+    expect(note).toHaveTextContent('Stone (#9A8F80) on Paper (#FAFAF7) is 3.0:1.');
+    expect(note).toHaveTextContent(/A darker Stone, #[0-9A-F]{6}, gives 4\.\d:1\./);
+    // Read-only: the book suggests, only the editor changes.
+    expect(within(note).queryByRole('button')).toBeNull();
+  });
+
+  it('says nothing of contrast for a single colour', () => {
+    render(<BrandBlocks blocks={[{ type: 'swatches', items: [{ name: 'Ink', hex: '#1F2937' }] }]} />);
+    expect(screen.queryByRole('note')).toBeNull();
+  });
+});

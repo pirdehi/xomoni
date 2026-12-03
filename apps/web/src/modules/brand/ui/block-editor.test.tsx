@@ -46,12 +46,21 @@ describe('a section’s title and blocks (#543)', () => {
 
   it('adds each kind of block at the end from Add a block', async () => {
     render(<Harness initial={sectionOf([])} />);
-    for (const name of ['Heading', 'Paragraph', 'List', 'Quote', 'Label and value pairs', 'Colour swatches']) {
+    for (const name of ['Heading', 'Paragraph', 'List', 'Quote', 'Label and value pairs', 'Colour swatches', 'Fonts']) {
       await userEvent.click(screen.getByRole('button', { name: 'Add a block' }));
       await userEvent.click(await screen.findByRole('menuitem', { name }));
     }
-    expect(now().blocks.map((b) => b.type)).toEqual(['heading', 'paragraph', 'list', 'quote', 'pairs', 'swatches']);
+    expect(now().blocks.map((b) => b.type)).toEqual([
+      'heading',
+      'paragraph',
+      'list',
+      'quote',
+      'pairs',
+      'swatches',
+      'typography',
+    ]);
     expect(block(6, 'Colour swatches')).toBeInTheDocument();
+    expect(block(7, 'Fonts')).toBeInTheDocument();
   });
 
   it('moves and deletes blocks, never off either end', async () => {
@@ -198,5 +207,88 @@ describe('each kind of block (#543)', () => {
       />,
     );
     expect(container.querySelector('[contenteditable]')).toBeNull();
+  });
+});
+
+describe('the fonts and the palette (#566)', () => {
+  const pair: Block = {
+    type: 'typography',
+    heading: { font: 'Fraunces', why: 'Soft and crafted.' },
+    body: { font: 'Inter' },
+  };
+
+  it('picks each role’s font from the list only, grouped by kind, with a live specimen of each', async () => {
+    render(<Harness initial={sectionOf([pair])} />);
+    const fonts = block(1, 'Fonts');
+    const heading = within(fonts).getByRole('combobox', { name: 'Heading font' });
+    expect(heading).toHaveValue('Fraunces');
+    expect(within(heading).getAllByRole('option')).toHaveLength(15);
+    expect([...heading.querySelectorAll('optgroup')].map((group) => group.label)).toEqual([
+      'Serif',
+      'Sans serif',
+      'Distinctive',
+    ]);
+    await userEvent.selectOptions(heading, 'Playfair Display');
+    await userEvent.selectOptions(within(fonts).getByRole('combobox', { name: 'Body font' }), 'Source Sans 3');
+    expect(now().blocks[0]).toEqual({
+      type: 'typography',
+      heading: { font: 'Playfair Display', why: 'Soft and crafted.' },
+      body: { font: 'Source Sans 3' },
+    });
+    const specimen = within(fonts).getByRole('figure', { name: 'Heading font: Playfair Display' });
+    expect(within(specimen).getByText('Playfair Display').style.fontFamily).toContain('Playfair Display');
+    expect(within(fonts).getByRole('figure', { name: 'Body font: Source Sans 3' })).toBeInTheDocument();
+  });
+
+  it('keeps why a font fits as typed, an emptied field as none, and says when it breaks the rules', async () => {
+    render(<Harness initial={sectionOf([pair])} />);
+    const fonts = block(1, 'Fonts');
+    await replace(within(fonts).getByRole('textbox', { name: /Why the body font fits/ }), 'Calm for long reading.');
+    expect(now().blocks[0]).toMatchObject({ body: { font: 'Inter', why: 'Calm for long reading.' } });
+    await replace(within(fonts).getByRole('textbox', { name: /Why the heading font fits/ }), '');
+    expect(now().blocks[0]).toMatchObject({ heading: { font: 'Fraunces' } });
+    expect((now().blocks[0] as Extract<Block, { type: 'typography' }>).heading).not.toHaveProperty('why');
+    await replace(within(fonts).getByRole('textbox', { name: /Why the body font fits/ }), '<style>*{}</style>');
+    expect(within(fonts).getByText('Plain text only, with no HTML tags.')).toBeInTheDocument();
+  });
+
+  it('says a stored font outside the list can’t be kept, and never draws it', () => {
+    const forged = { ...pair, heading: { font: 'Comic Sans' } } as unknown as Block;
+    render(<Harness initial={sectionOf([forged])} />);
+    const fonts = block(1, 'Fonts');
+    expect(within(fonts).getByText('Choose a font from the list.')).toBeInTheDocument();
+    expect(within(fonts).queryByRole('figure', { name: /Comic Sans/ })).toBeNull();
+  });
+
+  it('checks the palette as it is edited, and takes the suggestion with Use', async () => {
+    render(
+      <Harness
+        initial={sectionOf([
+          {
+            type: 'swatches',
+            items: [
+              { name: 'Ink', hex: '#1F2937' },
+              { name: 'Paper', hex: '#FAFAF7' },
+            ],
+          },
+        ])}
+      />,
+    );
+    const swatches = block(1, 'Colour swatches');
+    expect(within(swatches).getByRole('note')).toHaveTextContent('Text and background read well');
+    await replace(within(swatches).getByRole('textbox', { name: 'Colour 1 (#RRGGBB)' }), '#9A8F80');
+    const note = within(swatches).getByRole('note', { name: 'Contrast to check' });
+    expect(note).toHaveTextContent('Ink (#9A8F80) on Paper (#FAFAF7) is 3.0:1.');
+    const use = within(note).getByRole('button', { name: /^Use #[0-9A-F]{6}$/ });
+    const hex = use.textContent.replace('Use ', '');
+    await userEvent.click(use);
+    expect(now().blocks[0]).toEqual({
+      type: 'swatches',
+      items: [
+        { name: 'Ink', hex },
+        { name: 'Paper', hex: '#FAFAF7' },
+      ],
+    });
+    expect(within(swatches).getByRole('note')).toHaveTextContent('Text and background read well');
   });
 });

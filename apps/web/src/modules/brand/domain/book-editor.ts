@@ -1,5 +1,6 @@
 // Editing the brand book block by block (#543): the operations the editor makes on a draft (add, change, move and
-// delete a block, a list's items, a pairs block's rows and a swatches block's colours), the contract's limits with a
+// delete a block, a list's items, a pairs block's rows and a swatches block's colours, and a typography block's two
+// fonts from the curated list, #566), the contract's limits with a
 // message for each, and what the page sends to save (only the sections that changed, and the title). A draft may hold
 // what can't be saved yet (an empty paragraph while it is typed); `blockProblems` says where, in the blocks' own words,
 // and nothing is saved until there are none. Every text is plain text, never HTML (ADR-0014). Pure.
@@ -7,10 +8,19 @@ import { z } from 'zod';
 import { isSessionId } from './answer-write';
 import { BLOCK_LIMITS, type Block, type BlockType, type BookSection, blockSchema, sectionSchema } from './blocks';
 import { BOOK_SECTION_KEYS, type BookSectionKey, isBookSectionKey } from './book';
+import type { BrandFontName } from './fonts';
 import { plainText } from './text';
 
 /** The kinds of block, in the order the editor offers them. */
-export const BLOCK_TYPES: readonly BlockType[] = ['heading', 'paragraph', 'list', 'quote', 'pairs', 'swatches'];
+export const BLOCK_TYPES: readonly BlockType[] = [
+  'heading',
+  'paragraph',
+  'list',
+  'quote',
+  'pairs',
+  'swatches',
+  'typography',
+];
 
 /** Each kind of block's name, as the editor's menu and labels say it. */
 export const BLOCK_NAMES: Readonly<Record<BlockType, string>> = {
@@ -20,12 +30,22 @@ export const BLOCK_NAMES: Readonly<Record<BlockType, string>> = {
   quote: 'Quote',
   pairs: 'Label and value pairs',
   swatches: 'Colour swatches',
+  typography: 'Fonts',
 };
 
 /** The colour a new swatch starts with: a mid grey the person changes. */
 export const NEW_SWATCH_HEX = '#808080';
 
-/** A new block of `type`, empty, for the person to fill in: a list, pairs or swatches block with one empty entry. */
+/** The fonts a new typography block starts with: an editorial serif for headings and a clear sans for text. */
+export const NEW_TYPOGRAPHY: Readonly<{ heading: BrandFontName; body: BrandFontName }> = {
+  heading: 'Source Serif 4',
+  body: 'Inter',
+};
+
+/**
+ * A new block of `type`, empty, for the person to fill in: a list, pairs or swatches block with one empty entry, and
+ * a typography block with a plain pair the person changes.
+ */
 export function newBlock(type: BlockType): Block {
   switch (type) {
     case 'heading':
@@ -38,7 +58,31 @@ export function newBlock(type: BlockType): Block {
       return { type, items: [{ label: '', value: '' }] };
     case 'swatches':
       return { type, items: [{ name: '', hex: NEW_SWATCH_HEX }] };
+    case 'typography':
+      return { type, heading: { font: NEW_TYPOGRAPHY.heading }, body: { font: NEW_TYPOGRAPHY.body } };
   }
+}
+
+/** One role of a typography block, the heading font or the body font. */
+export type FontRole = 'heading' | 'body';
+
+/** A typography block with `role`'s font changed to `font`, keeping why it fits. */
+export function withFont(
+  block: Extract<Block, { type: 'typography' }>,
+  role: FontRole,
+  font: BrandFontName,
+): Extract<Block, { type: 'typography' }> {
+  return { ...block, [role]: { ...block[role], font } };
+}
+
+/** A typography block with why `role`'s font fits as the person typed it: an empty field means none. */
+export function withFontWhy(
+  block: Extract<Block, { type: 'typography' }>,
+  role: FontRole,
+  why: string,
+): Extract<Block, { type: 'typography' }> {
+  const { font } = block[role];
+  return { ...block, [role]: why === '' ? { font } : { font, why } };
 }
 
 /** `list` with `value` put in at `index` (clamped to the list). */
@@ -93,8 +137,8 @@ export function withQuoteBy(block: Extract<Block, { type: 'quote' }>, by: string
 
 /**
  * Where a block's problems are and what they are, by field: `text`, `by`, `items` (the block's entries as a whole),
- * `items.3` (a list's fourth entry), `items.2.label`, `items.2.value`, `items.0.name`, `items.0.hex`. Empty when the block
- * can be saved.
+ * `items.3` (a list's fourth entry), `items.2.label`, `items.2.value`, `items.0.name`, `items.0.hex`, `heading.font`,
+ * `body.why`. Empty when the block can be saved.
  */
 export type BlockProblems = Readonly<Record<string, string>>;
 

@@ -222,3 +222,19 @@ describe('changes not saved (#543)', () => {
     await waitFor(() => expect(router.push).toHaveBeenCalledWith('/brand/tests'), OPENS);
   });
 });
+
+describe('opening on a section (#566)', () => {
+  it('opens on the section the address names, such as the visual direction', () => {
+    render(<BookEditor book={MADE_BOOK} version={version()} sections={BOOK} start="visual" />);
+    expect(screen.getByRole('combobox', { name: 'Section to edit' })).toHaveValue('visual');
+    expect(screen.getByRole('heading', { level: 2, name: '17. Visual direction' })).toBeInTheDocument();
+  });
+
+  it('opens on the first section for anything else', () => {
+    for (const start of ['appendix', '<script>', '', undefined]) {
+      const { unmount } = render(<BookEditor book={MADE_BOOK} version={version()} sections={BOOK} start={start} />);
+      expect(screen.getByRole('combobox', { name: 'Section to edit' }), String(start)).toHaveValue('cover');
+      unmount();
+    }
+  });
+});

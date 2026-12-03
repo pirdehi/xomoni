@@ -19,6 +19,33 @@ describe("the gateway's output validators (#540)", () => {
     });
   });
 
+  it('asks the visual section for its palette and its two fonts, and says what it missed (#566)', () => {
+    const palette = {
+      type: 'swatches',
+      items: ['#1F2937', '#FAFAF7', '#2563EB', '#6B8F71'].map((hex, i) => ({ name: `Colour ${String(i)}`, hex })),
+    };
+    const fonts = { type: 'typography', heading: { font: 'Fraunces', why: 'Soft.' }, body: { font: 'Inter' } };
+    const visual = (blocks: unknown[]) => ({ key: 'visual', title: 'Visual direction', blocks });
+    expect(BRAND_OUTPUT_VALIDATORS.section('visual')(visual([palette, fonts]))).toEqual({
+      ok: true,
+      value: visual([palette, fonts]),
+    });
+    expect(BRAND_OUTPUT_VALIDATORS.section('visual')(visual([palette]))).toEqual({
+      ok: false,
+      problem: 'blocks: The visual section has exactly one typography block, a heading font and a body font.',
+    });
+    expect(
+      BRAND_OUTPUT_VALIDATORS.section('visual')(visual([{ ...palette, items: palette.items.slice(0, 2) }, fonts])),
+    ).toEqual({
+      ok: false,
+      problem: 'blocks: The palette has 4 to 6 colours, not 2.',
+    });
+    // A font outside the list is the contract's problem first.
+    expect(
+      BRAND_OUTPUT_VALIDATORS.section('visual')(visual([palette, { ...fonts, body: { font: 'Comic Sans' } }])),
+    ).toEqual({ ok: false, problem: 'blocks.1.body.font: Choose a font from the list.' });
+  });
+
   it('checks an analysis as its kind, a title and its blocks', () => {
     const analysis = { key: 'archetype', title: 'Your archetype', blocks: [{ type: 'list', items: ['Sage'] }] };
     expect(BRAND_OUTPUT_VALIDATORS.analysis('archetype')(analysis)).toEqual({ ok: true, value: analysis });

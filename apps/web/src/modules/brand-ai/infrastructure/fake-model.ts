@@ -1,7 +1,8 @@
 // The fake AI (#540, PRD §8): a deterministic stand-in for the model, selected with `BRAND_AI_FAKE=1` (where it may
 // run: `domain/settings.ts`), so unit and browser tests never call Z.ai. It answers every prompt key in the shape its
 // prompt asks for (#538), the same for the same data:
-// - `book.<section>`: `{ key, title, blocks }` for each of the 20 sections (the visual one with colour swatches);
+// - `book.<section>`: `{ key, title, blocks }` for each of the 20 sections (the visual one with its palette of five
+//   colours, a dark text neutral and a light background one that read well together, and its two fonts, #566);
 // - `analysis.<kind>`: `{ key, title, blocks }`;
 // - `interview`: `{ questions: [{ text, purpose, sections }] }`, six of them;
 // - `coach`: `{ in_domain, answer, notes }`, its notes the first two it was given;
@@ -117,6 +118,28 @@ export function fakeClassification(text: string): { in_domain: boolean; reason: 
   return { in_domain: false, reason: 'not about personal branding' };
 }
 
+/**
+ * The visual section's palette and fonts (#566), as the `book.visual` prompt asks: five named colours with a dark text
+ * neutral (Ink) and a light background one (Paper), 14:1 apart, and a heading font and a body font from the list.
+ */
+export const VISUAL_IDENTITY = [
+  {
+    type: 'swatches',
+    items: [
+      { name: 'Ink', hex: '#1F2937' },
+      { name: 'Paper', hex: '#FAFAF7' },
+      { name: 'Accent', hex: '#2563EB' },
+      { name: 'Sage', hex: '#6B8F71' },
+      { name: 'Sand', hex: '#E9DFC9' },
+    ],
+  },
+  {
+    type: 'typography',
+    heading: { font: 'Fraunces', why: 'A made-up reason the heading font fits, from the fake AI.' },
+    body: { font: 'Inter', why: 'A made-up reason the body font fits, from the fake AI.' },
+  },
+] as const;
+
 /** A key as a title: `plan-90` → `Plan 90`. */
 const titleOf = (key: string) => key.replace(/-/g, ' ').replace(/^./, (first) => first.toUpperCase());
 
@@ -189,17 +212,7 @@ function answerFor(purpose: string, text: string, mode: FakeMode | null): unknow
           ],
         },
         { type: 'quote', text: 'A made-up line to remember.', by: 'The fake AI' },
-        ...(key === 'visual'
-          ? [
-              {
-                type: 'swatches',
-                items: [
-                  { name: 'Ink', hex: '#1F2937' },
-                  { name: 'Accent', hex: '#2563EB' },
-                ],
-              },
-            ]
-          : []),
+        ...(key === 'visual' ? VISUAL_IDENTITY : []),
       ],
     };
   }

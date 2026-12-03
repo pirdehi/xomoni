@@ -7,6 +7,7 @@ import {
   BOOK_SAVE_MAX_BYTES,
   DEFAULT_BOOK_TITLE,
   ITEMS_FULL,
+  NEW_TYPOGRAPHY,
   applyChanges,
   blockProblems,
   canAddBlock,
@@ -26,13 +27,16 @@ import {
   sectionProblemCount,
   titleProblem,
   withCoverName,
+  withFont,
+  withFontWhy,
   withQuoteBy,
 } from './book-editor';
 import { BOOK_ID, VERSIONS, sampleBook, sampleSection } from '@test/fakes/brand-book';
 
 describe('new blocks (#543)', () => {
-  it('offers the six kinds, each with its name', () => {
-    expect(BLOCK_TYPES).toEqual(['heading', 'paragraph', 'list', 'quote', 'pairs', 'swatches']);
+  it('offers the seven kinds, each with its name, the fonts last (#566)', () => {
+    expect(BLOCK_TYPES).toEqual(['heading', 'paragraph', 'list', 'quote', 'pairs', 'swatches', 'typography']);
+    expect(BLOCK_NAMES.typography).toBe('Fonts');
     for (const type of BLOCK_TYPES) expect(BLOCK_NAMES[type]).toBeTruthy();
   });
 
@@ -43,6 +47,13 @@ describe('new blocks (#543)', () => {
     expect(newBlock('list')).toEqual({ type: 'list', items: [''] });
     expect(newBlock('pairs')).toEqual({ type: 'pairs', items: [{ label: '', value: '' }] });
     expect(newBlock('swatches')).toEqual({ type: 'swatches', items: [{ name: '', hex: '#808080' }] });
+    // A font pair has no empty state: it starts on a plain pair of the list, which the person changes.
+    expect(newBlock('typography')).toEqual({
+      type: 'typography',
+      heading: { font: NEW_TYPOGRAPHY.heading },
+      body: { font: NEW_TYPOGRAPHY.body },
+    });
+    expect(blockProblems(newBlock('typography'))).toEqual({});
   });
 
   it('says an empty new block can’t be saved yet, and where', () => {
@@ -236,5 +247,63 @@ describe('what a save sends (#543)', () => {
     const huge = { ...sampleSection('voice'), blocks: [{ type: 'paragraph', text: 'x'.repeat(BOOK_SAVE_MAX_BYTES) }] };
     expect(checkBookSave(save({ sections: { voice: huge } }))).toEqual({ ok: false, problem: 'book_too_large' });
     expect(jsonBytes({ text: 'é' })).toBe(13);
+  });
+});
+
+describe('a typography block in the editor (#566)', () => {
+  const pair: Extract<Block, { type: 'typography' }> = {
+    type: 'typography',
+    heading: { font: 'Fraunces', why: 'Soft and crafted.' },
+    body: { font: 'Inter' },
+  };
+
+  it('changes one role’s font from the list and keeps why it fits', () => {
+    expect(withFont(pair, 'heading', 'Playfair Display')).toEqual({
+      ...pair,
+      heading: { font: 'Playfair Display', why: 'Soft and crafted.' },
+    });
+    expect(withFont(pair, 'body', 'Source Sans 3')).toEqual({ ...pair, body: { font: 'Source Sans 3' } });
+  });
+
+  it('keeps why a font fits as typed, and an empty field as none', () => {
+    expect(withFontWhy(pair, 'body', 'Calm and clear.')).toEqual({
+      ...pair,
+      body: { font: 'Inter', why: 'Calm and clear.' },
+    });
+    expect(withFontWhy(pair, 'heading', '')).toEqual({ ...pair, heading: { font: 'Fraunces' } });
+  });
+
+  it('says where a why breaks the rules: blank, HTML or too long', () => {
+    expect(blockProblems(withFontWhy(pair, 'heading', '   '))).toEqual({ 'heading.why': 'Write something here.' });
+    expect(blockProblems(withFontWhy(pair, 'body', '<style>p{}</style>'))).toEqual({
+      'body.why': 'Plain text only, with no HTML tags.',
+    });
+    expect(blockProblems(withFontWhy(pair, 'body', 'x'.repeat(2001)))).toEqual({
+      'body.why': 'At most 2000 characters.',
+    });
+  });
+
+  it('says a font outside the list can’t be saved', () => {
+    const forged = { ...pair, heading: { font: 'Comic Sans' } } as unknown as Block;
+    expect(blockProblems(forged)).toEqual({ 'heading.font': 'Choose a font from the list.' });
+  });
+
+  it('takes a save with a typography block, and refuses one with a font outside the list or an injected style', () => {
+    const visual = (block: unknown) => ({ key: 'visual', title: 'Visual direction', blocks: [block] });
+    const save = (block: unknown) => ({ book: BOOK_ID, base: VERSIONS.generated, sections: { visual: visual(block) } });
+    expect(checkBookSave(save(pair))).toMatchObject({ ok: true, save: { sections: { visual: visual(pair) } } });
+    expect(checkBookSave(save({ ...pair, body: { font: 'Inter; background: url(x)' } }))).toEqual({
+      ok: false,
+      problem: 'invalid_book',
+    });
+    expect(checkBookSave(save({ ...pair, style: 'color: red' }))).toEqual({ ok: false, problem: 'invalid_book' });
+    expect(checkBookSave(save({ ...pair, heading: { font: 'Fraunces', css: 'x' } }))).toEqual({
+      ok: false,
+      problem: 'invalid_book',
+    });
+  });
+
+  it('starts a new pair on two fonts of the list, a serif for headings and a sans for text', () => {
+    expect(NEW_TYPOGRAPHY).toEqual({ heading: 'Source Serif 4', body: 'Inter' });
   });
 });

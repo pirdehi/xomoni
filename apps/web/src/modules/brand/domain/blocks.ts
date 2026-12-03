@@ -1,9 +1,11 @@
-// The brand book's content model (#539): a section is a list of blocks, each one of six kinds, all plain
+// The brand book's content model (#539): a section is a list of blocks, each one of seven kinds, all plain
 // text, never HTML, so the editor needs no contenteditable and the page no raw HTML (ADR-0014). The AI's JSON and
 // every edit pass this schema before they are stored, and the database checks the same limits again
-// (`brand_valid_section`), so a stored book always fits it. Pure.
+// (`brand_valid_section`), so a stored book always fits it. The typography block (#566) names a heading font and a
+// body font, each only from the curated list (`fonts.ts`): a name is a key into that list, never a CSS value. Pure.
 import { z } from 'zod';
 import { BOOK_SECTION_KEYS, type BookSectionKey, isBookSectionKey } from './book';
+import { BRAND_FONT_NAMES } from './fonts';
 import { issueLines, plainText } from './text';
 
 /** The contract's limits: blocks in a section, characters in a text, items in a list; and a section title's length. */
@@ -13,6 +15,12 @@ export const BLOCK_LIMITS = { blocksPerSection: 40, textLength: 2000, listItems:
 export const HEX_COLOUR = /^#[0-9A-Fa-f]{6}$/;
 
 const text = plainText(BLOCK_LIMITS.textLength);
+
+/** A font of the curated list, by its exact family name (`fonts.ts`); anything else is refused. */
+export const brandFontSchema = z.enum(BRAND_FONT_NAMES, { error: 'Choose a font from the list.' });
+
+/** One role of a typography block: the font, and optionally why it fits. */
+const fontChoice = z.strictObject({ font: brandFontSchema, why: text.optional() });
 
 /** A list of 1 to 30 entries. */
 function items<T extends z.ZodType>(entry: T) {
@@ -30,9 +38,10 @@ export const blockSchema = z.discriminatedUnion('type', [
     type: z.literal('swatches'),
     items: items(z.strictObject({ name: text, hex: z.string().regex(HEX_COLOUR, 'A colour is #RRGGBB.') })),
   }),
+  z.strictObject({ type: z.literal('typography'), heading: fontChoice, body: fontChoice }),
 ]);
 
-/** A block: a heading, a paragraph, a list, a quote, label–value pairs, or colour swatches. */
+/** A block: a heading, a paragraph, a list, a quote, label–value pairs, colour swatches, or a font pair. */
 export type Block = z.output<typeof blockSchema>;
 
 /** The kinds of block. */

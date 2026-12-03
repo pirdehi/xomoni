@@ -3,12 +3,16 @@
 // The brand book's read-only renderer (#545): blocks, sections and whole documents (a book's version, an analysis),
 // for the super-admin's console now and the person's own My Brand Book later. Every text is a React text node, so
 // nothing stored is ever parsed as HTML and the site's Trusted Types policy is never asked (ADR-0014); a colour reaches
-// a style only once it is #RRGGBB.
+// a style only once it is #RRGGBB. A palette shows its contrast check under it, and a typography block its two fonts
+// as specimens drawn in themselves (#566), each font only one of the list, self-hosted.
 import { makeStyles, tokens, typographyStyles } from '@fluentui/react-components';
 import { Fragment, createElement, type ReactNode } from 'react';
 import type { Block } from '../domain/blocks';
 import { isBookSectionKey, sectionTitle } from '../domain/book';
+import { checkPalette } from '../domain/contrast';
 import { readBook, readDocument, type DisplayDocument, type DisplaySection } from '../domain/display';
+import { PaletteCheckNote } from './palette-check';
+import { FontPair } from './type-specimen';
 
 const useStyles = makeStyles({
   document: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalL, minWidth: 0 },
@@ -45,6 +49,7 @@ const useStyles = makeStyles({
     listStyleType: 'none',
   },
   swatch: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalS, minWidth: 0 },
+  palette: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS, minWidth: 0 },
   chip: {
     flexShrink: 0,
     width: '24px',
@@ -128,18 +133,23 @@ function BlockView({ block, headingLevel }: { block: Block; headingLevel: number
       );
     case 'swatches':
       return (
-        <ul className={s.swatches} aria-label="Colours">
-          {block.items.map((swatch, i) => (
-            <li key={i} className={s.swatch}>
-              <span className={s.chip} style={{ backgroundColor: swatch.hex }} aria-hidden />
-              <span className={s.text} dir="auto">
-                {swatch.name}
-              </span>
-              <span className={s.hex}>{swatch.hex}</span>
-            </li>
-          ))}
-        </ul>
+        <div className={s.palette}>
+          <ul className={s.swatches} aria-label="Colours">
+            {block.items.map((swatch, i) => (
+              <li key={i} className={s.swatch}>
+                <span className={s.chip} style={{ backgroundColor: swatch.hex }} aria-hidden />
+                <span className={s.text} dir="auto">
+                  {swatch.name}
+                </span>
+                <span className={s.hex}>{swatch.hex}</span>
+              </li>
+            ))}
+          </ul>
+          <PaletteCheckNote check={checkPalette(block.items)} />
+        </div>
       );
+    case 'typography':
+      return <FontPair heading={block.heading} body={block.body} />;
   }
 }
 

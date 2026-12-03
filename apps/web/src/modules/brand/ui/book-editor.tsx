@@ -4,6 +4,8 @@
 // change, add, move and delete. *Save changes* sends only what changed and keeps it as a new version; every earlier
 // version is kept. Nothing is saved while a field breaks the blocks' rules, and the field says which. Changes not
 // saved are protected: leaving by a link or *Cancel* asks first, and closing or reloading the tab has the browser ask.
+// `?section=<key>` opens on that section, such as the visual direction from the glance card's *Edit your colours and
+// fonts* (#566); any other value opens on the first.
 import {
   Button,
   Dialog,
@@ -24,7 +26,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { BookSection } from '../domain/blocks';
-import { type BookSectionKey, sectionNumber } from '../domain/book';
+import { type BookSectionKey, isBookSectionKey, sectionNumber } from '../domain/book';
 import {
   BOOK_SAVE_MAX_BYTES,
   type BookSave,
@@ -132,22 +134,29 @@ function LeaveDialog({ open, onStay, onLeave }: { open: boolean; onStay: () => v
   );
 }
 
-/** The editor: the title and the name on the cover, one section's blocks at a time, and *Save changes*. */
+/**
+ * The editor: the title and the name on the cover, one section's blocks at a time, and *Save changes*. `start` (the
+ * page's `?section=`, untrusted) names the section it opens on, when it is one of the book's.
+ */
 export function BookEditor({
   book,
   version,
   sections,
+  start,
 }: {
   book: BookRecord;
   version: BookVersion;
   sections: readonly BookSection[];
+  start?: string | undefined;
 }) {
   const s = useBrandStyles();
   const own = useStyles();
   const router = useRouter();
   const [draft, setDraft] = useState<readonly BookSection[]>(sections);
   const [title, setTitle] = useState(book.title);
-  const [selected, setSelected] = useState<BookSectionKey>(sections[0]?.key ?? 'cover');
+  const [selected, setSelected] = useState<BookSectionKey>(() =>
+    isBookSectionKey(start) && sections.some((found) => found.key === start) ? start : (sections[0]?.key ?? 'cover'),
+  );
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<{ message: string; problem?: BrandProblem } | null>(null);
   const [leaving, setLeaving] = useState<string | null>(null);

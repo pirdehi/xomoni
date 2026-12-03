@@ -7,7 +7,8 @@ import { classificationSchema, coachAnswerSchema, interviewSchema } from '../dom
 import { assembleMessages } from '../domain/prompt';
 import { ANALYSIS_KINDS, CALL_SETTINGS } from '../domain/tasks';
 import { type AnalysisContent, BRAND_OUTPUT_VALIDATORS, type Section } from '../server/validators';
-import { FAKE_MARKERS, fakeClassification, fakeModelClient } from './fake-model';
+import { checkPalette } from '@/modules/brand/domain/contrast';
+import { FAKE_MARKERS, VISUAL_IDENTITY, fakeClassification, fakeModelClient } from './fake-model';
 import { memoryBudget, memoryKnowledge, memoryPrompts, memoryUsageLog } from './memory';
 
 /** Every prompt key of the brand AI (#538), the refusal aside: it is a copy, never a call. */
@@ -88,9 +89,14 @@ describe('the fake AI through the runner (#540)', () => {
     }
   });
 
-  it('gives the visual section colour swatches', async () => {
+  it('gives the visual section its palette, with text and background that read well, and its two fonts (#566)', async () => {
     const outcome = await runBrandTask(setup().deps, USER, { kind: 'section', section: 'visual', data });
-    expect(outcome.ok && outcome.value.blocks.some((block) => block.type === 'swatches')).toBe(true);
+    expect(outcome.ok).toBe(true);
+    const blocks = outcome.ok ? outcome.value.blocks : [];
+    const swatches = blocks.find((block) => block.type === 'swatches');
+    expect(swatches?.type === 'swatches' && swatches.items.length).toBe(5);
+    expect(swatches?.type === 'swatches' && checkPalette(swatches.items)?.passes).toBe(true);
+    expect(blocks.find((block) => block.type === 'typography')).toEqual(VISUAL_IDENTITY[1]);
   });
 
   it('writes each analysis, the interview, a classification and a coach answer with its notes', async () => {

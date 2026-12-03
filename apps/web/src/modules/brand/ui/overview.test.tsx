@@ -84,3 +84,26 @@ describe('BrandOverview (#544)', () => {
     expect(within(extension).getByRole('link', { name: 'Install the extension' })).toHaveAttribute('href', '/welcome');
   });
 });
+
+describe('the brand at a glance on the overview (#566)', () => {
+  it('sits right under the next step once the book is ready', () => {
+    render(
+      <BrandOverview
+        journey={at('book_ready', ALL_BUILT)}
+        glance={<section aria-label="Your brand at a glance">The glance</section>}
+      />,
+    );
+    const glance = screen.getByRole('region', { name: 'Your brand at a glance' });
+    expect(glance).toHaveTextContent('The glance');
+    // Before the journey: the card comes straight after the next step's.
+    const next = screen.getByRole('region', { name: 'Your brand book is ready' });
+    expect(next.compareDocumentPosition(glance) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const journeyList = screen.getByRole('region', { name: 'Your journey' });
+    expect(glance.compareDocumentPosition(journeyList) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('is not there without one', () => {
+    render(<BrandOverview journey={at('analysed', ALL_BUILT)} />);
+    expect(screen.queryByRole('region', { name: 'Your brand at a glance' })).toBeNull();
+  });
+});

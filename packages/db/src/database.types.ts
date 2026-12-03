@@ -1081,6 +1081,7 @@ export type Database = {
       billing_live: { Args: never; Returns: boolean };
       brand_active_instruments: { Args: never; Returns: Json };
       brand_ai_calls_today: { Args: never; Returns: number };
+      brand_book_fonts: { Args: never; Returns: string[] };
       brand_book_section_keys: { Args: never; Returns: string[] };
       brand_caller: { Args: never; Returns: string };
       brand_complete_test: { Args: { session_id: string }; Returns: Json };

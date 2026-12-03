@@ -139,3 +139,53 @@ describe('parseBook', () => {
     expect(parseBook({ cover: {} }).ok).toBe(false);
   });
 });
+
+describe('the typography block (#566)', () => {
+  const pair = { type: 'typography', heading: { font: 'Fraunces', why: 'Soft and crafted.' }, body: { font: 'Inter' } };
+
+  it('takes a heading font and a body font from the list, each with an optional why', () => {
+    expect(passes(pair)).toBe(true);
+    expect(
+      passes({ ...pair, heading: { font: 'Playfair Display' }, body: { font: 'Source Serif 4', why: 'Calm.' } }),
+    ).toBe(true);
+  });
+
+  it('refuses a font outside the list, named any other way, or a CSS value in its place', () => {
+    for (const font of ['Comic Sans MS', 'inter', 'INTER', ' Inter', 'Inter; background: url(x)', 'serif', '', 7]) {
+      expect(passes({ ...pair, heading: { font } }), String(font)).toBe(false);
+      expect(passes({ ...pair, body: { font } }), String(font)).toBe(false);
+    }
+    expect(blockSchema.safeParse({ ...pair, body: { font: 'Comic Sans MS' } }).error?.issues[0]?.message).toBe(
+      'Choose a font from the list.',
+    );
+  });
+
+  it('refuses a role or a field it doesn’t have: a style, a URL, a weight', () => {
+    expect(passes({ type: 'typography', heading: { font: 'Inter' } })).toBe(false);
+    expect(passes({ ...pair, style: 'font-family: x' })).toBe(false);
+    expect(passes({ ...pair, heading: { font: 'Inter', url: 'https://fonts.googleapis.com/css2?family=Inter' } })).toBe(
+      false,
+    );
+    expect(passes({ ...pair, body: { font: 'Inter', weight: 700 } })).toBe(false);
+    expect(passes({ ...pair, heading: 'Inter' })).toBe(false);
+  });
+
+  it('keeps why a font fits as plain text, at most 2,000 characters and never blank', () => {
+    expect(passes({ ...pair, body: { font: 'Inter', why: '<style>body{}</style>' } })).toBe(false);
+    expect(passes({ ...pair, body: { font: 'Inter', why: 'x'.repeat(2001) } })).toBe(false);
+    expect(passes({ ...pair, body: { font: 'Inter', why: '🦉'.repeat(2000) } })).toBe(true);
+    expect(passes({ ...pair, body: { font: 'Inter', why: ' ' } })).toBe(false);
+  });
+
+  it('is a block like any other in a section, within its 40', () => {
+    expect(parseSection(section([pair], 'visual'), 'visual').ok).toBe(true);
+    expect(
+      parseSection(
+        section(
+          Array.from({ length: 41 }, () => pair),
+          'visual',
+        ),
+      ).ok,
+    ).toBe(false);
+  });
+});

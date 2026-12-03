@@ -59,7 +59,11 @@ export function homeActions(brandBookOn: boolean): HomeActions {
         secondary,
         note: 'Four short tests and an interview, about 25 minutes, saved as you go. Content help is coming next.',
       }
-    : { primary: { label: 'Create your account', href: '/signup' }, secondary, note: 'Your brand book opens soon.' };
+    : {
+        primary: { label: 'Create your account', href: '/signup' },
+        secondary,
+        note: 'Your brand book opens soon, and the content help comes after it.',
+      };
 }
 
 /** The short promises under the hero's buttons, brand first. Each holds whether the brand book is open or not. */
@@ -265,7 +269,7 @@ function xQuestions(brandBookOn: boolean): Question[] {
     },
     {
       q: 'Does an AI read my X posts?',
-      a: 'No: your X posts and likes stay on your computer, and no AI reads them. The brand book’s AI reads only what you write on xomoni.com. If your X record is ever analysed for your brand, it will be on your computer, and only a short summary that you have read and approved will go to the AI.',
+      a: 'No: your X posts and likes stay on your computer, and no AI reads them. The brand book’s AI reads only what you write on xomoni.com.',
     },
     {
       q: 'Is it free?',

@@ -114,7 +114,7 @@ describe('HomePage', () => {
       expect(create).toHaveAttribute('href', '/signup');
       expect(create).toHaveAttribute('data-appearance', 'primary');
       expect(within(hero()).getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
-      expect(hero()).toHaveTextContent('Your brand book opens soon.');
+      expect(hero()).toHaveTextContent('Your brand book opens soon, and the content help comes after it.');
       expect(texts(within(screen.getByRole('list', { name: 'At a glance' })).getAllByRole('listitem'))).toEqual(
         HERO_FACTS,
       );

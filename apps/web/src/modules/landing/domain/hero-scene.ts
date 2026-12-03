@@ -197,7 +197,7 @@ export function stairs(): { underside: string; steps: Shape[] } {
 }
 
 /** Where the traveller stands: mid-step on the sixth step, in the door's group (before `THRESHOLD_SHIFT`). */
-export const TRAVELLER_AT = { x: stepAt(6).xc - 6, y: stepAt(6).y + 4 } as const;
+export const TRAVELLER_AT = { x: stepAt(6).xc - 10, y: stepAt(6).y + 4 } as const;
 
 /** A mote of dust rising in the door's light: where it starts, its size, and how it rises. */
 export interface Mote {
@@ -280,44 +280,39 @@ export function shifted(box: Box): Box {
 }
 
 /**
- * The traveller, seen from behind, climbing towards the light (#571, redrawn once at the founder's request: "a real
- * person in clothes, ghostlike but clearly human"). A long belted coat and a scarf: the back foot pushes off its step,
- * the front knee lifts the coat's hem and the shin comes down on the step above. Local units: the back toe at (0, 0),
- * about 158 tall. These paths and their treatment (`ui/hero-scene.tsx`) are the approved figure; keep them as they are.
+ * The traveller, seen from behind and to the side, climbing towards the light (#571, redrawn twice at the founder's
+ * request: "a real person in clothes", then "the arms, legs and look aren't right", after the painterly figures of
+ * editorial illustration). Natural proportions: a small head, broad soft shoulders, legs about half the height. An
+ * oversized jacket to the hip over loose wide trousers. Mid-step: the back leg stretched on the lower step with the heel
+ * lifting, the front knee bent and its foot flat on the step above, the near arm hanging. No outlines, only flat gouache
+ * shapes, lit from the door on the right. Local units: the back toe at (0, 0), about 173 tall; the step above is at
+ * (+36, -19). The upper body (sleeves, hands, jacket, neck, collar and head) leans into the climb by `TRAVELLER_LEAN`.
  */
 export const TRAVELLER = {
-  backLeg: 'M-8.6 -37 C-7.6 -27 -5.4 -16 -3.4 -7.6 L1.4 -7.2 C0.6 -16 -1 -27 -1.6 -37 Z',
-  backFoot: 'M-3.6 -8.6 C-5 -5 -3.2 -1.2 0.6 -0.6 C4 -0.2 7.4 -0.4 8.6 -1.6 C6.8 -4.2 3.6 -6.4 1.6 -8.2 Z',
+  backLeg:
+    'M2.4 -90 C7 -89 13 -88.6 19.6 -89 C18 -76 15.4 -60 12.6 -46 C10.6 -34 8.6 -20 7.4 -8.4 L-5.4 -7.6 C-3.6 -20 -1.6 -34 0.4 -48 C1.6 -62 2.4 -76 2.4 -90 Z',
   frontLeg:
-    'M19.6 -47 C22.6 -44.6 26 -42.4 27.6 -40 C29.2 -34 30.2 -28 30.4 -22.6 L25.8 -22.6 C25.6 -28 24.4 -33.6 22.6 -38.4 C21.4 -40.6 19.4 -42.6 16.4 -44.4 Z',
+    'M18 -90 C23 -90 29 -90.6 35.6 -91.6 C39.4 -82 44 -70 45.4 -60 C46 -52 44.6 -42 42.6 -33 L41.2 -25.6 L30.6 -25.6 C32 -32 33.6 -40 34 -48 C34 -56 30 -66 25.6 -74 C22.6 -78.6 19.6 -84 18 -90 Z',
+  backFoot: 'M-6.6 -8.6 C-8 -4.6 -5 -1 0.6 -0.4 C5 0 9.6 0 10.6 -1.6 C9 -4.4 5.6 -7.2 2 -8.8 Z',
   frontFoot:
-    'M24.6 -23.6 C27.4 -25 33 -24.6 37.6 -22.8 C39.6 -22 39.4 -19.6 37.2 -19.4 L25.4 -19.4 C24 -20 23.8 -22.4 24.6 -23.6 Z',
-  armR: 'M21 -119.6 C26.6 -113 29.6 -101 30.2 -90 C30.6 -83 30 -76.6 28.6 -71 L24.4 -72 C25.6 -80 25.6 -90 24.4 -100 Z',
-  handR: 'M24.4 -72.4 C23.8 -68 25 -64.6 27.4 -64.8 C29.4 -65 30 -68.4 29.2 -71.6 Z',
-  coat: 'M6 -127.4 C1 -127 -5 -125.4 -9.6 -122.4 C-13.6 -119.6 -16.4 -115.4 -17.2 -109.6 C-18 -103 -17.2 -95 -16.2 -88 C-15.6 -84 -15.2 -80.6 -15.4 -77 C-16.6 -64 -21 -50 -28.6 -39.6 C-22 -36.8 -14 -36.2 -6 -36.6 C2 -37 8 -36.4 13 -38 C17.6 -39.6 21.6 -44.4 26.4 -47.6 C25.4 -56 23.8 -66 22.6 -76 C22 -86 23 -97 23.6 -104 C24.2 -110 23.6 -115.6 21 -119.6 C19 -122.4 17 -124.6 15.6 -126.4 C12.6 -124 9 -124.2 6 -127.4 Z',
-  armL: 'M-11 -121.4 C-16.6 -116 -19.4 -105 -19.2 -94 C-19 -87 -17.6 -81 -15.6 -76.4 L-12 -78.8 C-13.6 -84 -14.4 -92 -14 -103 Z',
-  scarfTail:
-    'M7 -125.6 C2 -124 -6 -122.6 -14 -125.6 C-22 -128.6 -30 -126 -39 -120.6 C-30 -121.6 -22 -119 -14 -118.4 C-6 -117.8 2 -119.6 8.6 -122.6 Z',
-  neck: 'M9 -132 C11 -131 14 -131 16 -132.4 L16.4 -125 L9.4 -125 Z',
-  scarf: 'M5.4 -127.8 C9 -131 14.2 -131 17.4 -128.2 C18 -125.6 16.2 -123.4 13 -123.2 C9.8 -123 7.2 -124.6 5.4 -127.8 Z',
-  hair: 'M1.6 -143 C0.4 -152.6 6.6 -158.6 12.8 -158.2 C19.4 -157.8 22.8 -151.4 22 -143.4 C21.6 -138.2 19.6 -133.8 16.2 -131.4 C13.8 -129.8 10.6 -129.4 8 -130.2 C4 -131.8 2.2 -137 1.6 -143 Z',
-  ear: 'M20.6 -142 C22.4 -142 23 -139.6 21.6 -138.2 C21 -137.6 20.2 -137.7 19.8 -138.1 Z',
+    'M29.6 -26.6 C33.6 -27.6 41.6 -26 47.6 -22.2 C49 -21 48.4 -19.2 46.6 -19.2 L30.6 -19.2 C29 -20.6 28.8 -24.6 29.6 -26.6 Z',
+  farSleeve:
+    'M31 -138 C34.6 -132 36.4 -122 36.2 -113 C36 -106 34.6 -100 32.6 -95.6 L29.6 -96.6 C30.6 -104 31 -114 30.6 -124 Z',
+  farHand: 'M30 -96.4 C29.6 -93.4 30.6 -90.8 32.6 -90.8 C34.4 -90.8 35 -93.4 34.4 -95.8 Z',
+  jacket:
+    'M12.6 -147 C9 -146.4 4 -145 0 -142.2 C-3.4 -139.8 -5.4 -135.6 -5.8 -130 C-6.4 -121 -5.6 -110 -5 -100 C-4.6 -94 -4.4 -90 -4.6 -86 C3 -84.4 11 -84 18 -84.4 C24 -84.8 29.6 -85.8 33.6 -87.4 C33.4 -95 33 -104 32.8 -113 C32.6 -122 33.4 -131 33 -137.4 C32.6 -141 30 -143.6 26.4 -145 C24.4 -145.8 23 -146.4 22 -146.8 C19 -145 15.6 -145 12.6 -147 Z',
+  nearSleeve:
+    'M-2 -140 C-6.4 -135 -8 -125 -7.6 -115 C-7.2 -107 -5.6 -99 -2.8 -92.6 C-1.2 -89.6 1.6 -88.6 4.8 -89.4 L9 -90.6 C7.4 -96 5.6 -104 5 -112 C4.6 -120 4.6 -128 4 -135 Z',
+  nearHand: 'M3.6 -90.4 C2.6 -86.6 4 -82.6 7.2 -82.4 C9.8 -82.2 11 -85.4 10.4 -88.8 C10.2 -90 9.4 -90.8 8.6 -91 Z',
+  neck: 'M14.6 -152 C17 -151 20 -151 22.4 -152.2 L22.8 -144.6 L15 -144.6 Z',
+  collar: 'M12 -147.4 C15 -149.6 20.6 -149.8 23 -147 C20 -145 15.6 -145 12 -147.4 Z',
+  face: 'M24.6 -160 C26.6 -158.4 27.4 -155 26.2 -152.4 C25.2 -150.6 23.4 -150 22 -150.6 C23.6 -153 24.4 -156.4 24.6 -160 Z',
+  hair: 'M9 -160 C8 -168 13 -173.5 19 -173 C25 -172.4 28 -167 27.4 -160.6 C27 -156 25 -152.6 22 -151 C20.6 -150.2 19 -150 17.6 -150.4 C13.4 -151.4 9.6 -154.6 9 -160 Z',
+  ear: 'M22.8 -160.4 C24.4 -160.6 25 -158.2 23.8 -156.8 C23.2 -156.3 22.4 -156.5 22.2 -157 Z',
 } as const;
 
 /** A part of the traveller. */
 export type TravellerPart = keyof typeof TRAVELLER;
 
-/** The parts that make the traveller's silhouette, drawn faintly behind them as the steps just taken. */
-export const TRAVELLER_SILHOUETTE: readonly TravellerPart[] = [
-  'backLeg',
-  'backFoot',
-  'frontLeg',
-  'frontFoot',
-  'armR',
-  'handR',
-  'coat',
-  'armL',
-  'scarfTail',
-  'neck',
-  'hair',
-];
+/** How the upper body sits between the feet and leans a little into the climb: over the hips, 4 degrees forward. */
+export const TRAVELLER_LEAN = 'translate(6 0) rotate(4 18 -88)';

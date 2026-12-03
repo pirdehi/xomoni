@@ -107,25 +107,26 @@ describe('HeroScene (#571)', () => {
     for (const id of used) expect(ids, `url(#${id})`).toContain(id);
   });
 
-  it('draws the approved traveller: every path, fading to the feet, lit along the right, with after-images and mist', () => {
+  it('draws the approved traveller: every path, fading a little at the feet, lit along the right, leaning into the climb', () => {
     const doc = scene();
     const paths = [...doc.querySelectorAll('path')].map((p) => p.getAttribute('d'));
     for (const [part, d] of Object.entries(TRAVELLER)) expect(paths, part).toContain(d);
     const body = doc.querySelector('g[mask="url(#hero-ghost)"]')!;
     expect(body).toHaveAttribute('filter', 'url(#hero-fig-soft)');
-    expect(body).toHaveAttribute('opacity', '0.94');
-    expect(doc.querySelector('#hero-ghost-fade stop:last-child')).toHaveAttribute('stop-opacity', '0.18');
-    // The rim light: six strokes from the door along the right side, blended as light.
-    const rim = body.querySelector('g[stroke="#ffdca2"]')!;
-    expect(rim.querySelectorAll('path')).toHaveLength(6);
-    expect(rim.getAttribute('style')).toContain('mix-blend-mode:screen');
-    // The scarf thins into air.
-    expect(doc.querySelector('#hero-scarf stop:last-child')).toHaveAttribute('stop-opacity', '0');
-    // Two after-images of the steps just taken.
-    expect([...doc.querySelectorAll('g[fill="#e9efff"]')].map((g) => g.getAttribute('opacity'))).toEqual([
-      '0.07',
-      '0.15',
-    ]);
+    expect(doc.querySelector('#hero-ghost-fade stop:last-child')).toHaveAttribute('stop-opacity', '0.5');
+    // The upper body leans as one: the far sleeve behind the legs, the rest in front.
+    const leaning = body.querySelectorAll('g[transform="translate(6 0) rotate(4 18 -88)"]');
+    expect(leaning).toHaveLength(2);
+    expect(leaning[1]!.querySelector(`path[d="${TRAVELLER.jacket}"]`)).not.toBeNull();
+    // Painted, not outlined: the jacket and trousers take their gradients.
+    expect(body.querySelector(`path[d="${TRAVELLER.jacket}"]`)).toHaveAttribute('fill', 'url(#hero-jacket)');
+    expect(body.querySelector(`path[d="${TRAVELLER.frontLeg}"]`)).toHaveAttribute('fill', 'url(#hero-trousers-front)');
+    // The rim light: four strokes on the upper body and three on the legs, blended as light.
+    const rims = [...body.querySelectorAll('g[stroke="#ffd9a0"]')];
+    expect(rims.map((g) => g.querySelectorAll('path').length)).toEqual([4, 3]);
+    for (const rim of rims) expect(rim.getAttribute('style')).toContain('mix-blend-mode:screen');
+    // No after-images any more: the figure stands on its own.
+    expect(doc.querySelector('g[fill="#e9efff"]')).toBeNull();
     // The aura breathes as the door's light does; the mist at the feet is light on the steps.
     const aura = doc.querySelector('ellipse[fill="#ffe3ae"]')!;
     expect(has(aura.closest('svg')!, 'glow')).toBe(true);

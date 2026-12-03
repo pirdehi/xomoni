@@ -13,7 +13,7 @@ import {
   THRESHOLD_SHIFT,
   TRAVELLER,
   TRAVELLER_AT,
-  TRAVELLER_SILHOUETTE,
+  TRAVELLER_LEAN,
   type TravellerPart,
   cloudBox,
   heroScene,
@@ -218,27 +218,70 @@ function SharedDefinitions() {
         <filter id="hero-glow-blur" x="-50%" y="-50%" width="200%" height="200%">
           <feGaussianBlur stdDeviation="22" />
         </filter>
-        <linearGradient id="hero-coat" x1="0" y1="-156" x2="0" y2="-30" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#6c81ba" />
-          <stop offset="0.5" stopColor="#3f5492" />
-          <stop offset="1" stopColor="#27366a" />
-        </linearGradient>
-        <linearGradient id="hero-coat-warm" x1="-24" y1="0" x2="30" y2="0" gradientUnits="userSpaceOnUse">
-          <stop offset="0.3" stopColor="#ffcf8a" stopOpacity="0" />
-          <stop offset="1" stopColor="#ffd9a0" stopOpacity="0.8" />
-        </linearGradient>
-        <linearGradient id="hero-scarf" x1="9" y1="0" x2="-39" y2="0" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#e3ae63" />
-          <stop offset="0.55" stopColor="#e9bb78" stopOpacity="0.75" />
-          <stop offset="1" stopColor="#f4d6a4" stopOpacity="0" />
-        </linearGradient>
-        <linearGradient id="hero-ghost-fade" x1="0" y1="-158" x2="0" y2="4" gradientUnits="userSpaceOnUse">
+        {(
+          [
+            [
+              'hero-jacket',
+              -8,
+              36,
+              [
+                [0, '#3c4c7b'],
+                [0.5, '#5a6fa3'],
+                [1, '#8193c4'],
+              ],
+            ],
+            [
+              'hero-sleeve-near',
+              -8,
+              9,
+              [
+                [0, '#33426c'],
+                [1, '#4d6197'],
+              ],
+            ],
+            [
+              'hero-sleeve-far',
+              29,
+              37,
+              [
+                [0, '#6c80b5'],
+                [1, '#9aa9d3'],
+              ],
+            ],
+            [
+              'hero-trousers-back',
+              -6,
+              14,
+              [
+                [0, '#9a6d33'],
+                [1, '#bd8d45'],
+              ],
+            ],
+            [
+              'hero-trousers-front',
+              12,
+              42,
+              [
+                [0, '#b98a45'],
+                [0.6, '#d6a756'],
+                [1, '#e8bf6c'],
+              ],
+            ],
+          ] as const
+        ).map(([id, x1, x2, stops]) => (
+          <linearGradient key={id} id={id} x1={x1} y1="0" x2={x2} y2="0" gradientUnits="userSpaceOnUse">
+            {stops.map(([offset, color]) => (
+              <stop key={offset} offset={offset} stopColor={color} />
+            ))}
+          </linearGradient>
+        ))}
+        <linearGradient id="hero-ghost-fade" x1="0" y1="-178" x2="0" y2="2" gradientUnits="userSpaceOnUse">
           <stop offset="0" stopColor="#fff" />
-          <stop offset="0.6" stopColor="#fff" />
-          <stop offset="1" stopColor="#fff" stopOpacity="0.18" />
+          <stop offset="0.86" stopColor="#fff" />
+          <stop offset="1" stopColor="#fff" stopOpacity="0.5" />
         </linearGradient>
-        <mask id="hero-ghost" maskUnits="userSpaceOnUse" x="-70" y="-175" width="160" height="200">
-          <rect x="-70" y="-175" width="160" height="200" fill={ref('hero-ghost-fade')} />
+        <mask id="hero-ghost" maskUnits="userSpaceOnUse" x="-40" y="-185" width="110" height="195">
+          <rect x="-40" y="-185" width="110" height="195" fill={ref('hero-ghost-fade')} />
         </mask>
         <filter id="hero-fig-soft" x="-25%" y="-10%" width="150%" height="125%">
           <feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="2" seed="5" result="n" />
@@ -274,9 +317,9 @@ const DOORWAY_BOX: Box = { x: 978, y: 236, width: 224, height: 556 };
 const SPILL_BOX: Box = { x: 556, y: 716, width: 616, height: 188 };
 const STAIRS_BOX: Box = { x: 512, y: 744, width: 662, height: 264 };
 /** The traveller's own box, in their local units (the back toe at 0, 0). */
-const TRAVELLER_BOX: Box = { x: -72, y: -172, width: 124, height: 196 };
-const AURA_BOX: Box = { x: -74, y: -218, width: 160, height: 264 };
-const MIST_BOX: Box = { x: -24, y: -40, width: 82, height: 54 };
+const TRAVELLER_BOX: Box = { x: -34, y: -190, width: 104, height: 206 };
+const AURA_BOX: Box = { x: -68, y: -232, width: 168, height: 282 };
+const MIST_BOX: Box = { x: -20, y: -34, width: 78, height: 46 };
 
 /** A box of the traveller's, on the canvas (still in the door's group). */
 function aroundTraveller(box: Box): Box {
@@ -284,96 +327,115 @@ function aroundTraveller(box: Box): Box {
 }
 
 const TRAVELLER_PAINT: Record<TravellerPart, string> = {
-  backLeg: '#1f2b52',
-  backFoot: '#15131d',
-  frontLeg: '#28365f',
-  frontFoot: '#15131d',
-  armR: '#5a70ad',
-  handR: '#c48b65',
-  coat: ref('hero-coat'),
-  armL: '#33477f',
-  scarfTail: ref('hero-scarf'),
-  neck: '#bf8660',
-  scarf: '#d9a25a',
-  hair: '#2e2320',
-  ear: '#d29a72',
+  backLeg: ref('hero-trousers-back'),
+  frontLeg: ref('hero-trousers-front'),
+  backFoot: '#2f3858',
+  frontFoot: '#3a4568',
+  farSleeve: ref('hero-sleeve-far'),
+  farHand: '#d9a079',
+  jacket: ref('hero-jacket'),
+  nearSleeve: ref('hero-sleeve-near'),
+  nearHand: '#c48b65',
+  neck: '#b98260',
+  collar: '#4d6197',
+  face: '#d6a07a',
+  hair: '#2b211e',
+  ear: '#c98f68',
 };
 
-/** The coat's own lines: back seam and vent, belt, the folds of the stride, a shoulder-blade crease. */
-const COAT_LINES: readonly [string, number, number][] = [
-  ['M6.6 -122 C6.2 -104 5.6 -88 5.2 -79', 1.1, 0.32],
-  ['M4.6 -76 C4 -62 3.2 -50 2.4 -37', 1.2, 0.42],
-  ['M-15.6 -79 C-4 -76 10 -76 22.8 -79.4', 2.6, 0.45],
-  ['M-10 -74 C-13 -62 -17.6 -50 -24 -40.6', 1, 0.3],
-  ['M14 -74 C16 -64 19 -55 22.6 -46.6', 1, 0.26],
-  ['M-3 -72 C-4 -60 -5 -48 -6 -37.4', 0.9, 0.2],
-  ['M-6 -112 C-2 -106 0 -98 -1 -90', 0.9, 0.2],
+/** The trousers' painted shadows: the inside of the back leg, under the front knee, the crease falling to the foot. */
+const TROUSER_SHADOWS: readonly [string, string, number][] = [
+  ['M2.4 -88 C2 -70 0.6 -46 -4.6 -9 L-0.6 -9 C3 -40 4.6 -70 6.6 -88 Z', '#7c5426', 0.45],
+  ['M33.4 -52 C37 -50 41.6 -50.6 45.4 -53 C45 -48 44.2 -44 43.4 -41 C39.4 -42.6 35 -44 34 -45.4 Z', '#8a5f2b', 0.35],
+  ['M20 -86 C24 -80 28 -74 31 -67 C30 -72 27.4 -79 24.4 -86 Z', '#8a5f2b', 0.3],
 ];
 
-/** Light from the door along the traveller's right side. */
-const RIM_LIGHT = [
-  'M14 -157.6 C19.6 -156.8 22.8 -151 22 -143.4',
-  'M19.6 -121 C22.6 -118 24.2 -113.6 23.6 -106 C23 -98 22 -86 22.6 -76',
-  'M22.6 -76 C23.8 -66 25.4 -56 26.4 -47.6',
-  'M21 -119.6 C26.6 -113 29.6 -101 30.2 -90 C30.6 -83 30 -76.6 28.6 -71',
-  'M27.6 -40 C29.2 -34 30.2 -28 30.4 -22.6',
-  'M5.4 -127.8 C9 -131 14.2 -131 17.4 -128.2',
+/** The jacket's painted shadows: its back-left side under the arm, and its hem. */
+const JACKET_SHADOWS: readonly [string, number][] = [
+  [
+    'M-5.8 -130 C-6.4 -121 -5.6 -110 -5 -100 C-4.6 -94 -4.4 -90 -4.6 -86 L4 -85 C3 -100 2.6 -120 3.6 -138 C1 -138 -3 -135 -5.8 -130 Z',
+    0.4,
+  ],
+  ['M-4.6 -86 C3 -84.4 11 -84 18 -84.4 C24 -84.8 29.6 -85.8 33.6 -87.4 L33.4 -90.4 C26 -88.6 14 -88 -4.4 -89.4 Z', 0.3],
+];
+
+/** The jacket's soft lines: its back seam and two folds; the near sleeve's elbow; strands in the hair. */
+const SOFT_LINES: readonly [string, string, number, number][] = [
+  ['M14.6 -146 C15 -130 15.4 -110 15.8 -85.6', '#26345e', 0.9, 0.35],
+  ['M22 -120 C24 -112 25 -104 24.6 -96', '#26345e', 0.8, 0.22],
+  ['M8 -128 C9.6 -118 10 -108 9.2 -98', '#26345e', 0.8, 0.2],
+  ['M-7 -114 C-4 -111.6 -0.6 -111.4 3.4 -112.6', '#26345e', 0.9, 0.4],
+  ['M12.6 -167 C15.6 -163.6 17 -159 16.6 -153.6', '#45362f', 0.9, 0.6],
+  ['M19.6 -172.4 C22.6 -168.6 24 -164.6 24 -160', '#4d3d35', 0.8, 0.5],
+];
+
+/** Light from the door along the upper body's right side: the head, the face, the shoulder, the far sleeve. */
+const RIM_UPPER = [
+  'M20 -172.8 C25.4 -172 28 -167 27.4 -160.6',
+  'M24.8 -159.6 C26.8 -158 27.4 -155 26.4 -152.6',
+  'M26.4 -145 C30 -143.6 32.6 -141 33 -137.4',
+  'M31 -138 C34.6 -132 36.4 -122 36.2 -113 C36 -106 34.6 -100 32.6 -95.6',
+];
+
+/** Light from the door along the legs: the front leg and foot, and faintly the back leg. */
+const RIM_LEGS: readonly [string, number][] = [
+  ['M35.6 -91.6 C39.4 -82 44 -70 45.4 -60 C46 -52 44.6 -42 42.6 -33', 0.9],
+  ['M33.6 -27 C39 -26.4 44 -24.6 47.6 -22.2', 0.9],
+  ['M19.6 -89 C18 -76 15.4 -60 12.6 -46', 0.45],
 ];
 
 /** Places the traveller's local units on the canvas. */
 const AT_TRAVELLER = `translate(${TRAVELLER_AT.x} ${TRAVELLER_AT.y})`;
 
+/** The rim light's stroke, softened and screened onto what it lights. */
+const RIM = {
+  fill: 'none',
+  stroke: '#ffd9a0',
+  strokeWidth: 1.7,
+  strokeLinecap: 'round',
+  filter: ref('hero-rim-blur'),
+  style: { mixBlendMode: 'screen' },
+} as const;
+
 /**
- * The traveller: soft shadows on the steps, a faint after-image of the steps just taken, and the figure itself,
- * fading into light towards the feet, lit along the right by the door. The paths and every value of their treatment
- * are the approved figure's.
+ * The traveller: soft shadows on the steps, then the figure, fading a little into light at the feet. The far sleeve
+ * and hand go behind the legs, the rest of the upper body in front, both leaning by `TRAVELLER_LEAN`. Every path and
+ * value is the approved figure's.
  */
 function Traveller() {
+  const paint = (part: TravellerPart) => <path key={part} d={TRAVELLER[part]} fill={TRAVELLER_PAINT[part]} />;
   return (
     <Layer part="traveller" box={aroundTraveller(TRAVELLER_BOX)} inShift>
       <g transform={AT_TRAVELLER}>
-        <ellipse cx="-14" cy="1.6" rx="26" ry="3.6" fill="#2b3a6b" opacity="0.2" filter={ref('hero-rim-blur')} />
-        <ellipse cx="22" cy="-17.6" rx="15" ry="2.6" fill="#2b3a6b" opacity="0.16" filter={ref('hero-rim-blur')} />
-        {(
-          [
-            [-20, 11, 0.07],
-            [-10, 5.6, 0.15],
-          ] as const
-        ).map(([dx, dy, o]) => (
-          <g key={dx} transform={`translate(${dx} ${dy})`} opacity={o} fill="#e9efff" filter={ref('hero-echo-blur')}>
-            {TRAVELLER_SILHOUETTE.map((part) => (
-              <path key={part} d={TRAVELLER[part]} />
-            ))}
-          </g>
-        ))}
-        <g mask={ref('hero-ghost')} filter={ref('hero-fig-soft')} opacity="0.94">
-          {(['backLeg', 'backFoot', 'frontLeg', 'frontFoot', 'armR', 'handR', 'coat'] as const).map((part) => (
-            <path key={part} d={TRAVELLER[part]} fill={TRAVELLER_PAINT[part]} />
+        <ellipse cx="-12" cy="1.4" rx="24" ry="3.4" fill="#2b3a6b" opacity="0.24" filter={ref('hero-rim-blur')} />
+        <ellipse cx="30" cy="-17.8" rx="16" ry="2.6" fill="#2b3a6b" opacity="0.2" filter={ref('hero-rim-blur')} />
+        <g mask={ref('hero-ghost')} filter={ref('hero-fig-soft')}>
+          <g transform={TRAVELLER_LEAN}>{(['farSleeve', 'farHand'] as const).map(paint)}</g>
+          {(['backLeg', 'frontLeg'] as const).map(paint)}
+          {TROUSER_SHADOWS.map(([d, fill, opacity]) => (
+            <path key={d} d={d} fill={fill} opacity={opacity} />
           ))}
-          <path d={TRAVELLER.coat} fill={ref('hero-coat-warm')} style={{ mixBlendMode: 'screen' }} />
-          <g fill="none" stroke="#1c2752" strokeLinecap="round">
-            {COAT_LINES.map(([d, width, opacity]) => (
-              <path key={d} d={d} strokeWidth={width} opacity={opacity} />
+          {(['backFoot', 'frontFoot'] as const).map(paint)}
+          <g transform={TRAVELLER_LEAN}>
+            {paint('jacket')}
+            {JACKET_SHADOWS.map(([d, opacity]) => (
+              <path key={d} d={d} fill="#2b3a66" opacity={opacity} />
             ))}
+            {(['nearSleeve', 'nearHand', 'neck', 'collar', 'face', 'hair', 'ear'] as const).map(paint)}
+            <g fill="none" strokeLinecap="round">
+              {SOFT_LINES.map(([d, stroke, width, opacity]) => (
+                <path key={d} d={d} stroke={stroke} strokeWidth={width} opacity={opacity} />
+              ))}
+            </g>
+            <g {...RIM}>
+              {RIM_UPPER.map((d) => (
+                <path key={d} d={d} opacity="0.9" />
+              ))}
+            </g>
           </g>
-          {(['armL', 'scarfTail', 'neck', 'scarf', 'hair', 'ear'] as const).map((part) => (
-            <path key={part} d={TRAVELLER[part]} fill={TRAVELLER_PAINT[part]} />
-          ))}
-          <g fill="none" strokeLinecap="round">
-            <path d="M6 -153 C9 -148.6 10 -142 9.4 -134.4" stroke="#4b3b33" strokeWidth="0.9" opacity="0.55" />
-            <path d="M13.6 -157 C16.4 -152 17.4 -145.6 16.6 -138.4" stroke="#5b463b" strokeWidth="0.9" opacity="0.5" />
-            <path d="M3.4 -147 C4.4 -142 5.6 -137.6 7.6 -133.6" stroke="#3f312b" strokeWidth="0.8" opacity="0.5" />
-          </g>
-          <g
-            fill="none"
-            stroke="#ffdca2"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            filter={ref('hero-rim-blur')}
-            style={{ mixBlendMode: 'screen' }}
-          >
-            {RIM_LIGHT.map((d) => (
-              <path key={d} d={d} opacity="0.95" />
+          <g {...RIM}>
+            {RIM_LEGS.map(([d, opacity]) => (
+              <path key={d} d={d} opacity={opacity} />
             ))}
           </g>
         </g>
@@ -455,10 +517,10 @@ export function HeroScene() {
           aura breathes between 0.78 and 1, as the door's light does. */}
       <Layer part="aura" box={aroundTraveller(AURA_BOX)} inShift className={`${css.glow} ${css.screen}`}>
         <ellipse
-          cx="6"
-          cy="-86"
-          rx="38"
-          ry="90"
+          cx="16"
+          cy="-92"
+          rx="40"
+          ry="96"
           fill="#ffe3ae"
           filter={ref('hero-aura-blur')}
           transform={AT_TRAVELLER}
@@ -467,8 +529,8 @@ export function HeroScene() {
       <Traveller />
       <Layer part="mist" box={aroundTraveller(MIST_BOX)} inShift className={css.screen}>
         <g transform={AT_TRAVELLER} fill="#fff1d6" filter={ref('hero-echo-blur')}>
-          <ellipse cx="2" cy="-3" rx="15" ry="4.6" opacity="0.5" />
-          <ellipse cx="31" cy="-20.6" rx="13" ry="4" opacity="0.45" />
+          <ellipse cx="2" cy="-2" rx="13" ry="3.6" opacity="0.35" />
+          <ellipse cx="39" cy="-20.6" rx="12" ry="3.4" opacity="0.32" />
         </g>
       </Layer>
       {motes.map((m, k) => {

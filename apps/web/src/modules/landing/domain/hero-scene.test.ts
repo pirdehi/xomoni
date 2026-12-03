@@ -6,7 +6,7 @@ import {
   THRESHOLD_SHIFT,
   TRAVELLER,
   TRAVELLER_AT,
-  TRAVELLER_SILHOUETTE,
+  TRAVELLER_LEAN,
   cloud,
   cloudBox,
   heroScene,
@@ -151,37 +151,48 @@ describe('the stairs', () => {
   });
 
   it('carry the traveller mid-step on the sixth', () => {
-    expect(TRAVELLER_AT).toEqual({ x: 870, y: 852 });
+    expect(TRAVELLER_AT).toEqual({ x: 866, y: 852 });
   });
 });
 
 describe('the traveller', () => {
-  it('is the approved figure: a coat, a scarf, legs mid-step, an arm and hand, hair and an ear', () => {
+  it('is the approved figure: wide trousers mid-step, shoes, an oversized jacket, two sleeves and hands, a head', () => {
     expect(Object.keys(TRAVELLER)).toEqual([
       'backLeg',
-      'backFoot',
       'frontLeg',
+      'backFoot',
       'frontFoot',
-      'armR',
-      'handR',
-      'coat',
-      'armL',
-      'scarfTail',
+      'farSleeve',
+      'farHand',
+      'jacket',
+      'nearSleeve',
+      'nearHand',
       'neck',
-      'scarf',
+      'collar',
+      'face',
       'hair',
       'ear',
     ]);
     for (const d of Object.values(TRAVELLER)) expect(d).toMatch(/^M[-\d. ]+(?:[CLZ][-\d. ]*)+$/);
-    expect(TRAVELLER.coat.startsWith('M6 -127.4 C1 -127 -5 -125.4')).toBe(true);
+    expect(TRAVELLER.jacket.startsWith('M12.6 -147 C9 -146.4 4 -145')).toBe(true);
+    expect(TRAVELLER_LEAN).toBe('translate(6 0) rotate(4 18 -88)');
   });
 
-  it('leaves an after-image of its silhouette: every part but the scarf’s knot and the ear', () => {
-    expect([...TRAVELLER_SILHOUETTE].sort()).toEqual(
-      Object.keys(TRAVELLER)
-        .filter((part) => part !== 'scarf' && part !== 'ear')
-        .sort(),
-    );
+  it('has a person’s proportions: legs about half the height, a small head, the front foot on the step above', () => {
+    const ys = (d: string) => [...d.matchAll(/-?\d+(?:\.\d+)?/g)].map(Number).filter((_, i) => i % 2 === 1);
+    const top = Math.min(...ys(TRAVELLER.hair));
+    const hips = Math.max(...ys(TRAVELLER.jacket));
+    const chin = Math.max(...ys(TRAVELLER.hair));
+    expect(top).toBeCloseTo(-173.5, 1);
+    // From the hips at the jacket's hem down to the back toe is about half of the figure.
+    expect(-hips / -top).toBeGreaterThan(0.45);
+    expect(-hips / -top).toBeLessThan(0.55);
+    // The head is about an eighth of the figure, as an adult's is.
+    expect((chin - top) / -top).toBeGreaterThan(0.1);
+    expect((chin - top) / -top).toBeLessThan(0.15);
+    // The front foot stands on the step above (one step up is 19 units), the back toe on its own step.
+    expect(Math.max(...ys(TRAVELLER.frontFoot))).toBeCloseTo(-19.2, 1);
+    expect(Math.max(...ys(TRAVELLER.backFoot))).toBe(0);
   });
 });
 

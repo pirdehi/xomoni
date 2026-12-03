@@ -109,6 +109,7 @@ New in this version: Watch follows what is said about you, an email when X warns
 
 ### Added
 
+- **The brand book in preview** (#564). With `BRAND_BOOK=preview`, xomoni.com shows the brand book to super-admins only, so the journey can be used in production before it opens to everyone. Everyone else sees the site as before.
 - **An email when X warns your account, if you ask for it** (#407). Turn on *Email me when X warns my account* in Settings on xomoni.com. When X warns one of your X accounts and Xomoni stops there (Retreat or above on its risk ladder; never for a single rate limit), you get one email: the account's @handle, when Xomoni may go on at the earliest, and to rest the account meanwhile. It holds nothing X showed and nothing you posted, links only to your dashboard, and comes at most once every six hours. Every email has a link that stops it without signing in. It is off until you turn it on, and xomoni.com sends it only once its email key is set up.
 
 - **Reach** (#429), a new page in the menu: how many times X says each of your posts and replies was seen, from X's own numbers, against your usual (the median of your posts of the same kind in the 8 weeks before, once there are 15 of them).

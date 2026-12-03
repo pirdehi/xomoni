@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { TEST_FOUNDING_DISCOUNT, TEST_PRODUCTS, signTestEvent, subscriptionEvent } from '../test/fakes/polar';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { applyBillingEvent, createConfirmedUser, entitlementOf, setBillingLive } from './support/admin';
-import { PASSWORD, expectDashboard, passwordInput, signIn, submit, uniqueEmail } from './support/flows';
+import { PASSWORD, passwordInput, submit, uniqueEmail, signInToDashboard } from './support/flows';
 import { hydrated } from './support/hydration';
 import { FAKE_POLAR_PORT, type FakePolarServer, startFakePolar } from './support/polar';
 import { expect, test } from './support/test';
@@ -27,8 +27,7 @@ async function playPolar(deliver = true) {
 async function signedIn(page: Page, label: string): Promise<string> {
   const email = uniqueEmail(label);
   const userId = await createConfirmedUser(email, PASSWORD);
-  await signIn(page, email, PASSWORD);
-  await expectDashboard(page);
+  await signInToDashboard(page, email, PASSWORD);
   return userId;
 }
 

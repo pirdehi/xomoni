@@ -8,7 +8,7 @@ import { SiteFooter, SiteHeader } from '@/shared/ui/site-chrome';
 
 export const metadata: Metadata = { title: 'Versions of your brand book', robots: { index: false, follow: false } };
 
-/** `/brand/book/versions`: every version of the brand book, newest first (#543), under My Brand Book's *Brand book* tab (#544). Before it is made, its page. */
+/** `/brand/book/versions`: every version of the brand book, newest first (#543), under *My brand*'s Brand book (#544, #565). Before it is made, its page. */
 export default function BrandBookVersionsPage() {
   return (
     <>

@@ -3,7 +3,7 @@
 // apply to the person; Supabase's own rules (aal2 to add a second app or remove one) stand behind each of them.
 import { authFailure, invalidInput, type AuthFailure, type AuthResult } from '../domain/auth-error';
 import { validate } from '../domain/credentials';
-import { safeNextPath } from '../domain/routes';
+import { afterSignInPath } from '../domain/routes';
 import {
   assuranceOf,
   confirmEnrollmentSchema,
@@ -20,14 +20,15 @@ export type TwoFactorDeps = Pick<AuthDeps, 'auth' | 'twoFactor'>;
 
 /**
  * Verifies a code from one of the account's apps after a sign-in, raising the session to `aal2`, and returns where to
- * go next (same-site only). Each verified app is tried, so the page needn't ask which one the code came from.
+ * go next: the same-site page asked for, or the landing when none was (#565), which decides home on the server. Each
+ * verified app is tried, so the page needn't ask which one the code came from.
  */
 export async function verifySecondFactor(deps: TwoFactorDeps, input: FormInput): Promise<Navigate | AuthFailure> {
   const form = validate(secondFactorCodeSchema, input);
   if (!form.ok) return invalidInput(form.fieldErrors);
   const factors = await deps.twoFactor.factors();
   if (!factors) return authFailure('not_signed_in');
-  const next = safeNextPath(typeof input.next === 'string' ? input.next : null);
+  const next = afterSignInPath(typeof input.next === 'string' ? input.next : null);
   // Nothing to verify: the app was removed elsewhere, so the session is already enough.
   if (factors.verified.length === 0) return { ok: true, next };
   const result = await verifyWithAnyFactor(

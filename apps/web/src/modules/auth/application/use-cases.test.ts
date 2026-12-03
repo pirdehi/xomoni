@@ -110,6 +110,13 @@ describe('getSessionState (#173)', () => {
     expect(await useCases.nextAfterSignIn(deps(), '/connect')).toBe('/connect');
   });
 
+  it('nextAfterSignIn goes through the landing when no page was asked for, which decides home (#565)', async () => {
+    for (const next of [null, '', '/dashboard', '//evil.example', 'https://evil.example/', '/\\evil.example'])
+      expect(await useCases.nextAfterSignIn(deps(), next), String(next)).toBe('/auth/landing?from=sign-in');
+    expect(await useCases.nextAfterSignIn(deps(), '/dashboard/reach')).toBe('/dashboard/reach');
+    expect(await useCases.nextAfterSignIn(deps(), '/brand/tests')).toBe('/brand/tests');
+  });
+
   it('nextAfterSignUp goes through the landing, or the code page first when one is owed (#544)', async () => {
     expect(await useCases.nextAfterSignUp(deps(), null)).toBe('/auth/landing');
     expect(await useCases.nextAfterSignUp(deps(), '/dashboard')).toBe('/auth/landing');
@@ -276,9 +283,14 @@ describe('signInWithPassword', () => {
         next: '/account',
       },
     );
+    // No page asked for, or one off the site: the landing, which decides home (#565).
     expect(await useCases.signInWithPassword(d, { email: 'ada@example.com', password: 'x', next: '//evil' })).toEqual({
       ok: true,
-      next: '/dashboard',
+      next: '/auth/landing?from=sign-in',
+    });
+    expect(await useCases.signInWithPassword(d, { email: 'ada@example.com', password: 'x' })).toEqual({
+      ok: true,
+      next: '/auth/landing?from=sign-in',
     });
   });
 

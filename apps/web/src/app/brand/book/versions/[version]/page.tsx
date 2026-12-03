@@ -16,7 +16,7 @@ export const instant = false;
 type Props = { params: Promise<{ version: string }> };
 
 /**
- * `/brand/book/versions/<id>`: one version of the brand book, read-only, with *Restore* (#543), under My Brand Book's *Brand book* tab (#544). Another person's
+ * `/brand/book/versions/<id>`: one version of the brand book, read-only, with *Restore* (#543), under *My brand*'s Brand book (#544, #565). Another person's
  * version, or one that doesn't exist, shows the not-found page.
  */
 export default function BrandBookVersionPage({ params }: Props) {

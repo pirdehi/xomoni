@@ -1,7 +1,7 @@
 import type { Page, Request } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { createConfirmedUser } from './support/admin';
-import { PASSWORD, signIn, uniqueEmail } from './support/flows';
+import { PASSWORD, uniqueEmail, signInToDashboard } from './support/flows';
 import { expect, test } from './support/test';
 
 // Comments on xomoni.com (docs/scenarios/256-comments.md, #256, #345): *Your replies*, read from Xomoni in this
@@ -272,8 +272,7 @@ async function openComments(page: Page, given: Partial<Holds> = {}) {
   const fake = await installFakeXomoni(page, given);
   await page.goto(`/#ext=${EXT}`);
   await expect(page).toHaveURL(/\/$/);
-  await signIn(page, email, PASSWORD);
-  await page.waitForURL(/\/dashboard/);
+  await signInToDashboard(page, email, PASSWORD);
   await expect.poll(() => fake.state.connection?.deviceId).toBeTruthy();
   await page.goto('/dashboard/comments');
   return fake;
@@ -430,8 +429,7 @@ test.describe('Comments on xomoni.com', { tag: '@task-256' }, () => {
   }) => {
     const email = uniqueEmail('comments-none');
     await createConfirmedUser(email, PASSWORD);
-    await signIn(page, email, PASSWORD);
-    await page.waitForURL(/\/dashboard/);
+    await signInToDashboard(page, email, PASSWORD);
     await page.goto('/dashboard/comments');
     const notHere = page.getByRole('region', { name: 'Comments: in Xomoni' });
     await expect(notHere).toContainText('they never reach our servers');
@@ -621,8 +619,7 @@ test.describe('Comments on xomoni.com', { tag: '@task-256' }, () => {
     test('S256-25 Comments says Xomoni runs on a computer, and lists nothing', async ({ page }) => {
       const email = uniqueEmail('comments-phone');
       await createConfirmedUser(email, PASSWORD);
-      await signIn(page, email, PASSWORD);
-      await page.waitForURL(/\/dashboard/);
+      await signInToDashboard(page, email, PASSWORD);
       await page.goto('/dashboard/comments');
       await expect(page.getByRole('region', { name: 'Comments: in Xomoni' })).toContainText(
         'they never reach our servers',

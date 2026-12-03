@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { addDailyNumbers, addDevice, addJobs, createConfirmedUser, updateJob, weeklyEmailOf } from './support/admin';
-import { PASSWORD, expectDashboard, signIn, uniqueEmail } from './support/flows';
+import { PASSWORD, uniqueEmail, signInToDashboard } from './support/flows';
 import { expect, test } from './support/test';
 
 test.describe('dashboard (#41)', () => {
@@ -22,8 +22,7 @@ test.describe('dashboard (#41)', () => {
       { local_id: 'old', x_handle: 'cy_x', kind: 'scan', title: 'Scan likes', state: 'completed', risk_level: null },
     ]);
 
-    await signIn(page, email, PASSWORD);
-    await expectDashboard(page);
+    await signInToDashboard(page, email, PASSWORD);
     await expect(page.getByText('Live', { exact: true })).toBeVisible();
 
     const needsYou = page.getByRole('region', { name: 'Needs you' });
@@ -63,8 +62,7 @@ test.describe('dashboard (#41)', () => {
       { local_id: 'scan', x_handle: 'dee_x', kind: 'scan', title: 'Scan posts', state: 'running', risk_level: null },
     ]);
 
-    await signIn(page, email, PASSWORD);
-    await expectDashboard(page);
+    await signInToDashboard(page, email, PASSWORD);
     await expect(page.getByText('Scan posts')).toBeVisible();
     await expect(page.getByRole('region', { name: 'Needs you' })).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'X accounts' })).toHaveCount(0);
@@ -75,8 +73,7 @@ test.describe('dashboard (#41)', () => {
   }) => {
     const email = uniqueEmail('places');
     await createConfirmedUser(email, PASSWORD);
-    await signIn(page, email, PASSWORD);
-    await expectDashboard(page);
+    await signInToDashboard(page, email, PASSWORD);
 
     // Without a browser, Overview stays in view with one slim bar: no full-page wall.
     await expect(page.getByRole('region', { name: 'Connect Xomoni to see your account here' })).toBeVisible();
@@ -120,8 +117,7 @@ test.describe('dashboard (#41)', () => {
       { local_id: 'a', x_handle: 'ada_x', kind: 'scan', title: 'Scan ada', state: 'completed' },
       { local_id: 'b', x_handle: 'bob_x', kind: 'scan', title: 'Scan bob', state: 'completed' },
     ]);
-    await signIn(page, email, PASSWORD);
-    await expectDashboard(page);
+    await signInToDashboard(page, email, PASSWORD);
     await page.goto('/dashboard/activity');
     const account = page.getByRole('combobox', { name: 'X account' });
     const period = page.getByRole('combobox', { name: 'Period' });
@@ -174,8 +170,7 @@ test.describe('dashboard (#41)', () => {
       { x_handle: 'ada_x', day: day(1), followers: 125, posted_posts: 3, received_likes: 21, observed_posts: 18 },
     ]);
 
-    await signIn(page, email, PASSWORD);
-    await expectDashboard(page);
+    await signInToDashboard(page, email, PASSWORD);
 
     const numbers = page.getByRole('region', { name: 'Your account in numbers' });
     await expect(numbers.getByRole('listitem').nth(0)).toContainText('125');
@@ -199,8 +194,7 @@ test.describe('dashboard (#41)', () => {
       { x_handle: 'ada_x', day: day(2), followers: 998 },
     ]);
 
-    await signIn(page, email, PASSWORD);
-    await expectDashboard(page);
+    await signInToDashboard(page, email, PASSWORD);
     await page.getByRole('navigation', { name: 'Dashboard' }).getByRole('link', { name: 'Audience' }).click();
 
     const tiles = page.getByRole('list', { name: 'Your audience in numbers' });
@@ -220,8 +214,7 @@ test.describe('dashboard (#41)', () => {
       { x_handle: 'ada_x', day: day(1), posted_posts: 1, posted_replies: 0 },
     ]);
 
-    await signIn(page, email, PASSWORD);
-    await expectDashboard(page);
+    await signInToDashboard(page, email, PASSWORD);
     await page.getByRole('navigation', { name: 'Dashboard' }).getByRole('link', { name: 'Content' }).click();
 
     const tiles = page.getByRole('list', { name: 'What you published' }).getByRole('listitem');
@@ -245,8 +238,7 @@ test.describe('dashboard (#41)', () => {
       { x_handle: 'ada_x', day: day(2), followers: 120, posted_posts: 4, received_likes: 9, observed_posts: 5 },
     ]);
 
-    await signIn(page, email, PASSWORD);
-    await expectDashboard(page);
+    await signInToDashboard(page, email, PASSWORD);
     await page.goto('/dashboard/reports');
     await expect(page.getByRole('heading', { name: 'Weekly report · All accounts · Last 7 days' })).toBeVisible();
     const summary = page.getByRole('table').first();
@@ -278,8 +270,7 @@ test.describe('dashboard (#41)', () => {
     const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
     await addDailyNumbers(userId, [{ x_handle: 'ada_x', day: day(2), followers: 120, posted_posts: 1 }]);
 
-    await signIn(page, email, PASSWORD);
-    await expectDashboard(page);
+    await signInToDashboard(page, email, PASSWORD);
     await page.goto('/dashboard/reports');
     const choice = page.getByRole('switch', { name: 'Email me my week every Monday' });
     await expect(choice).toBeEnabled();
@@ -318,8 +309,7 @@ test.describe('dashboard (#41)', () => {
       { x_handle: 'ada_x', day: day(1), received_likes: 12, received_views: 500, observed_posts: 8 },
     ]);
 
-    await signIn(page, email, PASSWORD);
-    await expectDashboard(page);
+    await signInToDashboard(page, email, PASSWORD);
     await page.getByRole('navigation', { name: 'Dashboard' }).getByRole('link', { name: 'Engagement' }).click();
 
     await expect(page.getByText(/over 20 sightings in this period/)).toBeVisible();

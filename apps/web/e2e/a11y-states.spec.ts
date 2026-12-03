@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { addDailyNumbers, addDevice, addJobs, createConfirmedUser, setBillingLive } from './support/admin';
-import { PASSWORD, expectDashboard, passwordInput, signIn, submit, uniqueEmail } from './support/flows';
+import { PASSWORD, passwordInput, signIn, submit, uniqueEmail, signInToDashboard } from './support/flows';
 import { expect, test } from './support/test';
 
 // The states of xomoni.com a page sweep never reaches (#389), each opened on purpose and checked by axe-core in light
@@ -71,8 +71,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     }) => {
       const email = uniqueEmail(`a11y-states-${colorScheme}`);
       await createConfirmedUser(email, PASSWORD);
-      await signIn(page, email, PASSWORD);
-      await expectDashboard(page);
+      await signInToDashboard(page, email, PASSWORD);
 
       // The account menu in the header.
       await page.getByRole('button', { name: /^Account menu for / }).click();
@@ -148,8 +147,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
         { x_handle: 'ada_x', day: day(1), followers: 112, posted_posts: 0, received_likes: 3, received_views: 90 },
       ]);
 
-      await signIn(page, email, PASSWORD);
-      await expectDashboard(page);
+      await signInToDashboard(page, email, PASSWORD);
       await expect(page.getByRole('region', { name: 'Needs you' })).toBeVisible();
       await check(page);
 
@@ -176,8 +174,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     test('Reach behind its plan: the preview before sales open, and Part of Plus after (#423)', async ({ page }) => {
       const email = uniqueEmail(`a11y-plan-${colorScheme}`);
       await createConfirmedUser(email, PASSWORD);
-      await signIn(page, email, PASSWORD);
-      await expectDashboard(page);
+      await signInToDashboard(page, email, PASSWORD);
       await page.goto('/dashboard/reach');
       await expect(page.getByRole('main').getByText('Plus · preview')).toBeVisible();
       await check(page);

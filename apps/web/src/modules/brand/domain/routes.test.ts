@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { BRAND_ROUTES, analysisPath, bookVersionPath, isBrandPath, resultsPath, testPath } from './routes';
+import {
+  BRAND_ROUTES,
+  analysisPath,
+  bookSectionPath,
+  bookVersionPath,
+  isBrandPath,
+  resultsPath,
+  testPath,
+} from './routes';
 
 describe('the brand book’s addresses (#541)', () => {
   it('builds a test’s page and its results from the session’s id, encoded', () => {
@@ -13,6 +21,13 @@ describe('the brand book’s addresses (#541)', () => {
     expect(BRAND_ROUTES.analyses).toBe('/brand/analyses');
     expect(analysisPath('abc')).toBe('/brand/analyses/abc');
     expect(analysisPath('a/b?c')).toBe('/brand/analyses/a%2Fb%3Fc');
+  });
+
+  it('links one section of the book by its anchor, encoded (#565)', () => {
+    expect(bookSectionPath('visual')).toBe('/brand/book#section-visual');
+    expect(bookSectionPath('plan-90')).toBe('/brand/book#section-plan-90');
+    expect(bookSectionPath('a b#c')).toBe('/brand/book#section-a%20b%23c');
+    expect(isBrandPath(bookSectionPath('visual').split('#')[0] ?? '')).toBe(true);
   });
 
   it('knows every brand page and nothing else', () => {

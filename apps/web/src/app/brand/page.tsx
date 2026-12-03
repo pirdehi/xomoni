@@ -1,25 +1,26 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import { overviewPageData } from '@/modules/brand/server/pages';
+import { roadmapPageData } from '@/modules/brand/server/pages';
 import { BrandLoadError, BrandSkeleton } from '@/modules/brand/ui/brand-page';
 import { MyBrandBookSection } from '@/modules/brand/ui/brand-section';
-import { BrandOverview } from '@/modules/brand/ui/overview';
+import { BrandRoadmap } from '@/modules/brand/ui/roadmap';
 import { SiteFooter, SiteHeader } from '@/shared/ui/site-chrome';
 
-export const metadata: Metadata = { title: 'My Brand Book', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: 'Your brand roadmap', robots: { index: false, follow: false } };
 
 /**
- * `/brand`: My Brand Book's overview, in the dashboard's menus (#544): the journey from the person's stored stage, the
- * next step and the tabs. Behind the `BRAND_BOOK` switch (the proxy answers 404 while it is off) and a session (signed
- * out, to sign in and back).
+ * `/brand`: Your brand roadmap, the home after sign-in while the brand book is on (#565), in the dashboard's
+ * brand-first menus: every step from the person's stored stage, their tests and analyses, and one button for the step
+ * to do now; once the book is ready, the brand at a glance. Behind the `BRAND_BOOK` switch (the proxy answers 404
+ * while it is off) and a session (signed out, to sign in and back).
  */
-export default function MyBrandBookPage() {
+export default function BrandRoadmapPage() {
   return (
     <>
       <SiteHeader app />
-      <MyBrandBookSection tab="overview">
-        <Suspense fallback={<BrandSkeleton label="Loading My Brand Book" />}>
-          <Overview />
+      <MyBrandBookSection tab="roadmap">
+        <Suspense fallback={<BrandSkeleton label="Loading your brand roadmap" />}>
+          <Roadmap />
         </Suspense>
       </MyBrandBookSection>
       <SiteFooter />
@@ -27,11 +28,11 @@ export default function MyBrandBookPage() {
   );
 }
 
-async function Overview() {
-  const page = await overviewPageData();
+async function Roadmap() {
+  const page = await roadmapPageData();
   return page.ok ? (
-    <BrandOverview journey={page.data.journey} />
+    <BrandRoadmap roadmap={page.data.roadmap} incomplete={page.data.incomplete} />
   ) : (
-    <BrandLoadError title="My Brand Book" message={page.message} />
+    <BrandLoadError title="Your brand roadmap" message={page.message} />
   );
 }

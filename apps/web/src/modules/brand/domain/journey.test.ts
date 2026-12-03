@@ -109,14 +109,14 @@ describe('My Brand Book’s journey (#544)', () => {
   });
 });
 
-describe('My Brand Book’s tabs (#544)', () => {
-  it('are the overview, the brand book, the tests, the analyses and the coach, linking only what is built', () => {
+describe('the brand’s places (#544, #565)', () => {
+  it('are the roadmap, the brand book, the tests, the analyses and the coach, linking only what is built', () => {
     expect(brandTabs(NONE_BUILT)).toEqual([
-      { id: 'overview', label: 'Overview', href: '/brand' },
+      { id: 'roadmap', label: 'Roadmap', href: '/brand' },
       { id: 'book', label: 'Brand book', href: null },
       { id: 'tests', label: 'Tests', href: '/brand/tests' },
       { id: 'analyses', label: 'Analyses', href: null },
-      { id: 'coach', label: 'Brand coach', href: null },
+      { id: 'coach', label: 'Coach', href: null },
     ]);
     expect(brandTabs(ALL_BUILT).map((tab) => tab.href)).toEqual([
       '/brand',
@@ -125,7 +125,7 @@ describe('My Brand Book’s tabs (#544)', () => {
       '/brand/analyses',
       '/brand/coach',
     ]);
-    expect(brandTabs().map((tab) => tab.id)).toEqual(['overview', 'book', 'tests', 'analyses', 'coach']);
+    expect(brandTabs().map((tab) => tab.id)).toEqual(['roadmap', 'book', 'tests', 'analyses', 'coach']);
   });
 });
 

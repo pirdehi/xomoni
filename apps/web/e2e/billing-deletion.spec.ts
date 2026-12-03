@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { subscriptionEvent } from '../test/fakes/polar';
 import { applyBillingEvent, createConfirmedUser, entitlementOf } from './support/admin';
-import { PASSWORD, expectDashboard, signIn, uniqueEmail } from './support/flows';
+import { PASSWORD, uniqueEmail, signInToDashboard } from './support/flows';
 import { withFakePolar } from './support/polar';
 import { expect, test } from './support/test';
 
@@ -26,8 +26,7 @@ async function payingAccount(page: Page, label: string) {
     source: 'subscription',
     valid_until: new Date(Date.now() + 20 * DAY).toISOString(),
   });
-  await signIn(page, email, PASSWORD);
-  await expectDashboard(page);
+  await signInToDashboard(page, email, PASSWORD);
   return { userId, subscription };
 }
 

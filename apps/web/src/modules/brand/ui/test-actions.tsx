@@ -56,8 +56,19 @@ export function StartTestButton({ testKey, title }: { testKey: string; title: st
   );
 }
 
-/** *Retake* the finished test `key`, after a dialog that says the earlier result is kept; *Cancel* changes nothing. */
-export function RetakeTestButton({ testKey, title }: { testKey: string; title: string }) {
+/**
+ * *Retake* the finished test `key`, after a dialog that says the earlier result is kept; *Cancel* changes nothing.
+ * `className` styles the button, such as a larger touch target on the roadmap (#565).
+ */
+export function RetakeTestButton({
+  testKey,
+  title,
+  className,
+}: {
+  testKey: string;
+  title: string;
+  className?: string;
+}) {
   const s = useBrandStyles();
   const [open, setOpen] = useState(false);
   const { pending, error, start } = useStartTest(testKey);
@@ -65,7 +76,7 @@ export function RetakeTestButton({ testKey, title }: { testKey: string; title: s
     <>
       <Dialog open={open} onOpenChange={(_, data) => setOpen(data.open)}>
         <DialogTrigger disableButtonEnhancement>
-          <Button disabled={pending}>
+          <Button disabled={pending} className={className}>
             {pending ? 'Opening…' : 'Retake'}
             <span className={s.visuallyHidden}> {title}</span>
           </Button>

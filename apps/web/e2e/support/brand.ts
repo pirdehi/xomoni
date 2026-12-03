@@ -4,7 +4,7 @@ import { type BrowserContext, type Page, expect } from '@playwright/test';
 import { BRAND_CONSENT_VERSION } from '../../src/modules/brand/domain/start';
 import { createConfirmedUser } from './admin';
 import { hydrated } from './hydration';
-import { PASSWORD, expectDashboard, followEmailLink, signIn, signUp, uniqueEmail } from './flows';
+import { PASSWORD, followEmailLink, signUp, uniqueEmail, signInToDashboard } from './flows';
 
 /**
  * The brand book's tests (#541) on the local stack. The instruments are the synthetic seed's
@@ -93,8 +93,7 @@ export async function brandPerson(page: Page, label: string): Promise<{ email: s
   await seedBrandTests();
   const email = uniqueEmail(`brand-${label}`);
   const id = await createConfirmedUser(email, PASSWORD);
-  await signIn(page, email, PASSWORD);
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await signInToDashboard(page, email, PASSWORD);
   return { email, id };
 }
 
@@ -237,7 +236,6 @@ export async function signUpAndConfirm(page: Page, label: string, path = '/signu
 export async function existingAccount(page: Page, label: string): Promise<{ email: string; id: string }> {
   const email = uniqueEmail(`brand-${label}`);
   const id = await createConfirmedUser(email, PASSWORD);
-  await signIn(page, email, PASSWORD);
-  await expectDashboard(page);
+  await signInToDashboard(page, email, PASSWORD);
   return { email, id };
 }

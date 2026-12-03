@@ -1,7 +1,8 @@
-// Where a sign-up lands (#544). With the brand book on, a new account starts with it: an email sign-up's confirmation
-// and a Google sign-in go through `/auth/landing`, which sends a new account to the brand book's start unless it asked
-// for another page (such as /connect or /welcome, from the extension), and everyone else where they were going. A
-// password sign-in never asks: an account's first sign-in is its email's confirmation or its first Google sign-in. Pure.
+// Where a sign-in lands (#544, #565). With the brand book on, the brand roadmap is home: an email sign-up's
+// confirmation, a Google sign-in and a password sign-in that asked for no page all go through `/auth/landing`, which
+// sends every account to the roadmap, new or not, whatever its stage, unless it asked for another page (such as
+// /connect or /welcome, from the extension), which wins. A new account is also recorded as signed up, once (#544): the
+// 30-minute window below decides only that, no longer where it lands. Pure.
 import { BRAND_ROUTES } from './routes';
 import type { BrandProfile } from './start';
 
@@ -9,8 +10,9 @@ import type { BrandProfile } from './start';
 export const DEFAULT_LANDING = '/dashboard';
 
 /**
- * How long after its email is confirmed an account counts as new: the landing follows the confirmation or Google's
- * first sign-in within seconds, and half an hour leaves room for a slow network while no returning account fits in it.
+ * How long after its email is confirmed an account counts as new, to record it as signed up (#544): the landing follows
+ * the confirmation or Google's first sign-in within seconds, and half an hour leaves room for a slow network while no
+ * returning account fits in it. Where an account lands no longer depends on it (#565).
  */
 export const NEW_ACCOUNT_WINDOW_MS = 30 * 60 * 1000;
 
@@ -39,9 +41,10 @@ export function isNewAccount(account: AccountDates, profile: BrandProfile | null
 }
 
 /**
- * Where a sign-up lands, from `next`, a same-site path already checked: a new account that asked for no page goes to the
- * brand book's start; a page it asked for wins, and anyone else goes to `next`.
+ * Where a sign-in lands with the brand book on (#565), from `next`, a same-site path already checked: home, the brand
+ * roadmap, when it asked for no page ({@link DEFAULT_LANDING}); the page it asked for otherwise. The same for every
+ * account, new or not, at any stage: the roadmap shows the steps until the book is ready, and the brand after it.
  */
-export function landingFor(next: string, newAccount: boolean): string {
-  return newAccount && next === DEFAULT_LANDING ? BRAND_ROUTES.start : next;
+export function landingFor(next: string): string {
+  return next === DEFAULT_LANDING ? BRAND_ROUTES.root : next;
 }

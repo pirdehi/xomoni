@@ -9,7 +9,7 @@ import { SiteFooter, SiteHeader } from '@/shared/ui/site-chrome';
 export const metadata: Metadata = { title: 'Edit your brand book', robots: { index: false, follow: false } };
 
 /**
- * `/brand/book/edit`: the brand book's block editor (#543), under My Brand Book's *Brand book* tab (#544). Saving keeps the changes as a new version. Before the book
+ * `/brand/book/edit`: the brand book's block editor (#543), under *My brand*'s Brand book (#544, #565). Saving keeps the changes as a new version. Before the book
  * is made, the book's page.
  */
 export default function BrandBookEditPage() {

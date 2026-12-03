@@ -1,7 +1,7 @@
 import type { Page, Request } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { applyBillingEvent, createConfirmedUser, setBillingLive } from './support/admin';
-import { PASSWORD, signIn, uniqueEmail } from './support/flows';
+import { PASSWORD, uniqueEmail, signInToDashboard } from './support/flows';
 import { expect, test } from './support/test';
 
 // Reach on xomoni.com (docs/scenarios/431-website-reach.md, ADR-0045 point 6, ADR-0028 as amended, #431): Xomoni's
@@ -171,8 +171,7 @@ async function openReach(page: Page, given: Partial<Holds> = {}, before?: (userI
   const fake = await installFakeXomoni(page, given);
   await page.goto(`/#ext=${EXT}`);
   await expect(page).toHaveURL(/\/$/);
-  await signIn(page, email, PASSWORD);
-  await page.waitForURL(/\/dashboard/);
+  await signInToDashboard(page, email, PASSWORD);
   await expect.poll(() => fake.state.connection?.deviceId).toBeTruthy();
   await page.goto('/dashboard/reach');
   return { ...fake, userId };
@@ -182,8 +181,7 @@ async function openReach(page: Page, given: Partial<Holds> = {}, before?: (userI
 async function openAlone(page: Page) {
   const email = uniqueEmail('reach-alone');
   await createConfirmedUser(email, PASSWORD);
-  await signIn(page, email, PASSWORD);
-  await page.waitForURL(/\/dashboard/);
+  await signInToDashboard(page, email, PASSWORD);
   await page.goto('/dashboard/reach');
 }
 

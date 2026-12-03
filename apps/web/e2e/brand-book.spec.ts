@@ -61,9 +61,12 @@ async function editSection(page: Page, key: string): Promise<void> {
 /** One block of the section being edited, by its place and kind. */
 const block = (page: Page, n: number, kind: string) => page.getByRole('group', { name: `Block ${String(n)}: ${kind}` });
 
-/** My Brand Book's Brand book tab, which the book's pages sit under (#544). */
+/**
+ * My brand's Brand book, which the book's pages sit under (#544): on a computer, the sidebar's place, which the phone
+ * shows as a tab (#565).
+ */
 const brandBookTab = (page: Page) =>
-  page.getByRole('navigation', { name: 'My Brand Book' }).getByRole('link', { name: 'Brand book' });
+  page.getByRole('navigation', { name: 'Dashboard', exact: true }).getByRole('link', { name: 'Brand book' });
 
 /** Today as the pages show a day. */
 const today = () =>

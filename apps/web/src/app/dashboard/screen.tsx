@@ -12,8 +12,8 @@ import { SiteFooter, SiteHeader } from '@/shared/ui/site-chrome';
  * One place of the dashboard (#245): the site's header, the frame with the place, and the footer. The place's address
  * segment (`slug`, none for Overview) is read inside the Suspense boundary, as Cache Components ask: an unknown place
  * shows the not-found page there. For Reach, the person's plan is read here, on the server, and decides whether the
- * place opens (#423, ADR-0042). The brand book's switch is read here too: while it is on, My Brand Book comes first in
- * the menus, and Overview has its card (#544).
+ * place opens (#423, ADR-0042). The brand book's switch is read here too: while it is on, the menus are brand first
+ * (#565), and Overview has its card (#544).
  */
 export function DashboardScreen({ slug }: { slug?: Promise<string> }) {
   return (

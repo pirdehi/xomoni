@@ -26,11 +26,19 @@ describe('verifySecondFactor: the code after sign-in', () => {
     expect(d.twoFactor.verify).toHaveBeenCalledWith('f1', '123456');
   });
 
-  it('never follows a next to another site', async () => {
+  it('never follows a next to another site: the landing instead, as for no page asked for (#565)', async () => {
     expect(await verifySecondFactor(deps(WITH_APP), { code: '123456', next: '//evil.example' })).toEqual({
       ok: true,
-      next: '/dashboard',
+      next: '/auth/landing?from=sign-in',
     });
+  });
+
+  it('goes through the landing when no page was asked for, which decides home on the server (#565)', async () => {
+    for (const next of [undefined, '/dashboard'])
+      expect(await verifySecondFactor(deps(WITH_APP), { code: '123456', next })).toEqual({
+        ok: true,
+        next: '/auth/landing?from=sign-in',
+      });
   });
 
   it.each([

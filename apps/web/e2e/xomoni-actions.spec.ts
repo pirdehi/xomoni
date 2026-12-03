@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { createConfirmedUser } from './support/admin';
-import { PASSWORD, signIn, uniqueEmail } from './support/flows';
+import { PASSWORD, uniqueEmail, signInToDashboard } from './support/flows';
 import { expect, test } from './support/test';
 
 const EXT = 'abcdefghijklmnopabcdefghijklmnop';
@@ -280,8 +280,7 @@ test.describe('Xomoni’s actions on xomoni.com (#251, ADR-0027)', () => {
   test('without Xomoni in this browser, an action opens the “not installed” dialog', async ({ page }) => {
     const email = uniqueEmail('actions-none');
     await createConfirmedUser(email, PASSWORD);
-    await signIn(page, email, PASSWORD);
-    await page.waitForURL(/\/dashboard/);
+    await signInToDashboard(page, email, PASSWORD);
 
     await page.goto('/dashboard/library');
     await page.getByRole('button', { name: 'Open in Xomoni' }).click();
@@ -301,8 +300,7 @@ test.describe('Xomoni’s actions on xomoni.com (#251, ADR-0027)', () => {
     // A page the extension opened: the site keeps its id and clears it from the address bar.
     await page.goto(`/#ext=${EXT}`);
     await expect(page).toHaveURL(/\/$/);
-    await signIn(page, email, PASSWORD);
-    await page.waitForURL(/\/dashboard/);
+    await signInToDashboard(page, email, PASSWORD);
     await expect.poll(() => fake.state.connection?.deviceId).toBeTruthy();
 
     await page.goto('/dashboard/activity');
@@ -328,8 +326,7 @@ test.describe('Xomoni’s places on xomoni.com, read in this browser (#233, ADR-
     page.on('request', (request) => sent.push(`${request.url()} ${request.postData() ?? ''}`));
     await page.goto(`/#ext=${EXT}`);
     await expect(page).toHaveURL(/\/$/);
-    await signIn(page, email, PASSWORD);
-    await page.waitForURL(/\/dashboard/);
+    await signInToDashboard(page, email, PASSWORD);
     await expect.poll(() => fake.state.connection?.deviceId).toBeTruthy();
 
     await page.goto('/dashboard/library');
@@ -376,8 +373,7 @@ test.describe('Xomoni’s settings on xomoni.com, changed in this browser (#234,
     const fake = await installFakeXomoni(page);
     await page.goto(`/#ext=${EXT}`);
     await expect(page).toHaveURL(/\/$/);
-    await signIn(page, email, PASSWORD);
-    await page.waitForURL(/\/dashboard/);
+    await signInToDashboard(page, email, PASSWORD);
     await expect.poll(() => fake.state.connection?.deviceId).toBeTruthy();
 
     await page.goto('/dashboard/settings');
@@ -407,8 +403,7 @@ test.describe('Xomoni’s settings on xomoni.com, changed in this browser (#234,
   test('without Xomoni in this browser, says where the settings live', async ({ page }) => {
     const email = uniqueEmail('settings-none');
     await createConfirmedUser(email, PASSWORD);
-    await signIn(page, email, PASSWORD);
-    await page.waitForURL(/\/dashboard/);
+    await signInToDashboard(page, email, PASSWORD);
     await page.goto('/dashboard/settings');
     await expect(page.getByRole('region', { name: 'Xomoni’s settings: in Xomoni' })).toBeVisible();
     await page.getByRole('button', { name: 'Open in Xomoni' }).click();
@@ -425,8 +420,7 @@ test.describe('A cleanup planned on xomoni.com, started in Xomoni (#235)', () =>
     const fake = await installFakeXomoni(page);
     await page.goto(`/#ext=${EXT}`);
     await expect(page).toHaveURL(/\/$/);
-    await signIn(page, email, PASSWORD);
-    await page.waitForURL(/\/dashboard/);
+    await signInToDashboard(page, email, PASSWORD);
     await expect.poll(() => fake.state.connection?.deviceId).toBeTruthy();
 
     await page.goto('/dashboard/cleanup');
@@ -455,8 +449,7 @@ test.describe('Your replies on xomoni.com, picked for a cleanup in Xomoni (#256)
     page.on('request', (request) => sent.push(`${request.url()} ${request.postData() ?? ''}`));
     await page.goto(`/#ext=${EXT}`);
     await expect(page).toHaveURL(/\/$/);
-    await signIn(page, email, PASSWORD);
-    await page.waitForURL(/\/dashboard/);
+    await signInToDashboard(page, email, PASSWORD);
     await expect.poll(() => fake.state.connection?.deviceId).toBeTruthy();
 
     await page.goto('/dashboard/comments');
@@ -497,8 +490,7 @@ test.describe('Replies to you on xomoni.com, kept by Xomoni (#256, ADR-0030)', (
     page.on('request', (request) => sent.push(`${request.url()} ${request.postData() ?? ''}`));
     await page.goto(`/#ext=${EXT}`);
     await expect(page).toHaveURL(/\/$/);
-    await signIn(page, email, PASSWORD);
-    await page.waitForURL(/\/dashboard/);
+    await signInToDashboard(page, email, PASSWORD);
     await expect.poll(() => fake.state.connection?.deviceId).toBeTruthy();
 
     await page.goto('/dashboard/comments');
@@ -527,8 +519,7 @@ test.describe('Xomoni’s actions on a phone (#251)', () => {
   test('say that Xomoni runs on a computer, and offer to send the page there', async ({ page }) => {
     const email = uniqueEmail('actions-phone');
     await createConfirmedUser(email, PASSWORD);
-    await signIn(page, email, PASSWORD);
-    await page.waitForURL(/\/dashboard/);
+    await signInToDashboard(page, email, PASSWORD);
 
     await page.goto('/dashboard/watch');
     await page.getByRole('button', { name: 'Open in Xomoni' }).click();
@@ -541,8 +532,7 @@ test.describe('Xomoni’s actions on a phone (#251)', () => {
   test('a cleanup plan made on a phone goes to the computer in the link (#235)', async ({ page }) => {
     const email = uniqueEmail('plan-phone');
     await createConfirmedUser(email, PASSWORD);
-    await signIn(page, email, PASSWORD);
-    await page.waitForURL(/\/dashboard/);
+    await signInToDashboard(page, email, PASSWORD);
 
     await page.goto('/dashboard/cleanup');
     await page.getByRole('radio', { name: 'Likes' }).check();

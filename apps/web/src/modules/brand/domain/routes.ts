@@ -4,7 +4,10 @@ import { BRAND_PRIVACY_SECTION_ID } from './privacy';
 
 /** The brand book's pages. */
 export const BRAND_ROUTES = {
-  /** Every brand page is under this prefix; the page itself is My Brand Book's overview (#544). */
+  /**
+   * Every brand page is under this prefix; the page itself is the brand roadmap (#565, before it My Brand Book's
+   * overview, #544): the home a sign-in that asked for no page lands on while the brand book is on.
+   */
   root: '/brand',
   /** The goal, role, career stage and consent. */
   start: '/brand/start',
@@ -41,6 +44,15 @@ export function resultsPath(sessionId: string): string {
 /** The page that shows one analysis, read-only (#542). */
 export function analysisPath(analysisId: string): string {
   return `${BRAND_ROUTES.analyses}/${encodeURIComponent(analysisId)}`;
+}
+
+/**
+ * One section of the brand book on its page (#565): the book's address with the section's anchor, `section-<key>`, as
+ * the reader (`ui/book-reader.tsx`, `sectionAnchor`) gives each section. The roadmap's milestones link to the visual
+ * direction and the 90-day plan this way once the book is ready.
+ */
+export function bookSectionPath(sectionKey: string): string {
+  return `${BRAND_ROUTES.book}#section-${encodeURIComponent(sectionKey)}`;
 }
 
 /** The page that shows one version of the brand book, read-only, with *Restore* (#543). */

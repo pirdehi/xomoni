@@ -2,7 +2,7 @@ import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { createConfirmedUser } from './support/admin';
 import { AGENTS, asBrowser } from './support/browsers';
-import { PASSWORD, signIn, signOut, uniqueEmail } from './support/flows';
+import { PASSWORD, signOut, uniqueEmail, signInToDashboard } from './support/flows';
 import { hydrated } from './support/hydration';
 import { expect, test } from './support/test';
 
@@ -777,8 +777,7 @@ test.describe('what lasts (#299)', () => {
     async ({ page }) => {
       const email = uniqueEmail('install');
       await createConfirmedUser(email, PASSWORD);
-      await signIn(page, email, PASSWORD);
-      await page.waitForURL(/\/dashboard/);
+      await signInToDashboard(page, email, PASSWORD);
 
       await page.goto('/install');
       const account = page.getByRole('region', { name: 'Where you are' }).getByRole('listitem').nth(1);

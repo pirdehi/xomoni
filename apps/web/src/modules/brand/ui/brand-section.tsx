@@ -1,15 +1,18 @@
 'use client';
-// My Brand Book as a section of the dashboard (#544): its pages sit in the dashboard's own menus, with My Brand Book
-// marked as the current place, and its tabs (the overview, the brand book, the tests, the analyses and the coach) above
-// the page.
-// A tab whose page isn't in this build yet is shown, as *Soon*, but is never a link. The start page and a test in
-// progress keep their own focused page, without the menus. On Fluent UI (ADR-0019).
+// The person's brand as the first section of the dashboard (#544, #565): its pages sit in the dashboard's own menus,
+// brand first, with the page's place marked current in *My brand*, and, on a phone or a small tablet, where the sidebar
+// isn't shown, its places as tabs above the page (Roadmap, Brand book, Tests, Analyses, Coach), each at least 44 px
+// tall. A place whose page isn't in this build yet is shown, as *Soon*, but is never a link. The start page, a test in
+// progress and the interview keep their own focused page, without the menus. On Fluent UI (ADR-0019).
 import { Badge, makeStyles, mergeClasses, tokens, typographyStyles } from '@fluentui/react-components';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { DashboardLayout } from '@/modules/dashboard/ui/dashboard-frame';
 import { DashboardMain } from '@/modules/dashboard/ui/dashboard-shell';
 import { type BrandTabId, brandTabs } from '../domain/journey';
+
+/** Wide enough for the dashboard's sidebar, which lists the same places: the tabs are only for narrower screens. */
+const WIDE = '@media (min-width: 1024px)';
 
 const useStyles = makeStyles({
   tabs: {
@@ -18,13 +21,16 @@ const useStyles = makeStyles({
     gap: tokens.spacingHorizontalS,
     margin: 0,
     padding: 0,
+    [WIDE]: { display: 'none' },
   },
   item: { listStyleType: 'none' },
   tab: {
     display: 'inline-flex',
     alignItems: 'center',
     gap: tokens.spacingHorizontalXS,
-    padding: `${tokens.spacingVerticalXS} ${tokens.spacingHorizontalM}`,
+    boxSizing: 'border-box',
+    minHeight: '44px',
+    padding: `${tokens.spacingVerticalXS} ${tokens.spacingHorizontalL}`,
     borderRadius: tokens.borderRadiusCircular,
     border: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
     color: tokens.colorNeutralForeground2,
@@ -54,13 +60,13 @@ const useStyles = makeStyles({
 });
 
 /**
- * My Brand Book's tabs: links to the pages in this build, *Soon* for the others, the current one marked: as the page
- * itself, or (`within`) as the tab of a page under it.
+ * The brand's places as tabs, on a phone or a small tablet: links to the pages in this build, *Soon* for the others,
+ * the current one marked: as the page itself, or (`within`) as the tab of a page under it.
  */
 function BrandTabs({ current, within }: { current: BrandTabId; within: boolean }) {
   const s = useStyles();
   return (
-    <nav aria-label="My Brand Book" data-print="hide">
+    <nav aria-label="My brand" data-print="hide">
       <ul className={s.tabs}>
         {brandTabs().map((tab) =>
           tab.href ? (
@@ -90,9 +96,9 @@ function BrandTabs({ current, within }: { current: BrandTabId; within: boolean }
 }
 
 /**
- * A page of My Brand Book inside the dashboard: the dashboard's `<main>` and menus with My Brand Book current, the
- * section's tabs with `tab` current, and the page, which brings its own heading. `within` is for a page under a tab,
- * such as a test's result under Tests.
+ * A page of the person's brand inside the dashboard: the dashboard's `<main>` and brand-first menus with `tab`'s place
+ * current, the tabs on a phone with `tab` current, and the page, which brings its own heading. `within` is for a page
+ * under a tab, such as a test's result under Tests.
  */
 export function MyBrandBookSection({
   tab,
@@ -106,7 +112,7 @@ export function MyBrandBookSection({
   const s = useStyles();
   return (
     <DashboardMain>
-      <DashboardLayout current="brand" brandBook>
+      <DashboardLayout current={{ brand: tab, within }} brandBook>
         <BrandTabs current={tab} within={within} />
         <div className={s.page}>{children}</div>
       </DashboardLayout>

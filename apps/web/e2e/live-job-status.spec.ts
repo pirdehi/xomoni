@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { createConfirmedUser } from './support/admin';
-import { PASSWORD, expectDashboard, signIn, uniqueEmail } from './support/flows';
+import { PASSWORD, uniqueEmail, signInToDashboard } from './support/flows';
 import { expect, test } from './support/test';
 
 // Your jobs, live on xomoni.com (docs/scenarios/39-live-job-status.md, #39, #40, #345), as the website shows them:
@@ -99,8 +99,7 @@ async function openPlace(page: Page, name: 'Overview' | 'Activity' | 'Browsers')
 async function connected(page: Page, browser = 'Chrome on macOS'): Promise<{ email: string; token: string }> {
   const email = uniqueEmail('live');
   await createConfirmedUser(email, PASSWORD);
-  await signIn(page, email, PASSWORD);
-  await expectDashboard(page);
+  await signInToDashboard(page, email, PASSWORD);
   const token = await connectBrowser(page, browser);
   return { email, token };
 }
@@ -206,8 +205,7 @@ test.describe('your jobs, live on xomoni.com: what the website shows', { tag: '@
     const other = await browser.newPage();
     const email = uniqueEmail('live-other');
     await createConfirmedUser(email, PASSWORD);
-    await signIn(other, email, PASSWORD);
-    await expectDashboard(other);
+    await signInToDashboard(other, email, PASSWORD);
     await other.goto('/dashboard/activity');
     await expect(jobsList(other)).toContainText('No jobs in this period.');
     await expect(other.getByText(CLEANUP.title)).toHaveCount(0);
@@ -263,8 +261,7 @@ test.describe('your jobs, live on xomoni.com: what the website shows', { tag: '@
   }) => {
     const email = uniqueEmail('live-empty');
     await createConfirmedUser(email, PASSWORD);
-    await signIn(page, email, PASSWORD);
-    await expectDashboard(page);
+    await signInToDashboard(page, email, PASSWORD);
     await expect(page.getByRole('heading', { name: 'Connect Xomoni to see your account here' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Connect a browser' })).toBeVisible();
     await openPlace(page, 'Activity');

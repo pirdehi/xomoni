@@ -9,7 +9,7 @@ import { SiteFooter, SiteHeader } from '@/shared/ui/site-chrome';
 export const metadata: Metadata = { title: 'Your brand tests', robots: { index: false, follow: false } };
 
 /**
- * `/brand/tests`: the four tests, each one's state, date, results and retake (#541), as My Brand Book's Tests tab, in
+ * `/brand/tests`: the four tests, each one's state, date, results and retake (#541), as the Tests place of *My brand* (#565), in
  * the dashboard's menus (#544). Before consent, the start page.
  */
 export default function BrandTestsPage() {

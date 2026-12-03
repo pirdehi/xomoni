@@ -93,6 +93,29 @@ export function landingPath(next?: string | null): string {
   return withNext(ROUTES.landing, next);
 }
 
+/** Whether `path` is the landing (`/auth/landing`), with or without its `next`: a route handler, loaded as a new page. */
+export function isLandingPath(path: string): boolean {
+  return path === ROUTES.landing || path.startsWith(`${ROUTES.landing}?`);
+}
+
+/**
+ * The landing's `from` for a sign-in that is no sign-up (#565): a password, or the code after it. The landing then
+ * only decides home and records nothing, since an account's sign-up is its email's confirmation or its first Google
+ * sign-in; a person who deleted their brand data and signs in again isn't signed up anew.
+ */
+export const LANDING_FROM_SIGN_IN = 'sign-in';
+
+/**
+ * Where a sign-in goes once the session is complete (#565): `next` when it is a same-site page other than the
+ * dashboard; otherwise, when it asked for no page, the landing marked as a sign-in ({@link LANDING_FROM_SIGN_IN}),
+ * which decides home on the server (the brand roadmap while the brand book is on, the dashboard otherwise). A page
+ * asked for skips the landing, as it did before.
+ */
+export function afterSignInPath(next?: string | null): string {
+  const target = safeNextPath(next);
+  return target === ROUTES.dashboard ? `${ROUTES.landing}?from=${LANDING_FROM_SIGN_IN}` : target;
+}
+
 /**
  * The page that asks for a code from an authenticator app (#173), returning to `next` afterwards. `next` is kept only
  * when it is a same-site path; the page checks it again before following it.

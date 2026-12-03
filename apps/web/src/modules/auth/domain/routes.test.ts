@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  LANDING_FROM_SIGN_IN,
+  afterSignInPath,
   isConsolePage,
   isGuestOnly,
+  isLandingPath,
   landingPath,
   NOT_FOUND_PATH,
   requiresSession,
@@ -200,5 +203,29 @@ describe('landingPath (#544)', () => {
   it('needs no session itself: the landing decides for whoever arrives', () => {
     expect(requiresSession('/auth/landing')).toBe(false);
     expect(isGuestOnly('/auth/landing')).toBe(false);
+  });
+});
+
+describe('afterSignInPath and isLandingPath (#565)', () => {
+  it('goes to a same-site page the sign-in asked for, skipping the landing', () => {
+    expect(afterSignInPath('/account')).toBe('/account');
+    expect(afterSignInPath('/dashboard/reach?period=7d')).toBe('/dashboard/reach?period=7d');
+    expect(afterSignInPath('/brand/tests')).toBe('/brand/tests');
+  });
+
+  it.each([null, undefined, '', '/dashboard', 'https://evil.example', '//evil.example', '/\\evil.example'])(
+    'goes through the landing, marked as a sign-in, for %s: no page asked for, which the server turns into home',
+    (next) => {
+      expect(LANDING_FROM_SIGN_IN).toBe('sign-in');
+      expect(afterSignInPath(next)).toBe('/auth/landing?from=sign-in');
+    },
+  );
+
+  it('knows the landing, with or without its next, and nothing that only starts like it', () => {
+    expect(isLandingPath('/auth/landing')).toBe(true);
+    expect(isLandingPath('/auth/landing?next=%2Fconnect')).toBe(true);
+    expect(isLandingPath(afterSignInPath(null))).toBe(true);
+    expect(isLandingPath('/auth/landingpage')).toBe(false);
+    expect(isLandingPath('/dashboard')).toBe(false);
   });
 });

@@ -59,20 +59,22 @@ describe('a new account (#544)', () => {
   });
 });
 
-describe('where a sign-up lands (#544)', () => {
-  it('sends a new account that asked for no page to the brand book’s start', () => {
+describe('where a sign-in lands: the brand roadmap is home (#565)', () => {
+  it('sends a sign-in that asked for no page to the roadmap, new account or not', () => {
     expect(DEFAULT_LANDING).toBe('/dashboard');
-    expect(landingFor('/dashboard', true)).toBe('/brand/start');
+    expect(landingFor('/dashboard')).toBe('/brand');
   });
 
-  it('keeps a page a new account asked for, such as /connect or /welcome from the extension', () => {
-    expect(landingFor('/connect', true)).toBe('/connect');
-    expect(landingFor('/welcome', true)).toBe('/welcome');
-    expect(landingFor('/dashboard/reach?period=7d', true)).toBe('/dashboard/reach?period=7d');
+  it('keeps a page the sign-in asked for, such as /connect or /welcome from the extension', () => {
+    expect(landingFor('/connect')).toBe('/connect');
+    expect(landingFor('/welcome')).toBe('/welcome');
+    expect(landingFor('/brand/start')).toBe('/brand/start');
+    expect(landingFor('/account')).toBe('/account');
   });
 
-  it('sends everyone else where they were going', () => {
-    expect(landingFor('/dashboard', false)).toBe('/dashboard');
-    expect(landingFor('/account', false)).toBe('/account');
+  it('treats only the dashboard itself as no page: one of its places, or a query, is a page asked for', () => {
+    expect(landingFor('/dashboard/reach?period=7d')).toBe('/dashboard/reach?period=7d');
+    expect(landingFor('/dashboard?account=ada')).toBe('/dashboard?account=ada');
+    expect(landingFor('/dashboard/')).toBe('/dashboard/');
   });
 });

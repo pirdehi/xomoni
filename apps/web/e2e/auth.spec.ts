@@ -7,8 +7,7 @@ import { expect, test } from './support/test';
 import {
   NEW_PASSWORD,
   PASSWORD,
-  expectBrandStart,
-  expectDashboard,
+  expectRoadmap,
   followEmailLink,
   passwordInput,
   signIn,
@@ -42,9 +41,9 @@ const INTERACTIVE_TURNSTILE = `
 const formAlert = (page: Page) => page.getByRole('main').getByRole('alert');
 
 test.describe('sign-up and email confirmation', () => {
-  // The tests' build has the brand book on, so a new account starts with it (#544); with it off, the dashboard opens
-  // (e2e/my-brand-book.spec.ts, S544-14).
-  test('creates an account, confirms it by email and starts the brand book', async ({ page }) => {
+  // The tests' build has the brand book on, so a new account lands home on its brand roadmap (#565); with it off, the
+  // dashboard opens (e2e/my-brand-book.spec.ts, S544-14).
+  test('creates an account, confirms it by email and lands on the brand roadmap', async ({ page }) => {
     const email = uniqueEmail('signup');
     await signUp(page, email);
     await expect(page.getByText(email)).toBeVisible();
@@ -53,7 +52,7 @@ test.describe('sign-up and email confirmation', () => {
     expect(message.html).toContain('Confirm email address');
 
     await followEmailLink(page, email, 'Confirm your Xomoni account');
-    await expectBrandStart(page);
+    await expectRoadmap(page);
     // Who is signed in is the header's account menu now, on every page (#239, #245).
     await expect(page.getByRole('button', { name: `Account menu for ${email}` })).toBeVisible();
   });
@@ -71,8 +70,8 @@ test.describe('sign-up and email confirmation', () => {
     await signUp(page, email, undefined, undefined, '/signup?next=https%3A%2F%2Fevil.example%2F');
     const link = await followEmailLink(page, email, 'Confirm your Xomoni account');
     expect(new URL(link, 'http://site').searchParams.get('next')).toBe('/dashboard');
-    // No page asked for, so the new account starts the brand book (#544), on this site.
-    await expectBrandStart(page);
+    // No page asked for, so the new account lands home, on its brand roadmap (#565), on this site.
+    await expectRoadmap(page);
     expect(new URL(page.url()).origin).toBe('http://localhost:3000');
   });
 
@@ -117,7 +116,7 @@ test.describe('sign-up and email confirmation', () => {
     await waitForEmail(email, 'Confirm your Xomoni account', 2);
 
     await followEmailLink(page, email, 'Confirm your Xomoni account', 2);
-    await expectBrandStart(page);
+    await expectRoadmap(page);
   });
 });
 
@@ -134,8 +133,9 @@ test.describe('sign-in', () => {
     await signIn(page, uniqueEmail('nobody'), PASSWORD);
     await expect(formAlert(page)).toHaveText(NO_MATCH);
 
+    // A sign-in that asked for no page lands home: the brand roadmap, as the brand book is on (#565).
     await signIn(page, email, PASSWORD);
-    await expectDashboard(page);
+    await expectRoadmap(page);
   });
 
   test('guards private pages and returns to them after sign-in, never off-site', async ({ page }) => {
@@ -159,8 +159,9 @@ test.describe('sign-in', () => {
     }
 
     await signOut(page);
+    // A next that leaves the site is no page asked for: home, on this site (#565).
     await signIn(page, email, PASSWORD, '/login?next=https%3A%2F%2Fevil.example%2F');
-    await expect(page).toHaveURL('http://localhost:3000/dashboard');
+    await expect(page).toHaveURL('http://localhost:3000/brand');
   });
 
   test('offers a retry when the security check cannot load', async ({ page }) => {
@@ -229,7 +230,7 @@ test.describe('forgotten password', () => {
     await signIn(page, email, PASSWORD);
     await expect(formAlert(page)).toHaveText(NO_MATCH);
     await signIn(page, email, NEW_PASSWORD);
-    await expectDashboard(page);
+    await expectRoadmap(page);
 
     // The same link can't be used twice.
     await signOut(page);
@@ -274,7 +275,7 @@ test.describe('account page', () => {
 
     await signOut(page);
     await signIn(page, email, NEW_PASSWORD);
-    await expectDashboard(page);
+    await expectRoadmap(page);
   });
 
   test('runs the captcha on the account page after an in-app navigation', async ({ page }) => {
@@ -312,7 +313,7 @@ test.describe('account page', () => {
 
     await signOut(page);
     await signIn(page, newEmail, PASSWORD);
-    await expectDashboard(page);
+    await expectRoadmap(page);
   });
 
   test('"Sign in again" signs out and returns to the account page, never off-site (#80)', async ({ page }) => {
@@ -344,7 +345,7 @@ test.describe('account page', () => {
     const elsewhere = await browser.newContext();
     const otherPage = await elsewhere.newPage();
     await signIn(otherPage, email, PASSWORD);
-    await expectDashboard(otherPage);
+    await expectRoadmap(otherPage);
     const otherSession = await refreshTokenOf(elsewhere);
 
     await page.goto('/account');
@@ -380,7 +381,7 @@ test.describe('account page', () => {
     const elsewhere = await browser.newContext();
     const otherPage = await elsewhere.newPage();
     await signIn(otherPage, email, PASSWORD);
-    await expectDashboard(otherPage);
+    await expectRoadmap(otherPage);
     const otherSession = await refreshTokenOf(elsewhere);
 
     await signOut(page);

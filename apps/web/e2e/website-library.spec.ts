@@ -1,7 +1,7 @@
 import type { Page, Request } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { createConfirmedUser } from './support/admin';
-import { PASSWORD, signIn, uniqueEmail } from './support/flows';
+import { PASSWORD, uniqueEmail, signInToDashboard } from './support/flows';
 import { expect, test } from './support/test';
 
 // The Library, Watch and account health on xomoni.com (docs/scenarios/233-website-library.md, #233, #345, ADR-0028):
@@ -200,8 +200,7 @@ async function openPlace(page: Page, place: 'library' | 'watch' | 'health', give
   const fake = await installFakeXomoni(page, given);
   await page.goto(`/#ext=${EXT}`);
   await expect(page).toHaveURL(/\/$/);
-  await signIn(page, email, PASSWORD);
-  await page.waitForURL(/\/dashboard/);
+  await signInToDashboard(page, email, PASSWORD);
   await expect.poll(() => fake.state.connection?.deviceId).toBeTruthy();
   await page.goto(`/dashboard/${place}`);
   return fake;
@@ -211,8 +210,7 @@ async function openPlace(page: Page, place: 'library' | 'watch' | 'health', give
 async function openPlaceAlone(page: Page, place: 'library' | 'watch' | 'health') {
   const email = uniqueEmail('library-alone');
   await createConfirmedUser(email, PASSWORD);
-  await signIn(page, email, PASSWORD);
-  await page.waitForURL(/\/dashboard/);
+  await signInToDashboard(page, email, PASSWORD);
   await page.goto(`/dashboard/${place}`);
 }
 

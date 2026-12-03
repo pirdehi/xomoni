@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { createConfirmedUser } from './support/admin';
-import { PASSWORD, signIn, uniqueEmail } from './support/flows';
+import { PASSWORD, uniqueEmail, signInToDashboard } from './support/flows';
 import { expect, test } from './support/test';
 
 const EXT = 'abcdefghijklmnopabcdefghijklmnop';
@@ -106,8 +106,7 @@ test.describe('one sign-in for xomoni.com and the extension (#232, ADR-0025)', {
     await page.goto(`/#ext=${EXT}`);
     await expect(page).toHaveURL(/\/$/);
 
-    await signIn(page, email, PASSWORD);
-    await page.waitForURL(/\/dashboard/);
+    await signInToDashboard(page, email, PASSWORD);
     // Browsers are listed on their own page (#245); go once Xomoni has signed in.
     await expect.poll(() => fake.state.connection?.account).toBe('e•••@xomoni.test');
     await page.getByRole('navigation', { name: 'Dashboard' }).getByRole('link', { name: 'Browsers' }).click();
@@ -137,8 +136,7 @@ test.describe('one sign-in for xomoni.com and the extension (#232, ADR-0025)', {
     await page.goto(`/#ext=${EXT}`);
     // Kept once the page has run its scripts, which clear the fragment.
     await expect(page).toHaveURL(/\/$/);
-    await signIn(page, email, PASSWORD);
-    await page.waitForURL(/\/dashboard/);
+    await signInToDashboard(page, email, PASSWORD);
     await expect.poll(() => fake.state.connection?.account).toBe('e•••@xomoni.test');
     await page.getByRole('navigation', { name: 'Dashboard' }).getByRole('link', { name: 'Browsers' }).click();
     await expect(page.getByRole('region', { name: 'Connected browsers' })).toContainText('This browser');
@@ -153,8 +151,7 @@ test.describe('one sign-in for xomoni.com and the extension (#232, ADR-0025)', {
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByRole('heading', { name: 'Sign in to Xomoni' })).toBeVisible();
     // Signing in again on the website signs Xomoni in again.
-    await signIn(page, email, PASSWORD);
-    await page.waitForURL(/\/dashboard/);
+    await signInToDashboard(page, email, PASSWORD);
     await expect.poll(() => fake.state.connection).not.toBeNull();
     await page.getByRole('navigation', { name: 'Dashboard' }).getByRole('link', { name: 'Browsers' }).click();
     await expect(page.getByRole('region', { name: 'Connected browsers' })).toContainText('This browser');

@@ -640,4 +640,29 @@ test.describe('xomoni.com on a phone', { tag: ['@task-242'] }, () => {
     await expect(page).toHaveURL(/\/install$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Install Xomoni' })).toBeVisible();
   });
+
+  test('S242-32 the header shows the logotype: the mark, then the letters, named Xomoni once and linking home', async ({
+    page,
+  }) => {
+    await page.goto('/risks');
+    const logo = header(page).getByRole('link', { name: 'Xomoni', exact: true });
+    await expect(logo).toBeVisible();
+    // The mark is a picture with no name of its own, and it has loaded.
+    const mark = logo.locator('img');
+    await expect(mark).toHaveAttribute('alt', '');
+    expect(await mark.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+    // The letters are a picture too (#579): hidden from screen readers, drawn from xomoni.com's own file, to the right
+    // of the mark and on the same line.
+    const letters = logo.locator('[data-logo-letters]');
+    await expect(letters).toHaveAttribute('aria-hidden', 'true');
+    expect(await letters.evaluate((el) => getComputedStyle(el).maskImage)).toMatch(/\/omoni\.svg/);
+    expect((await page.request.get('/omoni.svg')).status()).toBe(200);
+    const markBox = (await mark.boundingBox())!;
+    const lettersBox = (await letters.boundingBox())!;
+    expect(lettersBox.width).toBeGreaterThan(60);
+    expect(lettersBox.x).toBeGreaterThan(markBox.x);
+    expect(lettersBox.y + lettersBox.height).toBeLessThanOrEqual(markBox.y + markBox.height + 1);
+    await logo.click();
+    await expect(page).toHaveURL(/\/$/);
+  });
 });

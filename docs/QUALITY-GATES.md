@@ -7,7 +7,7 @@ Every change to Xomoni passes the same four gates, whether a person or an AI age
 A task is done when all of this is true in the pull request that finishes it:
 
 1. The pull request links its task: `Closes #N`, `Fixes #N` or `Part of #N`.
-2. The code is in the right layer, and `npm run verify` passes ([architecture](ARCHITECTURE.md)).
+2. The code is in the right layer, and `npm run verify` passes: in CI's `verify` job, which runs all of it ([architecture](ARCHITECTURE.md)).
 3. Backend tests and frontend tests cover the behavior, including the failure and security cases ([testing](TESTING.md)).
 4. **For a user-facing change:**
    - A scenarios file has at least 20 scenarios, each with its browser test ([ADR-0038](adr/0038-user-scenarios-for-every-user-facing-task.md)).
@@ -21,7 +21,7 @@ A task is done when all of this is true in the pull request that finishes it:
 ```mermaid
 flowchart TD
   task["Task: issue with acceptance criteria and scenarios"] --> g1
-  g1["1 · On the computer<br/>npm run verify (pre-push)"] -- green --> g2
+  g1["1 · On the computer<br/>npm run verify:changed (pre-push)"] -- green --> g2
   g2["2 · Merge to main<br/>required checks, code scanning, code owners"] -- green --> g3
   g3["3 · Release candidate<br/>the release pull request, the release issue filled"] -- green --> g4
   g4["4 · Release<br/>full CI on the tag, every box ticked, the maintainer's approval"] -- published --> after["After the release<br/>checksums, provenance, the release recorded"]
@@ -33,7 +33,7 @@ flowchart TD
 
 | Gate | When | What must pass | Enforced by |
 | --- | --- | --- | --- |
-| 1 · On the computer | Every `git push` | `npm run verify` | [`.githooks/pre-push`](../.githooks/pre-push) |
+| 1 · On the computer | Every `git push` | `npm run verify:changed`, the fast mode of `npm run verify`, scoped to the files changed since `origin/main` ([local and CI checks](TESTING.md#local-and-ci-checks)); `XOMONI_FULL_VERIFY=1 git push` runs the full suite | [`.githooks/pre-push`](../.githooks/pre-push) |
 | 2 · Merge to `main` | Every pull request | `verify`, `database`, `e2e`, `e2e-edge`, `pr-policy`, `dependency-review`, code scanning, a code owner's review of the gate's files | The "Protect main" ruleset |
 | 3 · Release candidate | The release pull request | The whole suite; the release issue opened and every box ticked | [The release issue template](../.github/ISSUE_TEMPLATE/release.md) |
 | 4 · Release | A `vX.Y.Z` tag | Full CI on the tagged commit, `npm audit` at high, the release issue complete, the maintainer's approval | [`release.yml`](../.github/workflows/release.yml): `ci` calls [`ci.yml`](../.github/workflows/ci.yml), `readiness` reads the release issue, `build` runs `npm audit`, and `publish` needs them all; the `release` environment. Once it has published, `after-release` checks what people download (R18) |

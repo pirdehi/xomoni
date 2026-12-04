@@ -53,17 +53,36 @@ const HERO_GUTTER = 'clamp(16px, 5.6vw, 80px)';
 const useStyles = makeStyles({
   logo: {
     display: 'inline-flex',
-    alignItems: 'center',
-    gap: tokens.spacingHorizontalS,
+    alignItems: 'flex-end',
     borderRadius: tokens.borderRadiusMedium,
     color: tokens.colorNeutralForeground1,
-    fontSize: tokens.fontSizeBase400,
-    fontWeight: tokens.fontWeightSemibold,
-    letterSpacing: '-0.01em',
     textDecorationLine: 'none',
     ':focus-visible': { outline: `${tokens.strokeWidthThick} solid ${tokens.colorStrokeFocus2}` },
   },
-  logoImage: { borderRadius: tokens.borderRadiusMedium },
+  // The letters "omoni" after the mark, as the logotype sets them (ADR-0054): `public/omoni.svg` used as a mask, so
+  // they take the text's color in both themes and over the hero. The mark fills 92 % of its 32 px image's height and
+  // the letters are 0.724 of that tall and 3.73 times as wide; the margins close the image's empty sides and line the
+  // letters up with the figure's feet.
+  logoLetters: {
+    display: 'block',
+    flexShrink: 0,
+    width: '80px',
+    height: '21.5px',
+    marginLeft: '-3px',
+    marginBottom: '1px',
+    backgroundColor: 'currentColor',
+    maskImage: "url('/omoni.svg')",
+    maskRepeat: 'no-repeat',
+    maskSize: '100% 100%',
+  },
+  logoName: {
+    position: 'absolute',
+    width: '1px',
+    height: '1px',
+    overflow: 'hidden',
+    clipPath: 'inset(50%)',
+    whiteSpace: 'nowrap',
+  },
   header: {
     position: 'sticky',
     top: 0,
@@ -210,13 +229,18 @@ const useStyles = makeStyles({
   },
 });
 
-/** The Xomoni logo, linking home. `className` adds to its look, such as the hero's ink over the home page's sky. */
+/**
+ * The Xomoni logotype, linking home: the mark, which stands for the X, then the letters "omoni" (ADR-0054). Both are
+ * pictures, so the link's name is the word itself, kept for screen readers. `className` adds to its look, such as the
+ * hero's ink over the home page's sky.
+ */
 export function Logo({ className }: { className?: string } = {}) {
   const s = useStyles();
   return (
     <Link href="/" className={mergeClasses(s.logo, className)}>
-      <Image src="/logo.png" alt="" width={28} height={28} className={s.logoImage} priority />
-      <span>Xomoni</span>
+      <Image src="/logo.png" alt="" width={32} height={32} priority />
+      <span className={s.logoLetters} aria-hidden="true" data-logo-letters="" />
+      <span className={s.logoName}>Xomoni</span>
     </Link>
   );
 }

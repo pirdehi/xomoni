@@ -1,4 +1,4 @@
-# ADR-0054: How it works is painted too: the hero's sky carried into the home page's second section, a second CSS Module
+# ADR-0055: How it works is painted too: the hero's sky carried into the home page's second section, a second CSS Module
 
 - Status: Accepted
 - Date: 2026-12-04

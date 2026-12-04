@@ -38,7 +38,7 @@ Why Xomoni is built the way it is. Each record captures one decision; see [ADR-0
 | [0032](0032-move-data-between-xomoni-versions.md) | Moving data between Xomoni versions: one checked file, on the computer, merged without deleting | Accepted |
 | [0033](0033-one-click-updates-for-the-zip-install.md) | One-click updates for the zip install: signed releases, written into Xomoni's own folder | Accepted |
 | [0034](0034-distribution-through-the-browsers-stores.md) | Distribution through the browsers' stores: one button on xomoni.com, the zip kept as Advanced | Accepted |
-| [0035](0035-xomoni-has-its-own-mark.md) | Xomoni has its own mark, and never shows a platform's to stand for itself or for the platform | Accepted |
+| [0035](0035-xomoni-has-its-own-mark.md) | Xomoni has its own mark, and never shows a platform's to stand for itself or for the platform | Accepted; the mark itself replaced by 0054 |
 | [0036](0036-two-step-verification-with-an-authenticator-app.md) | Two-step verification with an authenticator app, required by the server and the database | Accepted |
 | [0037](0037-one-written-gate-for-every-merge-and-release.md) | One written gate for every merge and every release | Accepted |
 | [0038](0038-user-scenarios-for-every-user-facing-task.md) | At least 20 user scenarios for every user-facing task, each proven in a browser | Accepted |
@@ -57,4 +57,5 @@ Why Xomoni is built the way it is. Each record captures one decision; see [ADR-0
 | [0051](0051-a-trained-domain-only-brand-ai.md) | A trained, domain-only brand AI, with its knowledge and prompts kept private in the database | Accepted |
 | [0052](0052-non-clinical-psychometrics.md) | Non-clinical psychometrics: public-domain or Xomoni's own instruments, for people 18 or over | Accepted |
 | [0053](0053-the-home-hero-is-a-painting.md) | The home page's hero is a painting: static SVG from the server, its own palette, one CSS Module (an exception to ADR-0019) | Accepted |
-| [0054](0054-how-it-works-is-painted-too.md) | How it works is painted too: the hero's sky carried into the home page's second section, a second CSS Module | Accepted |
+| [0054](0054-the-logo-is-a-chromosome-figure-in-four-colours.md) | The logo is a chromosome figure in four colours, with a logotype; replaces ADR-0035's shoe prints | Accepted |
+| [0055](0055-how-it-works-is-painted-too.md) | How it works is painted too: the hero's sky carried into the home page's second section, a second CSS Module | Accepted |

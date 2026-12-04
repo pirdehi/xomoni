@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { addDailyNumbers, addDevice, addJobs, createConfirmedUser, updateJob, weeklyEmailOf } from './support/admin';
 import { PASSWORD, uniqueEmail, signInToDashboard } from './support/flows';
+import { hydrated } from './support/hydration';
 import { expect, test } from './support/test';
 
 test.describe('dashboard (#41)', () => {
@@ -122,6 +123,9 @@ test.describe('dashboard (#41)', () => {
     const account = page.getByRole('combobox', { name: 'X account' });
     const period = page.getByRole('combobox', { name: 'Period' });
     await expect(account.locator('option')).toHaveCount(3);
+    // A pick made before React drives the pickers is undone as the page hydrates, which a busy runner makes likely.
+    await hydrated(account);
+    await hydrated(period);
 
     // A busy server or network: anything the page asks the server for takes a second and a half.
     await page.route(
@@ -146,8 +150,10 @@ test.describe('dashboard (#41)', () => {
 
     // In Cleanup, a plan's answer right after a pick keeps the pick, and the pick keeps the answer (#235, #452).
     await page.goto('/dashboard/cleanup');
+    const replies = page.getByRole('radio', { name: 'Replies' });
+    for (const control of [account, period, replies]) await hydrated(control);
     await account.selectOption('bob_x');
-    await page.getByRole('radio', { name: 'Replies' }).check();
+    await replies.check();
     await period.selectOption('90d');
     const answers = () => Object.fromEntries(new URL(page.url()).searchParams);
     const plan = { account: 'bob_x', what: 'reply', period: '90d' };
@@ -155,7 +161,7 @@ test.describe('dashboard (#41)', () => {
     await page.waitForTimeout(2_000);
     expect(answers()).toEqual(plan);
     await expect(account).toHaveValue('bob_x');
-    await expect(page.getByRole('radio', { name: 'Replies' })).toBeChecked();
+    await expect(replies).toBeChecked();
   });
 
   test('Overview shows the daily numbers the person chose to show, with followers over time (#252)', async ({

@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 // @vitest-environment-options {"url": "https://x.com/home"}
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { runCommand } from '../src/content/actor';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pageNeed } from '../src/shared/attention';
 import type { ClearResult, PageInfo } from '../src/shared/messages';
+import { fakeActorClock, runActorCommand } from './support/actor';
 
 interface Popup {
   label: string;
@@ -48,20 +48,23 @@ function renderX(popups: Popup[] = [], extra = '') {
   }
 }
 
-const ping = () => runCommand({ cmd: 'ping' }) as Promise<PageInfo>;
-const clearPage = () => runCommand({ cmd: 'clearPage' }) as Promise<ClearResult>;
+const ping = () => runActorCommand({ cmd: 'ping' }) as Promise<PageInfo>;
+const clearPage = () => runActorCommand({ cmd: 'clearPage' }) as Promise<ClearResult>;
 const dialogs = () => document.querySelectorAll('[role="dialog"]').length;
 
 beforeEach(() => {
+  // Clearing the page waits for a pop-up to go (up to 1.5 s each try), on the fake clock: no real time.
+  fakeActorClock();
   document.cookie = 'twid=u%3D1000; path=/';
   history.pushState({}, '', '/home');
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   document.body.innerHTML = '';
 });
 
-describe('pop-ups over X’s page (#29, PLAYBOOK F3)', { timeout: 15_000 }, () => {
+describe('pop-ups over X’s page (#29, PLAYBOOK F3)', () => {
   it('reports a pop-up in X’s layers, but not menus or non-modal panels', async () => {
     renderX([{ label: 'Unlock more on X' }]);
     expect((await ping()).obstructed).toBe(true);

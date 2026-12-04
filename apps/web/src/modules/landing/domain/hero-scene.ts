@@ -286,10 +286,10 @@ export interface Point {
 }
 
 /**
- * The traveller's rig (#571): the joints the limbs are generated from, so the proportions hold. A figure seven and a
- * half heads tall, about 178 units: the hips at -90, the shoulders at about -142, the head from -178 to -155. Posed
- * climbing with effort towards the door at the upper right: the near (left) arm raised out to the left and up, its hand
- * open towards the light; the far (right) arm swinging back and down behind the body.
+ * The traveller's rig (#571): the joints the arms are generated from, so the proportions hold. A figure about seven
+ * and a half heads tall, about 177 units: the hips at -90, the shoulders at about -137, the head from -177 to -153.
+ * Posed as the founder chose (sketch 8 of ten): walking calmly up towards the door with the hands clasped behind the
+ * back, both elbows out past the body, the near hand holding the far wrist at the small of the back.
  */
 export const TRAVELLER_RIG = {
   hipL: { x: 6, y: -90 },
@@ -297,52 +297,50 @@ export const TRAVELLER_RIG = {
   chest: { x: 18, y: -128 },
   neckBase: { x: 19, y: -148 },
   headBase: { x: 19.5, y: -154 },
-  shoulderL: { x: -1, y: -143 },
-  elbowL: { x: -18, y: -152 },
-  wristL: { x: -13, y: -175 },
-  shoulderR: { x: 36, y: -141 },
-  elbowR: { x: 43, y: -118 },
-  wristR: { x: 38, y: -97 },
+  shoulderL: { x: 0, y: -137 },
+  elbowL: { x: -9, y: -116 },
+  wristL: { x: 10, y: -102 },
+  shoulderR: { x: 34, y: -136 },
+  elbowR: { x: 41, y: -115 },
+  wristR: { x: 24, y: -101 },
 } as const satisfies Record<string, Point>;
 
 /**
- * A tapered capsule from `a` (radius `ra`) to `b` (radius `rb`), its sides bowed outwards by `bulge`: a limb or a
- * finger of the traveller, as one closed path. The caps are ten-segment half circles, the sides quadratic curves.
+ * A tapered capsule from `a` (radius `ra`) to `b` (radius `rb`), its sides bowed outwards by `bulge`: an arm of the
+ * traveller, as one closed path. The caps are ten-segment half circles, the sides quadratic curves.
  */
 export function limb(a: Point, ra: number, b: Point, rb: number, bulge = 0): string {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const len = Math.hypot(dx, dy);
-  const ux = dx / len;
-  const uy = dy / len;
-  const nx = -uy;
-  const ny = ux;
+  const nx = -dy / len;
+  const ny = dx / len;
   const arc = (c: Point, r: number, from: number) =>
     Array.from({ length: 11 }, (_, i) => {
       const t = from + (Math.PI * i) / 10;
-      return `${round(c.x + r * Math.cos(t))} ${round(c.y + r * Math.sin(t))}`;
+      return `${round(c.x + r * Math.cos(t), 2)} ${round(c.y + r * Math.sin(t), 2)}`;
     });
   const angle = Math.atan2(ny, nx);
   const capA = arc(a, ra, angle);
   const capB = arc(b, rb, angle + Math.PI);
   const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
   const rm = (ra + rb) / 2 + bulge;
-  const side1 = `${round(mid.x - nx * rm)} ${round(mid.y - ny * rm)}`;
-  const side2 = `${round(mid.x + nx * rm)} ${round(mid.y + ny * rm)}`;
+  const side1 = `${round(mid.x - nx * rm, 2)} ${round(mid.y - ny * rm, 2)}`;
+  const side2 = `${round(mid.x + nx * rm, 2)} ${round(mid.y + ny * rm, 2)}`;
   return `M${capA[0]} L${capA.slice(1).join(' L')} Q${side1} ${capB[0]} L${capB.slice(1).join(' L')} Q${side2} ${capA[0]} Z`;
 }
 
 const rig = TRAVELLER_RIG;
 
 /**
- * The traveller's parts, as silhouettes (#571, rebuilt from the rig at the founder's request: "rig the character
- * first, then pose it climbing towards the light"). The limbs come from `limb` over `TRAVELLER_RIG`; the legs, the
- * jacket, the hands, the neck, the collar and the head are drawn on the rig. Seen from behind and to the side: the back
- * leg stretched on the lower step with the heel lifting, the front knee bent and its foot flat on the step above; an
- * oversized jacket to the hip, pulled up on the left by the raised arm, with a soft standing collar; the head turned to
- * the door and tilted up, so the nape rises and the cheek, jaw and ear show on the right. `ui/hero-scene.tsx` paints
- * each part as a flat colour with planes of light and shade kept inside it. The step above is at (+36, -19). The upper
- * body leans into the climb by `TRAVELLER_LEAN`.
+ * The traveller's parts, as silhouettes (#571). Built from the rig and posed as the founder chose from ten sketches:
+ * hands clasped behind the back, one holding the other wrist, walking calmly up towards the door, back to us, the head
+ * turned to the door. The arms come from `limb` over `TRAVELLER_RIG`; the legs (approved earlier), the jacket, the
+ * hands, the neck, the collar and the head are drawn on the rig. A boxy oversized jacket to the hip with straight sides
+ * and a hem over the trousers' waist; a thin collar arched behind a visible neck; the clasp as a gripping hand with a
+ * thumb across the far wrist, the far hand hanging below it. `ui/hero-scene.tsx` paints each part as a flat colour
+ * with planes of light and shade kept inside it. The step above is at (+36, -19). The upper body leans a little into
+ * the climb by `TRAVELLER_LEAN`.
  */
 export const TRAVELLER = {
   backLeg:
@@ -352,32 +350,28 @@ export const TRAVELLER = {
   backFoot: 'M-6.6 -8.6 C-8 -4.6 -5 -1 0.6 -0.4 C5 0 9.6 0 10.6 -1.6 C9 -4.4 5.6 -7.2 2 -8.8 Z',
   frontFoot:
     'M29.6 -26.6 C33.6 -27.6 41.6 -26 47.6 -22.2 C49 -21 48.4 -19.2 46.6 -19.2 L30.6 -19.2 C29 -20.6 28.8 -24.6 29.6 -26.6 Z',
-  upperArmR: limb(rig.shoulderR, 7, rig.elbowR, 6, 1),
-  forearmR: limb(rig.elbowR, 6, rig.wristR, 4.6, 0.6),
-  handR:
-    'M34.4 -98 C32.6 -94 33 -89.2 35.6 -87.2 C37.6 -85.8 40.2 -86.8 40.8 -89.4 C41.4 -92.2 40.8 -95.6 39.8 -98.2 Z',
+  upperArmR: limb(rig.shoulderR, 6.2, rig.elbowR, 5.6, 0.4),
   jacket:
-    'M-3 -143 C3 -148 8 -150.4 12 -151 L24 -150 C29 -148.6 34 -144 37 -139 C38 -126 38 -112 36.6 -100 C36.4 -94 35.8 -89 35 -86 C27 -84 12 -84 -1 -86.4 C-4 -87.2 -6 -90 -6.4 -95 C-7.4 -108 -7.6 -124 -6 -136 C-5.4 -139 -4.4 -141.4 -3 -143 Z',
-  upperArmL: limb(rig.shoulderL, 8.2, rig.elbowL, 7.2, 1.6),
-  forearmL: limb(rig.elbowL, 7, rig.wristL, 5.2, 0.8),
+    'M-3 -139 C2 -144 8 -147.6 13 -149 L23.4 -148.6 C28.2 -147.2 32.6 -142.6 36 -137 C37.2 -124 37.8 -110 38 -96 C38.1 -92 38 -88 37.8 -85 C27 -82.8 11 -82.4 -3 -83.6 C-5.6 -84.2 -7 -85 -7.2 -87 C-7.6 -100 -7.6 -116 -6.4 -130 C-6 -134 -4.8 -137 -3 -139 Z',
+  upperArmL: limb(rig.shoulderL, 7, rig.elbowL, 6.4, 0.5),
+  forearmR: limb(rig.elbowR, 5.4, rig.wristR, 4.4, 0.3),
+  forearmL: limb(rig.elbowL, 6.2, rig.wristL, 4.8, 0.3),
+  handR:
+    'M20.4 -98.2 C18.6 -95 18.8 -90.8 21.4 -88.8 C23.6 -87.2 26.6 -87.8 27.6 -90.2 C28.6 -92.8 28 -96 26.6 -98.4 Z',
   handL:
-    'M-16.8 -175 C-17.8 -179.6 -16.8 -185.4 -13.6 -187.8 C-11.6 -189 -9.4 -187.8 -8.8 -185.4 C-8.2 -182.2 -8.6 -178.4 -9.6 -175.6 Z',
-  fingers: [
-    limb({ x: -14.8, y: -186.2 }, 1.35, { x: -14.4, y: -191.8 }, 1.1),
-    limb({ x: -12.6, y: -187.2 }, 1.35, { x: -11.8, y: -193 }, 1.1),
-    limb({ x: -10.6, y: -186.4 }, 1.25, { x: -9.4, y: -191.6 }, 1),
-    limb({ x: -9.4, y: -180.4 }, 1.3, { x: -6.4, y: -182.8 }, 1.05),
-  ].join(' '),
-  neck: 'M12.4 -158 C15 -156.6 19 -156.2 23.6 -157.6 C26 -158.4 27.8 -158 28.6 -157 C28.2 -154.8 27.6 -152.6 27 -150.6 L13.2 -150.8 C12.8 -153 12.6 -155.4 12.4 -158 Z',
+    'M11.6 -107 C9.4 -106.4 8.2 -104 8.6 -101.4 C9 -98.8 11 -97.4 14 -97.2 C18 -97 22.4 -97.4 25.4 -98.4 C27 -99 27.6 -100.8 27 -102.6 C26.4 -104.6 24.6 -105.8 22.4 -106 C18.8 -106.4 15 -107.2 11.6 -107 Z',
+  thumb:
+    'M19.6 -106.8 C21.6 -108 24.2 -107.6 25.8 -106 C26.6 -105 26.2 -103.8 25 -103.6 C23.4 -103.4 21 -104.2 19.4 -105.4 Z',
+  neck: 'M12 -158.6 C15 -157.4 19 -157 23.4 -158.6 C26 -159.4 27.8 -159 28.6 -157.8 C28 -154.6 27.4 -151.6 26.8 -148.4 L13.4 -148.6 C12.8 -151.6 12.4 -155 12 -158.6 Z',
   collar:
-    'M6.4 -146.4 C9.4 -150.6 14 -153.4 19.4 -153.6 C23.6 -153.8 26.6 -151.4 28 -148 C25 -149.6 21 -150.8 16.2 -150.6 C12.4 -150.4 9 -148.8 6.4 -146.4 Z',
-  face: 'M27.6 -167 C30.4 -166.6 32.6 -163.4 32.4 -159.4 C32.2 -156.6 31 -154.2 29 -153 C27.8 -152.4 26.8 -152.6 26.2 -153 L26 -161.6 C26.8 -163.4 27.2 -165.2 27.6 -167 Z',
-  hair: 'M8.6 -165 C8 -172 12.4 -178.2 19 -178.4 C24 -178.6 27.6 -176 29.2 -171.6 C30 -169.4 29.6 -166.6 28.4 -164.6 C27.6 -163.2 26.8 -162.2 26 -161.6 C24 -158.6 20 -155.4 16.6 -155 C14 -154.8 12 -156.4 10.6 -158.4 C9.6 -160.2 8.8 -162.6 8.6 -165 Z',
-  ear: 'M25.4 -165 C27.6 -166.2 29.4 -163.4 28.6 -160.6 C28.1 -159 26.8 -158.4 25.8 -159.2 C26.1 -161 26 -163.2 25.4 -165 Z',
+    'M7 -146.4 C10 -150 14.6 -151.8 19 -151.8 C23.4 -151.8 26.6 -150 28.4 -147 C25.6 -148.6 22 -149.6 19 -149.6 C15 -149.6 11 -148.6 7 -146.4 Z',
+  face: 'M27.6 -166.4 C30.8 -166 33.2 -162.6 32.8 -158.4 C32.6 -155.4 31.2 -152.8 29 -151.6 C27.8 -151 26.8 -151.2 26.2 -151.6 L26 -161 C27 -162.8 27.4 -164.6 27.6 -166.4 Z',
+  hair: 'M8.6 -164 C8.2 -170.6 11.4 -175 15.2 -176.2 C16.4 -177.4 17.8 -177.2 18.6 -176.6 C23.4 -176.8 27 -174.4 28.8 -170.4 C29.6 -168.6 29.4 -166 28.4 -164 C27.8 -162.6 27 -161.6 26 -161 C24 -158 20 -154.6 16 -153.6 C14.4 -153.2 13 -153.8 12.2 -155 C11 -154.4 10.4 -155.6 10.2 -157 C9.4 -159 8.8 -161.6 8.6 -164 Z',
+  ear: 'M24.8 -163.6 C27 -164.8 28.8 -162.2 28 -159.4 C27.5 -157.8 26.2 -157.2 25.2 -158 C25.5 -159.8 25.4 -161.8 24.8 -163.6 Z',
 } as const;
 
 /** A part of the traveller. */
 export type TravellerPart = keyof typeof TRAVELLER;
 
-/** How the upper body leans into the climb: over the hips, 6 degrees towards the door. */
-export const TRAVELLER_LEAN = 'translate(5 0) rotate(6 16 -90)';
+/** How the upper body leans into the climb: over the hips, 4 degrees towards the door. */
+export const TRAVELLER_LEAN = 'translate(4 0) rotate(4 16 -90)';

@@ -107,17 +107,20 @@ describe('HeroScene (#571)', () => {
     for (const id of used) expect(ids, `url(#${id})`).toContain(id);
   });
 
-  it('paints the rigged traveller: every part flat, its planes clipped inside it, lit along the right, leaning into the climb', () => {
+  it('paints the chosen traveller: every part flat, its planes clipped inside it, lit along the right, the hands clasped behind', () => {
     const doc = scene();
     const paths = [...doc.querySelectorAll('path')].map((p) => p.getAttribute('d'));
     for (const [part, d] of Object.entries(TRAVELLER)) expect(paths, part).toContain(d);
     const body = doc.querySelector('g[mask="url(#hero-ghost)"]')!;
     expect(body).toHaveAttribute('filter', 'url(#hero-fig-soft)');
     expect(doc.querySelector('#hero-ghost-fade stop:last-child')).toHaveAttribute('stop-opacity', '0.5');
-    // The upper body leans as one: the far sleeve behind the legs, the rest in front.
-    const leaning = body.querySelectorAll('g[transform="translate(5 0) rotate(6 16 -90)"]');
-    expect(leaning).toHaveLength(2);
-    expect(leaning[1]!.querySelector(`path[d="${TRAVELLER.jacket}"]`)).not.toBeNull();
+    // The upper body leans as one, the far upper arm painted behind the jacket and the clasp over it.
+    const leaning = body.querySelectorAll('g[transform="translate(4 0) rotate(4 16 -90)"]');
+    expect(leaning).toHaveLength(1);
+    const order = [...leaning[0]!.querySelectorAll(':scope > path')].map((p) => p.getAttribute('d'));
+    expect(order.indexOf(TRAVELLER.upperArmR)).toBeLessThan(order.indexOf(TRAVELLER.jacket));
+    expect(order.indexOf(TRAVELLER.jacket)).toBeLessThan(order.indexOf(TRAVELLER.handL));
+    expect(order.indexOf(TRAVELLER.handL)).toBeLessThan(order.indexOf(TRAVELLER.thumb));
     // Painted, not outlined: each part is a flat colour, and its planes of light and shade are clipped to it.
     expect(body.querySelector(`path[d="${TRAVELLER.jacket}"]`)).toHaveAttribute('fill', 'url(#hero-jacket)');
     expect(body.querySelector(`path[d="${TRAVELLER.frontLeg}"]`)).toHaveAttribute('fill', 'url(#hero-trousers-front)');
@@ -125,15 +128,16 @@ describe('HeroScene (#571)', () => {
       'jacket',
       'upperArmL',
       'forearmL',
+      'upperArmR',
+      'forearmR',
       'handL',
+      'handR',
+      'thumb',
       'hair',
       'face',
       'ear',
       'collar',
       'neck',
-      'upperArmR',
-      'forearmR',
-      'handR',
     ]) {
       const planes = body.querySelector(`g[clip-path="url(#hero-clip-${part})"]`);
       expect(planes, part).not.toBeNull();
@@ -143,15 +147,14 @@ describe('HeroScene (#571)', () => {
         TRAVELLER[part as keyof typeof TRAVELLER],
       );
     }
-    // The jacket's far side is lit by the door, from the cloth's blue into warm light; the big planes are softened.
+    // The jacket's far side is lit by the door, with a warm rim at its edge; the big planes are softened, small ones not.
     const jacketPlanes = body.querySelector('g[clip-path="url(#hero-clip-jacket)"]')!;
     expect(jacketPlanes).toHaveAttribute('filter', 'url(#hero-plane-soft)');
-    expect(jacketPlanes.querySelector('path[fill="url(#hero-lit)"]')).not.toBeNull();
-    expect(doc.querySelector('#hero-lit stop:last-child')).toHaveAttribute('stop-color', '#e8d6b0');
+    expect(jacketPlanes.querySelector('path[fill="#e8d2a8"]')).not.toBeNull();
     expect(body.querySelector('g[clip-path="url(#hero-clip-ear)"]')).not.toHaveAttribute('filter');
-    // The rim light: five strokes on the upper body (the raised arm among them) and three on the legs, blended as light.
+    // The rim light: four strokes on the upper body (the far hand among them) and three on the legs, blended as light.
     const rims = [...body.querySelectorAll('g[stroke="#ffd9a0"]')];
-    expect(rims.map((g) => g.querySelectorAll('path').length)).toEqual([5, 3]);
+    expect(rims.map((g) => g.querySelectorAll('path').length)).toEqual([4, 3]);
     for (const rim of rims) expect(rim.getAttribute('style')).toContain('mix-blend-mode:screen');
     // No after-images: the figure stands on its own.
     expect(doc.querySelector('g[fill="#e9efff"]')).toBeNull();

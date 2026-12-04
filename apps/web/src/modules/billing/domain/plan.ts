@@ -1,3 +1,4 @@
+// CI proof (throwaway, #581): a website-only change.
 // The signed-in person's plan, as xomoni.com's pages show it (#421, CB.2.5). It comes from `my_entitlement()`, which
 // the database computes (ADR-0042): the plan that counts now, its stored status and end, and whether sales are open.
 

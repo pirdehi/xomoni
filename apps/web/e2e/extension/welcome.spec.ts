@@ -190,7 +190,10 @@ test.describe('the welcome tab Xomoni opens (#244)', { tag: '@task-244' }, () =>
     await recordOneClickUpdate(worker!, versionOf(extensionBuild));
     await restartFromFolder(context, extensionBuild);
     await expect.poll(opened).toEqual([ownPage]);
-    const reopened = context.pages().find((p) => p.url().startsWith(ownPage))!;
+    // The browser lists the tab before Playwright has a page for it: wait for that page too.
+    const reopenedPage = () => context.pages().find((p) => p.url().startsWith(ownPage));
+    await expect.poll(() => reopenedPage() !== undefined, { message: 'Playwright sees the dashboard' }).toBe(true);
+    const reopened = reopenedPage()!;
     await expect(reopened.getByRole('heading', { level: 1, name: 'Welcome to Xomoni' })).toBeVisible();
     expect(await opened()).toEqual([ownPage]);
   });

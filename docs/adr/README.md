@@ -58,3 +58,4 @@ Why Xomoni is built the way it is. Each record captures one decision; see [ADR-0
 | [0052](0052-non-clinical-psychometrics.md) | Non-clinical psychometrics: public-domain or Xomoni's own instruments, for people 18 or over | Accepted |
 | [0053](0053-the-home-hero-is-a-painting.md) | The home page's hero is a painting: static SVG from the server, its own palette, one CSS Module (an exception to ADR-0019) | Accepted |
 | [0054](0054-the-logo-is-a-chromosome-figure-in-four-colours.md) | The logo is a chromosome figure in four colours, with a logotype; replaces ADR-0035's shoe prints | Accepted |
+| [0055](0055-faster-ci-changed-areas-edge-on-main-merge-queue.md) | Faster CI: browser tests for the changed areas, Edge on main, no up-to-date rule | Accepted |

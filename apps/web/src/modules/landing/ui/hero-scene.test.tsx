@@ -107,7 +107,7 @@ describe('HeroScene (#571)', () => {
     for (const id of used) expect(ids, `url(#${id})`).toContain(id);
   });
 
-  it('draws the approved traveller: every path, fading a little at the feet, lit along the right, leaning into the climb', () => {
+  it('paints the approved traveller: every part flat, its planes clipped inside it, lit along the right, leaning into the climb', () => {
     const doc = scene();
     const paths = [...doc.querySelectorAll('path')].map((p) => p.getAttribute('d'));
     for (const [part, d] of Object.entries(TRAVELLER)) expect(paths, part).toContain(d);
@@ -118,14 +118,29 @@ describe('HeroScene (#571)', () => {
     const leaning = body.querySelectorAll('g[transform="translate(6 0) rotate(4 18 -88)"]');
     expect(leaning).toHaveLength(2);
     expect(leaning[1]!.querySelector(`path[d="${TRAVELLER.jacket}"]`)).not.toBeNull();
-    // Painted, not outlined: the jacket and trousers take their gradients.
+    // Painted, not outlined: each part is a flat colour, and its planes of light and shade are clipped to it.
     expect(body.querySelector(`path[d="${TRAVELLER.jacket}"]`)).toHaveAttribute('fill', 'url(#hero-jacket)');
     expect(body.querySelector(`path[d="${TRAVELLER.frontLeg}"]`)).toHaveAttribute('fill', 'url(#hero-trousers-front)');
-    // The rim light: four strokes on the upper body and three on the legs, blended as light.
+    for (const part of ['jacket', 'nearSleeve', 'hair', 'face', 'ear', 'collar', 'neck', 'nearHand', 'farSleeve']) {
+      const planes = body.querySelector(`g[clip-path="url(#hero-clip-${part})"]`);
+      expect(planes, part).not.toBeNull();
+      expect(planes!.querySelectorAll('path').length, part).toBeGreaterThan(0);
+      expect(doc.querySelector(`#hero-clip-${part} path`), part).toHaveAttribute(
+        'd',
+        TRAVELLER[part as keyof typeof TRAVELLER],
+      );
+    }
+    // The jacket's far side is lit by the door, from the cloth's blue into warm light; the big planes are softened.
+    const jacketPlanes = body.querySelector('g[clip-path="url(#hero-clip-jacket)"]')!;
+    expect(jacketPlanes).toHaveAttribute('filter', 'url(#hero-plane-soft)');
+    expect(jacketPlanes.querySelector('path[fill="url(#hero-lit)"]')).not.toBeNull();
+    expect(doc.querySelector('#hero-lit stop:last-child')).toHaveAttribute('stop-color', '#e8d6b0');
+    expect(body.querySelector('g[clip-path="url(#hero-clip-ear)"]')).not.toHaveAttribute('filter');
+    // The rim light: three strokes on the upper body and three on the legs, blended as light.
     const rims = [...body.querySelectorAll('g[stroke="#ffd9a0"]')];
-    expect(rims.map((g) => g.querySelectorAll('path').length)).toEqual([4, 3]);
+    expect(rims.map((g) => g.querySelectorAll('path').length)).toEqual([3, 3]);
     for (const rim of rims) expect(rim.getAttribute('style')).toContain('mix-blend-mode:screen');
-    // No after-images any more: the figure stands on its own.
+    // No after-images: the figure stands on its own.
     expect(doc.querySelector('g[fill="#e9efff"]')).toBeNull();
     // The aura breathes as the door's light does; the mist at the feet is light on the steps.
     const aura = doc.querySelector('ellipse[fill="#ffe3ae"]')!;

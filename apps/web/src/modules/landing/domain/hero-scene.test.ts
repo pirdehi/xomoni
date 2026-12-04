@@ -156,7 +156,7 @@ describe('the stairs', () => {
 });
 
 describe('the traveller', () => {
-  it('is the approved figure: wide trousers mid-step, shoes, an oversized jacket, two sleeves and hands, a head', () => {
+  it('is the approved figure: wide trousers mid-step, shoes, an oversized jacket with a collar, two sleeves and hands, a head', () => {
     expect(Object.keys(TRAVELLER)).toEqual([
       'backLeg',
       'frontLeg',
@@ -174,7 +174,7 @@ describe('the traveller', () => {
       'ear',
     ]);
     for (const d of Object.values(TRAVELLER)) expect(d).toMatch(/^M[-\d. ]+(?:[CLZ][-\d. ]*)+$/);
-    expect(TRAVELLER.jacket.startsWith('M12.6 -147 C9 -146.4 4 -145')).toBe(true);
+    expect(TRAVELLER.jacket.startsWith('M-4 -141 C2 -146 8 -149')).toBe(true);
     expect(TRAVELLER_LEAN).toBe('translate(6 0) rotate(4 18 -88)');
   });
 
@@ -183,7 +183,7 @@ describe('the traveller', () => {
     const top = Math.min(...ys(TRAVELLER.hair));
     const hips = Math.max(...ys(TRAVELLER.jacket));
     const chin = Math.max(...ys(TRAVELLER.hair));
-    expect(top).toBeCloseTo(-173.5, 1);
+    expect(top).toBeCloseTo(-176.8, 1);
     // From the hips at the jacket's hem down to the back toe is about half of the figure.
     expect(-hips / -top).toBeGreaterThan(0.45);
     expect(-hips / -top).toBeLessThan(0.55);

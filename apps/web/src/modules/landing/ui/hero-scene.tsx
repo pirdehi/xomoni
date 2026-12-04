@@ -218,71 +218,29 @@ function SharedDefinitions() {
         <filter id="hero-glow-blur" x="-50%" y="-50%" width="200%" height="200%">
           <feGaussianBlur stdDeviation="22" />
         </filter>
-        {(
-          [
-            [
-              'hero-jacket',
-              -8,
-              36,
-              [
-                [0, '#3c4c7b'],
-                [0.5, '#5a6fa3'],
-                [1, '#8193c4'],
-              ],
-            ],
-            [
-              'hero-sleeve-near',
-              -8,
-              9,
-              [
-                [0, '#33426c'],
-                [1, '#4d6197'],
-              ],
-            ],
-            [
-              'hero-sleeve-far',
-              29,
-              37,
-              [
-                [0, '#6c80b5'],
-                [1, '#9aa9d3'],
-              ],
-            ],
-            [
-              'hero-trousers-back',
-              -6,
-              14,
-              [
-                [0, '#9a6d33'],
-                [1, '#bd8d45'],
-              ],
-            ],
-            [
-              'hero-trousers-front',
-              12,
-              42,
-              [
-                [0, '#b98a45'],
-                [0.6, '#d6a756'],
-                [1, '#e8bf6c'],
-              ],
-            ],
-          ] as const
-        ).map(([id, x1, x2, stops]) => (
+        {PAINT_GRADIENTS.map(([id, x1, x2, stops]) => (
           <linearGradient key={id} id={id} x1={x1} y1="0" x2={x2} y2="0" gradientUnits="userSpaceOnUse">
-            {stops.map(([offset, color]) => (
-              <stop key={offset} offset={offset} stopColor={color} />
+            {stops.map(([offset, color, opacity]) => (
+              <stop key={offset} offset={offset} stopColor={color} stopOpacity={opacity} />
             ))}
           </linearGradient>
         ))}
-        <linearGradient id="hero-ghost-fade" x1="0" y1="-178" x2="0" y2="2" gradientUnits="userSpaceOnUse">
+        <linearGradient id="hero-ghost-fade" x1="0" y1="-180" x2="0" y2="2" gradientUnits="userSpaceOnUse">
           <stop offset="0" stopColor="#fff" />
           <stop offset="0.86" stopColor="#fff" />
           <stop offset="1" stopColor="#fff" stopOpacity="0.5" />
         </linearGradient>
-        <mask id="hero-ghost" maskUnits="userSpaceOnUse" x="-40" y="-185" width="110" height="195">
-          <rect x="-40" y="-185" width="110" height="195" fill={ref('hero-ghost-fade')} />
+        <mask id="hero-ghost" maskUnits="userSpaceOnUse" x="-40" y="-190" width="110" height="200">
+          <rect x="-40" y="-190" width="110" height="200" fill={ref('hero-ghost-fade')} />
         </mask>
+        {PLANE_PARTS.map((part) => (
+          <clipPath key={part} id={`hero-clip-${part}`}>
+            <path d={TRAVELLER[part]} />
+          </clipPath>
+        ))}
+        <filter id="hero-plane-soft" x="-20%" y="-10%" width="140%" height="120%">
+          <feGaussianBlur stdDeviation="0.7" />
+        </filter>
         <filter id="hero-fig-soft" x="-25%" y="-10%" width="150%" height="125%">
           <feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="2" seed="5" result="n" />
           <feDisplacementMap
@@ -326,6 +284,80 @@ function aroundTraveller(box: Box): Box {
   return { ...box, x: box.x + TRAVELLER_AT.x, y: box.y + TRAVELLER_AT.y };
 }
 
+/** The gradients the traveller is painted with: [id, x1, x2, stops as [offset, colour, opacity]], in local units. */
+const PAINT_GRADIENTS: readonly [string, number, number, readonly [number, string, number][]][] = [
+  [
+    'hero-jacket',
+    -8,
+    36,
+    [
+      [0, '#3c4c7c', 1],
+      [0.5, '#546a9f', 1],
+      [1, '#6c80b6', 1],
+    ],
+  ],
+  [
+    'hero-sleeve-near',
+    -10,
+    9,
+    [
+      [0, '#2f3e6c', 1],
+      [1, '#4d6199', 1],
+    ],
+  ],
+  [
+    'hero-sleeve-far',
+    32,
+    39,
+    [
+      [0, '#6f83b8', 1],
+      [0.55, '#b3bfe0', 1],
+      [1, '#e4d6b7', 1],
+    ],
+  ],
+  [
+    'hero-trousers-back',
+    -6,
+    14,
+    [
+      [0, '#9a6d33', 1],
+      [1, '#bd8d45', 1],
+    ],
+  ],
+  [
+    'hero-trousers-front',
+    12,
+    42,
+    [
+      [0, '#b98a45', 1],
+      [0.6, '#d6a756', 1],
+      [1, '#e8bf6c', 1],
+    ],
+  ],
+  // The door's light across the jacket's far side, from the cloth's own blue into warm light at its edge.
+  [
+    'hero-lit',
+    18,
+    36,
+    [
+      [0, '#8ea0cf', 0],
+      [0.45, '#9fb0d8', 0.85],
+      [0.8, '#c9c3b4', 1],
+      [1, '#e8d6b0', 1],
+    ],
+  ],
+  [
+    'hero-sleeve-lit',
+    -2,
+    9,
+    [
+      [0, '#7d91c5', 0],
+      [1, '#8a9dcd', 0.8],
+    ],
+  ],
+];
+
+/** Each part's flat base colour. */
 const TRAVELLER_PAINT: Record<TravellerPart, string> = {
   backLeg: ref('hero-trousers-back'),
   frontLeg: ref('hero-trousers-front'),
@@ -336,12 +368,149 @@ const TRAVELLER_PAINT: Record<TravellerPart, string> = {
   jacket: ref('hero-jacket'),
   nearSleeve: ref('hero-sleeve-near'),
   nearHand: '#c48b65',
-  neck: '#b98260',
-  collar: '#4d6197',
-  face: '#d6a07a',
-  hair: '#2b211e',
-  ear: '#c98f68',
+  neck: '#c08a66',
+  collar: '#5d72aa',
+  face: '#d7a07a',
+  hair: '#3b2a22',
+  ear: '#d29a72',
 };
+
+/**
+ * The planes of light and shade laid on a part and kept inside it: [part, path, fill, opacity], in the order painted.
+ * The jacket: its near half in shade, its far side lit by the door, the shoulders' top edge, the collar's shadow, one
+ * fold under the arm, a shoulder blade, the hem. The near sleeve: lit along the torso, shaded on its outer edge, folded
+ * at the elbow, with a cuff. The hand: shade, knuckles, thumb. The neck under the hair and jaw. The collar's lit top
+ * edge and underside. The cheekbone and the jaw. The hair: the crown lit with a hot edge, the nape dark, a mid-tone
+ * over the ear, clumps cut into the mass. The ear's hollow.
+ */
+const PLANES: readonly [TravellerPart, string, string, number][] = [
+  ['farSleeve', 'M32 -139 C33.4 -130 33.6 -120 33.2 -110 L31.8 -110 C32.2 -120 32 -130 31 -137 Z', '#4d5f98', 0.6],
+  ['jacket', 'M-8 -150 L13 -150 C12 -128 12.6 -106 13.4 -82 L-8 -82 Z', '#2f3f6e', 0.3],
+  [
+    'jacket',
+    'M18 -150 L35 -139 C36 -126 36.6 -110 35.6 -98 C35.6 -92 35 -88 34 -86 L22.4 -84.2 C24 -100 23.4 -120 20.4 -140 C19.8 -144.6 19 -148 18 -150 Z',
+    ref('hero-lit'),
+    1,
+  ],
+  [
+    'jacket',
+    'M-4 -141 C2 -146 8 -149 13 -150.5 L23 -150 C28 -148.6 32.6 -144.4 35 -139 L33 -138.4 C30.6 -143 26.6 -146.6 22.6 -148 L13.6 -148.4 C9 -147 3.6 -144.2 -2.4 -139.6 Z',
+    '#a6b4dd',
+    0.6,
+  ],
+  ['jacket', 'M6.6 -146.6 C11 -143.4 20 -143 27.4 -146.4 C24 -140.6 11 -140.4 6.6 -146.6 Z', '#2b3a66', 0.55],
+  ['jacket', 'M3.4 -126 C8.4 -117 11 -106 10 -92 L6.4 -92 C7.2 -106 5.4 -115 1.4 -123 Z', '#2b3a66', 0.45],
+  ['jacket', 'M24 -144 C29 -140 30.6 -132 29 -124 C26.6 -128 24.6 -134 23 -142 Z', '#a9b8e0', 0.35],
+  ['jacket', 'M-2 -85 C10 -83.2 26 -83.6 34 -86 L34.4 -89 C26 -86.8 10 -86.4 -2.6 -88 Z', '#2b3a66', 0.45],
+  ['jacket', 'M8 -84 L10.4 -84 L9.4 -88.6 Z', '#26345c', 0.5],
+  ['jacket', 'M20 -84 L22.4 -84 L21 -88.2 Z', '#26345c', 0.5],
+  [
+    'nearSleeve',
+    'M6.4 -140 C5.2 -136 4.4 -132 4 -128 C3 -124 2.2 -120 1.8 -116 C3.2 -112 5.2 -108 6.5 -104 C7.4 -101.4 8 -98.6 8.4 -96.2 L-2 -96 C-2 -108 -3 -124 -3 -140 Z',
+    ref('hero-sleeve-lit'),
+    1,
+  ],
+  ['nearSleeve', 'M-6 -141 C-2 -144.2 3.6 -143.4 6.4 -140 C3.4 -139.6 -1 -140 -5 -138.6 Z', '#8c9ed0', 0.7],
+  [
+    'nearSleeve',
+    'M-10 -116 C-10 -124 -9.4 -132 -7.4 -138 L-5 -137 C-7 -132 -7.6 -124 -7.6 -116 C-7.2 -108 -5.8 -102 -3.6 -95 L-6.2 -95.6 C-8.2 -101 -9.6 -108 -10 -116 Z',
+    '#243258',
+    0.55,
+  ],
+  [
+    'nearSleeve',
+    'M-9.8 -117 C-6.6 -114.8 -2.4 -114.4 1 -115.6 L1.2 -113.8 C-2.4 -112.6 -6.8 -113 -9.6 -115 Z',
+    '#243258',
+    0.6,
+  ],
+  [
+    'nearSleeve',
+    'M-9.4 -114.4 C-6.4 -112.4 -2.6 -112.2 0.8 -113.4 L0.8 -112.6 C-2.6 -111.4 -6.6 -111.6 -9.4 -113.4 Z',
+    '#8a9dcd',
+    0.5,
+  ],
+  [
+    'nearSleeve',
+    'M-9 -111.6 C-6 -109.8 -2.6 -109.6 0.6 -110.6 L0.8 -109.2 C-2.6 -108.2 -6.2 -108.4 -8.8 -110 Z',
+    '#243258',
+    0.4,
+  ],
+  ['nearSleeve', 'M-3.6 -95 C0 -94 4.6 -94.2 8.4 -96.2 L8.8 -98.8 C4.6 -97 0 -96.8 -4 -97.8 Z', '#243258', 0.6],
+  ['nearSleeve', 'M-4 -97.8 C0 -96.8 4.6 -97 8.8 -98.8 L8.9 -99.6 C4.6 -97.8 0 -97.6 -4.1 -98.6 Z', '#7d91c5', 0.6],
+  ['nearHand', 'M-1.6 -95 C-2.6 -91 -1.6 -86.4 1.4 -84 L2.4 -85.4 C0.2 -87.6 -0.4 -91 0.6 -95 Z', '#9c6a4c', 0.7],
+  ['nearHand', 'M4.4 -95.4 C6 -92 6.6 -88.6 6.2 -85.6 L7.2 -85.4 C7.6 -88.8 7.2 -92.4 6.4 -95.6 Z', '#e6b08a', 0.8],
+  ['nearHand', 'M5.6 -94.8 C7.6 -93.2 8.4 -90.6 7.6 -88.6 C6.8 -89.6 6 -91.6 5.6 -94.8 Z', '#b57c58', 0.8],
+  [
+    'neck',
+    'M11.6 -158.6 C14.6 -157.4 18.6 -157 23 -158.6 C25.6 -159.4 27.6 -159 28.6 -157.8 L28.2 -155.6 C24 -155 18 -154.6 12.2 -155.4 Z',
+    '#8f5e44',
+    0.75,
+  ],
+  [
+    'neck',
+    'M26 -157 L28.6 -157.8 C28 -155 27.4 -152.4 26.8 -150.4 L25 -150.4 C25.6 -152.6 26 -154.8 26 -157 Z',
+    '#e3b08a',
+    0.8,
+  ],
+  [
+    'collar',
+    'M6.6 -146.6 C9.6 -150.6 14 -153.2 19.4 -153.4 C23.4 -153.6 26.2 -151.4 27.4 -148 L26 -148 C24.6 -150.2 22.6 -151.8 19.4 -152 C14.6 -151.8 10.6 -149.6 8 -146.4 Z',
+    '#aab8df',
+    0.85,
+  ],
+  [
+    'collar',
+    'M8 -146.4 C12 -148.6 17 -149.6 22 -149.2 C24.6 -149 26.2 -148.4 27.4 -148 C24.6 -149.6 20.6 -150.8 16 -150.6 C12.4 -150.4 9 -148.8 6.6 -146.6 Z',
+    '#3a4a7c',
+    0.6,
+  ],
+  [
+    'face',
+    'M28 -166 C30.4 -165.6 32 -162.4 31.6 -158.4 L30.2 -158.4 C30.4 -161.6 29.2 -164 27.4 -164.8 Z',
+    '#f0c29a',
+    0.9,
+  ],
+  [
+    'face',
+    'M31.6 -158.4 C31.4 -155.6 30.2 -153 28.2 -151.8 C27.4 -151.4 26.6 -151.6 26 -152 L26 -154.6 C27.6 -154.2 29.4 -155.2 30.2 -158 Z',
+    '#a86f4f',
+    0.7,
+  ],
+  [
+    'hair',
+    'M17 -176.4 C23 -176.8 27 -174.4 28.8 -170.4 C29.6 -168.6 29.4 -166 28.4 -164 L25.2 -165.4 C26.2 -169.4 23.6 -173.4 18.6 -174.2 Z',
+    '#6b4d3b',
+    0.95,
+  ],
+  [
+    'hair',
+    'M20 -176.6 C25 -176.2 28 -173 28.8 -170 L27.4 -169.4 C26.4 -172.2 23.8 -174.8 19.8 -175.2 Z',
+    '#a47c5e',
+    0.85,
+  ],
+  ['hair', 'M10.2 -157 C13.6 -154.8 16 -153.6 20 -154.6 C19 -157.6 15 -160 9.6 -161.4 Z', '#1c1310', 0.75],
+  [
+    'hair',
+    'M24 -166 C26 -164 27 -162 26 -161 C24 -158.6 21 -156 18 -155 L17 -157 C20 -158.6 22.6 -161.4 24 -166 Z',
+    '#3f2d25',
+    0.8,
+  ],
+  ['hair', 'M14 -173 C16 -169 17 -165 16.4 -161 L15.2 -161 C15.6 -165 14.6 -169 12.6 -172.4 Z', '#3a2922', 0.7],
+  ['hair', 'M21.6 -175.6 C24 -172 25 -168 24.6 -164 L23.4 -164 C23.6 -168 22.6 -171.6 20.4 -175 Z', '#3a2922', 0.6],
+  ['hair', 'M10.4 -166 C11.6 -163 13 -160 15 -157.6 L14 -157 C12 -159.2 10.6 -162.4 9.6 -165.6 Z', '#1f1613', 0.6],
+  [
+    'ear',
+    'M26.2 -162.4 C27.4 -162.6 28 -160.8 27.4 -159.4 C27 -158.6 26.4 -158.6 26.2 -159.2 C26.5 -160.3 26.5 -161.4 26.2 -162.4 Z',
+    '#a86f4f',
+    0.75,
+  ],
+];
+
+/** The parts that carry planes, each with a clip path of its own silhouette. */
+const PLANE_PARTS: readonly TravellerPart[] = [...new Set(PLANES.map(([part]) => part))];
+
+/** The parts whose planes are softened a little, as paint is; the small ones stay crisp. */
+const SOFT_PARTS: readonly TravellerPart[] = ['jacket', 'nearSleeve', 'farSleeve', 'hair', 'neck'];
 
 /** The trousers' painted shadows: the inside of the back leg, under the front knee, the crease falling to the foot. */
 const TROUSER_SHADOWS: readonly [string, string, number][] = [
@@ -350,31 +519,14 @@ const TROUSER_SHADOWS: readonly [string, string, number][] = [
   ['M20 -86 C24 -80 28 -74 31 -67 C30 -72 27.4 -79 24.4 -86 Z', '#8a5f2b', 0.3],
 ];
 
-/** The jacket's painted shadows: its back-left side under the arm, and its hem. */
-const JACKET_SHADOWS: readonly [string, number][] = [
-  [
-    'M-5.8 -130 C-6.4 -121 -5.6 -110 -5 -100 C-4.6 -94 -4.4 -90 -4.6 -86 L4 -85 C3 -100 2.6 -120 3.6 -138 C1 -138 -3 -135 -5.8 -130 Z',
-    0.4,
-  ],
-  ['M-4.6 -86 C3 -84.4 11 -84 18 -84.4 C24 -84.8 29.6 -85.8 33.6 -87.4 L33.4 -90.4 C26 -88.6 14 -88 -4.4 -89.4 Z', 0.3],
-];
+/** The jacket's shadow on the trousers, just under its hem. */
+const HEM_SHADOW = 'M2 -90 C10 -88 22 -88.4 36 -91.4 L35.8 -86 C24 -83.6 12 -83.4 2.4 -85 Z';
 
-/** The jacket's soft lines: its back seam and two folds; the near sleeve's elbow; strands in the hair. */
-const SOFT_LINES: readonly [string, string, number, number][] = [
-  ['M14.6 -146 C15 -130 15.4 -110 15.8 -85.6', '#26345e', 0.9, 0.35],
-  ['M22 -120 C24 -112 25 -104 24.6 -96', '#26345e', 0.8, 0.22],
-  ['M8 -128 C9.6 -118 10 -108 9.2 -98', '#26345e', 0.8, 0.2],
-  ['M-7 -114 C-4 -111.6 -0.6 -111.4 3.4 -112.6', '#26345e', 0.9, 0.4],
-  ['M12.6 -167 C15.6 -163.6 17 -159 16.6 -153.6', '#45362f', 0.9, 0.6],
-  ['M19.6 -172.4 C22.6 -168.6 24 -164.6 24 -160', '#4d3d35', 0.8, 0.5],
-];
-
-/** Light from the door along the upper body's right side: the head, the face, the shoulder, the far sleeve. */
-const RIM_UPPER = [
-  'M20 -172.8 C25.4 -172 28 -167 27.4 -160.6',
-  'M24.8 -159.6 C26.8 -158 27.4 -155 26.4 -152.6',
-  'M26.4 -145 C30 -143.6 32.6 -141 33 -137.4',
-  'M31 -138 C34.6 -132 36.4 -122 36.2 -113 C36 -106 34.6 -100 32.6 -95.6',
+/** A little light from the door along the far shoulder, the crown and the ear's edge: [path, width, opacity]. */
+const RIM_UPPER: readonly [string, number, number][] = [
+  ['M23 -150 C28 -148.6 32.6 -144.4 35 -139', 1.4, 0.7],
+  ['M19 -176.8 C25 -176.6 28.4 -173 29.2 -168.8', 1.2, 0.6],
+  ['M25.4 -163.4 C27.6 -164.2 29 -162 28.4 -159.6', 0.8, 0.7],
 ];
 
 /** Light from the door along the legs: the front leg and foot, and faintly the back leg. */
@@ -391,11 +543,27 @@ const AT_TRAVELLER = `translate(${TRAVELLER_AT.x} ${TRAVELLER_AT.y})`;
 const RIM = {
   fill: 'none',
   stroke: '#ffd9a0',
-  strokeWidth: 1.7,
   strokeLinecap: 'round',
   filter: ref('hero-rim-blur'),
   style: { mixBlendMode: 'screen' },
 } as const;
+
+/** One part of the traveller: its flat base colour, then its planes of light and shade, clipped to it. */
+function Part({ part }: { readonly part: TravellerPart }) {
+  const planes = PLANES.filter(([p]) => p === part);
+  return (
+    <>
+      <path d={TRAVELLER[part]} fill={TRAVELLER_PAINT[part]} />
+      {planes.length > 0 && (
+        <g clipPath={ref(`hero-clip-${part}`)} filter={SOFT_PARTS.includes(part) ? ref('hero-plane-soft') : undefined}>
+          {planes.map(([, d, fill, opacity]) => (
+            <path key={d} d={d} fill={fill} opacity={opacity} />
+          ))}
+        </g>
+      )}
+    </>
+  );
+}
 
 /**
  * The traveller: soft shadows on the steps, then the figure, fading a little into light at the feet. The far sleeve
@@ -403,37 +571,35 @@ const RIM = {
  * value is the approved figure's.
  */
 function Traveller() {
-  const paint = (part: TravellerPart) => <path key={part} d={TRAVELLER[part]} fill={TRAVELLER_PAINT[part]} />;
   return (
     <Layer part="traveller" box={aroundTraveller(TRAVELLER_BOX)} inShift>
       <g transform={AT_TRAVELLER}>
         <ellipse cx="-12" cy="1.4" rx="24" ry="3.4" fill="#2b3a6b" opacity="0.24" filter={ref('hero-rim-blur')} />
         <ellipse cx="30" cy="-17.8" rx="16" ry="2.6" fill="#2b3a6b" opacity="0.2" filter={ref('hero-rim-blur')} />
         <g mask={ref('hero-ghost')} filter={ref('hero-fig-soft')}>
-          <g transform={TRAVELLER_LEAN}>{(['farSleeve', 'farHand'] as const).map(paint)}</g>
-          {(['backLeg', 'frontLeg'] as const).map(paint)}
+          <g transform={TRAVELLER_LEAN}>
+            <Part part="farSleeve" />
+            <Part part="farHand" />
+          </g>
+          <Part part="backLeg" />
+          <Part part="frontLeg" />
           {TROUSER_SHADOWS.map(([d, fill, opacity]) => (
             <path key={d} d={d} fill={fill} opacity={opacity} />
           ))}
-          {(['backFoot', 'frontFoot'] as const).map(paint)}
+          <path d={HEM_SHADOW} fill="#6f4a22" opacity="0.4" filter={ref('hero-rim-blur')} />
+          <Part part="backFoot" />
+          <Part part="frontFoot" />
           <g transform={TRAVELLER_LEAN}>
-            {paint('jacket')}
-            {JACKET_SHADOWS.map(([d, opacity]) => (
-              <path key={d} d={d} fill="#2b3a66" opacity={opacity} />
+            {(['jacket', 'nearSleeve', 'nearHand', 'neck', 'collar', 'face', 'hair', 'ear'] as const).map((part) => (
+              <Part key={part} part={part} />
             ))}
-            {(['nearSleeve', 'nearHand', 'neck', 'collar', 'face', 'hair', 'ear'] as const).map(paint)}
-            <g fill="none" strokeLinecap="round">
-              {SOFT_LINES.map(([d, stroke, width, opacity]) => (
-                <path key={d} d={d} stroke={stroke} strokeWidth={width} opacity={opacity} />
-              ))}
-            </g>
             <g {...RIM}>
-              {RIM_UPPER.map((d) => (
-                <path key={d} d={d} opacity="0.9" />
+              {RIM_UPPER.map(([d, width, opacity]) => (
+                <path key={d} d={d} strokeWidth={width} opacity={opacity} />
               ))}
             </g>
           </g>
-          <g {...RIM}>
+          <g {...RIM} strokeWidth="1.6">
             {RIM_LEGS.map(([d, opacity]) => (
               <path key={d} d={d} opacity={opacity} />
             ))}

@@ -280,13 +280,15 @@ export function shifted(box: Box): Box {
 }
 
 /**
- * The traveller, seen from behind and to the side, climbing towards the light (#571, redrawn twice at the founder's
- * request: "a real person in clothes", then "the arms, legs and look aren't right", after the painterly figures of
- * editorial illustration). Natural proportions: a small head, broad soft shoulders, legs about half the height. An
- * oversized jacket to the hip over loose wide trousers. Mid-step: the back leg stretched on the lower step with the heel
- * lifting, the front knee bent and its foot flat on the step above, the near arm hanging. No outlines, only flat gouache
- * shapes, lit from the door on the right. Local units: the back toe at (0, 0), about 173 tall; the step above is at
- * (+36, -19). The upper body (sleeves, hands, jacket, neck, collar and head) leans into the climb by `TRAVELLER_LEAN`.
+ * The traveller, painted after the figures of editorial illustration (#571, redrawn at the founder's request: a real
+ * person in clothes, with a person's proportions, then an upper body and head painted rather than drawn). A small head
+ * (about an eighth of the height), broad sloping shoulders, legs about half the height; an oversized jacket to the hip
+ * with a soft standing collar, over loose wide trousers; seen from behind and to the side, mid-step up the stairs, the
+ * head turned a little towards the light: the back leg stretched on the lower step with the heel lifting, the front knee
+ * bent and its foot flat on the step above, the near arm hanging, the far arm mostly behind the body. These are the
+ * parts' silhouettes; `ui/hero-scene.tsx` paints each as a flat colour with planes of light and shade kept inside it.
+ * Local units: the back toe at (0, 0), about 177 tall; the step above is at (+36, -19). The upper body (sleeves, hands,
+ * jacket, neck, collar and head) leans into the climb by `TRAVELLER_LEAN`.
  */
 export const TRAVELLER = {
   backLeg:
@@ -297,18 +299,19 @@ export const TRAVELLER = {
   frontFoot:
     'M29.6 -26.6 C33.6 -27.6 41.6 -26 47.6 -22.2 C49 -21 48.4 -19.2 46.6 -19.2 L30.6 -19.2 C29 -20.6 28.8 -24.6 29.6 -26.6 Z',
   farSleeve:
-    'M31 -138 C34.6 -132 36.4 -122 36.2 -113 C36 -106 34.6 -100 32.6 -95.6 L29.6 -96.6 C30.6 -104 31 -114 30.6 -124 Z',
-  farHand: 'M30 -96.4 C29.6 -93.4 30.6 -90.8 32.6 -90.8 C34.4 -90.8 35 -93.4 34.4 -95.8 Z',
+    'M33 -140 C36.2 -135.6 38.2 -128 38.6 -119 C38.9 -111 38.2 -104 36.4 -97.6 L31.8 -97.2 C33.2 -104 33.6 -112 33.2 -121 C32.8 -128 32.4 -134 32 -139 Z',
+  farHand: 'M32 -97.6 C31.6 -94.2 32.8 -90.6 35.2 -90.4 C37.4 -90.2 38.2 -93.4 37.2 -96.6 Z',
   jacket:
-    'M12.6 -147 C9 -146.4 4 -145 0 -142.2 C-3.4 -139.8 -5.4 -135.6 -5.8 -130 C-6.4 -121 -5.6 -110 -5 -100 C-4.6 -94 -4.4 -90 -4.6 -86 C3 -84.4 11 -84 18 -84.4 C24 -84.8 29.6 -85.8 33.6 -87.4 C33.4 -95 33 -104 32.8 -113 C32.6 -122 33.4 -131 33 -137.4 C32.6 -141 30 -143.6 26.4 -145 C24.4 -145.8 23 -146.4 22 -146.8 C19 -145 15.6 -145 12.6 -147 Z',
+    'M-4 -141 C2 -146 8 -149 13 -150.5 L23 -150 C28 -148.6 32.6 -144.4 35 -139 C36 -126 36.6 -110 35.6 -98 C35.6 -92 35 -88 34 -86 C26 -83.6 10 -83.2 -2 -85 C-4.6 -86 -6.4 -89 -6.6 -94 C-7.4 -108 -8 -124 -6.6 -134 C-6 -137.6 -5.4 -139.6 -4 -141 Z',
   nearSleeve:
-    'M-2 -140 C-6.4 -135 -8 -125 -7.6 -115 C-7.2 -107 -5.6 -99 -2.8 -92.6 C-1.2 -89.6 1.6 -88.6 4.8 -89.4 L9 -90.6 C7.4 -96 5.6 -104 5 -112 C4.6 -120 4.6 -128 4 -135 Z',
-  nearHand: 'M3.6 -90.4 C2.6 -86.6 4 -82.6 7.2 -82.4 C9.8 -82.2 11 -85.4 10.4 -88.8 C10.2 -90 9.4 -90.8 8.6 -91 Z',
-  neck: 'M14.6 -152 C17 -151 20 -151 22.4 -152.2 L22.8 -144.6 L15 -144.6 Z',
-  collar: 'M12 -147.4 C15 -149.6 20.6 -149.8 23 -147 C20 -145 15.6 -145 12 -147.4 Z',
-  face: 'M24.6 -160 C26.6 -158.4 27.4 -155 26.2 -152.4 C25.2 -150.6 23.4 -150 22 -150.6 C23.6 -153 24.4 -156.4 24.6 -160 Z',
-  hair: 'M9 -160 C8 -168 13 -173.5 19 -173 C25 -172.4 28 -167 27.4 -160.6 C27 -156 25 -152.6 22 -151 C20.6 -150.2 19 -150 17.6 -150.4 C13.4 -151.4 9.6 -154.6 9 -160 Z',
-  ear: 'M22.8 -160.4 C24.4 -160.6 25 -158.2 23.8 -156.8 C23.2 -156.3 22.4 -156.5 22.2 -157 Z',
+    'M-6 -141 C-2 -144.2 3.6 -143.4 6.4 -140 C5.2 -136 4.4 -132 4 -128 C3 -124 2.2 -120 1.8 -116 C3.2 -112 5.2 -108 6.5 -104 C7.4 -101.4 8 -98.6 8.4 -96.2 C4.6 -94.2 0 -94 -3.6 -95 C-5.2 -98 -6.4 -101 -7 -104 C-8.6 -108 -9.6 -112 -10 -116 C-10 -120.6 -9.6 -125.4 -9 -130 C-8.4 -134 -7.4 -138 -6 -141 Z',
+  nearHand: 'M-1.6 -95 C-2.6 -91 -1.6 -86.4 1.4 -84 C3.6 -82.4 6.4 -83 7.2 -85.4 C8 -88 7.6 -92 6.4 -95.6 Z',
+  neck: 'M11.6 -158.6 C14.6 -157.4 18.6 -157 23 -158.6 C25.6 -159.4 27.6 -159 28.6 -157.8 C28 -155 27.4 -152.4 26.8 -150.4 L13 -150.6 C12.4 -153 12 -155.8 11.6 -158.6 Z',
+  collar:
+    'M6.6 -146.6 C9.6 -150.6 14 -153.2 19.4 -153.4 C23.4 -153.6 26.2 -151.4 27.4 -148 C24.6 -149.6 20.6 -150.8 16 -150.6 C12.4 -150.4 9 -148.8 6.6 -146.6 Z',
+  face: 'M28 -166 C30.4 -165.6 32 -162.4 31.6 -158.4 C31.4 -155.6 30.2 -153 28.2 -151.8 C27.4 -151.4 26.6 -151.6 26 -152 L26 -161 C27 -162.6 27.6 -164.2 28 -166 Z',
+  hair: 'M8.6 -164 C8.2 -171 12.4 -176.4 18.6 -176.6 C23.4 -176.8 27 -174.4 28.8 -170.4 C29.6 -168.6 29.4 -166 28.4 -164 C27.8 -162.6 27 -161.6 26 -161 C24 -158 20 -154.6 16 -153.6 C13.6 -153.2 11.4 -154.8 10.2 -157 C9.4 -159 8.8 -161.6 8.6 -164 Z',
+  ear: 'M25.2 -163.6 C27.4 -164.8 29.2 -162.2 28.4 -159.4 C27.9 -157.8 26.6 -157.2 25.6 -158 C25.9 -159.8 25.8 -161.8 25.2 -163.6 Z',
 } as const;
 
 /** A part of the traveller. */

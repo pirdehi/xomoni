@@ -1,6 +1,6 @@
 // Which browser tests a CI run must run (#563, ADR-0054): the rules the `changes` job of .github/workflows/ci.yml
 // follows. A pull request runs the website's suite, the extension's, both or neither, from the files it changes, and no
-// test in Edge; a push to main, the merge queue, the nightly run and the release run everything, in both browsers. When
+// test in Edge; a push to main, the nightly run, the release (and a merge queue) run everything, in both browsers. When
 // a file fits no rule, both suites run. Kept apart from the command line in tooling/ci-changes.mjs, with no I/O, so
 // tooling/ci-changes.test.mjs can test it.
 
@@ -99,7 +99,7 @@ export function parts(suites) {
 
 /** Why a pull request runs nothing in Edge, as the `e2e-edge` gate says it. */
 export const EDGE_ON_MAIN =
-  'Edge runs on pushes to main, in the merge queue, every night and for a release (ADR-0054); not on a pull request.';
+  'Edge runs on every push to main after the merge, every night and for a release (ADR-0054); not on a pull request.';
 
 /**
  * The `changes` job's outputs for `plan`, one `name=value` line each, as `$GITHUB_OUTPUT` takes them: `parts` and

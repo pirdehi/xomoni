@@ -192,7 +192,7 @@ describe('the matrices', () => {
   it('summarises the plan for the job page', () => {
     const text = summary(plan('pull_request', ['apps/extension/a.ts']), ['apps/extension/a.ts']);
     assert.match(text, /Chromium \(`e2e`\): `extension-1`, `extension-2`, `extension-3`/);
-    assert.match(text, /Edge \(`e2e-edge`\): none\. Edge runs on pushes to main/);
+    assert.match(text, /Edge \(`e2e-edge`\): none\. Edge runs on every push to main/);
     assert.match(text, /From 1 changed file\./);
     assert.match(summary(plan('pull_request', []), []), /Chromium \(`e2e`\): none/);
   });

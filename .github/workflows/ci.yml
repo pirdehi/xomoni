@@ -1,8 +1,8 @@
 # The merge gate for main, and the first gate of every release. Branch protection requires every job below to pass,
-# in the merge queue too (`merge_group`), the release workflow calls this one on the tagged commit before it builds
+# and would in a merge queue (`merge_group`), the release workflow calls this one on the tagged commit before it builds
 # anything (#340, ADR-0037), and the nightly workflow calls it on main every night (#343). A pull request runs only the
 # browser tests its changes can affect, in Chromium only; everything else runs them all, in Chromium and Edge (#563,
-# ADR-0054).
+# ADR-0054). With no up-to-date rule on main, main's own full run after each merge is the safety net.
 # `verify` is the same command the pre-push hook runs locally (tooling/verify.mjs). Actions are pinned by commit
 # SHA (#142); Dependabot keeps them current.
 name: CI
@@ -11,7 +11,8 @@ on:
   push:
     branches: [main]
   pull_request:
-  # The merge queue: the full suite, in both browsers, on the pull requests merged with what's ahead of them in the queue.
+  # A merge queue: the full suite, in both browsers. GitHub offers the queue only to organizations' repositories, so this
+  # waits, harmless, for the day Xomoni moves to one (ADR-0054).
   merge_group:
     types: [checks_requested]
   # From release.yml and nightly.yml, read-only, and given no secret.
@@ -103,7 +104,7 @@ jobs:
   # Which browser tests this run needs (#563, ADR-0054, tooling/ci-changes.mjs). A pull request runs the website's
   # suite for a change under apps/web, the extension's for one under apps/extension or apps/web/e2e/extension, both for
   # what they share (packages, supabase, the lockfile, root configs, .github, tooling, the e2e helpers and Playwright's
-  # configs) or a path no rule names, and neither for documentation; and none in Edge. A push to main, the merge queue,
+  # configs) or a path no rule names, and neither for documentation; and none in Edge. A push to main, a merge queue,
   # the nightly run and the release run everything, in both browsers. The outputs are the matrices of the parts below.
   changes:
     name: changes
@@ -211,7 +212,7 @@ jobs:
 
   # The same tests in Microsoft Edge (#342): the website's, and the extension's, which Edge installs the way its
   # developer tools do. GitHub's Ubuntu runners come with Edge; it is installed only when one doesn't. On a push to
-  # main, in the merge queue, every night and for a release; never on a pull request (ADR-0054).
+  # main, every night, for a release and in a merge queue; never on a pull request (ADR-0054).
   e2e-edge-parts:
     name: e2e-edge (${{ matrix.part }})
     needs: changes

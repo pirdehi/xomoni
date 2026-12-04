@@ -9,6 +9,7 @@ import { db, hasConsent, kvGet, kvSet, recordConsent, recordRisk } from '../../s
 import type { CleanupFilter, CleanupOptions } from '../../src/shared/types';
 import {
   SIGNED_OUT_PAUSE,
+  clearToasts,
   ensureConsent,
   resumeAnyway,
   startJob,
@@ -19,10 +20,11 @@ import {
   useRisk,
   useRunner,
   useSignOutGuard,
+  useSignedOut,
   useToasts,
   useWorkerStatus,
 } from '../../src/ui/hooks';
-import { endSignOut, markSignedOut } from '../../src/shared/session';
+import { type SignedOut, endSignOut, markSignedOut } from '../../src/shared/session';
 import { WORKER_TAB, stubChrome } from '../support/chrome';
 import { ME, account, resetDb } from '../support/fixtures';
 import { fakeRunner, logEntry, openWorker, pageInfo } from '../support/shell';
@@ -75,11 +77,20 @@ describe('useRunner', () => {
 });
 
 describe('useSignOutGuard (#226)', () => {
+  /**
+   * The guard, with the sign-out as it reads it: undefined until the database has answered, so a test waits for that
+   * answer rather than for a guess at how long it takes. The guard's own read comes first, so it has its answer too.
+   */
+  const useGuardWithState = (onSignedOut?: (signedOut: SignedOut) => void) => {
+    useSignOutGuard(onSignedOut);
+    return useSignedOut();
+  };
+
   it('pauses a running job once the person signs out, in whichever tab', async () => {
     fakeRunner({ status: 'running', jobId: 'job-1' });
     const pause = vi.spyOn(runner, 'pause').mockImplementation(() => undefined);
-    renderHook(() => useSignOutGuard());
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    const { result } = renderHook(() => useGuardWithState());
+    await waitFor(() => expect(result.current).toBeNull());
     expect(pause).not.toHaveBeenCalled();
 
     await markSignedOut('me', true);
@@ -91,24 +102,26 @@ describe('useSignOutGuard (#226)', () => {
     fakeRunner({ status: 'idle' });
     const pause = vi.spyOn(runner, 'pause').mockImplementation(() => undefined);
     await markSignedOut('me', true);
-    renderHook(() => useSignOutGuard());
+    const { result } = renderHook(() => useGuardWithState());
 
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await waitFor(() => expect(result.current).toBeTruthy());
     expect(pause).not.toHaveBeenCalled();
   });
 
   it('tells the shell when the person signs out while it is open, wherever they did it, and only then (#232)', async () => {
     fakeRunner({ status: 'idle' });
     const onSignedOut = vi.fn();
-    renderHook(() => useSignOutGuard(onSignedOut));
-    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    const { result } = renderHook(() => useGuardWithState(onSignedOut));
+    // Signed in, as the guard has read: a sign-out before that read would be the state it opened in.
+    await waitFor(() => expect(result.current).toBeNull());
     expect(onSignedOut).not.toHaveBeenCalled();
 
     await markSignedOut('me', true, 10);
     await waitFor(() => expect(onSignedOut).toHaveBeenCalledWith({ at: 10, handle: 'me', dataKept: true }));
 
-    // Signing in and out again tells it again.
+    // Signing in and out again tells it again, once the guard has seen the person signed in.
     await endSignOut();
+    await waitFor(() => expect(result.current).toBeNull());
     await markSignedOut('me', true, 20);
     await waitFor(() => expect(onSignedOut).toHaveBeenCalledTimes(2));
   });
@@ -117,9 +130,9 @@ describe('useSignOutGuard (#226)', () => {
     fakeRunner({ status: 'idle' });
     await markSignedOut('me', true);
     const onSignedOut = vi.fn();
-    renderHook(() => useSignOutGuard(onSignedOut));
+    const { result } = renderHook(() => useGuardWithState(onSignedOut));
 
-    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    await waitFor(() => expect(result.current).toBeTruthy());
     expect(onSignedOut).not.toHaveBeenCalled();
   });
 });
@@ -394,6 +407,24 @@ describe('toasts', () => {
     });
     expect(result.current.map((t) => t.text)).not.toContain('Second worked');
   });
+
+  it('takes every message off at once, and a cleared message’s timer takes off nothing later', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    const { result } = renderHook(() => useToasts());
+
+    act(() => {
+      toast('Old news');
+      toast('Older news', 'critical');
+    });
+    act(() => clearToasts());
+    expect(result.current).toEqual([]);
+
+    act(() => toast('Fresh news'));
+    act(() => {
+      vi.advanceTimersByTime(4_999);
+    });
+    expect(result.current.map((t) => t.text)).toEqual(['Fresh news']);
+  });
 });
 
 describe('startJob and consent', () => {
@@ -584,8 +615,9 @@ describe('risk and pace', () => {
   it('re-evaluates every 30 seconds, so resume locks open on time', async () => {
     // A refused write locks resuming for 12 hours (risk.ts); this one ends 10 seconds from now.
     const HOUR_MS = 3_600_000;
-    await db.risk.add({ accountId: ME, kind: 'restricted', at: Date.now() - 12 * HOUR_MS + 10_000 });
+    // The clock stops first: on the real one, a busy machine taking 10 s to read it would find the lock open already.
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    await db.risk.add({ accountId: ME, kind: 'restricted', at: Date.now() - 12 * HOUR_MS + 10_000 });
     const { result } = renderHook(() => useRisk(ME));
     await vi.waitFor(() => {
       expect(result.current?.resumeAt).toBeGreaterThan(Date.now());

@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import 'fake-indexeddb/auto';
+import type { ReactNode } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,6 +13,7 @@ import { VAULT_ACCEPT, describeResult, partsToImport, planVaultImport } from '..
 import { VaultDrop } from '../../src/ui/components/vault/VaultDrop';
 import aug from '../../../web/e2e/fixtures/under-the-hood/aug-2026.json?raw';
 import { FluentRoot } from '../../src/ui/fluent';
+import { useModalHost } from '../../src/ui/components/ui';
 import { ARCHIVE_OWNER, OTHER_OWNER, buildArchive, syntheticLikes, syntheticTweets } from '../support/archive';
 import { watchNetwork } from '../support/cleanup-pages';
 import { account, resetDb } from '../support/fixtures';
@@ -47,10 +49,22 @@ vi.mock('../../src/ui/vault-import', async (importOriginal) => {
 const ME = account({ id: ARCHIVE_OWNER.id, handle: ARCHIVE_OWNER.handle });
 const DAYS_CSV = 'Date,Impressions,Likes,New follows\n"Sun, Nov 01, 2026",3210,14,3\n"Sat, Oct 31, 2026",1875,9,1\n';
 
+/**
+ * The app shell's hold on Fluent's focus manager (`useModalHost`, #315). Without it, the import dialog is the only
+ * thing using it and takes it along when it closes: once the dialog had been open a quarter second, as it is whenever
+ * the machine is busy, the page it hid from assistive technology stayed hidden, and "What came in" was never found.
+ */
+function Shell({ children }: { children: ReactNode }) {
+  useModalHost();
+  return children;
+}
+
 function show() {
   return render(
     <FluentRoot>
-      <VaultDrop account={ME} ledgerId="ledger" />
+      <Shell>
+        <VaultDrop account={ME} ledgerId="ledger" />
+      </Shell>
     </FluentRoot>,
   );
 }

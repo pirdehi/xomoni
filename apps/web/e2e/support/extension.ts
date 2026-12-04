@@ -224,12 +224,18 @@ export const test = base.extend<ExtensionFixtures>({
   // The global setup sets it before the workers start.
   extensionBuild: [process.env[EXTENSION_DIR_ENV] ?? '', { option: true }],
 
-  context: async ({ xSignedIn, xHistory, colorScheme, channel, extensionBuild: dir }, provide) => {
-    const browser = await install({ dir, xSignedIn, xHistory, colorScheme, channel });
-    installed.set(browser.context, browser);
-    await provide(browser.context);
-    await uninstall(browser);
-  },
+  // Its own time limit, apart from the test's: the first browser a worker launches can take half a minute to start
+  // (Edge on CI's runners, #575), which used the whole of the first test's 30 s before it began. A launch that hangs
+  // still fails, at this limit.
+  context: [
+    async ({ xSignedIn, xHistory, colorScheme, channel, extensionBuild: dir }, provide) => {
+      const browser = await install({ dir, xSignedIn, xHistory, colorScheme, channel });
+      installed.set(browser.context, browser);
+      await provide(browser.context);
+      await uninstall(browser);
+    },
+    { scope: 'test', timeout: 90_000 },
+  ],
 
   extensionId: async ({ context }, provide) => {
     await provide(installed.get(context)!.extensionId);

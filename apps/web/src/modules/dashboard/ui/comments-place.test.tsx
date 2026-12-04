@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MAX_PLAN_IDS, type ReadAnswer, type RepliesPage, type ReplyItem } from '@xomoni/bridge';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { XomoniControls, XomoniReadRequest } from '@/modules/extension/ui/xomoni-actions';
 import { CommentsPlace } from './comments-place';
 
@@ -55,6 +55,10 @@ function controls(
   return { xomoni, read, request };
 }
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe('CommentsPlace: your replies (#256)', () => {
   it('lists your replies with whom each answers, and whom you reply to most', async () => {
     const { xomoni, read } = controls();
@@ -100,9 +104,16 @@ describe('CommentsPlace: your replies (#256)', () => {
     render(<CommentsPlace xomoni={xomoni} now={NOW} />);
     await screen.findByRole('list', { name: 'Your replies' });
     const asked = read.mock.calls.length;
-    await userEvent.type(screen.getByRole('textbox', { name: 'Replying to' }), 'ada.lovelace');
-    expect(await screen.findByText('That isn’t an X handle: letters, digits and _ only.')).toBeInTheDocument();
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    // Entered at once, as pasted: typed key by key on a busy machine, a pause after "ada", a handle, would ask about it.
+    // The wait for typing to pause is on the fake clock, and is then passed for certain.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Replying to' }), { target: { value: 'ada.lovelace' } });
+    expect(screen.getByText('That isn’t an X handle: letters, digits and _ only.')).toBeInTheDocument();
+    // Asking Xomoni comes a promise later than the pause, so the clock moves inside an async `act`.
+    await act(async () => {
+      vi.advanceTimersByTime(1_000);
+      await Promise.resolve();
+    });
     expect(read).toHaveBeenCalledTimes(asked);
   });
 
@@ -201,12 +212,18 @@ describe('CommentsPlace: your replies (#256)', () => {
           : page({ items: many, matching: many.length, total: many.length }),
     }));
     render(<CommentsPlace xomoni={xomoni} now={NOW} />);
-    await userEvent.click(await screen.findByRole('checkbox', { name: `Pick all ${MAX_PLAN_IDS + 1} shown` }));
+    // Asking by role means naming and checking every one of the 501 rows' boxes: once is enough. The waits look for
+    // text, which costs little, so a busy machine can't run them out of time while each look still takes seconds.
+    await screen.findByText(`reply ${MAX_PLAN_IDS + 1}`);
+    await userEvent.click(screen.getByRole('checkbox', { name: `Pick all ${MAX_PLAN_IDS + 1} shown` }));
     expect(screen.getByRole('status')).toHaveTextContent(`${MAX_PLAN_IDS} replies picked (the most at a time)`);
     const boxes = screen.getAllByRole('checkbox', { name: /^Pick your reply of/ });
     expect(boxes.filter((box) => (box as HTMLInputElement).disabled)).toHaveLength(1);
     await userEvent.type(screen.getByRole('textbox', { name: 'Words' }), 'x');
-    expect(await screen.findByRole('checkbox', { name: 'Pick all 2 shown' })).toBeDisabled();
+    await screen.findByText('reply 9001');
+    expect(screen.getByRole('checkbox', { name: 'Pick all 2 shown' })).toBeDisabled();
+    // The size is the claim (one more than the most at a time), and drawing and naming 501 rows takes over a second
+    // alone, several on a busy machine.
   }, 20_000);
 
   it('says when nothing matches, or Xomoni knows none of your replies', async () => {

@@ -104,17 +104,19 @@ export function TestsOverview({ cards, allDone }: { cards: readonly TestCard[]; 
     <>
       <h1 className={s.title}>Your brand tests</h1>
       <p className={s.lead}>{TESTS_LEAD}</p>
+      {/* Multiline, as the server draws them: Fluent's automatic layout starts on one line and wraps only once the page
+          runs, so until then a phone's page would be wider than its screen (#575). */}
       {cards.length === 0 ? (
-        <MessageBar intent="info">
+        <MessageBar intent="info" layout="multiline">
           <MessageBarBody>{NO_TESTS}</MessageBarBody>
         </MessageBar>
       ) : !anyTestBegun(cards) ? (
-        <MessageBar intent="info">
+        <MessageBar intent="info" layout="multiline">
           <MessageBarBody>{NO_TEST_BEGUN}</MessageBarBody>
         </MessageBar>
       ) : allDone ? (
         <>
-          <MessageBar intent="success">
+          <MessageBar intent="success" layout="multiline">
             <MessageBarBody>{ALL_DONE}</MessageBarBody>
           </MessageBar>
           <div className={s.row}>

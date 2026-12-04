@@ -57,3 +57,4 @@ Why Xomoni is built the way it is. Each record captures one decision; see [ADR-0
 | [0051](0051-a-trained-domain-only-brand-ai.md) | A trained, domain-only brand AI, with its knowledge and prompts kept private in the database | Accepted |
 | [0052](0052-non-clinical-psychometrics.md) | Non-clinical psychometrics: public-domain or Xomoni's own instruments, for people 18 or over | Accepted |
 | [0053](0053-the-home-hero-is-a-painting.md) | The home page's hero is a painting: static SVG from the server, its own palette, one CSS Module (an exception to ADR-0019) | Accepted |
+| [0054](0054-faster-ci-changed-areas-edge-on-main-merge-queue.md) | Faster CI: browser tests for the changed areas, Edge on main, and a merge queue | Accepted |

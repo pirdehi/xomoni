@@ -94,11 +94,13 @@ const footerLinks = (page: Page) =>
 async function expectSectionAtTop(page: Page, id: string) {
   // A section, or since #548 a part of one: Safety on X is a part of the tools for LinkedIn and X.
   const section = page.locator(`#${id}`);
+  // Within a pixel of the header's 64: sections can start at a fraction of a pixel (How it works' sizes follow the
+  // window's width, #577), and the browser scrolls by whole pixels, so the section lands up to a pixel either side.
   await expect
-    .poll(() => section.evaluate((element) => Math.round(element.getBoundingClientRect().top)), {
+    .poll(() => section.evaluate((element) => Math.abs(element.getBoundingClientRect().top - 64)), {
       message: `#${id} lands below the header`,
     })
-    .toBe(64);
+    .toBeLessThan(1);
   const bar = (await header(page).boundingBox())!;
   const heading = (await section.getByRole('heading').first().boundingBox())!;
   expect(heading.y).toBeGreaterThanOrEqual(bar.y + bar.height);

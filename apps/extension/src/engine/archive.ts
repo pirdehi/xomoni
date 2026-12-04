@@ -1,3 +1,4 @@
+// CI proof (throwaway, #581): an extension-only change.
 // The archive job (#186, ADR-0022): gets X's archive of the account through X's own settings page in the worker
 // window, the way a person would. It presses X's *Request archive* and, once X has made the archive, *Download
 // archive*, and nothing else. When X asks for the password or a code, it waits for the person, who types it on X;

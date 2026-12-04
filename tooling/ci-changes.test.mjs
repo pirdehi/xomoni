@@ -1,4 +1,4 @@
-// Tests for the `changes` job of CI (#563, ADR-0054): the rules in tooling/ci-changes-lib.mjs, and
+// Tests for the `changes` job of CI (#563, ADR-0055): the rules in tooling/ci-changes-lib.mjs, and
 // tooling/ci-changes.mjs run as the job runs it, on a pull request in a throwaway git repository.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

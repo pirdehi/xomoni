@@ -122,7 +122,7 @@ describe('GitHub workflows (#142)', () => {
   });
 });
 
-describe('the browser tests, in parts behind the e2e and e2e-edge gates (#412, #563, ADR-0054)', () => {
+describe('the browser tests, in parts behind the e2e and e2e-edge gates (#412, #563, ADR-0055)', () => {
   const ci = workflows.find((w) => w.name === 'ci.yml').text;
   /** Each gate, the job of its parts, and the `changes` outputs that give their matrix and what the gate says. */
   const gates = {
@@ -710,7 +710,7 @@ describe('pull request policy workflow (#339)', () => {
     assert.match(jobs.review, /^ {4}name: dependency-review$/m);
   });
 
-  it('skips both in the merge queue, which counts as passed: the pull request passed them already (ADR-0054)', () => {
+  it('skips both in the merge queue, which counts as passed: the pull request passed them already (ADR-0055)', () => {
     for (const job of Object.values(jobs)) assert.match(job, /^ {4}if: github\.event_name == 'pull_request'$/m);
   });
 

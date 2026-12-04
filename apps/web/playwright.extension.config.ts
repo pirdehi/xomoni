@@ -24,7 +24,7 @@ export default defineConfig({
   // between tests: each launches its own browser with a new profile and its own routes, the fixtures are served inside
   // that browser rather than on a port, and every file a test writes is in its own temporary folder or its output
   // folder; the build is the global setup's, read-only. Three shards of four workers do what five of two did (#563,
-  // ADR-0054). Locally, the default: half the computer's cores.
+  // ADR-0055). Locally, the default: half the computer's cores.
   workers: process.env.CI ? 4 : undefined,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI

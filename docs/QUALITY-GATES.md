@@ -1,6 +1,6 @@
 # Quality gates
 
-Every change to Xomoni passes the same four gates, whether a person or an AI agent wrote it. Each rule below is a command or a GitHub setting, so forgetting it doesn't skip it. The decisions: [ADR-0037](adr/0037-one-written-gate-for-every-merge-and-release.md) (the gates), [ADR-0038](adr/0038-user-scenarios-for-every-user-facing-task.md) (user scenarios), [ADR-0039](adr/0039-the-readme-comes-from-the-feature-registry.md) (the README), [ADR-0054](adr/0054-faster-ci-changed-areas-edge-on-main-merge-queue.md) (which browser tests run when).
+Every change to Xomoni passes the same four gates, whether a person or an AI agent wrote it. Each rule below is a command or a GitHub setting, so forgetting it doesn't skip it. The decisions: [ADR-0037](adr/0037-one-written-gate-for-every-merge-and-release.md) (the gates), [ADR-0038](adr/0038-user-scenarios-for-every-user-facing-task.md) (user scenarios), [ADR-0039](adr/0039-the-readme-comes-from-the-feature-registry.md) (the README), [ADR-0055](adr/0055-faster-ci-changed-areas-edge-on-main-merge-queue.md) (which browser tests run when).
 
 ## Definition of done
 
@@ -51,7 +51,7 @@ flowchart TD
 | R5 | Every source file has a test; coverage thresholds only go up ([ADR-0017](adr/0017-test-standard.md)) | `npm run tests:check`, Vitest thresholds | Enforced |
 | R6 | A backend test and a frontend test for every feature, with failure and security cases | Review, the pull request template | Review |
 | R7 | Row Level Security tests; generated types match the migrations | CI `database` | Enforced |
-| R8 | Real flows in a real browser, with no serious accessibility violation | CI `e2e`; `e2e-edge` | Enforced for the website and the extension in Chromium, with axe (#342, [ADR-0040](adr/0040-test-the-extension-against-recorded-x-fixtures.md)). Both run in Edge too, in `e2e-edge`, required since 2026-11-21. A pull request runs the suites its changes can affect, in Chromium; a push to `main`, the nightly run and a release run both, in both browsers (#563, [ADR-0054](adr/0054-faster-ci-changed-areas-edge-on-main-merge-queue.md)) |
+| R8 | Real flows in a real browser, with no serious accessibility violation | CI `e2e`; `e2e-edge` | Enforced for the website and the extension in Chromium, with axe (#342, [ADR-0040](adr/0040-test-the-extension-against-recorded-x-fixtures.md)). Both run in Edge too, in `e2e-edge`, required since 2026-11-21. A pull request runs the suites its changes can affect, in Chromium; a push to `main`, the nightly run and a release run both, in both browsers (#563, [ADR-0055](adr/0055-faster-ci-changed-areas-edge-on-main-merge-queue.md)) |
 | R9 | At least 20 user scenarios per user-facing task, each tied to its browser test | `npm run scenarios:check`, `pr-policy` | Enforced (#350, #356) |
 | R10 | A task link; a changelog line for a user-facing change; every exemption with a written reason | `pr-policy` | Enforced (#350) |
 | R11 | The READMEs' features and status match `docs/features.json`, and the registry matches the changelog | `npm run readme:check`, `node tooling/release.mjs check` | Enforced (#349) |
@@ -65,7 +65,7 @@ flowchart TD
 
 ## Which browser tests run when
 
-The browser tests are most of CI's time, so a pull request runs only those its changes can affect, and every push to `main` runs them all, in both browsers, right after the merge ([ADR-0054](adr/0054-faster-ci-changed-areas-edge-on-main-merge-queue.md), #563). The first job of [`ci.yml`](../.github/workflows/ci.yml), `changes`, decides from the pull request's changed files ([`tooling/ci-changes-lib.mjs`](../tooling/ci-changes-lib.mjs)):
+The browser tests are most of CI's time, so a pull request runs only those its changes can affect, and every push to `main` runs them all, in both browsers, right after the merge ([ADR-0055](adr/0055-faster-ci-changed-areas-edge-on-main-merge-queue.md), #563). The first job of [`ci.yml`](../.github/workflows/ci.yml), `changes`, decides from the pull request's changed files ([`tooling/ci-changes-lib.mjs`](../tooling/ci-changes-lib.mjs)):
 
 | The pull request changes | Chromium (`e2e`) | Edge (`e2e-edge`) |
 | --- | --- | --- |

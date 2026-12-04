@@ -1,4 +1,4 @@
-// The `changes` job of .github/workflows/ci.yml (#563, ADR-0054): decides which browser tests the run needs, and
+// The `changes` job of .github/workflows/ci.yml (#563, ADR-0055): decides which browser tests the run needs, and
 // writes the matrices of `e2e-parts` and `e2e-edge-parts` to $GITHUB_OUTPUT. For a pull request it reads the base and
 // head from the event file GitHub writes ($GITHUB_EVENT_PATH), never from an expression, and the changed files from
 // git; any other event runs everything. The rules are in tooling/ci-changes-lib.mjs. Node's built-ins only, so the job

@@ -1,4 +1,4 @@
-# ADR-0054: Faster CI: browser tests for the changed areas, Edge on main, no up-to-date rule
+# ADR-0055: Faster CI: browser tests for the changed areas, Edge on main, no up-to-date rule
 
 - Status: Accepted
 - Date: 2026-12-04

@@ -171,12 +171,19 @@ describe('the store images (#301)', () => {
       [64, 112],
     ])
       assert.equal(icon.alphaAt(x, y), 0, `${x},${y}`);
+    // The mark stands on no tile (ADR-0054), so only the figure is opaque: where its strands cross, its head, and its
+    // lower right foot. Nothing is drawn in the padding.
     for (const [x, y] of [
-      [20, 64],
-      [64, 64],
-      [107, 64],
+      [65, 63],
+      [72, 27],
+      [78, 101],
     ])
       assert.equal(icon.alphaAt(x, y), 255, `${x},${y}`);
+    for (let i = 0; i < 128; i++)
+      for (const at of [0, 8, 15, 112, 120, 127]) {
+        assert.equal(icon.alphaAt(i, at), 0, `${i},${at}`);
+        assert.equal(icon.alphaAt(at, i), 0, `${at},${i}`);
+      }
   });
 
   it('are all listed in the doc, and nothing else sits in docs/store', () => {

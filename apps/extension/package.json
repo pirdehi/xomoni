@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "test": "vitest run --coverage",
     "icons": "node scripts/make-icons.mjs",
+    "brand:files": "node scripts/brand-files.mjs",
     "preview:ui": "vite --open /preview.html",
     "store:images": "node scripts/store-images.mjs"
   },

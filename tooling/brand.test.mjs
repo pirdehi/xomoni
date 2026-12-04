@@ -1,14 +1,15 @@
-// Checks Xomoni's mark (#322, ADR-0035), run by `node --test 'tooling/*.test.mjs'` in `npm run verify`: every icon in
-// the repository is drawn by apps/extension/scripts/icon.mjs and was regenerated after the drawing last changed, at
-// the sizes the manifest names; the drawing uses Xomoni's own blue and still shows two steps at 16 pixels; and no
-// interface draws a platform's mark in place of its name.
+// Checks Xomoni's logo (#579, ADR-0054; no platform's mark, ADR-0035), run by `node --test 'tooling/*.test.mjs'` in
+// `npm run verify`: every icon in the repository is drawn by apps/extension/scripts/icon.mjs and was regenerated after
+// the drawing last changed, at the sizes the manifest names; the SVG copies match the same drawing; the mark keeps its
+// four colours, its head and its lean, down to 16 pixels; and no interface draws a platform's mark in place of its name.
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
-import { FADED, TILE, WHITE, iconPng, markColor } from '../apps/extension/scripts/icon.mjs';
+import { BOX, COLORS, LEAN, WHITE, iconPng, markColor, markSvg } from '../apps/extension/scripts/icon.mjs';
+import { LETTERS, OMONI, lettersSvg, logotypeSvg } from '../apps/extension/scripts/logotype.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const MANIFEST = JSON.parse(readFileSync(join(ROOT, 'apps/extension/public/manifest.json'), 'utf8'));
@@ -41,12 +42,13 @@ const ICONS = [
   ...[16, 32, 48, 128].map((size) => ({ file: `apps/extension/public/icons/icon${size}.png`, size })),
   { file: 'apps/web/src/app/icon.png', size: 128 },
   { file: 'apps/web/public/logo.png', size: 128 },
-  { file: 'apps/web/src/app/apple-icon.png', size: 128, options: { rounded: false } },
+  { file: 'apps/web/src/app/apple-icon.png', size: 180, options: { backdrop: true } },
+  { file: 'docs/brand/xomoni-mark-512.png', size: 512 },
   { file: 'docs/store/icon-128.png', size: 128, options: { padding: 16 } },
   { file: 'docs/store/edge-logo-300.png', size: 300, options: { padding: 38 } },
 ];
 
-describe('the icons are drawn by icon.mjs (#322)', () => {
+describe('the icons are drawn by icon.mjs (#579)', () => {
   for (const { file, size, options } of ICONS)
     it(`${file} matches the drawing`, () => {
       const committed = decode(readFileSync(join(ROOT, file)));
@@ -81,57 +83,196 @@ describe('the icons are drawn by icon.mjs (#322)', () => {
   });
 });
 
-describe('the mark (#322, ADR-0035)', () => {
-  it('is a tile of Xomoni’s own blue, the brand ramp’s shades 90 and 70', () => {
-    const theme = readFileSync(join(ROOT, 'packages/fluent-theme/src/index.ts'), 'utf8');
-    const hex = (rgb) => `#${rgb.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
-    assert.match(theme, new RegExp(`\\b90: '${hex(TILE.light)}'`));
-    assert.match(theme, new RegExp(`\\b70: '${hex(TILE.dark)}'`));
-    // The old icon's near-black tile (#0f172a, like X's own) is gone: the tile is blue at every point.
-    for (const [u, v] of [
-      [0.5, 0.05],
-      [0.05, 0.5],
-      [0.95, 0.5],
-      [0.5, 0.95],
-    ]) {
-      const [r, g, b] = markColor(u, v);
-      assert.ok(b > r + 80 && b > g + 30, `${u},${v} is blue`);
+/** Every SVG copy of the logo, with the text icon.mjs and logotype.mjs give it. */
+const DRAWINGS = [
+  { file: 'docs/brand/xomoni-mark.svg', text: markSvg() },
+  { file: 'docs/brand/xomoni-logotype.svg', text: logotypeSvg() },
+  { file: 'docs/brand/xomoni-logotype-on-dark.svg', text: logotypeSvg({ ink: '#ffffff' }) },
+  { file: 'apps/web/public/omoni.svg', text: lettersSvg() },
+  { file: 'apps/extension/public/icons/omoni.svg', text: lettersSvg() },
+  // The files for people to use (docs/brand/logo), written by brand-files.mjs.
+  { file: 'docs/brand/logo/svg/xomoni-mark-colour.svg', text: markSvg() },
+  { file: 'docs/brand/logo/svg/xomoni-mark-black.svg', text: markSvg({ mono: '#000000' }) },
+  { file: 'docs/brand/logo/svg/xomoni-mark-white.svg', text: markSvg({ mono: '#ffffff' }) },
+  { file: 'docs/brand/logo/svg/xomoni-logotype-colour.svg', text: logotypeSvg() },
+  { file: 'docs/brand/logo/svg/xomoni-logotype-colour-on-dark.svg', text: logotypeSvg({ ink: '#ffffff' }) },
+  { file: 'docs/brand/logo/svg/xomoni-logotype-black.svg', text: logotypeSvg({ ink: '#000000', mono: true }) },
+  { file: 'docs/brand/logo/svg/xomoni-logotype-white.svg', text: logotypeSvg({ ink: '#ffffff', mono: true }) },
+];
+
+describe('the SVG copies are written by make-icons.mjs (#579)', () => {
+  for (const { file, text } of DRAWINGS)
+    it(`${file} matches the drawing`, () => {
+      assert.equal(
+        readFileSync(join(ROOT, file), 'utf8'),
+        text,
+        `${file} is stale: run npm run icons and npm run brand:files -w @xomoni/extension`,
+      );
+    });
+
+  it('holds no script, no outside reference and no font: the letters are outlines', () => {
+    for (const { text } of DRAWINGS) {
+      assert.doesNotMatch(text, /<script|<foreignObject|<text|<image|href=|https?:\/\/(?!www\.w3\.org\/2000\/svg")/i);
     }
   });
+});
 
-  it('draws the newer step white and the older one fading into the tile, not gone', () => {
-    // The middle of each print's sole.
-    assert.deepEqual(markColor(0.665, 0.31), WHITE);
-    const older = markColor(0.385, 0.57);
-    const along = (0.385 + 0.57) / 2;
-    const tile = TILE.light.map((c, i) => c + (TILE.dark[i] - c) * along);
-    older.forEach((c, i) => assert.ok(Math.abs(c - (tile[i] + (255 - tile[i]) * FADED)) < 1e-9, `channel ${i}`));
-    assert.ok(FADED > 0.25 && FADED < 0.6, 'visible, and clearly behind the newer step');
+describe('the mark (#579, ADR-0054)', () => {
+  const near = (color, expected, slack = 6) => color && color.every((c, i) => Math.abs(c - expected[i]) <= slack);
+  /** The mark's color where the drawing's own point (x, y) lands in the unit square. */
+  const at = (x, y) => {
+    const side = Math.max(BOX[2] - BOX[0], BOX[3] - BOX[1]) / 0.92;
+    return markColor(0.5 + (x - (BOX[0] + BOX[2]) / 2) / side, 0.5 + (y - (BOX[1] + BOX[3]) / 2) / side);
+  };
+
+  it('gives each arm one colour: red and yellow above, green and blue below, and a red head', () => {
+    // The middle of each arm's round end, and of the head, after the lean.
+    assert.ok(near(at(32.7, 7.9), COLORS.red), 'upper left');
+    assert.ok(near(at(81.8, 17.5), COLORS.yellow), 'upper right');
+    assert.ok(near(at(18.2, 82.5), COLORS.green), 'lower left');
+    assert.ok(near(at(67.3, 92.1), COLORS.blue), 'lower right');
+    assert.ok(near(at(60.1, -2), COLORS.red), 'head');
   });
 
-  it('keeps the tile’s rounded corners transparent, but fills them for Apple’s touch icon', () => {
-    assert.equal(markColor(0.01, 0.01), null);
-    assert.notEqual(markColor(0.01, 0.01, { rounded: false }), null);
+  it('blends the colours where the strands cross, the rising strand in front', () => {
+    const crossing = at(51.2, 44);
+    // Between yellow and green, and neither of them: the front strand's blend, not the back strand's red or blue.
+    assert.ok(crossing[0] < COLORS.yellow[0] - 20 && crossing[0] > COLORS.green[0] + 20, `red channel ${crossing[0]}`);
+    assert.ok(crossing[2] < 120, `no blue from the strand behind: ${crossing[2]}`);
+  });
+
+  it('is transparent around the figure, on no tile, and stands on white for Apple’s touch icon', () => {
+    for (const [u, v] of [
+      [0.02, 0.02],
+      [0.98, 0.02],
+      [0.02, 0.98],
+      [0.5, 0.97],
+      [0.08, 0.5],
+    ])
+      assert.equal(markColor(u, v), null, `${u},${v}`);
+    assert.deepEqual(markColor(0.02, 0.02, { backdrop: true }), WHITE);
     assert.equal(markColor(-0.01, 0.5), null);
-    assert.equal(markColor(0.5, 1.01, { rounded: false }), null);
-    const apple = decode(iconPng(128, { rounded: false }));
-    assert.equal(apple.pixel(0, 0)[3], 255);
+    assert.equal(markColor(0.5, 1.01, { backdrop: true }), null);
+    const apple = decode(iconPng(180, { backdrop: true }));
+    assert.deepEqual(apple.pixel(0, 0), [...WHITE, 255]);
     assert.equal(decode(iconPng(128)).pixel(0, 0)[3], 0);
   });
 
-  it('still shows two steps at 16 pixels: a white one at the top right and a paler one at the bottom left', () => {
+  it('leans forward and is taller than wide: a figure, not a square cross', () => {
+    assert.ok(LEAN > 5 && LEAN < 20);
+    const ratio = (BOX[2] - BOX[0]) / (BOX[3] - BOX[1]);
+    assert.ok(ratio > 0.6 && ratio < 0.85, `width over height ${ratio}`);
+  });
+
+  it('still shows four colours and the head at 16 pixels', () => {
     const icon = decode(readFileSync(join(ROOT, 'apps/extension/public/icons/icon16.png')));
-    const lightest = (x0, y0) => {
-      let best = 0;
-      for (let y = y0; y < y0 + 8; y++) for (let x = x0; x < x0 + 8; x++) best = Math.max(best, icon.pixel(x, y)[0]);
-      return best;
+    const has = (x0, y0, x1, y1, test) => {
+      for (let y = y0; y < y1; y++)
+        for (let x = x0; x < x1; x++) {
+          const [r, g, b, a] = icon.pixel(x, y);
+          if (a > 150 && test(r, g, b)) return true;
+        }
+      return false;
     };
-    const tileRed = Math.max(TILE.light[0], TILE.dark[0]);
-    assert.ok(lightest(8, 0) >= 235, `top right: ${lightest(8, 0)}`);
-    assert.ok(lightest(0, 8) > tileRed + 40 && lightest(0, 8) < 210, `bottom left: ${lightest(0, 8)}`);
-    // Nothing in the other two quadrants' corners: the mark is a diagonal of steps, not a cross.
-    assert.ok(icon.pixel(3, 3)[0] < tileRed + 20, 'top left is tile');
-    assert.ok(icon.pixel(12, 12)[0] < tileRed + 20, 'bottom right is tile');
+    assert.ok(
+      has(0, 0, 8, 8, (r, g, b) => r > 200 && g < 120 && b < 120),
+      'red, upper left',
+    );
+    assert.ok(
+      has(8, 0, 16, 8, (r, g, b) => r > 200 && g > 140 && b < 90),
+      'yellow, upper right',
+    );
+    assert.ok(
+      has(0, 8, 8, 16, (r, g) => g > 150 && r < 90),
+      'green, lower left',
+    );
+    assert.ok(
+      has(8, 8, 16, 16, (r, g, b) => b > 200 && r < 110),
+      'blue, lower right',
+    );
+    assert.ok(
+      has(7, 0, 12, 3, (r, g, b) => r > 200 && g < 120 && b < 120),
+      'the head, above the arms',
+    );
+  });
+});
+
+describe('the logotype (#579, ADR-0054)', () => {
+  it('sets the mark for the X and the letters "omoni" after it, on one baseline', () => {
+    const svg = logotypeSvg();
+    assert.match(svg, /aria-label="Xomoni"/);
+    assert.ok(svg.includes(OMONI.path));
+    // Five letters: o, m, o, n, i, the i with its dot, the two o's with their counters.
+    assert.equal(OMONI.path.match(/M/g).length, 8);
+    assert.ok(Math.abs(LETTERS.heightOfMark - 0.7245) < 0.001);
+    assert.ok(Math.abs(LETTERS.aspect - 3.732) < 0.001);
+  });
+
+  it('draws the letters in the ink it is given, and the mark in its own colours either way', () => {
+    assert.match(logotypeSvg(), /fill="#121514"/);
+    const onDark = logotypeSvg({ ink: '#ffffff' });
+    assert.match(onDark, /fill="#ffffff"/);
+    for (const hex of ['#f04438', '#fdb022', '#12b76a', '#2e90fa']) assert.ok(onDark.includes(hex), hex);
+  });
+
+  it('has a one-colour version, the mark in the letters’ ink, with no gradient and no other color', () => {
+    for (const ink of ['#000000', '#ffffff']) {
+      for (const svg of [markSvg({ mono: ink }), logotypeSvg({ ink, mono: true })]) {
+        assert.doesNotMatch(svg, /linearGradient|url\(#/);
+        assert.deepEqual([...new Set(svg.match(/#[0-9a-f]{6}/g))], [ink]);
+      }
+    }
+  });
+
+  it('fills a ground behind the logo when asked, with room around it, and none otherwise', () => {
+    assert.doesNotMatch(markSvg(), /<rect/);
+    assert.doesNotMatch(logotypeSvg(), /<rect/);
+    const mark = markSvg({ ground: '#000000', pad: 14 });
+    const [x, y, width, height] = mark
+      .match(/viewBox="([^"]+)"/)[1]
+      .split(' ')
+      .map(Number);
+    assert.ok(mark.includes(`<rect x="${x}" y="${y}" width="${width}" height="${height}" fill="#000000"/>`));
+    assert.ok(Math.abs(width - (BOX[2] - BOX[0] + 28)) < 0.01);
+    assert.match(logotypeSvg({ ink: '#ffffff', ground: '#000000', pad: 120 }), /<rect [^>]*fill="#000000"\/>/);
+  });
+
+  it('keeps every file of each version in docs/brand/logo: SVG, PNG and PDF, transparent and on its ground', () => {
+    const names = (kind) => readdirSync(join(ROOT, 'docs/brand/logo', kind)).sort();
+    const versions = [
+      'logotype-black',
+      'logotype-colour',
+      'logotype-colour-on-dark',
+      'logotype-white',
+      'mark-black',
+      'mark-colour',
+      'mark-white',
+    ];
+    const grounds = [
+      'logotype-black-on-white',
+      'logotype-colour-on-black',
+      'logotype-colour-on-white',
+      'logotype-white-on-black',
+      'mark-black-on-white',
+      'mark-colour-on-black',
+      'mark-colour-on-white',
+      'mark-white-on-black',
+    ];
+    assert.deepEqual(names('svg'), versions.map((name) => `xomoni-${name}.svg`).sort());
+    for (const kind of ['png', 'pdf']) {
+      assert.deepEqual(names(kind), [...versions, ...grounds].map((name) => `xomoni-${name}.${kind}`).sort());
+      for (const name of names(kind)) {
+        const head = readFileSync(join(ROOT, 'docs/brand/logo', kind, name))
+          .subarray(0, 5)
+          .toString('latin1');
+        assert.ok(kind === 'png' ? head.startsWith('\x89PNG') : head === '%PDF-', name);
+      }
+    }
+  });
+
+  it('gives the interfaces the letters alone, black, to use as a mask in the text’s color', () => {
+    assert.doesNotMatch(lettersSvg(), /fill=|linearGradient/);
+    assert.match(lettersSvg(), /viewBox="30 -700 2650 710"/);
   });
 });
 

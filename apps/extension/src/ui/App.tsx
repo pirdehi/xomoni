@@ -11,7 +11,6 @@ import {
   Nav,
   NavItem,
   Spinner,
-  Subtitle2,
   makeStyles,
   mergeClasses,
   tokens,
@@ -144,8 +143,28 @@ const useStyles = makeStyles({
     gap: tokens.spacingHorizontalMNudge,
     padding: tokens.spacingHorizontalXL,
   },
-  logo: { display: 'block', width: '28px', height: '28px', borderRadius: tokens.borderRadiusLarge },
-  brandText: { display: 'flex', flexDirection: 'column' },
+  logo: { display: 'block', width: '36px', height: '36px', flexShrink: 0 },
+  // The mark's image has empty sides, so the words move in to sit beside the figure itself.
+  brandText: { display: 'flex', flexDirection: 'column', rowGap: tokens.spacingVerticalXXS, marginLeft: '-6px' },
+  // The letters "omoni" after the mark, as the logotype sets them (ADR-0054): `icons/omoni.svg` used as a mask, so
+  // they take the text's color in both themes. They are 0.724 of the mark's height and 3.73 times as wide.
+  brandLetters: {
+    display: 'block',
+    width: '75px',
+    height: '20px',
+    backgroundColor: tokens.colorNeutralForeground1,
+    maskImage: "url('icons/omoni.svg')",
+    maskRepeat: 'no-repeat',
+    maskSize: '100% 100%',
+  },
+  brandName: {
+    position: 'absolute',
+    width: '1px',
+    height: '1px',
+    overflow: 'hidden',
+    clipPath: 'inset(50%)',
+    whiteSpace: 'nowrap',
+  },
   muted: { color: tokens.colorNeutralForeground3 },
   nav: { flexGrow: 1, paddingInline: tokens.spacingHorizontalM },
   navList: { rowGap: tokens.spacingVerticalXXS },
@@ -377,7 +396,8 @@ function Sidebar({
       <div className={styles.brand}>
         <img src="icons/icon48.png" alt="" className={styles.logo} />
         <div className={styles.brandText}>
-          <Subtitle2>Xomoni</Subtitle2>
+          <span className={styles.brandLetters} aria-hidden="true" data-logo-letters="" />
+          <span className={styles.brandName}>Xomoni</span>
           <Caption1 className={styles.muted}>Digital footprint manager</Caption1>
         </div>
       </div>

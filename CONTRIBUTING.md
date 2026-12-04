@@ -35,7 +35,25 @@ npm install            # also installs the git hooks (.githooks)
 | No remote code | `npm run remote-code:check` | The extension's build runs code from a string (`eval`, `new Function`) or loads it from another site, or its CSP would let it ([docs/STORE-LISTING.md](docs/STORE-LISTING.md#6-no-remote-code)) |
 | Unit tests and coverage | `npm test` | A test fails, or coverage drops below a workspace's threshold |
 
-It runs automatically before every `git push` (`.githooks/pre-push`). CI runs it again, plus both production builds, the database checks (Row Level Security tests, types drift) and the end-to-end auth tests, and `main` only accepts pull requests with green CI.
+CI's `verify` job runs all of it on every pull request, plus both production builds, the database checks (Row Level Security tests, types drift) and the end-to-end auth tests, and `main` only accepts pull requests with green CI.
+
+### Before every push: the fast mode
+
+`git push` runs `npm run verify:changed` first (`.githooks/pre-push`), the fast mode of the same gate (`node tooling/verify.mjs --changed`). It checks what the push can break, scoped to the files changed since the merge base with `origin/main`, uncommitted and untracked files included ([`tooling/verify-changed-lib.mjs`](tooling/verify-changed-lib.mjs)):
+
+| Step | In the fast mode |
+| --- | --- |
+| Formatting | Prettier on the changed files; every file when `.prettierrc.json` or `.prettierignore` changed |
+| Lint and code documentation | ESLint, `--max-warnings=0`, on the changed scripts; the whole repository when `eslint.config.mjs` changed |
+| Types | `tsc` for each workspace a change reaches: the one it touches, deleted files included, and the apps that use a changed package; every workspace when `tsconfig.base.json` changed |
+| Architecture, documentation, README, test presence, user scenarios | Always, all of it: they are quick |
+| Tooling tests | All of them when anything under `tooling/` or `.github/` changed; else only those that read a changed file (the table in the lib), such as `store-listing.test.mjs` for `docs/STORE-LISTING.md`. The look for a store key in every tracked file runs on every push |
+| No remote code | When the extension, a package it bundles, or the check changed |
+| Unit tests | Per workspace, `vitest related --run` on its changed files and those of the packages it uses, without coverage; its whole suite, still without coverage, when its `package.json`, `tsconfig`, Vite or Vitest settings or its tests' setup file changed |
+
+A change to `package.json` or `package-lock.json`, or a checkout with no `origin/main` to compare with, runs the full suite instead. A push of documents only takes seconds. The summary lists each step with its time, and each skipped step with the reason.
+
+`npm run verify` stays the full suite; run it yourself before a large change, and `XOMONI_FULL_VERIFY=1 git push` makes the hook run it. `XOMONI_VERIFY_BASE=<ref>` compares with another branch than `origin/main`, such as the one a stacked branch starts from. What the fast mode can miss, CI catches: a type-aware lint error in a file you didn't change, a test that imports nothing you changed, or coverage below a threshold ([docs/TESTING.md](docs/TESTING.md#local-and-ci-checks)).
 
 The end-to-end tests need Docker, so they are not part of `verify`. Run them before pushing auth or database changes, and a task's user scenarios when you change what it does:
 
@@ -61,7 +79,7 @@ npm run test:e2e:extension -w @xomoni/web             # the extension in a real 
 6. When the change is user-facing (below), in the same pull request:
    - add a line under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md) that says what changes for people;
    - add the task's user scenarios in `docs/scenarios/<issue>-<slug>.md`: at least 20, across the nine categories, each proven by a Playwright test whose title starts with the scenario's id and that carries `@task-<issue>` ([docs/scenarios/README.md](docs/scenarios/README.md)). A fix to an existing feature adds its scenario to that feature's file (ADR-0038). This applies to pull requests opened from 2026-11-22 on.
-7. Run `npm run verify`, push, and open a pull request. Link its task in the description: `Closes #N` (or `Fixes #N`, `Resolves #N`) when it finishes the issue, `Part of #N` when it is one step of it. Fill in the template's safety checklist.
+7. Run `npm run verify` (or let the pre-push hook run the fast mode), push, and open a pull request. Link its task in the description: `Closes #N` (or `Fixes #N`, `Resolves #N`) when it finishes the issue, `Part of #N` when it is one step of it. Fill in the template's safety checklist.
 8. When the pull request finishes a roadmap task, tick it in [docs/ROADMAP.md](docs/ROADMAP.md) with the pull request number, in the same pull request.
 
 **User-facing** means a change to what a person sees or does: xomoni.com's pages, layouts and components (`apps/web/src/app/` except its route handlers, `apps/web/src/modules/*/ui/`, `apps/web/src/shared/ui/`, `apps/web/public/`), and in the extension the dashboard (`apps/extension/dashboard.html`, `apps/extension/src/ui/`), what runs in the X page (`apps/extension/src/content/`, `apps/extension/src/inject/`), and the manifest and icons (`apps/extension/public/`). Tests and docs never are. The exact list is `USER_FACING` in [`tooling/pr-policy-lib.mjs`](tooling/pr-policy-lib.mjs).
@@ -77,7 +95,7 @@ Commit messages: one imperative summary line under ~72 characters ("Add password
 
 ### Pull request checks
 
-Besides CI's `verify`, `database`, `e2e` and `e2e-edge` (Edge), every pull request runs [`pr-policy.yml`](.github/workflows/pr-policy.yml). Both of its checks run again when you push, edit the description or change the labels, and `pr-policy` prints how to fix each problem it finds.
+Besides CI's `verify`, `database`, `e2e` and `e2e-edge` (Edge; on a pull request, `e2e` runs only the browser tests your changes can affect and Edge runs on `main` after the merge, [ADR-0055](docs/adr/0055-faster-ci-changed-areas-edge-on-main-merge-queue.md)), every pull request runs [`pr-policy.yml`](.github/workflows/pr-policy.yml). Both of its checks run again when you push, edit the description or change the labels, and `pr-policy` prints how to fix each problem it finds.
 
 | Check | Fails when | Fix |
 | --- | --- | --- |

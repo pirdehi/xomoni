@@ -1,6 +1,8 @@
 # The merge gate for main, and the first gate of every release. Branch protection requires every job below to pass,
-# the release workflow calls this one on the tagged commit before it builds anything (#340, ADR-0037), and the nightly
-# workflow calls it on main every night (#343).
+# in the merge queue too (`merge_group`), the release workflow calls this one on the tagged commit before it builds
+# anything (#340, ADR-0037), and the nightly workflow calls it on main every night (#343). A pull request runs only the
+# browser tests its changes can affect, in Chromium only; everything else runs them all, in Chromium and Edge (#563,
+# ADR-0054).
 # `verify` is the same command the pre-push hook runs locally (tooling/verify.mjs). Actions are pinned by commit
 # SHA (#142); Dependabot keeps them current.
 name: CI
@@ -9,6 +11,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The merge queue: the full suite, in both browsers, on the pull requests merged with what's ahead of them in the queue.
+  merge_group:
+    types: [checks_requested]
   # From release.yml and nightly.yml, read-only, and given no secret.
   workflow_call:
 
@@ -17,8 +22,8 @@ permissions:
 
 # A newer run for the same event and ref cancels the older one. Called by another workflow, this sees the caller's
 # `github` context: the release's group is `ci-push-refs/tags/vX.Y.Z`, the nightly's `ci-schedule-refs/heads/main` (or
-# `ci-workflow_dispatch-…`). No pull request (`ci-pull_request-refs/pull/N/merge`) or push to main
-# (`ci-push-refs/heads/main`) shares them, so none of them cancels the release's or the nightly's CI or is cancelled by
+# `ci-workflow_dispatch-…`). No pull request (`ci-pull_request-refs/pull/N/merge`), merge queue entry
+# (`ci-merge_group-refs/heads/gh-readonly-queue/main/…`) or push to main (`ci-push-refs/heads/main`) shares them, so none of them cancels the release's or the nightly's CI or is cancelled by
 # it (#343). A caller must never take a `ci-` group for itself: GitHub would then cancel one run for the other.
 concurrency:
   group: ci-${{ github.event_name }}-${{ github.ref }}
@@ -95,52 +100,52 @@ jobs:
           git diff --exit-code -- packages/db/src/database.types.ts \
             || (echo "::error::packages/db is out of date: run 'npm run gen -w @xomoni/db' and commit." && exit 1)
 
+  # Which browser tests this run needs (#563, ADR-0054, tooling/ci-changes.mjs). A pull request runs the website's
+  # suite for a change under apps/web, the extension's for one under apps/extension or apps/web/e2e/extension, both for
+  # what they share (packages, supabase, the lockfile, root configs, .github, tooling, the e2e helpers and Playwright's
+  # configs) or a path no rule names, and neither for documentation; and none in Edge. A push to main, the merge queue,
+  # the nightly run and the release run everything, in both browsers. The outputs are the matrices of the parts below.
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      parts: ${{ steps.plan.outputs.parts }}
+      edge-parts: ${{ steps.plan.outputs.edge-parts }}
+      note: ${{ steps.plan.outputs.note }}
+      edge-note: ${{ steps.plan.outputs.edge-note }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # The whole history, so git can compare the pull request's head with its base.
+          fetch-depth: 0
+          persist-credentials: false
+          sparse-checkout: tooling
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+      - name: Browser tests this run needs
+        id: plan
+        run: node tooling/ci-changes.mjs
+
   # The browser tests (#342), in shards that each take a runner of their own (#412): the website's flows (sign-up,
   # confirmation, sign-in, reset, account and the rest) against a local Supabase with emails read from Mailpit, each
   # shard with its own Supabase, so its one worker shares an Auth server and an inbox with no other; and the built
   # extension on x.com pages served from synthetic fixtures with no network (ADR-0040), which needs neither the site
   # nor Supabase. Each part fails on a failed flow, a blocked policy or a serious accessibility violation (axe). The
-  # website's tests take five shards: two outgrew 30 minutes in Edge (#423), then three (#548), and four left the shard
-  # holding the brand book's tests at 24–30 minutes there (#563). The extension's take five too: with four, its last
-  # shard ran 28–30 minutes against 9–17 for the others (#563). The gate below, `e2e`, is what branch protection requires.
+  # parts are the `changes` job's: the website's tests in five shards (#423, #548, #563), the extension's in three, with
+  # four workers each (playwright.extension.config.ts, ADR-0054). The gate below, `e2e`, is what branch protection
+  # requires.
   e2e-parts:
     name: e2e (${{ matrix.part }})
+    needs: changes
+    if: ${{ needs.changes.outputs.parts != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - part: website-1
-            suite: website
-            shard: 1/5
-          - part: website-2
-            suite: website
-            shard: 2/5
-          - part: website-3
-            suite: website
-            shard: 3/5
-          - part: website-4
-            suite: website
-            shard: 4/5
-          - part: website-5
-            suite: website
-            shard: 5/5
-          - part: extension-1
-            suite: extension
-            shard: 1/5
-          - part: extension-2
-            suite: extension
-            shard: 2/5
-          - part: extension-3
-            suite: extension
-            shard: 3/5
-          - part: extension-4
-            suite: extension
-            shard: 4/5
-          - part: extension-5
-            suite: extension
-            shard: 5/5
+        include: ${{ fromJSON(needs.changes.outputs.parts) }}
     env:
       SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID: ci-placeholder
       SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET: ci-placeholder
@@ -182,60 +187,41 @@ jobs:
           path: apps/web/playwright-report
           retention-days: 7
 
-  # The merge gate of the browser tests: passes only when every part above passed. It runs even when one failed or was
-  # cancelled, so the check is never skipped, which branch protection would count as passed.
+  # The merge gate of the browser tests. It runs even when a part failed or was cancelled, so the check is never
+  # skipped, which branch protection would count as passed. It passes when `changes` decided and every part it asked for
+  # passed, or when it asked for none (a pull request that changes only documentation); it fails on anything else.
   e2e:
     name: e2e
-    needs: e2e-parts
+    needs: [changes, e2e-parts]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Every part passed
+      - name: Every part this run needs passed
         env:
+          CHANGES: ${{ needs.changes.result }}
           RESULT: ${{ needs.e2e-parts.result }}
-        run: test "$RESULT" = success
+          PARTS: ${{ needs.changes.outputs.parts }}
+          NOTE: ${{ needs.changes.outputs.note }}
+        run: |
+          if [ "$CHANGES" != success ]; then echo "::error::changes ended $CHANGES: no plan of the browser tests"; exit 1; fi
+          if [ "$PARTS" = '[]' ] && [ "$RESULT" = skipped ]; then echo "::notice::$NOTE"; exit 0; fi
+          echo "$NOTE"
+          test "$PARTS" != '[]' && test "$RESULT" = success
 
   # The same tests in Microsoft Edge (#342): the website's, and the extension's, which Edge installs the way its
-  # developer tools do. GitHub's Ubuntu runners come with Edge; it is installed only when one doesn't.
+  # developer tools do. GitHub's Ubuntu runners come with Edge; it is installed only when one doesn't. On a push to
+  # main, in the merge queue, every night and for a release; never on a pull request (ADR-0054).
   e2e-edge-parts:
     name: e2e-edge (${{ matrix.part }})
+    needs: changes
+    if: ${{ needs.changes.outputs.edge-parts != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - part: website-1
-            suite: website
-            shard: 1/5
-          - part: website-2
-            suite: website
-            shard: 2/5
-          - part: website-3
-            suite: website
-            shard: 3/5
-          - part: website-4
-            suite: website
-            shard: 4/5
-          - part: website-5
-            suite: website
-            shard: 5/5
-          - part: extension-1
-            suite: extension
-            shard: 1/5
-          - part: extension-2
-            suite: extension
-            shard: 2/5
-          - part: extension-3
-            suite: extension
-            shard: 3/5
-          - part: extension-4
-            suite: extension
-            shard: 4/5
-          - part: extension-5
-            suite: extension
-            shard: 5/5
+        include: ${{ fromJSON(needs.changes.outputs.edge-parts) }}
     env:
       SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID: ci-placeholder
       SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET: ci-placeholder
@@ -279,15 +265,22 @@ jobs:
           path: apps/web/playwright-report
           retention-days: 7
 
-  # As `e2e`, for Edge.
+  # As `e2e`, for Edge. On a pull request it asks for no part and passes, saying where Edge runs instead.
   e2e-edge:
     name: e2e-edge
-    needs: e2e-edge-parts
+    needs: [changes, e2e-edge-parts]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Every part passed
+      - name: Every part this run needs passed
         env:
+          CHANGES: ${{ needs.changes.result }}
           RESULT: ${{ needs.e2e-edge-parts.result }}
-        run: test "$RESULT" = success
+          PARTS: ${{ needs.changes.outputs.edge-parts }}
+          NOTE: ${{ needs.changes.outputs.edge-note }}
+        run: |
+          if [ "$CHANGES" != success ]; then echo "::error::changes ended $CHANGES: no plan of the browser tests"; exit 1; fi
+          if [ "$PARTS" = '[]' ] && [ "$RESULT" = skipped ]; then echo "::notice::$NOTE"; exit 0; fi
+          echo "$NOTE"
+          test "$PARTS" != '[]' && test "$RESULT" = success

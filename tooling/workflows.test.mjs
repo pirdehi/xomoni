@@ -122,51 +122,106 @@ describe('GitHub workflows (#142)', () => {
   });
 });
 
-describe('the browser tests, in parts behind the e2e and e2e-edge gates (#412)', () => {
+describe('the browser tests, in parts behind the e2e and e2e-edge gates (#412, #563, ADR-0054)', () => {
   const ci = workflows.find((w) => w.name === 'ci.yml').text;
-  const gates = { e2e: 'e2e-parts', 'e2e-edge': 'e2e-edge-parts' };
+  /** Each gate, the job of its parts, and the `changes` outputs that give their matrix and what the gate says. */
+  const gates = {
+    e2e: { parts: 'e2e-parts', matrix: 'parts', note: 'note' },
+    'e2e-edge': { parts: 'e2e-edge-parts', matrix: 'edge-parts', note: 'edge-note' },
+  };
 
-  it('passes a gate only when every part passed, and never skips it', () => {
-    for (const [gate, parts] of Object.entries(gates)) {
-      const job = block(ci, `  ${gate}:`);
-      assert.match(job, new RegExp(`^ {4}name: ${gate}$`, 'm'), `${gate} keeps the name branch protection requires`);
-      assert.match(job, new RegExp(`^ {4}needs: ${parts}$`, 'm'));
-      // A skipped check counts as passed: the gate runs even when a part failed or was cancelled.
-      assert.match(job, /^ {4}if: \$\{\{ always\(\) \}\}$/m);
-      assert.match(job, new RegExp(`RESULT: \\$\\{\\{ needs\\.${parts}\\.result \\}\\}`));
-      assert.match(job, /run: test "\$RESULT" = success/);
-    }
+  /** Runs the gate's script with bash, as its job does, and returns its exit status and what it printed. */
+  function runGate(gate, env) {
+    const [script] = runScripts(block(ci, `  ${gate}:`));
+    const result = spawnSync('bash', ['-e', '-c', script], {
+      encoding: 'utf8',
+      env: { PATH: process.env.PATH, NOTE: 'the plan', ...env },
+    });
+    return { status: result.status, output: result.stdout + result.stderr };
+  }
+
+  const SOME = JSON.stringify([{ part: 'website-1', suite: 'website', shard: '1/5' }]);
+
+  it('runs on pull requests, pushes to main, the merge queue, and when the release or the nightly calls it', () => {
+    const on = block(ci, 'on:');
+    assert.match(on, /^ {2}push:\n {4}branches: \[main\]$/m);
+    assert.match(on, /^ {2}pull_request:$/m);
+    assert.match(on, /^ {2}merge_group:\n {4}types: \[checks_requested\]$/m);
+    assert.match(on, /^ {2}workflow_call:$/m);
   });
 
-  it("runs every shard of the website's tests and of the extension's, each once, in both browsers", () => {
-    for (const parts of Object.values(gates)) {
+  it('decides the parts in a `changes` job that reads git with the whole history and installs nothing', () => {
+    const job = block(ci, '  changes:');
+    assert.match(job, /^ {4}name: changes$/m);
+    assert.deepEqual(runScripts(job), ['node tooling/ci-changes.mjs']);
+    assert.match(job, /^ {10}fetch-depth: 0$/m);
+    assert.doesNotMatch(job, /npm |cache:|needs:|if:/);
+    for (const output of ['parts', 'edge-parts', 'note', 'edge-note'])
+      assert.match(job, new RegExp(`^ {6}${output}: \\$\\{\\{ steps\\.plan\\.outputs\\.${output} \\}\\}$`, 'm'));
+  });
+
+  it('runs the parts `changes` asks for, each in a runner of its own, none when it asks for none', () => {
+    for (const { parts, matrix } of Object.values(gates)) {
       const job = block(ci, `  ${parts}:`);
-      assert.match(job, /^ {6}fail-fast: false$/m, `${parts}: one failing part doesn't cancel the others`);
-      const rows = [...job.matchAll(/^ {10}- part: (\S+)\n {12}suite: (\S+)\n {12}shard: (\d+)\/(\d+)$/gm)];
-      assert.equal(
-        rows.length,
-        (job.match(/^ {10}- part: /gm) ?? []).length,
-        `${parts}: every part names its suite and shard`,
+      assert.match(job, /^ {4}needs: changes$/m);
+      assert.match(
+        job,
+        new RegExp(`^ {4}if: \\$\\{\\{ needs\\.changes\\.outputs\\.${matrix} != '\\[\\]' \\}\\}$`, 'm'),
       );
-      for (const suite of ['website', 'extension']) {
-        const shards = rows.filter((r) => r[2] === suite).map((r) => [Number(r[3]), Number(r[4])]);
-        assert.ok(shards.length > 0, `${parts}: runs the ${suite}'s tests`);
-        const total = shards[0][1];
-        assert.deepEqual(
-          shards,
-          Array.from({ length: total }, (_, i) => [i + 1, total]),
-          `${parts}: the ${suite}'s shards 1/${total} to ${total}/${total}, each once`,
-        );
-        for (const [, part, , n] of rows.filter((r) => r[2] === suite)) assert.equal(part, `${suite}-${n}`);
-      }
+      assert.match(job, /^ {6}fail-fast: false$/m, `${parts}: one failing part doesn't cancel the others`);
+      assert.match(
+        job,
+        new RegExp(`^ {8}include: \\$\\{\\{ fromJSON\\(needs\\.changes\\.outputs\\.${matrix}\\) \\}\\}$`, 'm'),
+      );
       assert.match(job, /if \[ "\$SUITE" = website \]; then npx playwright test --shard="\$SHARD"/);
       assert.match(job, /else npx playwright test -c playwright\.extension\.config\.ts --shard="\$SHARD"; fi/);
+      assert.match(job, /SUITE: \$\{\{ matrix\.suite \}\}\n\s+SHARD: \$\{\{ matrix\.shard \}\}/);
       // Each website shard starts a Supabase of its own; the extension's need none.
       assert.equal((job.match(/^ {8}if: matrix\.suite == 'website'$/gm) ?? []).length, 2);
       assert.match(job, /name: playwright-report-(edge-)?\$\{\{ matrix\.part \}\}/);
     }
     assert.match(block(ci, '  e2e-edge-parts:'), /XOMONI_E2E_BROWSERS: msedge/);
     assert.doesNotMatch(block(ci, '  e2e-parts:'), /XOMONI_E2E_BROWSERS/);
+  });
+
+  it('never skips a gate, and gives it the plan and the parts’ result', () => {
+    for (const [gate, { parts, matrix, note }] of Object.entries(gates)) {
+      const job = block(ci, `  ${gate}:`);
+      assert.match(job, new RegExp(`^ {4}name: ${gate}$`, 'm'), `${gate} keeps the name branch protection requires`);
+      assert.match(job, new RegExp(`^ {4}needs: \\[changes, ${parts}\\]$`, 'm'));
+      // A skipped check counts as passed: the gate runs even when a part failed or was cancelled.
+      assert.match(job, /^ {4}if: \$\{\{ always\(\) \}\}$/m);
+      assert.match(job, /CHANGES: \$\{\{ needs\.changes\.result \}\}/);
+      assert.match(job, new RegExp(`RESULT: \\$\\{\\{ needs\\.${parts}\\.result \\}\\}`));
+      assert.match(job, new RegExp(`PARTS: \\$\\{\\{ needs\\.changes\\.outputs\\.${matrix} \\}\\}`));
+      assert.match(job, new RegExp(`NOTE: \\$\\{\\{ needs\\.changes\\.outputs\\.${note} \\}\\}`));
+    }
+  });
+
+  it('passes a gate when every part it asked for passed, or when it asked for none, with a note', () => {
+    for (const gate of Object.keys(gates)) {
+      assert.equal(runGate(gate, { CHANGES: 'success', PARTS: SOME, RESULT: 'success' }).status, 0, gate);
+      const none = runGate(gate, { CHANGES: 'success', PARTS: '[]', RESULT: 'skipped' });
+      assert.equal(none.status, 0, gate);
+      assert.match(none.output, /::notice::the plan/);
+    }
+  });
+
+  it('fails a gate on a failed or cancelled part, a part skipped that was asked for, or no plan', () => {
+    const failing = [
+      { CHANGES: 'success', PARTS: SOME, RESULT: 'failure' },
+      { CHANGES: 'success', PARTS: SOME, RESULT: 'cancelled' },
+      { CHANGES: 'success', PARTS: SOME, RESULT: 'skipped' },
+      { CHANGES: 'success', PARTS: '[]', RESULT: 'success' },
+      { CHANGES: 'success', PARTS: '[]', RESULT: 'failure' },
+      { CHANGES: 'success', PARTS: '', RESULT: 'skipped' },
+      { CHANGES: 'failure', PARTS: '', RESULT: 'skipped' },
+      { CHANGES: 'cancelled', PARTS: '', RESULT: 'skipped' },
+      { CHANGES: 'skipped', PARTS: '', RESULT: 'skipped' },
+    ];
+    for (const gate of Object.keys(gates))
+      for (const env of failing) assert.notEqual(runGate(gate, env).status, 0, `${gate}: ${JSON.stringify(env)}`);
+    assert.match(runGate('e2e', failing[6]).output, /::error::changes ended failure/);
   });
 });
 
@@ -624,9 +679,12 @@ describe('pull request policy workflow (#339)', () => {
   const ci = workflows.find((w) => w.name === 'ci.yml').text;
   const jobs = { policy: block(policy, '  pr-policy:'), review: block(policy, '  dependency-review:') };
 
-  it('runs on every pull request, again when its description or labels change', () => {
+  it('runs on every pull request, again when its description or labels change, and answers the merge queue', () => {
     const on = block(policy, 'on:');
-    assert.match(on.trimEnd(), /^on:\n {2}pull_request:\n {4}types: \[[^\]]+\]$/);
+    assert.match(
+      on.trimEnd(),
+      /^on:\n {2}pull_request:\n {4}types: \[[^\]]+\]\n {2}merge_group:\n {4}types: \[checks_requested\]$/,
+    );
     const types = /types: \[([^\]]+)\]/
       .exec(on)[1]
       .split(',')
@@ -650,6 +708,10 @@ describe('pull request policy workflow (#339)', () => {
   it('names the two jobs as the ruleset will require them', () => {
     assert.match(jobs.policy, /^ {4}name: pr-policy$/m);
     assert.match(jobs.review, /^ {4}name: dependency-review$/m);
+  });
+
+  it('skips both in the merge queue, which counts as passed: the pull request passed them already (ADR-0054)', () => {
+    for (const job of Object.values(jobs)) assert.match(job, /^ {4}if: github\.event_name == 'pull_request'$/m);
   });
 
   it('checks the policy from the event file, with the whole history and no dependency installed', () => {

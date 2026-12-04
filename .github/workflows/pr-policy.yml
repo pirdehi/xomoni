@@ -3,7 +3,9 @@
 #   and a written reason for each exemption label. It reads the description from the event file GitHub writes, never
 #   from an expression, and runs with Node's built-ins only, so no `npm ci` and no dependency's code.
 # - `dependency-review`: no new dependency with a high or critical vulnerability.
-# Both are required by the "Protect main" ruleset.
+# Both are required by the "Protect main" ruleset, so both also answer the merge queue (`merge_group`, #563, ADR-0054):
+# there they are skipped, which counts as passed. The pull request in the queue passed both already, and the queue's
+# merge commit has no description of its own, nor a dependency its pull requests didn't bring.
 # Editing the description or the labels runs both again, so fixing them clears the check. Actions are pinned by commit
 # SHA (#142); Dependabot keeps them current.
 name: Pull request policy
@@ -11,6 +13,8 @@ name: Pull request policy
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened, labeled, unlabeled]
+  merge_group:
+    types: [checks_requested]
 
 permissions:
   contents: read
@@ -22,6 +26,7 @@ permissions:
 jobs:
   pr-policy:
     name: pr-policy
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -38,6 +43,7 @@ jobs:
 
   dependency-review:
     name: dependency-review
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

@@ -6,6 +6,11 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Changed
 
+- **How it works, on xomoni.com's home page, is painted in the hero's sky** (#577). The clouds at the bottom of the hero no longer stop at its edge: they carry on over the top of How it works, where the sky goes on in the hero's colours.
+  - The four steps, Discover, Design, Plan and Grow, stand on glass cards, each with its emblem, its words and where it stands. On a wide screen each card stands a little higher than the one before.
+  - What the section says, and what is open and what is coming, is unchanged. Nothing in it moves except a card lifting under the pointer.
+  - On a phone the cards stand one under another, and the hero's clouds still hang over the seam.
+
 - **xomoni.com's home page opens with the threshold scene** (#571). On the right, stairs rise to a door standing in the sky, with warm light inside it, and a ghostly traveller in a long coat and a scarf climbs them; clouds drift slowly, the door's light breathes and dust rises in it. On the left, the four questions every personal brand begins with take turns, each rising out of a cloud and dissolving back into it: *Who am I?*, *What's my purpose?*, *What are my core values?* and *What's my legacy?*
   - Under them: every personal brand begins with these four questions, and Xomoni helps you answer them, with *Get your brand book* and *See how it works*. While the brand book isn't open yet, it says the brand book *will* help, offers *Create your account*, and says it opens soon.
   - Along the bottom, the four questions in a row, the current one marked. They take the place of the four short promises under the buttons, which the page still makes further down.

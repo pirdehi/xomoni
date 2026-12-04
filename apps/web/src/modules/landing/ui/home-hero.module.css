@@ -27,10 +27,17 @@
   --arrive: cubic-bezier(0.16, 1, 0.3, 1);
 
   position: relative;
+  /* Over the section below, so the near clouds can hang over its top (#577). */
+  z-index: 1;
   isolation: isolate;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  /*
+    Cut at the top and the sides, not at the bottom, where the near clouds carry on over the next section (#577).
+    `clip-path` cuts what is painted; `overflow-x: clip` keeps the drifting clouds from widening the page.
+  */
+  overflow-x: clip;
+  clip-path: inset(0 0 -100vh 0);
   box-sizing: border-box;
   min-height: max(100svh, 720px);
   /* As the concept at 900 px tall, and tighter on shorter screens, so the bottom row stays in view. */
@@ -41,13 +48,18 @@
   -webkit-font-smoothing: antialiased;
 }
 
-/* 1. The scene: a 1440 × 900 canvas covering the hero from its bottom right, as `preserveAspectRatio="xMaxYMax slice"`. */
+/*
+  1. The scene: a 1440 × 900 canvas covering the hero from its bottom right, as `preserveAspectRatio="xMaxYMax slice"`.
+  Its near clouds hang below it, over the top of How it works (#577).
+*/
 
 .sceneBox {
   position: absolute;
   inset: 0;
   z-index: -1;
-  overflow: hidden;
+  /* As the hero: open at the bottom for the near clouds; every other layer is cut there (`hero-scene.tsx`). */
+  overflow-x: clip;
+  clip-path: inset(0 0 -100vh 0);
   container-type: size;
   pointer-events: none;
 }
@@ -75,9 +87,12 @@
   height: 100%;
 }
 
+/* The grain hangs below the canvas with the near clouds, and fades out there as How it works' own grain fades in. */
 .grain {
+  height: 118%;
   opacity: 0.13;
   mix-blend-mode: multiply;
+  mask-image: linear-gradient(to bottom, #000 84.75%, transparent);
 }
 
 .layer {
@@ -482,14 +497,27 @@
     background: linear-gradient(200deg, #6c98e6 0%, #7fa6eb 45%, #a3c2f2 100%);
   }
 
+  /*
+    The scene's height is its content box's (container query units count it), and room for the near clouds to hang is
+    padding below it, given back by a negative margin: the mask that fades its top in would otherwise cut them off.
+  */
   .sceneBox {
+    --scene-h: clamp(430px, 62vw, 640px);
+
     position: relative;
     inset: auto;
     z-index: 0;
     order: 3;
-    height: clamp(430px, 62vw, 640px);
-    margin: 8px calc(-1 * var(--gutter)) 0;
-    mask-image: linear-gradient(to bottom, transparent, #000 22%);
+    box-sizing: content-box;
+    height: var(--scene-h);
+    margin: 8px calc(-1 * var(--gutter)) calc(-0.22 * var(--scene-h));
+    padding-bottom: calc(0.22 * var(--scene-h));
+    clip-path: none;
+    mask-image: linear-gradient(to bottom, transparent, #000 calc(0.22 * var(--scene-h)));
+  }
+
+  .stage {
+    bottom: calc(0.22 * var(--scene-h));
   }
 
   .sky {

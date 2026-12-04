@@ -197,6 +197,15 @@ describe('placing layers on the canvas', () => {
     expect(percentBox({ x: 1, y: 1, width: 3, height: 3 }).left).toBe('0.0694%');
   });
 
+  it('places a box on another canvas when given one, as How it works does (#577)', () => {
+    expect(percentBox({ x: 0, y: 500, width: 200, height: 250 }, { width: 400, height: 1000 })).toEqual({
+      left: '0%',
+      top: '50%',
+      width: '50%',
+      height: '25%',
+    });
+  });
+
   it('writes a viewBox, pads a box, and moves one with the door’s group', () => {
     expect(viewBox({ x: 1.234, y: 2, width: 3.456, height: 4 })).toBe('1.23 2 3.46 4');
     expect(pad({ x: 10, y: 10, width: 20, height: 20 }, 5)).toEqual({ x: 5, y: 5, width: 30, height: 30 });

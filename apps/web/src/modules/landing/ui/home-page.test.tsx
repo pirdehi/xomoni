@@ -505,12 +505,11 @@ describe('HomePage', () => {
     });
   });
 
-  it('renders the sections below the hero on their own, in order, with no h1 of their own', () => {
+  it('renders the sections below How it works on their own, in order, with no h1 of their own', () => {
     render(<HomeSections brandBook={ON} />);
 
     expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
     expect(screen.getAllByRole('region').map((section) => section.id)).toEqual([
-      'how',
       'brand-book',
       'tools',
       'privacy',

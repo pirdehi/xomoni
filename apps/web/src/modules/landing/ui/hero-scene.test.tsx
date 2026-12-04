@@ -2,7 +2,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { TRAVELLER } from '../domain/hero-scene';
-import { HeroScene } from './hero-scene';
+import { HeroScene, PaintFilters } from './hero-scene';
 import css from './home-hero.module.css';
 
 // The scene as the server sends it: static markup, parsed back into a document to read it (no styles: the tests'
@@ -149,5 +149,46 @@ describe('HeroScene (#571)', () => {
       expect(style).toMatch(/--delay:-[\d.]+s/);
       expect(style).toMatch(/--o:0\.\d+/);
     }
+  });
+
+  it('lets the near clouds hang below the canvas, over How it works; every other layer fades out above the edge (#577)', () => {
+    const doc = scene();
+    const crossing = layers(doc).filter((layer) => {
+      const style = layer.getAttribute('style') ?? '';
+      const top = Number(/top:(-?[\d.]+)%/.exec(style)?.[1]);
+      const height = Number(/height:([\d.]+)%/.exec(style)?.[1]);
+      return top + height > 100.001;
+    });
+    const near = crossing.filter((layer) => part(layer) === 'cloud-near');
+    expect(near).toHaveLength(3);
+    for (const layer of near) expect(layer.getAttribute('style')).not.toContain('mask-image');
+    const others = crossing.filter((layer) => part(layer) !== 'cloud-near');
+    expect(others.map(part)).toEqual(['halo', 'spill', 'stairs']);
+    for (const layer of others) {
+      const style = layer.getAttribute('style') ?? '';
+      expect(style).toMatch(/mask-image:linear-gradient\(to bottom, #000 [\d.]+%, transparent [\d.]+%\)/);
+      // The fade ends at the canvas's bottom edge, inside the layer.
+      const end = Number(/transparent ([\d.]+)%/.exec(style)?.[1]);
+      expect(end).toBeGreaterThan(0);
+      expect(end).toBeLessThan(100);
+    }
+  });
+
+  it('defines its paint filters under its own prefix, so another section can have its own (#577)', () => {
+    const doc = scene();
+    for (const id of ['hero-paint', 'hero-paint-soft', 'hero-grain'])
+      expect(doc.getElementById(id)?.tagName).toBe('filter');
+    expect(
+      new DOMParser()
+        .parseFromString(
+          renderToStaticMarkup(
+            <svg>
+              <PaintFilters prefix="other" />
+            </svg>,
+          ),
+          'text/html',
+        )
+        .querySelectorAll('filter[id^="other-"]'),
+    ).toHaveLength(3);
   });
 });

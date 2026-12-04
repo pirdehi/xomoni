@@ -7,6 +7,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import {
   type Box,
+  type Canvas,
   type Cloud,
   MOTE_RISE,
   SCENE,
@@ -46,6 +47,8 @@ function Layer({
   className,
   style,
   inShift = false,
+  canvas = SCENE,
+  hangs = false,
   children,
 }: {
   /** What the layer shows, as `data-part`: tests find the scene's parts by it. */
@@ -54,14 +57,23 @@ function Layer({
   className?: string;
   style?: CSSProperties & Vars;
   inShift?: boolean;
+  /** The canvas the box is on: the hero's, or the steps' section's below it (#577). */
+  canvas?: Canvas;
+  /**
+   * Whether it may hang below the canvas's bottom edge, over the section underneath: the hero's near clouds do (#577).
+   * Every other layer fades out just above that edge (`fadeAtBottom`), so the stairs and their light end with the
+   * hero, into the sky, never along a straight line.
+   */
+  hangs?: boolean;
   children: ReactNode;
 }) {
   const at = inShift ? shifted(box) : box;
+  const cut = hangs ? {} : fadeAtBottom(at, canvas);
   return (
     <svg
       className={[css.layer, className].filter(Boolean).join(' ')}
       viewBox={viewBox(at)}
-      style={{ ...percentBox(at), ...style }}
+      style={{ ...percentBox(at, canvas), ...cut, ...style }}
       data-part={part}
       focusable="false"
       aria-hidden
@@ -71,25 +83,50 @@ function Layer({
   );
 }
 
+/** How far above the canvas's bottom edge a layer that crosses it starts to fade out, in canvas units. */
+const BOTTOM_FADE = 70;
+
+/**
+ * The mask that fades a layer out over the last `BOTTOM_FADE` units above the canvas's bottom edge, and hides what lies
+ * below it; none for a layer that ends above the edge.
+ */
+function fadeAtBottom(box: Box, canvas: Canvas): CSSProperties {
+  if (box.y + box.height <= canvas.height) return {};
+  const at = (y: number) => `${String(round(((y - box.y) / box.height) * 100, 3))}%`;
+  const mask = `linear-gradient(to bottom, #000 ${at(canvas.height - BOTTOM_FADE)}, transparent ${at(canvas.height)})`;
+  return { maskImage: mask, WebkitMaskImage: mask };
+}
+
 /** A transform origin inside `box`, in percent, for a point of the canvas: what a breathing layer scales around. */
 function originIn(box: Box, x: number, y: number): string {
   return `${round(((x - box.x) / box.width) * 100, 2)}% ${round(((y - box.y) / box.height) * 100, 2)}%`;
 }
 
-/** A painted cloud, drifting across and back by its own width's share of its drift. */
-function CloudLayer({ cloud }: { cloud: Cloud }) {
+/**
+ * A painted cloud in a layer of its own. In the hero (the default) it drifts across and back by its own width's share
+ * of its drift. Elsewhere (`canvas`, #577) it holds still, painted with the filters `paint` names (`<paint>-paint` and
+ * `<paint>-paint-soft`, from `PaintFilters`), so a section can be drawn without the hero's definitions.
+ */
+export function CloudLayer({ cloud, canvas, paint = 'hero' }: { cloud: Cloud; canvas?: Canvas; paint?: string }) {
   const { spec, puffs, crown, gradient, id } = cloud;
   const { x, y, w, flat } = spec;
   const box = cloudBox(cloud);
   const drift = `${round((spec.amplitude / box.width) * 100, 3)}%`;
   const fill = ref(id);
+  const still = canvas !== undefined;
   return (
     <Layer
       part={`cloud-${cloud.depth}`}
       box={cloud.box}
       inShift={cloud.shifted}
-      className={css.drift}
-      style={{ opacity: spec.opacity, '--dur': `${spec.duration}s`, '--from': `-${drift}`, '--to': drift }}
+      canvas={canvas}
+      hangs={!still && cloud.depth === 'near'}
+      className={still ? undefined : css.drift}
+      style={
+        still
+          ? { opacity: spec.opacity }
+          : { opacity: spec.opacity, '--dur': `${spec.duration}s`, '--from': `-${drift}`, '--to': drift }
+      }
     >
       <defs>
         <linearGradient id={id} x1="0" y1={n(gradient.y1)} x2="0" y2={n(gradient.y2)} gradientUnits="userSpaceOnUse">
@@ -98,7 +135,7 @@ function CloudLayer({ cloud }: { cloud: Cloud }) {
           <stop offset="1" stopColor="#dbc39d" />
         </linearGradient>
       </defs>
-      <g filter={ref(spec.soft ? 'hero-paint-soft' : 'hero-paint')}>
+      <g filter={ref(spec.soft ? `${paint}-paint-soft` : `${paint}-paint`)}>
         {/* The shadowed base, tinted by the sky. */}
         <ellipse cx={x} cy={n(y + w * 0.015)} rx={n(w * 0.5)} ry={n(w * flat * 0.22)} fill="#9fb2dc" opacity="0.6" />
         {/* Each puff over a shaded twin a little below it: gouache volume. */}
@@ -129,6 +166,32 @@ function CloudLayer({ cloud }: { cloud: Cloud }) {
         ))}
       </g>
     </Layer>
+  );
+}
+
+/**
+ * The filters that make a cloud look painted, `<prefix>-paint` and its softer, hazier `<prefix>-paint-soft`, and the
+ * paper's grain, `<prefix>-grain`: the hero's (`hero`), and the same again for a section drawn in its style (#577),
+ * under its own ids so each part of the page stands on its own definitions.
+ */
+export function PaintFilters({ prefix }: { prefix: string }) {
+  return (
+    <>
+      <filter id={`${prefix}-paint`} x="-20%" y="-30%" width="140%" height="160%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.012" numOctaves="3" seed="7" result="n" />
+        <feDisplacementMap in="SourceGraphic" in2="n" scale="26" xChannelSelector="R" yChannelSelector="G" result="d" />
+        <feGaussianBlur in="d" stdDeviation="0.9" />
+      </filter>
+      <filter id={`${prefix}-paint-soft`} x="-20%" y="-30%" width="140%" height="160%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.009" numOctaves="3" seed="3" result="n" />
+        <feDisplacementMap in="SourceGraphic" in2="n" scale="34" xChannelSelector="R" yChannelSelector="G" result="d" />
+        <feGaussianBlur in="d" stdDeviation="5" />
+      </filter>
+      <filter id={`${prefix}-grain`}>
+        <feTurbulence type="fractalNoise" baseFrequency="0.78" numOctaves="3" stitchTiles="stitch" />
+        <feColorMatrix type="saturate" values="0" />
+      </filter>
+    </>
   );
 }
 
@@ -183,37 +246,10 @@ function SharedDefinitions() {
           <stop offset="0" stopColor="#7e8fc0" />
           <stop offset="1" stopColor="#6f86c4" stopOpacity="0" />
         </linearGradient>
-        <filter id="hero-paint" x="-20%" y="-30%" width="140%" height="160%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.012" numOctaves="3" seed="7" result="n" />
-          <feDisplacementMap
-            in="SourceGraphic"
-            in2="n"
-            scale="26"
-            xChannelSelector="R"
-            yChannelSelector="G"
-            result="d"
-          />
-          <feGaussianBlur in="d" stdDeviation="0.9" />
-        </filter>
-        <filter id="hero-paint-soft" x="-20%" y="-30%" width="140%" height="160%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.009" numOctaves="3" seed="3" result="n" />
-          <feDisplacementMap
-            in="SourceGraphic"
-            in2="n"
-            scale="34"
-            xChannelSelector="R"
-            yChannelSelector="G"
-            result="d"
-          />
-          <feGaussianBlur in="d" stdDeviation="5" />
-        </filter>
+        <PaintFilters prefix="hero" />
         <filter id="hero-rough" x="-5%" y="-5%" width="110%" height="110%">
           <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="11" result="n" />
           <feDisplacementMap in="SourceGraphic" in2="n" scale="2.6" xChannelSelector="R" yChannelSelector="G" />
-        </filter>
-        <filter id="hero-grain">
-          <feTurbulence type="fractalNoise" baseFrequency="0.78" numOctaves="3" stitchTiles="stitch" />
-          <feColorMatrix type="saturate" values="0" />
         </filter>
         <filter id="hero-glow-blur" x="-50%" y="-50%" width="200%" height="200%">
           <feGaussianBlur stdDeviation="22" />

@@ -1,10 +1,10 @@
 'use client';
 // xomoni.com's landing page on Fluent UI (ADR-0019), below its hero, telling Xomoni as *Your Brand Management System*
 // (#548, the founder's direction of 2026-12-02; #528 and #313 before): a service that designs the person's brand with
-// them, gives them their brand book and helps them live it on LinkedIn and X. How it works in four steps, the brand
-// book, the tools for LinkedIn and X (with everything about X: how the extension works there, its safety rules, the
-// risk and the install button), privacy for both, questions and a closing call to action. The hero, rendered on the
-// server, is `home-hero.tsx` (#571); `home-page.tsx` puts them together.
+// them, gives them their brand book and helps them live it on LinkedIn and X. The brand book, the tools for LinkedIn
+// and X (with everything about X: how the extension works there, its safety rules, the risk and the install button),
+// privacy for both, questions and a closing call to action. The hero and How it works, painted and rendered on the
+// server, are `home-hero.tsx` (#571) and `home-steps.tsx` (#577); `home-page.tsx` puts them together.
 //
 // `brandBook` is the `BRAND_BOOK` switch, read on the server and passed down, so the page stays static (#548). Off, the
 // brand book is *opening soon* everywhere and its calls to action become *Create your account*; nothing says it is
@@ -38,7 +38,7 @@ import { getImageProps } from 'next/image';
 import { type ReactNode, useId } from 'react';
 import { BRAND_BOOK_CONTENTS, BRAND_BOOK_LINKS, BRAND_BOOK_SECTION_COUNT } from '@/modules/brand/ui/facts';
 import { ButtonLink, TextLink } from '@/shared/ui/links';
-import { SERVICE_STATUS_LABEL, SERVICE_STEPS, type ServiceStatus, partText, statusOf } from '../domain/home';
+import { SERVICE_STATUS_LABEL, type ServiceStatus, statusOf } from '../domain/home';
 import { listedStores, storeInSentence } from '../domain/store-install';
 import { TOOLS, TOOL_STATUS_LABEL, type ToolStatus } from '../domain/tools';
 import {
@@ -57,7 +57,6 @@ import {
   X_STEPS,
   closingFor,
   faqFor,
-  stepIcon,
 } from './content';
 import { homeActions } from './actions';
 import { InstallOrSend } from './install-or-send';
@@ -239,23 +238,6 @@ const useStyles = makeStyles({
     lineHeight: '1.6',
   },
   smallText: { fontSize: tokens.fontSizeBase300, lineHeight: '1.55' },
-  stepNumber: {
-    margin: 0,
-    color: tokens.colorNeutralForeground3,
-    fontSize: tokens.fontSizeBase200,
-    fontVariantNumeric: 'tabular-nums',
-  },
-  stepNumberTop: { marginTop: tokens.spacingVerticalL, marginBottom: tokens.spacingVerticalXXS },
-  // A step's part with its own status, such as the coach: under the step's words, set off by a quiet background.
-  stepPart: {
-    margin: `${tokens.spacingVerticalM} 0 0`,
-    padding: `${tokens.spacingVerticalM} ${tokens.spacingHorizontalL}`,
-    borderRadius: tokens.borderRadiusLarge,
-    backgroundColor: tokens.colorNeutralBackground2,
-    color: tokens.colorNeutralForeground1,
-    fontSize: tokens.fontSizeBase300,
-    lineHeight: '1.55',
-  },
 
   // The brand book's contents: what it opens with, then the four layers, each with its sections.
   opening: {
@@ -460,13 +442,12 @@ const useStyles = makeStyles({
 });
 
 /**
- * Everything on the landing page below its hero, as the sections of `<main>`. `brandBook` is the `BRAND_BOOK` switch
+ * Everything on the landing page below How it works (`home-steps.tsx`, #577), as the sections of `<main>`. `brandBook` is the `BRAND_BOOK` switch
  * as the server read it (`modules/landing/server/home.ts`).
  */
 export function HomeSections({ brandBook }: { brandBook: boolean }) {
   return (
     <>
-      <HowItWorks brandBook={brandBook} />
       <BrandBook brandBook={brandBook} />
       <Tools />
       <Privacy brandBook={brandBook} />
@@ -551,49 +532,6 @@ function Actions({ brandBook, className }: { brandBook: boolean; className?: str
         {secondary.label}
       </ButtonLink>
     </div>
-  );
-}
-
-/**
- * The service in four steps (#548), each with where it stands: the first three open with the brand book, and the
- * content help of the fourth comes after it, while its coach opens with the book. A step not open yet is an outline.
- */
-function HowItWorks({ brandBook }: { brandBook: boolean }) {
-  const s = useStyles();
-  return (
-    <Section
-      id="how"
-      anchors={['brand']}
-      eyebrow="How it works"
-      title="From who you are to what you post, in four steps."
-      intro="Xomoni starts with you, not with a network: your brand is designed first, and everything you create follows it."
-    >
-      <ol className={mergeClasses(s.grid, s.twoThenFour)} aria-label="How Xomoni works, step by step">
-        {SERVICE_STEPS.map((step, i) => {
-          const status = statusOf(step.opens, brandBook);
-          return (
-            <li
-              key={step.id}
-              className={mergeClasses(s.card, s.compact, s.stack, status !== 'open' && s.outline)}
-              data-status={status}
-            >
-              <div className={s.cardHead}>
-                <Tile icon={stepIcon(step)} tone={status === 'open' ? 'brand' : 'neutral'} />
-                <StatusBadge status={status} />
-              </div>
-              <p className={mergeClasses(s.stepNumber, s.stepNumberTop)}>Step {i + 1}</p>
-              <h3 className={mergeClasses(s.cardTitle, s.flush)}>{step.title}</h3>
-              <p className={mergeClasses(s.cardText, s.smallText)}>{step.body}</p>
-              {step.part && (
-                <p className={s.stepPart} data-status={statusOf(step.part.opens, brandBook)}>
-                  {partText(step.part, brandBook)}
-                </p>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-    </Section>
   );
 }
 

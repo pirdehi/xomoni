@@ -37,6 +37,7 @@
     "test:tooling": "node --test 'tooling/*.test.mjs'",
     "remote-code:check": "npm run --silent build -w @xomoni/extension && node tooling/check-remote-code.mjs",
     "verify": "node tooling/verify.mjs",
+    "verify:changed": "node tooling/verify.mjs --changed",
     "prepare": "node tooling/install-git-hooks.mjs"
   },
   "devDependencies": {

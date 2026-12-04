@@ -11,7 +11,7 @@
 The [definition of done](https://github.com/pirdehi/xomoni/blob/main/docs/QUALITY-GATES.md#definition-of-done), item by item:
 
 - [ ] The task is linked above: `Closes #N`, `Fixes #N` or `Part of #N`
-- [ ] `npm run verify` passes (the pre-push hook runs it)
+- [ ] `npm run verify` passes (the pre-push hook runs its fast mode, `verify:changed`; CI runs all of it)
 - [ ] Doc comments on new exports; unit README updated if responsibility, files or dependencies changed
 - [ ] `docs/ARCHITECTURE.md` and an ADR updated if structure, rules or decisions changed
 - [ ] Backend tests (rules, use cases, engine, database) cover the new behavior, including failure and security cases

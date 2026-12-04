@@ -1,6 +1,8 @@
 #!/bin/sh
-# Runs the same quality gate as CI before anything reaches GitHub:
-# formatting, lint + code documentation, types, architecture rules, documentation, unit tests.
+# The local quality gate before anything reaches GitHub. By default it runs the fast mode, `npm run verify:changed`:
+# formatting and lint on the changed files, types for the workspaces they reach, the repository-wide checks, and the
+# unit tests that import a changed file, without coverage (tooling/verify-changed-lib.mjs). CI's `verify` job runs the
+# full suite on every pull request. `XOMONI_FULL_VERIFY=1 git push` runs the full suite here too.
 # Installed by `npm install` (tooling/install-git-hooks.mjs). See CONTRIBUTING.md.
 
 # git passes one line per ref: <local ref> <local sha> <remote ref> <remote sha>.
@@ -17,5 +19,9 @@ if ! git diff --quiet || ! git diff --cached --quiet; then
   echo "pre-push: note: you have uncommitted changes; they are checked as well."
 fi
 
-echo "pre-push: npm run verify"
-exec npm run --silent verify
+if [ "${XOMONI_FULL_VERIFY:-}" = 1 ]; then
+  echo "pre-push: npm run verify (XOMONI_FULL_VERIFY=1)"
+  exec npm run --silent verify
+fi
+echo "pre-push: npm run verify:changed (XOMONI_FULL_VERIFY=1 git push runs the full suite)"
+exec npm run --silent verify:changed

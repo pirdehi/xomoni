@@ -48,6 +48,18 @@ The routes in `apps/web/src/app` are thin by design (rule `web-routes-are-thin`)
 | End to end | CI job `e2e` | A flow fails, the browser reports a policy violation, or axe finds a serious or critical accessibility violation: the website's tests and the extension's in a real browser. `e2e` is a gate over its parts, each on a runner of its own (`e2e (website-1)` to `e2e (website-5)`, `e2e (extension-1)` to `e2e (extension-5)`, each suite split with Playwright's `--shard`; the extension's five since its suite outgrew two shards' 30 minutes in Edge, #412, and its last of four ran 28–30 minutes, #563, and the website's five for the same reason, three in #423, four in #548 and five in #563; every website shard with a Supabase of its own); a part that fails or is cancelled fails the gate. |
 | End to end in Edge | CI job `e2e-edge`, a required check since 2026-11-21 | The same, in Microsoft Edge, with its own parts (`e2e-edge (website-1)` and so on). |
 
+## Local and CI checks
+
+The same gate runs in two sizes:
+
+| Where | Command | What it runs |
+| --- | --- | --- |
+| Before every `git push` | `npm run verify:changed`, from `.githooks/pre-push` | The fast mode: formatting and lint on the changed files, types for the workspaces they reach, the quick repository-wide checks (architecture, documentation, README, test presence, scenarios), the tooling tests that read a changed file, the remote-code check when the extension changed, and `vitest related --run` for the changed files, without coverage ([what runs for which change](../CONTRIBUTING.md#before-every-push-the-fast-mode)). |
+| On request | `npm run verify`, or `XOMONI_FULL_VERIFY=1 git push` | The full suite: every check on every file, every unit test with coverage. |
+| Every pull request | CI's `verify` job | The full suite, on a clean runner, and the builds, `database`, `e2e` and `e2e-edge` jobs. |
+
+The fast mode exists because a busy laptop took 20 to 48 minutes for the full suite, and its timing tests failed for want of time, not for a fault. It can miss what CI then catches: a test that imports nothing the change touched, a type-aware lint error in an unchanged file, and coverage, which only the full suite measures. A push that changes `package.json` or `package-lock.json`, or a checkout with no `origin/main`, runs the full suite from the hook.
+
 ## Writing tests
 
 - **Test behavior, not implementation.** Components are queried by role, label and visible text, the way a person finds them. No snapshot tests.
@@ -154,6 +166,7 @@ A user scenario of the `a11y` category ([user scenarios](scenarios/README.md)) u
 
 ```bash
 npm test                                  # every workspace, with coverage
+npm run verify:changed                    # the pre-push gate: the tests related to your changes, without coverage
 npm test -w @xomoni/extension             # one workspace
 npx vitest run tests/ui -w @xomoni/extension    # a folder
 npm run tests:check                       # test presence

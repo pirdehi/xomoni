@@ -173,3 +173,5 @@ Playwright's Chromium is needed once: `npx playwright install chromium` in `apps
 Coverage reports are written to `coverage/` in each workspace (`index.html`).
 
 Vitest runs on half the machine's cores (`maxWorkers: '50%'` in each workspace's config). With a worker on every core, component tests ran past their waits whenever other apps were busy; with half, the suite is faster and passes every time.
+
+<!-- CI proof (throwaway, #581): a docs-only change. -->

@@ -32,13 +32,20 @@ export const LETTERS = {
   aspect: (OMONI.right - OMONI.left) / (OMONI.bottom - OMONI.top),
 };
 
-/** The whole logotype as an SVG file: the mark, then "omoni" in `ink`, with `pad` em units of space around it. */
-export function logotypeSvg({ ink = '#121514', pad = 0 } = {}) {
+/**
+ * The whole logotype as an SVG file: the mark, then "omoni" in `ink`, with `pad` em units of space around it. `mono`
+ * draws the mark in the letters' ink too, for one-colour printing; `ground` puts a rectangle of that color behind it.
+ */
+export function logotypeSvg({ ink = '#121514', pad = 0, mono = false, ground = null } = {}) {
   const [bl, bt, br, bb] = BOX;
   const scale = MARK_HEIGHT / (bb - bt);
   const markWidth = (br - bl) * scale;
   const top = OMONI.bottom - MARK_HEIGHT;
   const shift = markWidth + GAP - OMONI.left;
   const width = markWidth + GAP + (OMONI.right - OMONI.left);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${round(-pad)} ${round(top - pad)} ${round(width + 2 * pad)} ${round(MARK_HEIGHT + 2 * pad)}" role="img" aria-label="Xomoni"><g transform="translate(0 ${round(top)}) scale(${round(scale * 1000) / 1000}) translate(${round(-bl)} ${round(-bt)})">${markShapes()}</g><path transform="translate(${round(shift)} 0)" fill="${ink}" d="${OMONI.path}"/></svg>\n`;
+  const box = [-pad, top - pad, width + 2 * pad, MARK_HEIGHT + 2 * pad].map(round);
+  const back = ground
+    ? `<rect x="${box[0]}" y="${box[1]}" width="${box[2]}" height="${box[3]}" fill="${ground}"/>`
+    : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box.join(' ')}" role="img" aria-label="Xomoni">${back}<g transform="translate(0 ${round(top)}) scale(${round(scale * 1000) / 1000}) translate(${round(-bl)} ${round(-bt)})">${markShapes({ mono: mono ? ink : null })}</g><path transform="translate(${round(shift)} 0)" fill="${ink}" d="${OMONI.path}"/></svg>\n`;
 }

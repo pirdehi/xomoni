@@ -90,12 +90,24 @@ const DRAWINGS = [
   { file: 'docs/brand/xomoni-logotype-on-dark.svg', text: logotypeSvg({ ink: '#ffffff' }) },
   { file: 'apps/web/public/omoni.svg', text: lettersSvg() },
   { file: 'apps/extension/public/icons/omoni.svg', text: lettersSvg() },
+  // The files for people to use (docs/brand/logo), written by brand-files.mjs.
+  { file: 'docs/brand/logo/svg/xomoni-mark-colour.svg', text: markSvg() },
+  { file: 'docs/brand/logo/svg/xomoni-mark-black.svg', text: markSvg({ mono: '#000000' }) },
+  { file: 'docs/brand/logo/svg/xomoni-mark-white.svg', text: markSvg({ mono: '#ffffff' }) },
+  { file: 'docs/brand/logo/svg/xomoni-logotype-colour.svg', text: logotypeSvg() },
+  { file: 'docs/brand/logo/svg/xomoni-logotype-colour-on-dark.svg', text: logotypeSvg({ ink: '#ffffff' }) },
+  { file: 'docs/brand/logo/svg/xomoni-logotype-black.svg', text: logotypeSvg({ ink: '#000000', mono: true }) },
+  { file: 'docs/brand/logo/svg/xomoni-logotype-white.svg', text: logotypeSvg({ ink: '#ffffff', mono: true }) },
 ];
 
 describe('the SVG copies are written by make-icons.mjs (#579)', () => {
   for (const { file, text } of DRAWINGS)
     it(`${file} matches the drawing`, () => {
-      assert.equal(readFileSync(join(ROOT, file), 'utf8'), text, `${file} is stale: run npm run icons`);
+      assert.equal(
+        readFileSync(join(ROOT, file), 'utf8'),
+        text,
+        `${file} is stale: run npm run icons and npm run brand:files -w @xomoni/extension`,
+      );
     });
 
   it('holds no script, no outside reference and no font: the letters are outlines', () => {
@@ -201,6 +213,61 @@ describe('the logotype (#579, ADR-0054)', () => {
     const onDark = logotypeSvg({ ink: '#ffffff' });
     assert.match(onDark, /fill="#ffffff"/);
     for (const hex of ['#f04438', '#fdb022', '#12b76a', '#2e90fa']) assert.ok(onDark.includes(hex), hex);
+  });
+
+  it('has a one-colour version, the mark in the letters’ ink, with no gradient and no other color', () => {
+    for (const ink of ['#000000', '#ffffff']) {
+      for (const svg of [markSvg({ mono: ink }), logotypeSvg({ ink, mono: true })]) {
+        assert.doesNotMatch(svg, /linearGradient|url\(#/);
+        assert.deepEqual([...new Set(svg.match(/#[0-9a-f]{6}/g))], [ink]);
+      }
+    }
+  });
+
+  it('fills a ground behind the logo when asked, with room around it, and none otherwise', () => {
+    assert.doesNotMatch(markSvg(), /<rect/);
+    assert.doesNotMatch(logotypeSvg(), /<rect/);
+    const mark = markSvg({ ground: '#000000', pad: 14 });
+    const [x, y, width, height] = mark
+      .match(/viewBox="([^"]+)"/)[1]
+      .split(' ')
+      .map(Number);
+    assert.ok(mark.includes(`<rect x="${x}" y="${y}" width="${width}" height="${height}" fill="#000000"/>`));
+    assert.ok(Math.abs(width - (BOX[2] - BOX[0] + 28)) < 0.01);
+    assert.match(logotypeSvg({ ink: '#ffffff', ground: '#000000', pad: 120 }), /<rect [^>]*fill="#000000"\/>/);
+  });
+
+  it('keeps every file of each version in docs/brand/logo: SVG, PNG and PDF, transparent and on its ground', () => {
+    const names = (kind) => readdirSync(join(ROOT, 'docs/brand/logo', kind)).sort();
+    const versions = [
+      'logotype-black',
+      'logotype-colour',
+      'logotype-colour-on-dark',
+      'logotype-white',
+      'mark-black',
+      'mark-colour',
+      'mark-white',
+    ];
+    const grounds = [
+      'logotype-black-on-white',
+      'logotype-colour-on-black',
+      'logotype-colour-on-white',
+      'logotype-white-on-black',
+      'mark-black-on-white',
+      'mark-colour-on-black',
+      'mark-colour-on-white',
+      'mark-white-on-black',
+    ];
+    assert.deepEqual(names('svg'), versions.map((name) => `xomoni-${name}.svg`).sort());
+    for (const kind of ['png', 'pdf']) {
+      assert.deepEqual(names(kind), [...versions, ...grounds].map((name) => `xomoni-${name}.${kind}`).sort());
+      for (const name of names(kind)) {
+        const head = readFileSync(join(ROOT, 'docs/brand/logo', kind, name))
+          .subarray(0, 5)
+          .toString('latin1');
+        assert.ok(kind === 'png' ? head.startsWith('\x89PNG') : head === '%PDF-', name);
+      }
+    }
   });
 
   it('gives the interfaces the letters alone, black, to use as a mask in the text’s color', () => {

@@ -103,9 +103,9 @@ Xomoni's mark is an X drawn as a chromosome, with a dot above it, so it also rea
   - the website's `src/app/icon.png`, `src/app/apple-icon.png` (on white, since Apple shows transparent pixels as black), `public/logo.png` and `public/omoni.svg`;
   - the master files in [`docs/brand`](../../docs/brand): `xomoni-mark.svg`, `xomoni-mark-512.png`, `xomoni-logotype.svg` and `xomoni-logotype-on-dark.svg`.
 
-  `npm run store:images` writes the stores' icons, and screenshots that show the sidebar's logo.
+  `npm run store:images` writes the stores' icons, and screenshots that show the sidebar's logo. `npm run brand:files` ([`scripts/brand-files.mjs`](scripts/brand-files.mjs)) writes the files people use outside the code into [`docs/brand/logo`](../../docs/brand/logo): the mark and the logotype in colour, black and white, as SVG, PNG and PDF ([which file to use](../../docs/brand/README.md)).
 - **Checked.** `tooling/brand.test.mjs` fails when a committed copy no longer matches the drawing, has the wrong size, or loses a colour or the head at 16 pixels. It also fails when an interface writes X as a glyph instead of its name.
-- **Changing it.** Edit `scripts/icon.mjs` or `scripts/logotype.mjs`, run both commands, and commit the files they write.
+- **Changing it.** Edit `scripts/icon.mjs` or `scripts/logotype.mjs`, run the three commands, and commit the files they write.
 
 ## Moving to a new Xomoni
 

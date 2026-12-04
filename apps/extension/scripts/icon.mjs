@@ -190,9 +190,10 @@ const fixed = (n) => String(Math.round(n * 100) / 100);
 
 /**
  * The mark's shapes as SVG, in the drawing's units and unboxed: gradients, the two strands (the back one first) with
- * their caps, and the head. `id` prefixes the gradients' ids, so two marks can share a page.
+ * their caps, and the head. `id` prefixes the gradients' ids, so two marks can share a page. `mono` draws the whole
+ * figure in that one color instead, for one-colour printing: its black and its white versions.
  */
-export function markShapes(id = 'xomoni') {
+export function markShapes({ id = 'xomoni', mono = null } = {}) {
   const gradients = STRANDS.map(({ dir, from, to }, i) => {
     const [a, b] = ends(dir);
     return `<linearGradient id="${id}-${i}" gradientUnits="userSpaceOnUse" x1="${fixed(a.x)}" y1="${a.y}" x2="${fixed(b.x)}" y2="${b.y}"><stop offset="${BLEND[0]}" stop-color="${hex(from)}"/><stop offset="${BLEND[1]}" stop-color="${hex(to)}"/></linearGradient>`;
@@ -202,15 +203,24 @@ export function markShapes(id = 'xomoni') {
       .map(([x, y]) => `${fixed(x)} ${fixed(y)}`)
       .join('L')}Z`;
     const caps = ends(dir).map((end) => `<circle cx="${fixed(end.x)}" cy="${end.y}" r="${LIMB}"/>`);
-    return `<g fill="url(#${id}-${i})"><path d="${path}"/>${caps.join('')}</g>`;
+    return `<g${mono ? '' : ` fill="url(#${id}-${i})"`}><path d="${path}"/>${caps.join('')}</g>`;
   }).reverse();
-  return `<defs>${gradients.join('')}</defs><g transform="rotate(${LEAN} 50 50)">${strands.join('')}<circle cx="${HEAD.x}" cy="${HEAD.y}" r="${HEAD.r}" fill="${hex(COLORS.red)}"/></g>`;
+  const head = `<circle cx="${HEAD.x}" cy="${HEAD.y}" r="${HEAD.r}"${mono ? '' : ` fill="${hex(COLORS.red)}"`}/>`;
+  const figure = `<g transform="rotate(${LEAN} 50 50)"${mono ? ` fill="${mono}"` : ''}>${strands.join('')}${head}</g>`;
+  return mono ? figure : `<defs>${gradients.join('')}</defs>${figure}`;
 }
 
-/** The mark alone as an SVG file, boxed tightly: the brand's master drawing. */
-export function markSvg() {
+/**
+ * The mark alone as an SVG file, boxed tightly: the brand's master drawing. `mono` draws it in one color; `ground`
+ * puts a rectangle of that color behind it, with `pad` units of room around the figure.
+ */
+export function markSvg({ mono = null, ground = null, pad = 0 } = {}) {
   const [left, top, right, bottom] = BOX;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${fixed(left)} ${fixed(top)} ${fixed(right - left)} ${fixed(bottom - top)}" role="img" aria-label="Xomoni">${markShapes()}</svg>\n`;
+  const box = [left - pad, top - pad, right - left + 2 * pad, bottom - top + 2 * pad].map(fixed);
+  const back = ground
+    ? `<rect x="${box[0]}" y="${box[1]}" width="${box[2]}" height="${box[3]}" fill="${ground}"/>`
+    : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box.join(' ')}" role="img" aria-label="Xomoni">${back}${markShapes({ mono })}</svg>\n`;
 }
 
 /** Samples per pixel along each side: 8 × 8, enough for smooth edges at 16 pixels. */

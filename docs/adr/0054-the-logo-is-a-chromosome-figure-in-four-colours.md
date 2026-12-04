@@ -25,7 +25,7 @@ ADR-0035 refused any letter X, because Xomoni works on X and a mark like X Corp'
    - the website's favicon, Apple touch icon (on white, since Apple shows transparent pixels as black) and header logo, which Supabase's emails also load, and `public/omoni.svg`;
    - the master files in `docs/brand`: the mark as SVG and as a 512-pixel PNG, and the logotype for light and for dark grounds.
 
-   `npm run store:images -w @xomoni/extension` writes the stores' icons, screenshots and promo tile. `tooling/brand.test.mjs` fails when a committed copy no longer matches the drawing.
+   `npm run store:images -w @xomoni/extension` writes the stores' icons, screenshots and promo tile. `npm run brand:files -w @xomoni/extension` writes the files people use outside the code into `docs/brand/logo`: the mark and the logotype in colour, in colour for dark grounds, in black and in white, as SVG, PNG and PDF. `tooling/brand.test.mjs` fails when a committed copy no longer matches the drawing.
 5. **This replaces decision 1 of ADR-0035** (the shoe prints) and its refusal of a letter. Decisions 2 to 4 of ADR-0035 stand: one drawing, no platform's mark for Xomoni or for the platform, and the exception for a third party's own button.
 6. **The mark stays clear of X Corp's.** It is a figure in four colours with a head, round limbs and a lean; X Corp's mark is a black-and-white geometric letter. Xomoni never draws the mark in one flat colour on a dark square or disc, never sets it beside X's name as if it named X, and still names X in words only.
 
@@ -36,7 +36,7 @@ ADR-0035 refused any letter X, because Xomoni works on X and a mark like X Corp'
 - The interfaces show the logotype with the letters as a mask image, so they follow the theme's text color, and keep the word *Xomoni* as text for screen readers.
 - **A store reviewer may still read an X-shaped mark on an extension that works on X as a reference to X.** The mark is far from X Corp's, but ADR-0035's risk is no longer zero. If a store refuses the listing for it, the fallback is to submit the mark with the logotype, where it clearly reads as the first letter of *Xomoni*, and to answer the refusal with this ADR.
 - The letters are outlines of Outfit, under the SIL Open Font License 1.1 (`licenses/fonts/Outfit-OFL.txt`). No interface loads the font.
-- A change to the mark is a change to `icon.mjs`, followed by both commands. The tests say which copy is stale.
+- A change to the mark is a change to `icon.mjs`, followed by the three commands. The tests say which copy is stale.
 
 ## Alternatives considered
 

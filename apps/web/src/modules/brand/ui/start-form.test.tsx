@@ -47,7 +47,8 @@ describe('StartForm (#541)', () => {
     render(<StartForm profile={null} started={false} />);
     const consent = screen.getByRole('region', { name: 'How your brand data is used' });
     for (const point of CONSENT_POINTS) expect(consent).toHaveTextContent(point);
-    expect(consent).toHaveTextContent('Xomoni’s administrators can view your answers');
+    expect(consent).toHaveTextContent('Xomoni’s technical and support team can see your answers');
+    expect(consent).toHaveTextContent('unless a court order legally requires it');
     expect(consent).toHaveTextContent('Z.ai');
     expect(within(consent).getByRole('link', { name: /privacy policy/ })).toHaveAttribute(
       'href',

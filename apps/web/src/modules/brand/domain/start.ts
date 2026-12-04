@@ -8,7 +8,7 @@ import { charCount } from './text';
  * The version of the consent text the start page shows. `brand_start` records it with the time, and a person whose
  * recorded version is another one is asked to read and agree again before a test. Change it whenever the text changes.
  */
-export const BRAND_CONSENT_VERSION = 'brand-2026-12-01';
+export const BRAND_CONSENT_VERSION = 'brand-2026-12-04';
 
 /** The longest goal, in characters, as `brand_profiles.goal` allows. */
 export const GOAL_MAX = 500;

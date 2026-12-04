@@ -60,10 +60,11 @@ export const NOT_A_DIAGNOSIS = 'Brand insight, not a diagnosis. For people 18 an
 
 /**
  * The brand book's privacy in one line, from the privacy policy's section (#547) and the consent: kept on Xomoni's
- * server, seen by its administrators only to support the person and with every view logged, sent to the AI processor,
- * and the person's to download or delete.
+ * server, seen by its technical and support team only to support the person and develop the product, with every view
+ * logged, never sold or shared outside Xomoni unless a court order requires it, sent to the AI processor, and the
+ * person's to download or delete.
  */
-export const BRAND_PRIVACY_LINE = `Your answers are kept on Xomoni’s server. Xomoni’s administrators can view them to support you, and every view is logged. They are sent to our AI processor, ${BRAND_BOOK_AI.name}, to write your results. Download or delete them at any time.`;
+export const BRAND_PRIVACY_LINE = `Your answers are kept on Xomoni’s server. Only Xomoni’s technical and support team can view them, to support you and develop the product, and every view is logged. We never sell them or share them with any other company or organisation, unless a court order requires it. They are sent to our AI processor, ${BRAND_BOOK_AI.name}, to write your results. Download or delete them at any time.`;
 
 /** The words of the link to the privacy policy's brand book section, as the account page's card says it. */
 export const BRAND_PRIVACY_LINK = 'How your brand data is kept';
@@ -71,7 +72,8 @@ export const BRAND_PRIVACY_LINK = 'How your brand data is kept';
 /** What the brand book keeps, and where, for the privacy section's card: the same facts as `BRAND_PRIVACY_LINE`. */
 export const BRAND_DATA = [
   'Your answers, results, analyses and brand book, kept on Xomoni’s server',
-  'Seen by Xomoni’s administrators only to support you and improve quality, every view logged',
+  'Seen only by Xomoni’s technical and support team, to support you and develop the product, every view logged',
+  'Never sold or shared with another company or organisation, unless a court order requires it',
   `Sent to our AI processor, ${BRAND_BOOK_AI.name}, to write your results`,
   'Yours to download or delete at any time',
 ];
@@ -196,7 +198,7 @@ const BRAND_BOOK_QUESTIONS: Question[] = [
   },
   {
     q: 'Who can see my answers?',
-    a: 'You, and Xomoni’s administrators, who can view your answers, results, analyses and brand book to support you and to improve the quality of what Xomoni makes. Every view of theirs is logged. Nobody else can read them, and we never sell them or use them for advertising.',
+    a: 'You, and Xomoni’s technical and support team, who can view your answers, results, analyses and brand book only to support you and to develop the product. Every view of theirs is logged. We never sell your data or give it to any other company, organisation or authority, for commercial or any other purpose, unless a court order legally requires it, and we never use it for advertising.',
   },
   {
     q: 'Which AI writes it, and where does my data go?',

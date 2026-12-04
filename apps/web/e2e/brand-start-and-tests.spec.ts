@@ -46,8 +46,10 @@ test.describe('the brand book’s start and tests (#541)', { tag: ['@task-541'] 
     await page.goto('/brand/start');
     const consent = page.getByRole('region', { name: 'How your brand data is used' });
     await expect(consent).toContainText(
-      'Xomoni’s administrators can view your answers, results, analyses and brand book',
+      'Xomoni’s technical and support team can see your answers, results, analyses and brand book',
     );
+    await expect(consent).toContainText('never sells your brand data');
+    await expect(consent).toContainText('unless a court order legally requires it');
     await expect(consent).toContainText('sent to Xomoni’s AI processor');
     await expect(consent).toContainText('delete all of your brand data, or download it');
     await expect(consent.getByRole('link', { name: /privacy policy/ })).toHaveAttribute('href', '/privacy#brand-book');

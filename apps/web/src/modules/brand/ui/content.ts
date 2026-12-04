@@ -1,6 +1,6 @@
 // The brand book's words on the start page, the tests and the results (#541). Plain, non-clinical: the tests give
-// brand insight, never a diagnosis (ADR-0052). What is stored, who sees it and which AI processor reads the answers
-// follow ADR-0050 and ADR-0051; the privacy policy's section on the brand book says it in full.
+// brand insight, never a diagnosis (ADR-0052). What is stored, who sees it, that it is never sold or shared outside
+// Xomoni without a court order, and which AI processor reads the answers follow ADR-0050 and ADR-0051; the privacy policy's section on the brand book says it in full.
 import { BRAND_AI_PROCESSOR } from '../domain/privacy';
 
 /** The note on every test and result. */
@@ -14,10 +14,14 @@ export const START_LEAD =
 export const ALREADY_STARTED =
   'You’ve already started. Change your answers here and agree again, or go on to your tests.';
 
-/** The consent's summary: what is stored, who can see it, the AI processor, and deleting and downloading. */
+/**
+ * The consent's summary: what is stored, who can see it (the technical and support team), that it is never sold or
+ * shared outside Xomoni unless a court order requires it, the AI processor, and deleting and downloading.
+ */
 export const CONSENT_POINTS: readonly string[] = [
   'Xomoni stores your goal, role and career stage, your answers to the tests and their results on its server, and later your interview, analyses and brand book.',
-  'Xomoni’s administrators can view your answers, results, analyses and brand book, to support you and to improve the quality of what Xomoni makes. Every view is logged.',
+  'Xomoni’s technical and support team can see your answers, results, analyses and brand book, only to support you and to develop the product. Every view is logged.',
+  'Xomoni never sells your brand data and never gives it to any other company, organisation or authority, for commercial or any other purpose, unless a court order legally requires it. Only the services that run Xomoni for us handle it, under contract and only to provide Xomoni: our hosting, and the AI processor below.',
   `Your answers are sent to Xomoni’s AI processor, ${BRAND_AI_PROCESSOR.name}, to make your analyses and your brand book.`,
   'You can delete all of your brand data, or download it, at any time.',
   'The tests give brand insight, not a psychological assessment. They are for people 18 or over.',

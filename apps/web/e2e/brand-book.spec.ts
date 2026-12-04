@@ -16,6 +16,7 @@ import {
 } from './support/brand-book';
 import { hydrated } from './support/hydration';
 import { expect, test } from './support/test';
+import { BRAND_CONSENT_VERSION } from '../src/modules/brand/domain/start';
 
 // The brand book (#543), against the local stack with the synthetic seed's made-up tests and prompts, and the fake AI
 // that playwright.config.ts runs the site with: it writes each of the twenty sections in its shape, and plays the brand
@@ -312,7 +313,7 @@ test.describe('the brand book (#543)', { tag: ['@task-543'] }, () => {
       goal: 'Be known for clear product writing',
       role: 'Technical writer',
       career_stage: 'Mid-career',
-      consent_version: 'brand-2026-12-01',
+      consent_version: BRAND_CONSENT_VERSION,
     });
     expect(error).toBeNull();
     await alertOf(page).getByRole('button', { name: 'Try again' }).click();

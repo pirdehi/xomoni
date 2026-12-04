@@ -6,6 +6,7 @@ import { createConfirmedUser } from './support/admin';
 import { PASSWORD, signInToDashboard } from './support/flows';
 import { expect, test } from './support/test';
 import { apiSignIn } from './support/two-factor';
+import { BRAND_CONSENT_VERSION } from '../src/modules/brand/domain/start';
 
 // Privacy, terms and consent for brand data, and downloading and deleting it (docs/scenarios/547-brand-privacy.md,
 // #547, ADR-0050): the privacy policy's #brand-book section, the terms' clause, and *Your brand data* on /account,
@@ -13,7 +14,7 @@ import { apiSignIn } from './support/two-factor';
 // session: `brand_start` with the website's consent version, then an interview answer and a coach question. The
 // database is read with the local stack's service-role key only to check what is left after a deletion.
 
-const CONSENT_VERSION = 'brand-2026-12-01';
+const CONSENT_VERSION = BRAND_CONSENT_VERSION;
 const api = () => process.env.SUPABASE_URL ?? '';
 
 /** A fresh address per test, from a secure random id. */

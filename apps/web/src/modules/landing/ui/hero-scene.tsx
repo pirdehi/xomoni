@@ -14,6 +14,9 @@ import {
   TRAVELLER,
   TRAVELLER_AT,
   TRAVELLER_LEAN,
+  TRAVELLER_RIG,
+  limb,
+  type Point,
   type TravellerPart,
   cloudBox,
   heroScene,
@@ -230,8 +233,8 @@ function SharedDefinitions() {
           <stop offset="0.86" stopColor="#fff" />
           <stop offset="1" stopColor="#fff" stopOpacity="0.5" />
         </linearGradient>
-        <mask id="hero-ghost" maskUnits="userSpaceOnUse" x="-40" y="-190" width="110" height="200">
-          <rect x="-40" y="-190" width="110" height="200" fill={ref('hero-ghost-fade')} />
+        <mask id="hero-ghost" maskUnits="userSpaceOnUse" x="-50" y="-205" width="120" height="215">
+          <rect x="-50" y="-205" width="120" height="215" fill={ref('hero-ghost-fade')} />
         </mask>
         {PLANE_PARTS.map((part) => (
           <clipPath key={part} id={`hero-clip-${part}`}>
@@ -275,8 +278,8 @@ const DOORWAY_BOX: Box = { x: 978, y: 236, width: 224, height: 556 };
 const SPILL_BOX: Box = { x: 556, y: 716, width: 616, height: 188 };
 const STAIRS_BOX: Box = { x: 512, y: 744, width: 662, height: 264 };
 /** The traveller's own box, in their local units (the back toe at 0, 0). */
-const TRAVELLER_BOX: Box = { x: -34, y: -190, width: 104, height: 206 };
-const AURA_BOX: Box = { x: -68, y: -232, width: 168, height: 282 };
+const TRAVELLER_BOX: Box = { x: -44, y: -208, width: 108, height: 220 };
+const AURA_BOX: Box = { x: -72, y: -246, width: 176, height: 300 };
 const MIST_BOX: Box = { x: -20, y: -34, width: 78, height: 46 };
 
 /** A box of the traveller's, on the canvas (still in the door's group). */
@@ -289,7 +292,7 @@ const PAINT_GRADIENTS: readonly [string, number, number, readonly [number, strin
   [
     'hero-jacket',
     -8,
-    36,
+    38,
     [
       [0, '#3c4c7c', 1],
       [0.5, '#546a9f', 1],
@@ -298,8 +301,8 @@ const PAINT_GRADIENTS: readonly [string, number, number, readonly [number, strin
   ],
   [
     'hero-sleeve-near',
-    -10,
-    9,
+    -28,
+    -2,
     [
       [0, '#2f3e6c', 1],
       [1, '#4d6199', 1],
@@ -307,8 +310,8 @@ const PAINT_GRADIENTS: readonly [string, number, number, readonly [number, strin
   ],
   [
     'hero-sleeve-far',
-    32,
-    39,
+    30,
+    46,
     [
       [0, '#6f83b8', 1],
       [0.55, '#b3bfe0', 1],
@@ -337,22 +340,13 @@ const PAINT_GRADIENTS: readonly [string, number, number, readonly [number, strin
   // The door's light across the jacket's far side, from the cloth's own blue into warm light at its edge.
   [
     'hero-lit',
-    18,
-    36,
+    19,
+    38,
     [
       [0, '#8ea0cf', 0],
       [0.45, '#9fb0d8', 0.85],
       [0.8, '#c9c3b4', 1],
       [1, '#e8d6b0', 1],
-    ],
-  ],
-  [
-    'hero-sleeve-lit',
-    -2,
-    9,
-    [
-      [0, '#7d91c5', 0],
-      [1, '#8a9dcd', 0.8],
     ],
   ],
 ];
@@ -363,11 +357,14 @@ const TRAVELLER_PAINT: Record<TravellerPart, string> = {
   frontLeg: ref('hero-trousers-front'),
   backFoot: '#2f3858',
   frontFoot: '#3a4568',
-  farSleeve: ref('hero-sleeve-far'),
-  farHand: '#d9a079',
+  upperArmR: ref('hero-sleeve-far'),
+  forearmR: ref('hero-sleeve-far'),
+  handR: '#d9a079',
   jacket: ref('hero-jacket'),
-  nearSleeve: ref('hero-sleeve-near'),
-  nearHand: '#c48b65',
+  upperArmL: ref('hero-sleeve-near'),
+  forearmL: ref('hero-sleeve-near'),
+  handL: '#c48b65',
+  fingers: '#c48b65',
   neck: '#c08a66',
   collar: '#5d72aa',
   face: '#d7a07a',
@@ -375,132 +372,188 @@ const TRAVELLER_PAINT: Record<TravellerPart, string> = {
   ear: '#d29a72',
 };
 
+/** Where the door's light comes from, as a unit vector in the traveller's units: up and to the right. */
+const LIGHT: Point = { x: 0.62, y: -0.78 };
+
+/** A plane of light or shade on a part, kept inside it: [part, path, fill, opacity]. */
+type Plane = readonly [TravellerPart, string, string, number];
+
 /**
- * The planes of light and shade laid on a part and kept inside it: [part, path, fill, opacity], in the order painted.
- * The jacket: its near half in shade, its far side lit by the door, the shoulders' top edge, the collar's shadow, one
- * fold under the arm, a shoulder blade, the hem. The near sleeve: lit along the torso, shaded on its outer edge, folded
- * at the elbow, with a cuff. The hand: shade, knuckles, thumb. The neck under the hair and jaw. The collar's lit top
- * edge and underside. The cheekbone and the jaw. The hair: the crown lit with a hot edge, the nape dark, a mid-tone
- * over the ear, clumps cut into the mass. The ear's hollow.
+ * The two planes a limb gets from the door's light: a shade plane shifted away from the light, then a thinner lit
+ * plane shifted towards it, both thinner capsules of the same limb, clipped to it.
  */
-const PLANES: readonly [TravellerPart, string, string, number][] = [
-  ['farSleeve', 'M32 -139 C33.4 -130 33.6 -120 33.2 -110 L31.8 -110 C32.2 -120 32 -130 31 -137 Z', '#4d5f98', 0.6],
-  ['jacket', 'M-8 -150 L13 -150 C12 -128 12.6 -106 13.4 -82 L-8 -82 Z', '#2f3f6e', 0.3],
+function limbPlanes(
+  part: TravellerPart,
+  a: Point,
+  ra: number,
+  b: Point,
+  rb: number,
+  lit: string,
+  shade: string,
+): readonly Plane[] {
+  const off = (k: Point, s: number): Point => ({ x: k.x + LIGHT.x * s, y: k.y + LIGHT.y * s });
+  return [
+    [part, limb(off(a, -ra * 0.5), ra * 0.78, off(b, -rb * 0.5), rb * 0.78, 0.6), shade, 0.55],
+    [part, limb(off(a, ra * 0.45), ra * 0.5, off(b, rb * 0.45), rb * 0.5, 0.2), lit, 0.8],
+  ];
+}
+
+const rig = TRAVELLER_RIG;
+
+/**
+ * The planes of light and shade laid on each part, in the order painted. The far arm's shade and light. The jacket:
+ * its near half in shade, its far side lit by the door, the shoulders' top edge, the collar's shadow, the tension folds
+ * from the raised arm's armpit towards the far hip, a shoulder blade, the hem and its gathering. The near arm's shade
+ * and light, the sleeve gathered at the elbow, the cuff slipped down the raised forearm. The hands: the back of the
+ * raised hand lit on its door side and shaded on its outer edge, the far hand at the hip. The neck, stretched as the
+ * head tilts up, shaded under the hair and lit on its far side. The collar's lit top edge and underside. The cheekbone
+ * and the jaw. The hair: the crown lit with a hot edge towards the door, the nape dark, a mid-tone over the ear, clumps
+ * cut into the mass. The ear's hollow.
+ */
+const PLANES: readonly Plane[] = [
+  ...limbPlanes('upperArmR', rig.shoulderR, 7, rig.elbowR, 6, '#aab6dc', '#3a4a7c'),
+  ...limbPlanes('forearmR', rig.elbowR, 6, rig.wristR, 4.6, '#b6c0e0', '#3a4a7c'),
+  ['jacket', 'M-8 -152 L14 -152 C13 -128 13.6 -106 14.4 -82 L-8 -82 Z', '#2f3f6e', 0.3],
   [
     'jacket',
-    'M18 -150 L35 -139 C36 -126 36.6 -110 35.6 -98 C35.6 -92 35 -88 34 -86 L22.4 -84.2 C24 -100 23.4 -120 20.4 -140 C19.8 -144.6 19 -148 18 -150 Z',
+    'M19 -151 L37 -139 C38 -126 38 -112 36.6 -100 C36.4 -94 35.8 -89 35 -86 L23.4 -84.2 C25 -100 24.4 -120 21.4 -140 C20.8 -144.6 20 -148 19 -151 Z',
     ref('hero-lit'),
     1,
   ],
   [
     'jacket',
-    'M-4 -141 C2 -146 8 -149 13 -150.5 L23 -150 C28 -148.6 32.6 -144.4 35 -139 L33 -138.4 C30.6 -143 26.6 -146.6 22.6 -148 L13.6 -148.4 C9 -147 3.6 -144.2 -2.4 -139.6 Z',
+    'M-3 -143 C3 -148 8 -150.4 12 -151 L24 -150 C29 -148.6 34 -144 37 -139 L35 -138.4 C32.6 -143 28 -147 23.6 -148 L12.6 -149 C8.6 -148 3.6 -146 -1.4 -141.6 Z',
     '#a6b4dd',
     0.6,
   ],
-  ['jacket', 'M6.6 -146.6 C11 -143.4 20 -143 27.4 -146.4 C24 -140.6 11 -140.4 6.6 -146.6 Z', '#2b3a66', 0.55],
-  ['jacket', 'M3.4 -126 C8.4 -117 11 -106 10 -92 L6.4 -92 C7.2 -106 5.4 -115 1.4 -123 Z', '#2b3a66', 0.45],
+  ['jacket', 'M6.4 -146.4 C11 -143.2 20 -142.8 28 -146.4 C24.4 -140.4 11 -140.2 6.4 -146.4 Z', '#2b3a66', 0.55],
+  ['jacket', 'M-5 -134 C6 -124 18 -110 31 -94 L29.2 -93 C16.6 -108 5 -121 -5.8 -131.6 Z', '#2b3a66', 0.5],
+  ['jacket', 'M-5.6 -126 C4 -117 14 -106 24 -94 L22.6 -93.4 C12.8 -104.6 3.2 -115 -6 -124 Z', '#2b3a66', 0.32],
+  [
+    'jacket',
+    'M-2.6 -134.6 C4.4 -126 12 -116 20 -103 L18.4 -102.6 C10.6 -114.6 3 -124.4 -3.6 -132.6 Z',
+    '#8a9dcd',
+    0.35,
+  ],
   ['jacket', 'M24 -144 C29 -140 30.6 -132 29 -124 C26.6 -128 24.6 -134 23 -142 Z', '#a9b8e0', 0.35],
-  ['jacket', 'M-2 -85 C10 -83.2 26 -83.6 34 -86 L34.4 -89 C26 -86.8 10 -86.4 -2.6 -88 Z', '#2b3a66', 0.45],
-  ['jacket', 'M8 -84 L10.4 -84 L9.4 -88.6 Z', '#26345c', 0.5],
-  ['jacket', 'M20 -84 L22.4 -84 L21 -88.2 Z', '#26345c', 0.5],
+  ['jacket', 'M-1 -86.4 C12 -84 27 -84 35 -86 L35.4 -89 C27 -86.8 12 -86.8 -1.6 -89.2 Z', '#2b3a66', 0.45],
+  ['jacket', 'M9 -84.4 L11.4 -84.2 L10.4 -89 Z', '#26345c', 0.5],
+  ['jacket', 'M21 -84 L23.4 -84 L22 -88.4 Z', '#26345c', 0.5],
+  ...limbPlanes('upperArmL', rig.shoulderL, 8.2, rig.elbowL, 7.2, '#8498cb', '#243258'),
+  ...limbPlanes('forearmL', rig.elbowL, 7, rig.wristL, 5.2, '#8a9dcd', '#243258'),
   [
-    'nearSleeve',
-    'M6.4 -140 C5.2 -136 4.4 -132 4 -128 C3 -124 2.2 -120 1.8 -116 C3.2 -112 5.2 -108 6.5 -104 C7.4 -101.4 8 -98.6 8.4 -96.2 L-2 -96 C-2 -108 -3 -124 -3 -140 Z',
-    ref('hero-sleeve-lit'),
-    1,
-  ],
-  ['nearSleeve', 'M-6 -141 C-2 -144.2 3.6 -143.4 6.4 -140 C3.4 -139.6 -1 -140 -5 -138.6 Z', '#8c9ed0', 0.7],
-  [
-    'nearSleeve',
-    'M-10 -116 C-10 -124 -9.4 -132 -7.4 -138 L-5 -137 C-7 -132 -7.6 -124 -7.6 -116 C-7.2 -108 -5.8 -102 -3.6 -95 L-6.2 -95.6 C-8.2 -101 -9.6 -108 -10 -116 Z',
-    '#243258',
-    0.55,
-  ],
-  [
-    'nearSleeve',
-    'M-9.8 -117 C-6.6 -114.8 -2.4 -114.4 1 -115.6 L1.2 -113.8 C-2.4 -112.6 -6.8 -113 -9.6 -115 Z',
+    'upperArmL',
+    'M-24.6 -149 C-21 -152.6 -16.6 -154.6 -12 -154.4 L-12.2 -156.2 C-17 -156.4 -21.8 -154.4 -25.6 -150.6 Z',
     '#243258',
     0.6,
   ],
   [
-    'nearSleeve',
-    'M-9.4 -114.4 C-6.4 -112.4 -2.6 -112.2 0.8 -113.4 L0.8 -112.6 C-2.6 -111.4 -6.6 -111.6 -9.4 -113.4 Z',
+    'upperArmL',
+    'M-23.6 -152.6 C-20.4 -155.4 -16.6 -157 -12.4 -157 L-12.4 -158.2 C-16.8 -158.2 -20.8 -156.6 -24.2 -153.8 Z',
     '#8a9dcd',
-    0.5,
+    0.45,
   ],
   [
-    'nearSleeve',
-    'M-9 -111.6 C-6 -109.8 -2.6 -109.6 0.6 -110.6 L0.8 -109.2 C-2.6 -108.2 -6.2 -108.4 -8.8 -110 Z',
+    'forearmL',
+    'M-19.6 -170 C-16.6 -168.4 -13 -168.6 -9.4 -170.6 L-9 -173.2 C-12.8 -171.2 -16.8 -171 -20 -172.6 Z',
     '#243258',
-    0.4,
+    0.6,
   ],
-  ['nearSleeve', 'M-3.6 -95 C0 -94 4.6 -94.2 8.4 -96.2 L8.8 -98.8 C4.6 -97 0 -96.8 -4 -97.8 Z', '#243258', 0.6],
-  ['nearSleeve', 'M-4 -97.8 C0 -96.8 4.6 -97 8.8 -98.8 L8.9 -99.6 C4.6 -97.8 0 -97.6 -4.1 -98.6 Z', '#7d91c5', 0.6],
-  ['nearHand', 'M-1.6 -95 C-2.6 -91 -1.6 -86.4 1.4 -84 L2.4 -85.4 C0.2 -87.6 -0.4 -91 0.6 -95 Z', '#9c6a4c', 0.7],
-  ['nearHand', 'M4.4 -95.4 C6 -92 6.6 -88.6 6.2 -85.6 L7.2 -85.4 C7.6 -88.8 7.2 -92.4 6.4 -95.6 Z', '#e6b08a', 0.8],
-  ['nearHand', 'M5.6 -94.8 C7.6 -93.2 8.4 -90.6 7.6 -88.6 C6.8 -89.6 6 -91.6 5.6 -94.8 Z', '#b57c58', 0.8],
+  [
+    'forearmL',
+    'M-20 -172.6 C-16.8 -171 -12.8 -171.2 -9 -173.2 L-8.9 -174.1 C-12.8 -172.1 -16.9 -171.9 -20.1 -173.5 Z',
+    '#7d91c5',
+    0.6,
+  ],
+  [
+    'handL',
+    'M-16.8 -175 C-17.8 -179.6 -16.8 -185.4 -13.6 -187.8 L-12.4 -186 C-14.8 -184 -15.4 -179.8 -14.6 -175.4 Z',
+    '#9c6a4c',
+    0.65,
+  ],
+  [
+    'handL',
+    'M-11.2 -187.4 C-9.8 -186.6 -9 -184.2 -9 -181.4 C-9 -179 -9.4 -177 -9.8 -175.6 L-11.6 -175.8 C-11.2 -177.6 -11 -180 -11 -182 C-11 -184.4 -11.4 -186 -12.2 -187 Z',
+    '#e6b08a',
+    0.8,
+  ],
+  ['handR', 'M34.4 -98 C32.6 -94 33 -89.2 35.6 -87.2 L36.4 -88.6 C34.6 -90.4 34.4 -94 35.8 -97.6 Z', '#9c6a4c', 0.6],
   [
     'neck',
-    'M11.6 -158.6 C14.6 -157.4 18.6 -157 23 -158.6 C25.6 -159.4 27.6 -159 28.6 -157.8 L28.2 -155.6 C24 -155 18 -154.6 12.2 -155.4 Z',
+    'M12.4 -158 C15 -156.6 19 -156.2 23.6 -157.6 C26 -158.4 27.8 -158 28.6 -157 L28.2 -155 C24 -154.2 18 -153.8 12.8 -154.8 Z',
     '#8f5e44',
     0.75,
   ],
   [
     'neck',
-    'M26 -157 L28.6 -157.8 C28 -155 27.4 -152.4 26.8 -150.4 L25 -150.4 C25.6 -152.6 26 -154.8 26 -157 Z',
+    'M26.2 -156.6 L28.6 -157 C28.2 -154.8 27.6 -152.6 27 -150.6 L25.2 -150.6 C25.8 -152.8 26.2 -154.8 26.2 -156.6 Z',
     '#e3b08a',
     0.8,
   ],
   [
     'collar',
-    'M6.6 -146.6 C9.6 -150.6 14 -153.2 19.4 -153.4 C23.4 -153.6 26.2 -151.4 27.4 -148 L26 -148 C24.6 -150.2 22.6 -151.8 19.4 -152 C14.6 -151.8 10.6 -149.6 8 -146.4 Z',
+    'M6.4 -146.4 C9.4 -150.6 14 -153.4 19.4 -153.6 C23.6 -153.8 26.6 -151.4 28 -148 L26.6 -148 C25.2 -150.4 23 -152 19.4 -152.2 C14.6 -152 10.6 -149.8 7.8 -146.2 Z',
     '#aab8df',
     0.85,
   ],
   [
     'collar',
-    'M8 -146.4 C12 -148.6 17 -149.6 22 -149.2 C24.6 -149 26.2 -148.4 27.4 -148 C24.6 -149.6 20.6 -150.8 16 -150.6 C12.4 -150.4 9 -148.8 6.6 -146.6 Z',
+    'M7.8 -146.2 C12 -148.6 17 -149.6 22 -149.2 C24.8 -149 26.6 -148.4 28 -148 C25 -149.6 21 -150.8 16.2 -150.6 C12.4 -150.4 9 -148.8 6.4 -146.4 Z',
     '#3a4a7c',
     0.6,
   ],
   [
     'face',
-    'M28 -166 C30.4 -165.6 32 -162.4 31.6 -158.4 L30.2 -158.4 C30.4 -161.6 29.2 -164 27.4 -164.8 Z',
+    'M27.6 -167 C30.4 -166.6 32.6 -163.4 32.4 -159.4 L30.8 -159.4 C30.8 -162.6 29.4 -165 27.2 -165.8 Z',
     '#f0c29a',
     0.9,
   ],
   [
     'face',
-    'M31.6 -158.4 C31.4 -155.6 30.2 -153 28.2 -151.8 C27.4 -151.4 26.6 -151.6 26 -152 L26 -154.6 C27.6 -154.2 29.4 -155.2 30.2 -158 Z',
+    'M32.4 -159.4 C32.2 -156.6 31 -154.2 29 -153 C27.8 -152.4 26.8 -152.6 26.2 -153 L26.2 -155.6 C27.8 -155.2 29.8 -156 30.8 -159 Z',
     '#a86f4f',
     0.7,
   ],
   [
     'hair',
-    'M17 -176.4 C23 -176.8 27 -174.4 28.8 -170.4 C29.6 -168.6 29.4 -166 28.4 -164 L25.2 -165.4 C26.2 -169.4 23.6 -173.4 18.6 -174.2 Z',
+    'M17 -178.2 C23.4 -178.6 27.6 -176 29.2 -171.6 C30 -169.4 29.6 -166.6 28.4 -164.6 L25.2 -166 C26.4 -170.2 24 -174.6 18.8 -175.6 Z',
     '#6b4d3b',
     0.95,
   ],
   [
     'hair',
-    'M20 -176.6 C25 -176.2 28 -173 28.8 -170 L27.4 -169.4 C26.4 -172.2 23.8 -174.8 19.8 -175.2 Z',
+    'M20.4 -178.4 C25.4 -178 28.4 -175 29.2 -171.4 L27.8 -170.8 C26.8 -173.8 24.2 -176.4 20.2 -177 Z',
     '#a47c5e',
     0.85,
   ],
-  ['hair', 'M10.2 -157 C13.6 -154.8 16 -153.6 20 -154.6 C19 -157.6 15 -160 9.6 -161.4 Z', '#1c1310', 0.75],
+  ['hair', 'M10.6 -158.4 C14 -156 16.6 -155 20.6 -156.2 C19.6 -159.2 15.4 -161.4 9.8 -162.6 Z', '#1c1310', 0.75],
   [
     'hair',
-    'M24 -166 C26 -164 27 -162 26 -161 C24 -158.6 21 -156 18 -155 L17 -157 C20 -158.6 22.6 -161.4 24 -166 Z',
+    'M24.2 -167.4 C26.2 -165.4 27.2 -163.2 26 -161.6 C24 -158.6 21 -156.4 18.4 -155.6 L17.4 -157.6 C20.4 -159.2 23 -162.6 24.2 -167.4 Z',
     '#3f2d25',
     0.8,
   ],
-  ['hair', 'M14 -173 C16 -169 17 -165 16.4 -161 L15.2 -161 C15.6 -165 14.6 -169 12.6 -172.4 Z', '#3a2922', 0.7],
-  ['hair', 'M21.6 -175.6 C24 -172 25 -168 24.6 -164 L23.4 -164 C23.6 -168 22.6 -171.6 20.4 -175 Z', '#3a2922', 0.6],
-  ['hair', 'M10.4 -166 C11.6 -163 13 -160 15 -157.6 L14 -157 C12 -159.2 10.6 -162.4 9.6 -165.6 Z', '#1f1613', 0.6],
+  [
+    'hair',
+    'M14.2 -174.8 C16.2 -170.6 17.2 -166.6 16.6 -162.6 L15.4 -162.6 C15.8 -166.6 14.8 -170.6 12.8 -174.2 Z',
+    '#3a2922',
+    0.7,
+  ],
+  [
+    'hair',
+    'M22 -177.4 C24.4 -173.6 25.4 -169.6 25 -165.6 L23.8 -165.6 C24 -169.6 23 -173.2 20.8 -176.8 Z',
+    '#3a2922',
+    0.6,
+  ],
+  [
+    'hair',
+    'M10.4 -167.4 C11.6 -164.4 13 -161.4 15.2 -159 L14.2 -158.4 C12 -160.6 10.6 -163.8 9.6 -167 Z',
+    '#1f1613',
+    0.6,
+  ],
   [
     'ear',
-    'M26.2 -162.4 C27.4 -162.6 28 -160.8 27.4 -159.4 C27 -158.6 26.4 -158.6 26.2 -159.2 C26.5 -160.3 26.5 -161.4 26.2 -162.4 Z',
+    'M26.4 -163.8 C27.6 -164 28.2 -162.2 27.6 -160.8 C27.2 -160 26.6 -160 26.4 -160.6 C26.7 -161.7 26.7 -162.8 26.4 -163.8 Z',
     '#a86f4f',
     0.75,
   ],
@@ -510,7 +563,15 @@ const PLANES: readonly [TravellerPart, string, string, number][] = [
 const PLANE_PARTS: readonly TravellerPart[] = [...new Set(PLANES.map(([part]) => part))];
 
 /** The parts whose planes are softened a little, as paint is; the small ones stay crisp. */
-const SOFT_PARTS: readonly TravellerPart[] = ['jacket', 'nearSleeve', 'farSleeve', 'hair', 'neck'];
+const SOFT_PARTS: readonly TravellerPart[] = [
+  'jacket',
+  'upperArmL',
+  'forearmL',
+  'upperArmR',
+  'forearmR',
+  'hair',
+  'neck',
+];
 
 /** The trousers' painted shadows: the inside of the back leg, under the front knee, the crease falling to the foot. */
 const TROUSER_SHADOWS: readonly [string, string, number][] = [
@@ -522,11 +583,16 @@ const TROUSER_SHADOWS: readonly [string, string, number][] = [
 /** The jacket's shadow on the trousers, just under its hem. */
 const HEM_SHADOW = 'M2 -90 C10 -88 22 -88.4 36 -91.4 L35.8 -86 C24 -83.6 12 -83.4 2.4 -85 Z';
 
-/** A little light from the door along the far shoulder, the crown and the ear's edge: [path, width, opacity]. */
+/**
+ * A little light from the door along what faces it: the far shoulder, the crown, the ear's edge, the raised forearm
+ * and the hand: [path, width, opacity].
+ */
 const RIM_UPPER: readonly [string, number, number][] = [
-  ['M23 -150 C28 -148.6 32.6 -144.4 35 -139', 1.4, 0.7],
-  ['M19 -176.8 C25 -176.6 28.4 -173 29.2 -168.8', 1.2, 0.6],
-  ['M25.4 -163.4 C27.6 -164.2 29 -162 28.4 -159.6', 0.8, 0.7],
+  ['M24 -150 C29 -148.6 34 -144 37 -139', 1.4, 0.7],
+  ['M19.4 -178.6 C25.4 -178.2 28.8 -175 29.6 -170.4', 1.2, 0.6],
+  ['M25.6 -164.8 C27.8 -165.6 29.2 -163.2 28.6 -160.8', 0.8, 0.7],
+  ['M-11.6 -156 C-9 -162 -7.6 -168.4 -7.8 -174.6', 1.2, 0.6],
+  ['M-9.4 -176.2 C-8.2 -180 -8.4 -184.6 -9.6 -187.6', 1, 0.6],
 ];
 
 /** Light from the door along the legs: the front leg and foot, and faintly the back leg. */
@@ -566,9 +632,9 @@ function Part({ part }: { readonly part: TravellerPart }) {
 }
 
 /**
- * The traveller: soft shadows on the steps, then the figure, fading a little into light at the feet. The far sleeve
- * and hand go behind the legs, the rest of the upper body in front, both leaning by `TRAVELLER_LEAN`. Every path and
- * value is the approved figure's.
+ * The traveller: soft shadows on the steps, then the figure, fading a little into light at the feet. The far arm goes
+ * behind the legs, the upper body in front of them, both leaning by `TRAVELLER_LEAN`. Every path and value is the
+ * approved figure's.
  */
 function Traveller() {
   return (
@@ -578,8 +644,9 @@ function Traveller() {
         <ellipse cx="30" cy="-17.8" rx="16" ry="2.6" fill="#2b3a6b" opacity="0.2" filter={ref('hero-rim-blur')} />
         <g mask={ref('hero-ghost')} filter={ref('hero-fig-soft')}>
           <g transform={TRAVELLER_LEAN}>
-            <Part part="farSleeve" />
-            <Part part="farHand" />
+            {(['upperArmR', 'forearmR', 'handR'] as const).map((part) => (
+              <Part key={part} part={part} />
+            ))}
           </g>
           <Part part="backLeg" />
           <Part part="frontLeg" />
@@ -590,7 +657,9 @@ function Traveller() {
           <Part part="backFoot" />
           <Part part="frontFoot" />
           <g transform={TRAVELLER_LEAN}>
-            {(['jacket', 'nearSleeve', 'nearHand', 'neck', 'collar', 'face', 'hair', 'ear'] as const).map((part) => (
+            {(
+              ['jacket', 'neck', 'collar', 'face', 'hair', 'ear', 'upperArmL', 'forearmL', 'handL', 'fingers'] as const
+            ).map((part) => (
               <Part key={part} part={part} />
             ))}
             <g {...RIM}>
@@ -683,10 +752,10 @@ export function HeroScene() {
           aura breathes between 0.78 and 1, as the door's light does. */}
       <Layer part="aura" box={aroundTraveller(AURA_BOX)} inShift className={`${css.glow} ${css.screen}`}>
         <ellipse
-          cx="16"
-          cy="-92"
-          rx="40"
-          ry="96"
+          cx="14"
+          cy="-96"
+          rx="44"
+          ry="100"
           fill="#ffe3ae"
           filter={ref('hero-aura-blur')}
           transform={AT_TRAVELLER}

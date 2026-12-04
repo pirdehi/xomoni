@@ -7,6 +7,8 @@ import {
   TRAVELLER,
   TRAVELLER_AT,
   TRAVELLER_LEAN,
+  TRAVELLER_RIG,
+  limb,
   cloud,
   cloudBox,
   heroScene,
@@ -156,26 +158,52 @@ describe('the stairs', () => {
 });
 
 describe('the traveller', () => {
-  it('is the approved figure: wide trousers mid-step, shoes, an oversized jacket with a collar, two sleeves and hands, a head', () => {
+  it('is built from a rig: each limb a capsule from two joints, every part a closed path', () => {
     expect(Object.keys(TRAVELLER)).toEqual([
       'backLeg',
       'frontLeg',
       'backFoot',
       'frontFoot',
-      'farSleeve',
-      'farHand',
+      'upperArmR',
+      'forearmR',
+      'handR',
       'jacket',
-      'nearSleeve',
-      'nearHand',
+      'upperArmL',
+      'forearmL',
+      'handL',
+      'fingers',
       'neck',
       'collar',
       'face',
       'hair',
       'ear',
     ]);
-    for (const d of Object.values(TRAVELLER)) expect(d).toMatch(/^M[-\d. ]+(?:[CLZ][-\d. ]*)+$/);
-    expect(TRAVELLER.jacket.startsWith('M-4 -141 C2 -146 8 -149')).toBe(true);
-    expect(TRAVELLER_LEAN).toBe('translate(6 0) rotate(4 18 -88)');
+    for (const d of Object.values(TRAVELLER)) expect(d).toMatch(/^M[-\d. ]+(?:[MCLQZ][-\d. ]*)+$/);
+    const rig = TRAVELLER_RIG;
+    expect(TRAVELLER.upperArmL).toBe(limb(rig.shoulderL, 8.2, rig.elbowL, 7.2, 1.6));
+    expect(TRAVELLER.forearmR).toBe(limb(rig.elbowR, 6, rig.wristR, 4.6, 0.6));
+    expect(TRAVELLER.jacket.startsWith('M-3 -143 C3 -148 8 -150.4')).toBe(true);
+    expect(TRAVELLER_LEAN).toBe('translate(5 0) rotate(6 16 -90)');
+  });
+
+  it('draws a capsule as one closed path: two ten-segment caps and two bowed sides', () => {
+    const d = limb({ x: 0, y: 0 }, 2, { x: 10, y: 0 }, 1, 0.5);
+    expect(d.startsWith('M0 2 L')).toBe(true);
+    expect(d.endsWith(' Z')).toBe(true);
+    expect(d.match(/Q/g)).toHaveLength(2);
+    expect(d.match(/L/g)).toHaveLength(20);
+    // The far cap sits at b's end, with b's radius; the sides bow out by the bulge.
+    expect(d).toContain('L11 0');
+    expect(d).toContain('Q5 -2 ');
+    expect(d).toContain('Q5 2 ');
+  });
+
+  it('is posed climbing towards the light: the near arm raised above the head’s base, the far arm swung back and down', () => {
+    const rig = TRAVELLER_RIG;
+    expect(rig.elbowL.y).toBeLessThan(rig.shoulderL.y);
+    expect(rig.wristL.y).toBeLessThan(rig.headBase.y);
+    expect(rig.elbowR.x).toBeGreaterThan(rig.shoulderR.x);
+    expect(rig.wristR.y).toBeGreaterThan(rig.elbowR.y);
   });
 
   it('has a person’s proportions: legs about half the height, a small head, the front foot on the step above', () => {
@@ -183,7 +211,7 @@ describe('the traveller', () => {
     const top = Math.min(...ys(TRAVELLER.hair));
     const hips = Math.max(...ys(TRAVELLER.jacket));
     const chin = Math.max(...ys(TRAVELLER.hair));
-    expect(top).toBeCloseTo(-176.8, 1);
+    expect(top).toBeCloseTo(-178.6, 1);
     // From the hips at the jacket's hem down to the back toe is about half of the figure.
     expect(-hips / -top).toBeGreaterThan(0.45);
     expect(-hips / -top).toBeLessThan(0.55);

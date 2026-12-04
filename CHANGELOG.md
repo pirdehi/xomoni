@@ -6,6 +6,12 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Changed
 
+- **A new logo: the DNA of your professional life** (#579, [ADR-0054](docs/adr/0054-the-logo-is-a-chromosome-figure-in-four-colours.md)). Xomoni is now a personal-branding service, and its logo says so.
+  - The mark is an X drawn as a chromosome, which is DNA packed tight, with a dot above it, so it also reads as a person with raised arms. Each arm has one colour: red, yellow, green and blue, blending where the strands cross.
+  - The logotype is the mark, standing for the X, followed by *omoni*.
+  - It is in the extension's toolbar, sidebar and notifications, in the store images, and on xomoni.com: the favicon, the Apple touch icon, the header of every page, the sign-in pages, the emails and the home page's screenshots.
+  - It replaces the two shoe prints on a blue tile. It is still drawn in code, and a test checks that every copy matches the drawing.
+
 - **xomoni.com's home page opens with the threshold scene** (#571). On the right, stairs rise to a door standing in the sky, with warm light inside it, and a traveller in an oversized jacket and wide trousers climbs them towards it, calmly, hands clasped behind the back; clouds drift slowly, the door's light breathes and dust rises in it. On the left, the four questions every personal brand begins with take turns, each rising out of a cloud and dissolving back into it: *Who am I?*, *What's my purpose?*, *What are my core values?* and *What's my legacy?*
   - Under them: every personal brand begins with these four questions, and Xomoni helps you answer them, with *Get your brand book* and *See how it works*. While the brand book isn't open yet, it says the brand book *will* help, offers *Create your account*, and says it opens soon.
   - Along the bottom, the four questions in a row, the current one marked. They take the place of the four short promises under the buttons, which the page still makes further down.

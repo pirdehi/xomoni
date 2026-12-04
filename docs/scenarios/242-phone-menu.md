@@ -254,3 +254,12 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 - When they go Back, then Forward
 - Then Back shows the risks page with the menu closed, and Forward the install guide
 - Test: apps/web/e2e/phone-menu.spec.ts
+
+## S242-32 · happy
+
+- Given a visitor on the risks page, on a phone
+- When they look at the header's logo, then press it
+- Then it shows the logotype (#579): Xomoni's mark, then the letters omoni as a picture from xomoni.com itself, to
+  the right of the mark and on its line; it is named Xomoni once for a screen reader
+- And pressing it opens the home page
+- Test: apps/web/e2e/phone-menu.spec.ts

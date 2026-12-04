@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-11-21
 
+> Decision 1 (the shoe prints, and no letter in the mark) was replaced on 2026-12-04 by [ADR-0054](0054-the-logo-is-a-chromosome-figure-in-four-colours.md). Decisions 2 to 4 stand.
+
 ## Context
 
 Xomoni's icon was a white stroke crossing a shorter blue one on a near-black rounded square. It was meant as an X being erased, but it looked like X Corp's own logo. Xomoni works on X, so the stores may read a mark like X's as a claim of affiliation. [docs/STORE-LISTING.md](../STORE-LISTING.md) §10 named it as the likeliest cause of a trademark refusal in the Chrome Web Store. The extension's connection map also drew X as the 𝕏 glyph on a dark disc, which is X's own presentation of its name, and that shows in the store's fifth screenshot.

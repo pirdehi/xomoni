@@ -279,6 +279,18 @@ describe('App navigation', () => {
     expect(within(side).queryByText(/X account manager/i)).toBeNull();
   });
 
+  it('shows the logotype in the sidebar: the mark, then the letters as a picture screen readers skip (#579)', async () => {
+    render(<App />);
+    const side = sidebar();
+    await within(side).findByText('Digital footprint manager');
+    expect(side.querySelector('img')).toHaveAttribute('src', 'icons/icon48.png');
+    const letters = side.querySelector('[data-logo-letters]');
+    expect(letters).toHaveAttribute('aria-hidden', 'true');
+    expect(letters).toBeEmptyDOMElement();
+    // The name is still there as text, once.
+    expect(within(side).getAllByText('Xomoni')).toHaveLength(1);
+  });
+
   it('shows the account in the sidebar, with its initial when it has no picture', async () => {
     render(<App />);
     const side = sidebar();

@@ -54,6 +54,16 @@ describe('Logo', () => {
     // The logo image has an empty alt, so the link's accessible name is just the word.
     expect(within(link).getByRole('presentation')).toHaveAttribute('alt', '');
   });
+
+  it('draws the letters after the mark as a picture, hidden from screen readers, so the name is read once', () => {
+    render(<Logo />);
+
+    const link = screen.getByRole('link', { name: 'Xomoni' });
+    const letters = link.querySelector('[data-logo-letters]');
+    expect(letters).toHaveAttribute('aria-hidden', 'true');
+    expect(letters).toBeEmptyDOMElement();
+    expect(link).toHaveTextContent(/^Xomoni$/);
+  });
 });
 
 describe('GithubMark', () => {

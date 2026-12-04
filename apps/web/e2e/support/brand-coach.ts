@@ -5,6 +5,7 @@ import { finishedInterview, seedBrandPrompts, testedPerson } from './brand-ai';
 import { PASSWORD } from './flows';
 import { hydrated } from './hydration';
 import { apiSignIn } from './two-factor';
+import { BRAND_CONSENT_VERSION } from '../../src/modules/brand/domain/start';
 
 /**
  * The brand coach (#546) on the local stack. The site runs with the fake AI (`BRAND_AI_FAKE=1`), whose guardrail
@@ -16,7 +17,7 @@ import { apiSignIn } from './two-factor';
  */
 
 /** The consent's version the start page records (`domain/start.ts`). */
-const CONSENT_VERSION = 'brand-2026-12-01';
+const CONSENT_VERSION = BRAND_CONSENT_VERSION;
 
 const api = () => process.env.SUPABASE_URL ?? 'http://127.0.0.1:54321';
 

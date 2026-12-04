@@ -20,8 +20,9 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a person signed in, who hasn't started their brand book
 - When they open /brand/start, give their goal and role, choose Mid-career, tick 18 or over and agree
-- Then the consent says what is stored, that Xomoni's administrators can view their answers, results, analyses and
-  brand book, that the answers go to Xomoni's AI processor, and that they can delete or download all of it, with a
+- Then the consent says what is stored, that Xomoni's technical and support team can see their answers, results, analyses and
+  brand book, that it is never sold or shared outside Xomoni unless a court order requires it, that the answers go to
+  Xomoni's AI processor, and that they can delete or download all of it, with a
   link to the privacy policy's brand book section
 - And they land on Your brand tests, with each of the four tests not started
 - Test: apps/web/e2e/brand-start-and-tests.spec.ts

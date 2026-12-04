@@ -5,6 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { brandPerson } from './brand';
 import { PASSWORD } from './flows';
 import { apiSignIn } from './two-factor';
+import { BRAND_CONSENT_VERSION } from '../../src/modules/brand/domain/start';
 
 /**
  * The interview and the analyses (#542) on the local stack. The site runs with the fake AI (`BRAND_AI_FAKE=1` in
@@ -29,7 +30,7 @@ const PROMPT_KEYS = [
 ] as const;
 
 /** The consent's version the start page records (`domain/start.ts`). */
-const CONSENT_VERSION = 'brand-2026-12-01';
+const CONSENT_VERSION = BRAND_CONSENT_VERSION;
 
 /** The questions the fake AI asks, in order. */
 export const FAKE_QUESTIONS = [

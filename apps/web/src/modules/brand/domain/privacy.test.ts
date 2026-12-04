@@ -20,7 +20,7 @@ describe('the brand book’s privacy texts (#547)', () => {
   });
 
   it('go with the consent version the start page records, in the shape brand_start takes', () => {
-    expect(BRAND_CONSENT_VERSION).toBe('brand-2026-12-01');
+    expect(BRAND_CONSENT_VERSION).toBe('brand-2026-12-04');
     expect(BRAND_CONSENT_VERSION).toMatch(/^[A-Za-z0-9._-]{1,40}$/);
   });
 });

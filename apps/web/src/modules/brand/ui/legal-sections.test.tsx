@@ -39,13 +39,26 @@ describe('BrandPrivacySection (#547)', () => {
       expect(stored).toHaveTextContent(part);
   });
 
-  it('says Xomoni’s administrators can view it, why, and that every view is logged', () => {
+  it('says Xomoni’s technical and support team can view it, why, and that every view is logged', () => {
     render(<BrandPrivacySection />);
     const who = item('Who can see it:');
     expect(who).toHaveTextContent(
-      'Xomoni’s administrators can view your answers, results, analyses, brand book, coach messages and activity, to support you and to improve the quality of what Xomoni makes.',
+      'Xomoni’s technical and support team can view your answers, results, analyses, brand book, coach messages and activity, only to support you and to develop the product.',
     );
     expect(who).toHaveTextContent('Every such view is recorded in an audit log.');
+  });
+
+  it('promises it is never sold or given to another company, organisation or authority, but for a court order', () => {
+    render(<BrandPrivacySection />);
+    const sharing = item('Sharing:');
+    expect(sharing).toHaveTextContent('we never sell your brand data');
+    expect(sharing).toHaveTextContent(
+      'we never give it to any other company, organisation or authority, for commercial or any other purpose.',
+    );
+    expect(sharing).toHaveTextContent('The one exception is a court order that legally requires us to disclose it.');
+    // The services that run Xomoni act for it, under contract, and are named rather than hidden.
+    expect(sharing).toHaveTextContent('Supabase (the database) and Vercel (the website)');
+    expect(sharing).toHaveTextContent('We never use it for advertising.');
   });
 
   it('names the AI processor, where it processes, and its terms, with a link', () => {

@@ -17,7 +17,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy Policy"
-      updated="December 2, 2026"
+      updated="December 4, 2026"
       draft={
         billing ? 'The parts about paid plans wait for the maintainer’s approval, and aren’t in force yet.' : undefined
       }
@@ -44,9 +44,10 @@ export default function PrivacyPage() {
         </li>
         <li>
           If you use the brand book, what you tell it and what Xomoni makes from it are kept on our server. You can read
-          it, and so can Xomoni’s administrators, to support you, with every view logged. Your answers are sent to our
-          AI processor, Z.ai, to write your results. You can download or delete it at any time.{' '}
-          <a href="#brand-book">More about the brand book</a>.
+          it, and so can Xomoni’s technical and support team, only to support you and to develop the product, with every
+          view logged. We never sell it or give it to any other company, organisation or authority, unless a court order
+          legally requires it. Your answers are sent to our AI processor, Z.ai, to write your results. You can download
+          or delete it at any time. <a href="#brand-book">More about the brand book</a>.
         </li>
         <li>No ads, no selling of data, no tracking or analytics cookies.</li>
         {billing && (

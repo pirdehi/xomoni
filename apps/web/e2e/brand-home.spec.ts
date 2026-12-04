@@ -14,7 +14,7 @@ const H1 = 'Who am I? What’s my purpose? What are my core values? What’s my 
 const BOOK = '20 sections about you, written for you, yours to edit.';
 const NOT_A_DIAGNOSIS = 'Brand insight, not a diagnosis. For people 18 and over.';
 const PRIVACY_LINE =
-  'Your answers are kept on Xomoni’s server. Xomoni’s administrators can view them to support you, and every view is logged. They are sent to our AI processor, Z.ai, to write your results. Download or delete them at any time.';
+  'Your answers are kept on Xomoni’s server. Only Xomoni’s technical and support team can view them, to support you and develop the product, and every view is logged. We never sell them or share them with any other company or organisation, unless a court order requires it. They are sent to our AI processor, Z.ai, to write your results. Download or delete them at any time.';
 const BRAND_QUESTIONS = [
   ['What is the brand book?', 'A professional brand book about you, in 20 sections'],
   ['How long does it take?', 'About 25 minutes for the four short tests'],

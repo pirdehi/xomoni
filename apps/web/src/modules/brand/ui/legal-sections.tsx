@@ -29,9 +29,16 @@ export function BrandPrivacySection() {
           except as the next point says.
         </li>
         <li>
-          <strong>Who can see it:</strong> Xomoni’s administrators can view your answers, results, analyses, brand book,
-          coach messages and activity, to support you and to improve the quality of what Xomoni makes. Every such view
-          is recorded in an audit log. Nobody else can read it, and we never sell it or use it for advertising.
+          <strong>Who can see it:</strong> Xomoni’s technical and support team can view your answers, results, analyses,
+          brand book, coach messages and activity, only to support you and to develop the product. Every such view is
+          recorded in an audit log.
+        </li>
+        <li>
+          <strong>Sharing:</strong> we never sell your brand data, and we never give it to any other company,
+          organisation or authority, for commercial or any other purpose. The one exception is a court order that
+          legally requires us to disclose it. The services that run Xomoni for us process it only on our behalf, under
+          contract and only to provide Xomoni to you: our hosting providers, Supabase (the database) and Vercel (the
+          website), and our AI processor, as the next point says. We never use it for advertising.
         </li>
         <li>
           <strong>AI processing:</strong> to write your analyses, your brand book and the coach’s answers, Xomoni sends

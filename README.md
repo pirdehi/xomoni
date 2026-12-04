@@ -245,7 +245,7 @@ How the parts fit together, the layer rules and the documentation rules are in [
 | `npm run readme` | Writes the feature list and status of both READMEs from `docs/features.json` ([CONTRIBUTING.md](CONTRIBUTING.md#the-feature-registry)) |
 | `npm run verify` | Everything CI checks: formatting, lint and code docs, types, architecture rules, documentation, the READMEs against the feature registry, unit tests |
 
-`npm run verify` also runs automatically before every `git push`.
+`npm run verify:changed`, its fast mode for the files you changed, runs automatically before every `git push`; CI runs the full `npm run verify` ([CONTRIBUTING.md](CONTRIBUTING.md#before-every-push-the-fast-mode)).
 
 **Stack:** TypeScript, React 19 and Fluent UI for both interfaces; Dexie (IndexedDB), Vite and esbuild for the extension; Next.js 16, Supabase and Vercel for the website; Vitest, ESLint, Prettier and dependency-cruiser for quality.
 

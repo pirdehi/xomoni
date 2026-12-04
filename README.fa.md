@@ -203,7 +203,7 @@ npm run build -w @xomoni/extension
 | `npm run readme` | نوشتن فهرست قابلیت‌ها و وضعیت هر دو README از روی `docs/features.json` |
 | `npm run verify` | همه‌ی بررسی‌های CI: قالب‌بندی، lint و مستندات کد، تایپ‌ها، قواعد معماری، مستندات، هماهنگی READMEها با فهرست قابلیت‌ها، تست‌ها |
 
-مخزن یک monorepo است: `apps/extension` (افزونه)، `apps/web` (سایت)، `packages/db` (قرارداد پایگاه داده)، `supabase` (پیکربندی و migrationها). معماری و قواعد آن در [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) آمده است. پیش از هر `git push`، دستور `npm run verify` خودکار اجرا می‌شود.
+مخزن یک monorepo است: `apps/extension` (افزونه)، `apps/web` (سایت)، `packages/db` (قرارداد پایگاه داده)، `supabase` (پیکربندی و migrationها). معماری و قواعد آن در [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) آمده است. پیش از هر `git push`، دستور `npm run verify:changed` (نسخه‌ی سریع آن، فقط برای فایل‌های تغییرکرده) خودکار اجرا می‌شود و CI همه‌ی `npm run verify` را اجرا می‌کند.
 
 اگر X ظاهر سایتش را عوض کند، معمولاً فقط [apps/extension/src/content/dom.ts](apps/extension/src/content/dom.ts) نیاز به اصلاح دارد.
 

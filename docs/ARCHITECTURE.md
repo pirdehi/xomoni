@@ -334,15 +334,15 @@ Nothing reaches `main` without passing the same checks twice: on the developer's
 ```mermaid
 flowchart LR
   edit["Change"] --> push["git push"]
-  push -- ".githooks/pre-push" --> verify["npm run verify<br/>format · lint + code docs · types ·<br/>architecture · docs · README · test presence ·<br/>user scenarios · tooling tests · no remote code ·<br/>unit tests + coverage"]
+  push -- ".githooks/pre-push" --> verify["npm run verify:changed<br/>the changed files: format · lint + code docs ·<br/>types · related unit tests<br/>always: architecture · docs · README ·<br/>test presence · user scenarios"]
   verify -- pass --> gh["GitHub pull request"]
-  gh --> ci["CI: verify + builds · database · e2e · e2e-edge"]
+  gh --> ci["CI: the full verify + builds · database · e2e · e2e-edge"]
   ci -- "all green" --> main["merge to main<br/>(branch protected)"]
   main --> vercel["Vercel deploys xomoni.com"]
   main -. "every night, 02:23 UTC" .-> nightly["Nightly: CI + npm audit<br/>one issue while red"]
 ```
 
-- **Pre-push hook:** `npm install` points git at [`.githooks`](../.githooks/pre-push), whose `pre-push` runs [`tooling/verify.mjs`](../tooling/verify.mjs). `git push --no-verify` skips it, but CI runs the same checks and `main` only accepts green pull requests.
+- **Pre-push hook:** `npm install` points git at [`.githooks`](../.githooks/pre-push), whose `pre-push` runs [`tooling/verify.mjs`](../tooling/verify.mjs) `--changed`: the fast mode, scoped to the files changed since `origin/main` ([`tooling/verify-changed-lib.mjs`](../tooling/verify-changed-lib.mjs), [local and CI checks](TESTING.md#local-and-ci-checks)). `npm run verify`, and `XOMONI_FULL_VERIFY=1 git push`, run the full suite. `git push --no-verify` skips the hook, but CI's `verify` job runs the full suite and `main` only accepts green pull requests.
 - **CI** ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)): `verify` and both production builds; `database` (fresh migrations, schema lint, Row Level Security tests, generated-types drift); `e2e` (the website's flows in a real browser against a local Supabase, with emails read from Mailpit, and the built extension in a real browser on synthetic x.com fixtures with no network, [ADR-0040](adr/0040-test-the-extension-against-recorded-x-fixtures.md); axe checks both for serious accessibility violations); `e2e-edge`, the same in Microsoft Edge (#342), required since 2026-11-21. Each of `e2e` and `e2e-edge` is a gate that passes only when all its parts passed, each part on a runner of its own: the website's tests in shards, each with a Supabase of its own, and the extension's in shards (#412).
 - **Branch protection on `main`:** pull request required, CI must pass, linear history, no force pushes, no bypass. The gate's own files have a code owner ([`CODEOWNERS`](../.github/CODEOWNERS)).
 - **Releases** ([`release.yml`](../.github/workflows/release.yml)): a version tag runs the full CI again on the tagged commit (it calls `ci.yml`) and checks the version's release issue ([`tooling/check-release-issue.mjs`](../tooling/check-release-issue.mjs)). Then it audits the dependencies, builds the extension's zip, and the store build without the one-click updater, and publishes both on GitHub Releases once the maintainer approves. Last, it comments the release on its issue and closes it (#340), then calls the check after the release (#343). A manual run of [`store.yml`](../.github/workflows/store.yml) sends that release's store build to the Chrome Web Store and Edge Add-ons, with the store keys only in the `stores` environment ([releasing](RELEASING.md#chrome-web-store-and-edge-add-ons)).

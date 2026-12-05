@@ -98,6 +98,14 @@ const DRAWINGS = [
   { file: 'docs/brand/logo/svg/xomoni-logotype-colour-on-dark.svg', text: logotypeSvg({ ink: '#ffffff' }) },
   { file: 'docs/brand/logo/svg/xomoni-logotype-black.svg', text: logotypeSvg({ ink: '#000000', mono: true }) },
   { file: 'docs/brand/logo/svg/xomoni-logotype-white.svg', text: logotypeSvg({ ink: '#ffffff', mono: true }) },
+  // The files xomoni.com serves for the console's brand book (#599), written by make-icons.mjs.
+  { file: 'apps/web/public/brand-kit/xomoni-mark-colour.svg', text: markSvg() },
+  { file: 'apps/web/public/brand-kit/xomoni-mark-black.svg', text: markSvg({ mono: '#000000' }) },
+  { file: 'apps/web/public/brand-kit/xomoni-mark-white.svg', text: markSvg({ mono: '#ffffff' }) },
+  { file: 'apps/web/public/brand-kit/xomoni-logotype-colour.svg', text: logotypeSvg() },
+  { file: 'apps/web/public/brand-kit/xomoni-logotype-colour-on-dark.svg', text: logotypeSvg({ ink: '#ffffff' }) },
+  { file: 'apps/web/public/brand-kit/xomoni-logotype-black.svg', text: logotypeSvg({ ink: '#000000', mono: true }) },
+  { file: 'apps/web/public/brand-kit/xomoni-logotype-white.svg', text: logotypeSvg({ ink: '#ffffff', mono: true }) },
 ];
 
 describe('the SVG copies are written by make-icons.mjs (#579)', () => {
@@ -301,5 +309,39 @@ describe('no platform’s mark in Xomoni’s interfaces (ADR-0035)', () => {
     assert.ok(files.length > 50);
     const found = files.filter((file) => glyphs.test(readFileSync(join(ROOT, file), 'utf8')));
     assert.deepEqual(found, []);
+  });
+});
+
+describe('the console’s brand book (#599)', () => {
+  const book = readFileSync(join(ROOT, 'apps/web/src/modules/admin/domain/brand-book.ts'), 'utf8');
+  const hex = ([r, g, b]) => `#${[r, g, b].map((c) => c.toString(16).padStart(2, '0')).join('')}`.toUpperCase();
+
+  it('shows the colours the mark is drawn in', () => {
+    for (const [name, key] of [
+      ['Red', 'red'],
+      ['Yellow', 'yellow'],
+      ['Green', 'green'],
+      ['Blue', 'blue'],
+    ]) {
+      assert.ok(book.includes(`{ name: '${name}', hex: '${hex(COLORS[key])}'`), `${name} is ${hex(COLORS[key])}`);
+    }
+    assert.ok(book.includes("{ name: 'Ink', hex: '#121514'"), 'ink');
+    assert.match(logotypeSvg(), /#121514/, 'the letters are drawn in the ink the book shows');
+  });
+
+  it('serves exactly the files the book shows, and nothing else, from brand-kit', () => {
+    const shown = [...new Set(book.match(/xomoni-(?:mark|logotype)-[a-z-]+\.svg/g))].sort();
+    assert.deepEqual(readdirSync(join(ROOT, 'apps/web/public/brand-kit')).sort(), shown);
+    assert.equal(shown.length, 7);
+  });
+
+  it('gives each shape the proportions of its drawing', () => {
+    const mark = (BOX[2] - BOX[0]) / (BOX[3] - BOX[1]);
+    assert.ok(Math.abs(Number(/MARK_ASPECT = ([\d.]+)/.exec(book)[1]) - mark) < 0.01, `mark ${mark}`);
+    const [, , width, height] = /viewBox="([^"]+)"/.exec(logotypeSvg())[1].split(' ').map(Number);
+    assert.ok(
+      Math.abs(Number(/LOGOTYPE_ASPECT = ([\d.]+)/.exec(book)[1]) - width / height) < 0.01,
+      `logotype ${width / height}`,
+    );
   });
 });

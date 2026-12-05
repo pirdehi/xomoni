@@ -5,7 +5,7 @@ The logo is an X drawn as a chromosome with a dot above it, so it also reads as 
 Every file here is written by a script from one drawing. Don't edit them by hand: change [`apps/extension/scripts/icon.mjs`](../../apps/extension/scripts/icon.mjs) or [`logotype.mjs`](../../apps/extension/scripts/logotype.mjs), then run:
 
 ```bash
-npm run icons -w @xomoni/extension        # the icons, and the four master files in this folder
+npm run icons -w @xomoni/extension        # the icons, the four master files in this folder, and the website's brand-kit
 npm run brand:files -w @xomoni/extension  # the files in logo/
 ```
 
@@ -42,5 +42,7 @@ The files are in [`logo/`](logo), as SVG (`svg/`), PNG (`png/`) and PDF (`pdf/`)
 - Leave clear space around the logo of at least the head's width.
 - Don't set the mark in one flat colour on a dark square or disc next to X's name: it must never read as X Corp's mark (ADR-0054, decision 6).
 - The letters are outlines of Outfit Medium, under the SIL Open Font License 1.1. No file needs the font.
+
+The super-admin console shows all of this as a page, *Brand book* (`/product/brand-book`, #599), with the typefaces in use and what is still to decide. It serves the seven SVGs from `apps/web/public/brand-kit`, written by the same script.
 
 `icon-concepts.png` is the sheet of concepts for the earlier mark ([ADR-0035](../adr/0035-xomoni-has-its-own-mark.md)).

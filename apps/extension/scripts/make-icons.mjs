@@ -29,4 +29,14 @@ writeFileSync(resolve(BRAND, 'xomoni-mark.svg'), markSvg());
 writeFileSync(resolve(BRAND, 'xomoni-mark-512.png'), iconPng(512));
 writeFileSync(resolve(BRAND, 'xomoni-logotype.svg'), logotypeSvg());
 writeFileSync(resolve(BRAND, 'xomoni-logotype-on-dark.svg'), logotypeSvg({ ink: '#ffffff' }));
+// The logo's versions as xomoni.com serves them, for the console's brand book to show and to offer as downloads (#599).
+const KIT = resolve(WEB, 'public/brand-kit');
+mkdirSync(KIT, { recursive: true });
+writeFileSync(resolve(KIT, 'xomoni-mark-colour.svg'), markSvg());
+writeFileSync(resolve(KIT, 'xomoni-mark-black.svg'), markSvg({ mono: '#000000' }));
+writeFileSync(resolve(KIT, 'xomoni-mark-white.svg'), markSvg({ mono: '#ffffff' }));
+writeFileSync(resolve(KIT, 'xomoni-logotype-colour.svg'), logotypeSvg());
+writeFileSync(resolve(KIT, 'xomoni-logotype-colour-on-dark.svg'), logotypeSvg({ ink: '#ffffff' }));
+writeFileSync(resolve(KIT, 'xomoni-logotype-black.svg'), logotypeSvg({ ink: '#000000', mono: true }));
+writeFileSync(resolve(KIT, 'xomoni-logotype-white.svg'), logotypeSvg({ ink: '#ffffff', mono: true }));
 console.log('icons written');

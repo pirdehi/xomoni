@@ -52,3 +52,5 @@ export const Fraunces = loader('Fraunces');
 export const Space_Grotesk = loader('Space Grotesk');
 /** Oswald. */
 export const Oswald = loader('Oswald');
+/** Outfit. */
+export const Outfit = loader('Outfit');

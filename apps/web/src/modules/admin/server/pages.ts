@@ -88,3 +88,8 @@ export async function loadRoadmapPage(deps?: ConsoleDeps): Promise<{ plan: Loade
 export async function requireDocumentsPage(deps?: ConsoleDeps): Promise<void> {
   await requireSuperadmin(CONSOLE_PATHS.documents, deps);
 }
+
+/** The brand book page's access check (#599): the page holds no data of its own, only who may see it. */
+export async function requireBrandBookPage(deps?: ConsoleDeps): Promise<void> {
+  await requireSuperadmin(CONSOLE_PATHS.brandBook, deps);
+}

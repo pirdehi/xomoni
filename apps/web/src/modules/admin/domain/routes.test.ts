@@ -6,6 +6,7 @@ describe('console routes (#516)', () => {
     for (const path of Object.values(CONSOLE_PATHS)) expect(path.startsWith('/product')).toBe(true);
     expect(CONSOLE_PATHS.document).toBe('/product/document');
     expect(CONSOLE_PATHS.signIn).toBe('/product/login');
+    expect(CONSOLE_PATHS.brandBook).toBe('/product/brand-book');
   });
 
   it('encodes an account id into its page', () => {
@@ -18,6 +19,7 @@ describe('console routes (#516)', () => {
   it('follows next only to a console page other than the sign-in itself', () => {
     expect(consoleNext('/product/users?q=ada')).toBe('/product/users?q=ada');
     expect(consoleNext('/product')).toBe('/product');
+    expect(consoleNext('/product/brand-book?ground=dark')).toBe('/product/brand-book?ground=dark');
     expect(consoleNext('/product/document?v=2')).toBe('/product/document?v=2');
     for (const elsewhere of [
       '/dashboard',

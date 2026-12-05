@@ -10,6 +10,7 @@ import {
   loadRoadmapPage,
   loadUserPage,
   loadUsersPage,
+  requireBrandBookPage,
   requireDocumentsPage,
 } from './pages';
 
@@ -125,6 +126,7 @@ describe('console page data (#516)', () => {
       loadAuditPage(d),
       loadRoadmapPage(d),
       requireDocumentsPage(d),
+      requireBrandBookPage(d),
     ]) {
       expect(await redirectOf(work)).toBe('not-found');
     }
@@ -140,6 +142,7 @@ describe('console page data (#516)', () => {
     expect(await redirectOf(loadAuditPage(d))).toBe('/product/login?next=%2Fproduct%2Faudit');
     expect(await redirectOf(requireDocumentsPage(d))).toBe('/product/login?next=%2Fproduct%2Fdocuments');
     expect(await redirectOf(loadRoadmapPage(d))).toBe('/product/login?next=%2Fproduct%2Froadmap');
+    expect(await redirectOf(requireBrandBookPage(d))).toBe('/product/login?next=%2Fproduct%2Fbrand-book');
   });
 });
 

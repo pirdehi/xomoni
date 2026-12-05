@@ -6,6 +6,7 @@ export const CONSOLE_PATHS = {
   overview: '/product',
   users: '/product/users',
   roadmap: '/product/roadmap',
+  brandBook: '/product/brand-book',
   document: '/product/document',
   documents: '/product/documents',
   audit: '/product/audit',

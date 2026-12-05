@@ -175,6 +175,16 @@ export function toast(text: string, tone: Toast['tone'] = 'neutral') {
   }, 5000);
 }
 
+/**
+ * Takes every toast off the screen at once, before its 5 seconds are up. The toasts live outside React, so they
+ * outlive the shell that showed them: tests clear them after each render, so one test's toast can't stand in for, or
+ * hide behind, the next one's.
+ */
+export function clearToasts() {
+  toasts = [];
+  toastListeners.forEach((l) => l());
+}
+
 /** The toasts currently on screen; the app shell renders them. */
 export function useToasts() {
   return useSyncExternalStore(

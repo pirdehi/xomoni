@@ -46,11 +46,31 @@ function tabsOf(worker: Worker): Promise<XomoniTab[]> {
 /** The address Xomoni opens on install: xomoni.com/welcome, naming this copy of Xomoni in the fragment. */
 const welcomeOf = (extensionId: string) => `${SITE}/welcome#ext=${extensionId}`;
 
+/**
+ * The first of `context`'s pages, as Playwright has them, that `matches`, once one does. A tab's address changes while it
+ * loads, so the page is the one the wait saw, not a second look that could miss it.
+ */
+async function pageWhere(context: BrowserContext, matches: (page: Page) => boolean, message: string): Promise<Page> {
+  let found: Page | undefined;
+  await expect.poll(() => (found = context.pages().find(matches)) !== undefined, { message }).toBe(true);
+  return found!;
+}
+
 /** The tab Xomoni opened on xomoni.com, as Playwright has it: the browser's error page, since the harness blocked it. */
-async function welcomeTab(context: BrowserContext): Promise<Page> {
-  const failed = (page: Page) => page.url().startsWith('chrome-error://');
-  await expect.poll(() => context.pages().some(failed), { message: 'Xomoni opens xomoni.com/welcome' }).toBe(true);
-  return context.pages().find(failed)!;
+const welcomeTab = (context: BrowserContext): Promise<Page> =>
+  pageWhere(context, (page) => page.url().startsWith('chrome-error://'), 'Xomoni opens xomoni.com/welcome');
+
+/**
+ * Loads `tab`, the browser's error page for xomoni.com/welcome, again, as the person does once xomoni.com answers, and
+ * waits until it shows /welcome with Xomoni's id. Chrome at times drops the first try of that load and makes it again
+ * by itself, which Playwright reports as the reload aborted: the load that counts is the one the tab ends on (#575).
+ */
+async function loadAgain(tab: Page, extensionId: string): Promise<void> {
+  await tab.reload().catch((error: unknown) => {
+    if (!String(error).includes('net::ERR_ABORTED')) throw error;
+  });
+  await expect(tab).toHaveURL(welcomeOf(extensionId));
+  await tab.waitForLoadState();
 }
 
 /** The version in the built Xomoni's manifest. */
@@ -93,21 +113,22 @@ test.describe('the welcome tab Xomoni opens (#244)', { tag: '@task-244' }, () =>
     extensionId,
     serviceWorker,
   }) => {
-    await expect.poll(() => tabAddresses(context)).toContain(welcomeOf(extensionId));
-    expect((await tabAddresses(context)).filter((address) => address.startsWith(`${SITE}/`))).toEqual([
-      welcomeOf(extensionId),
-    ]);
+    // One xomoni.com tab, at /welcome with the id, in one reading of the tabs: until its error page has shown, the
+    // address the browser lists for the tab comes and goes, so a second reading could miss it (#575).
+    await expect
+      .poll(async () => (await tabAddresses(context)).filter((address) => address.startsWith(`${SITE}/`)))
+      .toEqual([welcomeOf(extensionId)]);
 
-    // The dashboard first, then the welcome tab right after it, in front.
+    // The dashboard first, then the welcome tab right after it, in front, in one reading of the tabs too.
     const dashboard = `chrome-extension://${extensionId}/dashboard.html`;
     await expect
-      .poll(async () => (await tabsOf(serviceWorker)).some((tab) => tab.url.startsWith(dashboard)))
-      .toBe(true);
-    const all = await tabsOf(serviceWorker);
-    const own = all.find((tab) => tab.url.startsWith(dashboard))!;
-    const front = all.find((tab) => tab.active)!;
-    expect(own.active).toBe(false);
-    expect(front.index).toBe(own.index + 1);
+      .poll(async () => {
+        const all = await tabsOf(serviceWorker);
+        const own = all.find((tab) => tab.url.startsWith(dashboard));
+        const front = all.find((tab) => tab.active);
+        return own && front ? { dashboardInFront: own.active, frontAfterDashboard: front.index - own.index } : null;
+      })
+      .toEqual({ dashboardInFront: false, frontAfterDashboard: 1 });
   });
 
   test('S244-24 from that tab, the id in its address reaches Xomoni, which says it is installed with no account yet', async ({
@@ -118,8 +139,7 @@ test.describe('the welcome tab Xomoni opens (#244)', { tag: '@task-244' }, () =>
     const tab = await welcomeTab(context);
     const site = await serveXomoniSite(context);
     // xomoni.com answers now: the tab loads again.
-    await tab.reload();
-    await expect(tab).toHaveURL(welcomeOf(extensionId));
+    await loadAgain(tab, extensionId);
 
     const named = new URLSearchParams(new URL(tab.url()).hash.slice(1)).get('ext');
     expect(named).toBe(extensionId);
@@ -152,9 +172,11 @@ test.describe('the welcome tab Xomoni opens (#244)', { tag: '@task-244' }, () =>
     const asked: string[] = [];
     context.on('request', (request) => asked.push(request.url()));
 
-    await tab.reload();
-    await expect(tab).toHaveURL(welcomeOf(extensionId));
-    expect(asked.filter((url) => url.startsWith(`${SITE}/welcome`))).toEqual([`${SITE}/welcome`]);
+    await loadAgain(tab, extensionId);
+    // Each request for the page, one or, when Chrome tries the load twice, two, leaves the fragment out.
+    const pageAsked = asked.filter((url) => url.startsWith(`${SITE}/welcome`));
+    expect(pageAsked.length).toBeGreaterThan(0);
+    expect(new Set(pageAsked)).toEqual(new Set([`${SITE}/welcome`]));
     // No request over the network names the id. Edge also lists Xomoni loading its own icons, which never leave the
     // browser, so only http(s) requests count.
     expect(asked.filter((url) => /^https?:/.test(url) && url.includes(extensionId))).toEqual([]);
@@ -190,7 +212,8 @@ test.describe('the welcome tab Xomoni opens (#244)', { tag: '@task-244' }, () =>
     await recordOneClickUpdate(worker!, versionOf(extensionBuild));
     await restartFromFolder(context, extensionBuild);
     await expect.poll(opened).toEqual([ownPage]);
-    const reopened = context.pages().find((p) => p.url().startsWith(ownPage))!;
+    // The browser lists the tab's address as soon as it is asked for; Playwright has the page only once it is there.
+    const reopened = await pageWhere(context, (p) => p.url().startsWith(ownPage), 'Xomoni opens its dashboard again');
     await expect(reopened.getByRole('heading', { level: 1, name: 'Welcome to Xomoni' })).toBeVisible();
     expect(await opened()).toEqual([ownPage]);
   });

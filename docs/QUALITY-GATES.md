@@ -1,6 +1,6 @@
 # Quality gates
 
-Every change to Xomoni passes the same four gates, whether a person or an AI agent wrote it. Each rule below is a command or a GitHub setting, so forgetting it doesn't skip it. The decisions: [ADR-0037](adr/0037-one-written-gate-for-every-merge-and-release.md) (the gates), [ADR-0038](adr/0038-user-scenarios-for-every-user-facing-task.md) (user scenarios), [ADR-0039](adr/0039-the-readme-comes-from-the-feature-registry.md) (the README).
+Every change to Xomoni passes the same four gates, whether a person or an AI agent wrote it. Each rule below is a command or a GitHub setting, so forgetting it doesn't skip it. The decisions: [ADR-0037](adr/0037-one-written-gate-for-every-merge-and-release.md) (the gates), [ADR-0038](adr/0038-user-scenarios-for-every-user-facing-task.md) (user scenarios), [ADR-0039](adr/0039-the-readme-comes-from-the-feature-registry.md) (the README), [ADR-0055](adr/0055-faster-ci-changed-areas-edge-on-main-merge-queue.md) (which browser tests run when).
 
 ## Definition of done
 
@@ -34,7 +34,7 @@ flowchart TD
 | Gate | When | What must pass | Enforced by |
 | --- | --- | --- | --- |
 | 1 · On the computer | Every `git push` | `npm run verify:changed`, the fast mode of `npm run verify`, scoped to the files changed since `origin/main` ([local and CI checks](TESTING.md#local-and-ci-checks)); `XOMONI_FULL_VERIFY=1 git push` runs the full suite | [`.githooks/pre-push`](../.githooks/pre-push) |
-| 2 · Merge to `main` | Every pull request | `verify`, `database`, `e2e`, `e2e-edge`, `pr-policy`, `dependency-review`, code scanning, a code owner's review of the gate's files | The "Protect main" ruleset |
+| 2 · Merge to `main` | Every pull request | `verify`, `database`, `e2e`, `e2e-edge`, `pr-policy`, `dependency-review`, code scanning, a code owner's review of the gate's files. `e2e` runs the browser tests the pull request's changes can affect, in Chromium; after the merge, `main`'s run runs both suites in Chromium and Edge ([below](#which-browser-tests-run-when)) | The "Protect main" ruleset |
 | 3 · Release candidate | The release pull request | The whole suite; the release issue opened and every box ticked | [The release issue template](../.github/ISSUE_TEMPLATE/release.md) |
 | 4 · Release | A `vX.Y.Z` tag | Full CI on the tagged commit, `npm audit` at high, the release issue complete, the maintainer's approval | [`release.yml`](../.github/workflows/release.yml): `ci` calls [`ci.yml`](../.github/workflows/ci.yml), `readiness` reads the release issue, `build` runs `npm audit`, and `publish` needs them all; the `release` environment. Once it has published, `after-release` checks what people download (R18) |
 
@@ -51,7 +51,7 @@ flowchart TD
 | R5 | Every source file has a test; coverage thresholds only go up ([ADR-0017](adr/0017-test-standard.md)) | `npm run tests:check`, Vitest thresholds | Enforced |
 | R6 | A backend test and a frontend test for every feature, with failure and security cases | Review, the pull request template | Review |
 | R7 | Row Level Security tests; generated types match the migrations | CI `database` | Enforced |
-| R8 | Real flows in a real browser, with no serious accessibility violation | CI `e2e`; `e2e-edge` | Enforced for the website and the extension in Chromium, with axe (#342, [ADR-0040](adr/0040-test-the-extension-against-recorded-x-fixtures.md)). Both run in Edge too, in `e2e-edge`, required since 2026-11-21 |
+| R8 | Real flows in a real browser, with no serious accessibility violation | CI `e2e`; `e2e-edge` | Enforced for the website and the extension in Chromium, with axe (#342, [ADR-0040](adr/0040-test-the-extension-against-recorded-x-fixtures.md)). Both run in Edge too, in `e2e-edge`, required since 2026-11-21. A pull request runs the suites its changes can affect, in Chromium; a push to `main`, the nightly run and a release run both, in both browsers (#563, [ADR-0055](adr/0055-faster-ci-changed-areas-edge-on-main-merge-queue.md)) |
 | R9 | At least 20 user scenarios per user-facing task, each tied to its browser test | `npm run scenarios:check`, `pr-policy` | Enforced (#350, #356) |
 | R10 | A task link; a changelog line for a user-facing change; every exemption with a written reason | `pr-policy` | Enforced (#350) |
 | R11 | The READMEs' features and status match `docs/features.json`, and the registry matches the changelog | `npm run readme:check`, `node tooling/release.mjs check` | Enforced (#349) |
@@ -62,6 +62,23 @@ flowchart TD
 | R16 | No release before the checklist is complete and the maintainer approves | The `release` environment; the release issue check, [`tooling/check-release-issue.mjs`](../tooling/check-release-issue.mjs) in `release.yml` | Enforced: the environment since 2026-11-21, the issue check since #340 |
 | R17 | The gate's own files are reviewed by the maintainer | [`CODEOWNERS`](../.github/CODEOWNERS), the ruleset | Planned: #346, once agents have their own account |
 | R18 | The whole suite every night on `main`, and a check of each published release | [`nightly.yml`](../.github/workflows/nightly.yml); [`release-check.yml`](../.github/workflows/release-check.yml), called by `release.yml` once it has published ([below](#every-night-and-after-each-release)) | Enforced (#359) |
+
+## Which browser tests run when
+
+The browser tests are most of CI's time, so a pull request runs only those its changes can affect, and every push to `main` runs them all, in both browsers, right after the merge ([ADR-0055](adr/0055-faster-ci-changed-areas-edge-on-main-merge-queue.md), #563). The first job of [`ci.yml`](../.github/workflows/ci.yml), `changes`, decides from the pull request's changed files ([`tooling/ci-changes-lib.mjs`](../tooling/ci-changes-lib.mjs)):
+
+| The pull request changes | Chromium (`e2e`) | Edge (`e2e-edge`) |
+| --- | --- | --- |
+| Only documentation: `docs/`, or Markdown outside a `fixtures/` folder | Nothing | Nothing |
+| `apps/web/`, outside its extension specs and what both suites share | The website's 5 shards | Nothing |
+| `apps/extension/` or `apps/web/e2e/extension/` | The extension's 3 shards | Nothing |
+| `packages/`, `supabase/`, `package-lock.json`, root configs, `.github/`, `tooling/`, `apps/web/e2e/support/` and `fixtures/`, Playwright's configs, or anything else | Both | Nothing |
+
+A push to `main`, the nightly run and the release run both suites in both browsers, whatever changed. `e2e` and `e2e-edge` are always reported: each passes when every part it asked for passed, or when it asked for none, and fails on a failed or cancelled part.
+
+The ruleset no longer requires a branch to be up to date with `main` before merging (since 2026-12-04), so a merge doesn't restart every other pull request's run. `main`'s full run after each merge is the safety net: a failure there, such as one only Edge shows or one two pull requests make together, is fixed first, as a red night is.
+
+The workflows also answer a merge queue (`merge_group`: everything runs, and `pr-policy` and `dependency-review` are skipped, which counts as passed). GitHub offers the queue only to repositories an organization owns, so it is off; if Xomoni moves to one, adding the *Require merge queue* rule to the "Protect main" ruleset needs no workflow change.
 
 ## Every night, and after each release
 

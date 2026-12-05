@@ -1,4 +1,4 @@
-// The home page's second section (#577), *How it works*, painted as the hero is (ADR-0053, ADR-0055): the hero's sky
+// The home page's second section (#577), *How it works*, painted as the hero is (ADR-0053, ADR-0056): the hero's sky
 // carried on below it, the near clouds the hero's bottom edge no longer cuts hanging over its top, more painted clouds
 // behind, and the service's four steps on glass cards that climb, each a little higher than the one before, towards
 // the light. No door and no stairs: those are the hero's. A server component with no client code: its sky is static

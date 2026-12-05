@@ -16,7 +16,7 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
   - It is in the extension's toolbar, sidebar and notifications, in the store images, and on xomoni.com: the favicon, the Apple touch icon, the header of every page, the sign-in pages, the emails and the home page's screenshots.
   - It replaces the two shoe prints on a blue tile. It is still drawn in code, and a test checks that every copy matches the drawing.
 
-- **xomoni.com's home page opens with the threshold scene** (#571). On the right, stairs rise to a door standing in the sky, with warm light inside it, and a traveller in an oversized jacket and wide trousers climbs them towards it, calmly, hands clasped behind the back; clouds drift slowly, the door's light breathes and dust rises in it. On the left, the four questions every personal brand begins with take turns, each rising out of a cloud and dissolving back into it: *Who am I?*, *What's my purpose?*, *What are my core values?* and *What's my legacy?*
+- **xomoni.com's home page opens with the threshold scene** (#571). On the right, stairs rise to a door standing in the sky, with warm light inside it, and a traveller in a camel trench coat, his brick-red scarf blowing in the wind, climbs them towards it, calmly, his hands crossed behind his back, painted in warm gouache with paper grain (#595); clouds drift slowly, the door's light breathes and dust rises in it. On the left, the four questions every personal brand begins with take turns, each rising out of a cloud and dissolving back into it: *Who am I?*, *What's my purpose?*, *What are my core values?* and *What's my legacy?*
   - Under them: every personal brand begins with these four questions, and Xomoni helps you answer them, with *Get your brand book* and *See how it works*. While the brand book isn't open yet, it says the brand book *will* help, offers *Create your account*, and says it opens soon.
   - Along the bottom, the four questions in a row, the current one marked. They take the place of the four short promises under the buttons, which the page still makes further down.
   - Over the hero, the header has no bar: its links sit in a glass pill, and *Get your brand book* is an orange button beside *Sign in*. Every link and the phone's menu are as before.
@@ -125,6 +125,7 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Fixed
 
+- On a phone, the brand book's start page and *Your brand tests* no longer show wider than the screen while they load: their notes are drawn wrapped from the start, instead of on one line until the page had loaded (#575).
 - When X's page named your X account by something other than a handle, such as its `/i/user/<id>` link, Xomoni's dashboard took that as the account's handle: it showed it beside your name, and the account's jobs and daily numbers stopped reaching xomoni.com, which takes handles only (#345). It now keeps the handle X's own profile gave, as the rest of Xomoni already did; a cleanup still stops before acting until X's page names your handle again.
 
 

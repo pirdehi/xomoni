@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest';
-import { runCommand } from '../src/content/actor';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { handleCapture } from '../src/content/net';
 import type { CanaryResult } from '../src/shared/messages';
+import { fakeActorClock, runActorCommand } from './support/actor';
 
 interface Page {
   /** Labels of the post menu the "…" button opens; `null` removes the "…" button. */
@@ -134,15 +134,18 @@ function renderX({
 }
 
 const canary = (action: 'delete' | 'unlike' | 'relike' | 'unretweet', id = '1') =>
-  runCommand({ cmd: 'canary', action, id, handle: 'me' }) as Promise<CanaryResult>;
+  runActorCommand({ cmd: 'canary', action, id, handle: 'me' }) as Promise<CanaryResult>;
 const menuOpen = () => !!document.querySelector('[role="menu"]');
 
+// The actor waits for X's page (up to 4 s for a menu option that never appears) on the fake clock, as does the page's
+// own menu, built again `rebuildAfterMs` after opening: no wait takes real time, and they come in the same order.
+beforeEach(fakeActorClock);
 afterEach(() => {
+  vi.useRealTimers();
   document.body.innerHTML = '';
 });
 
-// The canary waits for X's menu in real time: up to 4 s for an option that never appears.
-describe('canary: X’s page checked before acting, nothing done (#21, PLAYBOOK F1)', { timeout: 15_000 }, () => {
+describe('canary: X’s page checked before acting, nothing done (#21, PLAYBOOK F1)', () => {
   it('finds Delete in the post menu, closes it, and clicks nothing in it', async () => {
     renderX();
     expect(await canary('delete')).toEqual({ verdict: 'ok', message: 'a Delete option is where Xomoni expects it' });
@@ -187,7 +190,7 @@ describe('canary: X’s page checked before acting, nothing done (#21, PLAYBOOK 
     document.cookie = 'twid=u%3D1';
     // X builds the menu's items again 20 ms after opening it, before Xomoni clicks.
     renderX();
-    expect(await runCommand({ cmd: 'delete', id: '1', handle: 'me', keep: [] })).toEqual({
+    expect(await runActorCommand({ cmd: 'delete', id: '1', handle: 'me', keep: [] })).toEqual({
       outcome: 'done',
       http: 200,
     });
@@ -199,7 +202,7 @@ describe('canary: X’s page checked before acting, nothing done (#21, PLAYBOOK 
     document.cookie = 'twid=u%3D1';
     for (const rebuildAfterMs of [1_000, null]) {
       renderX({ rebuildAfterMs });
-      expect(await runCommand({ cmd: 'delete', id: '1', handle: 'me', keep: [] })).toEqual({
+      expect(await runActorCommand({ cmd: 'delete', id: '1', handle: 'me', keep: [] })).toEqual({
         outcome: 'done',
         http: 200,
       });
@@ -210,7 +213,7 @@ describe('canary: X’s page checked before acting, nothing done (#21, PLAYBOOK 
   it('undoes a repost, clicking the Undo repost option X shows at that moment (#121)', async () => {
     document.cookie = 'twid=u%3D1';
     renderX();
-    expect(await runCommand({ cmd: 'unretweet', id: '1' })).toEqual({ outcome: 'done', http: 200 });
+    expect(await runActorCommand({ cmd: 'unretweet', id: '1' })).toEqual({ outcome: 'done', http: 200 });
     expect(optionClicks).toEqual(['Undo repost']);
     document.cookie = 'twid=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
   });
@@ -218,7 +221,7 @@ describe('canary: X’s page checked before acting, nothing done (#21, PLAYBOOK 
   it('a Delete that opens no confirmation fails, saying what was open instead (#121)', async () => {
     document.cookie = 'twid=u%3D1';
     renderX({ answers: false });
-    const result = (await runCommand({ cmd: 'delete', id: '1', handle: 'me', keep: [] })) as {
+    const result = (await runActorCommand({ cmd: 'delete', id: '1', handle: 'me', keep: [] })) as {
       outcome: string;
       message: string;
     };
@@ -257,10 +260,10 @@ describe('canary: X’s page checked before acting, nothing done (#21, PLAYBOOK 
   });
 });
 
-describe('only the person’s own posts (#144)', { timeout: 15_000 }, () => {
+describe('only the person’s own posts (#144)', () => {
   const signedIn = () => (document.cookie = 'twid=u%3D1');
   const signedOut = () => (document.cookie = 'twid=; expires=Thu, 01 Jan 1970 00:00:00 GMT');
-  const deleteAs = (handle: string, id = '1') => runCommand({ cmd: 'delete', id, handle, keep: [] });
+  const deleteAs = (handle: string, id = '1') => runActorCommand({ cmd: 'delete', id, handle, keep: [] });
 
   it('leaves someone else’s post alone, without even opening its menu', async () => {
     signedIn();
@@ -298,7 +301,7 @@ describe('only the person’s own posts (#144)', { timeout: 15_000 }, () => {
       { cmd: 'unlike', id: 'abc' },
       { cmd: 'relikeUnlike', id: '1'.repeat(21) },
     ] as const) {
-      expect(await runCommand(command)).toMatchObject({
+      expect(await runActorCommand(command)).toMatchObject({
         outcome: 'skipped',
         message: expect.stringMatching(/is not an X post id$/),
       });
@@ -311,7 +314,7 @@ describe('only the person’s own posts (#144)', { timeout: 15_000 }, () => {
   it('never undoes a repost by guessing which post is meant', async () => {
     signedIn();
     renderX({ reposted: true });
-    expect(await runCommand({ cmd: 'unretweet', id: '' })).toMatchObject({ outcome: 'skipped' });
+    expect(await runActorCommand({ cmd: 'unretweet', id: '' })).toMatchObject({ outcome: 'skipped' });
     expect(optionClicks).toEqual([]);
     signedOut();
   });
@@ -326,7 +329,7 @@ describe('only the person’s own posts (#144)', { timeout: 15_000 }, () => {
   });
 });
 
-describe('the page is asked again right before a delete (#145)', { timeout: 15_000 }, () => {
+describe('the page is asked again right before a delete (#145)', () => {
   const signedIn = () => (document.cookie = 'twid=u%3D1');
   const signedOut = () => (document.cookie = 'twid=; expires=Thu, 01 Jan 1970 00:00:00 GMT');
   /** A post id that carries `time`, as X's snowflake ids do. */
@@ -337,7 +340,10 @@ describe('the page is asked again right before a delete (#145)', { timeout: 15_0
     signedIn();
     const id = idAt(WHEN);
     renderX({ id, time: '2018-05-01T12:00:30.000Z' });
-    expect(await runCommand({ cmd: 'delete', id, handle: 'me', keep: [] })).toEqual({ outcome: 'done', http: 200 });
+    expect(await runActorCommand({ cmd: 'delete', id, handle: 'me', keep: [] })).toEqual({
+      outcome: 'done',
+      http: 200,
+    });
     signedOut();
   });
 
@@ -345,7 +351,7 @@ describe('the page is asked again right before a delete (#145)', { timeout: 15_0
     signedIn();
     const id = idAt(WHEN);
     renderX({ id, time: '2026-11-01T09:00:00.000Z' });
-    expect(await runCommand({ cmd: 'delete', id, handle: 'me', keep: [] })).toEqual({
+    expect(await runActorCommand({ cmd: 'delete', id, handle: 'me', keep: [] })).toEqual({
       outcome: 'skipped',
       message: 'the time X shows for it doesn’t match its id',
     });
@@ -357,7 +363,7 @@ describe('the page is asked again right before a delete (#145)', { timeout: 15_0
   it('leaves a post alone when its text on the page contains a word the rule keeps, whatever its case', async () => {
     signedIn();
     renderX({ text: 'Notes from the Conference in Tehran' });
-    expect(await runCommand({ cmd: 'delete', id: '1', handle: 'me', keep: ['vacation', 'conference'] })).toEqual({
+    expect(await runActorCommand({ cmd: 'delete', id: '1', handle: 'me', keep: ['vacation', 'conference'] })).toEqual({
       outcome: 'skipped',
       message: 'X shows it with “conference”, a word this rule keeps',
     });
@@ -370,7 +376,7 @@ describe('the page is asked again right before a delete (#145)', { timeout: 15_0
     // X's answers send "R&amp;D notes &lt;3"; X's page draws it decoded, as this markup does.
     renderX({ text: 'R&amp;D notes &lt;3 &gt; Q&amp;A' });
     for (const word of ['r&d', '<3', '> q&a']) {
-      expect(await runCommand({ cmd: 'delete', id: '1', handle: 'me', keep: [word] })).toEqual({
+      expect(await runActorCommand({ cmd: 'delete', id: '1', handle: 'me', keep: [word] })).toEqual({
         outcome: 'skipped',
         message: `X shows it with “${word}”, a word this rule keeps`,
       });
@@ -384,7 +390,7 @@ describe('the page is asked again right before a delete (#145)', { timeout: 15_0
     signedIn();
     // A post whose text on X reads "R&amp;D": the preview, which also looks at the decoded text, keeps it for r&d.
     renderX({ text: 'R&amp;amp;D' });
-    expect(await runCommand({ cmd: 'delete', id: '1', handle: 'me', keep: ['r&d'] })).toEqual({
+    expect(await runActorCommand({ cmd: 'delete', id: '1', handle: 'me', keep: ['r&d'] })).toEqual({
       outcome: 'skipped',
       message: 'X shows it with “r&d”, a word this rule keeps',
     });
@@ -395,7 +401,7 @@ describe('the page is asked again right before a delete (#145)', { timeout: 15_0
   it('deletes a post whose text has none of the words the rule keeps', async () => {
     signedIn();
     renderX({ text: 'An old joke' });
-    expect(await runCommand({ cmd: 'delete', id: '1', handle: 'me', keep: ['conference', ''] })).toEqual({
+    expect(await runActorCommand({ cmd: 'delete', id: '1', handle: 'me', keep: ['conference', ''] })).toEqual({
       outcome: 'done',
       http: 200,
     });

@@ -137,7 +137,15 @@ async function getMyArchive(dashboard: Page, context: BrowserContext, page: Page
   await acceptRisks(dashboard);
   const xWindow = await xWindowOf(context, page);
   // Home first, then X's archive page, each at the reading pace of a new account's first day.
-  await expect(xWindow).toHaveURL('https://x.com/settings/download_your_data', { timeout: 120_000 });
+  await expect(xWindow)
+    .toHaveURL('https://x.com/settings/download_your_data', { timeout: 120_000 })
+    .catch(async (error: unknown) => {
+      // The job once stayed on Home for minutes in Edge, with nothing on screen to say why (#575): its Activity says.
+      await openPage(dashboard, 'Activity');
+      const activity = await dashboard.getByRole('main').innerText({ timeout: 5_000 }).catch(String);
+      await test.info().attach('Xomoni’s Activity', { body: activity, contentType: 'text/plain' });
+      throw error;
+    });
   await dashboard.bringToFront();
   return xWindow;
 }

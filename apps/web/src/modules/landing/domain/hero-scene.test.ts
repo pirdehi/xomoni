@@ -4,11 +4,10 @@ import {
   SCENE,
   STEPS,
   THRESHOLD_SHIFT,
-  TRAVELLER,
+  TREAD,
   TRAVELLER_AT,
-  TRAVELLER_LEAN,
-  TRAVELLER_RIG,
-  limb,
+  TRAVELLER_SCALE,
+  TRAVELLER_TRANSFORM,
   cloud,
   cloudBox,
   heroScene,
@@ -18,8 +17,12 @@ import {
   seededRandom,
   shifted,
   stairs,
+  travellerSoles,
+  travellerToCanvas,
   viewBox,
 } from './hero-scene';
+import { TRAVELLER_ART } from './hero-traveller-art';
+import { pathPoints, svgNodes } from './svg-tree';
 
 describe('the scene’s random numbers', () => {
   it('are Park–Miller’s minimal standard from the seed, as the prototype drew them', () => {
@@ -157,74 +160,60 @@ describe('the stairs', () => {
   });
 });
 
-describe('the traveller', () => {
-  it('is built from a rig: each arm a capsule from two joints, every part a closed path', () => {
-    expect(Object.keys(TRAVELLER)).toEqual([
-      'backLeg',
-      'frontLeg',
-      'backFoot',
-      'frontFoot',
-      'upperArmR',
-      'jacket',
-      'upperArmL',
-      'forearmR',
-      'forearmL',
-      'handR',
-      'handL',
-      'thumb',
-      'neck',
-      'collar',
-      'face',
-      'hair',
-      'ear',
-    ]);
-    for (const d of Object.values(TRAVELLER)) expect(d).toMatch(/^M[-\d. ]+(?:[MCLQZ][-\d. ]*)+$/);
-    const rig = TRAVELLER_RIG;
-    expect(TRAVELLER.upperArmL).toBe(limb(rig.shoulderL, 7, rig.elbowL, 6.4, 0.5));
-    expect(TRAVELLER.forearmR).toBe(limb(rig.elbowR, 5.4, rig.wristR, 4.4, 0.3));
-    expect(TRAVELLER.jacket.startsWith('M-3 -139 C2 -144 8 -147.6')).toBe(true);
-    expect(TRAVELLER_LEAN).toBe('translate(4 0) rotate(4 16 -90)');
+describe('the traveller (#595)', () => {
+  // Every point of the figure's outline on the canvas: each painted path (not the clip paths, which repeat them).
+  const outline = () =>
+    svgNodes(TRAVELLER_ART)
+      .filter((node) => node.tag === 'path' && node.attrs.d !== undefined)
+      .flatMap((node) => pathPoints(node.attrs.d!, 6))
+      .map(travellerToCanvas);
+
+  it('stands his back toe where the figure before him did, at about half the figure’s own size', () => {
+    expect(TRAVELLER_SCALE).toBe(0.49);
+    expect(TRAVELLER_TRANSFORM).toBe('translate(866 852) scale(0.49)');
+    // The lean turns him about a point between the shoulders, so the back toe moves a little left and up.
+    const toe = travellerToCanvas({ x: 0, y: 0 });
+    expect(toe.x).toBeCloseTo(866 + (8 - 8 * Math.cos(Math.PI / 72) - 200 * Math.sin(Math.PI / 72)) * 0.49, 9);
+    expect(toe.y).toBeLessThan(852.5);
+    expect(toe.y).toBeGreaterThan(851);
   });
 
-  it('draws a capsule as one closed path: two ten-segment caps and two bowed sides', () => {
-    const d = limb({ x: 0, y: 0 }, 2, { x: 10, y: 0 }, 1, 0.5);
-    expect(d.startsWith('M0 2 L')).toBe(true);
-    expect(d.endsWith(' Z')).toBe(true);
-    expect(d.match(/Q/g)).toHaveLength(2);
-    expect(d.match(/L/g)).toHaveLength(20);
-    // The far cap sits at b's end, with b's radius; the sides bow out by the bulge.
-    expect(d).toContain('L11 0');
-    expect(d).toContain('Q5 -2 ');
-    expect(d).toContain('Q5 2 ');
+  it('is about as tall as the figure before him: some 197 units, from the back sole to the crown', () => {
+    const ys = outline().map((p) => p.y);
+    const height = Math.max(...ys) - Math.min(...ys);
+    expect(height).toBeGreaterThan(190);
+    expect(height).toBeLessThan(205);
   });
 
-  it('is posed as the founder chose: hands clasped behind the back, both elbows out, the wrists meeting above the hem', () => {
-    const rig = TRAVELLER_RIG;
-    // Both elbows point out past their shoulders.
-    expect(rig.elbowL.x).toBeLessThan(rig.shoulderL.x);
-    expect(rig.elbowR.x).toBeGreaterThan(rig.shoulderR.x);
-    // The forearms come in to meet at the small of the back: the wrists level, close together, above the jacket's hem.
-    expect(Math.abs(rig.wristL.y - rig.wristR.y)).toBeLessThan(3);
-    expect(rig.wristR.x - rig.wristL.x).toBeGreaterThan(0);
-    expect(rig.wristR.x - rig.wristL.x).toBeLessThan(20);
-    expect(Math.max(rig.wristL.y, rig.wristR.y)).toBeLessThan(-95);
+  it('stands each shoe on its own step: the back on the sixth step’s tread, the front on the fifth’s', () => {
+    const { back, front } = travellerSoles();
+    const sixth = STEPS[5]!;
+    const fifth = STEPS[4]!;
+    // Inside the tread's light band, neither floating above it nor sunk into the riser below, with room to spare.
+    expect(back.y).toBeGreaterThan(sixth.y + 1);
+    expect(back.y).toBeLessThan(sixth.y + TREAD - 1);
+    expect(front.y).toBeGreaterThan(fifth.y + 1);
+    expect(front.y).toBeLessThan(fifth.y + TREAD - 1);
+    // One step up between them, and the front shoe further towards the door.
+    expect(back.y - front.y).toBeGreaterThan(15);
+    expect(back.y - front.y).toBeLessThan(23);
+    expect(front.left).toBeGreaterThan(back.right);
+    // Each shoe is on its step's width, a shoe's length (about 15 units) long.
+    for (const [sole, step] of [
+      [back, sixth],
+      [front, fifth],
+    ] as const) {
+      expect(sole.left).toBeGreaterThan(step.xc - 104);
+      expect(sole.right).toBeLessThan(step.xc + 104);
+      expect(sole.right - sole.left).toBeGreaterThan(12);
+      expect(sole.right - sole.left).toBeLessThan(20);
+    }
   });
 
-  it('has a person’s proportions: legs about half the height, a small head, the front foot on the step above', () => {
-    const ys = (d: string) => [...d.matchAll(/-?\d+(?:\.\d+)?/g)].map(Number).filter((_, i) => i % 2 === 1);
-    const top = Math.min(...ys(TRAVELLER.hair));
-    const hips = Math.max(...ys(TRAVELLER.jacket));
-    const chin = Math.max(...ys(TRAVELLER.hair));
-    expect(top).toBeCloseTo(-177.4, 1);
-    // From the hips at the jacket's hem down to the back toe is about half of the figure.
-    expect(-hips / -top).toBeGreaterThan(0.45);
-    expect(-hips / -top).toBeLessThan(0.55);
-    // The head is about an eighth of the figure, as an adult's is.
-    expect((chin - top) / -top).toBeGreaterThan(0.1);
-    expect((chin - top) / -top).toBeLessThan(0.15);
-    // The front foot stands on the step above (one step up is 19 units), the back toe on its own step.
-    expect(Math.max(...ys(TRAVELLER.frontFoot))).toBeCloseTo(-19.2, 1);
-    expect(Math.max(...ys(TRAVELLER.backFoot))).toBe(0);
+  it('stands below the door’s landing and above the lowest step', () => {
+    const points = outline();
+    expect(Math.max(...points.map((p) => p.y))).toBeLessThan(STEPS[11]!.y);
+    expect(Math.min(...points.map((p) => p.y))).toBeGreaterThan(600);
   });
 });
 

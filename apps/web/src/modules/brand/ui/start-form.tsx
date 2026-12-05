@@ -56,7 +56,8 @@ export function StartForm({ profile, started }: { profile: BrandProfile | null; 
       <h1 className={s.title}>Start your brand book</h1>
       <p className={s.lead}>{START_LEAD}</p>
       {started && (
-        <MessageBar intent="info">
+        // Multiline from the server on: an automatic layout wraps only once the page runs, widening a phone's page (#575).
+        <MessageBar intent="info" layout="multiline">
           <MessageBarBody>
             {ALREADY_STARTED} <TextLink href={BRAND_ROUTES.tests}>Go to your tests</TextLink>
           </MessageBarBody>

@@ -94,8 +94,11 @@ describe('LogList', () => {
 });
 
 describe('LogList, grouped and with the posts’ text (#204)', () => {
+  // A fixed noon, local time: a run only folds within one day, so minutes before the real now would split it in two
+  // whenever the suite runs just after midnight.
+  const NOON = new Date(2026, 10, 9, 12).getTime();
   const deleted = (i: number) =>
-    entry({ level: 'success', action: 'delete', message: 'Deleted', targetId: `90${i}`, ts: Date.now() - i * MINUTE });
+    entry({ level: 'success', action: 'delete', message: 'Deleted', targetId: `90${i}`, ts: NOON - i * MINUTE });
 
   it('folds a run of deletions into one line that opens to its entries', async () => {
     render(<LogList entries={[1, 2, 3, 4].map(deleted)} grouped absolute />);

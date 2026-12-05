@@ -16,14 +16,14 @@ vi.mock('@/shared/supabase/browser-session', () => ({
 }));
 
 /**
- * A `matchMedia` whose answer to the header's width (768 px and up) the test sets, with listeners it can fire, as a
+ * A `matchMedia` whose answer to the header's width (960 px and up) the test sets, with listeners it can fire, as a
  * screen turning; every other query, such as Fluent's reduced motion, doesn't match.
  */
 function stubScreen(wide: boolean) {
   type Listener = (event: { matches: boolean }) => void;
   const listeners = new Set<Listener>();
   vi.stubGlobal('matchMedia', (query: string) =>
-    query === '(min-width: 768px)'
+    query === '(min-width: 960px)'
       ? {
           get matches() {
             return wide;
@@ -86,13 +86,17 @@ describe('SiteHeader', () => {
     const banner = screen.getByRole('banner');
     expect(within(banner).getByRole('link', { name: 'Xomoni' })).toHaveAttribute('href', '/');
     expect(within(banner).getByRole('link', { name: 'How it works' })).toHaveAttribute('href', '/#how');
-    expect(within(banner).getByRole('link', { name: 'Safety' })).toHaveAttribute('href', '/#safety');
+    expect(within(banner).getByRole('link', { name: 'Brand book' })).toHaveAttribute('href', '/#brand-book');
+    expect(within(banner).getByRole('link', { name: 'Content' })).toHaveAttribute('href', '/#strategy');
+    expect(within(banner).getByRole('link', { name: 'Footprint' })).toHaveAttribute('href', '/#footprint');
     expect(within(banner).getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/#privacy');
+    // The home page's chapters since the redesign of 2026-12-05: Safety on X is folded in the footprint's chapter.
+    expect(within(banner).queryByRole('link', { name: 'Safety' })).not.toBeInTheDocument();
     expect(within(banner).getByRole('link', { name: 'GitHub' })).toHaveAttribute('href', GITHUB_URL);
     expect(within(banner).getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
     // Sign-in is the one call to action; the section links are quiet.
     expect(within(banner).getByRole('link', { name: 'Sign in' })).toHaveAttribute('data-appearance', 'primary');
-    expect(within(banner).getByRole('link', { name: 'Safety' })).toHaveAttribute('data-appearance', 'subtle');
+    expect(within(banner).getByRole('link', { name: 'Brand book' })).toHaveAttribute('data-appearance', 'subtle');
     expect(within(banner).getByRole('navigation', { name: 'Main' })).toBeInTheDocument();
     // Install is always one click away, without outshining Sign in (#242).
     expect(within(banner).getByRole('link', { name: 'Install' })).toHaveAttribute('href', '/install');
@@ -111,7 +115,9 @@ describe('SiteHeader', () => {
         .map((item) => [item.textContent, item.getAttribute('href')]),
     ).toEqual([
       ['How it works', '/#how'],
-      ['Safety', '/#safety'],
+      ['Brand book', '/#brand-book'],
+      ['Content', '/#strategy'],
+      ['Footprint', '/#footprint'],
       ['Privacy', '/#privacy'],
       ['Install', '/install'],
       ['GitHub', GITHUB_URL],
@@ -207,7 +213,9 @@ describe('SiteHeader', () => {
       for (const [name, href] of [
         ['Xomoni', '/'],
         ['How it works', '/#how'],
-        ['Safety', '/#safety'],
+        ['Brand book', '/#brand-book'],
+        ['Content', '/#strategy'],
+        ['Footprint', '/#footprint'],
         ['Privacy', '/#privacy'],
         ['GitHub', GITHUB_URL],
         ['Install', '/install'],
@@ -253,7 +261,9 @@ describe('SiteHeader', () => {
           .map((item) => [item.textContent, item.getAttribute('href')]),
       ).toEqual([
         ['How it works', '/#how'],
-        ['Safety', '/#safety'],
+        ['Brand book', '/#brand-book'],
+        ['Content', '/#strategy'],
+        ['Footprint', '/#footprint'],
         ['Privacy', '/#privacy'],
         ['Install', '/install'],
         ['GitHub', GITHUB_URL],

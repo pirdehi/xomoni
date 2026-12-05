@@ -9,7 +9,7 @@ import { INSTALL_PAGE_URL, INSTALL_URL } from '@/shared/config/site';
 import type * as StoreListingsConfig from '@/shared/config/store-listings';
 import type { StoreListings } from '@/shared/config/store-listings';
 import { HERO_QUESTIONS_TEXT } from '../domain/hero';
-import { SERVICE_STEPS } from '../domain/home';
+import { SERVICE_STEPS, STEPS_GOAL } from '../domain/home';
 import { TOOLS, TOOL_STATUS_LABEL } from '../domain/tools';
 import {
   ALWAYS,
@@ -23,10 +23,10 @@ import {
   SYNCS,
   X_STEPS,
   faqFor,
-  stepIcon,
 } from './content';
 import { HomePage } from './home-page';
-import { HomeSections } from './home-sections';
+import { STEPS_TITLE } from './home-steps';
+import { HomeStory } from './home-story';
 
 // The site's configured listings, as each test sets them: none, as in the code until the stores list Xomoni (#304).
 const configured = vi.hoisted(() => {
@@ -70,10 +70,13 @@ const OFF = false;
 const SIGN_UP_TO_BRAND_BOOK = '/signup?next=%2Fbrand%2Fstart';
 // The hero's heading (#571): the four questions, read once.
 const H1 = HERO_QUESTIONS_TEXT;
-const HOW = 'From who you are to what you post, in four steps.';
-const BOOK = '20 sections about you, written for you, yours to edit.';
-const TOOLS_HEADING = 'Run your brand where you post.';
-const PRIVACY = 'Your X posts never touch our servers. Your brand data is yours to download or delete.';
+const HOW = STEPS_TITLE;
+const BOOK = 'Who you are, written down.';
+const STRATEGY = 'What you stand for, turned into what you say.';
+const RHYTHM = 'What to share, and when.';
+const FOOTPRINT = 'Your past, in line with who you are now.';
+const VALUES = 'Show the world what you give.';
+const PRIVACY = 'Yours, and kept that way.';
 const FAQ_HEADING = 'Questions people ask first.';
 const BRAND_QUESTIONS = [
   'What is the brand book?',
@@ -101,6 +104,17 @@ const texts = (items: HTMLElement[]) => items.map((item) => item.textContent);
 const hero = () => screen.getByRole('main').querySelector('section')!;
 const main = () => screen.getByRole('main');
 const hrefs = () => [...document.querySelectorAll('a')].map((a) => a.getAttribute('href'));
+const steps = () =>
+  within(within(region(HOW)).getByRole('list', { name: 'How Xomoni works, step by step' })).getAllByRole('listitem');
+// A question of the FAQ: its fold's summary, which a person presses to open it.
+const questions = (faq: HTMLElement) => [...faq.querySelectorAll('details > summary')] as HTMLElement[];
+const question = (faq: HTMLElement, q: string) => questions(faq).find((summary) => summary.textContent === q)!;
+const chips = (element: Element) => [...element.querySelectorAll('[data-status]')].map((e) => e.textContent);
+// The page's own sections, not the scrolling rows inside them that are regions too.
+const sections = () =>
+  within(main())
+    .getAllByRole('region')
+    .filter((r) => r.tagName === 'SECTION');
 
 describe('HomePage', () => {
   describe('with the brand book switched off', () => {
@@ -127,24 +141,36 @@ describe('HomePage', () => {
       render(<HomePage brandBook={OFF} />);
 
       expect(screen.queryByRole('link', { name: 'Get your brand book' })).not.toBeInTheDocument();
+      // Not even in the phone's dock, hidden or not.
+      expect(document.body).not.toHaveTextContent('Get your brand book');
       for (const href of hrefs()) {
         expect(href).not.toContain('/brand/');
         expect(href).not.toContain('next=');
       }
       expect(main()).not.toHaveTextContent(/Available now|is available now/);
+      expect(main().querySelectorAll('[data-status="open"]')).toHaveLength(0);
     });
 
-    it('marks the first three steps opening soon and the fourth coming next, with the coach opening with the book', () => {
+    it('marks the brand book and the strategy opening soon, the rhythm next with its coach, the footprint on X today', () => {
       render(<HomePage brandBook={OFF} />);
 
-      const steps = within(
-        within(region(HOW)).getByRole('list', { name: 'How Xomoni works, step by step' }),
-      ).getAllByRole('listitem');
-      expect(steps.map((step) => step.getAttribute('data-status'))).toEqual(['soon', 'soon', 'soon', 'next']);
-      for (const step of steps.slice(0, 3)) expect(step).toHaveTextContent('Opening soon');
-      expect(steps[3]).toHaveTextContent('Coming next');
-      expect(steps[3]).toHaveTextContent('The brand coach opens with your brand book.');
-      expect(steps[3]).not.toHaveTextContent('available now');
+      expect(steps().map((step) => step.getAttribute('data-status'))).toEqual([
+        'soon',
+        'soon',
+        'next',
+        'x-today',
+        null,
+      ]);
+      for (const step of steps().slice(0, 2)) expect(step).toHaveTextContent('Opening soon');
+      expect(steps()[2]).toHaveTextContent('Coming next');
+      expect(steps()[2]).toHaveTextContent('The brand coach opens with your brand book.');
+      expect(steps()[2]).not.toHaveTextContent('available now');
+      expect(steps()[3]).toHaveTextContent('Available on X today');
+      // The chapters below say the same as the cards.
+      expect(chips(region(BOOK))).toEqual(['Opening soon']);
+      expect(chips(region(STRATEGY))).toEqual(['Opening soon']);
+      expect(chips(region(RHYTHM))).toEqual(['Coming next']);
+      expect(chips(region(FOOTPRINT))[0]).toBe('Available on X today');
     });
 
     it('still shows what the brand book holds, marked opening soon, with its two lines and no way in', () => {
@@ -167,19 +193,17 @@ describe('HomePage', () => {
       render(<HomePage brandBook={OFF} />);
 
       const faq = region(FAQ_HEADING);
-      const questions = within(faq)
-        .getAllByRole('button')
-        .map((button) => button.textContent);
-      expect(questions).toEqual([
+      expect(questions(faq).map((q) => q.textContent)).toEqual([
         'What is Xomoni?',
         'Who is Xomoni for?',
         'When does the brand book open?',
         ...X_QUESTIONS,
       ]);
-      for (const name of BRAND_QUESTIONS) expect(within(faq).queryByRole('button', { name })).not.toBeInTheDocument();
-      await user.click(within(faq).getByRole('button', { name: 'When does the brand book open?' }));
+      for (const name of BRAND_QUESTIONS) expect(question(faq, name)).toBeUndefined();
+      await user.click(question(faq, 'When does the brand book open?'));
+      expect(question(faq, 'When does the brand book open?').closest('details')).toHaveAttribute('open');
       expect(faq).toHaveTextContent('Soon, here on xomoni.com, with no date yet.');
-      await user.click(within(faq).getByRole('button', { name: 'What is Xomoni?' }));
+      await user.click(question(faq, 'What is Xomoni?'));
       expect(faq).toHaveTextContent('The brand book opens soon, and the content help comes after it.');
     });
 
@@ -187,10 +211,11 @@ describe('HomePage', () => {
       render(<HomePage brandBook={OFF} />);
 
       const brandCard = within(region(PRIVACY))
-        .getByRole('heading', { level: 3, name: 'Your brand book' })
-        .closest('div')!.parentElement!;
+        .getByRole('heading', { level: 3, name: /^Your brand book/ })
+        .closest('div')!;
       expect(brandCard).toHaveTextContent('Opening soon');
       const closing = region('Your brand book opens soon.');
+      expect(closing).toHaveAttribute('id', 'start');
       expect(closing).toHaveTextContent('Create your account now, and start your brand book once it opens.');
       expect(within(closing).getByRole('link', { name: 'Create your account' })).toHaveAttribute('href', '/signup');
       expect(within(closing).getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
@@ -218,22 +243,30 @@ describe('HomePage', () => {
       expect(hero()).not.toHaveTextContent('opens soon');
     });
 
-    it('marks the first three steps available now, the content help still coming next, and the coach available', () => {
+    it('marks the book and the strategy available now, the rhythm still next with its coach available, the footprint on X today', () => {
       render(<HomePage brandBook={ON} />);
 
-      const steps = within(
-        within(region(HOW)).getByRole('list', { name: 'How Xomoni works, step by step' }),
-      ).getAllByRole('listitem');
-      expect(steps.map((step) => within(step).getByRole('heading', { level: 3 }).textContent)).toEqual(
-        SERVICE_STEPS.map((step) => step.title),
-      );
-      expect(steps.map((step) => step.getAttribute('data-status'))).toEqual(['open', 'open', 'open', 'next']);
-      for (const step of steps.slice(0, 3)) expect(step).toHaveTextContent('Available now');
-      expect(steps[3]).toHaveTextContent('Coming next');
-      expect(steps[3]).toHaveTextContent(
+      expect(steps().map((step) => within(step).getByRole('heading', { level: 3 }).textContent)).toEqual([
+        ...SERVICE_STEPS.map((step) => step.title),
+        STEPS_GOAL.title,
+      ]);
+      expect(steps().map((step) => step.getAttribute('data-status'))).toEqual([
+        'open',
+        'open',
+        'next',
+        'x-today',
+        null,
+      ]);
+      for (const step of steps().slice(0, 2)) expect(step).toHaveTextContent('Available now');
+      expect(steps()[2]).toHaveTextContent('Coming next');
+      expect(steps()[2]).toHaveTextContent(
         'The brand coach is available now: it answers questions about your brand, and nothing else.',
       );
-      steps.forEach((item, i) => expect(item).toHaveTextContent(`Step ${String(i + 1)}`));
+      expect(steps()[3]).toHaveTextContent('Available on X today');
+      SERVICE_STEPS.forEach((_step, i) => expect(steps()[i]).toHaveTextContent(`Step ${String(i + 1)}`));
+      expect(chips(region(BOOK))).toEqual(['Available now']);
+      expect(chips(region(STRATEGY))).toEqual(['Available now']);
+      expect(chips(region(RHYTHM))).toEqual(['Coming next']);
     });
 
     it('shows what the brand book holds by the four layers, its two lines, the privacy link and the way in', () => {
@@ -241,8 +274,8 @@ describe('HomePage', () => {
 
       const book = region(BOOK);
       expect(book).toHaveTextContent('Available now');
-      expect(book).toHaveTextContent('It opens with a cover and your brand at a glance, then four parts:');
-      const layers = within(within(book).getByRole('list', { name: 'What your brand book holds' })).getAllByRole(
+      expect(book).toHaveTextContent('It opens with a cover and your brand at a glance, then four parts');
+      const layers = within(within(book).getByRole('region', { name: 'What your brand book holds' })).getAllByRole(
         'heading',
         { level: 3 },
       );
@@ -270,22 +303,23 @@ describe('HomePage', () => {
       render(<HomePage brandBook={ON} />);
 
       const faq = region(FAQ_HEADING);
-      expect(
-        within(faq)
-          .getAllByRole('button')
-          .map((button) => button.textContent),
-      ).toEqual(['What is Xomoni?', 'Who is Xomoni for?', ...BRAND_QUESTIONS, ...X_QUESTIONS]);
-      expect(within(faq).queryByRole('button', { name: 'When does the brand book open?' })).not.toBeInTheDocument();
+      expect(questions(faq).map((q) => q.textContent)).toEqual([
+        'What is Xomoni?',
+        'Who is Xomoni for?',
+        ...BRAND_QUESTIONS,
+        ...X_QUESTIONS,
+      ]);
+      expect(question(faq, 'When does the brand book open?')).toBeUndefined();
       for (const { q, a } of faqFor(ON)) {
-        const question = within(faq).getByRole('button', { name: q });
-        expect(question).toHaveAttribute('aria-expanded', 'false');
-        await user.click(question);
-        expect(question).toHaveAttribute('aria-expanded', 'true');
-        expect(within(faq).getByText(a)).toBeVisible();
+        const fold = question(faq, q).closest('details')!;
+        expect(fold).not.toHaveAttribute('open');
+        await user.click(question(faq, q));
+        expect(fold).toHaveAttribute('open');
+        expect(fold).toHaveTextContent(a);
       }
-      const first = within(faq).getByRole('button', { name: 'What is the brand book?' });
+      const first = question(faq, 'What is the brand book?');
       await user.click(first);
-      expect(first).toHaveAttribute('aria-expanded', 'false');
+      expect(first.closest('details')).not.toHaveAttribute('open');
       expect(within(faq).getByText(faqFor(ON)[3]!.a)).toBeInTheDocument();
     });
 
@@ -294,7 +328,7 @@ describe('HomePage', () => {
       render(<HomePage brandBook={ON} />);
 
       const faq = region(FAQ_HEADING);
-      const open = (name: string) => user.click(within(faq).getByRole('button', { name }));
+      const open = (name: string) => user.click(question(faq, name));
       await open('Is it a psychological test?');
       expect(faq).toHaveTextContent('No. Your results are brand insight, never a diagnosis');
       expect(faq).toHaveTextContent('public, non-clinical instruments, such as the IPIP Big Five');
@@ -344,63 +378,72 @@ describe('HomePage', () => {
     it('keeps its headings in order: one h1, then no level skipped', () => {
       render(<HomePage brandBook={brandBook} />);
 
-      const levels = within(main())
-        .getAllByRole('heading')
-        .map((heading) => Number(heading.tagName.slice(1)));
+      const levels = [...main().querySelectorAll('h1, h2, h3, h4, h5, h6')].map((heading) =>
+        Number(heading.tagName.slice(1)),
+      );
       expect(levels.filter((level) => level === 1)).toHaveLength(1);
       expect(levels[0]).toBe(1);
       levels.slice(1).forEach((level, i) => expect(level).toBeLessThanOrEqual(levels[i]! + 1));
     });
 
-    it('has the sections the header links to, by id, the new ones, and #528’s old addresses', () => {
+    it('has the sections the header links to, by id, in the day’s order, and the old addresses', () => {
       render(<HomePage brandBook={brandBook} />);
 
       expect(region(HOW)).toHaveAttribute('id', 'how');
       expect(region(BOOK)).toHaveAttribute('id', 'brand-book');
-      expect(region(TOOLS_HEADING)).toHaveAttribute('id', 'tools');
+      expect(region(STRATEGY)).toHaveAttribute('id', 'strategy');
+      expect(region(RHYTHM)).toHaveAttribute('id', 'rhythm');
+      expect(region(FOOTPRINT)).toHaveAttribute('id', 'footprint');
+      expect(region(VALUES)).toHaveAttribute('id', 'values');
       expect(region(PRIVACY)).toHaveAttribute('id', 'privacy');
-      expect(screen.getByRole('group', { name: 'Safety on X' })).toHaveAttribute('id', 'safety');
-      expect(region(TOOLS_HEADING).contains(document.getElementById('safety'))).toBe(true);
-      // Links from before #548 still land on what took their place.
+      expect(region(FAQ_HEADING)).toHaveAttribute('id', 'faq');
+      // Every section a header link or a step's card points at is on the page.
+      for (const href of ['#how', '#brand-book', '#strategy', '#rhythm', '#footprint', '#values', '#privacy'])
+        expect(document.getElementById(href.slice(1)), href).not.toBeNull();
+      for (const link of within(region(HOW)).getAllByRole('link'))
+        expect(document.getElementById(link.getAttribute('href')!.slice(1))).not.toBeNull();
+      // Links from before the redesign still land on what took their place.
       expect(region(HOW).contains(document.getElementById('brand'))).toBe(true);
-      expect(region(TOOLS_HEADING).contains(document.getElementById('what'))).toBe(true);
-      expect(region(TOOLS_HEADING).contains(document.getElementById('places'))).toBe(true);
+      for (const id of ['tools', 'what', 'places', 'safety'])
+        expect(region(FOOTPRINT).contains(document.getElementById(id)), id).toBe(true);
       // The hero comes first, named by its heading (#571), then the sections.
-      const regions = within(main()).getAllByRole('region');
-      expect(regions[0]).toBe(hero());
-      expect(regions[0]).toHaveAccessibleName(H1);
-      expect(regions.slice(1, 6).map((section) => section.id)).toEqual([
-        'how',
-        'brand-book',
-        'tools',
-        'privacy',
-        'faq',
-      ]);
+      expect(sections()[0]).toBe(hero());
+      expect(sections()[0]).toHaveAccessibleName(H1);
+      expect(
+        sections()
+          .slice(1)
+          .map((section) => section.id),
+      ).toEqual(['how', 'brand-book', 'strategy', 'rhythm', 'footprint', 'values', 'privacy', 'faq', 'start']);
     });
 
-    it('names its lists, so a screen reader announces what each holds', () => {
+    it('names its lists and scrolling rows, so a screen reader announces what each holds', () => {
       render(<HomePage brandBook={brandBook} />);
 
       for (const name of [
         'How Xomoni works, step by step',
-        'What your brand book holds',
+        'In your content strategy',
+        'An example week: posts on Tuesday, Thursday and Friday',
         'Tools',
-        'How Xomoni works on X',
-        'On X, Xomoni always',
-        'On X, Xomoni never',
-        'Default pace on X',
         'Stays on your computer',
         'Synced when you sign in',
         'Your brand book',
       ])
         expect(screen.getByRole('list', { name })).toBeInTheDocument();
+      // In the folds, open or closed.
+      for (const name of ['How Xomoni works on X', 'On X, Xomoni always', 'On X, Xomoni never', 'Default pace on X'])
+        expect(main().querySelector(`[aria-label="${name}"]`)?.tagName, name).toMatch(/^(UL|OL)$/);
+      for (const name of ['What your brand book holds', 'An example week of posts']) {
+        const row = screen.getByRole('region', { name });
+        // A keyboard can scroll it on a phone.
+        expect(row).toHaveAttribute('tabindex', '0');
+      }
       for (const link of within(main()).getAllByRole('link')) expect(link).toHaveAccessibleName();
     });
 
     it('shows the tools for LinkedIn and X: what works on X today, and LinkedIn and replying only as coming', () => {
       render(<HomePage brandBook={brandBook} />);
 
-      const tools = within(within(region(TOOLS_HEADING)).getByRole('list', { name: 'Tools' })).getAllByRole('listitem');
+      const tools = within(within(region(FOOTPRINT)).getByRole('list', { name: 'Tools' })).getAllByRole('listitem');
       expect(tools.map((tool) => within(tool).getByRole('heading', { level: 3 }).textContent)).toEqual(
         TOOLS.map((tool) => tool.title),
       );
@@ -415,34 +458,34 @@ describe('HomePage', () => {
       const linkedin = tools[TOOLS.findIndex((tool) => tool.id === 'linkedin')]!;
       expect(linkedin).toHaveTextContent('Coming');
       expect(linkedin).not.toHaveTextContent('Available');
-      expect(region(TOOLS_HEADING)).toHaveTextContent(
+      expect(region(FOOTPRINT)).toHaveTextContent(
         'not affiliated with, endorsed by or sponsored by X Corp. or LinkedIn Corporation.',
       );
     });
 
-    it('keeps everything about X with its tools: how it works there, its safety rules, its pace and the risk', () => {
+    it('keeps everything about X in the footprint: how it works there, its safety rules, its pace and the risk', () => {
       render(<HomePage brandBook={brandBook} />);
 
-      const tools = region(TOOLS_HEADING);
-      const how = within(tools).getByRole('group', { name: 'How it works on X' });
-      expect(
-        texts(within(within(how).getByRole('list', { name: 'How Xomoni works on X' })).getAllByRole('listitem')),
-      ).toEqual(X_STEPS.map((step) => `${step.title} ${step.body}`));
+      const footprint = region(FOOTPRINT);
+      const [how, safety] = [...footprint.querySelectorAll('details')] as HTMLElement[];
+      expect(how!.querySelector('summary')).toHaveTextContent('How it works on X');
+      expect(texts([...how!.querySelectorAll('[aria-label="How Xomoni works on X"] > li')] as HTMLElement[])).toEqual(
+        X_STEPS.map((step) => `${step.title} ${step.body}`),
+      );
       expect(how).toHaveTextContent('only after you type DELETE');
       expect(how).toHaveTextContent('xomoni.com shows and plans, but can’t start or approve a deletion');
-      const safety = within(tools).getByRole('group', { name: 'Safety on X' });
-      expect(
-        texts(within(within(safety).getByRole('list', { name: 'On X, Xomoni always' })).getAllByRole('listitem')),
-      ).toEqual(ALWAYS);
-      expect(
-        texts(within(within(safety).getByRole('list', { name: 'On X, Xomoni never' })).getAllByRole('listitem')),
-      ).toEqual(NEVER);
-      const pace = within(safety).getByRole('list', { name: 'Default pace on X' });
+      expect(safety).toHaveAttribute('id', 'safety');
+      expect(safety!.querySelector('summary')).toHaveTextContent('Safety on X');
+      const items = (name: string) =>
+        texts([...safety!.querySelectorAll(`[aria-label="${name}"] > li`)] as HTMLElement[]);
+      expect(items('On X, Xomoni always')).toEqual(ALWAYS);
+      expect(items('On X, Xomoni never')).toEqual(NEVER);
+      const pace = safety!.querySelector('[aria-label="Default pace on X"]')!;
       for (const { value, label } of LIMITS) {
-        expect(within(pace).getByText(value)).toBeInTheDocument();
-        expect(within(pace).getByText(label)).toBeInTheDocument();
+        expect(pace).toHaveTextContent(value);
+        expect(pace).toHaveTextContent(label);
       }
-      const risk = within(safety).getByRole('note', { name: 'The risk' });
+      const risk = within(footprint).getByRole('note', { name: 'The risk' });
       expect(risk).toHaveTextContent(RISK_LINE);
       expect(within(risk).getByRole('link', { name: 'Read the risks' })).toHaveAttribute('href', '/risks');
     });
@@ -494,6 +537,15 @@ describe('HomePage', () => {
       expect(container.textContent).not.toContain('𝕏');
     });
 
+    it('gives every id on the page once: the hero’s, the steps’ and the story’s paint never collide', () => {
+      const { container } = render(<HomePage brandBook={brandBook} />);
+
+      const ids = [...container.querySelectorAll('[id]')].map((element) => element.id);
+      expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
+      const used = [...new Set([...container.innerHTML.matchAll(/url\(#([\w-]+)\)/g)].map((m) => m[1]))];
+      for (const id of used) expect(ids, `url(#${id!})`).toContain(id);
+    });
+
     it('sits between the site header and footer', async () => {
       render(<HomePage brandBook={brandBook} />);
 
@@ -505,29 +557,22 @@ describe('HomePage', () => {
     });
   });
 
-  it('renders the sections below How it works on their own, in order, with no h1 of their own', () => {
-    render(<HomeSections brandBook={ON} />);
+  it('renders the story below How it works on its own, in order, with no h1 of its own', () => {
+    render(<HomeStory brandBook={ON} />);
 
     expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('region').map((section) => section.id)).toEqual([
-      'brand-book',
-      'tools',
-      'privacy',
-      'faq',
-      expect.any(String),
-    ]);
+    expect(
+      screen
+        .getAllByRole('region')
+        .filter((section) => section.tagName === 'SECTION')
+        .map((section) => section.id),
+    ).toEqual(['brand-book', 'strategy', 'rhythm', 'footprint', 'values', 'privacy', 'faq', 'start']);
   });
 
-  it('gives each step its own generic icon, and the plan’s to a step without one', () => {
-    const icons = SERVICE_STEPS.map(stepIcon);
-    expect(new Set(icons).size).toBe(SERVICE_STEPS.length);
-    expect(stepIcon({ id: 'somewhere new' })).toBe(stepIcon({ id: 'plan' }));
-  });
-
-  it('shows the dashboard with the tools, in the visitor’s color scheme, loaded only when it comes into view', () => {
+  it('shows the dashboard folded in the footprint’s How it works on X, in the visitor’s color scheme, loaded only when it comes into view', () => {
     const { container } = render(<HomePage brandBook={OFF} />);
 
-    const image = within(region(TOOLS_HEADING)).getByRole('img', {
+    const image = within(region(FOOTPRINT)).getByRole('img', {
       name: /^Xomoni’s Home for an X account: a paused job/,
     });
     expect(image).toHaveAttribute('src', expect.stringContaining('overview.png'));
@@ -563,7 +608,7 @@ describe('HomePage', () => {
 
     const installs = within(main()).getAllByRole('link', { name: 'Get the extension' });
     expect(installs).toHaveLength(1);
-    expect(region(TOOLS_HEADING).contains(installs[0]!)).toBe(true);
+    expect(region(FOOTPRINT).contains(installs[0]!)).toBe(true);
     expect(installs[0]).toHaveAttribute('href', INSTALL_URL);
     expect(installs[0]).toHaveAttribute('data-appearance', 'primary');
     expect(installs[0]).toHaveAttribute('data-size', 'large');
@@ -576,7 +621,7 @@ describe('HomePage', () => {
     Object.defineProperty(window.navigator, 'userAgent', { value: EDGE_UA, configurable: true });
     render(<HomePage brandBook={ON} />);
 
-    const add = within(region(TOOLS_HEADING)).getByRole('link', { name: 'Get it for Edge' });
+    const add = within(region(FOOTPRINT)).getByRole('link', { name: 'Get it for Edge' });
     expect(add).toHaveAttribute('href', EDGE_STORE);
     expect(within(main()).getAllByRole('link', { name: 'Get it for Edge' })).toHaveLength(1);
     expect(within(main()).queryByRole('link', { name: 'Get the extension' })).not.toBeInTheDocument();
@@ -634,7 +679,7 @@ describe('HomePage', () => {
     render(<HomePage brandBook={ON} />);
 
     expect(within(main()).queryByRole('link', { name: 'Get the extension' })).not.toBeInTheDocument();
-    const send = within(region(TOOLS_HEADING)).getByRole('button', { name: 'Send to my computer' });
+    const send = within(region(FOOTPRINT)).getByRole('button', { name: 'Send to my computer' });
     expect(within(main()).getAllByRole('button', { name: 'Send to my computer' })).toEqual([send]);
     // The brand book's way in is the same on a phone: it needs no extension.
     expect(within(hero()).getByRole('link', { name: 'Get your brand book' })).toHaveAttribute(

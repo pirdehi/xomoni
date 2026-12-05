@@ -1,10 +1,12 @@
-// The home page's second section (#577), *How it works*, painted as the hero is (ADR-0053, ADR-0056): the hero's sky
-// carried on below it, the near clouds the hero's bottom edge no longer cuts hanging over its top, more painted clouds
-// behind, and the service's four steps on glass cards that climb, each a little higher than the one before, towards
-// the light. No door and no stairs: those are the hero's. A server component with no client code: its sky is static
-// markup drawn from the seeded geometry of `domain/steps-scene.ts`, and nothing in it moves.
+// The home page's second section (#577, the redesign of 2026-12-05), *How it works*, painted as the hero is (ADR-0053,
+// ADR-0056): the hero's sky carried on below it, the near clouds the hero's bottom edge no longer cuts hanging over its
+// top, and the four steps of the founder's story on glass cards (the brand book, the content strategy, the publishing
+// rhythm and the digital footprint), then where they lead. On a wide screen the cards climb towards the light, as the
+// stairs did; on a phone they stand down a dotted path, the stairs turned into a trail. No door and no stairs: those
+// are the hero's. A server component with no client code: its sky is static markup drawn from the seeded geometry of
+// `domain/steps-scene.ts`, and nothing in it moves.
 import type { ReactNode } from 'react';
-import { SERVICE_STATUS_LABEL, SERVICE_STEPS, type ServiceStep, partText, statusOf } from '../domain/home';
+import { SERVICE_STATUS_LABEL, SERVICE_STEPS, STEPS_GOAL, type ServiceStep, partText, statusOf } from '../domain/home';
 import { STEPS_CANVAS, stepsScene } from '../domain/steps-scene';
 import { HERO_FONT_CLASSES } from './hero-fonts';
 import { CloudLayer, PaintFilters } from './hero-scene';
@@ -17,45 +19,52 @@ const SKY = stepsScene();
 const TITLE_ID = 'how-title';
 
 /** The section's heading, as screen readers and the tests read it: the italic part is only a look. */
-export const STEPS_TITLE = 'From who you are to what you post, in four steps.';
+export const STEPS_TITLE = 'From who you are to what the world sees.';
 
 /** The line under the heading. */
 export const STEPS_INTRO =
-  'Xomoni starts with you, not with a network: your brand is designed first, and everything you create follows it.';
+  'Everyone leaves traces online. Xomoni helps you make yours say something true: first your brand book, then a content strategy, then a rhythm for what to share and when, while you tend what you have already left behind.';
 
-/** The ink lines of each step's emblem, on a 32-unit square: a compass, an open book, a path to a flag, a sprout. */
-const EMBLEMS: Readonly<Record<ServiceStep['id'], ReactNode>> = {
-  discover: (
-    <>
-      <circle cx="16" cy="16" r="11" />
-      <path d="M16 6.5v2.4M16 23.1v2.4M6.5 16h2.4M23.1 16h2.4" />
-      <path d="m19.8 12.2-2.3 5.3-5.3 2.3 2.3-5.3z" />
-    </>
-  ),
-  design: (
+/**
+ * The ink lines of each emblem, on a 32-unit square: an open book, three pillars joined, the sun's arc over the
+ * horizon, two footprints, and a star for where the steps lead.
+ */
+const EMBLEMS: Readonly<Record<ServiceStep['id'] | 'goal', ReactNode>> = {
+  'brand-book': (
     <>
       <path d="M16 9.5c-2.8-2-6.4-2.6-10-2v15.6c3.6-.6 7.2 0 10 2 2.8-2 6.4-2.6 10-2V7.5c-3.6-.6-7.2 0-10 2z" />
       <path d="M16 9.5v15.6M9.4 12.4c1.6 0 3 .3 4.2.9M9.4 16.2c1.6 0 3 .3 4.2.9" />
     </>
   ),
-  plan: (
+  strategy: (
     <>
-      <path d="M6.5 25.5c4.5 0 4-5 8.5-5s4.6-4.5 8-4.5" strokeDasharray="0.1 3.2" />
-      <circle cx="6.5" cy="25.5" r="1.6" />
-      <path d="M23.5 16V6.5l5 2.4-5 2.4" />
+      <circle cx="8" cy="22" r="3.2" />
+      <circle cx="24" cy="22" r="3.2" />
+      <circle cx="16" cy="8.5" r="3.2" />
+      <path d="M10 19.4l4.2-8.2M22 19.4l-4.2-8.2M11.4 22h9.2" />
     </>
   ),
-  grow: (
+  rhythm: (
     <>
-      <path d="M16 26V14.5" />
-      <path d="M16 17c0-4.6-3.2-7.4-8.4-7.4 0 4.8 3.4 7.4 8.4 7.4zM16 14.5c0-3.8 2.8-6.6 7.6-6.6 0 4.2-2.9 6.6-7.6 6.6z" />
-      <path d="M10.5 26h11" />
+      <path d="M4 23a12 12 0 0 1 24 0" strokeDasharray="0.1 3" />
+      <circle cx="16" cy="11" r="3.4" />
+      <path d="M4 26.5h24" />
     </>
   ),
+  footprint: (
+    <>
+      <path d="M10.5 6.5c2 0 3 2.4 3 5s-1.2 4.4-3 4.4-3-1.8-3-4.4 1-5 3-5zM10.7 19.2a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4z" />
+      <path
+        d="M21.5 9.5c2 0 3 2.4 3 5s-1.2 4.4-3 4.4-3-1.8-3-4.4 1-5 3-5zM21.3 22.2a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4z"
+        opacity="0.55"
+      />
+    </>
+  ),
+  goal: <path d="M16 5l3 7.6 8 .6-6.1 5.1 2 7.9L16 21.9l-6.9 4.3 2-7.9L5 13.2l8-.6z" />,
 };
 
 /** A step's emblem: its ink lines in a medallion lit like the hero's doorway. */
-function Emblem({ id }: { id: ServiceStep['id'] }) {
+function Emblem({ id }: { id: ServiceStep['id'] | 'goal' }) {
   return (
     <span className={css.medallion} aria-hidden>
       <svg
@@ -69,7 +78,7 @@ function Emblem({ id }: { id: ServiceStep['id'] }) {
         strokeLinejoin="round"
         focusable="false"
       >
-        {EMBLEMS[id] ?? EMBLEMS.plan}
+        {EMBLEMS[id]}
       </svg>
     </span>
   );
@@ -106,9 +115,10 @@ function StepsSky() {
 
 /**
  * *How it works*, for the brand book's switch (`BRAND_BOOK`, read on the server, #548): each step with where it
- * stands, the first three *Available now* with the brand book on and *Opening soon* while it is off, the content help
- * of the fourth *Coming next* either way, with its coach's own line. `#how` is its address; `#brand`, an older one, is
- * kept at its top.
+ * stands, the brand book and the strategy in it *Available now* with the switch on and *Opening soon* while it is off,
+ * the rhythm *Coming next* either way with its coach's own line, and the footprint *Available on X today*; then where
+ * the steps lead, with no status. Each step's card links to its chapter below. `#how` is its address; `#brand`, an
+ * older one, is kept at its top.
  */
 export function HomeSteps({ brandBook }: { brandBook: boolean }) {
   return (
@@ -118,9 +128,9 @@ export function HomeSteps({ brandBook }: { brandBook: boolean }) {
         <StepsSky />
       </div>
       <div className={css.inner}>
-        <p className={css.eyebrow}>How it works</p>
+        <p className={css.eyebrow}>How Xomoni works</p>
         <h2 id={TITLE_ID} className={css.title}>
-          From who you are to what you post, <em>in four steps.</em>
+          From who you are <em>to what the world sees.</em>
         </h2>
         <p className={css.intro}>{STEPS_INTRO}</p>
         <ol className={css.cards} aria-label="How Xomoni works, step by step">
@@ -134,17 +144,37 @@ export function HomeSteps({ brandBook }: { brandBook: boolean }) {
                     {SERVICE_STATUS_LABEL[status]}
                   </span>
                 </div>
-                <p className={css.number}>Step {i + 1}</p>
-                <h3 className={css.cardTitle}>{step.title}</h3>
-                <p className={css.cardText}>{step.body}</p>
-                {step.part && (
-                  <p className={css.part} data-status={statusOf(step.part.opens, brandBook)}>
-                    {partText(step.part, brandBook)}
-                  </p>
-                )}
+                <div className={css.cardBody}>
+                  <p className={css.number}>Step {i + 1}</p>
+                  <h3 className={css.cardTitle}>
+                    <a href={`#${step.id}`} className={css.cardLink}>
+                      {step.title}
+                    </a>
+                  </h3>
+                  <p className={css.cardText}>{step.body}</p>
+                  {step.part && (
+                    <p className={css.part} data-status={statusOf(step.part.opens, brandBook)}>
+                      {partText(step.part, brandBook)}
+                    </p>
+                  )}
+                </div>
               </li>
             );
           })}
+          <li className={`${css.card} ${css.goal}`} data-step="goal">
+            <div className={css.cardHead}>
+              <Emblem id="goal" />
+            </div>
+            <div className={css.cardBody}>
+              <p className={css.number}>Where it leads</p>
+              <h3 className={css.cardTitle}>
+                <a href="#values" className={css.cardLink}>
+                  {STEPS_GOAL.title}
+                </a>
+              </h3>
+              <p className={css.cardText}>{STEPS_GOAL.body}</p>
+            </div>
+          </li>
         </ol>
       </div>
     </section>

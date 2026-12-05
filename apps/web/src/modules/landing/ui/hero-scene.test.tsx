@@ -1,10 +1,20 @@
 // @vitest-environment happy-dom
+import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { STEPS, TRAVELLER_AT, TRAVELLER_TRANSFORM, travellerSoles, travellerToCanvas } from '../domain/hero-scene';
+import type { SkyLight } from '../domain/day-sky';
+import {
+  STEPS,
+  TRAVELLER_AT,
+  TRAVELLER_TRANSFORM,
+  cloud,
+  seededRandom,
+  travellerSoles,
+  travellerToCanvas,
+} from '../domain/hero-scene';
 import { TRAVELLER_ART } from '../domain/hero-traveller-art';
 import { pathPoints, svgNodes } from '../domain/svg-tree';
-import { HeroScene, PaintFilters } from './hero-scene';
+import { CLOUD_LIGHT, CloudBody, HeroScene, PaintFilters } from './hero-scene';
 import css from './home-hero.module.css';
 
 // The scene as the server sends it: static markup, parsed back into a document to read it (no styles: the tests'
@@ -254,5 +264,124 @@ describe('HeroScene (#571)', () => {
         )
         .querySelectorAll('filter[id^="other-"]'),
     ).toHaveLength(3);
+  });
+});
+
+/** A still test cloud, from its own seed. */
+const testCloud = (id = 'test-cloud') =>
+  cloud(
+    id,
+    'far',
+    { x: 300, y: 200, w: 400, flat: 0.2, opacity: 1, soft: false, duration: 0, amplitude: 0 },
+    seededRandom(5),
+  );
+
+/** Markup in an <svg>, parsed back into a document. */
+const svgDoc = (node: ReactNode) =>
+  new DOMParser().parseFromString(renderToStaticMarkup(<svg>{node}</svg>), 'text/html');
+
+const LIGHTS: readonly SkyLight[] = ['morning', 'noon', 'after', 'golden', 'dusk', 'night', 'dawn'];
+
+describe('CloudBody and CLOUD_LIGHT (the redesign of 2026-12-05)', () => {
+  it('has colours for every time of day, each a different palette', () => {
+    expect(Object.keys(CLOUD_LIGHT).sort()).toEqual([...LIGHTS].sort());
+    const palettes = LIGHTS.map((light) => JSON.stringify(CLOUD_LIGHT[light]));
+    expect(new Set(palettes).size).toBe(LIGHTS.length);
+    for (const light of LIGHTS) {
+      const { crownOpacity, ...colours } = CLOUD_LIGHT[light];
+      for (const colour of Object.values(colours)) expect(colour, light).toMatch(/^#[0-9a-f]{6}$/);
+      expect(crownOpacity).toBeGreaterThan(0);
+      expect(crownOpacity).toBeLessThanOrEqual(1);
+    }
+    // Softer light on the crown at dusk and at night than at noon.
+    expect(CLOUD_LIGHT.dusk.crownOpacity).toBeLessThan(CLOUD_LIGHT.noon.crownOpacity);
+    expect(CLOUD_LIGHT.night.crownOpacity).toBeLessThan(CLOUD_LIGHT.noon.crownOpacity);
+  });
+
+  it('paints a cloud in the morning’s colours by default, the hero’s own', () => {
+    const doc = svgDoc(<CloudBody cloud={testCloud()} filter="x-paint" />);
+    const stops = [...doc.querySelectorAll('#test-cloud stop')].map((stop) => stop.getAttribute('stop-color'));
+    expect(stops).toEqual([CLOUD_LIGHT.morning.top, CLOUD_LIGHT.morning.mid, CLOUD_LIGHT.morning.low]);
+    expect(doc.querySelector('ellipse')).toHaveAttribute('fill', CLOUD_LIGHT.morning.base);
+  });
+
+  it.each(LIGHTS)('paints a cloud lit for %s: its gradient, base, twins and crown in that light', (light) => {
+    const c = CLOUD_LIGHT[light];
+    const doc = svgDoc(<CloudBody cloud={testCloud()} light={light} filter="x-paint" />);
+    const gradient = doc.getElementById('test-cloud')!;
+    expect(gradient.tagName.toLowerCase()).toBe('lineargradient');
+    expect([...gradient.querySelectorAll('stop')].map((stop) => stop.getAttribute('stop-color'))).toEqual([
+      c.top,
+      c.mid,
+      c.low,
+    ]);
+    const body = doc.querySelector('g[filter="url(#x-paint)"]')!;
+    expect(body).not.toBeNull();
+    expect(body.querySelector('ellipse')).toHaveAttribute('fill', c.base);
+    const fills = [...body.querySelectorAll('circle')].map((circle) => circle.getAttribute('fill'));
+    expect(fills).toContain(c.twin);
+    expect(fills).toContain(c.crown);
+    expect(fills).toContain('url(#test-cloud)');
+    for (const crown of body.querySelectorAll(`circle[fill="${c.crown}"]`))
+      expect(crown).toHaveAttribute('opacity', String(c.crownOpacity));
+  });
+
+  it('is the same every time, holds no script, and moves nothing: no animation and no drift', () => {
+    const html = renderToStaticMarkup(
+      <svg>
+        <CloudBody cloud={testCloud()} light="dusk" filter="x-paint" />
+      </svg>,
+    );
+    expect(
+      renderToStaticMarkup(
+        <svg>
+          <CloudBody cloud={testCloud()} light="dusk" filter="x-paint" />
+        </svg>,
+      ),
+    ).toBe(html);
+    expect(html).not.toMatch(/<script|on[a-z]+=|<animate|--dur/i);
+  });
+
+  it('names its gradient by the cloud’s own id, so two clouds on one page never share an id', () => {
+    const doc = svgDoc(
+      <>
+        <CloudBody cloud={testCloud('a-cloud')} filter="x-paint" />
+        <CloudBody cloud={testCloud('b-cloud')} light="night" filter="x-paint" />
+      </>,
+    );
+    const ids = [...doc.querySelectorAll('[id]')].map((element) => element.id);
+    expect(ids).toEqual(['a-cloud', 'b-cloud']);
+  });
+});
+
+describe('PaintFilters, fine (the redesign of 2026-12-05)', () => {
+  const attr = (doc: Document, selector: string, name: string) =>
+    Number(doc.querySelector(selector)!.getAttribute(name));
+
+  it('paints finer for a phone’s narrow canvas: a higher frequency, a smaller wobble and less blur', () => {
+    const wide = svgDoc(<PaintFilters prefix="w" />);
+    const fine = svgDoc(<PaintFilters prefix="f" fine />);
+    for (const [w, f] of [
+      ['#w-paint', '#f-paint'],
+      ['#w-paint-soft', '#f-paint-soft'],
+    ] as const) {
+      expect(attr(fine, `${f} feTurbulence`, 'baseFrequency')).toBeGreaterThan(
+        attr(wide, `${w} feTurbulence`, 'baseFrequency'),
+      );
+      expect(attr(fine, `${f} feDisplacementMap`, 'scale')).toBeLessThan(attr(wide, `${w} feDisplacementMap`, 'scale'));
+      expect(attr(fine, `${f} feGaussianBlur`, 'stdDeviation')).toBeLessThan(
+        attr(wide, `${w} feGaussianBlur`, 'stdDeviation'),
+      );
+    }
+  });
+
+  it('keeps the hero’s own filters when not fine, and the same three ids under its prefix either way', () => {
+    const wide = svgDoc(<PaintFilters prefix="w" />);
+    expect(attr(wide, '#w-paint feTurbulence', 'baseFrequency')).toBe(0.012);
+    expect(attr(wide, '#w-paint feDisplacementMap', 'scale')).toBe(26);
+    expect(attr(wide, '#w-paint-soft feGaussianBlur', 'stdDeviation')).toBe(5);
+    const fine = svgDoc(<PaintFilters prefix="f" fine />);
+    expect([...fine.querySelectorAll('filter')].map((f) => f.id)).toEqual(['f-paint', 'f-paint-soft', 'f-grain']);
+    expect(svgDoc(<PaintFilters prefix="w" fine={false} />).body.innerHTML).toBe(wide.body.innerHTML);
   });
 });

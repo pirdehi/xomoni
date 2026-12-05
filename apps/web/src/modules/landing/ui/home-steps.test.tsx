@@ -2,7 +2,7 @@
 import { render, screen, within } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { SERVICE_STEPS } from '../domain/home';
+import { SERVICE_STEPS, STEPS_GOAL } from '../domain/home';
 import { HomeSteps, STEPS_INTRO, STEPS_TITLE } from './home-steps';
 import css from './home-steps.module.css';
 
@@ -24,47 +24,81 @@ describe('HomeSteps, How it works in the hero’s sky (#577)', () => {
     expect(region().querySelector('#brand')).not.toBeNull();
     expect(within(region()).getByRole('heading', { level: 2 })).toHaveTextContent(STEPS_TITLE);
     expect(region()).toHaveTextContent(STEPS_INTRO);
-    expect(region()).toHaveTextContent('How it works');
+    expect(region()).toHaveTextContent('How Xomoni works');
+    expect(STEPS_TITLE).toBe('From who you are to what the world sees.');
   });
 
-  it('with the brand book on: the first three steps available now, Grow coming next, its coach available', () => {
+  it('with the brand book on: the book and the strategy available now, the rhythm next, the footprint on X today', () => {
     render(<HomeSteps brandBook={ON} />);
     const steps = cards();
-    expect(steps.map((step) => within(step).getByRole('heading', { level: 3 }).textContent)).toEqual(
-      SERVICE_STEPS.map((step) => step.title),
-    );
-    expect(steps.map((step) => step.getAttribute('data-status'))).toEqual(['open', 'open', 'open', 'next']);
-    steps.forEach((step, i) => {
-      expect(step).toHaveTextContent(`Step ${String(i + 1)}`);
-      expect(step).toHaveTextContent(SERVICE_STEPS[i]!.body);
+    expect(steps).toHaveLength(SERVICE_STEPS.length + 1);
+    expect(steps.map((step) => within(step).getByRole('heading', { level: 3 }).textContent)).toEqual([
+      ...SERVICE_STEPS.map((step) => step.title),
+      STEPS_GOAL.title,
+    ]);
+    expect(steps.map((step) => step.getAttribute('data-status'))).toEqual(['open', 'open', 'next', 'x-today', null]);
+    SERVICE_STEPS.forEach((step, i) => {
+      expect(steps[i]).toHaveTextContent(`Step ${String(i + 1)}`);
+      expect(steps[i]).toHaveTextContent(step.body);
     });
-    for (const step of steps.slice(0, 3)) expect(step).toHaveTextContent('Available now');
-    expect(steps[3]).toHaveTextContent('Coming next');
-    expect(steps[3]).toHaveTextContent('The brand coach is available now');
+    for (const step of steps.slice(0, 2)) expect(step).toHaveTextContent('Available now');
+    expect(steps[2]).toHaveTextContent('Coming next');
+    expect(steps[2]).toHaveTextContent('The brand coach is available now');
+    expect(steps[3]).toHaveTextContent('Available on X today');
   });
 
-  it('with the brand book off: nothing says available now; the steps open soon and the coach with the book', () => {
+  it('with the brand book off: nothing says available now; the book and the strategy open soon, the coach with them', () => {
     render(<HomeSteps brandBook={OFF} />);
     const steps = cards();
-    expect(steps.map((step) => step.getAttribute('data-status'))).toEqual(['soon', 'soon', 'soon', 'next']);
-    for (const step of steps.slice(0, 3)) expect(step).toHaveTextContent('Opening soon');
-    expect(steps[3]).toHaveTextContent('The brand coach opens with your brand book.');
+    expect(steps.map((step) => step.getAttribute('data-status'))).toEqual(['soon', 'soon', 'next', 'x-today', null]);
+    for (const step of steps.slice(0, 2)) expect(step).toHaveTextContent('Opening soon');
+    expect(steps[2]).toHaveTextContent('Coming next');
+    expect(steps[2]).toHaveTextContent('The brand coach opens with your brand book.');
+    expect(steps[3]).toHaveTextContent('Available on X today');
     expect(region()).not.toHaveTextContent(/available now/i);
+  });
+
+  it('ends with where the steps lead, with no status of its own', () => {
+    render(<HomeSteps brandBook={ON} />);
+    const goal = cards().at(-1)!;
+    expect(goal).toHaveTextContent('Where it leads');
+    expect(goal).toHaveTextContent(STEPS_GOAL.body);
+    expect(goal).not.toHaveAttribute('data-status');
+    expect(goal).not.toHaveTextContent(/Available|Opening soon|Coming next/);
   });
 
   it('marks each card’s chip and part with where it stands, for the glass’s look', () => {
     const doc = markup(ON);
     const chips = [...doc.querySelectorAll(`.${css.chip!}`)].map((chip) => chip.getAttribute('data-status'));
-    expect(chips).toEqual(['open', 'open', 'open', 'next']);
+    expect(chips).toEqual(['open', 'open', 'next', 'x-today']);
     expect(doc.querySelector(`.${css.part!}`)).toHaveAttribute('data-status', 'open');
     expect(markup(OFF).querySelector(`.${css.part!}`)).toHaveAttribute('data-status', 'soon');
   });
 
-  it('has no link, button or focusable element: it says where each step stands and offers no way in', () => {
+  it('links each card’s title to its chapter below and the goal to the values, and offers nothing else', () => {
     render(<HomeSteps brandBook={ON} />);
-    expect(within(region()).queryAllByRole('link')).toHaveLength(0);
+    const links = within(region()).getAllByRole('link');
+    expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['Your brand book', '#brand-book'],
+      ['Your content strategy', '#strategy'],
+      ['Your publishing rhythm', '#rhythm'],
+      ['Your digital footprint', '#footprint'],
+      [STEPS_GOAL.title, '#values'],
+    ]);
+    cards().forEach((card, i) => expect(within(card).getByRole('link')).toBe(links[i]));
+    // Only in-page links: no way in to the brand book or the extension from here, and no button.
+    for (const link of links) expect(link.getAttribute('href')).toMatch(/^#[a-z-]+$/);
     expect(within(region()).queryAllByRole('button')).toHaveLength(0);
-    expect(region().querySelectorAll('[tabindex], a, button, input')).toHaveLength(0);
+    expect(region().querySelectorAll('[tabindex], button, input')).toHaveLength(0);
+    expect(region().querySelectorAll('a')).toHaveLength(5);
+  });
+
+  it('links nowhere new with the switch off: the same in-page links, none into the brand book', () => {
+    render(<HomeSteps brandBook={OFF} />);
+    for (const link of within(region()).getAllByRole('link')) {
+      expect(link.getAttribute('href')).toMatch(/^#/);
+      expect(link.getAttribute('href')).not.toContain('/brand/');
+    }
   });
 
   it('hides its sky and the emblems from screen readers', () => {
@@ -98,10 +132,11 @@ describe('HomeSteps, How it works in the hero’s sky (#577)', () => {
     }
   });
 
-  it('draws a different emblem for each step', () => {
+  it('draws a different emblem for each step and for the goal', () => {
     const doc = markup(ON);
     const emblems = [...doc.querySelectorAll(`.${css.medallion!} svg`)].map((svg) => svg.innerHTML);
-    expect(emblems).toHaveLength(4);
-    expect(new Set(emblems).size).toBe(4);
+    // The four steps' and the goal's.
+    expect(emblems).toHaveLength(5);
+    expect(new Set(emblems).size).toBe(5);
   });
 });

@@ -20,6 +20,9 @@ import {
   summary,
 } from './ci-changes-lib.mjs';
 
+/** The environment without git's GIT_* variables, so a test repository's git never reaches the real one (a hook sets GIT_DIR). */
+const withoutGitVars = () => Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
+
 const SCRIPT = join(resolve(dirname(fileURLToPath(import.meta.url))), 'ci-changes.mjs');
 const BOTH = ['website', 'extension'];
 
@@ -261,7 +264,7 @@ describe('tooling/ci-changes.mjs, as the changes job runs it', () => {
   function repository(files) {
     const cwd = mkdtempSync(join(tmpdir(), 'xomoni-ci-repo-'));
     const git = (...args) => {
-      const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
+      const result = spawnSync('git', args, { cwd, encoding: 'utf8', env: withoutGitVars() });
       assert.equal(result.status, 0, result.stderr);
       return result.stdout.trim();
     };

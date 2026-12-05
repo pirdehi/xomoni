@@ -1,59 +1,16 @@
-// The landing page's words and icons, kept apart from its layout so copy changes don't touch the components. What
+// The landing page's words, kept apart from its layout so copy changes don't touch the components. What
 // Xomoni is lives in `domain/`: the service's steps in `home.ts`, the tools for LinkedIn and X in `tools.ts`; this file
 // holds the rest. Where the brand book's switch changes the words, a function takes it (#548): with it off, nothing
 // here says the brand book is open. The brand book's facts (its links, its AI processor, what it holds) come from
 // `modules/brand` (`ui/facts.ts`), the same the consent and the privacy policy use.
-import {
-  Archive24Regular,
-  Briefcase24Regular,
-  ChatMultiple24Regular,
-  CheckmarkStarburst24Regular,
-  Clock24Regular,
-  CursorClick24Regular,
-  DataTrending24Regular,
-  DesignIdeas24Regular,
-  type FluentIcon,
-  Gauge24Regular,
-  History24Regular,
-  Lightbulb24Regular,
-  Rocket24Regular,
-  Search24Regular,
-  TaskListLtr24Regular,
-  Timer24Regular,
-} from '@fluentui/react-icons';
 import { BRAND_BOOK_AI, BRAND_BOOK_LINKS } from '@/modules/brand/ui/facts';
 import type { Action } from './actions';
-import type { ServiceStep } from '../domain/home';
-import type { Tool } from '../domain/tools';
 
-/** A titled card on the landing page, with its icon. */
+/** A titled point on the landing page: how Xomoni works on X, step by step. */
 export interface Feature {
-  icon: FluentIcon;
   title: string;
   body: string;
 }
-
-/** Each step of the service's icon: generic Fluent icons. */
-export const STEP_ICONS: Readonly<Record<string, FluentIcon>> = {
-  discover: Search24Regular,
-  design: DesignIdeas24Regular,
-  plan: Lightbulb24Regular,
-  grow: Rocket24Regular,
-};
-
-/** A step's icon, by `ServiceStep.id`; a step without its own gets the plan's. */
-export function stepIcon(step: Pick<ServiceStep, 'id'>): FluentIcon {
-  return STEP_ICONS[step.id] ?? Lightbulb24Regular;
-}
-
-/** Each tool's icon: generic Fluent icons, never a platform's logo (platforms are named in words only). */
-export const TOOL_ICONS: Readonly<Record<Tool['id'], FluentIcon>> = {
-  history: History24Regular,
-  activity: DataTrending24Regular,
-  archive: Archive24Regular,
-  replies: ChatMultiple24Regular,
-  linkedin: Briefcase24Regular,
-};
 
 /** The line the brand book's section must carry (ADR-0052): insight, never a diagnosis, and only for adults. */
 export const NOT_A_DIAGNOSIS = 'Brand insight, not a diagnosis. For people 18 and over.';
@@ -88,22 +45,18 @@ export const RISK_LINE =
 /** How Xomoni works on X, in four steps. */
 export const X_STEPS: Feature[] = [
   {
-    icon: CursorClick24Regular,
     title: 'Works in your own X tab',
     body: 'The extension clicks the same buttons you would. X’s own web app sends every request, with all its headers.',
   },
   {
-    icon: Archive24Regular,
     title: 'Knows what you’ve posted',
     body: 'Import your official X archive or scan your profile. Reaches past the ~3,200-post profile limit.',
   },
   {
-    icon: TaskListLtr24Regular,
     title: 'You choose what goes',
     body: 'Pick a date range and keep rules: posts with N+ likes, keywords, links you paste, your own threads. Preview and back up before anything is deleted.',
   },
   {
-    icon: CheckmarkStarburst24Regular,
     title: 'Only counts what X confirms',
     body: 'A post is marked removed only when X’s response confirms it. If Xomoni can’t verify an item, it leaves it alone.',
   },
@@ -133,9 +86,9 @@ export const NEVER = [
  * file and fails when they drift apart.
  */
 export const LIMITS = [
-  { icon: Timer24Regular, value: '80–120 s', label: 'between deletes on the default Careful pace' },
-  { icon: Gauge24Regular, value: '40 / hour', label: 'and 960 a day, at most, by default' },
-  { icon: Clock24Regular, value: '1 hour', label: 'Xomoni waits for you at a login or 2FA before pausing' },
+  { value: '80–120 s', label: 'between deletes on the default Careful pace' },
+  { value: '40 / hour', label: 'and 960 a day, at most, by default' },
+  { value: '1 hour', label: 'Xomoni waits for you at a login or 2FA before pausing' },
 ];
 
 /** What never leaves the person's computer (ADR-0004). */

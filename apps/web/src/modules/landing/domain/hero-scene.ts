@@ -41,14 +41,20 @@ export function round(value: number, decimals = 4): number {
   return Math.round(value * factor) / factor;
 }
 
-/** Where a box sits on the canvas, in percent, so a layer scales with the canvas. */
-export function percentBox(box: Box): PercentBox {
+/** A canvas's size, in its own units: the hero's is `SCENE`; the steps' section below it has its own. */
+export interface Canvas {
+  width: number;
+  height: number;
+}
+
+/** Where a box sits on `canvas` (the hero's by default), in percent, so a layer scales with the canvas. */
+export function percentBox(box: Box, canvas: Canvas = SCENE): PercentBox {
   const pct = (value: number, of: number) => `${round((value / of) * 100)}%`;
   return {
-    left: pct(box.x, SCENE.width),
-    top: pct(box.y, SCENE.height),
-    width: pct(box.width, SCENE.width),
-    height: pct(box.height, SCENE.height),
+    left: pct(box.x, canvas.width),
+    top: pct(box.y, canvas.height),
+    width: pct(box.width, canvas.width),
+    height: pct(box.height, canvas.height),
   };
 }
 

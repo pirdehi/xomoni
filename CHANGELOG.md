@@ -6,6 +6,12 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Changed
 
+- **xomoni.com's home page, redesigned around one story, on desktop and phone** (#577, [ADR-0056](docs/adr/0056-the-home-page-is-painted-throughout.md)). Below the hero, the page tells what Xomoni does in order: your brand book first, then your content strategy, then what to share and when, while your past on X is brought in line with who you are now, so the world sees the value you give.
+  - The hero's sky carries on down the page and passes through a day: morning over How it works, noon over the brand book, golden hour over the rhythm, dusk over the footprint, night over the values, privacy and questions, and dawn over the first step, with the hero's door again, far away.
+  - How it works shows the four steps on glass cards, each with where it stands and a link to its chapter: the brand book and the strategy in it open with the brand book, the rhythm comes next, and the footprint tools work on X today.
+  - On a phone the page has its own layout. The hero shows the door and the traveller on the first screen, the steps stand down a dotted path, each chapter starts with its picture, rows of cards scroll sideways, and a button at the bottom of the screen keeps the way in within reach.
+  - What the page says about privacy, safety on X, the risk and the brand book is unchanged; the safety rules and how the extension works on X are now folded under the footprint's chapter.
+  - The header's links follow the story: How it works, Brand book, Content, Footprint and Privacy.
 - **A new logo: the DNA of your professional life** (#579, [ADR-0054](docs/adr/0054-the-logo-is-a-chromosome-figure-in-four-colours.md)). Xomoni is now a personal-branding service, and its logo says so.
   - The mark is an X drawn as a chromosome, which is DNA packed tight, with a dot above it, so it also reads as a person with raised arms. Each arm has one colour: red, yellow, green and blue, blending where the strands cross.
   - The logotype is the mark, standing for the X, followed by *omoni*.

@@ -6,7 +6,7 @@ feature: phone-menu
 
 # xomoni.com on a phone
 
-Below 768 px, xomoni.com's header folds its links into one *Menu* (#242): *How it works*, *Safety* and *Privacy*, the home page's sections, then *Install* and *GitHub*. It opens and closes with the pointer, a tap or the keyboard, and *Sign in*, or a signed-in person's account menu, stays beside it. The home page, the install guide, the risks, the privacy policy and the terms have this header, and they, the dashboard and the account page end with the full footer: the credits and *Install*, *What's new*, *Risks*, *Privacy*, *Terms*, *Security*, *Support* and *GitHub*. The pages of the signed-in app show only the account corner in the header; the dashboard's own bar on a phone has its own scenarios (#245). Written for #345, the features shipped before the scenarios gate.
+Below 960 px, xomoni.com's header folds its links into one _Menu_ (#242): _How it works_, _Brand book_, _Content_, _Footprint_ and _Privacy_, the home page's sections (since its redesign, #577), then _Install_ and _GitHub_. It opens and closes with the pointer, a tap or the keyboard, and _Sign in_, or a signed-in person's account menu, stays beside it. The home page, the install guide, the risks, the privacy policy and the terms have this header, and they, the dashboard and the account page end with the full footer: the credits and _Install_, _What's new_, _Risks_, _Privacy_, _Terms_, _Security_, _Support_ and _GitHub_. The pages of the signed-in app show only the account corner in the header; the dashboard's own bar on a phone has its own scenarios (#245). Written for #345, the features shipped before the scenarios gate.
 
 The tests run xomoni.com in a real browser at a phone's width, 390 × 844, against the local stack. Where a scenario follows a link to github.com, the test answers for GitHub, so nothing leaves the computer. Run them with:
 
@@ -20,9 +20,9 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 ## S242-01 · happy
 
 - Given a visitor on the home page, on a phone, where the header shows the logo, Menu and Sign in, but no section links
-- When they open the Menu and choose Safety
-- Then the menu closes, the address ends in /#safety, and Safety on X, with the tools for X since #548, sits at the top
-  of the screen, its heading just below the header
+- When they open the Menu and choose Footprint
+- Then the menu closes, the address ends in /#footprint, and the footprint chapter, with the tools for X and Safety on X
+  since #577, sits at the top of the screen, its heading just below the header
 - Test: apps/web/e2e/phone-menu.spec.ts
 
 ## S242-02 · happy
@@ -90,17 +90,19 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 ## S242-10 · invalid
 
 - Given the Menu open on the home page, on a phone
-- When the screen gets shorter but stays a phone's width, then the phone is turned on its side, 844 px wide
-- Then the menu stays open under its button while the screen is narrow, and closes once it turns: the header has room
-  for How it works, Safety, Privacy, GitHub and Install, and no menu floats over the logo
-- And turned upright again, the Menu is closed until it is opened, and opens with its five links
+- When the screen gets shorter but stays a phone's width, then the phone is turned on its side, 844 px wide, then the
+  window grows to a tablet's on its side, 1024 px wide
+- Then the menu stays open under its button while the screen is under 960 px, and closes once it is wider: the header
+  has room for How it works, Brand book, Content, Footprint, Privacy, GitHub and Install, and no menu floats over the
+  logo
+- And turned upright again, the Menu is closed until it is opened, and opens with its seven links
 - Test: apps/web/e2e/phone-menu.spec.ts
 
 ## S242-11 · error
 
 - Given a browser whose session cookie can't be read, such as one damaged or cut short
 - When it opens the home page, on a phone
-- Then the header shows Sign in, as to a visitor, with no account menu and no error, and the Menu opens with its five
+- Then the header shows Sign in, as to a visitor, with no account menu and no error, and the Menu opens with its seven
   links, Install leading to the install guide
 - Test: apps/web/e2e/phone-menu.spec.ts
 
@@ -108,7 +110,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a signed-in person whose browser can't reach Supabase
 - When they open the home page on a phone
-- Then the header still shows their account menu, read from this browser's cookie, and the Menu opens with its five
+- Then the header still shows their account menu, read from this browser's cookie, and the Menu opens with its seven
   links, Install leading to the install guide
 - Test: apps/web/e2e/phone-menu.spec.ts
 
@@ -124,7 +126,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a visitor on the install guide, on a phone, while github.com can't be reached
 - When they choose GitHub in the Menu, and go Back from the browser's error page
-- Then the install guide is back, with the menu closed, and the Menu opens again with its five links
+- Then the install guide is back, with the menu closed, and the Menu opens again with its seven links
 - Test: apps/web/e2e/phone-menu.spec.ts
 
 ## S242-15 · error
@@ -162,7 +164,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a first visit, nothing of xomoni.com in this browser yet
 - When the visitor opens the home page on a phone, opens the Menu, and closes it with Escape
-- Then Sign in stands beside the Menu, the menu shows its five links, and opening and closing it adds no cookie and
+- Then Sign in stands beside the Menu, the menu shows its seven links, and opening and closing it adds no cookie and
   nothing to the browser's storage
 - Test: apps/web/e2e/phone-menu.spec.ts
 
@@ -205,7 +207,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a visitor using the keyboard alone, at the top of the home page on a phone
 - When they press Tab twice, then Space, then the arrow keys, Home and End
-- Then Tab reaches the logo, then Menu; Space opens it on How it works; Down and Up go round the five items, from
+- Then Tab reaches the logo, then Menu; Space opens it on How it works; Down and Up go round the seven items, from
   GitHub back to How it works and the other way; Home and End go to the first and the last
 - And Enter on Install opens the install guide
 - Test: apps/web/e2e/phone-menu.spec.ts
@@ -229,23 +231,24 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 ## S242-28 · browser
 
 - Given an iPhone, used by touch
-- When the visitor taps Menu, then Safety
-- Then the menu opens, closes as Safety is reached at the top of the screen, and nothing is wider than the screen
+- When the visitor taps Menu, then Footprint
+- Then the menu opens, closes as the footprint chapter is reached at the top of the screen, and nothing is wider than
+  the screen
 - Test: apps/web/e2e/phone-menu.spec.ts
 
 ## S242-29 · browser
 
-- Given a window 767 px wide, then 768 px
+- Given a window 959 px wide, then 960 px
 - When the visitor looks at the header
-- Then at 767 px it shows the Menu and hides the links; from 768 px it shows How it works, Safety, Privacy, Install and
-  GitHub, each leading where the menu's would, and no Menu
+- Then at 959 px it shows the Menu and hides the links; from 960 px it shows How it works, Brand book, Content,
+  Footprint, Privacy, Install and GitHub, each leading where the menu's would, and no Menu
 - Test: apps/web/e2e/phone-menu.spec.ts
 
 ## S242-30 · persistence
 
-- Given a visitor at the home page's Safety section, with the Menu open again
+- Given a visitor at the home page's footprint chapter, with the Menu open again
 - When they reload the page
-- Then the address still ends in /#safety, the Safety section is in view, the menu is closed, and it opens again
+- Then the address still ends in /#footprint, the chapter is in view, the menu is closed, and it opens again
 - Test: apps/web/e2e/phone-menu.spec.ts
 
 ## S242-31 · persistence

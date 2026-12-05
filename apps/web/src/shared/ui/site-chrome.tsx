@@ -22,8 +22,11 @@ import { useBillingPages } from './billing-pages';
 import { HeaderAccount } from './header-account';
 import { ButtonLink } from './links';
 
-/** From this width the header's links fit beside the logo; below it they fold into the phone's menu (#242). */
-const WIDE_SCREEN = '(min-width: 768px)';
+/**
+ * From this width the header's links fit beside the logo; below it they fold into the phone's menu (#242). 960 px since
+ * the home page's redesign (#577) gave the header five section links: at 768 px they covered the logo.
+ */
+const WIDE_SCREEN = '(min-width: 960px)';
 
 /** From this width the home page's header also holds the hero's call to action (#571). */
 const LARGE_SCREEN = '(min-width: 1024px)';
@@ -254,10 +257,15 @@ export function GithubMark({ className }: { className?: string }) {
   );
 }
 
-/** The home page's sections and the install guide, as public pages link them. */
+/**
+ * The home page's sections, as public pages link them: How it works, then the chapters of the founder's story (the
+ * redesign of 2026-12-05) and privacy.
+ */
 const SECTIONS = [
   { href: '/#how', label: 'How it works' },
-  { href: '/#safety', label: 'Safety' },
+  { href: '/#brand-book', label: 'Brand book' },
+  { href: '/#strategy', label: 'Content' },
+  { href: '/#footprint', label: 'Footprint' },
   { href: '/#privacy', label: 'Privacy' },
 ] as const;
 

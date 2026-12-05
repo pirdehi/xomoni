@@ -2,12 +2,13 @@ import type { Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { expect, test } from './support/test';
 
-// The home page as Your Brand Management System (#528), as #548 rewrote it brand first: its user scenarios,
-// docs/scenarios/528-home-brand-system.md. The brand book's own scenarios are in brand-home.spec.ts (#548).
+// The home page as Your Brand Management System (#528), as #548 rewrote it brand first and the redesign of #577 tells it
+// as one story: its user scenarios, docs/scenarios/528-home-brand-system.md. The brand book's own scenarios are in
+// brand-home.spec.ts (#548), the redesign's in home-steps.spec.ts (#577).
 
 // The hero's heading since #571: the four questions every personal brand begins with.
 const H1 = 'Who am I? What’s my purpose? What are my core values? What’s my legacy?';
-const STEPS = ['Discover', 'Design', 'Plan', 'Grow'];
+const STEPS = ['Your brand book', 'Your content strategy', 'Your publishing rhythm', 'Your digital footprint'];
 const TOOLS = [
   'Your post history',
   'Your activity, at a glance',
@@ -17,13 +18,25 @@ const TOOLS = [
 ];
 
 const main = (page: Page) => page.getByRole('main');
-const how = (page: Page) => page.getByRole('region', { name: 'From who you are to what you post, in four steps.' });
+const how = (page: Page) => page.getByRole('region', { name: 'From who you are to what the world sees.' });
+// The four steps, then where they lead (#577).
 const steps = (page: Page) =>
-  how(page).getByRole('list', { name: 'How Xomoni works, step by step' }).getByRole('listitem');
-const tools = (page: Page) => page.getByRole('region', { name: 'Run your brand where you post.' });
+  how(page)
+    .getByRole('list', { name: 'How Xomoni works, step by step' })
+    .getByRole('listitem')
+    .filter({
+      has: page.getByRole('heading', { level: 3, name: new RegExp(`^(${STEPS.join('|')})$`) }),
+    });
+// The tools are in the digital footprint's chapter since #577.
+const tools = (page: Page) => page.getByRole('region', { name: 'Your past, in line with who you are now.' });
 const toolCards = (page: Page) => tools(page).getByRole('list', { name: 'Tools' }).getByRole('listitem');
 const faq = (page: Page) => page.getByRole('region', { name: 'Questions people ask first.' });
-const question = (page: Page, name: string) => faq(page).getByRole('button', { name });
+// Each question is a <details> since #577, opened and closed by its summary.
+const answer = (page: Page, name: string) =>
+  faq(page)
+    .locator('details')
+    .filter({ has: page.getByRole('heading', { level: 3, name, exact: true }) });
+const question = (page: Page, name: string) => answer(page, name).locator('summary');
 const risk = (page: Page) => page.getByRole('note', { name: 'The risk' });
 
 /** The page's width beyond the window's, if anything on it is wider than the window. */
@@ -49,9 +62,10 @@ test.describe('the home page: Your Brand Management System (#528, #548)', { tag:
     const sections = main(page).locator('section[id]');
     await expect(sections.first()).toHaveAttribute('id', 'how');
     await expect(steps(page).getByRole('heading', { level: 3 })).toHaveText(STEPS);
-    for (const index of [0, 1, 2]) await expect(steps(page).nth(index)).toHaveAttribute('data-status', 'open');
-    await expect(steps(page).nth(3)).toHaveAttribute('data-status', 'next');
-    await expect(steps(page).nth(3)).toContainText('Nothing is posted without your approval.');
+    for (const index of [0, 1]) await expect(steps(page).nth(index)).toHaveAttribute('data-status', 'open');
+    await expect(steps(page).nth(2)).toHaveAttribute('data-status', 'next');
+    await expect(steps(page).nth(2)).toContainText('Nothing is posted without your approval.');
+    await expect(steps(page).nth(3)).toHaveAttribute('data-status', 'x-today');
   });
 
   test('S528-03 the tools: X’s available today, LinkedIn coming by its official routes only', async ({ page }) => {
@@ -80,7 +94,7 @@ test.describe('the home page: Your Brand Management System (#528, #548)', { tag:
     await expect(faq(page)).toContainText('through LinkedIn’s or X’s official API');
   });
 
-  test('S528-05 an old link to #what lands on the tools, what works on X today', async ({ page }) => {
+  test('S528-05 an old link to #what lands on the tools, in the footprint’s chapter', async ({ page }) => {
     await page.goto('/#what');
     await expect(tools(page).getByRole('heading', { level: 2 })).toBeInViewport();
     await expect(toolCards(page).first()).toContainText('Available on X today');
@@ -151,27 +165,34 @@ test.describe('the home page: Your Brand Management System (#528, #548)', { tag:
       if (/^https?:$/.test(url.protocol) && !allowed.has(url.host)) elsewhere.push(request.url());
     });
     await page.goto('/');
-    for (const name of await faq(page).getByRole('button').allTextContents()) await question(page, name).click();
+    for (const summary of await faq(page).locator('summary').all()) await summary.click();
+    await expect(faq(page).locator('details:not([open])')).toHaveCount(0);
     await page.getByRole('contentinfo').scrollIntoViewIfNeeded();
     await page.waitForLoadState('networkidle');
     expect(elsewhere).toEqual([]);
   });
 
-  test('S528-12 nothing coming can be started: no link, button or form on a step or a tool that isn’t here yet', async ({
+  test('S528-12 nothing coming can be started: no button or form on a step or a tool, and the steps link only to their chapters', async ({
     page,
   }) => {
     await page.goto('/');
     await expect(steps(page)).toHaveCount(STEPS.length);
     for (const part of [how(page), tools(page).getByRole('list', { name: 'Tools' })]) {
-      await expect(part.getByRole('link')).toHaveCount(0);
       await expect(part.getByRole('button')).toHaveCount(0);
       await expect(part.locator('form, input, textarea, select')).toHaveCount(0);
     }
+    await expect(tools(page).getByRole('list', { name: 'Tools' }).getByRole('link')).toHaveCount(0);
+    const targets = await how(page)
+      .getByRole('link')
+      .evaluateAll((links) => links.map((link) => link.getAttribute('href')));
+    expect(targets).toEqual(['#brand-book', '#strategy', '#rhythm', '#footprint', '#values']);
   });
 
   test('S528-13 the dashboard is the only picture: no platform’s logo on a step or a tool', async ({ page }) => {
     await page.goto('/');
     await expect(main(page).locator('img')).toHaveCount(1);
+    // The screenshot is in How it works on X, folded since #577.
+    await tools(page).locator('summary').filter({ hasText: 'How it works on X' }).click();
     await expect(main(page).getByRole('img')).toHaveCount(1);
     // The steps' and tools' icons are generic and hidden from screen readers; none is an image of its own.
     for (const part of [how(page), tools(page).getByRole('list', { name: 'Tools' })]) {
@@ -212,12 +233,13 @@ test.describe('the home page: Your Brand Management System (#528, #548)', { tag:
     const ai = question(page, 'Does an AI read my X posts?');
     await post.click();
     await ai.click();
-    await expect(faq(page)).toContainText('no AI reads them');
+    await expect(answer(page, 'Does an AI read my X posts?')).toHaveAttribute('open', '');
+    await expect(faq(page).getByText(/no AI reads them/)).toBeVisible();
     await ai.click();
-    await expect(ai).toHaveAttribute('aria-expanded', 'false');
-    await expect(faq(page)).not.toContainText('no AI reads them');
-    await expect(post).toHaveAttribute('aria-expanded', 'true');
-    await expect(faq(page)).toContainText('Not today: Xomoni never posts in your name.');
+    await expect(answer(page, 'Does an AI read my X posts?')).not.toHaveAttribute('open');
+    await expect(faq(page).getByText(/no AI reads them/)).toBeHidden();
+    await expect(answer(page, 'Will Xomoni post for me?')).toHaveAttribute('open', '');
+    await expect(faq(page).getByText(/Not today: Xomoni never posts in your name\./)).toBeVisible();
   });
 
   test('S528-17 back from the risks page returns to the home page', async ({ page }) => {
@@ -255,23 +277,27 @@ test.describe('the home page: Your Brand Management System (#528, #548)', { tag:
     const ai = question(page, 'Does an AI read my X posts?');
     await ai.focus();
     await page.keyboard.press('Enter');
-    await expect(ai).toHaveAttribute('aria-expanded', 'true');
+    await expect(answer(page, 'Does an AI read my X posts?')).toHaveAttribute('open', '');
     await page.keyboard.press('Space');
-    await expect(ai).toHaveAttribute('aria-expanded', 'false');
+    await expect(answer(page, 'Does an AI read my X posts?')).not.toHaveAttribute('open');
   });
 
   test.describe('on a phone, in dark mode', () => {
     test.use({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' });
 
-    test('S528-20 the steps and the tools stand one under another, and nothing is wider than the screen', async ({
+    test('S528-20 the steps stand one under another, the tools are a row to swipe, and nothing is wider than the screen', async ({
       page,
     }) => {
       await page.goto('/');
-      for (const items of [steps(page), toolCards(page)]) {
-        await expect(items.first()).toBeVisible();
-        const lefts = await items.evaluateAll((list) => list.map((item) => item.getBoundingClientRect().left));
-        expect(new Set(lefts).size).toBe(1);
-      }
+      await expect(steps(page).first()).toBeVisible();
+      const lefts = await steps(page).evaluateAll((list) => list.map((item) => item.getBoundingClientRect().left));
+      expect(new Set(lefts).size).toBe(1);
+      // Since #577 the tools scroll sideways on a phone, one card after another in a row of their own.
+      const row = tools(page).getByRole('list', { name: 'Tools' });
+      await expect(toolCards(page).first()).toBeVisible();
+      const tops = await toolCards(page).evaluateAll((list) => list.map((item) => item.getBoundingClientRect().top));
+      expect(new Set(tops).size).toBe(1);
+      expect(await row.evaluate((list) => list.scrollWidth > list.clientWidth)).toBe(true);
       expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
   });
@@ -283,13 +309,13 @@ test.describe('the home page: Your Brand Management System (#528, #548)', { tag:
     await page.goto('/');
     const post = question(page, 'Will Xomoni post for me?');
     await post.click();
-    await expect(post).toHaveAttribute('aria-expanded', 'true');
+    await expect(answer(page, 'Will Xomoni post for me?')).toHaveAttribute('open', '');
 
     const second = await context.newPage();
     await second.goto('/#how');
     await expect(how(second).getByRole('heading', { level: 2 })).toBeInViewport();
-    await expect(question(second, 'Will Xomoni post for me?')).toHaveAttribute('aria-expanded', 'false');
+    await expect(answer(second, 'Will Xomoni post for me?')).not.toHaveAttribute('open');
     await second.close();
-    await expect(post).toHaveAttribute('aria-expanded', 'true');
+    await expect(answer(page, 'Will Xomoni post for me?')).toHaveAttribute('open', '');
   });
 });

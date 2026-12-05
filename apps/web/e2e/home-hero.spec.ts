@@ -107,7 +107,7 @@ test.describe('the home page’s hero: the threshold scene (#571)', { tag: '@tas
     await expect(banner(page)).toHaveAttribute('data-look', 'clear');
     await heroLink(page, 'See how it works').click();
     await expect(page).toHaveURL(/\/#how$/);
-    const heading = page.getByRole('heading', { level: 2, name: 'From who you are to what you post, in four steps.' });
+    const heading = page.getByRole('heading', { level: 2, name: 'From who you are to what the world sees.' });
     await expect(heading).toBeInViewport();
     const bar = (await banner(page).boundingBox())!;
     await expect.poll(async () => (await heading.boundingBox())!.y).toBeGreaterThanOrEqual(bar.y + bar.height);
@@ -122,7 +122,9 @@ test.describe('the home page’s hero: the threshold scene (#571)', { tag: '@tas
     for (const [name, href] of [
       ['Xomoni', '/'],
       ['How it works', '/#how'],
-      ['Safety', '/#safety'],
+      ['Brand book', '/#brand-book'],
+      ['Content', '/#strategy'],
+      ['Footprint', '/#footprint'],
       ['Privacy', '/#privacy'],
       ['GitHub', 'https://github.com/pirdehi/xomoni'],
       ['Install', '/install'],
@@ -402,20 +404,39 @@ test.describe('the home page’s hero: the threshold scene (#571)', { tag: '@tas
   test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 } });
 
-    test('S571-22 the words come first and the scene below, without the bottom row or a sideways scroll', async ({
+    test('S571-22 the question first, then the scene, the words on a glass card and the questions two by two, with no sideways scroll', async ({
       page,
     }) => {
       await page.goto('/');
       await expect(h1(page)).toBeVisible();
-      const note = (await hero(page).getByText(NOTE).boundingBox())!;
+      const title = (await h1(page).boundingBox())!;
       const door = (await part(page, 'door').boundingBox())!;
-      expect(door.y).toBeGreaterThan(note.y + note.height);
-      await expect(row(page)).toBeHidden();
+      const lead = (await hero(page).getByText(LEAD).boundingBox())!;
+      const note = (await hero(page).getByText(NOTE).boundingBox())!;
+      expect(door.y).toBeGreaterThan(title.y + title.height);
+      expect(lead.y).toBeGreaterThan(door.y);
+      expect(
+        await hero(page)
+          .getByText(LEAD)
+          .evaluate((element) => getComputedStyle(element.parentElement!).backdropFilter),
+      ).toContain('blur');
+      // The four questions, two by two, under the card.
+      await expect(row(page)).toBeVisible();
+      const items = await row(page)
+        .locator('li')
+        .evaluateAll((all) => all.map((li) => li.getBoundingClientRect()).map((r) => ({ x: r.x, y: r.y })));
+      expect(items[0]!.y).toBeGreaterThan(note.y + note.height);
+      expect(Math.abs(items[0]!.y - items[1]!.y)).toBeLessThan(1);
+      expect(Math.abs(items[2]!.y - items[3]!.y)).toBeLessThan(1);
+      expect(items[2]!.y).toBeGreaterThan(items[0]!.y);
+      expect(Math.abs(items[0]!.x - items[2]!.x)).toBeLessThan(1);
       expect(await overflow(page)).toBeLessThanOrEqual(0);
       await banner(page).getByRole('button', { name: 'Menu', exact: true }).click();
       await expect(page.getByRole('menu', { name: 'Menu' }).getByRole('menuitem')).toHaveText([
         'How it works',
-        'Safety',
+        'Brand book',
+        'Content',
+        'Footprint',
         'Privacy',
         'Install',
         'GitHub',

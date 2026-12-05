@@ -11,7 +11,8 @@ import { expect, test } from './support/test';
 const SIGN_UP = '/signup?next=%2Fbrand%2Fstart';
 // The hero's heading since #571: the four questions every personal brand begins with.
 const H1 = 'Who am I? What’s my purpose? What are my core values? What’s my legacy?';
-const BOOK = '20 sections about you, written for you, yours to edit.';
+// The brand book's chapter since the redesign of #577.
+const BOOK = 'Who you are, written down.';
 const NOT_A_DIAGNOSIS = 'Brand insight, not a diagnosis. For people 18 and over.';
 const PRIVACY_LINE =
   'Your answers are kept on Xomoni’s server. Only Xomoni’s technical and support team can view them, to support you and develop the product, and every view is logged. We never sell them or share them with any other company or organisation, unless a court order requires it. They are sent to our AI processor, Z.ai, to write your results. Download or delete them at any time.';
@@ -29,9 +30,15 @@ const main = (page: Page) => page.getByRole('main');
 const hero = (page: Page) => main(page).locator('section').first();
 const getBrandBook = (page: Page) => hero(page).getByRole('link', { name: 'Get your brand book' });
 const book = (page: Page) => page.getByRole('region', { name: BOOK });
-const how = (page: Page) => page.getByRole('region', { name: 'From who you are to what you post, in four steps.' });
+const how = (page: Page) => page.getByRole('region', { name: 'From who you are to what the world sees.' });
 const faq = (page: Page) => page.getByRole('region', { name: 'Questions people ask first.' });
-const question = (page: Page, name: string) => faq(page).getByRole('button', { name });
+// Each question is a <details> since #577, opened and closed by its summary.
+const answer = (page: Page, name: string) =>
+  faq(page)
+    .locator('details')
+    .filter({ has: page.getByRole('heading', { level: 3, name, exact: true }) });
+const question = (page: Page, name: string) => answer(page, name).locator('summary');
+const layers = (page: Page) => book(page).getByRole('region', { name: 'What your brand book holds' });
 const accounts = () => new URL(process.env.SUPABASE_URL ?? 'http://127.0.0.1:54321');
 
 /** The page's width beyond the window's, if anything on it is wider than the window. */
@@ -94,18 +101,27 @@ test.describe('the home page’s way into the brand book (#548)', { tag: '@task-
     );
   });
 
-  test('S548-03 how it works: four steps, three available now and the content help coming next', async ({ page }) => {
+  test('S548-03 how it works: the brand book and the strategy available now, the rhythm coming next with its coach', async ({
+    page,
+  }) => {
     await page.goto('/');
     const steps = how(page).getByRole('list', { name: 'How Xomoni works, step by step' }).getByRole('listitem');
-    await expect(steps.getByRole('heading', { level: 3 })).toHaveText(['Discover', 'Design', 'Plan', 'Grow']);
-    for (const index of [0, 1, 2]) {
+    await expect(steps.getByRole('heading', { level: 3 })).toHaveText([
+      'Your brand book',
+      'Your content strategy',
+      'Your publishing rhythm',
+      'Your digital footprint',
+      'Your values, in the world',
+    ]);
+    for (const index of [0, 1]) {
       await expect(steps.nth(index)).toHaveAttribute('data-status', 'open');
       await expect(steps.nth(index)).toContainText('Available now');
     }
-    await expect(steps.nth(3)).toHaveAttribute('data-status', 'next');
-    await expect(steps.nth(3)).toContainText('Coming next');
-    await expect(steps.nth(3)).toContainText('The brand coach is available now');
-    await expect(steps.nth(0)).toContainText('Four short tests, about 25 minutes and saved as you go');
+    await expect(steps.nth(2)).toHaveAttribute('data-status', 'next');
+    await expect(steps.nth(2)).toContainText('Coming next');
+    await expect(steps.nth(2)).toContainText('The brand coach is available now');
+    await expect(steps.nth(3)).toContainText('Available on X today');
+    await expect(steps.nth(0)).toContainText('in 20 sections you can edit');
   });
 
   test('S548-04 the brand book section: its four layers, its two lines, and the privacy policy’s section', async ({
@@ -113,11 +129,14 @@ test.describe('the home page’s way into the brand book (#548)', { tag: '@task-
   }) => {
     await page.goto('/');
     await expect(book(page)).toContainText('Available now');
-    await expect(
-      book(page).getByRole('list', { name: 'What your brand book holds' }).getByRole('heading', { level: 3 }),
-    ).toHaveText(['Self', 'Substance', 'Position', 'Expression']);
+    await expect(layers(page).getByRole('heading', { level: 3 })).toHaveText([
+      'Self',
+      'Substance',
+      'Position',
+      'Expression',
+    ]);
     for (const title of ['Primary archetype', 'Audience: who you serve', 'Promise and proof', '90-day starter plan'])
-      await expect(book(page).getByText(title, { exact: true })).toBeVisible();
+      await expect(layers(page).getByText(title, { exact: true })).toBeVisible();
     await expect(book(page)).toContainText(NOT_A_DIAGNOSIS);
     await expect(book(page)).toContainText(PRIVACY_LINE);
     await book(page).getByRole('link', { name: 'How your brand data is kept' }).click();
@@ -127,10 +146,10 @@ test.describe('the home page’s way into the brand book (#548)', { tag: '@task-
 
   test('S548-05 each of the brand book’s questions opens with its answer', async ({ page }) => {
     await page.goto('/');
-    for (const [name, answer] of BRAND_QUESTIONS) {
+    for (const [name, text] of BRAND_QUESTIONS) {
       await question(page, name).click();
-      await expect(question(page, name)).toHaveAttribute('aria-expanded', 'true');
-      await expect(faq(page)).toContainText(answer);
+      await expect(answer(page, name)).toHaveAttribute('open', '');
+      await expect(answer(page, name).getByText(text)).toBeVisible();
     }
     await expect(faq(page).getByRole('link', { name: 'How your brand data is kept' })).toHaveAttribute(
       'href',
@@ -208,7 +227,7 @@ test.describe('the home page’s way into the brand book (#548)', { tag: '@task-
     await page.goto('/');
     await expect(getBrandBook(page)).toBeVisible();
     await expect(book(page)).toContainText(PRIVACY_LINE);
-    await expect(page.getByRole('region', { name: 'Run your brand where you post.' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Your past, in line with who you are now.' })).toBeVisible();
     await expect(main(page).locator('img')).toHaveAttribute('alt', /^Xomoni’s Home for an X account/);
   });
 
@@ -284,11 +303,11 @@ test.describe('the home page’s way into the brand book (#548)', { tag: '@task-
     const who = question(page, 'Who can see my answers?');
     await what.click();
     await who.click();
-    await expect(faq(page)).toContainText('Every view of theirs is logged.');
+    await expect(faq(page).getByText(/Every view of theirs is logged\./)).toBeVisible();
     await who.click();
-    await expect(who).toHaveAttribute('aria-expanded', 'false');
-    await expect(faq(page)).not.toContainText('Every view of theirs is logged.');
-    await expect(what).toHaveAttribute('aria-expanded', 'true');
+    await expect(answer(page, 'Who can see my answers?')).not.toHaveAttribute('open');
+    await expect(faq(page).getByText(/Every view of theirs is logged\./)).toBeHidden();
+    await expect(answer(page, 'What is the brand book?')).toHaveAttribute('open', '');
   });
 
   test('S548-18 back from the sign-up page returns to the home page, with nothing sent', async ({ page }) => {
@@ -347,20 +366,17 @@ test.describe('the home page’s way into the brand book (#548)', { tag: '@task-
   test.describe('on a phone, in dark mode', () => {
     test.use({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' });
 
-    test('S548-21 the way in fits the screen, the four layers stand one under another, and nothing is wider', async ({
+    test('S548-21 the way in fits the screen, the four layers are a row to swipe, and nothing is wider', async ({
       page,
     }) => {
       await page.goto('/');
       await expect(getBrandBook(page)).toBeInViewport();
-      const layers = book(page)
-        .getByRole('list', { name: 'What your brand book holds' })
-        .getByRole('listitem')
-        .filter({
-          has: page.getByRole('heading', { level: 3 }),
-        });
-      await expect(layers).toHaveCount(4);
-      const lefts = await layers.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().left));
-      expect(new Set(lefts).size).toBe(1);
+      // Since #577 the layers stand side by side on a phone, in a row that scrolls sideways and snaps.
+      const cards = layers(page).locator(':scope > *');
+      await expect(cards).toHaveCount(4);
+      const tops = await cards.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().top));
+      expect(new Set(tops).size).toBe(1);
+      expect(await layers(page).evaluate((row) => row.scrollWidth > row.clientWidth)).toBe(true);
       expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
   });

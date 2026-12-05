@@ -2,31 +2,37 @@
 // service that designs a person's brand with them, gives them their brand book, and helps them live it on LinkedIn and
 // X. It tells the service in four steps, each with where it stands. A step that comes with the brand book is open only
 // while its switch (`BRAND_BOOK`) is on, and *opening soon* while it is off; one that comes after it is *coming next*
-// either way, so the page never shows as open what isn't. Pure: the words and the rules, no React.
+// either way; the footprint tools work on X today. The page never shows as open what isn't. Pure: the words and the
+// rules, no React.
 
 /** The product's title, under the name *Xomoni*, decided on 2026-11-29. */
 export const PRODUCT_TITLE = 'Your Brand Management System';
 
-/** When a part of the service opens: with the brand book, behind its switch, or after it. */
-export type Opens = 'with-brand-book' | 'later';
+/**
+ * When a part of the service opens: with the brand book, behind its switch; after it; or already, on X, through the
+ * extension (the footprint tools, which work today whatever the switch says).
+ */
+export type Opens = 'with-brand-book' | 'later' | 'x-today';
 
-/** Where a part of the service stands today: open, opening with the brand book, or coming after it. */
-export type ServiceStatus = 'open' | 'soon' | 'next';
+/** Where a part of the service stands today: open, opening with the brand book, coming after it, or working on X. */
+export type ServiceStatus = 'open' | 'soon' | 'next' | 'x-today';
 
 /** Each status as its chip says it. */
 export const SERVICE_STATUS_LABEL: Readonly<Record<ServiceStatus, string>> = {
   open: 'Available now',
   soon: 'Opening soon',
   next: 'Coming next',
+  'x-today': 'Available on X today',
 };
 
 /** Where a part that opens `opens` stands, with the brand book's switch on or off. */
 export function statusOf(opens: Opens, brandBookOn: boolean): ServiceStatus {
   if (opens === 'later') return 'next';
+  if (opens === 'x-today') return 'x-today';
   return brandBookOn ? 'open' : 'soon';
 }
 
-/** A part of a step that opens on its own terms, such as the coach within *Grow*: its words once open, and before. */
+/** A part of a step that opens on its own terms, such as the coach within the rhythm: its words once open, and before. */
 export interface StepPart {
   opens: Opens;
   open: string;
@@ -35,8 +41,8 @@ export interface StepPart {
 
 /** One step of the service, in the order the home page tells them. */
 export interface ServiceStep {
-  /** A stable key for the page, never shown. */
-  id: string;
+  /** A stable key for the page, never shown: the chapter it leads to has the same id's section. */
+  id: 'brand-book' | 'strategy' | 'rhythm' | 'footprint';
   title: string;
   /** What the step does for the person. Never says it is available: the step's chip does. */
   body: string;
@@ -44,30 +50,29 @@ export interface ServiceStep {
   part?: StepPart;
 }
 
-/** The four steps, from who the person is to what they post. */
+/**
+ * The four steps (the founder's story of 2026-12-05): the brand book first, then the content strategy written from
+ * it, then what to share and when, while the person's past on X is brought in line with who they are now. The
+ * strategy's pillars, messages, bios and 90-day plan are sections of the brand book, so they open with it; the weekly
+ * rhythm comes after it; the footprint tools are the extension's, on X today.
+ */
 export const SERVICE_STEPS: readonly ServiceStep[] = [
   {
-    id: 'discover',
-    title: 'Discover',
-    body: 'Four short tests, about 25 minutes and saved as you go, then an interview with Xomoni’s brand AI: your archetypes, personality, values and expertise.',
+    id: 'brand-book',
+    title: 'Your brand book',
+    body: 'Who you are, written down: your archetype, purpose, values, voice and story, in 20 sections you can edit.',
     opens: 'with-brand-book',
   },
   {
-    id: 'design',
-    title: 'Design',
-    body: 'Your archetype, personality and professional analyses, then your positioning, promise, voice and story in a professional 20-section brand book you can edit.',
+    id: 'strategy',
+    title: 'Your content strategy',
+    body: 'What you stand for, turned into what you say: content pillars, key messages, bios and a 90-day starter plan.',
     opens: 'with-brand-book',
   },
   {
-    id: 'plan',
-    title: 'Plan',
-    body: 'Content pillars, key messages, bios and a 90-day starter plan, in the same book. Keep its versions and download it as a PDF.',
-    opens: 'with-brand-book',
-  },
-  {
-    id: 'grow',
-    title: 'Grow',
-    body: 'Step-by-step help to create content in line with your brand book on LinkedIn and X. Nothing is posted without your approval.',
+    id: 'rhythm',
+    title: 'Your publishing rhythm',
+    body: 'What to share, where and when, week by week on LinkedIn and X. Nothing is posted without your approval.',
     opens: 'later',
     part: {
       opens: 'with-brand-book',
@@ -75,7 +80,26 @@ export const SERVICE_STEPS: readonly ServiceStep[] = [
       notYet: 'The brand coach opens with your brand book.',
     },
   },
+  {
+    id: 'footprint',
+    title: 'Your digital footprint',
+    body: 'Your past posts, replies, reposts and likes on X, brought in line with who you are now, from your own browser.',
+    opens: 'x-today',
+  },
 ];
+
+/** The step with `id`: every id names one of `SERVICE_STEPS`, so this never fails for a known id. */
+export function stepById(id: ServiceStep['id']): ServiceStep {
+  const step = SERVICE_STEPS.find((s) => s.id === id);
+  if (!step) throw new Error(`No step ${id}`);
+  return step;
+}
+
+/** Where the four steps lead: not a step, so it has no status. */
+export const STEPS_GOAL = {
+  title: 'Your values, in the world',
+  body: 'The value you bring, reaching the people it can help.',
+} as const;
 
 /** A step's part in the words for where it stands: its own words once open, else what it waits for. */
 export function partText(part: StepPart, brandBookOn: boolean): string {

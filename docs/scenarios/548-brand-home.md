@@ -5,7 +5,7 @@ title: 'BB.11 · Launch the brand book: Get your brand book on the home page, it
 
 # The home page's way into the brand book
 
-The home page as the founder's direction of 2026-12-02 tells it (#548): Xomoni designs a person's brand with them, gives them their brand book, and helps them live it on LinkedIn and X. With the brand book switched on, the hero's call to action is _Get your brand book_, through sign-up to the start page, with _See how it works_ beside it since #571 and _Sign in_ in the header. _How it works_ tells the service in four steps, each with where it stands. _Your brand book_ shows what the book holds, by the framework's four layers, with the two lines it must always carry: _Brand insight, not a diagnosis. For people 18 and over._, and how its data is kept, linking the privacy policy's section. The questions about the brand book answer what it is, how long it takes, that it isn't a psychological test, who can see the answers, which AI writes it and where the data goes, editing, downloading and deleting it, and that it needs neither the extension nor an X or LinkedIn account. No price and no plan is named.
+The home page as the founder's direction of 2026-12-02 tells it (#548): Xomoni designs a person's brand with them, gives them their brand book, and helps them live it on LinkedIn and X. With the brand book switched on, the hero's call to action is _Get your brand book_, through sign-up to the start page, with _See how it works_ beside it since #571 and _Sign in_ in the header. _How it works_ tells the service in four steps, each with where it stands (since the redesign of #577: your brand book, your content strategy, your publishing rhythm and your digital footprint, each leading to its chapter). _Your brand book_'s chapter shows what the book holds, by the framework's four layers, with the two lines it must always carry: _Brand insight, not a diagnosis. For people 18 and over._, and how its data is kept, linking the privacy policy's section. The questions about the brand book answer what it is, how long it takes, that it isn't a psychological test, who can see the answers, which AI writes it and where the data goes, editing, downloading and deleting it, and that it needs neither the extension nor an X or LinkedIn account. No price and no plan is named.
 
 The end-to-end build has the brand book switched on (`BRAND_BOOK=on`). The home page is static: the server reads the switch from its environment, never from a request, so the end-to-end tests' cookie can't turn it off for the home page. The page with the switch off (_Create your account_, _Your brand book opens soon._, every brand step _Opening soon_, the brand book's questions replaced by _When does the brand book open?_, and no link into the brand book anywhere) is proven by the unit tests, in `apps/web/src/modules/landing/ui/home-page.test.tsx`, and the server's read of the switch, on, off and unset, in `apps/web/src/modules/landing/server/home.test.ts`. The rest of the new home page (the tools for LinkedIn and X, privacy and the questions about X) has its scenarios in [`528-home-brand-system.md`](528-home-brand-system.md).
 
@@ -43,9 +43,10 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a visitor on the home page
 - When they read How it works
-- Then four steps follow in order, Discover, Design, Plan and Grow
-- And the first three say Available now, while Grow's content help says Coming next, with the brand coach available
-  now
+- Then four steps follow in order, Your brand book, Your content strategy, Your publishing rhythm and Your digital
+  footprint, then where they lead
+- And the brand book and the strategy say Available now, while the publishing rhythm says Coming next, with the brand
+  coach available now, and the footprint is Available on X today
 - Test: apps/web/e2e/brand-home.spec.ts
 
 ## S548-04 · happy
@@ -109,8 +110,8 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given the dashboard's screenshot can't be loaded
 - When a visitor opens the home page
-- Then the hero's way in, the brand book's section and the tools are all there, and the screenshot's place keeps its
-  description
+- Then the hero's way in, the brand book's section and the footprint's chapter with the tools are all there, and the
+  screenshot's place keeps its description
 - Test: apps/web/e2e/brand-home.spec.ts
 
 ## S548-12 · security
@@ -187,8 +188,8 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a phone 390 pixels wide in dark mode
 - When the visitor opens the home page
-- Then Get your brand book is in view, the brand book's four layers stand one under another, and nothing on the page
-  is wider than the screen
+- Then Get your brand book is in view, the brand book's four layers stand side by side in a row that scrolls
+  sideways, and nothing on the page is wider than the screen
 - Test: apps/web/e2e/brand-home.spec.ts
 
 ## S548-22 · persistence

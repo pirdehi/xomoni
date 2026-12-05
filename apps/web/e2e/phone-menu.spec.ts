@@ -8,7 +8,8 @@ import { refreshTokenOf } from './support/session';
 import { expect, test } from './support/test';
 
 // xomoni.com on a phone (docs/scenarios/242-phone-menu.md, #242, #345): the header's links folded into one menu below
-// 768 px, How it works, Safety, Privacy, Install and GitHub, and the full footer under every page that has the site's
+// 960 px, How it works, Brand book, Content, Footprint and Privacy (the home page's sections since its redesign, #577),
+// Install and GitHub, and the full footer under every page that has the site's
 // header. The tests run against the local stack; github.com is played by the test where a scenario follows a link
 // there, so nothing leaves the computer.
 
@@ -17,7 +18,9 @@ const REPOSITORY = 'https://github.com/pirdehi/xomoni';
 /** The phone menu's items, in order, with where each leads. */
 const MENU = [
   ['How it works', '/#how'],
-  ['Safety', '/#safety'],
+  ['Brand book', '/#brand-book'],
+  ['Content', '/#strategy'],
+  ['Footprint', '/#footprint'],
   ['Privacy', '/#privacy'],
   ['Install', '/install'],
   ['GitHub', REPOSITORY],
@@ -56,6 +59,9 @@ const PUBLIC_PAGES = [
   ['/terms', 'Terms of Use'],
 ] as const;
 
+/** The heading of the home page's footprint chapter (#577), where the tools for X and Safety on X are. */
+const FOOTPRINT = 'Your past, in line with who you are now.';
+
 /** A phone held upright, an iPhone's 390 × 844. */
 const PHONE = { width: 390, height: 844 };
 
@@ -92,13 +98,14 @@ const footerLinks = (page: Page) =>
  * margin), with its heading in view under the header: after the page's smooth scroll, if any.
  */
 async function expectSectionAtTop(page: Page, id: string) {
-  // A section, or since #548 a part of one: Safety on X is a part of the tools for LinkedIn and X.
   const section = page.locator(`#${id}`);
+  // Within a pixel of the header's 64: sections can start at a fraction of a pixel (How it works' sizes follow the
+  // window's width, #577), and the browser scrolls by whole pixels, so the section lands up to a pixel either side.
   await expect
-    .poll(() => section.evaluate((element) => Math.round(element.getBoundingClientRect().top)), {
+    .poll(() => section.evaluate((element) => Math.abs(element.getBoundingClientRect().top - 64)), {
       message: `#${id} lands below the header`,
     })
-    .toBe(64);
+    .toBeLessThan(1);
   const bar = (await header(page).boundingBox())!;
   const heading = (await section.getByRole('heading').first().boundingBox())!;
   expect(heading.y).toBeGreaterThanOrEqual(bar.y + bar.height);
@@ -137,16 +144,16 @@ async function newAccount(page: Page) {
 test.describe('xomoni.com on a phone', { tag: ['@task-242'] }, () => {
   test.use({ viewport: PHONE });
 
-  test('S242-01 Safety from the menu brings the home page’s Safety section under the header, and the menu closes', async ({
+  test('S242-01 Footprint from the menu brings the home page’s footprint chapter under the header, and the menu closes', async ({
     page,
   }) => {
     await page.goto('/');
-    await expect(header(page).getByRole('link', { name: 'Safety' })).toBeHidden();
-    await (await openMenu(page)).getByRole('menuitem', { name: 'Safety' }).click();
-    await expect(page).toHaveURL(/\/#safety$/);
+    await expect(header(page).getByRole('link', { name: 'Footprint' })).toBeHidden();
+    await (await openMenu(page)).getByRole('menuitem', { name: 'Footprint' }).click();
+    await expect(page).toHaveURL(/\/#footprint$/);
     await expect(menu(page)).toBeHidden();
-    await expectSectionAtTop(page, 'safety');
-    await expect(page.getByRole('heading', { level: 3, name: 'Safety on X' })).toBeInViewport();
+    await expectSectionAtTop(page, 'footprint');
+    await expect(page.getByRole('heading', { level: 2, name: FOOTPRINT })).toBeInViewport();
   });
 
   test('S242-02 GitHub from the menu opens the project’s repository', async ({ page, context }) => {
@@ -213,7 +220,7 @@ test.describe('xomoni.com on a phone', { tag: ['@task-242'] }, () => {
     await expect(page).toHaveURL(/\/#how$/);
     await expectSectionAtTop(page, 'how');
     await expect(
-      page.getByRole('heading', { level: 2, name: 'From who you are to what you post, in four steps.' }),
+      page.getByRole('heading', { level: 2, name: 'From who you are to what the world sees.' }),
     ).toBeInViewport();
   });
 
@@ -265,7 +272,7 @@ test.describe('xomoni.com on a phone', { tag: ['@task-242'] }, () => {
     await expect(page).toHaveURL(/\/$/);
   });
 
-  test('S242-10 a phone turned on its side with the menu open closes the menu and shows the header’s links', async ({
+  test('S242-10 a screen turned wide with the menu open closes the menu and shows the header’s links', async ({
     page,
   }) => {
     await page.goto('/');
@@ -273,11 +280,15 @@ test.describe('xomoni.com on a phone', { tag: ['@task-242'] }, () => {
     // Still a phone's width: the menu stays, under its button.
     await page.setViewportSize({ width: 390, height: 700 });
     await expect(menu(page)).toBeVisible();
-    // On its side, 844 px wide: the header has room for its links, and the menu closes rather than float over the logo.
+    // On its side, 844 px wide: still under 960 px, where the five section links don't fit, so the menu stays.
     await page.setViewportSize({ width: 844, height: 390 });
+    await expect(menu(page)).toBeVisible();
+    // A tablet's width on its side, 1024 px: the header has room for its links, and the menu closes rather than float
+    // over the logo.
+    await page.setViewportSize({ width: 1024, height: 600 });
     await expect(menu(page)).toBeHidden();
     await expect(menuButton(page)).toBeHidden();
-    for (const name of ['How it works', 'Safety', 'Privacy', 'GitHub', 'Install']) {
+    for (const name of ['How it works', 'Brand book', 'Content', 'Footprint', 'Privacy', 'GitHub', 'Install']) {
       await expect(header(page).getByRole('link', { name, exact: true })).toBeVisible();
     }
     // Upright again: the menu stays closed until it is opened.
@@ -402,7 +413,7 @@ test.describe('xomoni.com on a phone', { tag: ['@task-242'] }, () => {
     for (const href of links) {
       // /terms also covers /terms-of-sale, which the footer lists with /refunds and /pricing while those are shown (#420).
       expect(href).toMatch(
-        /^(\/(#how|#safety|#privacy|install|algorithm|risks|privacy|terms|refunds|pricing)|https:\/\/github\.com\/pirdehi\/)/,
+        /^(\/(#how|#brand-book|#strategy|#footprint|#privacy|install|algorithm|risks|privacy|terms|refunds|pricing)|https:\/\/github\.com\/pirdehi\/)/,
       );
     }
     for (const name of ['Dashboard', 'Account', 'Sign out']) {
@@ -529,7 +540,7 @@ test.describe('xomoni.com on a phone', { tag: ['@task-242'] }, () => {
     await page.keyboard.press('Space');
     const item = (name: string) => menu(page).getByRole('menuitem', { name });
     await expect(item('How it works')).toBeFocused();
-    for (const name of ['Safety', 'Privacy', 'Install', 'GitHub', 'How it works']) {
+    for (const name of ['Brand book', 'Content', 'Footprint', 'Privacy', 'Install', 'GitHub', 'How it works']) {
       await page.keyboard.press('ArrowDown');
       await expect(item(name)).toBeFocused();
     }
@@ -581,28 +592,28 @@ test.describe('xomoni.com on a phone', { tag: ['@task-242'] }, () => {
   test.describe('on an iPhone, by touch', () => {
     test.use({ userAgent: AGENTS.phone, hasTouch: true, isMobile: true });
 
-    test('S242-28 a tap on Menu and one on Safety reach the section, with nothing wider than the screen', async ({
+    test('S242-28 a tap on Menu and one on Footprint reach the chapter, with nothing wider than the screen', async ({
       page,
     }) => {
       await page.goto('/');
       await (await hydrated(menuButton(page))).tap();
       await expect(menu(page)).toBeVisible();
-      await menu(page).getByRole('menuitem', { name: 'Safety' }).tap();
-      await expect(page).toHaveURL(/\/#safety$/);
+      await menu(page).getByRole('menuitem', { name: 'Footprint' }).tap();
+      await expect(page).toHaveURL(/\/#footprint$/);
       await expect(menu(page)).toBeHidden();
-      await expectSectionAtTop(page, 'safety');
+      await expectSectionAtTop(page, 'footprint');
       expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
   });
 
-  test('S242-29 the menu is there up to 767 px wide; from 768 px the header shows the links instead', async ({
+  test('S242-29 the menu is there up to 959 px wide; from 960 px the header shows the links instead', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 767, height: 900 });
+    await page.setViewportSize({ width: 959, height: 900 });
     await page.goto('/');
     await expect(menuButton(page)).toBeVisible();
     for (const [name] of MENU) await expect(header(page).getByRole('link', { name, exact: true })).toBeHidden();
-    await page.setViewportSize({ width: 768, height: 900 });
+    await page.setViewportSize({ width: 960, height: 900 });
     await expect(menuButton(page)).toBeHidden();
     for (const [name, href] of MENU) {
       await expect(header(page).getByRole('link', { name, exact: true })).toBeVisible();
@@ -612,13 +623,13 @@ test.describe('xomoni.com on a phone', { tag: ['@task-242'] }, () => {
 
   test('S242-30 a reload with the menu open keeps the section and closes the menu', async ({ page }) => {
     await page.goto('/');
-    await (await openMenu(page)).getByRole('menuitem', { name: 'Safety' }).click();
-    await expectSectionAtTop(page, 'safety');
+    await (await openMenu(page)).getByRole('menuitem', { name: 'Footprint' }).click();
+    await expectSectionAtTop(page, 'footprint');
     await openMenu(page);
     await page.reload();
-    await expect(page).toHaveURL(/\/#safety$/);
+    await expect(page).toHaveURL(/\/#footprint$/);
     await expect(menu(page)).toBeHidden();
-    await expect(page.getByRole('heading', { level: 3, name: 'Safety on X' })).toBeInViewport();
+    await expect(page.getByRole('heading', { level: 2, name: FOOTPRINT })).toBeInViewport();
     await openMenu(page);
     await expect(menu(page).getByRole('menuitem')).toHaveCount(MENU.length);
   });

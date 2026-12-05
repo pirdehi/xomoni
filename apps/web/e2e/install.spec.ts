@@ -156,7 +156,7 @@ test.describe('the header and footer (#242)', () => {
     test('every section and Install are one menu away, by keyboard too', async ({ page }) => {
       await page.goto('/');
       const header = page.getByRole('banner');
-      await expect(header.getByRole('link', { name: 'Safety' })).toBeHidden();
+      await expect(header.getByRole('link', { name: 'Footprint' })).toBeHidden();
       const menuButton = header.getByRole('button', { name: 'Menu' });
       await menuButton.focus();
       await page.keyboard.press('Enter');
@@ -169,7 +169,9 @@ test.describe('the header and footer (#242)', () => {
 
       for (const [name, url] of [
         ['How it works', /\/#how$/],
-        ['Safety', /\/#safety$/],
+        ['Brand book', /\/#brand-book$/],
+        ['Content', /\/#strategy$/],
+        ['Footprint', /\/#footprint$/],
         ['Privacy', /\/#privacy$/],
         ['Install', /\/install$/],
       ] as const) {

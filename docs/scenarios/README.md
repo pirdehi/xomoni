@@ -19,6 +19,7 @@ feature: install-guide
 - `task`: the issue number, the same as in the file's name.
 - `title`: the task's title.
 - `feature` (optional): the feature's id in `docs/features.json`, once that registry exists (#337).
+- `crud` (for a feature that takes or shows a person's data): the operations it offers on that data, `create, read, update, delete` or some of them, or `none (why)` ([below](#a-feature-that-takes-or-shows-a-persons-data)).
 
 After the front matter, a title and a short paragraph may say what the file covers. Then come the scenarios, each under its own heading.
 
@@ -34,7 +35,7 @@ After the front matter, a title and a short paragraph may say what the file cove
 - Test: apps/web/e2e/install.spec.ts
 ```
 
-- **The heading** is `## S<issue>-NN · <category>`: the id, then one category below. Ids are unique in the file, and their number is the file's task.
+- **The heading** is `## S<issue>-NN · <category>`: the id, then one category below. A scenario that proves an operation on the person's data adds it: `## S600-04 · happy · create`. Ids are unique in the file, and their number is the file's task.
 - **The steps** are `Given`, `When` and `Then` lines, in that order, each as a list item; `And` adds to the line before it. A long line may go on, indented, on the next.
 - **The last line** is either `Test: <path>`, the Playwright spec that proves the scenario, from the repository's root, or `Manual: <reason>`, why no browser test can prove it. A file may have 3 manual scenarios at most.
 
@@ -57,6 +58,46 @@ Each file has at least 20 scenarios, with at least this many in each category:
 | `persistence` | Reload, a second tab, sign out and in | 1 |
 
 Twenty copies of one test would pass a bare count; the categories make each file cover the different things that happen to a person.
+
+## A feature that takes or shows a person's data
+
+A feature that takes data from a person (a form, a field, an editor, an upload, a setting or switch that is saved) or shows them data they own proves the data's whole life, end to end in a real browser against the local Supabase stack ([ADR-0057](../adr/0057-data-features-prove-their-whole-lifecycle.md), #600). For each operation it offers:
+
+| Operation | Succeeds when | Refused when |
+| --- | --- | --- |
+| `create` | Valid input is saved: read it back after a reload, or in the database with the test's service role (`e2e/support/admin.ts`), never from a success message alone | The input is invalid (nothing is saved, and the page says why), the visitor is signed out, or Supabase or the network fails (nothing half-saved) |
+| `read` | The person sees exactly what was saved, after a reload and in a second tab or session | Another person, or a visitor, asks for it (Row Level Security) |
+| `update` | The new value replaces the old everywhere it is shown, and survives a reload | The new value is invalid, the record is another person's, or a save fails (the old value stays) |
+| `delete` | The record is gone from every view and from the database; the page's confirmation or undo works; what depends on it goes with it or says so | The record is another person's, the person cancels, or the delete fails (the record stays) |
+
+Declare the operations in the front matter, and mark each scenario that proves one:
+
+```markdown
+---
+task: 600
+title: Saved searches
+crud: create, read, update, delete
+---
+
+## S600-01 · happy · create
+
+- Given a signed-in person on Watch
+- When they save the search "design systems"
+- Then it is listed under Your searches, and still there after a reload
+- Test: apps/web/e2e/saved-searches.spec.ts
+
+## S600-05 · security · read
+
+- Given a search saved by another account
+- When this person opens its address
+- Then the page says it isn't found, and nothing of it is shown
+- Test: apps/web/e2e/saved-searches.spec.ts
+```
+
+- Each declared operation needs at least one scenario where it succeeds (`happy`, `empty`, `cancel`, `a11y`, `browser` or `persistence`) and at least one where it is refused (`invalid`, `error` or `security`). They count towards the twenty and the categories' minimums as any scenario does.
+- Declare only what the feature offers. An operation it deliberately leaves out (an audit log that can't be edited) is left out; where a person could try it, a scenario proves it is refused, marked with the declared operation it guards (a `security · read` that shows there's no edit control, for example).
+- A feature with fields that keep nothing (a search box, a filter, a calculator) says so: `crud: none (search only: nothing is saved)`.
+- From task #600 on, a file whose tests type into a field, choose a file or an option, or tick a box must declare `crud:`. Files written before it are checked once they declare it, and are backfilled when their feature is next changed.
 
 ## The test that proves it
 
@@ -114,6 +155,7 @@ What only a real X account can show (X's own pages changing, a real rate limit) 
 
 - front matter that is missing or malformed, a task that isn't the issue in the file's name, a name that isn't `<issue>-<slug>.md`, or a `feature` that isn't in `docs/features.json`;
 - fewer than 20 scenarios, or a category under its minimum;
+- a `crud:` that isn't some of `create, read, update, delete` or `none (why)`; a declared operation without a scenario where it succeeds, or without one where it is refused; a scenario that names an operation the file doesn't declare, or one with no `crud:` at all; and, from task #600 on, a file whose tests type into a field, choose a file or an option, or tick a box, without `crud:`;
 - a heading that isn't `## S<issue>-NN · <category>`, an unknown category, a duplicate id, or an id whose number isn't the file's task;
 - steps that aren't Given, When and Then in that order, or a line that is none of a scenario's parts;
 - no `Test:` or `Manual:` line, or both; more than 3 manual scenarios, or one without its reason;

@@ -8,9 +8,13 @@ import { dirname, join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import {
   CATEGORY_MINIMUMS,
+  CRUD_FROM_TASK,
+  CRUD_OPERATIONS,
   MAX_MANUAL,
   MIN_SCENARIOS,
   checkScenarios,
+  crudProblems,
+  parseCrud,
   parseScenarioFile,
   stepProblems,
   taskTag,
@@ -434,9 +438,15 @@ describe('reading a spec', () => {
       'test(title, async () => {});',
     ].join('\n');
     assert.deepEqual(testsInSpec(source), [
-      { title: 'S7-01 first @inline', line: 4, tags: ['@inline', '@task-7', '@slow', '@area'], disabled: null },
-      { title: 'S7-02 a template title', line: 8, tags: ['@area'], disabled: null },
-      { title: 'S7-03 not yet', line: 9, tags: ['@area'], disabled: 'fixme' },
+      {
+        title: 'S7-01 first @inline',
+        line: 4,
+        tags: ['@inline', '@task-7', '@slow', '@area'],
+        disabled: null,
+        inputs: false,
+      },
+      { title: 'S7-02 a template title', line: 8, tags: ['@area'], disabled: null, inputs: false },
+      { title: 'S7-03 not yet', line: 9, tags: ['@area'], disabled: 'fixme', inputs: false },
     ]);
   });
 
@@ -461,6 +471,7 @@ describe('reading a spec', () => {
         id: 'S7-01',
         task: 7,
         category: 'happy',
+        operation: null,
         line: 6,
         steps: ['Given', 'When', 'Then'],
         test: SPEC,
@@ -469,5 +480,156 @@ describe('reading a spec', () => {
       },
     ]);
     assert.deepEqual(problems, []);
+  });
+});
+
+describe("the data's lifecycle: create, read, update and delete (#600)", () => {
+  const T = CRUD_FROM_TASK;
+  const specPath = `apps/web/e2e/task-${T}.spec.ts`;
+  const filePath = `docs/scenarios/${T}-a-form.md`;
+  const ids = CATEGORIES.map((_, i) => idOf(T, i + 1));
+  /** Each category slot of the minimal set with the operation `ops[i]` marked on its heading, if any. */
+  const marked = (ops) =>
+    CATEGORIES.map((category, i) =>
+      scenario(idOf(T, i + 1), ops[i] ? `${category} · ${ops[i]}` : category, { ending: `Test: ${specPath}` }),
+    );
+  /** The slots of the minimal set: 0–2 happy, 3–5 invalid, 6–8 error, 9–11 security, 12–13 empty, 14–15 cancel… */
+  const FULL = [
+    'create',
+    'read',
+    'update',
+    'create',
+    'update',
+    'delete',
+    'read',
+    null,
+    null,
+    'read',
+    'delete',
+    null,
+    'delete',
+  ];
+  const front = (crud) => [`task: ${T}`, 'title: A form', ...(crud === undefined ? [] : [`crud: ${crud}`])];
+  const typing = (id) =>
+    `  test('${id} saves the field', { tag: ['${taskTag(T)}'] }, async ({ page }) => {\n    await page.getByLabel('Name').fill('Ada');\n  });`;
+  const check = (crud, ops = FULL, test = () => undefined) =>
+    checkScenarios(repo({ [filePath]: scenariosFile(T, marked(ops), front(crud)), [specPath]: spec(ids, T, test) }))
+      .problems;
+
+  it('reads crud: as some of the four operations, or none with its reason', () => {
+    assert.deepEqual(parseCrud('create, read, update, delete'), {
+      operations: [...CRUD_OPERATIONS],
+      none: false,
+      problem: null,
+    });
+    assert.deepEqual(parseCrud('read'), { operations: ['read'], none: false, problem: null });
+    assert.deepEqual(parseCrud('none (search only: nothing is saved)'), { operations: [], none: true, problem: null });
+    assert.match(parseCrud('none').problem, /reason/);
+    assert.match(parseCrud('none ()').problem, /reason/);
+    assert.match(parseCrud('').problem, /create, read, update, delete or none/);
+    assert.match(parseCrud('create, archive').problem, /"archive" is not one of/);
+    assert.match(parseCrud('read, read').problem, /twice/);
+  });
+
+  it('passes when each declared operation succeeds once and is refused once', () => {
+    assert.deepEqual(check('create, read, update, delete'), []);
+    assert.deepEqual(check('read', [null, 'read', null, null, null, null, null, null, null, 'read']), []);
+  });
+
+  it('fails when a declared operation is never shown succeeding, or never refused', () => {
+    const noDeleteSuccess = FULL.map((op) => (op === 'delete' ? null : op));
+    noDeleteSuccess[10] = 'delete';
+    const problems = check('create, read, update, delete', noDeleteSuccess);
+    assert.ok(
+      problems.some((p) =>
+        p.endsWith(
+          'declares delete but no scenario shows it succeeding (· delete on a happy, empty, cancel, a11y, browser or persistence scenario)',
+        ),
+      ),
+    );
+    assert.ok(!problems.some((p) => p.includes('no scenario shows it refused (· delete')));
+
+    const noUpdateRefusal = FULL.map((op, i) => (op === 'update' && i !== 2 ? null : op));
+    assert.ok(
+      check('create, read, update, delete', noUpdateRefusal).some((p) =>
+        p.includes('declares update but no scenario shows it refused'),
+      ),
+    );
+  });
+
+  it("fails on a scenario that proves an operation the file doesn't declare, or an unknown one", () => {
+    assert.ok(
+      check('read', [null, 'read', 'create', null, null, null, null, null, null, 'read']).some((p) =>
+        p.includes(`${idOf(T, 3)}: proves create, which the file's crud: doesn't declare`),
+      ),
+    );
+    assert.ok(
+      check('none (a static page)', [null, 'read']).some((p) =>
+        p.includes("proves read, which the file's crud: doesn't declare"),
+      ),
+    );
+    assert.ok(
+      check('read', [null, 'read', 'archive', null, null, null, null, null, null, 'read']).some((p) =>
+        p.includes('unknown operation "archive"'),
+      ),
+    );
+    assert.ok(
+      check(undefined, [null, 'read']).some((p) =>
+        p.includes('proves read, but the file has no crud: in its front matter'),
+      ),
+    );
+  });
+
+  it('asks a file from #600 on whose tests take input to declare crud:, and accepts none with a reason', () => {
+    const none = Array(CATEGORIES.length).fill(null);
+    assert.ok(check(undefined, none, typing).some((p) => p.endsWith('or crud: none (why)')));
+    assert.deepEqual(check('none (a search box: nothing is saved)', none, typing), []);
+    assert.deepEqual(check(undefined, none), [], 'no input, no declaration needed');
+  });
+
+  it('leaves older files alone until they declare crud:, then holds them to it', () => {
+    const old = (crud) =>
+      checkScenarios(
+        repo({
+          [FILE]: scenariosFile(
+            7,
+            minimalScenarios(),
+            crud ? ['task: 7', 'title: A task', `crud: ${crud}`] : undefined,
+          ),
+          [SPEC]: spec(
+            ALL_IDS,
+            7,
+            (id) =>
+              `  test('${id} types', { tag: ['${taskTag(7)}'] }, async ({ page }) => { await page.getByLabel('A').fill('b'); });`,
+          ),
+        }),
+      ).problems;
+    assert.deepEqual(old(undefined), []);
+    assert.ok(old('create').some((p) => p.includes('declares create but no scenario shows it succeeding')));
+  });
+
+  it('marks a test that types, chooses a file or an option, or ticks a box as taking input', () => {
+    const source = [
+      "test('S7-01 a', async ({ page }) => { await page.getByRole('textbox').fill('x'); });",
+      "test('S7-02 b', async ({ page }) => { await page.locator('input').setInputFiles('a.png'); });",
+      "test('S7-03 c', async ({ page }) => { await page.getByLabel('Plan').selectOption('pro'); });",
+      "test('S7-04 d', async ({ page }) => { await page.getByRole('checkbox').check(); });",
+      "test('S7-05 e', async ({ page }) => { await page.getByRole('button').click(); });",
+    ].join('\n');
+    assert.deepEqual(
+      testsInSpec(source).map((t) => t.inputs),
+      [true, true, true, true, false],
+    );
+  });
+
+  it("reports each problem once, without the file's other checks failing", () => {
+    assert.deepEqual(crudProblems('bogus', []), []);
+    assert.deepEqual(
+      crudProblems('read', [
+        { id: 'S1-01', category: 'happy', operation: 'read' },
+        { id: 'S1-02', category: 'security', operation: 'read' },
+      ]),
+      [],
+    );
   });
 });

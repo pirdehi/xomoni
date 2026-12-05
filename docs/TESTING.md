@@ -11,6 +11,7 @@ A change that adds or changes behavior includes, in the same pull request:
 3. **The negative and safety cases**: what must _not_ happen (another user's data, a signed-out visitor, an unconfirmed `DELETE`, a pace above one fifth of X's limits, the website starting work on X).
 4. **An end-to-end test** when the feature crosses the browser, the website and Supabase (sign-in, account changes, the live dashboard).
 5. **User scenarios** when the task changes what a person sees or does: at least 20, across nine categories, each proven by a browser test ([user scenarios](scenarios/README.md)).
+6. **The data's whole lifecycle** when the feature takes data from a person or shows them data they own: create, read, update and delete (those it offers), each succeeding and each refused, end to end against the local Supabase stack, declared with `crud:` ([a feature that takes or shows a person's data](scenarios/README.md#a-feature-that-takes-or-shows-a-persons-data), [ADR-0057](adr/0057-data-features-prove-their-whole-lifecycle.md)).
 
 Bug fixes start with a test that fails without the fix.
 
@@ -40,7 +41,7 @@ The routes in `apps/web/src/app` are thin by design (rule `web-routes-are-thin`)
 | Unit and component tests | `npm test` (in `npm run verify` and CI) | Any test fails. |
 | Coverage | Each workspace's Vitest `coverage.thresholds` (`npm test` runs with coverage) | Lines, branches, functions or statements drop below the workspace's threshold. Thresholds only go up. |
 | Test presence | `npm run tests:check` ([`tooling/check-tests.mjs`](../tooling/check-tests.mjs)) | A source file is imported by no test, unless it is listed there with the reason (types only, a thin entry point covered elsewhere). |
-| User scenarios | `npm run scenarios:check` ([`tooling/check-scenarios.mjs`](../tooling/check-scenarios.mjs)), in `npm run verify` | A scenarios file has fewer than 20 scenarios, a category under its minimum or more than 3 manual ones; a scenario's test is missing, skipped or without its `@task-<issue>` tag; or a test names a scenario that doesn't exist ([user scenarios](scenarios/README.md#what-the-check-fails-on)). The tests themselves run in the `e2e` job. |
+| User scenarios | `npm run scenarios:check` ([`tooling/check-scenarios.mjs`](../tooling/check-scenarios.mjs)), in `npm run verify` | A scenarios file has fewer than 20 scenarios, a category under its minimum or more than 3 manual ones; a data feature's declared operation (`crud:`) lacks a scenario where it succeeds or one where it is refused, or a file from #600 on whose tests take input declares no `crud:` (ADR-0057); a scenario's test is missing, skipped or without its `@task-<issue>` tag; or a test names a scenario that doesn't exist ([user scenarios](scenarios/README.md#what-the-check-fails-on)). The tests themselves run in the `e2e` job. |
 | No remote code | `npm run remote-code:check` ([`tooling/check-remote-code.mjs`](../tooling/check-remote-code.mjs)), in `npm run verify` and the release workflow | The built extension builds code from a string or loads it from another site, which Manifest V3 and the stores forbid ([store listing](STORE-LISTING.md#6-no-remote-code)). |
 | Live queries keep Dexie's zone | `tooling/live-queriers.test.mjs`, in `npm run test:tooling` | An extension live query's querier is a plain function that returns anything but a `db` table call: Dexie follows only async queriers, and such a one broke the dashboard's other live queries (#459). |
 | No updater in the store build | `tooling/store-build.test.mjs`, in `npm run test:tooling` | The store build (`npm run build:store`) holds any of the one-click updater's code, or GitHub's access in its manifest ([ADR-0033](adr/0033-one-click-updates-for-the-zip-install.md)). |
@@ -81,9 +82,10 @@ The fast mode exists because a busy laptop took 20 to 48 minutes for the full su
 A task that changes what a person sees or does gets `docs/scenarios/<issue>-<slug>.md` in the pull request that builds it ([the standard](scenarios/README.md)). In short:
 
 1. Read the code the person meets, then write at least 20 scenarios in Given / When / Then, at least the minimum in each category (`happy` 3, `invalid` 3, `error` 3, `security` 3, `empty` 2, `cancel` 2, `a11y` 2, `browser` 1, `persistence` 1). Only behavior the code really has.
-2. Prove each one with a Playwright test whose title starts with its id and that carries `@task-<issue>`: `test('S299-02 the download moves the guide on to unzipping', { tag: ['@task-299'] }, …)`. Reuse `apps/web/e2e/support/`.
-3. Where no browser test can prove a scenario, mark it `Manual:` with the reason; 3 at most per file.
-4. Run `npm run scenarios:check`, then the task's tests: `npm run test:e2e -w @xomoni/web -- --grep @task-<issue>`.
+2. If the feature takes or shows a person's data, declare `crud:` and mark the scenarios that prove each operation (`## S600-04 · happy · create`): each one succeeding, read back from the page after a reload or from the database, and each one refused.
+3. Prove each one with a Playwright test whose title starts with its id and that carries `@task-<issue>`: `test('S299-02 the download moves the guide on to unzipping', { tag: ['@task-299'] }, …)`. Reuse `apps/web/e2e/support/`.
+4. Where no browser test can prove a scenario, mark it `Manual:` with the reason; 3 at most per file.
+5. Run `npm run scenarios:check`, then the task's tests: `npm run test:e2e -w @xomoni/web -- --grep @task-<issue>`.
 
 A later fix to the feature adds its scenario to the same file.
 

@@ -1,6 +1,7 @@
 // User scenarios (#338, ADR-0038): every user-facing task has `docs/scenarios/<issue>-<slug>.md`, at least 20 scenarios
 // across the categories below, each proven by a Playwright test whose title starts with its id and that carries the
-// tag `@task-<issue>`, or manual with the reason it can't be automated. The standard is in docs/scenarios/README.md; the
+// tag `@task-<issue>`, or manual with the reason it can't be automated. A feature that takes or shows a person's data
+// declares the operations it offers on it (`crud:`), and proves each one succeeding and being refused (#600, ADR-0057). The standard is in docs/scenarios/README.md; the
 // command line is tooling/check-scenarios.mjs; tooling/scenarios.test.mjs tests these helpers. Pure but for reading
 // files under the root it is given.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
@@ -37,14 +38,26 @@ export const CATEGORY_MINIMUMS = Object.freeze({
   persistence: 1,
 });
 
+/** The operations on a person's data a feature may offer (#600, ADR-0057), in the order a lifecycle runs. */
+export const CRUD_OPERATIONS = Object.freeze(['create', 'read', 'update', 'delete']);
+
+/** The categories in which a scenario shows an operation refused: bad input, a failure, or someone not allowed. */
+export const REFUSAL_CATEGORIES = Object.freeze(['invalid', 'error', 'security']);
+
+/**
+ * The first task whose scenarios file must declare `crud:` once its tests type into a field, choose a file or tick a
+ * box (#600). Older files are checked as soon as they declare it, and are backfilled in tasks of their own.
+ */
+export const CRUD_FROM_TASK = 600;
+
 /** A scenarios file's name: `<issue>-<slug>.md`, such as `299-install-page.md`. */
 export const FILE_NAME = /^(\d+)-[a-z0-9]+(?:-[a-z0-9]+)*\.md$/;
 
 /** A Playwright spec, which a `Test:` line names. */
 const SPEC_FILE = /\.spec\.[cm]?[jt]sx?$/;
 
-/** A scenario's heading: `## S299-01 · happy`. */
-const HEADING = /^## S(\d+)-(\d{2,3}) · ([a-z0-9]+)$/;
+/** A scenario's heading: `## S299-01 · happy`, or with the operation it proves, `## S600-04 · happy · create`. */
+const HEADING = /^## S(\d+)-(\d{2,3}) · ([a-z0-9]+)(?: · ([a-z]+))?$/;
 
 /** The id at the start of a test's title: `S299-01`, followed by a space or nothing. */
 const TITLE_ID = /^S(\d+)-(\d{2,3})(?:\s|$)/;
@@ -52,8 +65,45 @@ const TITLE_ID = /^S(\d+)-(\d{2,3})(?:\s|$)/;
 /** A feature's id in the registry: kebab-case. */
 const FEATURE_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-/** The front matter's keys; `feature` may be left out. */
-const META_KEYS = ['task', 'title', 'feature'];
+/** The front matter's keys; `feature` and `crud` may be left out. */
+const META_KEYS = ['task', 'title', 'feature', 'crud'];
+
+/** What a test does that takes input from a person: types, chooses a file or an option, or ticks a box. */
+const INPUT_CALL = /\.(?:fill|pressSequentially|type|setInputFiles|selectOption|check|uncheck|setChecked)\(/;
+
+/**
+ * A file's `crud:` value read: `{ operations, none, problem }`. Either some of `CRUD_OPERATIONS`, comma-separated, or
+ * `none (why)`, a feature that stores and shows nothing of the person's, with its reason. `problem` says what is wrong.
+ */
+export function parseCrud(value) {
+  const text = (value ?? '').trim();
+  const none = /^none(?:\s*\((.*)\))?$/.exec(text);
+  if (none) {
+    return none[1]?.trim()
+      ? { operations: [], none: true, problem: null }
+      : {
+          operations: [],
+          none: true,
+          problem: 'crud: none needs its reason, as in "none (search only: nothing is saved)"',
+        };
+  }
+  const operations = text
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (operations.length === 0)
+    return { operations: [], none: false, problem: `crud: needs ${CRUD_OPERATIONS.join(', ')} or none (reason)` };
+  const unknown = operations.filter((op) => !CRUD_OPERATIONS.includes(op));
+  if (unknown.length > 0)
+    return {
+      operations: [],
+      none: false,
+      problem: `crud: "${unknown.join(', ')}" is not one of ${CRUD_OPERATIONS.join(', ')}`,
+    };
+  if (new Set(operations).size !== operations.length)
+    return { operations: [], none: false, problem: 'crud: names an operation twice' };
+  return { operations, none: false, problem: null };
+}
 
 /** How a test or a group can be kept from proving anything: skipped, left to fix, run alone, or expected to fail. */
 const DISABLING = new Set(['skip', 'fixme', 'only', 'fail']);
@@ -101,6 +151,10 @@ export function parseScenarioFile(text) {
   if (!meta.title) fail(1, 'front matter has no title');
   if (meta.feature !== undefined && !FEATURE_ID.test(meta.feature))
     fail(1, `front matter feature "${meta.feature}" is not a kebab-case id`);
+  if (meta.crud !== undefined) {
+    const { problem } = parseCrud(meta.crud);
+    if (problem) fail(1, problem);
+  }
 
   // Scenarios: a heading, then Given / When / Then (And), then Test: or Manual:.
   const scenarios = [];
@@ -111,7 +165,7 @@ export function parseScenarioFile(text) {
     if (raw.startsWith('## ')) {
       const match = HEADING.exec(raw.trimEnd());
       if (!match) {
-        fail(n, `"${raw.trim()}" is not a scenario heading: ## S<issue>-NN · <category>`);
+        fail(n, `"${raw.trim()}" is not a scenario heading: ## S<issue>-NN · <category> (· <operation>)`);
         current = null;
         continue;
       }
@@ -119,6 +173,7 @@ export function parseScenarioFile(text) {
         id: `S${match[1]}-${match[2]}`,
         task: Number(match[1]),
         category: match[3],
+        operation: match[4] ?? null,
         line: n,
         steps: [],
         test: null,
@@ -195,10 +250,11 @@ function tagsOf(title, details) {
 }
 
 /**
- * The Playwright tests declared in a spec's source: `{ title, line, tags, disabled }`, where `tags` include those of
+ * The Playwright tests declared in a spec's source: `{ title, line, tags, disabled, inputs }`, where `tags` include those of
  * the groups around the test (Playwright's `--grep` sees them too), and `disabled` names what keeps it from running
  * as a passing test: `test.skip`, `test.fixme`, `test.only` or `test.fail`, on the test, on a group around it, or
- * called inside either without a title (`test.skip(condition)`); null when nothing does.
+ * called inside either without a title (`test.skip(condition)`); null when nothing does. `inputs` says whether the test
+ * types into a field, chooses a file or an option, or ticks a box: a page that takes data (#600).
  */
 export function testsInSpec(source, fileName = 'spec.ts') {
   const file = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -220,6 +276,7 @@ export function testsInSpec(source, fileName = 'spec.ts') {
             parent: scope,
             tags: tagsOf(title, details),
             disabled: disabling,
+            inputs: INPUT_CALL.test(node.getText(file)),
           };
           tests.push(test);
           inner = test;
@@ -239,7 +296,7 @@ export function testsInSpec(source, fileName = 'spec.ts') {
       tags.push(...scope.tags);
       disabled ??= scope.disabled;
     }
-    return { title: test.title, line: test.line, tags: [...new Set(tags)], disabled };
+    return { title: test.title, line: test.line, tags: [...new Set(tags)], disabled, inputs: test.inputs };
   });
 }
 
@@ -293,6 +350,44 @@ function featureIds(root) {
 }
 
 /**
+ * What is wrong with a file's operations (#600, ADR-0057): `crud` is its front matter's value, `scenarios` its scenarios
+ * as `{ id, category, operation }`. Each declared operation needs a scenario that succeeds (any category but a refusal's)
+ * and one that is refused (`REFUSAL_CATEGORIES`); a scenario may name only a declared operation.
+ */
+export function crudProblems(crud, scenarios) {
+  const { operations, none, problem } = parseCrud(crud);
+  if (problem) return [];
+  const problems = [];
+  const succeeds = new Set();
+  const refused = new Set();
+  for (const s of scenarios) {
+    if (s.operation === null) continue;
+    if (!CRUD_OPERATIONS.includes(s.operation)) {
+      problems.push({ id: s.id, message: `unknown operation "${s.operation}" (${CRUD_OPERATIONS.join(', ')})` });
+      continue;
+    }
+    if (none || !operations.includes(s.operation)) {
+      problems.push({ id: s.id, message: `proves ${s.operation}, which the file's crud: doesn't declare` });
+      continue;
+    }
+    (REFUSAL_CATEGORIES.includes(s.category) ? refused : succeeds).add(s.operation);
+  }
+  for (const op of operations) {
+    if (!succeeds.has(op))
+      problems.push({
+        id: null,
+        message: `declares ${op} but no scenario shows it succeeding (· ${op} on a happy, empty, cancel, a11y, browser or persistence scenario)`,
+      });
+    if (!refused.has(op))
+      problems.push({
+        id: null,
+        message: `declares ${op} but no scenario shows it refused (· ${op} on an invalid, error or security scenario)`,
+      });
+  }
+  return problems;
+}
+
+/**
  * Checks every scenarios file under `root` against the standard (docs/scenarios/README.md) and every Playwright spec
  * against the files: `{ files, scenarios, manual, problems }`, each problem `path:line: what`. A test whose title
  * starts with a scenario id, or that carries a task's tag, must be that scenario's test, so `--grep @task-<issue>`
@@ -341,6 +436,7 @@ export function checkScenarios(root) {
     if (task !== null) known.set(task, ids);
     const counts = Object.fromEntries(Object.keys(CATEGORY_MINIMUMS).map((category) => [category, 0]));
     let manual = 0;
+    let takesInput = false;
     for (const scenario of scenarios) {
       const where = (message) => at(scenario.line, `${scenario.id}: ${message}`);
       if (task !== null && scenario.task !== task) where(`its number is not this file's task (S${task}-NN)`);
@@ -381,6 +477,7 @@ export function checkScenarios(root) {
       }
       if (matching.length > 1) where(`${spec} has ${matching.length} tests whose titles start with ${scenario.id}`);
       for (const test of matching) {
+        if (test.inputs) takesInput = true;
         if (test.disabled) where(`its test (${spec}:${test.line}) is marked ${test.disabled}`);
         if (task !== null && !test.tags.includes(taskTag(task)))
           where(`its test (${spec}:${test.line}) doesn't carry the tag ${taskTag(task)}`);
@@ -394,6 +491,23 @@ export function checkScenarios(root) {
       if (counts[category] < minimum)
         at(1, `has ${counts[category]} ${category} scenarios; at least ${minimum} are needed`);
     if (manual > MAX_MANUAL) at(1, `has ${manual} manual scenarios; at most ${MAX_MANUAL} may be`);
+
+    // The data's lifecycle (#600, ADR-0057).
+    if (meta.crud !== undefined) {
+      for (const { id, message } of crudProblems(meta.crud, scenarios)) {
+        const line = id ? (scenarios.find((s) => s.id === id)?.line ?? 1) : 1;
+        at(line, id ? `${id}: ${message}` : message);
+      }
+    } else {
+      const marked = scenarios.find((s) => s.operation !== null);
+      if (marked)
+        at(marked.line, `${marked.id}: proves ${marked.operation}, but the file has no crud: in its front matter`);
+      if (takesInput && task !== null && task >= CRUD_FROM_TASK)
+        at(
+          1,
+          `its tests type into fields, choose files or tick boxes: declare the operations on the person's data, crud: ${CRUD_OPERATIONS.join(', ')} (those it offers), or crud: none (why)`,
+        );
+    }
   }
 
   // The other way round: a test that names a scenario, or carries a task's tag, belongs to a scenario.

@@ -9,6 +9,7 @@ import { heroActions, homeActions } from './actions';
 import { HERO_FONT_CLASSES } from './hero-fonts';
 import { MotionToggle, QuestionCycle } from './hero-motion';
 import { HomeHero } from './home-hero';
+import css from './home-hero.module.css';
 
 const ON = true;
 const OFF = false;
@@ -140,6 +141,32 @@ describe('HomeHero (#571)', () => {
     expect(heroActions(ON)).toEqual({ ...homeActions(ON), secondary: { label: 'See how it works', href: '#how' } });
     expect(heroActions(OFF).primary).toEqual(homeActions(OFF).primary);
   });
+
+  it.each([
+    ['on', ON],
+    ['off', OFF],
+  ])(
+    'holds the lead, the calls to action and the note on one card, the calls marked for the phone’s dock (%s)',
+    (_state, brandBook) => {
+      render(<HomeHero brandBook={brandBook} />);
+
+      const cards = hero().querySelectorAll(`.${css.card!}`);
+      expect(cards).toHaveLength(1);
+      const card = cards[0]!;
+      expect(card).toHaveTextContent(brandBook ? LEAD_ON : LEAD_OFF);
+      expect(card).toHaveTextContent(homeActions(brandBook).note);
+      const links = screen.getAllByRole('link');
+      expect(links).toHaveLength(2);
+      for (const link of links) {
+        expect(card.contains(link)).toBe(true);
+        // The dock steps aside while either is on screen, so the same button is never shown twice.
+        expect(link).toHaveAttribute('data-dock-hide', '');
+      }
+      // The question is not on the card: it comes first, above the scene, on a phone.
+      expect(card.querySelector('h1')).toBeNull();
+      expect(hero().querySelectorAll('[data-dock-hide]')).toHaveLength(2);
+    },
+  );
 
   it('has one h1, read as the four questions once; the moving letters are hidden from screen readers', () => {
     render(<HomeHero brandBook={ON} />);

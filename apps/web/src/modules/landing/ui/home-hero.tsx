@@ -1,7 +1,9 @@
 // The home page's first section (#571), *the threshold scene*: on the right, stairs rise to a door standing in the sky,
 // with a traveller climbing them; on the left, the four questions every personal brand begins with take turns, then
 // what Xomoni does about them and the calls to action; along the bottom, the four questions in a row, the current one
-// marked. A server component: the scene and the words are static markup, and only the question cycle and the pause
+// marked. On a phone (the redesign of 2026-12-05) the question comes first, then the scene, then the words and the calls
+// to action on a glass card, then the four questions two by two, so the door and the traveller are on the first
+// screen. A server component: the scene and the words are static markup, and only the question cycle and the pause
 // control run in the browser (`hero-motion.tsx`). Styled by its own CSS Module, a painting with its own colours in
 // light and dark alike (ADR-0053).
 //
@@ -51,11 +53,11 @@ function HeroLink({ action, appearance }: { action: Action; appearance: 'primary
     </>
   );
   return action.href.startsWith('/') ? (
-    <Link href={action.href} className={className} data-appearance={appearance}>
+    <Link href={action.href} className={className} data-appearance={appearance} data-dock-hide="">
       {content}
     </Link>
   ) : (
-    <a href={action.href} className={className} data-appearance={appearance}>
+    <a href={action.href} className={className} data-appearance={appearance} data-dock-hide="">
       {content}
     </a>
   );
@@ -85,12 +87,15 @@ export function HomeHero({ brandBook }: { brandBook: boolean }) {
           <span className={css.srOnly}>{HERO_QUESTIONS_TEXT}</span>
           <QuestionCycle />
         </h1>
-        <p className={css.lead}>{heroLead(brandBook, BRAND_BOOK_SECTION_COUNT)}</p>
-        <div className={css.actions}>
-          <HeroLink action={primary} appearance="primary" />
-          <HeroLink action={secondary} appearance="secondary" />
+        {/* On a phone, a glass card under the scene; on a wide screen, simply the words under the question. */}
+        <div className={css.card}>
+          <p className={css.lead}>{heroLead(brandBook, BRAND_BOOK_SECTION_COUNT)}</p>
+          <div className={css.actions}>
+            <HeroLink action={primary} appearance="primary" />
+            <HeroLink action={secondary} appearance="secondary" />
+          </div>
+          <p className={css.note}>{note}</p>
         </div>
-        <p className={css.note}>{note}</p>
       </div>
       <ol className={css.index} aria-hidden>
         {HERO_QUESTIONS.map((q, i) => (

@@ -45,8 +45,11 @@ async function failingClipboard(page: Page) {
   });
 }
 
-/** The home page's tools for LinkedIn and X, where its install button is since #548: the hero leads to the brand book. */
-const tools = (page: Page) => page.getByRole('region', { name: 'Run your brand where you post.' });
+/**
+ * The home page's digital footprint chapter, where its install button is, with the tools for LinkedIn and X (#548, the
+ * redesign of #577): the hero leads to the brand book.
+ */
+const tools = (page: Page) => page.getByRole('region', { name: 'Your past, in line with who you are now.' });
 
 /** Takes the share sheet away, and the clipboard too when `clipboard` is false. */
 async function without(page: Page, { clipboard }: { clipboard: boolean }) {

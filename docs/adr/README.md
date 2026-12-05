@@ -59,3 +59,5 @@ Why Xomoni is built the way it is. Each record captures one decision; see [ADR-0
 | [0053](0053-the-home-hero-is-a-painting.md) | The home page's hero is a painting: static SVG from the server, its own palette, one CSS Module (an exception to ADR-0019) | Accepted |
 | [0054](0054-the-logo-is-a-chromosome-figure-in-four-colours.md) | The logo is a chromosome figure in four colours, with a logotype; replaces ADR-0035's shoe prints | Accepted |
 | [0055](0055-faster-ci-changed-areas-edge-on-main-merge-queue.md) | Faster CI: browser tests for the changed areas, Edge on main, no up-to-date rule | Accepted |
+| [0056](0056-the-home-page-is-painted-throughout.md) | The home page is painted throughout: the hero's sky carried through a day, on desktop and phone | Accepted |
+| [0057](0057-data-features-prove-their-whole-lifecycle.md) | Data features prove their whole lifecycle: create, read, update and delete, in a real browser | Accepted |

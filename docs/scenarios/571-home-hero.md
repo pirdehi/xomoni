@@ -58,7 +58,8 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a visitor at the top of the home page
 - When they look at the header over the hero
-- Then it has no bar: How it works, Safety, Privacy, GitHub and Install sit in a glass pill, each to its usual page
+- Then it has no bar: How it works, Brand book, Content, Footprint, Privacy, GitHub and Install sit in a glass pill,
+  each to its usual page
 - And Sign in and an orange Get your brand book lead to sign-in and sign-up
 - And once they scroll a little, the header becomes a frosted glass bar
 - Test: apps/web/e2e/home-hero.spec.ts
@@ -185,7 +186,8 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a visitor on a phone, 390 × 844, and on a narrow one, 360 wide
 - When they open the home page
-- Then the words come first and the scene below them, the bottom row is gone, and nothing scrolls sideways
+- Then the question comes first, then the scene, then the words and the calls to action on a glass card, then the
+  four questions two by two, and nothing scrolls sideways
 - And the header's menu still opens with every link
 - Test: apps/web/e2e/home-hero.spec.ts
 

@@ -6,6 +6,16 @@ import { expect, test } from './support/test';
 const overflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
+/** The digital footprint's chapter (#577): the tools for X, the install button, the risk and how Xomoni works on X. */
+const footprint = (page: Page) => page.getByRole('region', { name: 'Your past, in line with who you are now.' });
+
+/** Opens the footprint's fold *How it works on X*, where the dashboard's screenshot is since #577. */
+async function openHowOnX(page: Page) {
+  const summary = footprint(page).locator('summary').filter({ hasText: 'How it works on X' });
+  await summary.scrollIntoViewIfNeeded();
+  await summary.click();
+}
+
 /** The content of a `<meta>` tag, by `name` or `property`. */
 const meta = (page: Page, key: string) =>
   page.locator(`meta[name="${key}"], meta[property="${key}"]`).first().getAttribute('content');
@@ -42,9 +52,15 @@ test.describe('the home page: Your Brand Management System (#548, #528, #313)', 
     await expect(page.getByRole('main')).toContainText('Personal branding · Your brand book first');
 
     const steps = page.getByRole('list', { name: 'How Xomoni works, step by step' }).getByRole('listitem');
-    await expect(steps.getByRole('heading', { level: 3 })).toHaveText(['Discover', 'Design', 'Plan', 'Grow']);
+    await expect(steps.getByRole('heading', { level: 3 })).toHaveText([
+      'Your brand book',
+      'Your content strategy',
+      'Your publishing rhythm',
+      'Your digital footprint',
+      'Your values, in the world',
+    ]);
 
-    const layers = page.getByRole('list', { name: 'What your brand book holds' });
+    const layers = page.getByRole('region', { name: 'What your brand book holds' });
     await expect(layers.getByRole('heading', { level: 3 })).toHaveText(['Self', 'Substance', 'Position', 'Expression']);
 
     const tools = page.getByRole('list', { name: 'Tools' }).getByRole('listitem');
@@ -59,7 +75,7 @@ test.describe('the home page: Your Brand Management System (#548, #528, #313)', 
 
   test('says with the tools for X that acting on X carries a risk, one click from the risks page', async ({ page }) => {
     await page.goto('/');
-    const risk = page.getByRole('group', { name: 'Safety on X' }).getByRole('note', { name: 'The risk' });
+    const risk = footprint(page).getByRole('note', { name: 'The risk' });
     await expect(risk).toContainText('X’s rules forbid automating its website');
     await risk.getByRole('link', { name: 'Read the risks' }).click();
     await expect(page).toHaveURL(/\/risks$/);
@@ -92,11 +108,10 @@ test.describe('the home page: Your Brand Management System (#548, #528, #313)', 
     });
   });
 
-  test('shows the whole dashboard on a computer, with the tools', async ({ page }) => {
+  test('shows the whole dashboard on a computer, in How it works on X', async ({ page }) => {
     await page.goto('/');
-    const shot = page
-      .getByRole('region', { name: 'Run your brand where you post.' })
-      .getByRole('img', { name: /^Xomoni’s Home for an X account/ });
+    await openHowOnX(page);
+    const shot = footprint(page).getByRole('img', { name: /^Xomoni’s Home for an X account/ });
     await shot.scrollIntoViewIfNeeded();
     await expect(shot).toBeVisible();
     await expect.poll(() => shot.evaluate((img: HTMLImageElement) => img.currentSrc)).toContain('overview.png');
@@ -115,6 +130,7 @@ test.describe('the home page: Your Brand Management System (#548, #528, #313)', 
       // Nothing is wider than the phone.
       expect(await overflow(page)).toBeLessThanOrEqual(0);
       // The narrow part of the dashboard (#243), which reads at a phone's width, in its own proportions.
+      await openHowOnX(page);
       const shot = page.getByRole('img', { name: /^Xomoni’s Home for an X account/ });
       await shot.scrollIntoViewIfNeeded();
       await expect(shot).toBeVisible();

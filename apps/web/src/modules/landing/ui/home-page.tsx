@@ -1,10 +1,13 @@
-// xomoni.com's landing page (#548, #571): the site's header, the hero with the threshold scene, the sections below it,
-// and the footer. A server component, so the hero's scene is static markup and never reaches the browser as code
-// (`home-hero.tsx`); the sections are Fluent UI's, on the client (`home-sections.tsx`).
+// xomoni.com's landing page (#548, #571, #577, and the redesign of 2026-12-05): the site's header, the hero with the
+// threshold scene, How it works in the hero's sky, the story below it through a day's sky (the four chapters, the
+// values, privacy, the questions and the first step), and the footer. A server component: the hero's scene, the steps'
+// sky and the story's pictures are static markup and never reach the browser as code (`home-hero.tsx`,
+// `home-steps.tsx`, `home-story.tsx`); only the question cycle, the install button and the phone's dock run there.
 import { SiteFooter, SiteHeader } from '@/shared/ui/site-chrome';
 import { heroActions } from './actions';
 import { HomeHero } from './home-hero';
-import { HomeSections } from './home-sections';
+import { HomeSteps } from './home-steps';
+import { HomeStory } from './home-story';
 
 /**
  * The landing page at `/`: everything between the site header and footer. `brandBook` is the `BRAND_BOOK` switch as
@@ -17,7 +20,8 @@ export function HomePage({ brandBook }: { brandBook: boolean }) {
       <SiteHeader hero={{ action: heroActions(brandBook).primary }} />
       <main>
         <HomeHero brandBook={brandBook} />
-        <HomeSections brandBook={brandBook} />
+        <HomeSteps brandBook={brandBook} />
+        <HomeStory brandBook={brandBook} />
       </main>
       <SiteFooter />
     </>

@@ -3,7 +3,9 @@
 **آخرین نسخه: [0.5.3](https://github.com/pirdehi/xomoni/releases/tag/v0.5.3)، ۲۰۲۶-۱۱-۲۳.** Xomoni در مجموع ۴۴ قابلیت دارد (فهرستشان بالاتر آمده) که ۷ تا از آن‌ها بعد از 0.5.3 اضافه شده‌اند. سایت xomoni.com هر تغییر را به محض merge شدن دارد و افزونه آن را با نسخه‌ی بعدی می‌گیرد.
 <div align="center">
 
-<img src="apps/extension/public/icons/icon128.png" width="72" alt="لوگوی Xomoni" />
+<img src="docs/brand/logo/png/xomoni-mark-colour-on-white.png" height="120" alt="نشانه‌ی Xomoni" />
+&nbsp;&nbsp;&nbsp;
+<img src="docs/brand/logo/png/xomoni-logotype-colour-on-white.png" height="120" alt="لوگوتایپ Xomoni" />
 
 # Xomoni
 

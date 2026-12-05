@@ -1,7 +1,9 @@
 <div align="center">
 
 **Latest release: [0.5.3](https://github.com/pirdehi/xomoni/releases/tag/v0.5.3), 2026-11-23.** Xomoni has 44 [features](#features), 7 of them added since 0.5.3. xomoni.com gets a change as soon as it is merged; the extension, with the next release.
-<img src="apps/extension/public/icons/icon128.png" width="72" alt="Xomoni logo" />
+<img src="docs/brand/logo/png/xomoni-mark-colour-on-white.png" height="120" alt="Xomoni mark" />
+&nbsp;&nbsp;&nbsp;
+<img src="docs/brand/logo/png/xomoni-logotype-colour-on-white.png" height="120" alt="Xomoni logotype" />
 
 # Xomoni
 

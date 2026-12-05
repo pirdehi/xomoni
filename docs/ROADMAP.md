@@ -361,6 +361,7 @@ The website is the product, and later the mobile app. After sign-in, a person's 
 | ✅ | Visual identity in the brand book: named fonts, the palette checked, and your brand at a glance | [#566](https://github.com/pirdehi/xomoni/issues/566) | [#570](https://github.com/pirdehi/xomoni/pull/570) |
 | ✅ | The home page's hero: the threshold scene, with the four questions every personal brand begins with | [#571](https://github.com/pirdehi/xomoni/issues/571) | [#572](https://github.com/pirdehi/xomoni/pull/572) |
 | ✅ | The new logo, a chromosome figure in four colours with its logotype, in the extension, the website, the emails and the stores | [#579](https://github.com/pirdehi/xomoni/issues/579) | [#580](https://github.com/pirdehi/xomoni/pull/580) |
+| ✅ | The home hero's traveller in a camel trench coat, as the founder approved (hands crossed behind the back), drawn from generated, typed SVG data | [#595](https://github.com/pirdehi/xomoni/issues/595) | [#596](https://github.com/pirdehi/xomoni/pull/596) |
 
 ## Dropped
 

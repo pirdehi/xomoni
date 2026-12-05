@@ -363,6 +363,7 @@ The website is the product, and later the mobile app. After sign-in, a person's 
 | ✅ | The new logo, a chromosome figure in four colours with its logotype, in the extension, the website, the emails and the stores | [#579](https://github.com/pirdehi/xomoni/issues/579) | [#580](https://github.com/pirdehi/xomoni/pull/580) |
 | ✅ | The home hero's traveller in a camel trench coat, as the founder approved (hands crossed behind the back), drawn from generated, typed SVG data | [#595](https://github.com/pirdehi/xomoni/issues/595) | [#596](https://github.com/pirdehi/xomoni/pull/596) |
 | ✅ | The home page redesigned around one story, on desktop and phone: How it works and four chapters (brand book, content strategy, publishing rhythm, digital footprint) in one sky passing through a day, then values, privacy, questions and the first step | [#577](https://github.com/pirdehi/xomoni/issues/577) | [#578](https://github.com/pirdehi/xomoni/pull/578) |
+| ✅ | The console's sign-in painted as the home page is: the hero's sky and door behind it, the form on a glass card, on desktop and phone | [#603](https://github.com/pirdehi/xomoni/issues/603) | [#604](https://github.com/pirdehi/xomoni/pull/604) |
 
 ## Dropped
 

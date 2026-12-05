@@ -21,7 +21,7 @@ Nobody else learns the console exists: the proxy answers anyone signed in who is
 
 - `app/product/(console)/layout.tsx`: the frame around every console page.
 - `app/product/(console)/page.tsx` `/product` (overview), `users/page.tsx` `/product/users`, `users/[id]/page.tsx` `/product/users/<id>` (`instant = false`: an account's id is known only at request time, and the root layout reads the address outside a Suspense boundary, so the page may block instead of prerendering a shell), `roadmap/page.tsx` `/product/roadmap`, `audit/page.tsx` `/product/audit`, `documents/page.tsx` `/product/documents` (product-docs' versions page inside the console).
-- `app/product/login/page.tsx` `/product/login`: the console's own sign-in, outside the frame; anyone may open it.
+- `app/product/login/page.tsx` `/product/login`: the console's own sign-in, outside the frame; anyone may open it. It is painted as the home page is (#603, [ADR-0058](../../../../../docs/adr/0058-a-sign-in-page-on-the-painting.md)): `SkyAuth` from `modules/auth/ui` around the sign-in form.
 - `app/product/document/route.ts` `/product/document`: the product document itself (product-docs), sandboxed, opened from the sidebar in a new tab. It is public (ADR-0049), the one path under `/product` besides the sign-in that the proxy doesn't gate.
 
 ## Used by

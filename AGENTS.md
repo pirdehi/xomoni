@@ -29,6 +29,7 @@ These rules apply to any AI assistant working in this repository. They restate t
 - Add tests for new behavior on both sides, backend and frontend, including the failure and security cases ([`docs/TESTING.md`](docs/TESTING.md)). `npm run tests:check` fails for a source file no test imports.
 - For a user-facing change, in the same pull request:
   - write its scenarios: at least 20, each tied to a browser test ([ADR-0038](docs/adr/0038-user-scenarios-for-every-user-facing-task.md));
+  - if it takes data from a person (a form, a field, an editor, an upload, a saved setting) or shows them data they own, prove each operation it offers on that data: create, read, update and delete, each succeeding and each refused, against the real backend, declared with `crud:` in the scenarios file ([ADR-0057](docs/adr/0057-data-features-prove-their-whole-lifecycle.md));
   - add a line under `[Unreleased]` in `CHANGELOG.md`;
   - add or update the feature in `docs/features.json` and run `npm run readme`, so both READMEs stay current ([ADR-0039](docs/adr/0039-the-readme-comes-from-the-feature-registry.md)).
 - Tick the task in [`docs/ROADMAP.md`](docs/ROADMAP.md) in the pull request that finishes it.

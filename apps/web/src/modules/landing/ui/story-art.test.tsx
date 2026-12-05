@@ -55,7 +55,9 @@ describe('the story’s pictures (the redesign of 2026-12-05)', () => {
       const html = renderToStaticMarkup(picture());
       expect(renderToStaticMarkup(picture())).toBe(html);
       expect(html).not.toMatch(/<script|on[a-z]+=|javascript:|<animate|<set\b/i);
-      expect(html).not.toMatch(/https?:\/\/(?!www\.w3\.org)/);
+      // Every absolute address is an SVG or XHTML namespace, read by its exact host.
+      const hosts = (html.match(/https?:\/\/[^\s"'<>)]+/g) ?? []).map((address) => new URL(address).hostname);
+      expect(hosts.filter((host) => host !== 'www.w3.org')).toEqual([]);
     },
   );
 

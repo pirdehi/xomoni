@@ -276,7 +276,9 @@ describe('HomeStory, the home page below How it works (the redesign of 2026-12-0
       const html = renderToStaticMarkup(<HomeStory brandBook={brandBook} />);
       expect(renderToStaticMarkup(<HomeStory brandBook={brandBook} />)).toBe(html);
       expect(html).not.toMatch(/<script|\son[a-z]+=|javascript:/i);
-      expect(html).not.toMatch(/https?:\/\/(?!www\.w3\.org)/);
+      // Every absolute address is an SVG or XHTML namespace, read by its exact host.
+      const hosts = (html.match(/https?:\/\/[^\s"'<>)]+/g) ?? []).map((address) => new URL(address).hostname);
+      expect(hosts.filter((host) => host !== 'www.w3.org')).toEqual([]);
     });
 
     it('names no price and no plan, and never says starting with X', () => {

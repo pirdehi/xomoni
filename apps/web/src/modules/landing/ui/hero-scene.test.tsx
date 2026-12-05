@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { TRAVELLER } from '../domain/hero-scene';
+import { STEPS, TRAVELLER_AT, TRAVELLER_TRANSFORM, travellerSoles, travellerToCanvas } from '../domain/hero-scene';
+import { TRAVELLER_ART } from '../domain/hero-traveller-art';
+import { pathPoints, svgNodes } from '../domain/svg-tree';
 import { HeroScene } from './hero-scene';
 import css from './home-hero.module.css';
 
@@ -107,64 +109,94 @@ describe('HeroScene (#571)', () => {
     for (const id of used) expect(ids, `url(#${id})`).toContain(id);
   });
 
-  it('paints the chosen traveller: every part flat, its planes clipped inside it, lit along the right, the hands clasped behind', () => {
+  it('paints the approved traveller: the trench coat’s figure from its data, placed on the stairs, with its grain', () => {
     const doc = scene();
-    const paths = [...doc.querySelectorAll('path')].map((p) => p.getAttribute('d'));
-    for (const [part, d] of Object.entries(TRAVELLER)) expect(paths, part).toContain(d);
-    const body = doc.querySelector('g[mask="url(#hero-ghost)"]')!;
-    expect(body).toHaveAttribute('filter', 'url(#hero-fig-soft)');
-    expect(doc.querySelector('#hero-ghost-fade stop:last-child')).toHaveAttribute('stop-opacity', '0.5');
-    // The upper body leans as one, the far upper arm painted behind the jacket and the clasp over it.
-    const leaning = body.querySelectorAll('g[transform="translate(4 0) rotate(4 16 -90)"]');
-    expect(leaning).toHaveLength(1);
-    const order = [...leaning[0]!.querySelectorAll(':scope > path')].map((p) => p.getAttribute('d'));
-    expect(order.indexOf(TRAVELLER.upperArmR)).toBeLessThan(order.indexOf(TRAVELLER.jacket));
-    expect(order.indexOf(TRAVELLER.jacket)).toBeLessThan(order.indexOf(TRAVELLER.handL));
-    expect(order.indexOf(TRAVELLER.handL)).toBeLessThan(order.indexOf(TRAVELLER.thumb));
-    // Painted, not outlined: each part is a flat colour, and its planes of light and shade are clipped to it.
-    expect(body.querySelector(`path[d="${TRAVELLER.jacket}"]`)).toHaveAttribute('fill', 'url(#hero-jacket)');
-    expect(body.querySelector(`path[d="${TRAVELLER.frontLeg}"]`)).toHaveAttribute('fill', 'url(#hero-trousers-front)');
-    for (const part of [
-      'jacket',
-      'upperArmL',
-      'forearmL',
-      'upperArmR',
-      'forearmR',
-      'handL',
-      'handR',
-      'thumb',
-      'hair',
-      'face',
-      'ear',
-      'collar',
-      'neck',
-    ]) {
-      const planes = body.querySelector(`g[clip-path="url(#hero-clip-${part})"]`);
-      expect(planes, part).not.toBeNull();
-      expect(planes!.querySelectorAll('path').length, part).toBeGreaterThan(0);
-      expect(doc.querySelector(`#hero-clip-${part} path`), part).toHaveAttribute(
-        'd',
-        TRAVELLER[part as keyof typeof TRAVELLER],
-      );
+    const layer = doc.querySelector('svg[data-part="traveller"]')!;
+    // The whole figure, under the placement that puts his back toe on the sixth step, in the door's group.
+    const placed = layer.querySelector(`g[transform="${TRAVELLER_TRANSFORM}"]`)!;
+    expect(placed).not.toBeNull();
+    expect(placed.closest('g[transform="translate(46 0)"]')).not.toBeNull();
+    expect(placed.querySelectorAll('*')).toHaveLength(svgNodes(TRAVELLER_ART).length);
+    // Its own grain, painted over it and kept inside its shape.
+    const grain = layer.querySelector('#hero-trav-grain')!;
+    expect(grain.tagName.toLowerCase()).toBe('filter');
+    expect(placed.querySelector(':scope > g')).toHaveAttribute('filter', 'url(#hero-trav-grain)');
+    expect(placed.querySelector('g[transform="rotate(2.5 8 -200)"]')).not.toBeNull();
+    // Painted in the approved colours: the camel coat and the brick-red scarf.
+    expect(placed.querySelector('path[fill="#b98a56"]')).not.toBeNull();
+    expect(placed.querySelector('path[fill="#b4473a"]')).not.toBeNull();
+    // Nothing of the figure before him is left: no rig parts, ghost mask, plane filters or rim light.
+    for (const id of [
+      'hero-ghost',
+      'hero-ghost-fade',
+      'hero-fig-soft',
+      'hero-plane-soft',
+      'hero-jacket',
+      'hero-trousers-front',
+    ])
+      expect(doc.getElementById(id), id).toBeNull();
+    expect(doc.querySelector('[id^="hero-clip-"]')).toBeNull();
+    expect(doc.querySelector('g[stroke="#ffd9a0"]')).toBeNull();
+  });
+
+  it('keeps the whole figure inside its layer, the scarf’s tip and the soles included', () => {
+    const layer = scene().querySelector('svg[data-part="traveller"]')!;
+    const [x, y, width, height] = layer.getAttribute('viewBox')!.split(' ').map(Number) as [
+      number,
+      number,
+      number,
+      number,
+    ];
+    // The layer's viewBox is in the canvas's units, moved with the door's group.
+    const points = svgNodes(TRAVELLER_ART)
+      .filter((node) => node.tag === 'path')
+      .flatMap((node) => pathPoints(node.attrs.d!, 6))
+      .map(travellerToCanvas)
+      .map((p) => ({ x: p.x + 46, y: p.y }));
+    // A painted stroke is at most 2.4 of the figure's units wide: a little over 1 on the canvas, so 2 units clear.
+    for (const p of points) {
+      expect(p.x).toBeGreaterThan(x + 2);
+      expect(p.x).toBeLessThan(x + width - 2);
+      expect(p.y).toBeGreaterThan(y + 2);
+      expect(p.y).toBeLessThan(y + height - 2);
     }
-    // The jacket's far side is lit by the door, with a warm rim at its edge; the big planes are softened, small ones not.
-    const jacketPlanes = body.querySelector('g[clip-path="url(#hero-clip-jacket)"]')!;
-    expect(jacketPlanes).toHaveAttribute('filter', 'url(#hero-plane-soft)');
-    expect(jacketPlanes.querySelector('path[fill="#e8d2a8"]')).not.toBeNull();
-    expect(body.querySelector('g[clip-path="url(#hero-clip-ear)"]')).not.toHaveAttribute('filter');
-    // The rim light: four strokes on the upper body (the far hand among them) and three on the legs, blended as light.
-    const rims = [...body.querySelectorAll('g[stroke="#ffd9a0"]')];
-    expect(rims.map((g) => g.querySelectorAll('path').length)).toEqual([4, 3]);
-    for (const rim of rims) expect(rim.getAttribute('style')).toContain('mix-blend-mode:screen');
-    // No after-images: the figure stands on its own.
-    expect(doc.querySelector('g[fill="#e9efff"]')).toBeNull();
+    // The figure stands where the layer is: the back toe in it.
+    expect(TRAVELLER_AT.x + 46).toBeGreaterThan(x);
+    expect(TRAVELLER_AT.y).toBeLessThan(y + height);
+  });
+
+  it('lays a soft shadow under each shoe and the mist of the door’s light at his feet', () => {
+    const doc = scene();
+    const { back, front } = travellerSoles();
+    const shadows = [...doc.querySelectorAll('svg[data-part="traveller"] g[fill="#2b3a6b"] ellipse')];
+    expect(shadows).toHaveLength(2);
+    const mist = [...doc.querySelectorAll('svg[data-part="mist"] g[fill="#fff1d6"] ellipse')];
+    expect(mist).toHaveLength(2);
+    for (const [ellipse, sole] of [
+      [shadows[0]!, back],
+      [shadows[1]!, front],
+      [mist[0]!, back],
+      [mist[1]!, front],
+    ] as const) {
+      // Centred under the shoe, as wide as it is long or a little more.
+      expect(Number(ellipse.getAttribute('cx'))).toBeCloseTo((sole.left + sole.right) / 2, 1);
+      expect(Math.abs(Number(ellipse.getAttribute('cy')) - sole.y)).toBeLessThan(2);
+      expect(Number(ellipse.getAttribute('rx')) * 2).toBeGreaterThan(sole.right - sole.left);
+    }
+    // The shadows lie on the steps' treads, not on the risers below them.
+    expect(Number(shadows[0]!.getAttribute('cy'))).toBeLessThan(STEPS[5]!.y + 8);
+    expect(Number(shadows[1]!.getAttribute('cy'))).toBeLessThan(STEPS[4]!.y + 8);
     // The aura breathes as the door's light does; the mist at the feet is light on the steps.
     const aura = doc.querySelector('ellipse[fill="#ffe3ae"]')!;
     expect(has(aura.closest('svg')!, 'glow')).toBe(true);
     expect(has(aura.closest('svg')!, 'screen')).toBe(true);
     // The prototype's 0.34 was overridden by its breathing: the aura breathes from 0.78 to 1, as approved.
     expect(aura).not.toHaveAttribute('opacity');
-    expect(has(doc.querySelector('g[fill="#fff1d6"]')!.closest('svg')!, 'screen')).toBe(true);
+    expect(has(mist[0]!.closest('svg')!, 'screen')).toBe(true);
+    // The aura glows behind him on the door's side: its centre right of his middle, its height his.
+    const auraAt = travellerToCanvas({ x: 0, y: -200 });
+    expect(Number(aura.getAttribute('cx')) + TRAVELLER_AT.x).toBeGreaterThan(auraAt.x);
+    expect(Number(aura.getAttribute('ry')) * 2).toBeGreaterThan(180);
   });
 
   it('places every layer on the canvas in percent, so the scene scales as one picture', () => {

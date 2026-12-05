@@ -7,6 +7,9 @@
 // Coordinates are in the scene's own units, a 1440 × 900 canvas anchored to its bottom right; `ui/hero-scene.tsx`
 // draws each moving part as its own layer, positioned in percent of that canvas.
 
+import { TRAVELLER_ART_LEAN, TRAVELLER_SHOES } from './hero-traveller-art';
+import { pathPoints } from './svg-tree';
+
 /** The scene's canvas, in its own units: everything is drawn on it and scaled to cover the hero. */
 export const SCENE = { width: 1440, height: 900 } as const;
 
@@ -160,6 +163,9 @@ export interface Shape {
 /** Half a step's width, in canvas units. */
 const STEP_HALF = 104;
 
+/** How deep a step's tread shows, in canvas units: the light band from its `y` down; its riser fills the rest of the 19. */
+export const TREAD = 8;
+
 /** The `i`th step down from the landing, from 1. */
 function stepAt(i: number): Step {
   return { xc: 1092 - i * 36, y: 734 + i * 19 };
@@ -185,11 +191,11 @@ export function stairs(): { underside: string; steps: Shape[] } {
     const l = xc - STEP_HALF;
     const r = xc + STEP_HALF;
     shapes.push({
-      d: `M${l + 6} ${y} L${r + 6} ${y} L${r} ${y + 8} L${l} ${y + 8} Z`,
+      d: `M${l + 6} ${y} L${r + 6} ${y} L${r} ${y + TREAD} L${l} ${y + TREAD} Z`,
       fill: hex([255 - t * 14, 236 - t * 30, 196 - t * 40]),
     });
     shapes.push({
-      d: `M${l} ${y + 8} L${r} ${y + 8} L${r} ${y + 19} L${l} ${y + 19} Z`,
+      d: `M${l} ${y + TREAD} L${r} ${y + TREAD} L${r} ${y + 19} L${l} ${y + 19} Z`,
       fill: hex([214 - t * 50, 178 - t * 30, 140 + t * 20]),
     });
   }
@@ -279,99 +285,51 @@ export function shifted(box: Box): Box {
   return { ...box, x: box.x + THRESHOLD_SHIFT };
 }
 
-/** A point in the traveller's local units: the back toe at (0, 0), up is negative. */
+/** A point: on the canvas, or in the traveller's own units (the back toe at 0, 0; up is negative). */
 export interface Point {
   readonly x: number;
   readonly y: number;
 }
 
 /**
- * The traveller's rig (#571): the joints the arms are generated from, so the proportions hold. A figure about seven
- * and a half heads tall, about 177 units: the hips at -90, the shoulders at about -137, the head from -177 to -153.
- * Posed as the founder chose (sketch 8 of ten): walking calmly up towards the door with the hands clasped behind the
- * back, both elbows out past the body, the near hand holding the far wrist at the small of the back.
+ * How large the traveller is drawn (#595): his figure is about 400 units tall in its own units, so about 197 on the
+ * canvas, near the 177 of the figure before him. The rise from his back sole to his front sole, about 37 of his units
+ * after the lean, is then about 18: one step up is 19, so each shoe stands on its own step's tread.
  */
-export const TRAVELLER_RIG = {
-  hipL: { x: 6, y: -90 },
-  hipR: { x: 26, y: -90 },
-  chest: { x: 18, y: -128 },
-  neckBase: { x: 19, y: -148 },
-  headBase: { x: 19.5, y: -154 },
-  shoulderL: { x: 0, y: -137 },
-  elbowL: { x: -9, y: -116 },
-  wristL: { x: 10, y: -102 },
-  shoulderR: { x: 34, y: -136 },
-  elbowR: { x: 41, y: -115 },
-  wristR: { x: 24, y: -101 },
-} as const satisfies Record<string, Point>;
+export const TRAVELLER_SCALE = 0.49;
+
+/** The traveller's placement in the door's group: his back toe at `TRAVELLER_AT`, scaled by `TRAVELLER_SCALE`. */
+export const TRAVELLER_TRANSFORM = `translate(${TRAVELLER_AT.x} ${TRAVELLER_AT.y}) scale(${TRAVELLER_SCALE})`;
 
 /**
- * A tapered capsule from `a` (radius `ra`) to `b` (radius `rb`), its sides bowed outwards by `bulge`: an arm of the
- * traveller, as one closed path. The caps are ten-segment half circles, the sides quadratic curves.
+ * Where a point of the traveller's own units lands on the canvas, in the door's group (before `THRESHOLD_SHIFT`): leaned
+ * into the climb as the figure's tree leans it, then scaled and placed by `TRAVELLER_TRANSFORM`.
  */
-export function limb(a: Point, ra: number, b: Point, rb: number, bulge = 0): string {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const len = Math.hypot(dx, dy);
-  const nx = -dy / len;
-  const ny = dx / len;
-  const arc = (c: Point, r: number, from: number) =>
-    Array.from({ length: 11 }, (_, i) => {
-      const t = from + (Math.PI * i) / 10;
-      return `${round(c.x + r * Math.cos(t), 2)} ${round(c.y + r * Math.sin(t), 2)}`;
-    });
-  const angle = Math.atan2(ny, nx);
-  const capA = arc(a, ra, angle);
-  const capB = arc(b, rb, angle + Math.PI);
-  const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-  const rm = (ra + rb) / 2 + bulge;
-  const side1 = `${round(mid.x - nx * rm, 2)} ${round(mid.y - ny * rm, 2)}`;
-  const side2 = `${round(mid.x + nx * rm, 2)} ${round(mid.y + ny * rm, 2)}`;
-  return `M${capA[0]} L${capA.slice(1).join(' L')} Q${side1} ${capB[0]} L${capB.slice(1).join(' L')} Q${side2} ${capA[0]} Z`;
+export function travellerToCanvas(point: Point): Point {
+  const { angle, x, y } = TRAVELLER_ART_LEAN;
+  const a = (angle * Math.PI) / 180;
+  const dx = point.x - x;
+  const dy = point.y - y;
+  const leaned = { x: x + dx * Math.cos(a) - dy * Math.sin(a), y: y + dx * Math.sin(a) + dy * Math.cos(a) };
+  return { x: TRAVELLER_AT.x + leaned.x * TRAVELLER_SCALE, y: TRAVELLER_AT.y + leaned.y * TRAVELLER_SCALE };
 }
 
-const rig = TRAVELLER_RIG;
+/** Where a shoe stands on the canvas, in the door's group: its left and right ends and its sole's lowest point. */
+export interface Sole {
+  left: number;
+  right: number;
+  y: number;
+}
 
 /**
- * The traveller's parts, as silhouettes (#571). Built from the rig and posed as the founder chose from ten sketches:
- * hands clasped behind the back, one holding the other wrist, walking calmly up towards the door, back to us, the head
- * turned to the door. The arms come from `limb` over `TRAVELLER_RIG`; the legs (approved earlier), the jacket, the
- * hands, the neck, the collar and the head are drawn on the rig. A boxy oversized jacket to the hip with straight sides
- * and a hem over the trousers' waist; a thin collar arched behind a visible neck; the clasp as a gripping hand with a
- * thumb across the far wrist, the far hand hanging below it. `ui/hero-scene.tsx` paints each part as a flat colour
- * with planes of light and shade kept inside it. The step above is at (+36, -19). The upper body leans a little into
- * the climb by `TRAVELLER_LEAN`.
+ * Where the traveller's shoes stand on the canvas, from their outlines in the figure's tree: `back` on the sixth step's
+ * tread and `front` on the fifth's. The shadows and the mist at his feet are placed from these.
  */
-export const TRAVELLER = {
-  backLeg:
-    'M2.4 -90 C7 -89 13 -88.6 19.6 -89 C18 -76 15.4 -60 12.6 -46 C10.6 -34 8.6 -20 7.4 -8.4 L-5.4 -7.6 C-3.6 -20 -1.6 -34 0.4 -48 C1.6 -62 2.4 -76 2.4 -90 Z',
-  frontLeg:
-    'M18 -90 C23 -90 29 -90.6 35.6 -91.6 C39.4 -82 44 -70 45.4 -60 C46 -52 44.6 -42 42.6 -33 L41.2 -25.6 L30.6 -25.6 C32 -32 33.6 -40 34 -48 C34 -56 30 -66 25.6 -74 C22.6 -78.6 19.6 -84 18 -90 Z',
-  backFoot: 'M-6.6 -8.6 C-8 -4.6 -5 -1 0.6 -0.4 C5 0 9.6 0 10.6 -1.6 C9 -4.4 5.6 -7.2 2 -8.8 Z',
-  frontFoot:
-    'M29.6 -26.6 C33.6 -27.6 41.6 -26 47.6 -22.2 C49 -21 48.4 -19.2 46.6 -19.2 L30.6 -19.2 C29 -20.6 28.8 -24.6 29.6 -26.6 Z',
-  upperArmR: limb(rig.shoulderR, 6.2, rig.elbowR, 5.6, 0.4),
-  jacket:
-    'M-3 -139 C2 -144 8 -147.6 13 -149 L23.4 -148.6 C28.2 -147.2 32.6 -142.6 36 -137 C37.2 -124 37.8 -110 38 -96 C38.1 -92 38 -88 37.8 -85 C27 -82.8 11 -82.4 -3 -83.6 C-5.6 -84.2 -7 -85 -7.2 -87 C-7.6 -100 -7.6 -116 -6.4 -130 C-6 -134 -4.8 -137 -3 -139 Z',
-  upperArmL: limb(rig.shoulderL, 7, rig.elbowL, 6.4, 0.5),
-  forearmR: limb(rig.elbowR, 5.4, rig.wristR, 4.4, 0.3),
-  forearmL: limb(rig.elbowL, 6.2, rig.wristL, 4.8, 0.3),
-  handR:
-    'M20.4 -98.2 C18.6 -95 18.8 -90.8 21.4 -88.8 C23.6 -87.2 26.6 -87.8 27.6 -90.2 C28.6 -92.8 28 -96 26.6 -98.4 Z',
-  handL:
-    'M11.6 -107 C9.4 -106.4 8.2 -104 8.6 -101.4 C9 -98.8 11 -97.4 14 -97.2 C18 -97 22.4 -97.4 25.4 -98.4 C27 -99 27.6 -100.8 27 -102.6 C26.4 -104.6 24.6 -105.8 22.4 -106 C18.8 -106.4 15 -107.2 11.6 -107 Z',
-  thumb:
-    'M19.6 -106.8 C21.6 -108 24.2 -107.6 25.8 -106 C26.6 -105 26.2 -103.8 25 -103.6 C23.4 -103.4 21 -104.2 19.4 -105.4 Z',
-  neck: 'M12 -158.6 C15 -157.4 19 -157 23.4 -158.6 C26 -159.4 27.8 -159 28.6 -157.8 C28 -154.6 27.4 -151.6 26.8 -148.4 L13.4 -148.6 C12.8 -151.6 12.4 -155 12 -158.6 Z',
-  collar:
-    'M7 -146.4 C10 -150 14.6 -151.8 19 -151.8 C23.4 -151.8 26.6 -150 28.4 -147 C25.6 -148.6 22 -149.6 19 -149.6 C15 -149.6 11 -148.6 7 -146.4 Z',
-  face: 'M27.6 -166.4 C30.8 -166 33.2 -162.6 32.8 -158.4 C32.6 -155.4 31.2 -152.8 29 -151.6 C27.8 -151 26.8 -151.2 26.2 -151.6 L26 -161 C27 -162.8 27.4 -164.6 27.6 -166.4 Z',
-  hair: 'M8.6 -164 C8.2 -170.6 11.4 -175 15.2 -176.2 C16.4 -177.4 17.8 -177.2 18.6 -176.6 C23.4 -176.8 27 -174.4 28.8 -170.4 C29.6 -168.6 29.4 -166 28.4 -164 C27.8 -162.6 27 -161.6 26 -161 C24 -158 20 -154.6 16 -153.6 C14.4 -153.2 13 -153.8 12.2 -155 C11 -154.4 10.4 -155.6 10.2 -157 C9.4 -159 8.8 -161.6 8.6 -164 Z',
-  ear: 'M24.8 -163.6 C27 -164.8 28.8 -162.2 28 -159.4 C27.5 -157.8 26.2 -157.2 25.2 -158 C25.5 -159.8 25.4 -161.8 24.8 -163.6 Z',
-} as const;
-
-/** A part of the traveller. */
-export type TravellerPart = keyof typeof TRAVELLER;
-
-/** How the upper body leans into the climb: over the hips, 4 degrees towards the door. */
-export const TRAVELLER_LEAN = 'translate(4 0) rotate(4 16 -90)';
+export function travellerSoles(): { back: Sole; front: Sole } {
+  const sole = (d: string): Sole => {
+    const points = pathPoints(d).map(travellerToCanvas);
+    const xs = points.map((p) => p.x);
+    return { left: Math.min(...xs), right: Math.max(...xs), y: Math.max(...points.map((p) => p.y)) };
+  };
+  return { back: sole(TRAVELLER_SHOES.back), front: sole(TRAVELLER_SHOES.front) };
+}

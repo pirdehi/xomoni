@@ -18,6 +18,9 @@ import {
   planChanged,
 } from './verify-changed-lib.mjs';
 
+/** The environment without git's GIT_* variables, so a test repository's git never reaches the real one (a hook sets GIT_DIR). */
+const withoutGitVars = () => Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** The repository's workspaces, as tooling/verify.mjs reads them. */
@@ -280,7 +283,7 @@ describe('the changes in a real repository', () => {
     const root = mkdtempSync(join(tmpdir(), 'xomoni-verify-changed-'));
     roots.push(root);
     const git = (args) => {
-      const { status, stdout, stderr } = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
+      const { status, stdout, stderr } = spawnSync('git', args, { cwd: root, encoding: 'utf8', env: withoutGitVars() });
       return { status, stdout, stderr };
     };
     const must = (...args) => assert.equal(git(args).status, 0, `git ${args.join(' ')}`);
@@ -357,6 +360,25 @@ describe('the changes in a real repository', () => {
     assert.deepEqual([changes.present, changes.deleted], [[], []]);
     assert.deepEqual(running(planChanged(changes, WORKSPACES)), ALWAYS);
   });
+
+  it("keeps a test repository's git away from the repository a hook names in GIT_DIR", () => {
+    const decoy = mkdtempSync(join(tmpdir(), 'xomoni-decoy-'));
+    roots.push(decoy);
+    assert.equal(
+      spawnSync('git', ['init', '-q', '--bare', decoy], { encoding: 'utf8', env: withoutGitVars() }).status,
+      0,
+    );
+    const before = readFileSync(join(decoy, 'config'), 'utf8');
+    const saved = process.env.GIT_DIR;
+    process.env.GIT_DIR = decoy;
+    try {
+      repo({ 'a.txt': 'a' });
+    } finally {
+      if (saved === undefined) delete process.env.GIT_DIR;
+      else process.env.GIT_DIR = saved;
+    }
+    assert.equal(readFileSync(join(decoy, 'config'), 'utf8'), before);
+  });
 });
 
 describe('the tables match the repository', () => {
@@ -371,5 +393,17 @@ describe('the tables match the repository', () => {
     const { scripts } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
     assert.equal(scripts['verify:changed'], 'node tooling/verify.mjs --changed');
     assert.equal(scripts.verify, 'node tooling/verify.mjs');
+  });
+
+  it("clears git's own variables in the hook before any check runs", () => {
+    const hook = readFileSync(join(ROOT, '.githooks/pre-push'), 'utf8');
+    const unset = hook.match(/^unset (.+)$/m);
+    assert.ok(unset, 'the hook unsets no variables');
+    for (const name of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE'])
+      assert.ok(unset[1].split(' ').includes(name), `${name} stays set`);
+    assert.ok(
+      hook.indexOf(unset[0]) < hook.indexOf('exec npm'),
+      'the variables are cleared only after the checks start',
+    );
   });
 });

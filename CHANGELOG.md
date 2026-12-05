@@ -52,6 +52,8 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Added
 
+- **Xomoni's own brand book, in the super-admin console** (#599). A new page, *Brand book*, holds Xomoni's visual identity as decided so far: the logo on a light or a dark ground with each version's SVG to download, the logo's and the interface's colours with their values and *Copy*, the typefaces in use, and the logo's rules. It also names what is still to decide and the parts not written yet. Only a super-admin sees it.
+
 - **The brand book in preview** (#564). With `BRAND_BOOK=preview`, xomoni.com shows the brand book to super-admins only, so the journey can be used in production before it opens to everyone. Everyone else sees the site as before.
 - **Your brand book settles your colours and fonts, and your brand fits on one card, behind the switch** (#566).
   - *Visual direction* now names your two fonts, one for headings and one for body text, chosen from fifteen free, open-licensed families, from classic serifs to a few distinctive faces, with why each fits your archetypes and your voice. Each is shown in itself, in your book, its versions, the PDF and the editor, where you can pick others from the same list.

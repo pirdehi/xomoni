@@ -282,6 +282,7 @@ export const LOGO_RULES: readonly string[] = [
   'Where colour can’t be printed, use the black version on light grounds and the white one on dark grounds.',
   'The mark holds down to 16 pixels, the size of a browser’s toolbar icon. Don’t use it smaller.',
   'Never set the mark in one flat colour on a dark square or disc next to X’s name: it must never read as X Corp’s mark.',
+  'In a title, write the name as the logotype: the mark stands for the X, then omoni, on the title’s baseline. Never slant or underline it. In running text, labels and buttons, write Xomoni in words.',
   'Don’t edit a logo file by hand. Every file is written by a script from one drawing.',
 ];
 

@@ -22,3 +22,60 @@
   height: 0.22em;
   overflow: visible;
 }
+
+/*
+  The name as its logotype (ADR-0054, decision 3; #613), in a line of the title. In the logotype's own units, at 1000
+  to its em: the mark is 712.55 wide and 980 tall, from the round letters' bottom (10 below the baseline) to the top of
+  its head; 70 after it come the letters, 2650 wide and 710 tall, their bottom at the same 10 below the baseline. Here
+  the logotype's em is `--logotype-em` of the title's: the box is lowered by its 10, so the letters' baseline sits on
+  the title's. The mark is the colour file; the letters are `omoni.svg` as a mask, so they take the title's ink.
+*/
+.logotype {
+  --logotype-em: 0.9em;
+  position: relative;
+  display: inline-block;
+  width: calc(var(--logotype-em) * 3.43255);
+  height: calc(var(--logotype-em) * 0.98);
+  vertical-align: calc(var(--logotype-em) * -0.01);
+  font-style: normal;
+}
+
+.mark {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: calc(var(--logotype-em) * 0.71255);
+  height: 100%;
+  background: url('/brand-kit/xomoni-mark-colour.svg') no-repeat 0 0 / 100% 100%;
+}
+
+.letters {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: calc(var(--logotype-em) * 2.65);
+  height: calc(var(--logotype-em) * 0.71);
+  background-color: currentColor;
+  mask: url('/omoni.svg') no-repeat 0 0 / 100% 100%;
+  /*
+    Forced colours would paint the background over with the page's own, and the letters would go. They take the
+    system's text colour instead, in any palette, as the rest of the title does.
+  */
+  forced-color-adjust: none;
+}
+
+@media (forced-colors: active) {
+  .letters {
+    background-color: CanvasText;
+  }
+}
+
+/* The name in words, for screen readers and copying, out of sight. */
+.name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

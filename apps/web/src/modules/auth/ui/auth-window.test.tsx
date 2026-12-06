@@ -26,7 +26,9 @@ describe('AuthWindow, the sign-in window (#605, ADR-0059)', () => {
     expect(w.getAllByRole('heading')).toHaveLength(1);
     const title = w.getByRole('heading', { level: 1, name: 'Sign in to Xomoni' });
     expect(title).toHaveAttribute('id', authWindowTitleId('page'));
-    expect(title.querySelector('em')).toHaveTextContent(/^Xomoni$/);
+    // The name is the logotype, never the italic word (#613).
+    expect(title.querySelector('[data-logotype]')).not.toBeNull();
+    expect(title.querySelector('em')).toBeNull();
     expect(w.getByText('Follow your cleanups.')).toBeInTheDocument();
     expect(w.getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
   });

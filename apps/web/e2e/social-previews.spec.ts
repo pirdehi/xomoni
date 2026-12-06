@@ -48,8 +48,11 @@ const PUBLIC_PAGES = [
 /** The pages with a card of their own. */
 const OWN_CARDS = PUBLIC_PAGES.filter((page) => page.card === `${page.path === '/' ? '' : page.path}/opengraph-image`);
 
-/** The signed-in pages: the dashboard, one of its places, the account and billing. */
-const SIGNED_IN = ['/dashboard', '/dashboard/audience', '/account', '/account/billing'];
+/**
+ * The signed-in pages: the dashboard, one of its places, the account and billing, and the brand book's roadmap and its
+ * start (#565, #541), which the tests' build switches on.
+ */
+const SIGNED_IN = ['/dashboard', '/dashboard/audience', '/account', '/account/billing', '/brand', '/brand/start'];
 
 /** A page's address on xomoni.com, as its canonical address and og:url name it. */
 const address = (path: string) => (path === '/' ? SITE : `${SITE}${path}`);
@@ -326,7 +329,14 @@ test.describe('social link previews (#513)', { tag: '@task-513' }, () => {
   });
 
   test('S513-16 pages kept out of search engines stay out, and claim no address', async ({ request }) => {
-    for (const path of ['/welcome', '/connect', '/health-alert/stop', '/weekly-email/stop', '/auth/confirm']) {
+    for (const path of [
+      '/welcome',
+      '/connect',
+      '/health-alert/stop',
+      '/weekly-email/stop',
+      '/auth/confirm',
+      '/product/login',
+    ]) {
       const preview = await fetchPreview(request, path);
       expect(preview.meta.get('robots'), path).toContain('noindex');
       expect(preview.meta.get('og:url'), path).toBeUndefined();

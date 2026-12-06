@@ -10,7 +10,7 @@ export const metadata: Metadata = publicPage({
   path: '/privacy',
   title: 'Privacy Policy',
   description:
-    'What Xomoni stores and why: your X password, posts, likes and archive never leave your computer. An account is optional; without one, nothing is sent to us. No ads, no selling of data, no tracking cookies.',
+    'What Xomoni stores and why: your X password, posts, likes and archive never leave your computer. An account is optional; without one, nothing is sent to us. What you tell the brand book is kept on our server and never sold. No ads, no tracking cookies.',
   ownCard: true,
 });
 

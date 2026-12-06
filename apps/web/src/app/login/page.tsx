@@ -7,7 +7,7 @@ export const metadata: Metadata = publicPage({
   path: '/login',
   title: 'Sign in',
   description:
-    'Sign in to Xomoni to follow your cleanups from any device, with your email and password or with Google.',
+    'Sign in to Xomoni to follow your cleanups from any device, with Google or with your email and password.',
 });
 
 /**

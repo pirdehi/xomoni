@@ -7,7 +7,7 @@ export const metadata: Metadata = publicPage({
   path: '/signup',
   title: 'Create an account',
   description:
-    'Create a Xomoni account to follow your cleanups from any device, with your email or with Google. The extension also works without one.',
+    'Create a Xomoni account to follow your cleanups from any device, with Google or with your email. The extension also works without one.',
 });
 
 /**

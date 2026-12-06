@@ -6,7 +6,7 @@ feature: link-previews
 
 # Social link previews
 
-A link to xomoni.com shared on LinkedIn, Facebook, X, WhatsApp, Telegram, Slack, Discord, iMessage, Bluesky or Mastodon shows the page it leads to (#513). Each public page names its own address (`og:url` and `<link rel="canonical">`), its own title and description, and a 1200 × 630 share card with Xomoni's mark, name and message in the middle square, so a square crop keeps them. The home page, /install, /risks, /privacy and /terms have cards of their own; the other public pages share the home page's. The cards are drawn once when the site is built, from the repository's files, so they hold nobody's data, and other sites may load them and the icons. Signed-in pages stay out of search engines and never claim an address.
+A link to xomoni.com shared on LinkedIn, Facebook, X, WhatsApp, Telegram, Slack, Discord, iMessage, Bluesky or Mastodon shows the page it leads to (#513). Each public page names its own address (`og:url` and `<link rel="canonical">`), its own title and description, and a 1200 × 630 share card in Xomoni's brand, with its logotype, the page's headline and its message in the middle square, so a square crop keeps them, and the logo's four colours in the corners. The home page, /install, /risks, /privacy and /terms have cards of their own; the other public pages share the home page's. The cards are drawn once when the site is built, from the repository's files, so they hold nobody's data, and other sites may load them and the icons. Signed-in pages stay out of search engines and never claim an address.
 
 The apps read the server's HTML without running JavaScript, so most tests fetch it the same way, with each app's user agent. Run them with:
 
@@ -107,7 +107,8 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 ## S513-12 · security
 
 - Given a person signed in to xomoni.com
-- When the dashboard, one of its places, the account page and the billing page are read
+- When the dashboard, one of its places, the account page, the billing page, the brand roadmap and the brand book's
+  start are read
 - Then each says noindex, nofollow
 - And none names an og:url or a canonical address, so none ever claims to be the home page
 - Test: apps/web/e2e/social-previews.spec.ts
@@ -137,8 +138,8 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 ## S513-16 · security
 
-- Given the pages kept out of search engines: /welcome, /connect, where the alerts and the weekly email stop, and
-  where emailed links land
+- Given the pages kept out of search engines: /welcome, /connect, where the alerts and the weekly email stop, where
+  emailed links land, and the console's sign-in
 - When an app fetches them
 - Then each still says noindex, and names no og:url and no canonical address
 - Test: apps/web/e2e/social-previews.spec.ts

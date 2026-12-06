@@ -266,7 +266,7 @@ test.describe('the sign-in window (#605)', { tag: '@task-605' }, () => {
     await expect(win.getByRole('alert')).toHaveText('Too many attempts. Wait a minute and try again.');
   });
 
-  test('S605-15 when the security check can’t load, the window says so and offers a retry; Google needs no check', async ({
+  test('S605-15 when the security check can’t load, the window says so; Google needs no check, and try again loads the sign-in afresh', async ({
     page,
   }) => {
     await page.route('https://challenges.cloudflare.com/**', (route) => route.abort());
@@ -275,9 +275,12 @@ test.describe('the sign-in window (#605)', { tag: '@task-605' }, () => {
     await expect(signInButton(win)).toBeDisabled();
     await expect(google(win)).toBeEnabled();
 
+    // Cloudflare's script never loaded, so only a fresh load fetches it: the same address, now the page of its own.
     await page.unroute('https://challenges.cloudflare.com/**');
     await win.getByRole('button', { name: 'try again' }).click();
-    await expect(signInButton(win)).toBeEnabled({ timeout: 30_000 });
+    await expect(page.getByRole('heading', { level: 1, name: 'Sign in to Xomoni' })).toBeVisible();
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(signInButton(page.getByRole('main'))).toBeEnabled({ timeout: 30_000 });
   });
 
   test('S605-16 when Google refuses, the person is back on the sign-in page with the reason first', async ({
@@ -348,7 +351,8 @@ test.describe('the sign-in window (#605)', { tag: '@task-605' }, () => {
     await page.goto('/');
     // The home page's closing section still offers Sign in; the header shows the account.
     await page.locator('main').getByRole('link', { name: 'Sign in', exact: true }).last().click();
-    await expect(page).toHaveURL(/\/(brand|dashboard)$/);
+    // The proxy answers the window's address with their own pages; a first visit to one takes a moment to build.
+    await expect(page).toHaveURL(/\/(brand|dashboard)$/, { timeout: 45_000 });
     await expect(dialog(page)).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Sign in to Xomoni' })).toHaveCount(0);
   });
@@ -562,6 +566,52 @@ test.describe('the sign-in window (#605)', { tag: '@task-605' }, () => {
       await expect(create).toBeInViewport();
       expect(await page.evaluate(() => scrollY)).toBe(0);
       expect(await sideways(page)).toBe(0);
+    });
+  });
+
+  test.describe('on a phone, by touch', () => {
+    test.use({ viewport: PHONE, hasTouch: true, isMobile: true });
+
+    test('S605-32 on a phone, by touch: a tap opens the sheet, signing in works from it, and so does signing up', async ({
+      page,
+    }) => {
+      const address = await account('window-phone');
+      await page.goto('/');
+      await headerSignIn(page).tap();
+      const win = signInWindow(page);
+      await expect(win).toBeVisible();
+      expect(await sideways(page)).toBe(0);
+
+      // To the sign-up and back by touch: one sheet at a time, each painted.
+      await win.getByRole('link', { name: 'Create an account' }).tap();
+      const signUp = signUpWindow(page);
+      await expect(signUp).toBeVisible();
+      await expect(page.locator('[data-auth-window="dialog"]')).toHaveCount(1);
+      await expect(part(signUp, 'door-light')).toBeInViewport();
+      const newcomer = uniqueEmail('window-phone-up');
+      await email(signUp).fill(newcomer);
+      await passwordInput(page).fill(PASSWORD);
+      const create = signUp.getByRole('button', { name: 'Create account' });
+      await expect(create).toBeEnabled({ timeout: 30_000 });
+      await create.scrollIntoViewIfNeeded();
+      await create.tap();
+      await expect(signUp.getByText('Check your inbox')).toBeVisible();
+      await expect(signUp.getByText(newcomer)).toBeVisible();
+      expect(await sideways(page)).toBe(0);
+
+      // Close, open again, and sign in.
+      await signUp.getByRole('button', { name: 'Close' }).tap();
+      await expect(dialog(page)).toHaveCount(0);
+      await headerSignIn(page).tap();
+      await expect(win).toBeVisible();
+      await email(win).fill(address);
+      await passwordInput(page).fill(PASSWORD);
+      const signIn = signInButton(win);
+      await expect(signIn).toBeEnabled({ timeout: 30_000 });
+      await signIn.scrollIntoViewIfNeeded();
+      await signIn.tap();
+      await expect(page).toHaveURL(/\/(brand|dashboard)$/, { timeout: 45_000 });
+      await expect(dialog(page)).toHaveCount(0);
     });
   });
 

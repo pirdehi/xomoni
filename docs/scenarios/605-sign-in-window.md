@@ -135,7 +135,7 @@ CI runs every scenario in Chromium (`e2e`) and, on main, again in Microsoft Edge
 - Given a visitor whose browser can't load Cloudflare's security check
 - When they open the sign-in window
 - Then it says The security check didn't finish. and Sign in stays off, while Continue with Google can still be pressed
-- And once Cloudflare loads, try again turns Sign in on
+- And once Cloudflare can load, try again loads the sign-in afresh, at the same address, on a page of its own, where Sign in turns on
 - Test: apps/web/e2e/sign-in-window.spec.ts
 
 ## S605-16 · error
@@ -256,6 +256,15 @@ CI runs every scenario in Chromium (`e2e`) and, on main, again in Microsoft Edge
 - When they open the sign-up window
 - Then the window is no taller than the screen, with the door in view
 - And its form scrolls inside it to the Privacy Policy, and Close stays in view
+- Test: apps/web/e2e/sign-in-window.spec.ts
+
+## S605-32 · browser
+
+- Given a visitor on a phone, using touch
+- When they tap Sign in, tap Create an account, sign up, close the sheet, open it again and sign in
+- Then each tap opens one painted sheet, with nothing scrolling sideways
+- And the sign-up says Check your inbox, with their address
+- And the sign-in opens their own pages, with no sheet left
 - Test: apps/web/e2e/sign-in-window.spec.ts
 
 ## S605-31 · persistence

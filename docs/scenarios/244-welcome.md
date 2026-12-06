@@ -80,7 +80,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 ## S244-06 · invalid
 
-- Given the sign-in page opened from /welcome's Sign in
+- Given the sign-in window opened from /welcome's Sign in, over the checklist (#605)
 - When the person types a wrong password
 - Then it says That email and password don’t match an account., stays at /login?next=%2Fwelcome, and Xomoni is
   handed nothing

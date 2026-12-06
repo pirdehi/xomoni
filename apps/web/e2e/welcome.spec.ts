@@ -294,7 +294,7 @@ test.describe('the welcome checklist (#244)', { tag: '@task-244' }, () => {
     expect(actions(xomoni)).toEqual([]);
   });
 
-  test('S244-06 a wrong password from /welcome’s Sign in stays on the sign-in page, still bound for /welcome', async ({
+  test('S244-06 a wrong password from /welcome’s Sign in stays in the sign-in window, still bound for /welcome', async ({
     page,
     context,
   }) => {
@@ -305,8 +305,9 @@ test.describe('the welcome checklist (#244)', { tag: '@task-244' }, () => {
     await checklist(page).getByRole('link', { name: 'Sign in' }).click();
     await expect(page).toHaveURL(/\/login\?next=%2Fwelcome$/);
 
+    // The sign-in opened as a window over /welcome (#605): its answer is in the window.
     await signInHere(page, email, 'not the password 1');
-    await expect(page.getByRole('main').getByRole('alert')).toHaveText(
+    await expect(page.getByRole('dialog').getByRole('alert')).toHaveText(
       'That email and password don’t match an account.',
     );
     await expect(page).toHaveURL(/\/login\?next=%2Fwelcome$/);

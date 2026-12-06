@@ -90,13 +90,16 @@
   position: relative;
   z-index: 1;
   display: flex;
+  min-width: 0;
   min-height: 0;
   padding: 14px 14px 14px 0;
 }
 
+/* `min-width: 0`: the security check's frame is 300 px wide even while unseen, and must not widen the card. */
 .card {
   flex: 1;
   box-sizing: border-box;
+  min-width: 0;
   min-height: 0;
   padding: 30px 28px 24px;
   overflow-y: auto;
@@ -250,6 +253,41 @@
 
   .card {
     padding: 22px 18px 20px;
-    overflow: visible;
+    overflow: clip visible;
+  }
+}
+
+/* The smallest phones: a little more room for the form. */
+@media (max-width: 359px) {
+  .side {
+    padding: 0 6px 6px;
+  }
+
+  .card {
+    padding: 20px 14px 18px;
+  }
+}
+
+/*
+  5. A wide, short screen, such as a phone on its side: the two columns stay, the card scrolls, and the door stands
+  smaller on the right of its sky, clear of a smaller title.
+*/
+
+@media (min-width: 760px) and (max-height: 560px) {
+  .art {
+    min-height: 0;
+    padding-top: 26px;
+  }
+
+  .title {
+    font-size: 30px;
+  }
+
+  .door {
+    right: 2%;
+    bottom: 13%;
+    left: 50%;
+    width: 48%;
+    height: 50%;
   }
 }

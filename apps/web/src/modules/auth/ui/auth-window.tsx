@@ -57,8 +57,10 @@ export function AuthWindow({
       <div className={css.side}>
         <div className={css.card}>
           <PaintedTheme>
-            {description && <p className={css.lead}>{description}</p>}
-            {children}
+            <div className={css.content}>
+              {description && <p className={css.lead}>{description}</p>}
+              {children}
+            </div>
           </PaintedTheme>
         </div>
       </div>

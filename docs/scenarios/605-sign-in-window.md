@@ -212,10 +212,10 @@ CI runs every scenario in Chromium (`e2e`) and, on main, again in Microsoft Edge
 
 ## S605-25 · cancel
 
-- Given a visitor with the sign-in window open
+- Given a visitor with the sign-in window open, an email half typed
 - When they press Forgot password?
-- Then the page Reset your password opens, with no window over it
-- And its Sign in leads to the sign-in page, not to a window over the password page
+- Then the window Reset your password takes the sign-in window's place, over the same page (#606)
+- And its Close button returns to the page, one step back, with nothing signed in or sent
 - Test: apps/web/e2e/sign-in-window.spec.ts
 
 ## S605-26 · a11y

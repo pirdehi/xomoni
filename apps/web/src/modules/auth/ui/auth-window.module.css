@@ -97,7 +97,9 @@
 
 /* `min-width: 0`: the security check's frame is 300 px wide even while unseen, and must not widen the card. */
 .card {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   box-sizing: border-box;
   min-width: 0;
   min-height: 0;
@@ -114,13 +116,24 @@
   overscroll-behavior: contain;
 }
 
-/* Room on its right for the dialog's close button. */
+/*
+  What the card holds, in the middle of its height: a short form, such as one email field, stands beside the door and
+  not under the card's top edge. Its margins give way when it is taller than the card, which then scrolls from its top.
+*/
+.content {
+  margin-block: auto;
+}
+
 .lead {
   margin: 0 0 20px;
-  padding-right: 36px;
   color: var(--ink-soft);
   font-size: 15px;
   line-height: 1.55;
+}
+
+/* In the dialog: room on the lead's right for the close button. */
+.fit .lead {
+  padding-right: 36px;
 }
 
 /* The form's main button, as tall and as round as the hero's calls to action, with their glow; the theme colours it. */
@@ -152,8 +165,11 @@
   background: #fff;
 }
 
-/* Links in the card read as links by their line, not by colour: they are in the painting's ink. */
-.card a {
+/*
+  Links in the card's sentences read as links by their line, not by colour: they are in the painting's ink. A link that
+  is a button (`shared/ui/links.tsx`) stands on its own, outside a sentence, and keeps its own look.
+*/
+.card p a {
   text-decoration: underline;
   text-underline-offset: 3px;
 }

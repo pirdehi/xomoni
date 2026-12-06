@@ -6,6 +6,12 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Changed
 
+- **Forgot password and the other pages around your account, in the same design as the sign-in window** (#606, [ADR-0059](docs/adr/0059-sign-in-and-sign-up-in-a-window-over-the-page.md)). Every page that still stood on the old plain card now shows the piece of the home page's sky with the lit door, and its content on glass beside it.
+  - *Forgot password?* in the sign-in window opens in that window: you ask for the link without leaving the page you are on, and *Remembered it? Sign in* takes you back.
+  - The pages for choosing a new password, entering the code from your authenticator app and confirming a link from an email have the new design, and so do `/welcome`, `/connect` and the pages that stop the weekly email and the alerts.
+  - They look the same in light and dark, and fit a phone.
+  - After you go from one window to another and close it, the keyboard's focus returns to the link that opened the first one.
+  - Each page works as before: the same fields, the same security check, the same emails and the same messages.
 - **Sign in and sign up without leaving the page, with Google first** (#605, [ADR-0059](docs/adr/0059-sign-in-and-sign-up-in-a-window-over-the-page.md)). *Sign in* and the way to an account, on any page of xomoni.com, now open a window over that page.
   - The window is a small piece of the home page's painting: its sky with the lit door at the top of its stairs, and the form on glass beside it. It looks the same in light and dark.
   - *Continue with Google* is the first button when you sign in, and *Sign up with Google* when you sign up; email and password come after it.

@@ -6,7 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { browserAuth } from '../client/auth';
 import { AUTH_ERROR_MESSAGES, type AuthFailure } from '../domain/auth-error';
 import { ROUTES, isLandingPath } from '../domain/routes';
-import { AuthLink } from './auth-card';
+import { AuthLink } from './auth-parts';
 import { CaptchaStatus, useCaptcha } from './captcha';
 import { PasswordField, SubmitButton, TextField } from './fields';
 import { FormAlert } from './form-alert';
@@ -19,8 +19,14 @@ const useStyles = makeStyles({
   wide: { width: '100%' },
 });
 
-/** Email and password sign-in. Offers to resend the confirmation link when the email isn't confirmed yet. */
-export function SignInForm() {
+/**
+ * Email and password sign-in. Offers to resend the confirmation link when the email isn't confirmed yet.
+ *
+ * `inPlace`, in the window over a page (#606): *Forgot password?* changes the window in place, as the way to the
+ * sign-up does. Otherwise, on a page of its own, it loads its page: followed by the client router, it would open as a
+ * window over this one.
+ */
+export function SignInForm({ inPlace = false }: { inPlace?: boolean }) {
   const s = useStyles();
   const next = useSearchParams().get('next');
   const navigate = useSignedInNavigation();
@@ -76,7 +82,9 @@ export function SignInForm() {
           error={failure?.fieldErrors?.password}
         />
         <p className={s.forgot}>
-          <AuthLink href={ROUTES.forgotPassword}>Forgot password?</AuthLink>
+          <AuthLink href={ROUTES.forgotPassword} reload={!inPlace} replace={inPlace}>
+            Forgot password?
+          </AuthLink>
         </p>
       </div>
       {captcha.widget}

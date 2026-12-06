@@ -26,21 +26,24 @@ describe('AuthModal, the sign-in window over a page (#605, ADR-0059)', () => {
     setLocation('/login');
   });
 
-  it.each(['/login', '/signup'])('is a modal dialog named by the window’s title at %s', async (path) => {
-    setLocation(path);
-    render(
-      <AuthModal>
-        <Window />
-      </AuthModal>,
-    );
+  it.each(['/login', '/signup', '/forgot-password'])(
+    'is a modal dialog named by the window’s title at %s',
+    async (path) => {
+      setLocation(path);
+      render(
+        <AuthModal>
+          <Window />
+        </AuthModal>,
+      );
 
-    const surface = await dialog();
-    expect(surface).toHaveAttribute('aria-modal', 'true');
-    expect(surface).toHaveAttribute('data-auth-modal');
-    expect(within(surface).getByRole('button', { name: 'Continue with Google' })).toBeInTheDocument();
-  });
+      const surface = await dialog();
+      expect(surface).toHaveAttribute('aria-modal', 'true');
+      expect(surface).toHaveAttribute('data-auth-modal');
+      expect(within(surface).getByRole('button', { name: 'Continue with Google' })).toBeInTheDocument();
+    },
+  );
 
-  it.each(['/', '/forgot-password', '/login/two-factor', '/brand', '/product/login'])(
+  it.each(['/', '/reset-password', '/login/two-factor', '/auth/confirm', '/brand', '/product/login'])(
     'is not there at %s, where the slot only remembers the window',
     (path) => {
       setLocation(path);
@@ -131,6 +134,37 @@ describe('AuthModal, the sign-in window over a page (#605, ADR-0059)', () => {
 
     unmount();
 
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
+  });
+
+  it('hands focus back to the page’s own link after one window took another’s place (#606)', async () => {
+    const opener = document.createElement('a');
+    opener.href = '/login';
+    opener.textContent = 'Sign in';
+    document.body.append(opener);
+    opener.focus();
+    const first = render(
+      <AuthModal>
+        <Window />
+      </AuthModal>,
+    );
+    // The way to the other window is pressed inside the first: it has the focus as the second opens.
+    within(await dialog())
+      .getByRole('button', { name: 'Continue with Google' })
+      .focus();
+    setLocation('/forgot-password');
+    const second = render(
+      <AuthModal>
+        <Window />
+      </AuthModal>,
+    );
+
+    // The first goes while the second is open: focus stays in the second.
+    first.unmount();
+    expect(document.activeElement).not.toBe(opener);
+
+    second.unmount();
     expect(document.activeElement).toBe(opener);
     opener.remove();
   });

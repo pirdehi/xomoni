@@ -1,9 +1,9 @@
 'use client';
-// The sign-in window as a dialog over the page a visitor is on (#605, ADR-0059). Next.js shows it in the root layout's
-// `@auth` slot when a link on the site leads to `/login` or `/signup` (an intercepting route): the page stays behind
-// it, and the address is the window's own. Fluent's `Dialog` keeps focus inside, closes on Escape and on a click
-// beside the window, hides the page from assistive technology and stops it scrolling. Closing goes back in the
-// history, to the page as it was; so does the browser's own Back.
+// The sign-in window as a dialog over the page a visitor is on (#605, #606, ADR-0059). Next.js shows it in the root
+// layout's `@auth` slot when a link on the site leads to `/login`, `/signup` or `/forgot-password` (an intercepting
+// route): the page stays behind it, and the address is the window's own. Fluent's `Dialog` keeps focus inside, closes
+// on Escape and on a click beside the window, hides the page from assistive technology and stops it scrolling. Closing
+// goes back in the history, to the page as it was; so does the browser's own Back.
 import { Dialog, DialogSurface, makeStyles } from '@fluentui/react-components';
 import { Dismiss20Regular } from '@fluentui/react-icons';
 import { usePathname, useRouter } from 'next/navigation';
@@ -55,9 +55,12 @@ const useStyles = makeStyles({
   },
 });
 
+/** The window's own addresses: the ones the `@auth` slot has a route for. */
+const WINDOW_PATHS: readonly string[] = [ROUTES.signIn, ROUTES.signUp, ROUTES.forgotPassword];
+
 /** Whether `pathname` is one of the window's own addresses. */
 function isWindowPath(pathname: string | null): boolean {
-  return pathname === ROUTES.signIn || pathname === ROUTES.signUp;
+  return pathname !== null && WINDOW_PATHS.includes(pathname);
 }
 
 /** Whether a part of the page is in view, as something to subscribe to. */
@@ -100,31 +103,67 @@ function useInView(): boolean {
   return useSyncExternalStore(view.subscribe, view.get, () => true);
 }
 
+/** The marker on the dialog's surface, by which the page's own elements are told from a window's. */
+const MODAL = 'data-auth-modal';
+
+/** `target` when it is an element of the page itself that can hold the focus: not the body, and not inside a window. */
+function onPage(target: EventTarget | null): HTMLElement | null {
+  const page = target instanceof HTMLElement && target !== document.body && !target.closest(`[${MODAL}]`);
+  return page ? target : null;
+}
+
+/**
+ * The last element of the page itself that had the focus: what opened the window that is open now, such as the header's
+ * *Sign in*, and where focus goes back when it closes. Followed from the document, not read as a window opens: Next.js
+ * keeps a window it showed before and shows it again, and one window can take another's place (*Create an account*,
+ * *Forgot password?*), where the link pressed is inside the window that goes.
+ */
+let lastOnPage: HTMLElement | null = null;
+
+if (typeof document !== 'undefined') {
+  lastOnPage = onPage(document.activeElement);
+  document.addEventListener('focusin', (event) => {
+    lastOnPage = onPage(event.target) ?? lastOnPage;
+  });
+}
+
+/** The windows in view now: more than one for a moment, while one takes another's place. */
+const inViewNow = new Set<object>();
+
 /**
  * The dialog around a sign-in window (`children`, an `AuthWindow` placed in the `dialog`), named by the window's
- * title. It is in the document only while it is in view at `/login` or `/signup`:
+ * title. It is in the document only while it is in view at `/login`, `/signup` or `/forgot-password`:
  *
  * - The layout's slot keeps what it last showed when the site moves on to an address the slot has no route for (after
- *   a sign-in, or by *Forgot password?*), and the window must not stay over that page.
+ *   a sign-in, such as the code page or the person's own pages), and the window must not stay over that page.
  * - Next.js keeps a route a visitor left in the document, hidden. A hidden window would keep what was typed in it, and
  *   its ids would be there twice once the other window opens: the dialog would take the hidden title's name and the
  *   door its hidden paint, which draws nothing.
  *
- * When it goes, focus returns to what opened it, such as the header's *Sign in*.
+ * When it goes, focus returns to what opened it, such as the header's *Sign in*: unless another window has taken its
+ * place, which has the focus now and hands it back to the same link when it goes in turn.
  */
 export function AuthModal({ children }: { children: ReactNode }) {
   const s = useStyles();
   const router = useRouter();
   const inView = useInView();
   const open = isWindowPath(usePathname()) && inView;
-  // Read once, on the first render: the dialog moves focus into itself as soon as it is in the page.
-  const [opener] = useState(() => (typeof document === 'undefined' ? null : document.activeElement));
+  useLayoutEffect(() => {
+    if (!open) return;
+    const self = {};
+    inViewNow.add(self);
+    return () => {
+      inViewNow.delete(self);
+    };
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     return () => {
-      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+      // Another window has taken this one's place: it has the focus, and hands it back when it goes in turn.
+      if (inViewNow.size > 0) return;
+      if (lastOnPage?.isConnected) lastOnPage.focus();
     };
-  }, [open, opener]);
+  }, [open]);
   if (!open) return null;
   const close = () => router.back();
 
@@ -139,7 +178,7 @@ export function AuthModal({ children }: { children: ReactNode }) {
         className={s.surface}
         backdrop={{ className: s.backdrop }}
         aria-labelledby={authWindowTitleId('dialog')}
-        data-auth-modal=""
+        {...{ [MODAL]: '' }}
       >
         {children}
         <button type="button" className={s.close} aria-label="Close" onClick={close}>

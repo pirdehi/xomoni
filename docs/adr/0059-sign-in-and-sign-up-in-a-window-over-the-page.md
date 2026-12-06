@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-06
+- Amended: 2026-12-06, the same day (#606): *Forgot password?* opens in the window too, every page that stood on the old card is the window on a page of its own, and the old card is gone ([below](#amendment-606-the-other-pages-around-signing-in))
 
 ## Context
 
@@ -33,7 +34,7 @@ Three things have to hold whatever the design:
 - The window's address is real: it can be copied, reloaded (the page of its own) and returned to by the proxy, Google and emails, with `?next=` read exactly as before. No form changed.
 - A signed-in visitor who follows a link to `/login` gets no window: the proxy redirects that request to their own pages, as it did.
 - Without JavaScript nothing is intercepted: *Sign in* is an ordinary link to the page, which says to turn JavaScript on, as before.
-- `/login/two-factor`, `/forgot-password`, `/reset-password` and the email confirmation keep `AuthCard`. They are steps of a flow reached from an email or after a password, not places a visitor chooses to open over a page.
+- `/login/two-factor`, `/forgot-password`, `/reset-password` and the email confirmation kept the old card, `AuthCard`, at first. The same day the founder asked for them to be designed as the window is: see the amendment below.
 - The console's sign-in (`/product/login`) keeps ADR-0058's page and its password-only form (#516): it has no sign-up, and Google there would be a change to who may reach the console, which is not a design decision.
 - A hidden route is still in the document. Anything with an `id` that two routes can both render (a drawing's definitions, a title a dialog is named by) needs an id per place, or to leave the document while hidden. The browser tests change windows and check there is one of each.
 - A fourth place holds the painting's colours (`auth-window.module.css`), beside the hero's module, the header's `HERO_LOOK`, and `PAINTING` with `sky-auth.module.css`.
@@ -47,3 +48,20 @@ Three things have to hold whatever the design:
 - **The hero's whole scene in the window:** its `id`s would be on the home page twice, its paint filters would be drawn a second time over themselves, and at the window's size the traveller is a few pixels tall.
 - **Google under the form, as before:** the founder did not see it there. It is the shortest way in for most people, so it comes first.
 - **Move the code page and the password pages to the window too:** they are not reached by a link on a page, so nothing would open them over one; restyling them is a separate, smaller task.
+
+## Amendment (#606): the other pages around signing in
+
+On 2026-12-06, having seen the window live, the founder asked for *Forgot password* and the rest of the pages around signing in to be designed the same way. They stood on the old plain card (`AuthCard`), eight routes in all.
+
+1. **A third address in the slot.** `app/@auth/(.)forgot-password` intercepts `/forgot-password`, and `AuthModal` is in the document at that address too. *Forgot password?* in the sign-in window over a page replaces that window in place and in the history, as the way to the sign-up does (`SignInForm inPlace`), and *Remembered it? Sign in* changes it back. Nobody leaves their page to ask for a link; closing is still one step back. `ForgotPasswordWindow` (`auth-windows.tsx`) is the window in both places.
+2. **Every page that stood on the card is the window on a page of its own** (`AuthWindowPage` around `AuthWindow`): `/forgot-password` opened directly, `/reset-password`, `/login/two-factor`, `/auth/confirm`, `/welcome`, `/connect`, `/weekly-email/stop` and `/health-alert/stop`. The last four are not steps of signing in, but they shared the card, and one frame is simpler to keep than two. What each page does is unchanged.
+3. **Only the address a visitor chooses opens over a page.** The new password, the code and an emailed link are reached from an email or after a password, each checked on the server before it renders; they stay pages. After a password in the window, the code page takes over as a page: the dialog is gone because the address is no longer one of its own (decision 3).
+4. **The page behind an emailed link words its window on the server.** `/auth/confirm` reads the link's `type` on the server (`ConfirmEmailWindow`, `confirmCopy`), so the window, a server component, is not shipped to the browser to be worded there; only the button that verifies the link runs in the browser (`ConfirmEmailLink`), and still only on a click.
+5. **Links from these pages to `/login` and `/forgot-password` load the page** (decision 8 now covers three addresses): *Remembered it? Sign in* on the page, *Forgot password?* on the sign-in page, and both links under an emailed link's button.
+6. **Short content stands in the middle of the card.** One field or one button would otherwise sit under the top edge of a card as tall as the door. Its margins give way when the content is taller than the card.
+7. **Focus returns to the page's own link after one window took another's place.** `AuthModal` follows, from the document, the last element of the page itself that had the focus, and gives focus back to it when the last window closes. Reading what has focus as a window opens is not enough: the link pressed to change windows is inside the window that goes, and Next.js shows a kept window again without mounting it anew.
+8. **The old card is removed.** `auth-card.tsx` is now `auth-parts.tsx`: the small parts the windows share (`OrDivider`, `AuthLegalNote`, `AuthLink`, `AuthSwitchLink`, `FormSkeleton`, `NoScriptNote`).
+
+Consequences: one look for every page around an account, the same in light and dark. `/welcome` and `/connect` can have the sign-in window open over them, a window over a window's page; their ids differ by place, as decision 5 arranged. The console's sign-in keeps ADR-0058's full painting.
+
+Not done: the new password, the code and an emailed link in the dialog. Each would need its server check moved into the slot, for a page a visitor reaches once.

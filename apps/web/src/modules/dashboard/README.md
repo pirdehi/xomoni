@@ -35,4 +35,4 @@ A job card counts as the extension's does: _Removed_, _Skipped_ and _Failed_ (ea
 
 - `app/dashboard/page.tsx`, `app/dashboard/[section]/page.tsx` and `app/dashboard/screen.tsx`.
 - `modules/brand` (#544, #565): `DashboardLayout` and `DashboardMain` from `ui/`, around the brand's pages, with the brand place shown current.
-- `app/connect/page.tsx`: `ConnectPanel`, inside the auth module's `AuthCard`.
+- `app/connect/page.tsx`: `ConnectPanel`, inside the auth module's `AuthWindow` on a page of its own (#606).

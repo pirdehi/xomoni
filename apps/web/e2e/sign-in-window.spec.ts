@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import type { ElementHandle, Locator, Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { createConfirmedUser } from './support/admin';
 import { PASSWORD, expectRoadmap, followEmailLink, passwordInput, submit, uniqueEmail } from './support/flows';
@@ -47,11 +47,33 @@ const sideways = (page: Page) =>
   page.evaluate(() => Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth));
 
 /**
- * Whether the page is where it was, at `before`: within a line of text of it. Where scrollbars take room, the page
- * settles a few pixels off while its scrollbar is away.
+ * Gives the page, from the start, the room a desktop browser's scrollbar takes. While a window is open, Fluent keeps
+ * that room (`scrollbar-gutter: stable`), so the page doesn't widen as its scrollbar goes. Headless Chromium hides its
+ * scrollbars yet keeps the room, so there, and in no browser a person uses, the page would narrow as a window opens,
+ * reflow under it, and be put back only by scroll anchoring, now and then a line off (#606: 22 px on Linux).
  */
-async function expectScrolledTo(page: Page, before: number): Promise<void> {
-  expect(Math.abs((await page.evaluate(() => scrollY)) - before)).toBeLessThanOrEqual(32);
+async function keepScrollbarRoom(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    document.documentElement.style.scrollbarGutter = 'stable';
+  });
+}
+
+/** An element of the page, held while a window is open over it. */
+type Mark = ElementHandle<HTMLElement | SVGElement>;
+
+/**
+ * Where an element of the page is on the screen, from the top: what a person sees of how far the page is scrolled.
+ * Read through a handle taken while the page was in view: with a window open, the page is hidden from assistive
+ * technology, and a locator by role no longer finds anything in it.
+ */
+const topOnScreen = (mark: Mark) => mark.evaluate((element) => element.getBoundingClientRect().top);
+
+/**
+ * Whether the page is where it was: `mark`, a part of it, is at `before` on the screen. Not the page's own scroll
+ * offset, which reads some pixels less while a window stops the page scrolling though nothing on the screen moves.
+ */
+async function expectInPlace(mark: Mark, before: number): Promise<void> {
+  expect(Math.abs((await topOnScreen(mark)) - before)).toBeLessThanOrEqual(2);
 }
 
 /** Opens the sign-in window over `path` by the header's *Sign in*, and waits for the security check. */
@@ -402,20 +424,22 @@ test.describe('the sign-in window (#605)', { tag: '@task-605' }, () => {
     page,
   }) => {
     await page.goto('/');
+    await keepScrollbarRoom(page);
     const closing = page.locator('main').getByRole('link', { name: 'Sign in', exact: true }).last();
     await closing.scrollIntoViewIfNeeded();
-    const scrolled = await page.evaluate(() => scrollY);
-    expect(scrolled).toBeGreaterThan(500);
+    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(500);
+    const mark = await closing.elementHandle();
+    const place = await topOnScreen(mark);
     await closing.click();
     const win = signInWindow(page);
     await expect(win).toBeVisible();
-    await expectScrolledTo(page, scrolled);
+    await expectInPlace(mark, place);
     await email(win).fill('half@typed.example');
 
     await page.keyboard.press('Escape');
     await expect(dialog(page)).toHaveCount(0);
     await expect(page).toHaveURL(/\/$/);
-    await expectScrolledTo(page, scrolled);
+    await expectInPlace(mark, place);
     await expect(closing).toBeFocused();
 
     await closing.click();
@@ -443,19 +467,22 @@ test.describe('the sign-in window (#605)', { tag: '@task-605' }, () => {
     await expect(headerSignIn(page)).toBeVisible();
   });
 
-  test('S605-25 Forgot password? leaves the window for its page, with no window over it, and its way back is the sign-in page', async ({
+  test('S605-25 Forgot password? takes the sign-in window’s place (#606), and closing from there returns to the page', async ({
     page,
   }) => {
     const win = await openSignIn(page);
+    await email(win).fill('half@typed.example');
     await win.getByRole('link', { name: 'Forgot password?' }).click();
     await expect(page).toHaveURL(/\/forgot-password$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Reset your password' })).toBeVisible();
-    await expect(dialog(page)).toHaveCount(0);
+    const forgot = page.getByRole('dialog', { name: 'Reset your password' });
+    await expect(forgot).toBeVisible();
+    await expect(dialog(page)).toHaveCount(1);
 
-    await page.getByRole('link', { name: 'Sign in', exact: true }).click();
-    await expect(page).toHaveURL(/\/login$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Sign in to Xomoni' })).toBeVisible();
+    // Nothing was signed in or sent: closing is one step back, to the page as it was.
+    await forgot.getByRole('button', { name: 'Close' }).click();
     await expect(dialog(page)).toHaveCount(0);
+    await expect(page).toHaveURL(/\/$/);
+    await expect(headerSignIn(page)).toBeVisible();
   });
 
   /** axe on both windows over the home page, with a refusal shown, on a computer and a phone. */
@@ -498,11 +525,14 @@ test.describe('the sign-in window (#605)', { tag: '@task-605' }, () => {
       await page.setViewportSize({ width: 1280, height: 800 });
       const win = signUpWindow(page);
       const create = win.getByRole('button', { name: 'Create account' });
+      // The pointer still rests where the last click was, and a button under it is in its hover colour (as Microsoft
+      // Edge lays this window out): move it off the window first.
+      await page.mouse.move(0, 0);
       expect(await style(win.getByRole('heading', { level: 2 }), 'color')).toBe(INK);
       expect(await style(win.getByText('Email', { exact: true }), 'color')).toBe(INK);
       expect(await style(email(win), 'color')).toBe(INK);
       expect(await style(google(win), 'color')).toBe(INK);
-      expect(await style(create, 'backgroundColor')).toBe('rgb(194, 74, 28)');
+      await expect.poll(() => style(create, 'backgroundColor')).toBe('rgb(194, 74, 28)');
       expect(await style(create, 'color')).toBe('rgb(255, 248, 238)');
     });
   });

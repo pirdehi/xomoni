@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { consoleSignInStep } from '@/modules/admin/server/access';
 import { ConsoleSignInForm } from '@/modules/admin/ui/sign-in-form';
-import { FormSkeleton, NoScriptNote } from '@/modules/auth/ui/auth-card';
+import { FormSkeleton, NoScriptNote } from '@/modules/auth/ui/auth-parts';
 import { SkyAuth } from '@/modules/auth/ui/sky-auth';
 
 export const metadata: Metadata = { title: 'Console sign-in', robots: { index: false, follow: false } };

@@ -1,37 +1,9 @@
 // @vitest-environment happy-dom
 import { resetNavigation, setLocation } from '@test/fakes/navigation';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { AuthCard, AuthLegalNote, AuthLink, AuthSwitchLink, FormSkeleton, NoScriptNote, OrDivider } from './auth-card';
-
-describe('AuthCard', () => {
-  it('shows the logo, title, description, content and footer', () => {
-    render(
-      <AuthCard title="Sign in" description="Welcome back." footer={<>No account yet?</>}>
-        <button type="button">Inside</button>
-      </AuthCard>,
-    );
-
-    const main = screen.getByRole('main');
-    expect(within(main).getByRole('link', { name: 'Xomoni' })).toHaveAttribute('href', '/');
-    expect(within(main).getByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
-    expect(within(main).getByText('Welcome back.')).toBeInTheDocument();
-    expect(within(main).getByRole('button', { name: 'Inside' })).toBeInTheDocument();
-    expect(within(main).getByText('No account yet?')).toBeInTheDocument();
-  });
-
-  it('leaves out the description and footer when there are none', () => {
-    const { container } = render(
-      <AuthCard title="Reset your password">
-        <span>Body</span>
-      </AuthCard>,
-    );
-
-    // Only the heading's card and the content: no empty paragraphs for a missing description or footer.
-    expect(container.querySelectorAll('p')).toHaveLength(0);
-  });
-});
+import { AuthLegalNote, AuthLink, AuthSwitchLink, FormSkeleton, NoScriptNote, OrDivider } from './auth-parts';
 
 describe('OrDivider', () => {
   it('separates the two ways to sign in', () => {

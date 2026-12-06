@@ -1,6 +1,6 @@
 'use client';
 // The header and footer of every page, on Fluent UI tokens (ADR-0019). On a phone, the header's links fold into one
-// menu (#242). On the home page, the header takes the hero's look while it is over it (#571, ADR-0053).
+// menu (#242). On the home page, the header takes the painting's look all the way down (#571, #612, ADR-0053).
 import {
   Button,
   Menu,
@@ -35,20 +35,42 @@ const LARGE_SCREEN = '(min-width: 1024px)';
 const BAR_HEIGHT = 64;
 
 /**
- * The hero's colours, which the home page's header takes while it is over the hero (#571): the painting's own, the
- * same in light and dark, as the sky is (ADR-0053). The orange is the hero's call to action's, deepened from the
- * concept's #e8622c so its cream words read at 4.6:1; the glass is light enough for the ink to read on the sky.
+ * The painting's colours, which the home page's header takes all the way down (#571, ADR-0053): the same in light and
+ * dark, as the sky is. The orange is the hero's call to action's, deepened from the concept's #e8622c so its cream words
+ * read at 4.6:1. At the top, the light glass is light enough for the ink to read on the sky. Once the page scrolls, the
+ * bar is smoked glass: the painting's night (the phone dock's shade, `home-story.module.css`) at two thirds, dark
+ * enough that cream words read at 4.5:1 over the palest cloud behind them, and its pill and buttons only outlined on it, so they don't
+ * lighten it.
  */
 const HERO_LOOK = {
   ink: '#10302a',
+  cream: '#fff8ee',
   glass: 'rgba(255, 255, 255, 0.34)',
   glassHover: 'rgba(255, 255, 255, 0.55)',
   glassLine: 'rgba(255, 255, 255, 0.55)',
-  bar: 'rgba(226, 236, 252, 0.62)',
+  smoke: 'rgba(20, 26, 58, 0.66)',
+  smokeGlass: 'rgba(255, 248, 238, 0.03)',
+  smokeHover: 'rgba(255, 248, 238, 0.16)',
+  smokeLine: 'rgba(255, 248, 238, 0.2)',
   cta: '#c24a1c',
   ctaHover: '#a83e15',
   ctaText: '#fff8ee',
 } as const;
+
+/**
+ * The deeper sky behind the logo at the top of the home page: the painting's night, as a zenith over the logo's corner
+ * only, so its colours and its cream letters stand out from the blue sky and the clouds. Strongest in the corner,
+ * eased out before the hero's first words; its stops follow an ease-out, so it has no edge.
+ */
+const ZENITH = [
+  'radial-gradient(ellipse 100% 100% at 0 0',
+  'rgba(20, 26, 58, 0.56) 0%',
+  'rgba(20, 26, 58, 0.48) 25%',
+  'rgba(20, 26, 58, 0.32) 50%',
+  'rgba(20, 26, 58, 0.16) 70%',
+  'rgba(20, 26, 58, 0.05) 86%',
+  'rgba(20, 26, 58, 0) 100%)',
+].join(', ');
 
 /** The hero's horizontal gutter, so the header's logo lines up with the hero's words (#571). */
 const HERO_GUTTER = 'clamp(16px, 5.6vw, 80px)';
@@ -94,24 +116,42 @@ const useStyles = makeStyles({
     backgroundColor: `color-mix(in srgb, ${tokens.colorNeutralBackground3} 85%, transparent)`,
     backdropFilter: 'saturate(180%) blur(12px)',
   },
-  // The home page's header (#571): the hero starts under it, so the sky reaches the top of the page.
+  // The home page's header (#571): the hero starts under it, so the sky reaches the top of the page. Its `::before` is
+  // the zenith behind the logo, shown only at the top.
   heroHeader: {
     marginBottom: `calc(-${BAR_HEIGHT}px - ${tokens.strokeWidthThin})`,
     transitionProperty: 'background-color, border-color, backdrop-filter',
     transitionDuration: tokens.durationNormal,
     transitionTimingFunction: tokens.curveEasyEase,
+    '::before': {
+      content: '""',
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      zIndex: -1,
+      width: `calc(${HERO_GUTTER} + clamp(260px, 34vw, 520px))`,
+      height: 'clamp(104px, 11vw, 168px)',
+      backgroundImage: ZENITH,
+      pointerEvents: 'none',
+      opacity: 0,
+      transitionProperty: 'opacity',
+      transitionDuration: tokens.durationNormal,
+      transitionTimingFunction: tokens.curveEasyEase,
+    },
   },
-  // Over the hero, at the top of the page: no bar at all, only the logo, the glass pill and the calls to action.
-  overHero: {
+  // At the top of the page: no bar at all, only the logo on its zenith, the glass pill and the calls to action.
+  clear: {
     borderBottomColor: 'transparent',
     backgroundColor: 'transparent',
     backdropFilter: 'none',
+    '::before': { opacity: 1 },
   },
-  // Over the hero once the page scrolls: a frosted glass bar, so the hero's words pass under it blurred.
-  glassBar: {
-    borderBottomColor: HERO_LOOK.glassLine,
-    backgroundColor: HERO_LOOK.bar,
-    backdropFilter: 'saturate(140%) blur(14px)',
+  // Once the page scrolls, all the way down: a bar of smoked glass, so the painting passes under it blurred and darkened,
+  // never a bar of the theme's own (#612).
+  smokeBar: {
+    borderBottomColor: HERO_LOOK.smokeLine,
+    backgroundColor: HERO_LOOK.smoke,
+    backdropFilter: 'saturate(160%) blur(16px)',
   },
   heroBar: {
     maxWidth: 'none',
@@ -119,8 +159,11 @@ const useStyles = makeStyles({
     '@media (min-width: 640px)': { padding: `0 ${HERO_GUTTER}` },
   },
   heroNav: { flexGrow: 1, justifyContent: 'flex-end', gap: tokens.spacingHorizontalS },
-  inkText: { color: HERO_LOOK.ink },
-  // The section links, GitHub and Install, in one pill: glass over the hero, a quiet outline below it.
+  // The logo on the home page: cream letters, on the zenith at the top and on the smoked glass below, with a soft
+  // shadow at the top that keeps the mark off a cloud passing behind it.
+  heroLogo: { color: HERO_LOOK.cream },
+  logoLift: { filter: 'drop-shadow(0 1px 2px rgba(20, 26, 58, 0.45))' },
+  // The section links, GitHub and Install, in one pill: glass over the sky at the top, outlined on the smoked bar.
   pill: {
     display: 'none',
     alignItems: 'center',
@@ -137,14 +180,27 @@ const useStyles = makeStyles({
     backgroundColor: HERO_LOOK.glass,
     backdropFilter: 'blur(10px)',
   },
+  smokePill: {
+    ...shorthands.borderColor(HERO_LOOK.smokeLine),
+    backgroundColor: HERO_LOOK.smokeGlass,
+  },
   pillLink: { borderRadius: tokens.borderRadiusCircular },
   glassLink: {
     color: HERO_LOOK.ink,
     fontWeight: tokens.fontWeightMedium,
     ':hover': { backgroundColor: HERO_LOOK.glassHover, color: HERO_LOOK.ink },
     ':active': { backgroundColor: HERO_LOOK.glassHover },
+    ':hover:active': { backgroundColor: HERO_LOOK.glassHover, color: HERO_LOOK.ink },
   },
-  // Sign in and the phone's menu button over the hero: the same glass, so the ink reads on the deep blue of the sky.
+  smokeLink: {
+    color: HERO_LOOK.cream,
+    fontWeight: tokens.fontWeightMedium,
+    ':hover': { backgroundColor: HERO_LOOK.smokeHover, color: HERO_LOOK.cream },
+    ':active': { backgroundColor: HERO_LOOK.smokeHover },
+    ':hover:active': { backgroundColor: HERO_LOOK.smokeHover, color: HERO_LOOK.cream },
+  },
+  // Sign in, Dashboard and the phone's menu button at the top: the same glass, so the ink reads on the deep blue of the
+  // sky.
   glassButton: {
     border: `${tokens.strokeWidthThin} solid ${HERO_LOOK.glassLine}`,
     borderRadius: tokens.borderRadiusCircular,
@@ -153,6 +209,17 @@ const useStyles = makeStyles({
     backdropFilter: 'blur(10px)',
     ':hover': { backgroundColor: HERO_LOOK.glassHover, color: HERO_LOOK.ink },
     ':active': { backgroundColor: HERO_LOOK.glassHover, color: HERO_LOOK.ink },
+    ':hover:active': { backgroundColor: HERO_LOOK.glassHover, color: HERO_LOOK.ink },
+  },
+  // The same three on the smoked bar: outlined in cream, never Fluent's blue.
+  smokeButton: {
+    border: `${tokens.strokeWidthThin} solid ${HERO_LOOK.smokeLine}`,
+    borderRadius: tokens.borderRadiusCircular,
+    backgroundColor: HERO_LOOK.smokeGlass,
+    color: HERO_LOOK.cream,
+    ':hover': { backgroundColor: HERO_LOOK.smokeHover, color: HERO_LOOK.cream },
+    ':active': { backgroundColor: HERO_LOOK.smokeHover, color: HERO_LOOK.cream },
+    ':hover:active': { backgroundColor: HERO_LOOK.smokeHover, color: HERO_LOOK.cream },
   },
   // The hero's way in, as an orange pill with an arrow, from 1024 px.
   cta: {
@@ -235,7 +302,7 @@ const useStyles = makeStyles({
 /**
  * The Xomoni logotype, linking home: the mark, which stands for the X, then the letters "omoni" (ADR-0054). Both are
  * pictures, so the link's name is the word itself, kept for screen readers. `className` adds to its look, such as the
- * hero's ink over the home page's sky.
+ * cream letters over the home page's painting.
  */
 export function Logo({ className }: { className?: string } = {}) {
   const s = useStyles();
@@ -287,42 +354,28 @@ function useScrolled(): boolean {
 }
 
 /**
- * Whether the header is over the hero: from the first render (a page opens at its top), until the hero, marked
- * `data-hero`, has scrolled up past the bar. Off when the page has no hero.
- */
-function useOverHero(enabled: boolean): boolean {
-  const [over, setOver] = useState(true);
-  useEffect(() => {
-    if (!enabled) return;
-    const hero = document.querySelector('[data-hero]');
-    if (!hero || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver(([entry]) => setOver(Boolean(entry?.isIntersecting)), {
-      rootMargin: `-${BAR_HEIGHT}px 0px 0px 0px`,
-    });
-    observer.observe(hero);
-    return () => observer.disconnect();
-  }, [enabled]);
-  return enabled && over;
-}
-
-/**
  * Sticky, translucent site header. Every page gets the account corner (`HeaderAccount`): "Sign in" for visitors and
  * for a sign-in that still owes its code (#610), the dashboard and an account menu with "Sign out" for signed-in people. Public pages also link the home page's
  * sections, GitHub and *Install*; below 768 px those fold into one menu, which Fluent's `Menu` opens and closes with
  * the keyboard, keeping focus inside and returning it to the button (#242), and which closes once the screen is wide
  * enough for the links. Pages of the signed-in app (`app`) show only the account corner.
  *
- * The home page passes its `hero` (#571): the hero starts under the header, and while the header is over it, the links
- * sit in a glass pill, the words are the hero's ink, and from 1024 px the hero's way in is an orange pill beside
- * *Sign in*. At the top of the page there is no bar at all; once it scrolls, a frosted glass one. Past the hero, it is
- * the usual bar, with the links still in their pill. `data-look` says which: `clear`, `glass` or `bar`. The links,
- * their targets and the phone's menu are the same as on every other page.
+ * The home page passes its `hero` (#571): the hero starts under the header, the links sit in a pill, the logo's letters
+ * are cream, and from 1024 px the hero's way in is an orange pill beside *Sign in*. The home page is painted all the way
+ * down (ADR-0056), so the header keeps the painting's look all the way down, in light and dark alike (#612). At the top
+ * of the page there is no bar at all: a deeper sky behind the logo, and the pill, *Sign in* and the menu button in light
+ * glass with the hero's ink. Once the page scrolls, a bar of smoked glass, with the pill and the buttons outlined in
+ * cream on it. `data-look` says which: `clear` or `smoke`. The links, their targets and the phone's menu are the same
+ * as on every other page.
  */
 export function SiteHeader({ app = false, hero }: { app?: boolean; hero?: HeaderHero }) {
   const s = useStyles();
-  const over = useOverHero(Boolean(hero));
   const scrolled = useScrolled();
-  const link = hero ? mergeClasses(s.pillLink, over && s.glassLink) : s.wide;
+  const look = hero ? (scrolled ? 'smoke' : 'clear') : undefined;
+  const clear = look === 'clear';
+  const smoke = look === 'smoke';
+  const button = clear ? s.glassButton : smoke ? s.smokeButton : undefined;
+  const link = hero ? mergeClasses(s.pillLink, clear && s.glassLink, smoke && s.smokeLink) : s.wide;
   const links = (
     <>
       {SECTIONS.map((section) => (
@@ -340,23 +393,27 @@ export function SiteHeader({ app = false, hero }: { app?: boolean; hero?: Header
   );
   return (
     <header
-      className={mergeClasses(s.header, hero && s.heroHeader, over && (scrolled ? s.glassBar : s.overHero))}
+      className={mergeClasses(s.header, hero && s.heroHeader, clear && s.clear, smoke && s.smokeBar)}
       data-print="hide"
-      data-look={hero ? (over ? (scrolled ? 'glass' : 'clear') : 'bar') : undefined}
+      data-look={look}
     >
       <div className={mergeClasses(s.bar, hero && s.heroBar)}>
-        <Logo className={over ? s.inkText : undefined} />
+        <Logo className={hero ? mergeClasses(s.heroLogo, clear && s.logoLift) : undefined} />
         <nav className={mergeClasses(s.nav, hero && s.heroNav)} aria-label="Main">
           {!app && (
             <>
-              {hero ? <span className={mergeClasses(s.pill, over && s.glassPill)}>{links}</span> : links}
+              {hero ? (
+                <span className={mergeClasses(s.pill, clear && s.glassPill, smoke && s.smokePill)}>{links}</span>
+              ) : (
+                links
+              )}
               <span className={s.phone}>
-                <PhoneMenu buttonClassName={over ? s.glassButton : undefined} />
+                <PhoneMenu buttonClassName={button} />
               </span>
             </>
           )}
           <span className={s.account}>
-            <HeaderAccount signInClassName={over ? s.glassButton : undefined} />
+            <HeaderAccount buttonClassName={button} />
           </span>
           {hero && (
             <Link href={hero.action.href} className={s.cta}>
@@ -386,7 +443,7 @@ export function SiteHeader({ app = false, hero }: { app?: boolean; hero?: Header
 
 /**
  * The phone's menu: the home page's sections, *Install* and GitHub. `buttonClassName` adds to its button's look (the
- * home page's glass over the hero). A phone turned on its side, or a window made
+ * home page's glass at the top, its smoked glass below). A phone turned on its side, or a window made
  * wider, hides its button from 768 px; the menu then closes, rather than float over the logo beside the header's own
  * links (#345).
  */

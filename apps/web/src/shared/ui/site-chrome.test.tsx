@@ -151,39 +151,6 @@ describe('SiteHeader', () => {
   describe('over the home page’s hero (#571)', () => {
     const HERO = { action: { label: 'Get your brand book', href: '/signup?next=%2Fbrand%2Fstart' } };
 
-    /** An IntersectionObserver the test drives: the hero's entry, and the options it was made with. */
-    function stubObserver() {
-      const made: { callback: IntersectionObserverCallback; options?: IntersectionObserverInit; target?: Element }[] =
-        [];
-      vi.stubGlobal(
-        'IntersectionObserver',
-        class {
-          private readonly entry: (typeof made)[number];
-          constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
-            this.entry = { callback, options };
-            made.push(this.entry);
-          }
-          observe(target: Element) {
-            this.entry.target = target;
-          }
-          unobserve() {}
-          disconnect() {}
-          takeRecords() {
-            return [];
-          }
-        },
-      );
-      // The header's own observer: the one watching the hero (Fluent's components make others).
-      const header = () => made.find((m) => m.target?.hasAttribute('data-hero'))!;
-      return {
-        header,
-        report(isIntersecting: boolean) {
-          const { callback, target } = header();
-          act(() => callback([{ isIntersecting, target } as IntersectionObserverEntry], {} as IntersectionObserver));
-        },
-      };
-    }
-
     function withHero() {
       const hero = document.createElement('section');
       hero.setAttribute('data-hero', '');
@@ -229,25 +196,49 @@ describe('SiteHeader', () => {
       expect(within(banner).getByRole('link', { name: 'Install' })).toHaveAttribute('data-appearance', 'subtle');
     });
 
-    it('is clear over the hero at the top, frosted glass once scrolled, and the usual bar past the hero', () => {
+    it('is clear at the top, and smoked glass once scrolled, all the way down: never the theme’s bar (#612)', () => {
       withHero();
-      const observer = stubObserver();
       render(<SiteHeader hero={HERO} />);
       const banner = screen.getByRole('banner');
 
       expect(banner).toHaveAttribute('data-look', 'clear');
-      // The hero counts as under the header until its bottom passes the 64-pixel bar.
-      expect(observer.header().options?.rootMargin).toBe('-64px 0px 0px 0px');
-      expect(observer.header().target).toBe(document.querySelector('[data-hero]'));
-
       scrollTo(120);
-      expect(banner).toHaveAttribute('data-look', 'glass');
-      observer.report(false);
-      expect(banner).toHaveAttribute('data-look', 'bar');
-      observer.report(true);
-      expect(banner).toHaveAttribute('data-look', 'glass');
+      expect(banner).toHaveAttribute('data-look', 'smoke');
+      // Far past the hero, over the night of the page and its footer, it is still the smoked glass.
+      scrollTo(9000);
+      expect(banner).toHaveAttribute('data-look', 'smoke');
       scrollTo(0);
       expect(banner).toHaveAttribute('data-look', 'clear');
+    });
+
+    it('opens smoked when the page opens scrolled, as a link to one of its sections does', () => {
+      withHero();
+      Object.defineProperty(window, 'scrollY', { value: 2400, configurable: true });
+      render(<SiteHeader hero={HERO} />);
+      expect(screen.getByRole('banner')).toHaveAttribute('data-look', 'smoke');
+    });
+
+    it('changes the look of the logo, the pill, Sign in and the menu button with it, and not the way in', async () => {
+      withHero();
+      render(<SiteHeader hero={HERO} />);
+      const banner = screen.getByRole('banner');
+      const signIn = await within(banner).findByRole('link', { name: 'Sign in' });
+      const parts = () =>
+        [
+          within(banner).getByRole('link', { name: 'Xomoni' }),
+          within(banner).getByRole('link', { name: 'How it works' }).parentElement!,
+          within(banner).getByRole('link', { name: 'How it works' }),
+          signIn,
+          within(banner).getByRole('button', { name: 'Menu' }),
+          within(banner).getByRole('link', { name: HERO.action.label }),
+        ].map((part) => part.className);
+
+      const clear = parts();
+      scrollTo(120);
+      const smoke = parts();
+      expect(smoke.slice(0, 5).map((look, i) => look === clear[i])).toEqual([false, false, false, false, false]);
+      // The orange way in is the same on the sky and on the smoked glass.
+      expect(smoke[5]).toBe(clear[5]);
     });
 
     it('opens the same phone menu, with every link', async () => {

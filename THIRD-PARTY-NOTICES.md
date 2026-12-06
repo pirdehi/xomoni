@@ -37,4 +37,6 @@ The letters of Xomoni's logotype are outlines of Outfit Medium (Copyright 2021 T
 
 Two of them, Fraunces and Inter, are also the home page's hero's fonts (#571, `apps/web/src/modules/landing/ui/hero-fonts.ts`), self-hosted the same way.
 
+The share cards under a shared link (#513) are drawn at build time in Geist Regular, SemiBold and Bold, from the TrueType files in `apps/web/src/shared/ui/fonts/`, with their license beside them (`OFL.txt`), so a build needs no network; no browser loads those files, only the cards' pictures.
+
 The files are the ones Google Fonts publishes for each family's Latin subset, served unmodified, and never sold on their own. Adding a font to the list means adding its license file here, which `apps/web/src/modules/brand/domain/fonts.test.ts` checks.

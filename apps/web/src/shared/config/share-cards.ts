@@ -1,8 +1,9 @@
 /**
  * The words on xomoni.com's share cards (#513): the picture LinkedIn, Facebook, X, WhatsApp, Telegram, Slack, Discord,
  * iMessage, Bluesky and Mastodon show under a shared link. Each card's words come from its page, so a card never says
- * more than the page does (the risks card is `@xomoni/consent`'s title, which a test checks); `shared/ui/share-card.tsx`
- * draws them.
+ * more than the page does, with the brand book switched on or off (the home card is the home page's title and its
+ * hero's four questions, the risks card `@xomoni/consent`'s title and section titles, which tests check);
+ * `shared/ui/share-card.tsx` draws them.
  */
 import { SITE_CARD_ALT } from './page-metadata';
 
@@ -10,16 +11,17 @@ import { SITE_CARD_ALT } from './page-metadata';
 export interface ShareCardText {
   /** The page's name in a small label above the headline; none on the home page, whose headline is the product. */
   label?: string;
-  /** The headline's first line, in the text color. */
+  /** The headline's first line. */
   headline: string;
-  /** The headline's second line, in Xomoni's blue. */
+  /** The headline's second line. */
   accent: string;
-  /** One or two short sentences under the headline. */
+  /**
+   * One or two short sentences under the headline, in at most two lines: each `\n` starts the second line, so a card
+   * never leaves one word alone on a line.
+   */
   subline: string;
-  /** Two or three short facts under the subline, each true today; together they fit the middle square. */
+  /** One to three short facts under the subline, each true today; together they fit the middle square. */
   facts: readonly string[];
-  /** Whether the dashboard's numbers show at the card's foot, under the facts. */
-  dashboard: boolean;
   /** The card's text alternative (`og:image:alt`, `twitter:image:alt`): what it says, for people who can't see it. */
   alt: string;
 }
@@ -35,43 +37,38 @@ export const SHARE_CARDS: Readonly<Record<ShareCardName, ShareCardText>> = {
   home: {
     headline: 'Your Brand',
     accent: 'Management System',
-    subline: 'Starting with X: find, understand and clean up what you have posted.',
-    facts: ['No X password', 'Free and open source'],
-    dashboard: true,
+    subline: 'Who am I? What’s my purpose?\nWhat are my core values? What’s my legacy?',
+    facts: ['Your brand book first', 'Free and open source'],
     alt: SITE_CARD_ALT,
   },
   install: {
     label: 'Install',
     headline: 'Install Xomoni',
     accent: 'in your browser',
-    subline: 'It runs as an extension in Chrome, Edge or Brave, on your own computer.',
-    facts: ['No X password', 'Free and open source'],
-    dashboard: true,
+    subline: 'Xomoni runs as an extension\nin your own browser, on your own computer.',
+    facts: ['Chrome, Edge or Brave', 'Free and open source'],
     alt: altOf(
       'Install',
-      'install Xomoni in your browser. It runs as an extension in Chrome, Edge or Brave, on your own computer. No X password. Free and open source.',
+      'install Xomoni in your browser. Xomoni runs as an extension in your own browser, on your own computer. Chrome, Edge or Brave. Free and open source.',
     ),
   },
   risks: {
     label: 'Risks',
     headline: 'Before you start:',
     accent: 'the risks',
-    subline:
-      'What to know before Xomoni acts on your X account: X’s rules, the risk that remains, and what Xomoni never does.',
-    facts: ['You approve every deletion', 'Deletions on X are permanent'],
-    dashboard: false,
+    subline: 'What to know before Xomoni\nacts on your X account.',
+    facts: ['Deletions are permanent', 'At your own risk'],
     alt: altOf(
       'Risks',
-      'before you start, the risks. What to know before Xomoni acts on your X account: X’s rules, the risk that remains, and what Xomoni never does. You approve every deletion, and deletions on X are permanent.',
+      'before you start, the risks. What to know before Xomoni acts on your X account. Deletions are permanent, and you use it at your own risk.',
     ),
   },
   privacy: {
     label: 'Privacy Policy',
     headline: 'Your posts and likes',
     accent: 'stay on your computer',
-    subline: 'An account is optional. Without one, nothing is sent to us at all.',
+    subline: 'An account is optional.\nWithout one, nothing is sent to us at all.',
     facts: ['No ads', 'No selling of data', 'No tracking cookies'],
-    dashboard: false,
     alt: altOf(
       'Privacy Policy',
       'your posts and likes stay on your computer. An account is optional, and without one nothing is sent to us at all. No ads, no selling of data, no tracking cookies.',
@@ -81,12 +78,11 @@ export const SHARE_CARDS: Readonly<Record<ShareCardName, ShareCardText>> = {
     label: 'Terms of Use',
     headline: 'Use it on your',
     accent: 'own account',
-    subline: 'You decide what to delete and when. Deletions on X are permanent, and Xomoni comes with no warranty.',
+    subline: 'You decide what to delete and when.\nXomoni comes with no warranty.',
     facts: ['Free and open source', 'MIT license'],
-    dashboard: false,
     alt: altOf(
       'Terms of Use',
-      'use it on your own account. You decide what to delete and when. Deletions on X are permanent, and Xomoni comes with no warranty. Free and open source, MIT license.',
+      'use it on your own account. You decide what to delete and when, and Xomoni comes with no warranty. Free and open source, MIT license.',
     ),
   },
 };

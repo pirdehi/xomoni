@@ -44,7 +44,7 @@ export const SHARE_CARD_TYPE = 'image/png';
 
 /** The alt text of the site's own card, the home page's, which pages without a card of their own show too. */
 export const SITE_CARD_ALT =
-  'Xomoni, Your Brand Management System: find, understand and clean up what you have posted on X, from your own computer. Free and open source.';
+  'Xomoni, Your Brand Management System. Who am I? What’s my purpose? What are my core values? What’s my legacy? Your brand book first. Free and open source.';
 
 /**
  * The site's card, served by `app/opengraph-image.tsx`, for a public page without a card of its own. A page with its

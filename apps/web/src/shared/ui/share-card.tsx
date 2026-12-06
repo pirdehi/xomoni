@@ -4,11 +4,12 @@
  * `next/og`'s `ImageResponse`, once, at build time: the card reads only files in the repository, never a request, a
  * cookie or anyone's data.
  *
- * The mark, the name and the message sit in the middle 630 × 630, so an app that crops the card to a square (WhatsApp,
- * Telegram, iMessage) keeps them; the headline is 56 px, so it still reads at about 26 px in LinkedIn's 552 px wide
- * feed. The font is
- * Geist, the site's own, from `fonts/` (SIL Open Font License, `fonts/OFL.txt`), read from disk so a build needs no
- * network. Colors are Xomoni's theme's (`@xomoni/fluent-theme`) in light mode, on the site's page color.
+ * The card is in Xomoni's brand (the console's brand book, #599): the logotype in colour from `public/brand-kit`, which
+ * `apps/extension/scripts/make-icons.mjs` writes from the one drawing (ADR-0054), the logo's ink and four colours, and
+ * Geist, the website's typeface, from `fonts/` (SIL Open Font License, `fonts/OFL.txt`), read from disk so a build
+ * needs no network. The logotype, the headline and the subline sit in the middle 630 × 630, so an app that crops the
+ * card to a square (WhatsApp, Telegram, iMessage) keeps them; the headline is 56 px, so it still reads at about 26 px
+ * in LinkedIn's 552 px wide feed.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -16,18 +17,24 @@ import { ImageResponse } from 'next/og';
 import { SHARE_CARD_SIZE } from '@/shared/config/page-metadata';
 import type { ShareCardText } from '@/shared/config/share-cards';
 
-/** The colors a card uses: the site's page color, Fluent's light text colors and Xomoni's blue (`XOMONI_BRAND`). */
+/**
+ * The colours a card uses: white, the logo's ink and its four colours (`LOGO_COLOURS` in the brand book), and a grey
+ * for the subline that reads at AA on white. `share-card.test.tsx` pins the four to the logo's own files.
+ */
 export const CARD_COLORS = {
-  page: '#f4f4f1',
+  ground: '#ffffff',
   surface: '#ffffff',
-  stroke: '#e0e0e0',
-  text: '#242424',
-  muted: '#424242',
-  brand: '#266bbf',
-  brandTint: '#ecf2f9',
-  glow: 'rgba(67, 135, 219, 0.16)',
-  glowFade: 'rgba(67, 135, 219, 0)',
+  ink: '#121514',
+  muted: '#4a5250',
+  stroke: '#e2e6e4',
+  red: '#f04438',
+  yellow: '#fdb022',
+  green: '#12b76a',
+  blue: '#2e90fa',
 } as const;
+
+/** The logo's four colours in the order of its arms: upper left, upper right, lower left, lower right. */
+export const ARM_COLORS = [CARD_COLORS.red, CARD_COLORS.yellow, CARD_COLORS.green, CARD_COLORS.blue] as const;
 
 /** The square in the middle of the card that every crop keeps: as tall as the card, centered. */
 export const SAFE_ZONE = {
@@ -35,11 +42,14 @@ export const SAFE_ZONE = {
   width: SHARE_CARD_SIZE.height,
 } as const;
 
-/** The dashboard's screenshot (`public/screens/overview.png`, 1440 × 1000, taken from demo data) and the part shown. */
-const SHOT = { width: 1440, height: 1000, numbers: { left: 296, top: 245, width: 1088 } } as const;
+/** The logotype's height on a card, in pixels; its width follows from its drawing's own proportions. */
+export const LOGOTYPE_HEIGHT = 58;
 
-/** The dashboard's numbers at the card's foot: this wide, and this much of them above the card's lower edge. */
-const PEEK = { width: 900, visible: 112 } as const;
+/**
+ * The logotype a card draws: the colour version for light grounds, as `make-icons.mjs` writes it from the drawing
+ * (`tooling/brand.test.mjs` checks it), relative to the app's folder.
+ */
+export const LOGOTYPE_FILE = 'public/brand-kit/xomoni-logotype-colour.svg';
 
 /**
  * The files a card reads, from the app's folder: the working directory of `next build`, `next start` and the tests.
@@ -50,12 +60,27 @@ const read = {
   regular: () => readFileSync(join(process.cwd(), 'src/shared/ui/fonts/Geist-Regular.ttf')),
   semibold: () => readFileSync(join(process.cwd(), 'src/shared/ui/fonts/Geist-SemiBold.ttf')),
   bold: () => readFileSync(join(process.cwd(), 'src/shared/ui/fonts/Geist-Bold.ttf')),
-  logo: () => readFileSync(join(process.cwd(), 'public/logo.png')),
-  dashboard: () => readFileSync(join(process.cwd(), 'public/screens/overview.png')),
+  logotype: () => readFileSync(join(process.cwd(), 'public/brand-kit/xomoni-logotype-colour.svg')),
 };
 
-/** A PNG as a data URL, which `ImageResponse` draws without fetching anything. */
-const dataUrl = (png: Buffer) => `data:image/png;base64,${png.toString('base64')}`;
+/** An SVG file as a data URL, which `ImageResponse` draws without fetching anything. */
+const svgDataUrl = (svg: Buffer) => `data:image/svg+xml;base64,${svg.toString('base64')}`;
+
+/**
+ * An SVG's width over its height, from its `viewBox`, so the logotype is drawn at its own proportions, never
+ * stretched (the brand book's first rule). Throws for an SVG without a usable `viewBox`: a card is better not built
+ * than built with a distorted logo.
+ */
+export function viewBoxAspect(svg: string): number {
+  const match = /<svg\b[^>]*\sviewBox="([^"]+)"/.exec(svg);
+  const [, , width, height] = (match?.[1] ?? '')
+    .trim()
+    .split(/[\s,]+/)
+    .map(Number);
+  if (width === undefined || height === undefined || !(width > 0) || !(height > 0))
+    throw new Error('The logotype has no viewBox with a positive width and height');
+  return width / height;
+}
 
 /** Geist in the three weights a card uses, from the app's own copy. */
 function fonts() {
@@ -66,97 +91,37 @@ function fonts() {
   ];
 }
 
-/** The pictures a card draws: Xomoni's mark and, for some cards, the dashboard's screenshot. */
-interface CardPictures {
-  logo: string;
-  dashboard: string | null;
-}
-
-/** The dashboard's row of numbers, framed like a window, rising from the card's lower edge behind the words. */
-function DashboardPeek({ src }: { src: string }) {
-  const scale = PEEK.width / SHOT.numbers.width;
-  return (
-    <div
-      style={{
-        position: 'absolute',
-        left: (SHARE_CARD_SIZE.width - PEEK.width) / 2 - 14,
-        top: SHARE_CARD_SIZE.height - PEEK.visible,
-        width: PEEK.width + 28,
-        height: PEEK.visible + 40,
-        display: 'flex',
-        padding: 14,
-        borderRadius: 18,
-        background: CARD_COLORS.surface,
-        border: `1px solid ${CARD_COLORS.stroke}`,
-        boxShadow: '0 -8px 40px rgba(36, 36, 36, 0.08)',
-        overflow: 'hidden',
-      }}
-    >
-      <div
-        style={{
-          display: 'flex',
-          width: PEEK.width,
-          height: PEEK.visible,
-          backgroundImage: `url(${src})`,
-          backgroundSize: `${SHOT.width * scale}px ${SHOT.height * scale}px`,
-          backgroundPosition: `${-SHOT.numbers.left * scale}px ${-SHOT.numbers.top * scale}px`,
-          backgroundRepeat: 'no-repeat',
-        }}
-      />
-    </div>
-  );
+/** The pictures a card draws: Xomoni's logotype, as a data URL, with its width over its height. */
+export interface CardPictures {
+  logotype: string;
+  logotypeAspect: number;
 }
 
 /**
- * One shoe print of Xomoni's mark (`apps/extension/scripts/icon.mjs`), in the mark's own units, toes up: the sole's two
- * ellipses and the heel with its flat front. `side` mirrors it: 1 the right foot, −1 the left. A function, not a
- * component: `ImageResponse` takes only plain elements inside an `<svg>`.
+ * The four colours of the logo's arms, each a soft wash in its own corner of the card, so the card's corners carry the
+ * figure's colours where its arms point. Strongest in the corners, which a square crop leaves out, and faint to white
+ * behind the words.
  */
-function shoePrint(side: 1 | -1) {
-  return (
-    <g transform={`scale(${side} 1)`}>
-      <ellipse cx="0.04" cy="-0.4" rx="0.38" ry="0.46" />
-      <ellipse cx="-0.03" cy="0.1" rx="0.27" ry="0.34" />
-      <path d="M -0.298 0.52 L 0.258 0.52 A 0.33 0.26 0 1 1 -0.298 0.52 Z" />
-    </g>
-  );
-}
+const WASHES = [
+  `radial-gradient(circle at 0% 0%, ${CARD_COLORS.red}3d 0%, ${CARD_COLORS.red}00 42%)`,
+  `radial-gradient(circle at 100% 0%, ${CARD_COLORS.yellow}4d 0%, ${CARD_COLORS.yellow}00 42%)`,
+  `radial-gradient(circle at 0% 100%, ${CARD_COLORS.green}3d 0%, ${CARD_COLORS.green}00 42%)`,
+  `radial-gradient(circle at 100% 100%, ${CARD_COLORS.blue}3d 0%, ${CARD_COLORS.blue}00 42%)`,
+].join(', ');
 
-/** Where the card's faint steps walk: two pairs at the sides, clear of the middle square and of the dashboard. */
-const TRAIL = [
-  { x: 130, y: 330, size: 70 },
-  { x: 1070, y: 170, size: 70 },
-] as const;
-
-/**
- * Xomoni's two steps, large and faint in its blue at each side of the card: the mark's footprint, walking up and to
- * the right as on the mark, the newer step ahead.
- */
-function Footprints() {
+/** The logo's four colours as a short rule of four bars, under the headline. */
+function ColourRule() {
   return (
-    <svg
-      width={SHARE_CARD_SIZE.width}
-      height={SHARE_CARD_SIZE.height}
-      viewBox={`0 0 ${SHARE_CARD_SIZE.width} ${SHARE_CARD_SIZE.height}`}
-      style={{ position: 'absolute', left: 0, top: 0 }}
-    >
-      {TRAIL.map(({ x, y, size }) => (
-        <g key={`${x},${y}`} transform={`translate(${x} ${y}) rotate(24) scale(${size})`}>
-          <g transform="translate(0.62 -0.56)" fill={CARD_COLORS.brand} opacity={0.1}>
-            {shoePrint(1)}
-          </g>
-          <g transform="translate(-0.62 0.56)" fill={CARD_COLORS.brand} opacity={0.055}>
-            {shoePrint(-1)}
-          </g>
-        </g>
+    <div style={{ display: 'flex', gap: 8, marginTop: 28 }}>
+      {ARM_COLORS.map((colour) => (
+        <div key={colour} style={{ display: 'flex', width: 36, height: 6, borderRadius: 3, background: colour }} />
       ))}
-    </svg>
+    </div>
   );
 }
 
 /** One card, as `ImageResponse` lays it out (flexbox only, every size in pixels). */
 export function ShareCard({ card, pictures }: { card: ShareCardText; pictures: CardPictures }) {
-  const dashboard = card.dashboard ? pictures.dashboard : null;
   return (
     <div
       style={{
@@ -164,22 +129,19 @@ export function ShareCard({ card, pictures }: { card: ShareCardText; pictures: C
         height: '100%',
         position: 'relative',
         display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
         fontFamily: 'Geist',
-        color: CARD_COLORS.text,
-        background: CARD_COLORS.page,
-        backgroundImage: `radial-gradient(ellipse 70% 80% at 50% 0%, ${CARD_COLORS.glow}, ${CARD_COLORS.glowFade})`,
+        color: CARD_COLORS.ink,
+        background: CARD_COLORS.ground,
+        backgroundImage: WASHES,
       }}
     >
-      <Footprints />
       <div
         style={{
           position: 'absolute',
           left: SAFE_ZONE.left,
           top: 0,
           width: SAFE_ZONE.width,
-          height: dashboard === null ? SHARE_CARD_SIZE.height : SHARE_CARD_SIZE.height - PEEK.visible,
+          height: SHARE_CARD_SIZE.height,
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
@@ -187,29 +149,26 @@ export function ShareCard({ card, pictures }: { card: ShareCardText; pictures: C
           textAlign: 'center',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-          <div
-            style={{
-              display: 'flex',
-              width: 60,
-              height: 60,
-              backgroundImage: `url(${pictures.logo})`,
-              backgroundSize: '60px 60px',
-            }}
-          />
-          <div style={{ fontSize: 44, fontWeight: 700, letterSpacing: '-0.02em' }}>Xomoni</div>
-        </div>
+        <div
+          style={{
+            display: 'flex',
+            width: Math.round(LOGOTYPE_HEIGHT * pictures.logotypeAspect),
+            height: LOGOTYPE_HEIGHT,
+            backgroundImage: `url(${pictures.logotype})`,
+            backgroundSize: '100% 100%',
+            backgroundRepeat: 'no-repeat',
+          }}
+        />
         {card.label !== undefined && (
           <div
             style={{
               display: 'flex',
-              marginTop: 26,
-              padding: '6px 18px',
-              borderRadius: 999,
+              marginTop: 34,
               fontSize: 22,
               fontWeight: 600,
-              color: CARD_COLORS.brand,
-              background: CARD_COLORS.brandTint,
+              letterSpacing: '0.12em',
+              textTransform: 'uppercase',
+              color: CARD_COLORS.muted,
             }}
           >
             {card.label}
@@ -220,41 +179,48 @@ export function ShareCard({ card, pictures }: { card: ShareCardText; pictures: C
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
-            marginTop: card.label === undefined ? 30 : 18,
+            marginTop: card.label === undefined ? 40 : 14,
             fontSize: 56,
             fontWeight: 700,
-            lineHeight: 1.06,
+            lineHeight: 1.08,
             letterSpacing: '-0.035em',
           }}
         >
           <div style={{ display: 'flex' }}>{card.headline}</div>
-          <div style={{ display: 'flex', color: CARD_COLORS.brand }}>{card.accent}</div>
+          <div style={{ display: 'flex' }}>{card.accent}</div>
         </div>
+        <ColourRule />
         <div
           style={{
             display: 'flex',
-            marginTop: 20,
-            maxWidth: 580,
-            fontSize: 28,
-            lineHeight: 1.36,
+            flexDirection: 'column',
+            alignItems: 'center',
+            marginTop: 26,
+            maxWidth: 570,
+            fontSize: 27,
+            lineHeight: 1.38,
             color: CARD_COLORS.muted,
           }}
         >
-          {card.subline}
+          {card.subline.split('\n').map((line) => (
+            <div key={line} style={{ display: 'flex' }}>
+              {line}
+            </div>
+          ))}
         </div>
-        <div style={{ display: 'flex', marginTop: 24, gap: 10 }}>
+        <div style={{ display: 'flex', marginTop: 28, gap: 10 }}>
           {card.facts.map((fact) => (
             <div
               key={fact}
               style={{
                 display: 'flex',
-                padding: '6px 13px',
+                padding: '7px 15px',
                 borderRadius: 999,
-                fontSize: 18,
+                fontSize: 20,
                 fontWeight: 600,
-                color: CARD_COLORS.muted,
+                color: CARD_COLORS.ink,
                 background: CARD_COLORS.surface,
-                border: `1px solid ${CARD_COLORS.stroke}`,
+                border: `1.5px solid ${CARD_COLORS.stroke}`,
               }}
             >
               {fact}
@@ -262,16 +228,16 @@ export function ShareCard({ card, pictures }: { card: ShareCardText; pictures: C
           ))}
         </div>
       </div>
-      {dashboard !== null && <DashboardPeek src={dashboard} />}
     </div>
   );
 }
 
 /**
- * The card as a 1200 × 630 PNG response, for an `opengraph-image.tsx` route's default export. Reads Geist, the mark
- * (`public/logo.png`) and, for a card with `dashboard`, the dashboard's screenshot from the app's files.
+ * The card as a 1200 × 630 PNG response, for an `opengraph-image.tsx` route's default export. Reads Geist and the
+ * logotype (`public/brand-kit/xomoni-logotype-colour.svg`) from the app's files.
  */
 export function shareCardImage(card: ShareCardText): ImageResponse {
-  const pictures = { logo: dataUrl(read.logo()), dashboard: card.dashboard ? dataUrl(read.dashboard()) : null };
+  const logotype = read.logotype();
+  const pictures = { logotype: svgDataUrl(logotype), logotypeAspect: viewBoxAspect(logotype.toString('utf8')) };
   return new ImageResponse(<ShareCard card={card} pictures={pictures} />, { ...SHARE_CARD_SIZE, fonts: fonts() });
 }

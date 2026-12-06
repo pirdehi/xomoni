@@ -1,8 +1,20 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { ReactElement, ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
+import { LOGO_COLOURS } from '@/modules/admin/domain/brand-book';
 import { SHARE_CARD_SIZE } from '@/shared/config/page-metadata';
 import { SHARE_CARDS, type ShareCardName } from '@/shared/config/share-cards';
-import { CARD_COLORS, SAFE_ZONE, ShareCard, shareCardImage } from './share-card';
+import {
+  ARM_COLORS,
+  CARD_COLORS,
+  LOGOTYPE_FILE,
+  LOGOTYPE_HEIGHT,
+  SAFE_ZONE,
+  ShareCard,
+  shareCardImage,
+  viewBoxAspect,
+} from './share-card';
 
 const NAMES = Object.keys(SHARE_CARDS) as ShareCardName[];
 
@@ -13,79 +25,111 @@ function pngSize(bytes: Uint8Array) {
   return { width: view.getUint32(16), height: view.getUint32(20) };
 }
 
+/** An element's props, as the tests read them. */
+type Props = { children?: ReactNode; style?: Record<string, unknown> };
+
+/** Every element of a card's tree, function components rendered, depth first. */
+function elementsOf(node: ReactNode): ReactElement<Props>[] {
+  if (Array.isArray(node)) return (node as ReactNode[]).flatMap(elementsOf);
+  if (!node || typeof node !== 'object' || !('props' in node)) return [];
+  const element = node as ReactElement<Props>;
+  if (typeof element.type === 'function') return elementsOf((element.type as (p: unknown) => ReactNode)(element.props));
+  return [element, ...elementsOf(element.props.children)];
+}
+
 /** Every string a card's element tree holds, in order: what `ImageResponse` writes on it. */
 function textOf(node: ReactNode): string[] {
   if (typeof node === 'string' || typeof node === 'number') return [String(node)];
   if (Array.isArray(node)) return (node as ReactNode[]).flatMap(textOf);
   if (node && typeof node === 'object' && 'props' in node) {
-    const element = node as ReactElement<{ children?: ReactNode }>;
-    if (typeof element.type === 'function') {
-      const render = element.type as (props: unknown) => ReactNode;
-      return textOf(render(element.props));
-    }
+    const element = node as ReactElement<Props>;
+    if (typeof element.type === 'function') return textOf((element.type as (p: unknown) => ReactNode)(element.props));
     return textOf(element.props.children);
   }
   return [];
 }
 
-/** The first element in the tree whose style has `position: absolute` and `left` at `left`. */
-function columnAt(node: ReactNode, left: number): { left: number; width: number } | null {
-  if (Array.isArray(node)) {
-    for (const child of node as ReactNode[]) {
-      const found = columnAt(child, left);
-      if (found) return found;
-    }
-    return null;
-  }
-  if (!node || typeof node !== 'object' || !('props' in node)) return null;
-  const element = node as ReactElement<{ children?: ReactNode; style?: Record<string, unknown> }>;
-  if (typeof element.type === 'function')
-    return columnAt((element.type as (p: unknown) => ReactNode)(element.props), left);
-  const style = element.props.style;
-  if (style?.position === 'absolute' && style.left === left) return { left, width: style.width as number };
-  return columnAt(element.props.children, left);
-}
+/** The logotype's file, as the card reads it from the app's folder (the tests' working directory). */
+const LOGOTYPE_SVG = readFileSync(join(process.cwd(), LOGOTYPE_FILE), 'utf8');
 
-const PICTURES = { logo: 'data:image/png;base64,AA==', dashboard: 'data:image/png;base64,AA==' };
+const PICTURES = { logotype: 'data:image/svg+xml;base64,AA==', logotypeAspect: 3.5 };
 
 describe('ShareCard (#513)', () => {
-  it('writes the mark’s name, the page’s label, both headline lines, the subline and the facts', () => {
+  it('writes the page’s label, both headline lines, the subline’s lines and the facts, and nothing else', () => {
     for (const name of NAMES) {
       const card = SHARE_CARDS[name];
-      const text = textOf(<ShareCard card={card} pictures={PICTURES} />);
-      expect(text, name).toEqual(
-        [
-          'Xomoni',
-          ...(card.label === undefined ? [] : [card.label]),
-          card.headline,
-          card.accent,
-          card.subline,
-          ...card.facts,
-        ].filter(Boolean),
-      );
+      expect(textOf(<ShareCard card={card} pictures={PICTURES} />), name).toEqual([
+        ...(card.label === undefined ? [] : [card.label]),
+        card.headline,
+        card.accent,
+        ...card.subline.split('\n'),
+        ...card.facts,
+      ]);
     }
   });
 
-  it('keeps the name and the message in the middle square, which every crop keeps', () => {
+  it('keeps the logotype, the headline and the message in the middle square, which every crop keeps', () => {
     expect(SAFE_ZONE).toEqual({ left: 285, width: 630 });
-    const column = columnAt(<ShareCard card={SHARE_CARDS.home} pictures={PICTURES} />, SAFE_ZONE.left);
-    expect(column).toEqual({ left: 285, width: 630 });
+    const column = elementsOf(<ShareCard card={SHARE_CARDS.home} pictures={PICTURES} />).find(
+      (element) => element.props.style?.position === 'absolute',
+    );
+    expect(column?.props.style).toMatchObject({ left: 285, top: 0, width: 630, height: 630 });
+    // Everything on the card is inside that column: it is the only box placed on its own.
+    const texts = textOf(column!.props.children);
+    expect(texts).toEqual(textOf(<ShareCard card={SHARE_CARDS.home} pictures={PICTURES} />));
   });
 
-  it('uses the site’s page color and Xomoni’s blue', () => {
-    expect(CARD_COLORS.page).toBe('#f4f4f1');
-    expect(CARD_COLORS.brand).toBe('#266bbf');
+  it('draws the logotype at its own proportions, never stretched', () => {
+    const logo = elementsOf(<ShareCard card={SHARE_CARDS.privacy} pictures={PICTURES} />).find(
+      (element) => element.props.style?.backgroundImage === `url(${PICTURES.logotype})`,
+    );
+    expect(logo?.props.style).toMatchObject({ height: LOGOTYPE_HEIGHT, width: Math.round(LOGOTYPE_HEIGHT * 3.5) });
   });
 
-  it('draws the dashboard only for a card that asks for it and has the picture', () => {
-    // The dashboard's frame is the one absolute box that starts 136 px from the left: (1200 − 900) / 2 − 14.
-    const peek = (name: ShareCardName, dashboard: string | null) =>
-      columnAt(<ShareCard card={SHARE_CARDS[name]} pictures={{ ...PICTURES, dashboard }} />, 136);
-    expect(SHARE_CARDS.home.dashboard).toBe(true);
-    expect(peek('home', PICTURES.dashboard)).not.toBeNull();
-    expect(peek('home', null)).toBeNull();
-    expect(SHARE_CARDS.privacy.dashboard).toBe(false);
-    expect(peek('privacy', PICTURES.dashboard)).toBeNull();
+  it('uses the logo’s ink and its four colours, as the brand book and the logo’s own file have them', () => {
+    const hex = (name: string) => LOGO_COLOURS.find((colour) => colour.name === name)?.hex.toLowerCase();
+    expect(CARD_COLORS).toMatchObject({
+      red: hex('Red'),
+      yellow: hex('Yellow'),
+      green: hex('Green'),
+      blue: hex('Blue'),
+      ink: hex('Ink'),
+    });
+    for (const colour of [...ARM_COLORS, CARD_COLORS.ink]) expect(LOGOTYPE_SVG, colour).toContain(colour);
+    expect(ARM_COLORS).toEqual([CARD_COLORS.red, CARD_COLORS.yellow, CARD_COLORS.green, CARD_COLORS.blue]);
+  });
+
+  it('writes the subline in a grey that reads at AA on the card’s white', () => {
+    const luminance = (hex: string) => {
+      const [r, g, b] = [1, 3, 5].map((i) => {
+        const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      }) as [number, number, number];
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const ratio = (luminance(CARD_COLORS.ground) + 0.05) / (luminance(CARD_COLORS.muted) + 0.05);
+    expect(ratio).toBeGreaterThan(4.5);
+  });
+});
+
+describe('viewBoxAspect (#513)', () => {
+  it('reads the logotype’s width over its height from its viewBox', () => {
+    expect(viewBoxAspect(LOGOTYPE_SVG)).toBeCloseTo(3.5, 1);
+    expect(viewBoxAspect('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -970 200 100">')).toBe(2);
+    expect(viewBoxAspect('<svg viewBox="0,0,30,10" role="img">')).toBe(3);
+  });
+
+  it('refuses an SVG with no viewBox, or one with no width or height, rather than draw a distorted logo', () => {
+    for (const svg of [
+      '<svg xmlns="http://www.w3.org/2000/svg">',
+      '<svg viewBox="0 0 100">',
+      '<svg viewBox="0 0 0 100">',
+      '<svg viewBox="0 0 100 -5">',
+      '<svg viewBox="0 0 wide tall">',
+      '<path viewBox="0 0 100 100"/>',
+      '',
+    ])
+      expect(() => viewBoxAspect(svg), svg).toThrow(/no viewBox/);
   });
 });
 
@@ -104,5 +148,12 @@ describe('shareCardImage (#513)', () => {
     const first = new Uint8Array(await shareCardImage(SHARE_CARDS.terms).arrayBuffer());
     const second = new Uint8Array(await shareCardImage(SHARE_CARDS.terms).arrayBuffer());
     expect(second).toEqual(first);
+  });
+
+  it('draws a different card for each page', async () => {
+    const cards = await Promise.all(
+      NAMES.map(async (name) => Buffer.from(await shareCardImage(SHARE_CARDS[name]).arrayBuffer()).toString('base64')),
+    );
+    expect(new Set(cards).size).toBe(NAMES.length);
   });
 });

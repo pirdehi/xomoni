@@ -26,7 +26,7 @@ describe('AuthModal, the sign-in window over a page (#605, ADR-0059)', () => {
     setLocation('/login');
   });
 
-  it.each(['/login', '/signup', '/forgot-password'])(
+  it.each(['/login', '/signup', '/forgot-password', '/login/two-factor'])(
     'is a modal dialog named by the window’s title at %s',
     async (path) => {
       setLocation(path);
@@ -43,7 +43,7 @@ describe('AuthModal, the sign-in window over a page (#605, ADR-0059)', () => {
     },
   );
 
-  it.each(['/', '/reset-password', '/login/two-factor', '/auth/confirm', '/brand', '/product/login'])(
+  it.each(['/', '/reset-password', '/auth/confirm', '/brand', '/product/login'])(
     'is not there at %s, where the slot only remembers the window',
     (path) => {
       setLocation(path);

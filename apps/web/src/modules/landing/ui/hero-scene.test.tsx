@@ -19,8 +19,8 @@ import css from './home-hero.module.css';
 
 // The scene as the server sends it: static markup, parsed back into a document to read it (no styles: the tests'
 // DOM takes none, so the motion rules are checked on the classes each layer carries).
-function scene(): Document {
-  return new DOMParser().parseFromString(renderToStaticMarkup(<HeroScene />), 'text/html');
+function scene(paint?: string): Document {
+  return new DOMParser().parseFromString(renderToStaticMarkup(<HeroScene paint={paint} />), 'text/html');
 }
 
 /** A class of the hero's CSS Module, which must exist. */
@@ -117,6 +117,20 @@ describe('HeroScene (#571)', () => {
     const used = [...doc.body.innerHTML.matchAll(/url\(#([\w-]+)\)/g)].map((m) => m[1]);
     expect(used.length).toBeGreaterThan(20);
     for (const id of used) expect(ids, `url(#${id})`).toContain(id);
+  });
+
+  it('draws a copy under another prefix with no id of the hero’s, each defined once and each it uses its own (#608)', () => {
+    const doc = scene('painting');
+    const ids = [...doc.querySelectorAll('[id]')].map((element) => element.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const id of ids) expect(id.startsWith('painting-'), id).toBe(true);
+    const used = [...doc.body.innerHTML.matchAll(/url\(#([\w-]+)\)/g)].map((m) => m[1]);
+    for (const id of used) expect(ids, `url(#${id})`).toContain(id);
+    // The same picture: as many definitions and layers as the hero's, the traveller and his grain among them.
+    expect(ids).toHaveLength([...scene().querySelectorAll('[id]')].length);
+    expect(layers(doc).map(part)).toEqual(layers(scene()).map(part));
+    expect(ids).toContain('painting-trav-grain');
+    expect(renderToStaticMarkup(<HeroScene paint="hero" />)).toBe(renderToStaticMarkup(<HeroScene />));
   });
 
   it('paints the approved traveller: the trench coat’s figure from its data, placed on the stairs, with its grain', () => {

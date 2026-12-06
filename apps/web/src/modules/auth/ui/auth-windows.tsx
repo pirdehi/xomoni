@@ -1,12 +1,13 @@
-// The windows a visitor can open over a page, whole (#605, #606, ADR-0059): what is in each, in the order a visitor
-// meets it. The sign-in and the sign-up have Google first, the one button that both signs in and signs up; then email
-// and password; then the way to the other window. *Forgot password?* is the third: it asks for an email. The routes put
-// them in the dialog over a page (`modal`) or on a page of their own (`app/login`, `app/signup`,
-// `app/forgot-password`).
-import { Suspense } from 'react';
+// The windows a visitor can open over a page, whole (#605, #606, #608, ADR-0059): what is in each, in the order a
+// visitor meets it. The sign-in and the sign-up have Google first, the one button that both signs in and signs up; then
+// email and password; then the way to the other window. *Forgot password?* is the third: it asks for an email. The code
+// from an authenticator app is the fourth, after a password. The routes put them in the dialog over a page (`modal`)
+// or on a page of their own (`app/login`, `app/signup`, `app/forgot-password`); the code's, opened directly, in a
+// dialog over the hero's painting (`app/login/two-factor`).
+import { type ReactNode, Suspense } from 'react';
 import { ROUTES } from '../domain/routes';
 import { AuthLegalNote, AuthLink, AuthSwitchLink, FormSkeleton, NoScriptNote, OrDivider } from './auth-parts';
-import { AuthWindow, AuthWindowNote } from './auth-window';
+import { AuthWindow, AuthWindowNote, type AuthWindowPlace } from './auth-window';
 import { ForgotPasswordForm } from './forgot-password-form';
 import { CallbackError, GoogleButton } from './google-button';
 import { SignInForm } from './sign-in-form';
@@ -97,6 +98,27 @@ export function ForgotPasswordWindow({ modal = false }: Placement) {
           Sign in
         </AuthLink>
       </AuthWindowNote>
+    </AuthWindow>
+  );
+}
+
+/**
+ * The code window (#173, #608): the code from the account's authenticator app, for a sign-in that owes one. `children`
+ * is the form, which the route renders once the server has checked that the session owes a code (a route may ask the
+ * server, a window may not); it waits under a skeleton. In the dialog over a page (`place="dialog"`) it takes the
+ * sign-in window's place after the password, its title an `h2`. Opened directly, it stands in a dialog over the hero's
+ * painting (the default), with a note for a browser with JavaScript off.
+ */
+export function TwoFactorWindow({ place = 'painting', children }: { place?: AuthWindowPlace; children: ReactNode }) {
+  return (
+    <AuthWindow
+      eyebrow="One more step"
+      title="Two-step verification"
+      description="Enter the code from your authenticator app to finish signing in."
+      place={place}
+    >
+      {place !== 'dialog' && <NoScriptNote />}
+      <Suspense fallback={<FormSkeleton />}>{children}</Suspense>
     </AuthWindow>
   );
 }

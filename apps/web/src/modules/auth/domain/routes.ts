@@ -124,6 +124,11 @@ export function twoFactorPath(next?: string | null): string {
   return withNext(ROUTES.twoFactor, next);
 }
 
+/** Whether `path`, with or without its query, is the code page's (#608). */
+export function isTwoFactorPath(path: string): boolean {
+  return path.split(/[?#]/)[0] === ROUTES.twoFactor;
+}
+
 /**
  * Turns an untrusted `next` value into a same-site path, or `fallback`.
  * Rejects absolute URLs, protocol-relative `//host` and backslash tricks, so links in emails

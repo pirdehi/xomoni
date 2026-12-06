@@ -46,8 +46,8 @@ describe('ConfirmEmailLink', () => {
 
     expect(confirmLink).toHaveBeenCalledOnce();
     expect(confirmLink).toHaveBeenCalledWith({ token_hash: TOKEN_HASH, type: 'signup', next: '/dashboard' });
-    expect(router.replace).toHaveBeenCalledWith('/dashboard');
-    expect(router.refresh).toHaveBeenCalled();
+    expect(replacePage).toHaveBeenCalledWith('/dashboard');
+    expect(router.replace).not.toHaveBeenCalled();
   });
 
   it.each(['/auth/landing', '/auth/landing?next=%2Fconnect'])(
@@ -64,16 +64,20 @@ describe('ConfirmEmailLink', () => {
     },
   );
 
-  it('goes through the client router for any other page, such as a path that only starts like the landing', async () => {
-    setLocation('/auth/confirm', `token_hash=${TOKEN_HASH}&type=recovery`);
-    confirmLink.mockResolvedValue({ ok: true, next: '/auth/landingpage' });
-    render(<ConfirmEmailLink action="Continue" />);
+  it.each(['/reset-password', '/login/two-factor?next=%2Freset-password', '/account?email=changed'])(
+    'loads any other page, such as %s, anew too: nothing of the link’s page stays behind it (#608)',
+    async (next) => {
+      setLocation('/auth/confirm', `token_hash=${TOKEN_HASH}&type=recovery`);
+      confirmLink.mockResolvedValue({ ok: true, next });
+      render(<ConfirmEmailLink action="Continue" />);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
 
-    expect(router.replace).toHaveBeenCalledWith('/auth/landingpage');
-    expect(replacePage).not.toHaveBeenCalled();
-  });
+      expect(replacePage).toHaveBeenCalledWith(next);
+      expect(router.replace).not.toHaveBeenCalled();
+      expect(router.refresh).not.toHaveBeenCalled();
+    },
+  );
 
   it('passes missing parameters on as null, for the use case to reject', async () => {
     setLocation('/auth/confirm');

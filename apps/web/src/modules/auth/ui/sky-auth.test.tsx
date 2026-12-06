@@ -67,6 +67,10 @@ describe('SkyAuth, a sign-in page on the home page’s painting (ADR-0058)', () 
     for (const part of ['door', 'door-light', 'stairs', 'traveller']) {
       expect(scene?.querySelector(`[data-part="${part}"]`), part).not.toBeNull();
     }
+    // Its own ids (#608): none of the home page's hero, which Next.js may keep in the same document.
+    const ids = [...(scene?.querySelectorAll('[id]') ?? [])].map((element) => element.id);
+    expect(ids.length).toBeGreaterThan(20);
+    for (const id of ids) expect(id.startsWith('sky-auth-'), id).toBe(true);
     // The words and the form are outside it, so they stay readable.
     expect(scene?.contains(screen.getByRole('heading', { level: 1 }))).toBe(false);
     expect(scene?.contains(screen.getByText('Form'))).toBe(false);

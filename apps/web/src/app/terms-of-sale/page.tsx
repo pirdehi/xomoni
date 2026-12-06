@@ -2,10 +2,16 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { billingPagesOn } from '@/shared/config/billing-pages';
+import { publicPage } from '@/shared/config/page-metadata';
 import { CONTACT_EMAIL } from '@/shared/config/site';
 import { LegalPage } from '@/shared/ui/legal-page';
 
-export const metadata: Metadata = { title: 'Terms of Sale' };
+export const metadata: Metadata = publicPage({
+  path: '/terms-of-sale',
+  title: 'Terms of Sale',
+  description:
+    'The terms of a paid Xomoni plan, sold by Polar as merchant of record. Xomoni stays free and open source: a paid plan opens extra features.',
+});
 
 /**
  * `/terms-of-sale`: the terms of a paid plan (#420, ADR-0042). A draft until the maintainer approves it: the page

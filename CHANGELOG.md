@@ -76,6 +76,8 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Added
 
+- **Links that look like Xomoni when shared** (#513). A link to xomoni.com on LinkedIn, Facebook, X, WhatsApp, Telegram, Slack, Discord, iMessage, Bluesky or Mastodon now shows the page it leads to, with its own title, description and address, instead of the home page's. The home page, /install, /risks, /privacy and /terms each have a card of their own, 1200 × 630 in Xomoni's new brand: the logotype, the page's headline and its message in the middle, so a square thumbnail keeps them, and the logo's four colours in the corners. The home page's card asks its four questions. The other pages show the home page's card. The site also has a favicon.ico of the new mark. Signed-in pages, the brand book's among them, stay out of search engines.
+
 - **Xomoni's own brand book, in the super-admin console** (#599). A new page, *Brand book*, holds Xomoni's visual identity as decided so far: the logo on a light or a dark ground with each version's SVG to download, the logo's and the interface's colours with their values and *Copy*, the typefaces in use, and the logo's rules. It also names what is still to decide and the parts not written yet. Only a super-admin sees it.
 
 - **The brand book in preview** (#564). With `BRAND_BOOK=preview`, xomoni.com shows the brand book to super-admins only, so the journey can be used in production before it opens to everyone. Everyone else sees the site as before.

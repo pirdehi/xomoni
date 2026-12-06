@@ -6,9 +6,11 @@ import { AccountMain, AccountSkeleton } from '@/modules/auth/ui/account-layout';
 import { currentPlan } from '@/modules/billing/server/plan';
 import { BillingSection } from '@/modules/billing/ui/billing-section';
 import { billingPagesOn } from '@/shared/config/billing-pages';
+import { privatePage } from '@/shared/config/page-metadata';
 import { SiteFooter, SiteHeader } from '@/shared/ui/site-chrome';
 
-export const metadata: Metadata = { title: 'Billing' };
+/** Signed in only, so out of search engines and with no address of its own to share (#513). */
+export const metadata: Metadata = privatePage('Billing');
 
 /** The address's query: `checkout=done` when Polar sends the person back after paying. */
 type Props = { searchParams: Promise<{ checkout?: string | string[] }> };

@@ -31,6 +31,29 @@ test.describe('security headers (#8)', () => {
     expect(logo.headers()['cross-origin-resource-policy']).toBe('cross-origin');
   });
 
+  test('let link previews load the share cards and icons, and nothing else (#513)', async ({ request }) => {
+    const embeddable = [
+      '/opengraph-image',
+      '/install/opengraph-image',
+      '/risks/opengraph-image',
+      '/privacy/opengraph-image',
+      '/terms/opengraph-image',
+      '/favicon.ico',
+      '/icon.png',
+      '/apple-icon.png',
+    ];
+    for (const path of embeddable) {
+      const response = await request.get(path);
+      expect(response.status(), path).toBe(200);
+      expect(response.headers()['cross-origin-resource-policy'], path).toBe('cross-origin');
+      // Every other security header still comes with them.
+      expect(response.headers()['x-content-type-options'], path).toBe('nosniff');
+      expect(response.headers()['content-security-policy'], path).toContain("frame-ancestors 'none'");
+    }
+    for (const path of ['/install', '/privacy', '/screens/overview.png', '/sitemap.xml'])
+      expect((await request.get(path)).headers()['cross-origin-resource-policy'], path).toBe('same-origin');
+  });
+
   test('load every public page and move between them in the app without a violation (#147)', async ({ page }) => {
     for (const path of ['/', '/login', '/signup', '/forgot-password', '/risks', '/privacy', '/terms']) {
       expect((await page.goto(path))?.status(), path).toBe(200);

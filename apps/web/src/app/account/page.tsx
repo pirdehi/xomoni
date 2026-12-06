@@ -8,9 +8,11 @@ import { BillingAccountCard } from '@/modules/billing/ui/billing-section';
 import { hasBrandData } from '@/modules/brand/server/brand-data';
 import { BrandDataCard } from '@/modules/brand/ui/brand-data-card';
 import { billingPagesOn } from '@/shared/config/billing-pages';
+import { privatePage } from '@/shared/config/page-metadata';
 import { SiteFooter, SiteHeader } from '@/shared/ui/site-chrome';
 
-export const metadata: Metadata = { title: 'Account' };
+/** Signed in only, so out of search engines and with no address of its own to share (#513). */
+export const metadata: Metadata = privatePage('Account');
 
 /**
  * `/account`: sign-in email, password, sign-out and account deletion, a way to billing while the pages for paid

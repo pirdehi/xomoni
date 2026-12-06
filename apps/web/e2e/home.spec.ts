@@ -30,12 +30,15 @@ test.describe('the home page: Your Brand Management System (#548, #528, #313)', 
     expect(await meta(page, 'description')).not.toContain('starting with X');
     expect(await meta(page, 'og:title')).toBe('Xomoni — Your Brand Management System');
     expect(await meta(page, 'og:description')).toContain(description);
-    expect(await meta(page, 'og:image')).toBe('https://xomoni.com/screens/overview.png');
+    // The home page's own share card (#513), drawn for links, not the dashboard's screenshot.
+    expect(await meta(page, 'og:image')).toMatch(/^https:\/\/xomoni\.com\/opengraph-image(\?\w+)?$/);
+    expect(await meta(page, 'og:url')).toBe('https://xomoni.com');
 
-    // Another page keeps its own title for sharing, not the home page's, and the site's own description.
+    // Another page keeps its own title and address for sharing, not the home page's.
     await page.goto('/risks');
     await expect(page).toHaveTitle('Risks · Xomoni');
     expect(await meta(page, 'og:title')).toBe('Risks · Xomoni');
+    expect(await meta(page, 'og:url')).toBe('https://xomoni.com/risks');
   });
 
   test('tells the service in four steps, the brand book, and the tools, with X the only place today', async ({

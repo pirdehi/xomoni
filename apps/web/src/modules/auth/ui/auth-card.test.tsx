@@ -54,10 +54,34 @@ describe('AuthLegalNote', () => {
 });
 
 describe('AuthLink', () => {
-  it('links to the given path', () => {
-    render(<AuthLink href="/signup">Create one</AuthLink>);
+  it('links to the given path, through the client router', () => {
+    render(<AuthLink href="/forgot-password">Forgot password?</AuthLink>);
 
-    expect(screen.getByRole('link', { name: 'Create one' })).toHaveAttribute('href', '/signup');
+    const link = screen.getByRole('link', { name: 'Forgot password?' });
+    expect(link).toHaveAttribute('href', '/forgot-password');
+    expect(link).not.toHaveAttribute('data-nav');
+  });
+
+  it('loads its page anew with reload, so a sign-in linked from an auth page is a page, not a window over it (#605)', () => {
+    render(
+      <AuthLink href="/login" reload>
+        Sign in
+      </AuthLink>,
+    );
+
+    const link = screen.getByRole('link', { name: 'Sign in' });
+    expect(link).toHaveAttribute('href', '/login');
+    expect(link).toHaveAttribute('data-nav', 'reload');
+  });
+
+  it('takes this page’s place in the history with replace', () => {
+    render(
+      <AuthLink href="/signup" replace>
+        Create an account
+      </AuthLink>,
+    );
+
+    expect(screen.getByRole('link', { name: 'Create an account' })).toHaveAttribute('data-nav', 'replace');
   });
 });
 
@@ -83,6 +107,22 @@ describe('AuthSwitchLink (#244)', () => {
       expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
     },
   );
+
+  it('loads the other page on a page of its own, and changes the window in place in the dialog (#605)', () => {
+    setLocation('/login', 'next=/welcome');
+    const { unmount } = render(<AuthSwitchLink href="/signup">Create an account</AuthSwitchLink>);
+    expect(screen.getByRole('link', { name: 'Create an account' })).toHaveAttribute('data-nav', 'reload');
+    unmount();
+
+    render(
+      <AuthSwitchLink href="/signup" inPlace>
+        Create an account
+      </AuthSwitchLink>,
+    );
+    const link = screen.getByRole('link', { name: 'Create an account' });
+    expect(link).toHaveAttribute('data-nav', 'replace');
+    expect(link).toHaveAttribute('href', '/signup?next=%2Fwelcome');
+  });
 });
 
 describe('FormSkeleton', () => {

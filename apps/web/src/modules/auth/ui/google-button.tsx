@@ -13,7 +13,10 @@ const useStyles = makeStyles({
   callback: { marginBottom: tokens.spacingVerticalL },
 });
 
-/** "Continue with Google": starts the OAuth flow from the browser and keeps `?next=` for the return trip. */
+/**
+ * "Continue with Google": starts the OAuth flow from the browser and keeps `?next=` for the return trip. The same
+ * button signs in and signs up: Google's first sign-in creates the account. `data-provider` lets a frame style it.
+ */
 export function GoogleButton({ label = 'Continue with Google' }: { label?: string }) {
   const s = useStyles();
   const next = useSearchParams().get('next');
@@ -36,6 +39,7 @@ export function GoogleButton({ label = 'Continue with Google' }: { label?: strin
         className={s.button}
         onClick={signIn}
         disabled={pending}
+        data-provider="google"
         icon={pending ? <Spinner size="tiny" aria-hidden /> : <GoogleMark />}
       >
         {label}

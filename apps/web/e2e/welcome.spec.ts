@@ -504,10 +504,11 @@ test.describe('the welcome checklist (#244)', { tag: '@task-244' }, () => {
     await checklist(page).getByRole('link', { name: 'Create a free account' }).click();
     await expect(page).toHaveURL(/\/signup\?next=%2Fwelcome$/);
 
-    // The person has an account after all.
-    await page.getByRole('main').getByRole('link', { name: 'Sign in', exact: true }).click();
+    // The person has an account after all. The sign-up opened as a window over this page (#605): its way to the
+    // sign-in is in the window.
+    await page.getByRole('dialog').getByRole('link', { name: 'Sign in', exact: true }).click();
     await expect(page).toHaveURL(/\/login\?next=%2Fwelcome$/);
-    await expect(page.getByRole('main').getByRole('link', { name: 'Create an account' })).toHaveAttribute(
+    await expect(page.getByRole('dialog').getByRole('link', { name: 'Create an account' })).toHaveAttribute(
       'href',
       '/signup?next=%2Fwelcome',
     );

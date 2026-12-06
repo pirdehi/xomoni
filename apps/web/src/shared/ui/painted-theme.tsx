@@ -45,6 +45,7 @@ export const paintedTheme: Theme = {
   colorNeutralStroke1: PAINTING.line,
   colorNeutralStroke1Hover: PAINTING.lineStrong,
   colorNeutralStroke1Pressed: PAINTING.lineStrong,
+  colorNeutralStroke2: PAINTING.line,
   colorNeutralStrokeAccessible: PAINTING.lineStrong,
   colorNeutralStrokeAccessibleHover: PAINTING.ink,
   colorNeutralStrokeAccessiblePressed: PAINTING.ink,

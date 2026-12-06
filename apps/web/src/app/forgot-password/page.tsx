@@ -12,7 +12,10 @@ export default function ForgotPasswordPage() {
       description="Enter the email you use for Xomoni and we’ll send you a link to choose a new password."
       footer={
         <>
-          Remembered it? <AuthLink href="/login">Sign in</AuthLink>
+          Remembered it?{' '}
+          <AuthLink href="/login" reload>
+            Sign in
+          </AuthLink>
         </>
       }
     >

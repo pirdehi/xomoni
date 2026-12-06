@@ -312,6 +312,54 @@ export function PaintFilters({ prefix, fine = false }: { prefix: string; fine?: 
   );
 }
 
+/**
+ * The door's own gradients and filters, under `<prefix>-…` ids: its light and halo, its frame's two faces, the light
+ * spilling down the stairs and their underside, the rough edge of its paint and the blur of its glow. The hero's are
+ * `hero`; a door drawn elsewhere on the same page (`door-vignette.tsx`) takes its own prefix, so no id is there twice.
+ */
+export function DoorDefinitions({ prefix }: { prefix: string }) {
+  return (
+    <>
+      <radialGradient id={`${prefix}-door-light`} cx="1090" cy="640" r="360" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stopColor="#fff8e4" />
+        <stop offset="0.28" stopColor="#ffe0a0" />
+        <stop offset="0.55" stopColor="#f6ad4c" />
+        <stop offset="0.82" stopColor="#d9772b" />
+        <stop offset="1" stopColor="#8f4419" />
+      </radialGradient>
+      <radialGradient id={`${prefix}-door-halo`} cx="1090" cy="560" r="380" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stopColor="#ffe7b0" stopOpacity="0.95" />
+        <stop offset="0.45" stopColor="#ffd590" stopOpacity="0.35" />
+        <stop offset="1" stopColor="#ffd590" stopOpacity="0" />
+      </radialGradient>
+      <linearGradient id={`${prefix}-frame-front`} x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stopColor="#fdf6e8" />
+        <stop offset="0.7" stopColor="#f3e6cd" />
+        <stop offset="1" stopColor="#e9d7b6" />
+      </linearGradient>
+      <linearGradient id={`${prefix}-frame-side`} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#b89f7c" />
+        <stop offset="1" stopColor="#8d7356" />
+      </linearGradient>
+      <linearGradient id={`${prefix}-spill`} x1="0.85" y1="0" x2="0.1" y2="1">
+        <stop offset="0" stopColor="#ffe2a8" stopOpacity="0.95" />
+        <stop offset="1" stopColor="#ffdca0" stopOpacity="0" />
+      </linearGradient>
+      <linearGradient id={`${prefix}-underside`} x1="0.8" y1="0" x2="0.2" y2="1">
+        <stop offset="0" stopColor="#7e8fc0" />
+        <stop offset="1" stopColor="#6f86c4" stopOpacity="0" />
+      </linearGradient>
+      <filter id={`${prefix}-rough`} x="-5%" y="-5%" width="110%" height="110%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="11" result="n" />
+        <feDisplacementMap in="SourceGraphic" in2="n" scale="2.6" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+      <filter id={`${prefix}-glow-blur`} x="-50%" y="-50%" width="200%" height="200%">
+        <feGaussianBlur stdDeviation="22" />
+      </filter>
+    </>
+  );
+}
+
 /** The gradients and filters the layers share, in a zero-size <svg> (not `display: none`, which would void them). */
 function SharedDefinitions() {
   return (
@@ -334,43 +382,8 @@ function SharedDefinitions() {
           <stop offset="0.6" stopColor="#fdf6e8" stopOpacity="0.14" />
           <stop offset="1" stopColor="#fdf6e8" stopOpacity="0" />
         </radialGradient>
-        <radialGradient id="hero-door-light" cx="1090" cy="640" r="360" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#fff8e4" />
-          <stop offset="0.28" stopColor="#ffe0a0" />
-          <stop offset="0.55" stopColor="#f6ad4c" />
-          <stop offset="0.82" stopColor="#d9772b" />
-          <stop offset="1" stopColor="#8f4419" />
-        </radialGradient>
-        <radialGradient id="hero-door-halo" cx="1090" cy="560" r="380" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#ffe7b0" stopOpacity="0.95" />
-          <stop offset="0.45" stopColor="#ffd590" stopOpacity="0.35" />
-          <stop offset="1" stopColor="#ffd590" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id="hero-frame-front" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#fdf6e8" />
-          <stop offset="0.7" stopColor="#f3e6cd" />
-          <stop offset="1" stopColor="#e9d7b6" />
-        </linearGradient>
-        <linearGradient id="hero-frame-side" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#b89f7c" />
-          <stop offset="1" stopColor="#8d7356" />
-        </linearGradient>
-        <linearGradient id="hero-spill" x1="0.85" y1="0" x2="0.1" y2="1">
-          <stop offset="0" stopColor="#ffe2a8" stopOpacity="0.95" />
-          <stop offset="1" stopColor="#ffdca0" stopOpacity="0" />
-        </linearGradient>
-        <linearGradient id="hero-underside" x1="0.8" y1="0" x2="0.2" y2="1">
-          <stop offset="0" stopColor="#7e8fc0" />
-          <stop offset="1" stopColor="#6f86c4" stopOpacity="0" />
-        </linearGradient>
+        <DoorDefinitions prefix="hero" />
         <PaintFilters prefix="hero" />
-        <filter id="hero-rough" x="-5%" y="-5%" width="110%" height="110%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="11" result="n" />
-          <feDisplacementMap in="SourceGraphic" in2="n" scale="2.6" xChannelSelector="R" yChannelSelector="G" />
-        </filter>
-        <filter id="hero-glow-blur" x="-50%" y="-50%" width="200%" height="200%">
-          <feGaussianBlur stdDeviation="22" />
-        </filter>
         <filter id="hero-rim-blur" x="-40%" y="-40%" width="180%" height="180%">
           <feGaussianBlur stdDeviation="0.8" />
         </filter>
@@ -392,6 +405,64 @@ const DOOR_BOX: Box = { x: 910, y: 138, width: 384, height: 626 };
 const DOORWAY_BOX: Box = { x: 978, y: 236, width: 224, height: 556 };
 const SPILL_BOX: Box = { x: 556, y: 716, width: 616, height: 188 };
 const STAIRS_BOX: Box = { x: 512, y: 744, width: 662, height: 264 };
+/** What paints a part of the door: the prefix of its definitions' ids (`DoorDefinitions`), the hero's by default. */
+interface Painted {
+  paint?: string;
+}
+
+/** The warm halo around the door, in the door's own units. */
+export function DoorHalo({ paint = 'hero' }: Painted) {
+  return <circle cx="1090" cy="560" r="380" fill={ref(`${paint}-door-halo`)} />;
+}
+
+/** The door's frame: its shaded side, its cream front around the doorway, and its sill. */
+export function DoorFrame({ paint = 'hero' }: Painted) {
+  return (
+    <g filter={ref(`${paint}-rough`)}>
+      <path d="M978 300 A140 140 0 0 1 1258 300 L1258 726 L978 726 Z" fill={ref(`${paint}-frame-side`)} />
+      <path
+        fill={ref(`${paint}-frame-front`)}
+        fillRule="evenodd"
+        d={`M950 290 A140 140 0 0 1 1230 290 L1230 720 L950 720 Z ${DOORWAY}`}
+      />
+      <path d="M922 720 L1262 720 L1282 734 L942 734 Z" fill="#fbebcc" />
+      <path d="M942 734 L1282 734 L1282 752 L942 752 Z" fill="#c9a57d" />
+    </g>
+  );
+}
+
+/** The light in the doorway, with the shade of its left jamb and two soft beams. */
+export function DoorLight({ paint = 'hero' }: Painted) {
+  return (
+    <g filter={ref(`${paint}-rough`)}>
+      <path d={DOORWAY} fill={ref(`${paint}-door-light`)} />
+      <path d="M1012 325 A78 78 0 0 1 1034 270 L1034 720 L1012 720 Z" fill="#8a4a1f" opacity="0.28" />
+      <g opacity="0.35">
+        <rect x="1052" y="300" width="10" height="420" fill="#fff6dc" filter={ref(`${paint}-glow-blur`)} />
+        <rect x="1112" y="330" width="14" height="390" fill="#fff6dc" filter={ref(`${paint}-glow-blur`)} />
+      </g>
+    </g>
+  );
+}
+
+/** The door's light spilling down the stairs. */
+export function DoorSpill({ paint = 'hero' }: Painted) {
+  return <path d="M1012 720 L1168 720 L1150 900 L560 900 Z" fill={ref(`${paint}-spill`)} />;
+}
+
+/** The twelve stairs down from the door, over their shaded underside. */
+export function Stairs({ paint = 'hero' }: Painted) {
+  const { underside, steps } = GEOMETRY.stairs;
+  return (
+    <g filter={ref(`${paint}-rough`)}>
+      <path d={underside} fill={ref(`${paint}-underside`)} opacity="0.85" />
+      {steps.map((step) => (
+        <path key={step.d} d={step.d} fill={step.fill} />
+      ))}
+    </g>
+  );
+}
+
 /**
  * The traveller's own box, around his back toe (`TRAVELLER_AT`) in canvas units: the figure, about 197 tall, from the
  * tip of his scarf on the left to his far elbow on the right, with the shadows at his feet and room for the grain's edge.
@@ -443,7 +514,7 @@ function Traveller() {
  * feet, the dust, the near clouds and the grain over everything.
  */
 export function HeroScene() {
-  const { far, mid, near, motes, stairs } = GEOMETRY;
+  const { far, mid, near, motes } = GEOMETRY;
   return (
     <div className={css.stage}>
       <SharedDefinitions />
@@ -462,19 +533,10 @@ export function HeroScene() {
         <CloudLayer key={c.id} cloud={c} />
       ))}
       <Layer part="halo" box={HALO_BOX} inShift className={css.glow}>
-        <circle cx="1090" cy="560" r="380" fill={ref('hero-door-halo')} />
+        <DoorHalo />
       </Layer>
       <Layer part="door" box={DOOR_BOX} inShift>
-        <g filter={ref('hero-rough')}>
-          <path d="M978 300 A140 140 0 0 1 1258 300 L1258 726 L978 726 Z" fill={ref('hero-frame-side')} />
-          <path
-            fill={ref('hero-frame-front')}
-            fillRule="evenodd"
-            d={`M950 290 A140 140 0 0 1 1230 290 L1230 720 L950 720 Z ${DOORWAY}`}
-          />
-          <path d="M922 720 L1262 720 L1282 734 L942 734 Z" fill="#fbebcc" />
-          <path d="M942 734 L1282 734 L1282 752 L942 752 Z" fill="#c9a57d" />
-        </g>
+        <DoorFrame />
       </Layer>
       <Layer
         part="door-light"
@@ -483,28 +545,16 @@ export function HeroScene() {
         className={css.glow}
         style={{ '--origin': originIn(DOORWAY_BOX, 1090, 560) }}
       >
-        <g filter={ref('hero-rough')}>
-          <path d={DOORWAY} fill={ref('hero-door-light')} />
-          <path d="M1012 325 A78 78 0 0 1 1034 270 L1034 720 L1012 720 Z" fill="#8a4a1f" opacity="0.28" />
-          <g opacity="0.35">
-            <rect x="1052" y="300" width="10" height="420" fill="#fff6dc" filter={ref('hero-glow-blur')} />
-            <rect x="1112" y="330" width="14" height="390" fill="#fff6dc" filter={ref('hero-glow-blur')} />
-          </g>
-        </g>
+        <DoorLight />
       </Layer>
       {mid.map((c) => (
         <CloudLayer key={c.id} cloud={c} />
       ))}
       <Layer part="spill" box={SPILL_BOX} inShift className={`${css.spill} ${css.screen}`}>
-        <path d="M1012 720 L1168 720 L1150 900 L560 900 Z" fill={ref('hero-spill')} />
+        <DoorSpill />
       </Layer>
       <Layer part="stairs" box={STAIRS_BOX} inShift>
-        <g filter={ref('hero-rough')}>
-          <path d={stairs.underside} fill={ref('hero-underside')} opacity="0.85" />
-          {stairs.steps.map((step) => (
-            <path key={step.d} d={step.d} fill={step.fill} />
-          ))}
-        </g>
+        <Stairs />
       </Layer>
       {/* The prototype gave the aura `opacity="0.34"`, but its breathing animation's opacity overrode it: the approved
           aura breathes between 0.78 and 1, as the door's light does. */}

@@ -8,22 +8,8 @@ import { HERO_FONT_CLASSES } from '@/modules/landing/ui/hero-fonts';
 import { HeroScene } from '@/modules/landing/ui/hero-scene';
 import { PaintedTheme } from '@/shared/ui/painted-theme';
 import { Logo } from '@/shared/ui/site-chrome';
+import { PaintedTitle } from './painted-title';
 import css from './sky-auth.module.css';
-
-/** The squiggle under the title's last word, as under the hero's first question. */
-function Squiggle() {
-  return (
-    <svg className={css.squiggle} viewBox="0 0 400 22" preserveAspectRatio="none" focusable="false" aria-hidden>
-      <path
-        d="M6 12 C 40 2, 70 22, 104 12 S 168 2, 202 12 S 266 22, 300 12 S 364 2, 394 12"
-        fill="none"
-        stroke="#e8622c"
-        strokeWidth="3"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
 
 /**
  * The painted frame of a sign-in page: the logo, a small line over the title (`eyebrow`), the page's h1 with its last
@@ -44,7 +30,6 @@ export function SkyAuth({
   children: ReactNode;
   footer?: ReactNode;
 }) {
-  const cut = title.lastIndexOf(' ');
   return (
     <main className={`${css.page} ${HERO_FONT_CLASSES}`} data-sky-auth="">
       <div className={css.sceneBox} aria-hidden>
@@ -56,17 +41,7 @@ export function SkyAuth({
       <div className={css.copy}>
         <p className={css.eyebrow}>{eyebrow}</p>
         <h1 className={css.title}>
-          {cut < 0 ? (
-            title
-          ) : (
-            <>
-              {title.slice(0, cut + 1)}
-              <span className={css.accent}>
-                <em>{title.slice(cut + 1)}</em>
-                <Squiggle />
-              </span>
-            </>
-          )}
+          <PaintedTitle title={title} />
         </h1>
         <div className={css.card}>
           <PaintedTheme>

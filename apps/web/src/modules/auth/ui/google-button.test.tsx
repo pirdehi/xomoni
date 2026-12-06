@@ -30,6 +30,15 @@ describe('GoogleButton', () => {
     vi.restoreAllMocks();
   });
 
+  it('says which provider it is, for a frame to style it, under either label', () => {
+    const { unmount } = render(<GoogleButton />);
+    expect(screen.getByRole('button', { name: 'Continue with Google' })).toHaveAttribute('data-provider', 'google');
+    unmount();
+
+    render(<GoogleButton label="Sign up with Google" />);
+    expect(screen.getByRole('button', { name: 'Sign up with Google' })).toHaveAttribute('data-provider', 'google');
+  });
+
   it('opens Google and keeps where the person was headed for the return trip', async () => {
     setLocation('/login', 'next=/account');
     startGoogle.mockResolvedValue({ ok: true, url: GOOGLE_URL });

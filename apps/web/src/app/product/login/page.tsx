@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { Suspense } from 'react';
 import { consoleSignInStep } from '@/modules/admin/server/access';
 import { ConsoleSignInForm } from '@/modules/admin/ui/sign-in-form';
@@ -24,7 +23,7 @@ export default function ConsoleSignInPage({ searchParams }: Props) {
       description="Sign in with your Xomoni account."
       footer={
         <>
-          Not on the team? <Link href="/login">Sign in to your account</Link>
+          Not on the team? <a href="/login">Sign in to your account</a>
         </>
       }
     >

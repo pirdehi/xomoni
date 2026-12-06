@@ -306,8 +306,8 @@ function useOverHero(enabled: boolean): boolean {
 }
 
 /**
- * Sticky, translucent site header. Every page gets the account corner (`HeaderAccount`): "Sign in" for visitors,
- * the dashboard and an account menu with "Sign out" for signed-in people. Public pages also link the home page's
+ * Sticky, translucent site header. Every page gets the account corner (`HeaderAccount`): "Sign in" for visitors and
+ * for a sign-in that still owes its code (#610), the dashboard and an account menu with "Sign out" for signed-in people. Public pages also link the home page's
  * sections, GitHub and *Install*; below 768 px those fold into one menu, which Fluent's `Menu` opens and closes with
  * the keyboard, keeping focus inside and returning it to the button (#242), and which closes once the screen is wide
  * enough for the links. Pages of the signed-in app (`app`) show only the account corner.

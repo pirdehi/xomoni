@@ -1,6 +1,6 @@
 'use client';
-// The header's account corner on every page: "Sign in" for visitors; the dashboard and an account menu, with
-// "Sign out", for signed-in people. Fluent UI (ADR-0019).
+// The header's account corner on every page: "Sign in" for visitors, and for a sign-in that still owes its code
+// (#610); the dashboard and an account menu, with "Sign out", for signed-in people. Fluent UI (ADR-0019).
 import {
   Avatar,
   Button,
@@ -52,6 +52,9 @@ const useStyles = makeStyles({
  * their email with the dashboard, the account page and "Sign out". The session comes from this browser's cookie (`watchSessionEmail`),
  * so it only decides what is shown; a placeholder holds the space until it is read. `signInClassName` adds to "Sign
  * in"'s look, such as the home page's glass over its hero (#571).
+ *
+ * Until the code from the account's authenticator app is entered, the person is shown "Sign in" (#610): `/login` then
+ * leads to the code, since the proxy sends a session that owes one there.
  */
 export function HeaderAccount({ signInClassName }: { signInClassName?: string } = {}) {
   const s = useStyles();

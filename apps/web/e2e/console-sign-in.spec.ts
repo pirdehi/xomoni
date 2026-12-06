@@ -342,7 +342,8 @@ test.describe('the console’s sign-in, painted as the home page is (#603)', { t
       expect(await style(email(page), 'color')).toBe(INK);
       expect(await style(main(page).getByRole('link', { name: 'Xomoni', exact: true }), 'color')).toBe(INK);
       expect(await style(main(page).getByRole('link', { name: 'Sign in to your account' }), 'color')).toBe(INK);
-      expect(await style(open(page), 'backgroundColor')).toBe('rgb(194, 74, 28)');
+      // The button fades from its disabled grey to the orange once the security check enables it: read it settled.
+      await expect.poll(() => style(open(page), 'backgroundColor')).toBe('rgb(194, 74, 28)');
       expect(await style(open(page), 'color')).toBe('rgb(255, 248, 238)');
     });
   });

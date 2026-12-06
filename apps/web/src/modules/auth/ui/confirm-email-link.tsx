@@ -82,8 +82,11 @@ export function ConfirmEmailLink() {
       description={copy.description}
       footer={
         <>
-          Link not working? <AuthLink href={ROUTES.signIn}>Sign in</AuthLink> or{' '}
-          <AuthLink href={ROUTES.forgotPassword}>reset your password</AuthLink>.
+          Link not working?{' '}
+          <AuthLink href={ROUTES.signIn} reload>
+            Sign in
+          </AuthLink>{' '}
+          or <AuthLink href={ROUTES.forgotPassword}>reset your password</AuthLink>.
         </>
       }
     >

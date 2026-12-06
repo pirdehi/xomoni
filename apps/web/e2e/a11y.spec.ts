@@ -14,6 +14,8 @@ const PUBLIC = [
   '/install',
   '/welcome',
   '/login',
+  // The console's sign-in, painted as the home page is (#603).
+  '/product/login',
   '/signup',
   '/forgot-password',
   '/connect',

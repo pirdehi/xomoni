@@ -364,6 +364,8 @@ The website is the product, and later the mobile app. After sign-in, a person's 
 | ✅ | The home hero's traveller in a camel trench coat, as the founder approved (hands crossed behind the back), drawn from generated, typed SVG data | [#595](https://github.com/pirdehi/xomoni/issues/595) | [#596](https://github.com/pirdehi/xomoni/pull/596) |
 | ✅ | Xomoni's own brand book in the console: the logo on light and dark grounds with its files, the colours, the typefaces and the rules, with what is still to decide | [#599](https://github.com/pirdehi/xomoni/issues/599) | [#601](https://github.com/pirdehi/xomoni/pull/601) |
 | ✅ | The home page redesigned around one story, on desktop and phone: How it works and four chapters (brand book, content strategy, publishing rhythm, digital footprint) in one sky passing through a day, then values, privacy, questions and the first step | [#577](https://github.com/pirdehi/xomoni/issues/577) | [#578](https://github.com/pirdehi/xomoni/pull/578) |
+| ✅ | The console's sign-in painted as the home page is: the hero's sky and door behind it, the form on a glass card, on desktop and phone | [#603](https://github.com/pirdehi/xomoni/issues/603) | [#604](https://github.com/pirdehi/xomoni/pull/604) |
+| ✅ | Sign in and sign up in a window over the page, painted as the home page is, with Google first; `/login` and `/signup` opened directly are the same window on a page of its own | [#605](https://github.com/pirdehi/xomoni/issues/605) | [#604](https://github.com/pirdehi/xomoni/pull/604) |
 
 ## Dropped
 

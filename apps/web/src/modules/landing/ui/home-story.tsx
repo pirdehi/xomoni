@@ -17,6 +17,7 @@
 // The words that say where a part of the service stands, the brand book's two required lines, the safety rules, the
 // default pace, the risk, what is kept where and the questions are the same as before the redesign (`content.ts`,
 // `domain/`), so the page still never says the brand book is open while its switch (`BRAND_BOOK`) is off.
+import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { BRAND_BOOK_CONTENTS, BRAND_BOOK_LINKS, BRAND_BOOK_SECTION_COUNT } from '@/modules/brand/ui/facts';
 import { type BandSky, type SkyBand, bandSky } from '../domain/day-sky';
@@ -189,12 +190,25 @@ function Arrow({ down = false }: { down?: boolean }) {
   );
 }
 
-/** A call to action as a pill, as the hero draws them. */
+/**
+ * A call to action as a pill, as the hero draws them: a site page through next/link, as the hero's own (so *Sign in*
+ * and the way to an account open their window over this page, #605), the page's own section as a plain link.
+ */
 function Pill({ action, primary = false }: { action: Action; primary?: boolean }) {
-  return (
-    <a href={action.href} className={`${css.pill} ${primary ? css.pillPrimary : css.pillGhost}`}>
+  const className = `${css.pill} ${primary ? css.pillPrimary : css.pillGhost}`;
+  const content = (
+    <>
       {action.label}
       <Arrow down={action.href.startsWith('#')} />
+    </>
+  );
+  return action.href.startsWith('/') ? (
+    <Link href={action.href} className={className}>
+      {content}
+    </Link>
+  ) : (
+    <a href={action.href} className={className}>
+      {content}
     </a>
   );
 }

@@ -1,0 +1,293 @@
+/*
+  The sign-in window (#605, ADR-0059, after ADR-0053 and ADR-0058): a small window of the home page's painting. Its sky
+  is the hero's, deep at the top right and light at the bottom left; the hero's door stands in it
+  (`modules/landing/ui/door-vignette.tsx`), the title is in the hero's serif and ink, and the form is on glass. Its
+  colours are the painting's own, the same in light and dark, so they are written here and not taken from Fluent's
+  theme; inside the card Fluent runs on the painted theme (`shared/ui/painted-theme.tsx`). Rendered on the server, where
+  `makeStyles` can't run. Nothing here moves.
+*/
+
+.window {
+  --ink: #10302a;
+  --ink-soft: #1f3f39;
+  --serif: var(--font-hero-serif), Georgia, serif;
+  --sans: var(--font-hero-sans), system-ui, sans-serif;
+
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 0.78fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  box-sizing: border-box;
+  width: min(100%, 920px);
+  overflow: clip;
+  border-radius: 28px;
+  /* The morning light behind the title, as the hero's veil, over the hero's sky. */
+  background:
+    radial-gradient(110% 80% at 0% 0%, rgb(253 246 232 / 0.6), rgb(253 246 232 / 0) 58%),
+    linear-gradient(205deg, #3568d0 0%, #5a8ce4 38%, #93b8f0 74%, #c4d9f7 100%);
+  box-shadow:
+    0 44px 96px -36px rgb(12 22 64 / 0.7),
+    inset 0 0 0 1px rgb(255 255 255 / 0.32);
+  color: var(--ink);
+  font-family: var(--sans);
+  text-align: start;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* In the dialog: never taller than the screen; the card scrolls. */
+.fit {
+  max-height: calc(100dvh - 32px);
+}
+
+/* 1. The sky, the door and the title. */
+
+.art {
+  position: relative;
+  min-height: 596px;
+  padding: 38px 8px 0 36px;
+}
+
+/* The door's box; its stairs run down to the window's bottom left corner and its clouds past its sides. */
+.door {
+  position: absolute;
+  right: 3%;
+  bottom: 17%;
+  left: 13%;
+  z-index: -1;
+  width: 84%;
+  height: 54%;
+  pointer-events: none;
+}
+
+.eyebrow {
+  margin: 0 0 14px;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+
+.title {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: clamp(34px, 4.2vw, 44px);
+  font-variation-settings:
+    'SOFT' 100,
+    'WONK' 0,
+    'opsz' 144;
+  font-weight: 450;
+  letter-spacing: -0.02em;
+  line-height: 1.06;
+}
+
+/* 2. The form, on glass: the sky and the door's cloud show through its edge. */
+
+.side {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  padding: 14px 14px 14px 0;
+}
+
+/* `min-width: 0`: the security check's frame is 300 px wide even while unseen, and must not widen the card. */
+.card {
+  flex: 1;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  padding: 30px 28px 24px;
+  overflow-y: auto;
+  border: 1px solid rgb(255 255 255 / 0.74);
+  border-radius: 20px;
+  background: linear-gradient(160deg, rgb(255 255 255 / 0.84), rgb(255 255 255 / 0.66));
+  box-shadow:
+    0 26px 52px -30px rgb(20 32 84 / 0.6),
+    inset 0 1px 0 rgb(255 255 255 / 0.85);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(18px) saturate(1.3);
+  overscroll-behavior: contain;
+}
+
+/* Room on its right for the dialog's close button. */
+.lead {
+  margin: 0 0 20px;
+  padding-right: 36px;
+  color: var(--ink-soft);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+/* The form's main button, as tall and as round as the hero's calls to action, with their glow; the theme colours it. */
+.card button[type='submit'] {
+  min-height: 50px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 600;
+  box-shadow: 0 10px 30px -12px rgb(201 76 28 / 0.7);
+}
+
+.card button[type='submit']:disabled {
+  box-shadow: none;
+}
+
+/* Google's button: the same pill, in white, so it is the first thing read. */
+.card button[data-provider] {
+  min-height: 50px;
+  border-color: rgb(16 48 42 / 0.2);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.94);
+  font-size: 16px;
+  font-weight: 600;
+  box-shadow: 0 10px 24px -16px rgb(20 32 84 / 0.6);
+}
+
+.card button[data-provider]:hover:not(:disabled) {
+  border-color: rgb(16 48 42 / 0.5);
+  background: #fff;
+}
+
+/* Links in the card read as links by their line, not by colour: they are in the painting's ink. */
+.card a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.note {
+  margin: 20px 0 0;
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* 3. A page of its own: a pale morning sky, the logo, and the window in the middle. */
+
+.page {
+  --ink: #10302a;
+  --gutter: clamp(12px, 5.6vw, 80px);
+
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  box-sizing: border-box;
+  min-height: 100svh;
+  padding: 0 var(--gutter) 40px;
+  background: linear-gradient(190deg, #b9d0f5 0%, #dbe7fa 46%, #f6eedf 100%);
+  color: var(--ink);
+}
+
+.bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 64px;
+}
+
+.page .logo {
+  color: var(--ink);
+}
+
+.page .logo:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.stage {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  padding: 16px 0 24px;
+}
+
+/*
+  4. Phones: a sheet. The title and the door in a band of sky, then the form. In the dialog the whole sheet scrolls,
+  not the card.
+*/
+
+@media (max-width: 759px) {
+  .window {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    width: min(100%, 480px);
+    border-radius: 24px;
+  }
+
+  .fit {
+    max-height: calc(100dvh - 24px);
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+  }
+
+  .art {
+    min-height: 150px;
+    padding: 24px 50% 22px 22px;
+  }
+
+  .door {
+    right: 15%;
+    bottom: 12px;
+    left: auto;
+    width: 32%;
+    height: calc(100% - 26px);
+  }
+
+  .eyebrow {
+    margin-bottom: 8px;
+    font-size: 11px;
+    letter-spacing: 0.16em;
+  }
+
+  .title {
+    font-size: 30px;
+  }
+
+  .side {
+    padding: 0 10px 10px;
+  }
+
+  .card {
+    padding: 22px 18px 20px;
+    overflow: clip visible;
+  }
+}
+
+/* The smallest phones: a little more room for the form. */
+@media (max-width: 359px) {
+  .side {
+    padding: 0 6px 6px;
+  }
+
+  .card {
+    padding: 20px 14px 18px;
+  }
+}
+
+/*
+  5. A wide, short screen, such as a phone on its side: the two columns stay, the card scrolls, and the door stands
+  smaller on the right of its sky, clear of a smaller title.
+*/
+
+@media (min-width: 760px) and (max-height: 560px) {
+  .art {
+    min-height: 0;
+    padding-top: 26px;
+  }
+
+  .title {
+    font-size: 30px;
+  }
+
+  .door {
+    right: 2%;
+    bottom: 13%;
+    left: 50%;
+    width: 48%;
+    height: 50%;
+  }
+}

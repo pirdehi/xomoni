@@ -6,6 +6,18 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Changed
 
+- **Sign in and sign up without leaving the page, with Google first** (#605, [ADR-0059](docs/adr/0059-sign-in-and-sign-up-in-a-window-over-the-page.md)). *Sign in* and the way to an account, on any page of xomoni.com, now open a window over that page.
+  - The window is a small piece of the home page's painting: its sky with the lit door at the top of its stairs, and the form on glass beside it. It looks the same in light and dark.
+  - *Continue with Google* is the first button when you sign in, and *Sign up with Google* when you sign up; email and password come after it.
+  - The two windows change places without the page moving. Escape, the close button, a click beside the window or the browser's Back closes it, and the page is where you left it.
+  - On a phone the window is a sheet that fits the screen.
+  - `/login` and `/signup` opened directly, from an email or a bookmark, show the same window on a page of its own.
+  - Signing in and signing up work as before: the same fields, the same security check and the same messages.
+- **The console's sign-in, painted as the home page is** (#603, [ADR-0058](docs/adr/0058-a-sign-in-page-on-the-painting.md)). `/product/login` now shows the home page's sky, with the door, the stairs and the traveller, and the form on a glass card beside them; *Open the console* is the home page's orange button.
+  - On a phone, the title comes first, then the door and the traveller, then the form.
+  - It looks the same in light and dark, as the sky does, and nothing on it moves.
+  - Someone who isn't on the team finds *Sign in to your account* under the form.
+  - Signing in works as before: the same fields, the same security check and the same answers.
 - **xomoni.com's home page, redesigned around one story, on desktop and phone** (#577, [ADR-0056](docs/adr/0056-the-home-page-is-painted-throughout.md)). Below the hero, the page tells what Xomoni does in order: your brand book first, then your content strategy, then what to share and when, while your past on X is brought in line with who you are now, so the world sees the value you give.
   - The hero's sky carries on down the page and passes through a day: morning over How it works, noon over the brand book, golden hour over the rhythm, dusk over the footprint, night over the values, privacy and questions, and dawn over the first step, with the hero's door again, far away.
   - How it works shows the four steps on glass cards, each with where it stands and a link to its chapter: the brand book and the strategy in it open with the brand book, the rhythm comes next, and the footprint tools work on X today.

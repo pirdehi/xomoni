@@ -121,31 +121,81 @@ export function AuthLegalNote() {
   );
 }
 
-/** A link styled for auth pages. */
-export function AuthLink({ href, children }: { href: string; children: ReactNode }) {
+/**
+ * A link styled for auth pages. With `reload` it loads its page anew (a plain `<a>`): for a link from a page of the
+ * auth flow to `/login` or `/signup`, which a link followed by the client router would open as a window over that page
+ * (#605, ADR-0059). With `replace` it takes this page's place in the history, without scrolling. `data-nav` says
+ * which: `reload`, `replace`, or none for an ordinary link.
+ */
+export function AuthLink({
+  href,
+  reload = false,
+  replace = false,
+  children,
+}: {
+  href: string;
+  reload?: boolean;
+  replace?: boolean;
+  children: ReactNode;
+}) {
   const s = useStyles();
+  if (reload)
+    return (
+      <a href={href} className={s.link} data-nav="reload">
+        {children}
+      </a>
+    );
   return (
-    <Link href={href} className={s.link}>
+    <Link
+      href={href}
+      className={s.link}
+      replace={replace}
+      scroll={replace ? false : undefined}
+      data-nav={replace ? 'replace' : undefined}
+    >
       {children}
     </Link>
   );
 }
 
+/** How a link between the sign-in and the sign-up goes: see {@link AuthSwitchLink}. */
+interface SwitchProps {
+  href: string;
+  inPlace?: boolean;
+  children: ReactNode;
+}
+
 /** `AuthLink` to `href`, with this page's `?next=` carried along. */
-function LinkKeepingNext({ href, children }: { href: string; children: ReactNode }) {
+function LinkKeepingNext({ href, inPlace = false, children }: SwitchProps) {
   const next = useSearchParams().get('next');
-  return <AuthLink href={withNext(href, next)}>{children}</AuthLink>;
+  return (
+    <AuthLink href={withNext(href, next)} reload={!inPlace} replace={inPlace}>
+      {children}
+    </AuthLink>
+  );
 }
 
 /**
- * A link from one auth page to the other, such as *Sign in* under the sign-up form, that keeps the page's `?next=`
- * (#244): someone sent to create an account from /welcome or /connect who has one after all still comes back there.
- * Only a same-site path is kept (`withNext`). Before the query is read, it links to `href` alone.
+ * A link from the sign-in to the sign-up or back, such as *Sign in* under the sign-up form, that keeps the page's
+ * `?next=` (#244): someone sent to create an account from /welcome or /connect who has one after all still comes back
+ * there. Only a same-site path is kept (`withNext`). Before the query is read, it links to `href` alone.
+ *
+ * `inPlace`, in the window over a page (#605): the other window takes this one's place, in the page and in the
+ * history, so closing still returns to the page underneath. Otherwise, on a page of its own, it loads the other page:
+ * followed by the client router, it would open as a window over this one.
  */
-export function AuthSwitchLink({ href, children }: { href: string; children: ReactNode }) {
+export function AuthSwitchLink({ href, inPlace = false, children }: SwitchProps) {
   return (
-    <Suspense fallback={<AuthLink href={href}>{children}</AuthLink>}>
-      <LinkKeepingNext href={href}>{children}</LinkKeepingNext>
+    <Suspense
+      fallback={
+        <AuthLink href={href} reload={!inPlace} replace={inPlace}>
+          {children}
+        </AuthLink>
+      }
+    >
+      <LinkKeepingNext href={href} inPlace={inPlace}>
+        {children}
+      </LinkKeepingNext>
     </Suspense>
   );
 }

@@ -37,6 +37,7 @@ describe('ConsoleShell (#516)', () => {
       ['Overview', '/product'],
       ['Users', '/product/users'],
       ['Roadmap', '/product/roadmap'],
+      ['Brand book', '/product/brand-book'],
       ['Product document', '/product/document'],
       ['Versions', '/product/documents'],
       ['Audit log', '/product/audit'],
@@ -102,6 +103,7 @@ describe('selectedPage', () => {
     expect(selectedPage('/product')).toBe('overview');
     expect(selectedPage('/product/users')).toBe('users');
     expect(selectedPage('/product/users/abc')).toBe('users');
+    expect(selectedPage('/product/brand-book')).toBe('brand-book');
     expect(selectedPage('/product/documents')).toBe('documents');
     expect(selectedPage('/product/document')).toBe('document');
     expect(selectedPage('/product/audit')).toBe('audit');

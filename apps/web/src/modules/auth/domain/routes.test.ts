@@ -5,6 +5,7 @@ import {
   isConsolePage,
   isGuestOnly,
   isLandingPath,
+  isTwoFactorPath,
   landingPath,
   NOT_FOUND_PATH,
   requiresSession,
@@ -228,4 +229,19 @@ describe('afterSignInPath and isLandingPath (#565)', () => {
     expect(isLandingPath('/auth/landingpage')).toBe(false);
     expect(isLandingPath('/dashboard')).toBe(false);
   });
+});
+
+describe('isTwoFactorPath (#608)', () => {
+  it('is the code page, with or without its query or a fragment', () => {
+    expect(isTwoFactorPath(ROUTES.twoFactor)).toBe(true);
+    expect(isTwoFactorPath(twoFactorPath('/account'))).toBe(true);
+    expect(isTwoFactorPath('/login/two-factor#code')).toBe(true);
+  });
+
+  it.each(['/login', '/login/two-factor/more', '/login/two-factorx', '/x/login/two-factor', '/auth/landing', ''])(
+    'is not %j',
+    (path) => {
+      expect(isTwoFactorPath(path)).toBe(false);
+    },
+  );
 });

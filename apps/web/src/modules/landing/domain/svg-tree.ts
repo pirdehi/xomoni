@@ -107,6 +107,29 @@ export function svgReferences(tree: readonly SvgNode[]): string[] {
 }
 
 /**
+ * The tree with every id that starts with `from` starting with `to` instead, and every reference to one of them, by
+ * `url(#…)` or `#…`, renamed with it: the same drawing, for a second copy in a document that may hold the first
+ * (#608). Ids and references that don't start with `from` are kept. The tree given is not changed.
+ */
+export function renameIds(tree: readonly SvgNode[], from: string, to: string): SvgNode[] {
+  const rename = (name: string, value: string): string => {
+    if (name === 'id') return value.startsWith(from) ? `${to}${value.slice(from.length)}` : value;
+    if (value.startsWith(`#${from}`)) return `#${to}${value.slice(from.length + 1)}`;
+    return value.replaceAll(`url(#${from}`, `url(#${to}`);
+  };
+  return tree.map((node) => ({
+    tag: node.tag,
+    attrs: Object.fromEntries(
+      Object.entries(node.attrs).map(([name, value]) => [
+        name,
+        typeof value === 'string' ? rename(name, value) : value,
+      ]),
+    ),
+    ...(node.children ? { children: renameIds(node.children, from, to) } : {}),
+  }));
+}
+
+/**
  * Points along a path drawn with `M`, `L`, `C` and `Z` in absolute coordinates (what the traveller's generator writes),
  * each cubic sampled at `per` steps. Throws for any other command, so a path it can't follow isn't misread.
  */

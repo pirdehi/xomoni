@@ -4,7 +4,9 @@
   (`modules/landing/ui/door-vignette.tsx`), the title is in the hero's serif and ink, and the form is on glass. Its
   colours are the painting's own, the same in light and dark, so they are written here and not taken from Fluent's
   theme; inside the card Fluent runs on the painted theme (`shared/ui/painted-theme.tsx`). Rendered on the server, where
-  `makeStyles` can't run. Nothing here moves.
+  `makeStyles` can't run. Nothing here moves. The window stands on a page of its own (3), in a dialog over a page
+  (`auth-modal.tsx`), or, opened directly at the code's or an emailed link's address, in a dialog over the hero's
+  painting (6, #608).
 */
 
 .window {
@@ -136,8 +138,11 @@
   padding-right: 36px;
 }
 
-/* The form's main button, as tall and as round as the hero's calls to action, with their glow; the theme colours it. */
-.card button[type='submit'] {
+/*
+  The form's main button (`SubmitButton`), as tall and as round as the hero's calls to action, with their glow; the
+  theme colours it. A form's other buttons, such as the code window's *Sign out*, stay quiet.
+*/
+.card button[data-main] {
   min-height: 50px;
   border-radius: 999px;
   font-size: 16px;
@@ -145,7 +150,7 @@
   box-shadow: 0 10px 30px -12px rgb(201 76 28 / 0.7);
 }
 
-.card button[type='submit']:disabled {
+.card button[data-main]:disabled {
   box-shadow: none;
 }
 
@@ -305,5 +310,73 @@
     left: 50%;
     width: 48%;
     height: 50%;
+  }
+}
+
+/*
+  6. Over the painting (#608): an address opened directly whose window otherwise opens over a page, and an emailed
+  link's page. The hero's painting fills the screen and stays put; the veil the window over a page has lies over it;
+  the window, in its dialog, stands in the middle, and only it scrolls.
+*/
+
+.dialogPage {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  box-sizing: border-box;
+  min-height: 100dvh;
+}
+
+/*
+  The hero's painting, fixed to the screen and sized as the hero sizes it, by its container. Its sky is painted here
+  too: on a phone the hero hides the scene's own sky and paints its section instead. There the hero also lifts the scene
+  by a share of its band (`--scene-h`); here the scene stands on the screen's foot.
+*/
+.painting {
+  --scene-h: 0px;
+
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  overflow: clip;
+  container-type: size;
+  background: linear-gradient(205deg, #3568d0 0%, #5a8ce4 38%, #93b8f0 74%, #c4d9f7 100%);
+  pointer-events: none;
+}
+
+/* The veil of evening sky over it, as over a page (`auth-modal.tsx`): the painting shows through, out of focus. */
+.dialogPage::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: rgb(18 30 78 / 0.52);
+  -webkit-backdrop-filter: blur(7px) saturate(1.1);
+  backdrop-filter: blur(7px) saturate(1.1);
+}
+
+.dialogStage {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  box-sizing: border-box;
+  padding: 16px;
+}
+
+/* The dialog: the window, and its close button at the window's top right. */
+.dialogBox {
+  position: relative;
+  width: min(100%, 920px);
+}
+
+@media (max-width: 759px) {
+  .dialogStage {
+    padding: 12px;
+  }
+
+  .dialogBox {
+    width: min(100%, 480px);
   }
 }

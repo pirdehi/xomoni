@@ -6,7 +6,7 @@ crud: update
 
 # Forgot password and the other pages around signing in, in the sign-in window
 
-The founder saw the sign-in window live on 2026-12-06 and asked for *Forgot password* and the rest of the pages around signing in to be designed the same way (#606, [ADR-0059](../adr/0059-sign-in-and-sign-up-in-a-window-over-the-page.md)). *Forgot password?* in the sign-in window over a page now changes that window in place. Opened directly, and for every page that stood on the old card (the new password, the code, an emailed link, `/welcome`, `/connect` and the two emails' stop pages), the window stands on a page of its own.
+The founder saw the sign-in window live on 2026-12-06 and asked for *Forgot password* and the rest of the pages around signing in to be designed the same way (#606, [ADR-0059](../adr/0059-sign-in-and-sign-up-in-a-window-over-the-page.md)). *Forgot password?* in the sign-in window over a page now changes that window in place. Opened directly, and for every page that stood on the old card (the new password, `/welcome`, `/connect` and the two emails' stop pages), the window stands on a page of its own. Since #608 an emailed link's page and the code's stand in a dialog over the hero's painting instead, and the code's scenario (S606-07) moved to [S608-01 and S608-02](608-confirm-and-code-windows.md).
 
 What each page does is unchanged, and their own tests stay (`apps/web/e2e/auth.spec.ts`, `two-factor.spec.ts`, `welcome.spec.ts`, `connect.spec.ts`). The data here is the account's password, which a reset changes (`update`).
 
@@ -40,7 +40,8 @@ CI runs every scenario in Chromium (`e2e`) and, on main, again in Microsoft Edge
 
 - Given a person who asked for a reset link from the window
 - When they open the emailed link, press Continue and save a new password
-- Then the link's page and the new-password page are each the window on a page of its own, with the door
+- Then the link's page is the window in a dialog over the hero's painting (#608), and the new-password page the window
+  on a page of its own, each with the door
 - And Your new password is saved shows on the account page
 - And after signing out, the old password opens nothing and the new one opens the account
 - Test: apps/web/e2e/auth-pages-window.spec.ts
@@ -65,17 +66,9 @@ CI runs every scenario in Chromium (`e2e`) and, on main, again in Microsoft Edge
 
 - Given a person who just signed up
 - When they open the confirmation link from the email
-- Then the window Confirm your email address is on a page of its own, with Almost there and the door
+- Then the window Confirm your email address stands in a dialog over the hero's painting (#608), with Almost there and
+  the door
 - And Confirm and continue opens their account
-- Test: apps/web/e2e/auth-pages-window.spec.ts
-
-## S606-07 · happy
-
-- Given a person whose account has an authenticator app
-- When they sign in with their password from the window over the home page
-- Then the window over the page is gone, and the code page is the window on a page of its own: One more step,
-  Two-step verification, the door
-- And the code from their app opens their own pages
 - Test: apps/web/e2e/auth-pages-window.spec.ts
 
 ## S606-08 · happy

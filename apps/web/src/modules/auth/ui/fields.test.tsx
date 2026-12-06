@@ -119,6 +119,8 @@ describe('SubmitButton', () => {
     const button = screen.getByRole('button', { name: 'Save' });
     expect(button).toHaveAttribute('type', 'submit');
     expect(button).toBeEnabled();
+    // Marked as the form's main button, which a painted window styles as the hero's pill (#608).
+    expect(button).toHaveAttribute('data-main');
   });
 
   it('blocks a second submit while the first is pending', () => {

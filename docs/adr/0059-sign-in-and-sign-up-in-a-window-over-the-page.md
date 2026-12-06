@@ -3,6 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-06
 - Amended: 2026-12-06, the same day (#606): *Forgot password?* opens in the window too, every page that stood on the old card is the window on a page of its own, and the old card is gone ([below](#amendment-606-the-other-pages-around-signing-in))
+- Amended: 2026-12-06, the same day (#608): the code opens in the window over the page after the password, and the code page and an emailed link's page, opened directly, stand in a dialog over the hero's painting ([below](#amendment-608-the-code-and-the-emailed-links-in-a-modal))
 
 ## Context
 
@@ -64,4 +65,24 @@ On 2026-12-06, having seen the window live, the founder asked for *Forgot passwo
 
 Consequences: one look for every page around an account, the same in light and dark. `/welcome` and `/connect` can have the sign-in window open over them, a window over a window's page; their ids differ by place, as decision 5 arranged. The console's sign-in keeps ADR-0058's full painting.
 
-Not done: the new password, the code and an emailed link in the dialog. Each would need its server check moved into the slot, for a page a visitor reaches once.
+Not done: the new password, the code and an emailed link in the dialog. Each would need its server check moved into the slot, for a page a visitor reaches once. (The code and the links followed in #608, below.)
+
+## Amendment (#608): the code and the emailed links in a modal
+
+On 2026-12-06, after #606, the founder asked for the email confirmation and the two-step code to open as a modal too.
+
+1. **The code over the page.** `app/@auth/(.)login/two-factor` intercepts `/login/two-factor`, and `AuthModal` opens at that address too. After the password in the sign-in window over a page, the client router goes to the code page, and the code window (`TwoFactorWindow`) takes the sign-in window's place over the same page. The server check stays where it was: the slot's route asks `requireSecondFactorStep`, as the page does, and gives the window the form. Closing is one step back, to the page; the sign-in is then unfinished, and the account's pages still ask for the code.
+2. **Opened directly, a dialog over the painting.** An emailed link always opens in a new page, and the code page is often opened directly too: after Google, a redirect, a reload. With no page to stand over, both stand in a dialog over the home page's hero (`AuthDialogPage`, the window placed on the `painting`): its sky, door, stairs and traveller, under the veil the window over a page has. The dialog is rendered on the server (`role="dialog"`, `aria-modal`, named by the window's title), so it is there before any script runs and nothing pops in; the painting is decoration, hidden from assistive technology. Its close button is a link to the home page, which Escape follows. The window's title is the page's `h1` there: nothing else is on the page.
+3. **The painting has ids of its own.** `HeroScene` takes a `paint` prefix for every id it defines and uses, its clouds' gradients and the traveller's drawing among them (`renameIds`). The dialog page draws it as `painting`, so its ids never meet the home page's (`hero`), which Next.js may keep in the same document; the console's sign-in now draws it as `sky-auth` for the same reason.
+4. **No client-side moves out of a dialog over the painting.** A confirmed link always loads its next page anew, in its place in the history (`replacePage`): the landing, the new password, the account. Followed by the client router, the link's page would stay in the document, hidden, and a move to the code page would open the slot's window over the link's dialog. The code's success already loads its page anew (`loadPage`).
+5. **From the sign-in page of its own, the code page loads anew.** `SignInForm` goes to the code through the client router only in the window over a page (`inPlace`); on the page, followed by the client router, the code window would open over the sign-in page. The console's sign-in already loads it anew.
+6. **The main button is marked.** `SubmitButton` carries `data-main`, and the window gives the hero's pill and glow to it alone: the code window's *Sign out* is a submit button too, and stays quiet.
+
+Consequences: a person who signs in from a window stays over the page they were on until the code is right. An emailed link's page and the code's, opened directly, look like a window over the site rather than a page of their own; the other addresses opened directly keep their page of their own (#605, #606). The header shows the account as soon as the password is right (`useSession` reads the session cookie, and a session that owes a code has one), before the code, as it did when someone left the code page: what pages show, not what they allow, since every account page still asks for the code.
+
+Alternatives considered:
+
+- **The whole home page behind the dialog, opened directly:** heavier, and its ids (the hero's and every chapter's) would be in the document twice once the visitor goes home. The hero's painting alone is what the window over the home page shows behind it at the top.
+- **Fluent's `Dialog` for the dialog over the painting too:** it renders in a portal, in the browser only, so the page would arrive empty and the window would pop in after the script; with JavaScript off it would never show. A dialog rendered on the server needs no trap: nothing else on the page can be reached.
+- **Signing out when the code window closes:** closing a window never did anything else; *Sign out* is in the window for that.
+

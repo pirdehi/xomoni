@@ -10,9 +10,9 @@ vi.mock('../client/auth', () => ({
 
 const TOKEN_HASH = 'pkce_0123456789abcdef0123456789abcdef0123456789abcdef01234567';
 
-const win = (container: HTMLElement) => within(container.querySelector<HTMLElement>('[data-auth-window="page"]')!);
+const win = (container: HTMLElement) => within(container.querySelector<HTMLElement>('[data-auth-window]')!);
 
-describe('ConfirmEmailWindow, the window behind an emailed link (#606)', () => {
+describe('ConfirmEmailWindow, the window behind an emailed link (#606, #608)', () => {
   beforeEach(() => resetNavigation());
 
   it.each([
@@ -30,6 +30,14 @@ describe('ConfirmEmailWindow, the window behind an emailed link (#606)', () => {
     expect(w.getByText(description)).toBeInTheDocument();
     expect(w.getByRole('button', { name: confirmCopy(type).action })).toBeEnabled();
     expect(container.querySelector('[data-door-vignette]')).not.toBeNull();
+  });
+
+  it('stands over the hero’s painting, the only place an emailed link opens: its title the page’s h1', () => {
+    setLocation('/auth/confirm', `token_hash=${TOKEN_HASH}&type=signup`);
+    const { container } = render(<ConfirmEmailWindow type="signup" />);
+
+    expect(container.querySelector('[data-auth-window]')).toHaveAttribute('data-auth-window', 'painting');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveAttribute('id', 'auth-painting-title');
   });
 
   it.each(['magiclink', '__proto__', 'toString', 'constructor', '', null])(

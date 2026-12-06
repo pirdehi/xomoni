@@ -1,19 +1,29 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { requireViewer } from '@/modules/auth/server/session';
-import { AuthCard, FormSkeleton } from '@/modules/auth/ui/auth-card';
+import { FormSkeleton } from '@/modules/auth/ui/auth-parts';
+import { AuthWindow, AuthWindowPage } from '@/modules/auth/ui/auth-window';
 import { ResetPasswordForm } from '@/modules/auth/ui/reset-password-form';
 
 export const metadata: Metadata = { title: 'Choose a new password' };
 
-/** `/reset-password`: choose a new password; reached through the link in a reset email, which signs the person in. */
+/**
+ * `/reset-password`: choose a new password; reached through the link in a reset email, which signs the person in. In
+ * the sign-in window on a page of its own (#606).
+ */
 export default function ResetPasswordPage() {
   return (
-    <AuthCard title="Choose a new password" description="You’ll use it the next time you sign in with your email.">
-      <Suspense fallback={<FormSkeleton />}>
-        <ResetPassword />
-      </Suspense>
-    </AuthCard>
+    <AuthWindowPage>
+      <AuthWindow
+        eyebrow="A new key"
+        title="Choose a new password"
+        description="You’ll use it the next time you sign in with your email."
+      >
+        <Suspense fallback={<FormSkeleton />}>
+          <ResetPassword />
+        </Suspense>
+      </AuthWindow>
+    </AuthWindowPage>
   );
 }
 

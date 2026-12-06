@@ -366,6 +366,7 @@ The website is the product, and later the mobile app. After sign-in, a person's 
 | ✅ | The home page redesigned around one story, on desktop and phone: How it works and four chapters (brand book, content strategy, publishing rhythm, digital footprint) in one sky passing through a day, then values, privacy, questions and the first step | [#577](https://github.com/pirdehi/xomoni/issues/577) | [#578](https://github.com/pirdehi/xomoni/pull/578) |
 | ✅ | The console's sign-in painted as the home page is: the hero's sky and door behind it, the form on a glass card, on desktop and phone | [#603](https://github.com/pirdehi/xomoni/issues/603) | [#604](https://github.com/pirdehi/xomoni/pull/604) |
 | ✅ | Sign in and sign up in a window over the page, painted as the home page is, with Google first; `/login` and `/signup` opened directly are the same window on a page of its own | [#605](https://github.com/pirdehi/xomoni/issues/605) | [#604](https://github.com/pirdehi/xomoni/pull/604) |
+| ✅ | Forgot password in the sign-in window too, and every page around signing in (new password, code, emailed link, `/welcome`, `/connect`, the emails' stop pages) painted as the window is, on a page of its own | [#606](https://github.com/pirdehi/xomoni/issues/606) | [#607](https://github.com/pirdehi/xomoni/pull/607) |
 
 ## Dropped
 

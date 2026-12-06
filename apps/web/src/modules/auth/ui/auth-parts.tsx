@@ -1,48 +1,14 @@
 'use client';
-
-import { Divider, Skeleton, SkeletonItem, makeStyles, tokens, typographyStyles } from '@fluentui/react-components';
+// The small parts the sign-in window's pages share (`auth-window.tsx`, #605, #606): the rule between Google and the
+// form, the legal line, links that know whether to load a page or change the window in place, a stand-in for a loading
+// form, and the note for a browser with JavaScript off. On Fluent UI, so each takes the theme it is put in.
+import { Divider, Skeleton, SkeletonItem, makeStyles, tokens } from '@fluentui/react-components';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { type ReactNode, Suspense } from 'react';
-import { Logo } from '@/shared/ui/site-chrome';
 import { withNext } from '../domain/routes';
 
 const useStyles = makeStyles({
-  main: {
-    display: 'flex',
-    flexGrow: 1,
-    flexDirection: 'column',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: `56px ${tokens.spacingHorizontalL}`,
-    backgroundImage: `radial-gradient(60% 45% at 50% 0%, ${tokens.colorBrandBackground2} 0%, transparent 100%)`,
-  },
-  column: { width: '100%', maxWidth: '400px' },
-  logo: { display: 'flex', justifyContent: 'center' },
-  card: {
-    boxSizing: 'border-box',
-    marginTop: tokens.spacingVerticalXXL,
-    padding: tokens.spacingHorizontalXXL,
-    border: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
-    borderRadius: tokens.borderRadius2XLarge,
-    backgroundColor: tokens.colorNeutralBackground1,
-    boxShadow: tokens.shadow16,
-    '@media (min-width: 640px)': { padding: '32px' },
-  },
-  title: { ...typographyStyles.title3, margin: 0, color: tokens.colorNeutralForeground1 },
-  description: {
-    margin: `${tokens.spacingVerticalS} 0 0`,
-    color: tokens.colorNeutralForeground2,
-    fontSize: tokens.fontSizeBase300,
-    lineHeight: tokens.lineHeightBase300,
-  },
-  body: { marginTop: tokens.spacingVerticalXXL },
-  footer: {
-    margin: `${tokens.spacingVerticalXXL} 0 0`,
-    color: tokens.colorNeutralForeground3,
-    fontSize: tokens.fontSizeBase300,
-    textAlign: 'center',
-  },
   divider: { margin: `${tokens.spacingVerticalXXL} 0`, color: tokens.colorNeutralForeground3 },
   legal: {
     margin: `${tokens.spacingVerticalXXL} 0 0`,
@@ -65,36 +31,6 @@ const useStyles = makeStyles({
   },
   skeleton: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM },
 });
-
-/** The centered card every auth page uses: logo, title, optional description, content and a footer line. */
-export function AuthCard({
-  title,
-  description,
-  children,
-  footer,
-}: {
-  title: string;
-  description?: ReactNode;
-  children: ReactNode;
-  footer?: ReactNode;
-}) {
-  const s = useStyles();
-  return (
-    <main className={s.main}>
-      <div className={s.column}>
-        <div className={s.logo}>
-          <Logo />
-        </div>
-        <div className={s.card}>
-          <h1 className={s.title}>{title}</h1>
-          {description && <p className={s.description}>{description}</p>}
-          <div className={s.body}>{children}</div>
-        </div>
-        {footer && <p className={s.footer}>{footer}</p>}
-      </div>
-    </main>
-  );
-}
 
 /** A horizontal rule with "or" in the middle, between the password form and Google. */
 export function OrDivider() {

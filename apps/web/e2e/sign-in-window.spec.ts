@@ -443,19 +443,22 @@ test.describe('the sign-in window (#605)', { tag: '@task-605' }, () => {
     await expect(headerSignIn(page)).toBeVisible();
   });
 
-  test('S605-25 Forgot password? leaves the window for its page, with no window over it, and its way back is the sign-in page', async ({
+  test('S605-25 Forgot password? takes the sign-in window’s place (#606), and closing from there returns to the page', async ({
     page,
   }) => {
     const win = await openSignIn(page);
+    await email(win).fill('half@typed.example');
     await win.getByRole('link', { name: 'Forgot password?' }).click();
     await expect(page).toHaveURL(/\/forgot-password$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Reset your password' })).toBeVisible();
-    await expect(dialog(page)).toHaveCount(0);
+    const forgot = page.getByRole('dialog', { name: 'Reset your password' });
+    await expect(forgot).toBeVisible();
+    await expect(dialog(page)).toHaveCount(1);
 
-    await page.getByRole('link', { name: 'Sign in', exact: true }).click();
-    await expect(page).toHaveURL(/\/login$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Sign in to Xomoni' })).toBeVisible();
+    // Nothing was signed in or sent: closing is one step back, to the page as it was.
+    await forgot.getByRole('button', { name: 'Close' }).click();
     await expect(dialog(page)).toHaveCount(0);
+    await expect(page).toHaveURL(/\/$/);
+    await expect(headerSignIn(page)).toBeVisible();
   });
 
   /** axe on both windows over the home page, with a refusal shown, on a computer and a phone. */
@@ -498,11 +501,14 @@ test.describe('the sign-in window (#605)', { tag: '@task-605' }, () => {
       await page.setViewportSize({ width: 1280, height: 800 });
       const win = signUpWindow(page);
       const create = win.getByRole('button', { name: 'Create account' });
+      // The pointer still rests where the last click was, and a button under it is in its hover colour (as Microsoft
+      // Edge lays this window out): move it off the window first.
+      await page.mouse.move(0, 0);
       expect(await style(win.getByRole('heading', { level: 2 }), 'color')).toBe(INK);
       expect(await style(win.getByText('Email', { exact: true }), 'color')).toBe(INK);
       expect(await style(email(win), 'color')).toBe(INK);
       expect(await style(google(win), 'color')).toBe(INK);
-      expect(await style(create, 'backgroundColor')).toBe('rgb(194, 74, 28)');
+      await expect.poll(() => style(create, 'backgroundColor')).toBe('rgb(194, 74, 28)');
       expect(await style(create, 'color')).toBe('rgb(255, 248, 238)');
     });
   });

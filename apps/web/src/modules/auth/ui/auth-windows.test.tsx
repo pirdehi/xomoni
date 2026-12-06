@@ -5,10 +5,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetNavigation, setLocation } from '@test/fakes/navigation';
 import { resetTurnstile } from '@test/fakes/turnstile';
 import { browserAuth } from '../client/auth';
-import { SignInWindow, SignUpWindow } from './auth-windows';
+import { ForgotPasswordWindow, SignInWindow, SignUpWindow } from './auth-windows';
 
 vi.mock('../client/auth', () => ({
-  browserAuth: { signIn: vi.fn(), signUp: vi.fn(), resendConfirmation: vi.fn(), startGoogleSignIn: vi.fn() },
+  browserAuth: {
+    signIn: vi.fn(),
+    signUp: vi.fn(),
+    resendConfirmation: vi.fn(),
+    startGoogleSignIn: vi.fn(),
+    requestPasswordReset: vi.fn(),
+  },
 }));
 
 const startGoogle = vi.mocked(browserAuth.startGoogleSignIn);
@@ -45,6 +51,17 @@ describe('the sign-in windows (#605, ADR-0059)', () => {
       expect(w.getByLabelText('Password')).toHaveAttribute('autocomplete', 'current-password');
       expect(w.getByRole('link', { name: 'Forgot password?' })).toHaveAttribute('href', '/forgot-password');
       expect(w.getByText(/This is your Xomoni account, not your X account/)).toBeInTheDocument();
+    });
+
+    it('loads Forgot password? as a page from a page of its own, and changes the window in place in the dialog (#606)', () => {
+      const page = render(<SignInWindow />);
+      expect(win(page.container).getByRole('link', { name: 'Forgot password?' })).toHaveAttribute('data-nav', 'reload');
+      page.unmount();
+
+      const dialog = render(<SignInWindow modal />);
+      const forgot = win(dialog.container).getByRole('link', { name: 'Forgot password?' });
+      expect(forgot).toHaveAttribute('href', '/forgot-password');
+      expect(forgot).toHaveAttribute('data-nav', 'replace');
     });
 
     it('starts Google’s sign-in with the page to come back to', async () => {
@@ -137,6 +154,46 @@ describe('the sign-in windows (#605, ADR-0059)', () => {
       const signIn = win(dialog.container).getByRole('link', { name: 'Sign in' });
       expect(signIn).toHaveAttribute('href', '/login?next=%2Fbrand%2Fstart');
       expect(signIn).toHaveAttribute('data-nav', 'replace');
+    });
+  });
+
+  describe('ForgotPasswordWindow (#606)', () => {
+    beforeEach(() => setLocation('/forgot-password'));
+
+    it('asks for an email, then offers the way back to the sign-in; there is no Google here, and no password', async () => {
+      const { container } = render(<ForgotPasswordWindow />);
+      const w = win(container);
+
+      expect(w.getByText('Lost the key?')).toBeInTheDocument();
+      expect(w.getByText(/we’ll send you a link to choose a new password/)).toBeInTheDocument();
+      const email = w.getByLabelText('Email');
+      const submit = await w.findByRole('button', { name: 'Send reset link' });
+      const signIn = w.getByRole('link', { name: 'Sign in' });
+      expect(before(email, submit)).toBe(true);
+      expect(before(submit, signIn)).toBe(true);
+      expect(w.queryByRole('button', { name: /Google/ })).toBeNull();
+      expect(w.queryByLabelText('Password')).toBeNull();
+      expect(container.querySelector('[data-door-vignette]')).not.toBeNull();
+    });
+
+    it('is the page’s h1 on a page of its own, where the sign-in is another page, loaded anew', () => {
+      const { container } = render(<ForgotPasswordWindow />);
+      const w = win(container);
+
+      expect(w.getByRole('heading', { level: 1, name: 'Reset your password' })).toBeInTheDocument();
+      const signIn = w.getByRole('link', { name: 'Sign in' });
+      expect(signIn).toHaveAttribute('href', '/login');
+      expect(signIn).toHaveAttribute('data-nav', 'reload');
+    });
+
+    it('is an h2 in the dialog, where the sign-in takes its place', () => {
+      const { container } = render(<ForgotPasswordWindow modal />);
+      const w = win(container);
+
+      expect(w.getByRole('heading', { level: 2, name: 'Reset your password' })).toBeInTheDocument();
+      expect(container.querySelector('h1')).toBeNull();
+      expect(container.querySelector('[data-auth-window]')).toHaveAttribute('data-auth-window', 'dialog');
+      expect(w.getByRole('link', { name: 'Sign in' })).toHaveAttribute('data-nav', 'replace');
     });
   });
 });

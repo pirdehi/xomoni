@@ -81,7 +81,7 @@ The short description follows the name (#312). The detailed description needs th
 At most 132 characters; the manifest carries it, and a test checks they agree:
 
 <!-- summary:start -->
-Manage your digital footprint, starting with X: review and remove your old posts, replies, reposts and likes, on your computer.
+Review and remove your old posts, replies, reposts and likes on X, on your computer, so your record fits your brand.
 <!-- summary:end -->
 
 ### Detailed description
@@ -214,8 +214,8 @@ Installs from a store aren't possible yet, so the privacy page doesn't change no
 ## 8. Images
 
 Made by `npm run store:images -w @xomoni/extension` ([`apps/extension/scripts/store-images.mjs`](../apps/extension/scripts/store-images.mjs)), into [`docs/store`](store):
-- the icons come from the same drawing as the extension's own icons (`scripts/icon.mjs`): Xomoni's mark, two shoe prints walking up a tile of Xomoni's blue, the newer one white and the older one fading ([ADR-0035](adr/0035-xomoni-has-its-own-mark.md), #322);
-- the promo tile shows the mark, the name and *Digital footprint manager* on the light theme's page color, where the blue tile stands out;
+- the icons come from the same drawing as the extension's own icons (`scripts/icon.mjs`): Xomoni's mark, an X drawn as a chromosome with a dot above it, a person with raised arms, in four colours on a transparent ground ([ADR-0054](adr/0054-the-logo-is-a-chromosome-figure-in-four-colours.md), #579);
+- the promo tile shows the mark, the name and *Digital footprint manager* on the light theme's page color, where the four colours stand out;
 - the same run writes the two pictures of Home on xomoni.com's home page (`apps/web/public/screens`), since they show the sidebar's logo too;
 - the screenshots come from the dashboard's UI preview with its made-up demo account, `@demo_user`, never real data;
 - the script starts Vite on 127.0.0.1 port 4791 (`--port` to change it) and uses Playwright's Chromium, headless;
@@ -276,7 +276,9 @@ Contact: privacy@xomoni.com
 1. ~~**Name** (§3)~~: decided on 2026-11-21, *Xomoni — Digital footprint manager* (#312).
 2. ~~**The icon looks like X's logo.**~~ Answered on 2026-11-21 ([#322](https://github.com/pirdehi/xomoni/issues/322), [ADR-0035](adr/0035-xomoni-has-its-own-mark.md)). The white X on a dark rounded square was close to X's own mark, the likeliest cause of a trademark refusal. The icon is now Xomoni's own mark: two shoe prints walking up a tile of Xomoni's blue, the newer one white and the older one fading, a footprint being tidied. It holds no letter, and no platform's shape or color. The 𝕏 badge on the connection map is now a person icon named *X account* in words (screenshot 5). The dashboard's subtitle is now "Digital footprint manager" (#312).
 
-   <img src="store/icon-128.png" alt="Xomoni's icon: two shoe prints on a blue tile, the older one fading" width="96" />
+   On 2026-12-04 the mark changed again ([#579](https://github.com/pirdehi/xomoni/issues/579), [ADR-0054](adr/0054-the-logo-is-a-chromosome-figure-in-four-colours.md)): an X drawn as a chromosome with a dot above it, a person with raised arms, in four colours. It is far from X Corp's black-and-white letter, but it is an X again, so a reviewer may still ask. The answer is in ADR-0054: submit it with the logotype, where it reads as the first letter of *Xomoni*.
+
+   <img src="store/icon-128.png" alt="Xomoni's icon: an X drawn as a chromosome with a dot above it, in red, yellow, green and blue" width="96" />
 3. **Short and detailed description** (§4): approve, or change. Should the description quote X's automation rule, as the consent text does? It is honest, and it matches what the person agrees to in Xomoni, but it may draw a reviewer's attention.
 4. **"Authentication information"** (§7): tick it for the device token, as drafted, or leave it unticked because the token is Xomoni's own credential, not something the person gives? Ticking it is the safer reading of the policy, but the listing would then show "Authentication information" to everyone.
 5. **Watch** ([ADR-0021](adr/0021-watch-x-search-read-only.md)) reads X's search for phrases the person picks. It is read-only, but a reviewer may see it as a second purpose. The single-purpose text doesn't mention it. If a reviewer asks, describe it as part of keeping an eye on the account, or leave it out of the store build.

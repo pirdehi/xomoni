@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { type SeedDay, type SeedJob, addDailyNumbers, addDevice, addJobs, createConfirmedUser } from './support/admin';
-import { PASSWORD, expectDashboard, signIn, signOut, uniqueEmail } from './support/flows';
+import { PASSWORD, signOut, uniqueEmail, signInToDashboard } from './support/flows';
 import { expect, test } from './support/test';
 
 // Overview, Audience, Content and Engagement on xomoni.com (docs/scenarios/252-website-analytics.md, #252–#255, #345):
@@ -41,8 +41,7 @@ async function signedInWith(page: Page, days: SeedDay[] | null): Promise<{ userI
   const email = uniqueEmail('analytics');
   const userId = await createConfirmedUser(email, PASSWORD);
   if (days) await addDailyNumbers(userId, days);
-  await signIn(page, email, PASSWORD);
-  await expectDashboard(page);
+  await signInToDashboard(page, email, PASSWORD);
   return { userId, email };
 }
 
@@ -870,8 +869,7 @@ test.describe('Overview, Audience, Content and Engagement', { tag: '@task-252' }
     await expect(tile(page.getByRole('list', { name: 'What you published' }), 'Replies')).toContainText('5');
 
     await signOut(page);
-    await signIn(page, email, PASSWORD);
-    await expectDashboard(page);
+    await signInToDashboard(page, email, PASSWORD);
     await open(page, 'content');
     await expect(tile(page.getByRole('list', { name: 'What you published' }), 'Replies')).toContainText(
       '5+5 vs the 30 days before',

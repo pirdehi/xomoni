@@ -27,8 +27,15 @@ import { createSupabaseTwoFactorGateway } from '../infrastructure/supabase-two-f
  *
  * The product document at exactly `/product/document` is public (ADR-0049): its session is refreshed, but nobody is
  * sent anywhere, and its route decides what each person gets.
+ *
+ * With `superadminsOnly` (a feature in preview, such as the brand book's, #564), the page opens only to a signed-in
+ * super-admin: anyone else, signed out included, gets the same 404 before anything renders, never a sign-in page that
+ * would tell them it exists.
  */
-export async function updateSession(request: NextRequest): Promise<NextResponse> {
+export async function updateSession(
+  request: NextRequest,
+  { superadminsOnly = false }: { readonly superadminsOnly?: boolean } = {},
+): Promise<NextResponse> {
   const { supabase, response, redirect, rewrite } = createProxySupabase(request);
 
   // Must run before anything else so a refreshed token reaches the response.
@@ -55,13 +62,16 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
   // page: otherwise the sign-in page and a protected page would send the browser back and forth.
   const signedIn = !!claims && factors !== null;
 
-  // The console's pages send to the console's own sign-in (#516).
-  if (!signedIn && requiresSession(path)) return redirect(onThisSite(signInPathFor(path), here));
-  if (signedIn && isConsolePage(path) && !(await isSuperadmin(supabase))) {
+  const notFoundPage = () => {
     const notFound = rewrite(onThisSite(NOT_FOUND_PATH));
     notFound.headers.set('Cache-Control', 'private, no-store');
     return notFound;
-  }
+  };
+  if (superadminsOnly && !(signedIn && (await isSuperadmin(supabase)))) return notFoundPage();
+
+  // The console's pages send to the console's own sign-in (#516).
+  if (!signedIn && requiresSession(path)) return redirect(onThisSite(signInPathFor(path), here));
+  if (signedIn && isConsolePage(path) && !(await isSuperadmin(supabase))) return notFoundPage();
   if (signedIn && guarded) {
     if (secondFactorNeeded(level, (factors?.verified.length ?? 0) > 0)) {
       // A guest page's own `next` is untrusted: only a same-site path is kept.

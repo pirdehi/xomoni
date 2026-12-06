@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { createConfirmedUser } from './support/admin';
-import { PASSWORD, signIn, signOut } from './support/flows';
+import { PASSWORD, signOut, signInToDashboard } from './support/flows';
 import { expect, test } from './support/test';
 import { apiSignIn } from './support/two-factor';
 
@@ -71,8 +71,7 @@ const freshEmail = (label: string) => `e2e-${label}-${randomUUID()}@xomoni.test`
 async function newAccount(page: Page) {
   const email = freshEmail('numbers');
   const userId = await createConfirmedUser(email, PASSWORD);
-  await signIn(page, email, PASSWORD);
-  await page.waitForURL(/\/dashboard/);
+  await signInToDashboard(page, email, PASSWORD);
   return { email, userId };
 }
 
@@ -289,8 +288,7 @@ test.describe('show my numbers on xomoni.com', { tag: '@task-250' }, () => {
     expect(await daysOf(userId)).toBe(1);
 
     const otherPage = await (await browser.newContext()).newPage();
-    await signIn(otherPage, otherEmail, PASSWORD);
-    await otherPage.waitForURL(/\/dashboard/);
+    await signInToDashboard(otherPage, otherEmail, PASSWORD);
     await expect(toggle(otherPage)).not.toBeChecked();
     await expect(numbers(otherPage)).not.toContainText('4,242');
     await otherPage.context().close();
@@ -442,8 +440,7 @@ test.describe('show my numbers on xomoni.com', { tag: '@task-250' }, () => {
     await expect(toggle(second)).toBeChecked();
     await second.close();
     await signOut(page);
-    await signIn(page, email, PASSWORD);
-    await page.waitForURL(/\/dashboard/);
+    await signInToDashboard(page, email, PASSWORD);
     await expect(toggle(page)).toBeChecked();
   });
 });

@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import type { APIRequestContext, APIResponse, Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { createConfirmedUser } from './support/admin';
-import { PASSWORD, expectDashboard, signIn, uniqueEmail } from './support/flows';
+import { PASSWORD, signInToDashboard, uniqueEmail } from './support/flows';
 import { expect, test } from './support/test';
 
 // Social link previews (#513): what LinkedIn, Facebook, X, WhatsApp, Telegram, Slack, Discord, iMessage, Bluesky and
@@ -278,8 +278,7 @@ test.describe('social link previews (#513)', { tag: '@task-513' }, () => {
   }) => {
     const email = uniqueEmail('previews');
     await createConfirmedUser(email, PASSWORD);
-    await signIn(page, email, PASSWORD);
-    await expectDashboard(page);
+    await signInToDashboard(page, email, PASSWORD);
     for (const path of SIGNED_IN) {
       // The person's own session: the page renders signed in, not the redirect to sign in.
       const response = await page.request.get(path, { headers: { 'user-agent': CRAWLERS.linkedin }, maxRedirects: 0 });
@@ -297,8 +296,7 @@ test.describe('social link previews (#513)', { tag: '@task-513' }, () => {
   }) => {
     const email = uniqueEmail('card');
     await createConfirmedUser(email, PASSWORD);
-    await signIn(page, email, PASSWORD);
-    await expectDashboard(page);
+    await signInToDashboard(page, email, PASSWORD);
     for (const card of ['/opengraph-image', '/install/opengraph-image', '/privacy/opengraph-image']) {
       const signedIn = await page.request.get(card);
       const visitor = await request.get(card);

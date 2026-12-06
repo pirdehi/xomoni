@@ -1,21 +1,35 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import { AuthCard, FormSkeleton } from '@/modules/auth/ui/auth-card';
-import { ConfirmEmailLink } from '@/modules/auth/ui/confirm-email-link';
+import { FormSkeleton } from '@/modules/auth/ui/auth-parts';
+import { AuthWindow, AuthWindowPage } from '@/modules/auth/ui/auth-window';
+import { ConfirmEmailWindow } from '@/modules/auth/ui/confirm-email-window';
 
 export const metadata: Metadata = { title: 'Confirm', robots: { index: false } };
 
-/** `/auth/confirm`: where every emailed link (confirmation, reset, email change) lands. */
-export default function ConfirmPage() {
+/** The query: `type`, the kind of link Supabase sent, by which the page words itself. The token is read in the browser. */
+type Props = { searchParams: Promise<{ type?: string | string[] }> };
+
+/**
+ * `/auth/confirm`: where every emailed link (confirmation, reset, email change) lands, in the sign-in window on a page
+ * of its own (#606). Opening it verifies nothing: only the person's click does (`ConfirmEmailLink`).
+ */
+export default function ConfirmPage({ searchParams }: Props) {
   return (
-    <Suspense
-      fallback={
-        <AuthCard title="Checking your link">
-          <FormSkeleton />
-        </AuthCard>
-      }
-    >
-      <ConfirmEmailLink />
-    </Suspense>
+    <AuthWindowPage>
+      <Suspense
+        fallback={
+          <AuthWindow eyebrow="One moment" title="Checking your link">
+            <FormSkeleton />
+          </AuthWindow>
+        }
+      >
+        <Confirm searchParams={searchParams} />
+      </Suspense>
+    </AuthWindowPage>
   );
+}
+
+async function Confirm({ searchParams }: Props) {
+  const type = (await searchParams).type;
+  return <ConfirmEmailWindow type={typeof type === 'string' ? type : null} />;
 }

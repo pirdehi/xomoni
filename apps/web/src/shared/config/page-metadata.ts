@@ -20,9 +20,12 @@ export const SITE_LOCALE = 'en_US';
 /** The home page's title, and every page's when it has none of its own (the root layout's `title.default`). */
 export const SITE_TITLE = 'Xomoni — Your Brand Management System';
 
-/** The home page's description, and the default of every page that has none of its own. Says only what works today. */
+/**
+ * The description of every page that has none of its own (the root layout's): what Xomoni is for, true whether or not
+ * the brand book is switched on. The home page has its own, for the switch (`modules/landing`).
+ */
 export const SITE_DESCRIPTION =
-  'Your brand management system, starting with X: find, understand and clean up what you have posted, from your own computer. No X password. Free and open source.';
+  'Xomoni, your brand management system: your personal brand, designed with you and run on LinkedIn and X under your control. Open source.';
 
 /** Xomoni's author, with his public profile on GitHub, the owner of the repository (the pages' `author`). */
 export const AUTHOR = { name: 'Omid Pirdehi', url: 'https://github.com/pirdehi' } as const;

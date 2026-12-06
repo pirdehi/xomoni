@@ -1,0 +1,24 @@
+/*
+  The last word of a painted title (ADR-0058): the hero's italic over its orange squiggle. The heading around it sets
+  the font and the size (`sky-auth.module.css`, `auth-window.module.css`); these follow them in `em`.
+*/
+
+.accent {
+  position: relative;
+  display: inline-block;
+}
+
+.accent em {
+  font-style: italic;
+  font-weight: 400;
+}
+
+.squiggle {
+  position: absolute;
+  bottom: -0.16em;
+  left: 0;
+  display: block;
+  width: 100%;
+  height: 0.22em;
+  overflow: visible;
+}

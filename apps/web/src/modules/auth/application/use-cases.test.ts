@@ -13,6 +13,7 @@ function fakeGateway(overrides: Partial<AuthGateway> = {}): AuthGateway {
   return {
     currentClaims: vi.fn(async () => ({ sub: 'u1', email: 'ada@example.com' })),
     currentAccount: vi.fn(async () => ({ email: 'ada@example.com', pendingEmail: null })),
+    accountDates: vi.fn(async () => ({ createdAt: '2026-12-02T09:00:00Z', confirmedAt: '2026-12-02T09:01:00Z' })),
     startOAuth: vi.fn(async (_provider: 'google', redirectTo: string) => ({
       ok: true as const,
       url: `https://accounts.google.test/?r=${encodeURIComponent(redirectTo)}`,
@@ -39,7 +40,7 @@ const deps = (
   factors: FactorList | null = { verified: [], unverified: [] },
   twoFactor: Partial<TwoFactorGateway> = {},
 ) => ({ auth: fakeGateway(overrides), twoFactor: fakeTwoFactorGateway(factors, twoFactor), siteUrl: SITE });
-const signedOut = { currentClaims: async () => null, currentAccount: async () => null };
+const signedOut = { currentClaims: async () => null, currentAccount: async () => null, accountDates: async () => null };
 const atAal2 = { currentClaims: async () => ({ sub: 'u1', email: 'ada@example.com', aal: 'aal2' }) };
 
 describe('session', () => {
@@ -108,6 +109,36 @@ describe('getSessionState (#173)', () => {
     expect(await useCases.nextAfterSignIn(deps({}, WITH_APP), 'https://evil.example')).toBe('/login/two-factor');
     expect(await useCases.nextAfterSignIn(deps(), '/connect')).toBe('/connect');
   });
+
+  it('nextAfterSignIn goes through the landing when no page was asked for, which decides home (#565)', async () => {
+    for (const next of [null, '', '/dashboard', '//evil.example', 'https://evil.example/', '/\\evil.example'])
+      expect(await useCases.nextAfterSignIn(deps(), next), String(next)).toBe('/auth/landing?from=sign-in');
+    expect(await useCases.nextAfterSignIn(deps(), '/dashboard/reach')).toBe('/dashboard/reach');
+    expect(await useCases.nextAfterSignIn(deps(), '/brand/tests')).toBe('/brand/tests');
+  });
+
+  it('nextAfterSignUp goes through the landing, or the code page first when one is owed (#544)', async () => {
+    expect(await useCases.nextAfterSignUp(deps(), null)).toBe('/auth/landing');
+    expect(await useCases.nextAfterSignUp(deps(), '/dashboard')).toBe('/auth/landing');
+    expect(await useCases.nextAfterSignUp(deps(), '/connect')).toBe('/auth/landing?next=%2Fconnect');
+    expect(await useCases.nextAfterSignUp(deps(), '//evil.example')).toBe('/auth/landing');
+    expect(await useCases.nextAfterSignUp(deps({}, WITH_APP), '/connect')).toBe('/login/two-factor?next=%2Fconnect');
+  });
+
+  it('getAccountDates asks the provider only for a signed-in person (#544)', async () => {
+    const d = deps();
+    expect(await useCases.getAccountDates(d)).toEqual({
+      createdAt: '2026-12-02T09:00:00Z',
+      confirmedAt: '2026-12-02T09:01:00Z',
+    });
+    const accountDates = vi.fn(async () => null);
+    expect(await useCases.getAccountDates(deps({ ...signedOut, accountDates }))).toBeNull();
+    expect(accountDates).not.toHaveBeenCalled();
+    const owing = deps({}, WITH_APP);
+    expect(await useCases.getAccountDates(owing)).toBeNull();
+    expect(owing.auth.accountDates).not.toHaveBeenCalled();
+    expect(await useCases.getAccountDates(deps({ ...atAal2 }, WITH_APP))).not.toBeNull();
+  });
 });
 
 describe('verifyWithAnyFactor (#173)', () => {
@@ -156,9 +187,13 @@ describe('OAuth', () => {
     expect(d.auth.exchangeCode).not.toHaveBeenCalled();
   });
 
-  it('lands on the sanitized next path', async () => {
+  it('lands through the landing, with the sanitized next path (#544)', async () => {
     const result = await useCases.completeOAuthSignIn(deps(), { code: 'c', next: 'https://evil.example', error: null });
-    expect(result).toEqual({ ok: true, next: '/dashboard' });
+    expect(result).toEqual({ ok: true, next: '/auth/landing' });
+    expect(await useCases.completeOAuthSignIn(deps(), { code: 'c', next: '/connect', error: null })).toEqual({
+      ok: true,
+      next: '/auth/landing?next=%2Fconnect',
+    });
   });
 
   it('goes to the code page first for an account with an authenticator app (#173)', async () => {
@@ -248,9 +283,14 @@ describe('signInWithPassword', () => {
         next: '/account',
       },
     );
+    // No page asked for, or one off the site: the landing, which decides home (#565).
     expect(await useCases.signInWithPassword(d, { email: 'ada@example.com', password: 'x', next: '//evil' })).toEqual({
       ok: true,
-      next: '/dashboard',
+      next: '/auth/landing?from=sign-in',
+    });
+    expect(await useCases.signInWithPassword(d, { email: 'ada@example.com', password: 'x' })).toEqual({
+      ok: true,
+      next: '/auth/landing?from=sign-in',
     });
   });
 
@@ -323,8 +363,37 @@ describe('confirmEmailLink', () => {
       next: '/reset-password',
     });
     expect(
-      await useCases.confirmEmailLink(deps(), { token_hash: tokenHash, type: 'email', next: 'https://evil.example' }),
-    ).toEqual({ ok: true, next: '/dashboard' });
+      await useCases.confirmEmailLink(deps(), {
+        token_hash: tokenHash,
+        type: 'recovery',
+        next: 'https://evil.example',
+      }),
+    ).toEqual({ ok: true, next: '/reset-password' });
+  });
+
+  it('sends a sign-up’s confirmation through the landing, with the link’s same-site next (#544)', async () => {
+    for (const type of ['email', 'signup']) {
+      expect(await useCases.confirmEmailLink(deps(), { token_hash: tokenHash, type })).toEqual({
+        ok: true,
+        next: '/auth/landing',
+      });
+      expect(await useCases.confirmEmailLink(deps(), { token_hash: tokenHash, type, next: '/welcome' })).toEqual({
+        ok: true,
+        next: '/auth/landing?next=%2Fwelcome',
+      });
+      for (const evil of ['https://evil.example', '//evil.example', '/\\evil.example', '/.//evil.example'])
+        expect(await useCases.confirmEmailLink(deps(), { token_hash: tokenHash, type, next: evil })).toEqual({
+          ok: true,
+          next: '/auth/landing',
+        });
+    }
+  });
+
+  it('keeps an email change on the account page, never the landing', async () => {
+    expect(await useCases.confirmEmailLink(deps(), { token_hash: tokenHash, type: 'email_change' })).toEqual({
+      ok: true,
+      next: '/account?email=confirmed',
+    });
   });
 
   it('reports expired links', async () => {

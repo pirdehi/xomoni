@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { SECTIONS, sectionHref } from '../src/modules/dashboard/domain/sections';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { createConfirmedUser } from './support/admin';
-import { PASSWORD, expectDashboard, signIn, uniqueEmail } from './support/flows';
+import { PASSWORD, uniqueEmail, signInToDashboard } from './support/flows';
 import { expect, test } from './support/test';
 
 // Every page of xomoni.com, checked by axe-core in light and dark mode (#342): no serious or critical violation. The
@@ -14,6 +14,8 @@ const PUBLIC = [
   '/install',
   '/welcome',
   '/login',
+  // The console's sign-in, painted as the home page is (#603).
+  '/product/login',
   '/signup',
   '/forgot-password',
   '/connect',
@@ -52,8 +54,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     test('on any place of the dashboard, and the account page', async ({ page }) => {
       const email = uniqueEmail(`a11y-${colorScheme}`);
       await createConfirmedUser(email, PASSWORD);
-      await signIn(page, email, PASSWORD);
-      await expectDashboard(page);
+      await signInToDashboard(page, email, PASSWORD);
       for (const path of SIGNED_IN) await check(page, path);
     });
   });

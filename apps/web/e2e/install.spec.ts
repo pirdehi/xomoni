@@ -2,7 +2,7 @@ import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { createConfirmedUser } from './support/admin';
 import { AGENTS, asBrowser } from './support/browsers';
-import { PASSWORD, signIn, signOut, uniqueEmail } from './support/flows';
+import { PASSWORD, signOut, uniqueEmail, signInToDashboard } from './support/flows';
 import { hydrated } from './support/hydration';
 import { expect, test } from './support/test';
 
@@ -156,7 +156,7 @@ test.describe('the header and footer (#242)', () => {
     test('every section and Install are one menu away, by keyboard too', async ({ page }) => {
       await page.goto('/');
       const header = page.getByRole('banner');
-      await expect(header.getByRole('link', { name: 'Safety' })).toBeHidden();
+      await expect(header.getByRole('link', { name: 'Footprint' })).toBeHidden();
       const menuButton = header.getByRole('button', { name: 'Menu' });
       await menuButton.focus();
       await page.keyboard.press('Enter');
@@ -169,7 +169,9 @@ test.describe('the header and footer (#242)', () => {
 
       for (const [name, url] of [
         ['How it works', /\/#how$/],
-        ['Safety', /\/#safety$/],
+        ['Brand book', /\/#brand-book$/],
+        ['Content', /\/#strategy$/],
+        ['Footprint', /\/#footprint$/],
         ['Privacy', /\/#privacy$/],
         ['Install', /\/install$/],
       ] as const) {
@@ -777,8 +779,7 @@ test.describe('what lasts (#299)', () => {
     async ({ page }) => {
       const email = uniqueEmail('install');
       await createConfirmedUser(email, PASSWORD);
-      await signIn(page, email, PASSWORD);
-      await page.waitForURL(/\/dashboard/);
+      await signInToDashboard(page, email, PASSWORD);
 
       await page.goto('/install');
       const account = page.getByRole('region', { name: 'Where you are' }).getByRole('listitem').nth(1);

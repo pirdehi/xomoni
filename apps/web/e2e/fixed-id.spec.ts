@@ -4,7 +4,7 @@ import { type BrowserContext, type Page, type Worker, chromium } from '@playwrig
 import { readManifestKey } from '@xomoni/bridge';
 import { createConfirmedUser } from './support/admin';
 import { TEST_EXTENSION_DIR, TEST_EXTENSION_ID } from './support/fixed-id';
-import { PASSWORD, signIn, uniqueEmail } from './support/flows';
+import { PASSWORD, uniqueEmail, signInToDashboard } from './support/flows';
 import { test as base, expect } from './support/test';
 
 /** What the test extension's service worker keeps (`fixtures/fixed-id-extension/sw.js`). */
@@ -95,8 +95,7 @@ test.describe('xomoni.com finds Xomoni by its fixed id (#302)', { tag: '@task-30
     const email = uniqueEmail('fixed-id');
     await createConfirmedUser(email, PASSWORD);
 
-    await signIn(page, email, PASSWORD);
-    await page.waitForURL(/\/dashboard/);
+    await signInToDashboard(page, email, PASSWORD);
     await expect.poll(async () => (await fake(xomoni)).state.connection?.account).toBe('e•••@xomoni.test');
     await page.getByRole('navigation', { name: 'Dashboard' }).getByRole('link', { name: 'Browsers' }).click();
     const browsers = page.getByRole('region', { name: 'Connected browsers' });

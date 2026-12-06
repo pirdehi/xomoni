@@ -1,0 +1,263 @@
+// The fast mode of verify, `node tooling/verify.mjs --changed` (`npm run verify:changed`), which the pre-push hook runs:
+// the checks a push can break, scoped to the files changed since the merge base with origin/main. The full suite stays
+// `npm run verify`, and CI's `verify` job runs it on every pull request. tooling/verify.mjs runs the plan made here;
+// tooling/verify-changed.test.mjs tests it. Pure but for `gitChanges`, which asks git through the runner it is given.
+import { posix } from 'node:path';
+
+/** The branch a push is compared with: its merge base with this ref decides what changed. */
+export const BASE_REF = 'origin/main';
+
+/**
+ * Root files whose change can break anything: the dependencies and the root scripts. A push that touches one runs the
+ * full suite, as `npm run verify` does.
+ */
+export const FULL_TRIGGERS = Object.freeze(['package.json', 'package-lock.json']);
+
+/** Formatting settings: a change re-checks every file, not only the changed ones. */
+export const FORMAT_CONFIG = Object.freeze(['.prettierrc.json', '.prettierignore']);
+
+/** The lint settings: a change lints the whole repository. */
+export const LINT_CONFIG = Object.freeze(['eslint.config.mjs']);
+
+/** The TypeScript settings every workspace extends: a change type-checks them all. */
+export const TYPES_CONFIG = Object.freeze(['tsconfig.base.json']);
+
+/** Files ESLint reads. */
+export const LINTABLE = /\.(?:[cm]?js|jsx|[cm]?ts|tsx)$/;
+
+/** Files a unit test can import, so `vitest related` can find the tests that do. */
+export const TESTABLE = /\.(?:[cm]?js|jsx|[cm]?ts|tsx|json|css)$/;
+
+/**
+ * A workspace's own settings, from its folder: its package, TypeScript and Vite settings and the tests' setup file.
+ * They change how every test runs, so a change runs the workspace's whole suite.
+ */
+export const WORKSPACE_CONFIG =
+  /^(?:package\.json|tsconfig[\w.-]*\.json|vite(?:st)?\.config\.[cm]?[jt]s|tests?\/setup\.[jt]sx?)$/;
+
+/**
+ * The tooling tests that read the repository's own files, with the paths each reads (a folder ends in `/`). A change
+ * under one of them runs that test file even when no tooling changed. A change under tooling/ or .github/ runs them all.
+ */
+export const TOOLING_WATCH = Object.freeze({
+  'tooling/algorithm-digest.test.mjs': ['.prettierrc.json'],
+  'tooling/brand-seed.test.mjs': ['apps/web/test/fixtures/brand-seed/'],
+  'tooling/brand.test.mjs': [
+    'apps/extension/dashboard.html',
+    'apps/extension/public/',
+    'apps/extension/scripts/icon.mjs',
+    'apps/extension/src/',
+    'apps/web/public/',
+    'apps/web/src/',
+    'docs/store/',
+    'packages/fluent-theme/src/',
+  ],
+  'tooling/live-queriers.test.mjs': ['apps/extension/src/'],
+  'tooling/pr-policy.test.mjs': ['apps/', 'docs/scenarios/', 'supabase/'],
+  'tooling/readme.test.mjs': ['CHANGELOG.md', 'README.fa.md', 'README.md', 'docs/features.json'],
+  'tooling/release.test.mjs': ['CHANGELOG.md', 'README.fa.md', 'README.md', 'docs/features.json'],
+  'tooling/remote-code.test.mjs': ['apps/extension/public/manifest.json', 'apps/extension/src/', 'packages/'],
+  // It also looks for a store key in every tracked file, so any change runs it.
+  'tooling/store-api.test.mjs': [''],
+  'tooling/store-build.test.mjs': ['apps/extension/'],
+  'tooling/store-listing.test.mjs': ['apps/extension/public/', 'docs/STORE-LISTING.md', 'docs/store/'],
+  'tooling/vercel.test.mjs': ['apps/web/package.json', 'apps/web/tsconfig.json', 'apps/web/vercel.json'],
+  'tooling/workflows.test.mjs': ['docs/QUALITY-GATES.md', 'docs/RELEASING.md'],
+});
+
+/** The remote-code check's own files: a change runs the check even when the extension didn't change. */
+const REMOTE_CODE_TOOLING = ['tooling/check-remote-code.mjs', 'tooling/remote-code-lib.mjs'];
+
+/** The extension, whose build the remote-code check reads. */
+const EXTENSION = 'apps/extension';
+
+/** `npm run --silent <script>`, the way `npm run verify` runs each step. */
+const npmRun = (script, ...args) => ['npm', 'run', '--silent', script, ...args];
+
+/** Whether `path` is `prefix` itself or inside it (a prefix that ends in `/` is a folder; '' matches everything). */
+const under = (path, prefix) => prefix === '' || path === prefix || (prefix.endsWith('/') && path.startsWith(prefix));
+
+/**
+ * The entries of `git diff --name-status -z`: `{ status, path }`, and `from` for a rename or copy (`R100`, `C75`).
+ * Throws on output it can't read, so a change in git's format fails loudly instead of checking nothing.
+ */
+export function parseNameStatus(text) {
+  const fields = text.split('\0');
+  if (fields.at(-1) === '') fields.pop();
+  const entries = [];
+  for (let i = 0; i < fields.length;) {
+    const status = fields[i++];
+    if (!/^[ACDMRTUX]\d*$/.test(status)) throw new Error(`git diff: unexpected status "${status}"`);
+    if (status.startsWith('R') || status.startsWith('C')) {
+      const [from, path] = [fields[i++], fields[i++]];
+      if (from === undefined || path === undefined) throw new Error(`git diff: ${status} without both paths`);
+      entries.push({ status: status[0], from, path });
+    } else {
+      const path = fields[i++];
+      if (path === undefined) throw new Error(`git diff: ${status} without a path`);
+      entries.push({ status: status[0], path });
+    }
+  }
+  return entries;
+}
+
+/**
+ * The changed files as `{ present, deleted }`, each sorted and without repeats. A rename counts its new path as present
+ * and its old one as deleted; a copy only its new path. `untracked` are files git doesn't track yet: they sit in the
+ * working tree, which the checks read, so they count as present.
+ */
+export function changedFiles(entries, untracked = []) {
+  const present = new Set(untracked);
+  const deleted = new Set();
+  for (const { status, path, from } of entries) {
+    if (status === 'D') deleted.add(path);
+    else present.add(path);
+    if (status === 'R') deleted.add(from);
+  }
+  for (const path of present) deleted.delete(path);
+  return { present: [...present].sort(), deleted: [...deleted].sort() };
+}
+
+/**
+ * What changed since the merge base of HEAD and {@link BASE_REF}, the working tree included: `{ base, present, deleted }`,
+ * or `{ base: null, reason }` when there is no such ref to compare with (a clone without `origin`, a fork's remote under
+ * another name). A branch needs no upstream of its own. `git(args)` runs git and returns `{ status, stdout }`.
+ */
+export function gitChanges(git, ref = BASE_REF) {
+  const merge = git(['merge-base', 'HEAD', ref]);
+  if (merge.status !== 0) return { base: null, reason: `no merge base with ${ref}` };
+  const base = merge.stdout.trim();
+  const diff = git(['diff', '--name-status', '-z', '-M', base]);
+  if (diff.status !== 0) throw new Error(`git diff ${base} failed`);
+  const others = git(['ls-files', '--others', '--exclude-standard', '-z']);
+  if (others.status !== 0) throw new Error('git ls-files failed');
+  const untracked = others.stdout.split('\0').filter(Boolean);
+  return { base, ...changedFiles(parseNameStatus(diff.stdout), untracked) };
+}
+
+/** The workspace folder `path` belongs to, or null for a file outside every workspace. */
+export function workspaceOf(path, workspaces) {
+  return workspaces.find(({ dir }) => path.startsWith(`${dir}/`))?.dir ?? null;
+}
+
+/**
+ * The workspaces a change reaches: those it touches, and every workspace that depends on a touched one (the apps
+ * import the packages by name). `workspaces` are `{ dir, name, deps }`, `deps` the `@xomoni/…` names it uses.
+ */
+export function affectedWorkspaces(paths, workspaces) {
+  const touched = new Set(paths.map((path) => workspaceOf(path, workspaces)).filter(Boolean));
+  const names = new Set(workspaces.filter(({ dir }) => touched.has(dir)).map(({ name }) => name));
+  return workspaces
+    .filter(({ dir, deps }) => touched.has(dir) || deps.some((dep) => names.has(dep)))
+    .map(({ dir }) => dir);
+}
+
+/**
+ * The plan for `verify --changed`: `{ full: reason }` when only the full suite will do, else `{ full: null, steps }`.
+ * Each step is `{ label, command }`, `command` the program and its arguments, run from the repository's root, or
+ * `{ label, skipped }` with the reason it doesn't run. `changes` is {@link gitChanges}'s result;
+ * `workspaces` are `{ dir, name, deps, scripts }`, `scripts` the names in its package.json.
+ */
+export function planChanged(changes, workspaces) {
+  if (changes.base === null) return { full: changes.reason };
+  const { present, deleted } = changes;
+  const all = [...present, ...deleted];
+  const trigger = all.find((path) => FULL_TRIGGERS.includes(path));
+  if (trigger) return { full: `${trigger} changed` };
+
+  const touches = (list) => all.some((path) => list.includes(path));
+  const steps = [];
+  const step = (label, command, skipped) => steps.push(skipped ? { label, skipped } : { label, command });
+
+  // Formatting and lint: the changed files, or everything when their settings changed.
+  if (touches(FORMAT_CONFIG)) step('Formatting', npmRun('format:check'));
+  else if (present.length === 0) step('Formatting', null, 'no changed file');
+  else
+    step('Formatting', [
+      'npm',
+      'exec',
+      '--',
+      'prettier',
+      '--check',
+      '--ignore-unknown',
+      '--no-error-on-unmatched-pattern',
+      ...present,
+    ]);
+
+  const lintable = present.filter((path) => LINTABLE.test(path));
+  if (touches(LINT_CONFIG)) step('Lint and code documentation', npmRun('lint'));
+  else if (lintable.length === 0) step('Lint and code documentation', null, 'no changed script');
+  else
+    step('Lint and code documentation', [
+      'npm',
+      'exec',
+      '--',
+      'eslint',
+      '--max-warnings=0',
+      '--no-warn-ignored',
+      ...lintable,
+    ]);
+
+  // Types: the workspaces the change reaches, deleted files included (an import of one no longer resolves).
+  const typed = workspaces.filter(({ scripts }) => scripts.includes('typecheck'));
+  const reached = touches(TYPES_CONFIG) ? typed.map(({ dir }) => dir) : affectedWorkspaces(all, typed);
+  if (reached.length === 0) step('Types', null, 'no workspace changed');
+  else step('Types', npmRun('typecheck', ...reached.flatMap((dir) => ['-w', dir])));
+
+  // The repository-wide checks are quick, so they always run.
+  step('Architecture rules', npmRun('arch'));
+  step('Documentation', npmRun('docs:check'));
+  step('README from the feature registry', npmRun('readme:check'));
+  step('Test presence', npmRun('tests:check'));
+  step('User scenarios', npmRun('scenarios:check'));
+
+  // Tooling tests: all of them when the tooling or the workflows changed, else those that read a changed file.
+  if (all.some((path) => under(path, 'tooling/') || under(path, '.github/')))
+    step('Tooling tests', npmRun('test:tooling'));
+  else {
+    const watching = Object.keys(TOOLING_WATCH).filter((test) =>
+      TOOLING_WATCH[test].some((prefix) => all.some((path) => under(path, prefix))),
+    );
+    if (watching.length === 0) step('Tooling tests', null, 'no tooling, workflow or file they read changed');
+    else step('Tooling tests', ['node', '--test', ...watching]);
+  }
+
+  // The extension's build, read for remote code: when the extension, a package it bundles or the check changed.
+  const extensionReached = affectedWorkspaces(all, workspaces).includes(EXTENSION);
+  if (extensionReached || touches(REMOTE_CODE_TOOLING))
+    step('No remote code (extension build)', npmRun('remote-code:check'));
+  else step('No remote code (extension build)', null, 'the extension did not change');
+
+  // Unit tests, without coverage: per workspace, the tests that import a changed file (its own, or a package it uses);
+  // the whole suite when the workspace's settings changed.
+  for (const workspace of workspaces.filter(({ scripts }) => scripts.includes('test'))) {
+    const label = `Unit tests: ${workspace.dir}`;
+    const own = all.filter((path) => path.startsWith(`${workspace.dir}/`));
+    if (own.some((path) => WORKSPACE_CONFIG.test(path.slice(workspace.dir.length + 1)))) {
+      step(`${label} (all, its settings changed)`, ['npm', 'exec', '-w', workspace.dir, '--', 'vitest', 'run']);
+      continue;
+    }
+    const sources = workspaces.filter(({ name }) => workspace.deps.includes(name)).map(({ dir }) => dir);
+    const files = present.filter(
+      (path) => TESTABLE.test(path) && [workspace.dir, ...sources].some((dir) => path.startsWith(`${dir}/`)),
+    );
+    if (files.length === 0) {
+      step(label, null, 'no file its tests can import changed');
+      continue;
+    }
+    const relative = files.map((path) => posix.relative(workspace.dir, path));
+    step(`${label} (related)`, [
+      'npm',
+      'exec',
+      '-w',
+      workspace.dir,
+      '--',
+      'vitest',
+      'related',
+      '--run',
+      '--passWithNoTests',
+      ...relative,
+    ]);
+  }
+  return { full: null, steps };
+}

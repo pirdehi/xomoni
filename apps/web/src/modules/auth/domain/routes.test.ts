@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  LANDING_FROM_SIGN_IN,
+  afterSignInPath,
   isConsolePage,
   isGuestOnly,
+  isLandingPath,
+  landingPath,
   NOT_FOUND_PATH,
   requiresSession,
   ROUTES,
@@ -51,6 +55,14 @@ describe('route policy', () => {
     expect(requiresSession('/product/users')).toBe(true);
     expect(requiresSession('/products')).toBe(false);
     expect(requiresSession('/')).toBe(false);
+  });
+
+  it('protects the brand book’s pages, whose visitors sign in on the site’s own page (#541)', () => {
+    expect(requiresSession('/brand')).toBe(true);
+    expect(requiresSession('/brand/start')).toBe(true);
+    expect(requiresSession('/brand/tests/s1/results')).toBe(true);
+    expect(requiresSession('/brands')).toBe(false);
+    expect(signInPathFor('/brand/start')).toBe('/login');
   });
 
   it('lets anyone open the console’s own sign-in page, signed in or not (#516)', () => {
@@ -165,5 +177,55 @@ describe('the super-admin console (#516)', () => {
     expect(NOT_FOUND_PATH.startsWith('/_')).toBe(true);
     expect(isConsolePage(NOT_FOUND_PATH)).toBe(false);
     expect(requiresSession(NOT_FOUND_PATH)).toBe(false);
+  });
+});
+
+describe('landingPath (#544)', () => {
+  it('is the landing, carrying a same-site page the person asked for', () => {
+    expect(ROUTES.landing).toBe('/auth/landing');
+    expect(landingPath('/welcome')).toBe('/auth/landing?next=%2Fwelcome');
+    expect(landingPath('/connect?code=1')).toBe('/auth/landing?next=%2Fconnect%3Fcode%3D1');
+  });
+
+  it('carries no next for the dashboard, or none at all', () => {
+    expect(landingPath('/dashboard')).toBe('/auth/landing');
+    expect(landingPath(null)).toBe('/auth/landing');
+    expect(landingPath()).toBe('/auth/landing');
+  });
+
+  it.each(['https://evil.example', '//evil.example', '/\\evil.example', '/.//evil.example', 'javascript:alert(1)'])(
+    'drops %s, which leaves the site',
+    (next) => {
+      expect(landingPath(next)).toBe('/auth/landing');
+    },
+  );
+
+  it('needs no session itself: the landing decides for whoever arrives', () => {
+    expect(requiresSession('/auth/landing')).toBe(false);
+    expect(isGuestOnly('/auth/landing')).toBe(false);
+  });
+});
+
+describe('afterSignInPath and isLandingPath (#565)', () => {
+  it('goes to a same-site page the sign-in asked for, skipping the landing', () => {
+    expect(afterSignInPath('/account')).toBe('/account');
+    expect(afterSignInPath('/dashboard/reach?period=7d')).toBe('/dashboard/reach?period=7d');
+    expect(afterSignInPath('/brand/tests')).toBe('/brand/tests');
+  });
+
+  it.each([null, undefined, '', '/dashboard', 'https://evil.example', '//evil.example', '/\\evil.example'])(
+    'goes through the landing, marked as a sign-in, for %s: no page asked for, which the server turns into home',
+    (next) => {
+      expect(LANDING_FROM_SIGN_IN).toBe('sign-in');
+      expect(afterSignInPath(next)).toBe('/auth/landing?from=sign-in');
+    },
+  );
+
+  it('knows the landing, with or without its next, and nothing that only starts like it', () => {
+    expect(isLandingPath('/auth/landing')).toBe(true);
+    expect(isLandingPath('/auth/landing?next=%2Fconnect')).toBe(true);
+    expect(isLandingPath(afterSignInPath(null))).toBe(true);
+    expect(isLandingPath('/auth/landingpage')).toBe(false);
+    expect(isLandingPath('/dashboard')).toBe(false);
   });
 });

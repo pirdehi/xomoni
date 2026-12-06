@@ -16,14 +16,14 @@ vi.mock('@/shared/supabase/browser-session', () => ({
 }));
 
 /**
- * A `matchMedia` whose answer to the header's width (768 px and up) the test sets, with listeners it can fire, as a
+ * A `matchMedia` whose answer to the header's width (960 px and up) the test sets, with listeners it can fire, as a
  * screen turning; every other query, such as Fluent's reduced motion, doesn't match.
  */
 function stubScreen(wide: boolean) {
   type Listener = (event: { matches: boolean }) => void;
   const listeners = new Set<Listener>();
   vi.stubGlobal('matchMedia', (query: string) =>
-    query === '(min-width: 768px)'
+    query === '(min-width: 960px)'
       ? {
           get matches() {
             return wide;
@@ -54,6 +54,16 @@ describe('Logo', () => {
     // The logo image has an empty alt, so the link's accessible name is just the word.
     expect(within(link).getByRole('presentation')).toHaveAttribute('alt', '');
   });
+
+  it('draws the letters after the mark as a picture, hidden from screen readers, so the name is read once', () => {
+    render(<Logo />);
+
+    const link = screen.getByRole('link', { name: 'Xomoni' });
+    const letters = link.querySelector('[data-logo-letters]');
+    expect(letters).toHaveAttribute('aria-hidden', 'true');
+    expect(letters).toBeEmptyDOMElement();
+    expect(link).toHaveTextContent(/^Xomoni$/);
+  });
 });
 
 describe('GithubMark', () => {
@@ -76,13 +86,17 @@ describe('SiteHeader', () => {
     const banner = screen.getByRole('banner');
     expect(within(banner).getByRole('link', { name: 'Xomoni' })).toHaveAttribute('href', '/');
     expect(within(banner).getByRole('link', { name: 'How it works' })).toHaveAttribute('href', '/#how');
-    expect(within(banner).getByRole('link', { name: 'Safety' })).toHaveAttribute('href', '/#safety');
+    expect(within(banner).getByRole('link', { name: 'Brand book' })).toHaveAttribute('href', '/#brand-book');
+    expect(within(banner).getByRole('link', { name: 'Content' })).toHaveAttribute('href', '/#strategy');
+    expect(within(banner).getByRole('link', { name: 'Footprint' })).toHaveAttribute('href', '/#footprint');
     expect(within(banner).getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/#privacy');
+    // The home page's chapters since the redesign of 2026-12-05: Safety on X is folded in the footprint's chapter.
+    expect(within(banner).queryByRole('link', { name: 'Safety' })).not.toBeInTheDocument();
     expect(within(banner).getByRole('link', { name: 'GitHub' })).toHaveAttribute('href', GITHUB_URL);
     expect(within(banner).getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
     // Sign-in is the one call to action; the section links are quiet.
     expect(within(banner).getByRole('link', { name: 'Sign in' })).toHaveAttribute('data-appearance', 'primary');
-    expect(within(banner).getByRole('link', { name: 'Safety' })).toHaveAttribute('data-appearance', 'subtle');
+    expect(within(banner).getByRole('link', { name: 'Brand book' })).toHaveAttribute('data-appearance', 'subtle');
     expect(within(banner).getByRole('navigation', { name: 'Main' })).toBeInTheDocument();
     // Install is always one click away, without outshining Sign in (#242).
     expect(within(banner).getByRole('link', { name: 'Install' })).toHaveAttribute('href', '/install');
@@ -101,7 +115,9 @@ describe('SiteHeader', () => {
         .map((item) => [item.textContent, item.getAttribute('href')]),
     ).toEqual([
       ['How it works', '/#how'],
-      ['Safety', '/#safety'],
+      ['Brand book', '/#brand-book'],
+      ['Content', '/#strategy'],
+      ['Footprint', '/#footprint'],
       ['Privacy', '/#privacy'],
       ['Install', '/install'],
       ['GitHub', GITHUB_URL],
@@ -130,6 +146,136 @@ describe('SiteHeader', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Menu' }));
     expect(await screen.findByRole('menu')).toBeInTheDocument();
+  });
+
+  describe('over the home page’s hero (#571)', () => {
+    const HERO = { action: { label: 'Get your brand book', href: '/signup?next=%2Fbrand%2Fstart' } };
+
+    /** An IntersectionObserver the test drives: the hero's entry, and the options it was made with. */
+    function stubObserver() {
+      const made: { callback: IntersectionObserverCallback; options?: IntersectionObserverInit; target?: Element }[] =
+        [];
+      vi.stubGlobal(
+        'IntersectionObserver',
+        class {
+          private readonly entry: (typeof made)[number];
+          constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+            this.entry = { callback, options };
+            made.push(this.entry);
+          }
+          observe(target: Element) {
+            this.entry.target = target;
+          }
+          unobserve() {}
+          disconnect() {}
+          takeRecords() {
+            return [];
+          }
+        },
+      );
+      // The header's own observer: the one watching the hero (Fluent's components make others).
+      const header = () => made.find((m) => m.target?.hasAttribute('data-hero'))!;
+      return {
+        header,
+        report(isIntersecting: boolean) {
+          const { callback, target } = header();
+          act(() => callback([{ isIntersecting, target } as IntersectionObserverEntry], {} as IntersectionObserver));
+        },
+      };
+    }
+
+    function withHero() {
+      const hero = document.createElement('section');
+      hero.setAttribute('data-hero', '');
+      document.body.append(hero);
+      return hero;
+    }
+
+    /** Sets how far the page is scrolled, as the browser would, and tells the page. */
+    function scrollTo(y: number) {
+      Object.defineProperty(window, 'scrollY', { value: y, configurable: true });
+      act(() => {
+        window.dispatchEvent(new Event('scroll'));
+      });
+    }
+
+    afterEach(() => {
+      document.querySelector('[data-hero]')?.remove();
+      Reflect.deleteProperty(window, 'scrollY');
+    });
+
+    it('keeps every link and its target, the phone’s menu, and adds the hero’s way in', async () => {
+      withHero();
+      render(<SiteHeader hero={HERO} />);
+      await screen.findByRole('link', { name: 'Sign in' });
+
+      const banner = screen.getByRole('banner');
+      for (const [name, href] of [
+        ['Xomoni', '/'],
+        ['How it works', '/#how'],
+        ['Brand book', '/#brand-book'],
+        ['Content', '/#strategy'],
+        ['Footprint', '/#footprint'],
+        ['Privacy', '/#privacy'],
+        ['GitHub', GITHUB_URL],
+        ['Install', '/install'],
+        ['Sign in', '/login'],
+        ['Get your brand book', HERO.action.href],
+      ])
+        expect(within(banner).getByRole('link', { name })).toHaveAttribute('href', href);
+      expect(within(banner).getByRole('navigation', { name: 'Main' })).toBeInTheDocument();
+      expect(within(banner).getByRole('button', { name: 'Menu' })).toBeInTheDocument();
+      // Install sits with the other links in the pill, so the hero's way in is the one call to action.
+      expect(within(banner).getByRole('link', { name: 'Install' })).toHaveAttribute('data-appearance', 'subtle');
+    });
+
+    it('is clear over the hero at the top, frosted glass once scrolled, and the usual bar past the hero', () => {
+      withHero();
+      const observer = stubObserver();
+      render(<SiteHeader hero={HERO} />);
+      const banner = screen.getByRole('banner');
+
+      expect(banner).toHaveAttribute('data-look', 'clear');
+      // The hero counts as under the header until its bottom passes the 64-pixel bar.
+      expect(observer.header().options?.rootMargin).toBe('-64px 0px 0px 0px');
+      expect(observer.header().target).toBe(document.querySelector('[data-hero]'));
+
+      scrollTo(120);
+      expect(banner).toHaveAttribute('data-look', 'glass');
+      observer.report(false);
+      expect(banner).toHaveAttribute('data-look', 'bar');
+      observer.report(true);
+      expect(banner).toHaveAttribute('data-look', 'glass');
+      scrollTo(0);
+      expect(banner).toHaveAttribute('data-look', 'clear');
+    });
+
+    it('opens the same phone menu, with every link', async () => {
+      withHero();
+      render(<SiteHeader hero={HERO} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Menu' }));
+      const menu = await screen.findByRole('menu');
+      expect(
+        within(menu)
+          .getAllByRole('menuitem')
+          .map((item) => [item.textContent, item.getAttribute('href')]),
+      ).toEqual([
+        ['How it works', '/#how'],
+        ['Brand book', '/#brand-book'],
+        ['Content', '/#strategy'],
+        ['Footprint', '/#footprint'],
+        ['Privacy', '/#privacy'],
+        ['Install', '/install'],
+        ['GitHub', GITHUB_URL],
+      ]);
+    });
+
+    it('stays as on every other page without a hero: no look of its own and no extra call to action', () => {
+      render(<SiteHeader />);
+      const banner = screen.getByRole('banner');
+      expect(banner).not.toHaveAttribute('data-look');
+      expect(within(banner).queryByRole('link', { name: 'Get your brand book' })).not.toBeInTheDocument();
+    });
   });
 
   it('shows only the account corner on pages of the signed-in app', () => {

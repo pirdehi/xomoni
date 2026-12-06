@@ -27,9 +27,14 @@ Local emails (confirmation, password reset) land in Mailpit at http://127.0.0.1:
 ```
 src/
   app/            routes only: pages, layouts, route handlers (thin)
+                  `@auth/` is the root layout's slot for the sign-in window over a page (ADR-0059): `(.)login`,
+                  `(.)signup` and `(.)forgot-password` intercept those addresses when a link on the site leads there
   modules/
     algorithm/    the digest of X's open ranking code at /algorithm and /algorithm/<yyyy-mm>, from digest files in the repository (ADR-0046)
     billing/      payments with Polar (ADR-0042): POST /api/billing/webhook, Polar's signed events, the only writer of plans; a person's plan for the pages
+    brand/        the brand book (ADR-0050, ADR-0051, ADR-0052): its rules and the seed's adapter, the consent's texts, the
+                  privacy and terms sections, and *Your brand data* on /account with GET /api/brand/export (#547); My
+                  Brand Book at /brand in the dashboard's menus, and GET /auth/landing, where a new account starts (#544)
     auth/         identity: sign-up and email confirmation, sign-in, two-step verification (/login/two-factor), password reset, account settings, sessions
     dashboard/    the dashboard's places (/dashboard, /dashboard/<place>), devices and live job status, /connect, where the extension's Sign in finishes, /welcome, which Xomoni opens once installed (#244), and /weekly-email/stop with POST /api/weekly-email/stop, where the weekly email stops (ADR-0031)
     extension/    the Xomoni extension in this browser: one sign-in for the site and the extension (ADR-0025)
@@ -60,7 +65,7 @@ e2e/              Playwright tests for every auth flow (real Supabase Auth, emai
 
 Each module is split into `domain/`, `application/`, `infrastructure/`, `server/`, `client/` and `ui/` layers; the rules are in [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md#4-website-appsweb) and are checked by `npm run arch`.
 
-The favicons (`src/app/icon.png`, and `src/app/favicon.ico` at 16, 32 and 48 pixels), the Apple touch icon (`src/app/apple-icon.png`, 180 × 180) and the logo (`public/logo.png`, in the header and in Supabase's emails) are Xomoni's mark, drawn by the extension's [`scripts/icon.mjs`](../extension/scripts/icon.mjs) with `npm run icons -w @xomoni/extension` ([ADR-0035](../../docs/adr/0035-xomoni-has-its-own-mark.md)). Don't edit them by hand: `tooling/brand.test.mjs` fails when they no longer match the drawing. The home page's screenshots in `public/screens` are taken by `npm run store:images -w @xomoni/extension`.
+The favicons (`src/app/icon.png`, and `src/app/favicon.ico` at 16, 32 and 48 pixels), the Apple touch icon (`src/app/apple-icon.png`, 180 × 180) and the logo (`public/logo.png`, in the header and in Supabase's emails) are Xomoni's mark, drawn by the extension's [`scripts/icon.mjs`](../extension/scripts/icon.mjs) with `npm run icons -w @xomoni/extension` ([ADR-0054](../../docs/adr/0054-the-logo-is-a-chromosome-figure-in-four-colours.md)). The same command writes `public/omoni.svg`, the letters the header shows after the mark as a mask in the text's color, so the two make the logotype, and `public/brand-kit`, the logo's seven SVG versions that the console's brand book shows and offers as downloads (#599). Don't edit them by hand: `tooling/brand.test.mjs` fails when they no longer match the drawing. The home page's screenshots in `public/screens` are taken by `npm run store:images -w @xomoni/extension`.
 
 ## Link previews
 

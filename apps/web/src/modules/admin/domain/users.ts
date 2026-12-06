@@ -8,9 +8,17 @@ import {
   asString,
   asStringList,
 } from './json';
+import { isBrandStage, type BrandStage } from './brand';
 
 /** The columns `admin_users()` sorts by (it refuses any other); each is the name of a field of its rows. */
-export const USER_SORTS = ['created_at', 'email', 'last_sign_in_at', 'last_seen_at', 'devices'] as const;
+export const USER_SORTS = [
+  'created_at',
+  'email',
+  'last_sign_in_at',
+  'last_seen_at',
+  'devices',
+  'brand_activity_at',
+] as const;
 
 /** A column `admin_users()` sorts by. */
 export type UserSort = (typeof USER_SORTS)[number];
@@ -21,10 +29,12 @@ export const USERS_PAGE_SIZE = 25;
 /** The longest search the console sends. */
 export const MAX_SEARCH_LENGTH = 100;
 
-/** What the users list shows: a search, a sort, and a page (0 is the first). */
+/** What the users list shows: a search, a stage, a sort, and a page (0 is the first). */
 export interface UserQuery {
   /** Part of an email address; empty for every account. */
   readonly search: string;
+  /** Only the accounts at this stage of the brand journey (#545), or null for every stage. */
+  readonly stage: BrandStage | null;
   /** The column sorted by. */
   readonly sort: UserSort;
   /** Largest or newest first. */
@@ -34,7 +44,13 @@ export interface UserQuery {
 }
 
 /** The list as it opens: every account, newest first, the first page. */
-export const DEFAULT_USER_QUERY: UserQuery = { search: '', sort: 'created_at', descending: true, page: 0 };
+export const DEFAULT_USER_QUERY: UserQuery = {
+  search: '',
+  stage: null,
+  sort: 'created_at',
+  descending: true,
+  page: 0,
+};
 
 /** Whether a column sorts largest or newest first unless the address says otherwise: every one but the email. */
 export function descendingByDefault(sort: UserSort): boolean {
@@ -47,23 +63,33 @@ const first = (value: string | readonly string[] | undefined): string | undefine
 const isSort = (value: string | undefined): value is UserSort => USER_SORTS.some((s) => s === value);
 
 /**
- * Reads the users list's address (`?q=&sort=&desc=&page=`, the page counted from 1 for people). Anything unknown falls
- * back to the default, so a hand-edited address still opens a list.
+ * Reads the users list's address (`?q=&stage=&sort=&desc=&page=`, the page counted from 1 for people). Anything unknown
+ * falls back to the default (a stage the console doesn't know: every stage), so a hand-edited address still opens a
+ * list, and the database never sees a stage it would refuse.
  */
 export function parseUserQuery(params: Readonly<Record<string, string | readonly string[] | undefined>>): UserQuery {
   const search = (first(params.q) ?? '').trim().slice(0, MAX_SEARCH_LENGTH);
+  const rawStage = first(params.stage);
+  const stage = isBrandStage(rawStage) ? rawStage : null;
   const rawSort = first(params.sort);
   const sort = isSort(rawSort) ? rawSort : DEFAULT_USER_QUERY.sort;
   const desc = first(params.desc);
   const descending = desc === '1' ? true : desc === '0' ? false : descendingByDefault(sort);
   const page = Number(first(params.page));
-  return { search, sort, descending, page: Number.isInteger(page) && page > 1 ? Math.min(page, 100_000) - 1 : 0 };
+  return {
+    search,
+    stage,
+    sort,
+    descending,
+    page: Number.isInteger(page) && page > 1 ? Math.min(page, 100_000) - 1 : 0,
+  };
 }
 
 /** The address of a users list (`?q=…`), leaving out what is the default; empty for the default list. */
 export function userQueryString(query: UserQuery): string {
   const params = new URLSearchParams();
   if (query.search) params.set('q', query.search);
+  if (query.stage) params.set('stage', query.stage);
   if (query.sort !== DEFAULT_USER_QUERY.sort) params.set('sort', query.sort);
   if (query.descending !== descendingByDefault(query.sort)) params.set('desc', query.descending ? '1' : '0');
   if (query.page > 0) params.set('page', String(query.page + 1));
@@ -104,6 +130,10 @@ export interface UserRow {
   readonly jobs: number;
   /** Its plan tier, or null for none (free). */
   readonly tier: string | null;
+  /** Its stage of the brand journey (#545); `signed_up` for one that never started. */
+  readonly stage: string;
+  /** When it last did anything on the brand journey, or null. */
+  readonly brandActivityAt: string | null;
 }
 
 /** One page of the users list and how many accounts match in all. */
@@ -132,6 +162,8 @@ function parseRow(value: unknown): UserRow | null {
     lastSeenAt: asNullableString(row.last_seen_at),
     jobs: asNumber(row.jobs),
     tier: asNullableString(row.tier),
+    stage: asNullableString(row.stage) ?? 'signed_up',
+    brandActivityAt: asNullableString(row.brand_activity_at),
   };
 }
 

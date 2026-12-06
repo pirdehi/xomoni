@@ -44,6 +44,9 @@ export function fakeAuthGateway(overrides: Partial<AuthGateway> = {}): AuthGatew
   return {
     currentClaims: vi.fn(() => Promise.resolve(ADA)),
     currentAccount: vi.fn(() => Promise.resolve({ email: 'ada@example.com', pendingEmail: null })),
+    accountDates: vi.fn(() =>
+      Promise.resolve({ createdAt: '2026-12-02T09:00:00Z', confirmedAt: '2026-12-02T09:01:00Z' }),
+    ),
     startOAuth: vi.fn(() => Promise.resolve({ ok: true as const, url: 'https://accounts.google.test/' })),
     exchangeCode: vi.fn(ok),
     signUp: vi.fn(ok),
@@ -63,6 +66,7 @@ export function fakeAuthGateway(overrides: Partial<AuthGateway> = {}): AuthGatew
 export const SIGNED_OUT: Partial<AuthGateway> = {
   currentClaims: () => Promise.resolve(null),
   currentAccount: () => Promise.resolve(null),
+  accountDates: () => Promise.resolve(null),
 };
 
 /** Overrides that make {@link fakeAuthGateway} a session that verified a code from an authenticator app (#173). */

@@ -52,11 +52,31 @@ export async function followEmailLink(page: Page, email: string, subject: string
   return link;
 }
 
-/** Signs up and confirms the email; ends on the dashboard, signed in. */
+/**
+ * Signs up and confirms the email; ends on the dashboard, signed in. The tests' build has the brand book on, so the new
+ * account lands home on the brand roadmap first (#565), and the dashboard is opened from there.
+ */
 export async function signUpConfirmed(page: Page, email: string, password = PASSWORD): Promise<void> {
   await signUp(page, email, password);
   await followEmailLink(page, email, 'Confirm your Xomoni account');
+  await expectRoadmap(page);
+  await page.goto('/dashboard');
   await expectDashboard(page);
+}
+
+/**
+ * Waits until a sign-in that asked for no page has landed home (#565): Your brand roadmap, signed in. The tests' build
+ * has the brand book on.
+ */
+export async function expectRoadmap(page: Page): Promise<void> {
+  await expect(page).toHaveURL(/\/brand$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Your brand roadmap' })).toBeVisible();
+}
+
+/** Waits until a new account has landed on the brand book's start, signed in (#544). */
+export async function expectBrandStart(page: Page): Promise<void> {
+  await expect(page).toHaveURL(/\/brand\/start$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Start your brand book' })).toBeVisible();
 }
 
 /** Waits until the dashboard has rendered for a signed-in person (not just until the URL changed). */
@@ -73,6 +93,18 @@ export async function signIn(page: Page, email: string, password: string, path =
   await page.getByRole('textbox', { name: 'Email', exact: true }).fill(email);
   await passwordInput(page).fill(password);
   await submit(page, 'Sign in');
+}
+
+/**
+ * Signs in from the sign-in page and opens the dashboard's Overview, as the dashboard's own tests start. A sign-in that
+ * asks for no page lands home (#565): the brand roadmap while the brand book is on, as in the tests' build, or the
+ * dashboard itself while a test has it off; from the roadmap, the dashboard is opened.
+ */
+export async function signInToDashboard(page: Page, email: string, password: string): Promise<void> {
+  await signIn(page, email, password);
+  await expect(page).toHaveURL(/\/(brand|dashboard)$/);
+  if (new URL(page.url()).pathname !== '/dashboard') await page.goto('/dashboard');
+  await expectDashboard(page);
 }
 
 /** Signs out from the account page and waits for the home page. */

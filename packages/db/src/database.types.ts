@@ -87,6 +87,471 @@ export type Database = {
         };
         Relationships: [];
       };
+      brand_ai_usage: {
+        Row: {
+          created_at: string;
+          id: number;
+          model: string;
+          ms: number;
+          ok: boolean;
+          purpose: string;
+          tokens_in: number;
+          tokens_out: number;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          id?: never;
+          model: string;
+          ms: number;
+          ok: boolean;
+          purpose: string;
+          tokens_in: number;
+          tokens_out: number;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: never;
+          model?: string;
+          ms?: number;
+          ok?: boolean;
+          purpose?: string;
+          tokens_in?: number;
+          tokens_out?: number;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      brand_analyses: {
+        Row: {
+          content: Json;
+          created_at: string;
+          id: string;
+          inputs: Json;
+          kind: string;
+          model: string;
+          prompt_version: number;
+          user_id: string;
+        };
+        Insert: {
+          content: Json;
+          created_at?: string;
+          id?: string;
+          inputs: Json;
+          kind: string;
+          model: string;
+          prompt_version: number;
+          user_id: string;
+        };
+        Update: {
+          content?: Json;
+          created_at?: string;
+          id?: string;
+          inputs?: Json;
+          kind?: string;
+          model?: string;
+          prompt_version?: number;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      brand_book_sections_jobs: {
+        Row: {
+          attempts: number;
+          book_id: string;
+          error: string | null;
+          section: Json | null;
+          section_key: string;
+          status: string;
+          updated_at: string;
+        };
+        Insert: {
+          attempts?: number;
+          book_id: string;
+          error?: string | null;
+          section?: Json | null;
+          section_key: string;
+          status?: string;
+          updated_at?: string;
+        };
+        Update: {
+          attempts?: number;
+          book_id?: string;
+          error?: string | null;
+          section?: Json | null;
+          section_key?: string;
+          status?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'brand_book_sections_jobs_book_id_fkey';
+            columns: ['book_id'];
+            isOneToOne: false;
+            referencedRelation: 'brand_books';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      brand_book_versions: {
+        Row: {
+          book_id: string;
+          created_at: string;
+          id: string;
+          sections: Json;
+          source: string;
+        };
+        Insert: {
+          book_id: string;
+          created_at?: string;
+          id?: string;
+          sections: Json;
+          source: string;
+        };
+        Update: {
+          book_id?: string;
+          created_at?: string;
+          id?: string;
+          sections?: Json;
+          source?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'brand_book_versions_book_id_fkey';
+            columns: ['book_id'];
+            isOneToOne: false;
+            referencedRelation: 'brand_books';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      brand_books: {
+        Row: {
+          created_at: string;
+          current_version_id: string | null;
+          id: string;
+          title: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          current_version_id?: string | null;
+          id?: string;
+          title?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          created_at?: string;
+          current_version_id?: string | null;
+          id?: string;
+          title?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'brand_books_current_version_id_fkey';
+            columns: ['current_version_id'];
+            isOneToOne: false;
+            referencedRelation: 'brand_book_versions';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      brand_coach_messages: {
+        Row: {
+          content: string;
+          created_at: string;
+          id: string;
+          in_domain: boolean | null;
+          role: string;
+          user_id: string;
+        };
+        Insert: {
+          content: string;
+          created_at?: string;
+          id?: string;
+          in_domain?: boolean | null;
+          role: string;
+          user_id?: string;
+        };
+        Update: {
+          content?: string;
+          created_at?: string;
+          id?: string;
+          in_domain?: boolean | null;
+          role?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      brand_events: {
+        Row: {
+          created_at: string;
+          detail: Json;
+          id: number;
+          kind: string;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          detail?: Json;
+          id?: never;
+          kind: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          detail?: Json;
+          id?: never;
+          kind?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      brand_instruments: {
+        Row: {
+          active: boolean;
+          definition: Json;
+          id: number;
+          key: string;
+          kind: string;
+          updated_at: string;
+          version: number;
+        };
+        Insert: {
+          active?: boolean;
+          definition: Json;
+          id?: never;
+          key: string;
+          kind: string;
+          updated_at?: string;
+          version: number;
+        };
+        Update: {
+          active?: boolean;
+          definition?: Json;
+          id?: never;
+          key?: string;
+          kind?: string;
+          updated_at?: string;
+          version?: number;
+        };
+        Relationships: [];
+      };
+      brand_interview_turns: {
+        Row: {
+          content: string;
+          created_at: string;
+          id: string;
+          role: string;
+          user_id: string;
+        };
+        Insert: {
+          content: string;
+          created_at?: string;
+          id?: string;
+          role: string;
+          user_id?: string;
+        };
+        Update: {
+          content?: string;
+          created_at?: string;
+          id?: string;
+          role?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      brand_kb_entries: {
+        Row: {
+          body: string;
+          fts: unknown;
+          id: number;
+          slug: string;
+          sources: Json;
+          tags: string[];
+          title: string;
+          updated_at: string;
+          version: number;
+        };
+        Insert: {
+          body: string;
+          fts?: unknown;
+          id?: never;
+          slug: string;
+          sources: Json;
+          tags: string[];
+          title: string;
+          updated_at?: string;
+          version: number;
+        };
+        Update: {
+          body?: string;
+          fts?: unknown;
+          id?: never;
+          slug?: string;
+          sources?: Json;
+          tags?: string[];
+          title?: string;
+          updated_at?: string;
+          version?: number;
+        };
+        Relationships: [];
+      };
+      brand_profiles: {
+        Row: {
+          career_stage: string | null;
+          consent_at: string | null;
+          consent_version: string | null;
+          goal: string | null;
+          role: string | null;
+          stage: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          career_stage?: string | null;
+          consent_at?: string | null;
+          consent_version?: string | null;
+          goal?: string | null;
+          role?: string | null;
+          stage?: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          career_stage?: string | null;
+          consent_at?: string | null;
+          consent_version?: string | null;
+          goal?: string | null;
+          role?: string | null;
+          stage?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      brand_prompts: {
+        Row: {
+          active: boolean;
+          body: string;
+          id: number;
+          key: string;
+          updated_at: string;
+          version: number;
+        };
+        Insert: {
+          active?: boolean;
+          body: string;
+          id?: never;
+          key: string;
+          updated_at?: string;
+          version: number;
+        };
+        Update: {
+          active?: boolean;
+          body?: string;
+          id?: never;
+          key?: string;
+          updated_at?: string;
+          version?: number;
+        };
+        Relationships: [];
+      };
+      brand_test_answers: {
+        Row: {
+          answered_at: string;
+          item_key: string;
+          session_id: string;
+          value: Json;
+        };
+        Insert: {
+          answered_at?: string;
+          item_key: string;
+          session_id: string;
+          value: Json;
+        };
+        Update: {
+          answered_at?: string;
+          item_key?: string;
+          session_id?: string;
+          value?: Json;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'brand_test_answers_session_id_fkey';
+            columns: ['session_id'];
+            isOneToOne: false;
+            referencedRelation: 'brand_test_sessions';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      brand_test_results: {
+        Row: {
+          computed_at: string;
+          scores: Json;
+          session_id: string;
+        };
+        Insert: {
+          computed_at?: string;
+          scores: Json;
+          session_id: string;
+        };
+        Update: {
+          computed_at?: string;
+          scores?: Json;
+          session_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'brand_test_results_session_id_fkey';
+            columns: ['session_id'];
+            isOneToOne: true;
+            referencedRelation: 'brand_test_sessions';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      brand_test_sessions: {
+        Row: {
+          completed_at: string | null;
+          id: string;
+          instrument_id: number;
+          started_at: string;
+          status: string;
+          user_id: string;
+        };
+        Insert: {
+          completed_at?: string | null;
+          id?: string;
+          instrument_id: number;
+          started_at?: string;
+          status?: string;
+          user_id: string;
+        };
+        Update: {
+          completed_at?: string | null;
+          id?: string;
+          instrument_id?: number;
+          started_at?: string;
+          status?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'brand_test_sessions_instrument_id_fkey';
+            columns: ['instrument_id'];
+            isOneToOne: false;
+            referencedRelation: 'brand_instruments';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       daily_stats: {
         Row: {
           day: string;
@@ -565,6 +1030,18 @@ export type Database = {
     };
     Functions: {
       admin_audit_log: { Args: { page_size?: number }; Returns: Json };
+      admin_brand_answers: { Args: { session_id: string }; Returns: Json };
+      admin_brand_funnel: { Args: never; Returns: Json };
+      admin_brand_user: { Args: { target: string }; Returns: Json };
+      admin_brand_users: {
+        Args: {
+          page_index?: number;
+          page_size?: number;
+          search?: string;
+          stage?: string;
+        };
+        Returns: Json;
+      };
       admin_delete_user: { Args: { target: string }; Returns: undefined };
       admin_overview: { Args: never; Returns: Json };
       admin_set_banned: {
@@ -580,6 +1057,7 @@ export type Database = {
           page_size?: number;
           search?: string;
           sort?: string;
+          stage?: string;
         };
         Returns: Json;
       };
@@ -601,6 +1079,96 @@ export type Database = {
         Returns: string;
       };
       billing_live: { Args: never; Returns: boolean };
+      brand_active_instruments: { Args: never; Returns: Json };
+      brand_ai_calls_today: { Args: never; Returns: number };
+      brand_book_fonts: { Args: never; Returns: string[] };
+      brand_book_section_keys: { Args: never; Returns: string[] };
+      brand_caller: { Args: never; Returns: string };
+      brand_complete_test: { Args: { session_id: string }; Returns: Json };
+      brand_delete_my_data: { Args: never; Returns: undefined };
+      brand_event_stage: { Args: { kind: string }; Returns: string };
+      brand_export_my_data: { Args: never; Returns: Json };
+      brand_finish_book: { Args: { book_id: string }; Returns: string };
+      brand_instrument: { Args: { key: string }; Returns: Json };
+      brand_kb_search: {
+        Args: { max_entries?: number; query?: string; tags?: string[] };
+        Returns: Json;
+      };
+      brand_last_activity: { Args: { target: string }; Returns: string };
+      brand_log_ai_usage: {
+        Args: {
+          model: string;
+          ms: number;
+          ok: boolean;
+          purpose: string;
+          tokens_in: number;
+          tokens_out: number;
+        };
+        Returns: number;
+      };
+      brand_log_event: {
+        Args: { detail?: Json; kind: string; target: string };
+        Returns: string;
+      };
+      brand_own_book: {
+        Args: { book: string; caller: string };
+        Returns: undefined;
+      };
+      brand_prompt: { Args: { key: string }; Returns: Json };
+      brand_public_instrument: { Args: { definition: Json }; Returns: Json };
+      brand_queue_book: { Args: { book_id: string }; Returns: undefined };
+      brand_record_event: {
+        Args: { detail?: Json; kind: string };
+        Returns: string;
+      };
+      brand_restore_book_version: {
+        Args: { version_id: string };
+        Returns: string;
+      };
+      brand_save_analysis: {
+        Args: {
+          content: Json;
+          inputs: Json;
+          kind: string;
+          model: string;
+          prompt_version: number;
+        };
+        Returns: string;
+      };
+      brand_save_book_version: {
+        Args: { book_id: string; sections: Json };
+        Returns: string;
+      };
+      brand_score_session: { Args: { target_session: string }; Returns: Json };
+      brand_stage_rank: { Args: { stage: string }; Returns: number };
+      brand_stages: { Args: never; Returns: string[] };
+      brand_start: {
+        Args: {
+          career_stage: string;
+          consent_version: string;
+          goal: string;
+          role: string;
+        };
+        Returns: string;
+      };
+      brand_start_test: { Args: { key: string }; Returns: string };
+      brand_test_session: { Args: { session_id: string }; Returns: Json };
+      brand_update_section_job: {
+        Args: {
+          book_id: string;
+          error?: string;
+          section?: Json;
+          section_key: string;
+          status: string;
+        };
+        Returns: undefined;
+      };
+      brand_valid_book: { Args: { sections: Json }; Returns: boolean };
+      brand_valid_section: {
+        Args: { expected?: string; section: Json };
+        Returns: boolean;
+      };
+      brand_valid_text: { Args: { value: Json }; Returns: boolean };
       choose_daily_stats: {
         Args: { enabled: boolean; owner: string };
         Returns: boolean;

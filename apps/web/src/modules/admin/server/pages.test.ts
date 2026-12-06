@@ -10,6 +10,7 @@ import {
   loadRoadmapPage,
   loadUserPage,
   loadUsersPage,
+  requireBrandBookPage,
   requireDocumentsPage,
 } from './pages';
 
@@ -46,8 +47,9 @@ afterEach(() => {
 describe('console page data (#516)', () => {
   it('loads the overview and today for its chart', async () => {
     const d = deps(fakeConsoleStore());
-    const { overview, today } = await loadOverviewPage(d);
+    const { overview, funnel, today } = await loadOverviewPage(d);
     expect(overview.ok && overview.value.users.total).toBe(120);
+    expect(funnel.ok && funnel.value.stages).toHaveLength(8);
     expect(today).toBe('2026-11-28');
     expect(d.requireViewer).toHaveBeenCalledWith('/product');
   });
@@ -56,11 +58,27 @@ describe('console page data (#516)', () => {
     const store = fakeConsoleStore();
     const d = deps(store);
     const { query, users, pageSize } = await loadUsersPage({ q: 'grace', sort: 'email', page: '2' }, d);
-    expect(query).toEqual({ search: 'grace', sort: 'email', descending: false, page: 1 });
+    expect(query).toEqual({ search: 'grace', stage: null, sort: 'email', descending: false, page: 1 });
     expect(users.ok && users.value.rows).toHaveLength(1);
     expect(pageSize).toBe(25);
     expect(store.users).toHaveBeenCalledWith(query, 25);
     expect(d.requireViewer).toHaveBeenCalledWith('/product/users?q=grace&sort=email&page=2');
+  });
+
+  it('keeps the list to the stage in the address, and comes back to it after sign-in (#545)', async () => {
+    const store = fakeConsoleStore();
+    const d = deps(store);
+    const { query } = await loadUsersPage({ stage: 'testing', sort: 'brand_activity_at' }, d);
+    expect(query).toMatchObject({ stage: 'testing', sort: 'brand_activity_at', descending: true });
+    expect(store.users).toHaveBeenCalledWith(query, 25);
+    expect(d.requireViewer).toHaveBeenCalledWith('/product/users?stage=testing&sort=brand_activity_at');
+  });
+
+  it('never sends the database a stage it doesn’t know', async () => {
+    const store = fakeConsoleStore();
+    const { query } = await loadUsersPage({ stage: "testing'; drop table" }, deps(store));
+    expect(query.stage).toBeNull();
+    expect(store.users).toHaveBeenCalledWith(expect.objectContaining({ stage: null }), 25);
   });
 
   it('says so when the database can’t give a page, and logs why', async () => {
@@ -80,8 +98,9 @@ describe('console page data (#516)', () => {
 
   it('loads one account with who is looking, and 404s for an account that is gone', async () => {
     const d = deps(fakeConsoleStore());
-    const { user, admin } = await loadUserPage(GRACE_ID, d);
+    const { user, admin, brand } = await loadUserPage(GRACE_ID, d);
     expect(user.email).toBe('grace@example.com');
+    expect(brand.ok && brand.value?.stage).toBe('book_edited');
     expect(admin).toEqual(ADMIN);
     expect(d.requireViewer).toHaveBeenCalledWith(`/product/users/${GRACE_ID}`);
     expect(await redirectOf(loadUserPage('gone', d))).toBe('not-found');
@@ -107,6 +126,7 @@ describe('console page data (#516)', () => {
       loadAuditPage(d),
       loadRoadmapPage(d),
       requireDocumentsPage(d),
+      requireBrandBookPage(d),
     ]) {
       expect(await redirectOf(work)).toBe('not-found');
     }
@@ -122,5 +142,65 @@ describe('console page data (#516)', () => {
     expect(await redirectOf(loadAuditPage(d))).toBe('/product/login?next=%2Fproduct%2Faudit');
     expect(await redirectOf(requireDocumentsPage(d))).toBe('/product/login?next=%2Fproduct%2Fdocuments');
     expect(await redirectOf(loadRoadmapPage(d))).toBe('/product/login?next=%2Fproduct%2Froadmap');
+    expect(await redirectOf(requireBrandBookPage(d))).toBe('/product/login?next=%2Fproduct%2Fbrand-book');
+  });
+});
+
+describe('the brand book’s view (#545)', () => {
+  it('reads the funnel and the overview side by side, and says so when the funnel alone fails', async () => {
+    const store = fakeConsoleStore({ brandFunnel: vi.fn(() => Promise.reject(new Error('admin_brand_funnel: down'))) });
+    const { overview, funnel } = await loadOverviewPage(deps(store));
+    expect(overview.ok).toBe(true);
+    expect(funnel).toEqual({ ok: false });
+    expect(console.error).toHaveBeenCalledWith('console: brand funnel failed', 'admin_brand_funnel: down');
+  });
+
+  it('reads the account and its brand journey side by side, the journey failing alone', async () => {
+    const store = fakeConsoleStore({ brandJourney: vi.fn(() => Promise.reject(new Error('admin_brand_user: down'))) });
+    const { user, brand } = await loadUserPage(GRACE_ID, deps(store));
+    expect(user.email).toBe('grace@example.com');
+    expect(brand).toEqual({ ok: false });
+    expect(store.brandJourney).toHaveBeenCalledWith(GRACE_ID);
+  });
+
+  it('asks for the journey only, never a test’s answers, which come on demand', async () => {
+    const store = fakeConsoleStore();
+    await loadUserPage(GRACE_ID, deps(store));
+    expect(store.brandAnswers).not.toHaveBeenCalled();
+  });
+
+  it('refuses anyone but a super-admin before reading any brand data', async () => {
+    const store = fakeConsoleStore({ isSuperadmin: vi.fn(() => Promise.resolve(false)) });
+    const d = deps(store);
+    expect(await redirectOf(loadUserPage(GRACE_ID, d))).toBe('not-found');
+    expect(await redirectOf(loadOverviewPage(d))).toBe('not-found');
+    expect(await redirectOf(loadUsersPage({ stage: 'testing' }, d))).toBe('not-found');
+    expect(store.brandJourney).not.toHaveBeenCalled();
+    expect(store.brandFunnel).not.toHaveBeenCalled();
+    expect(store.users).not.toHaveBeenCalled();
+    expect(store.user).not.toHaveBeenCalled();
+  });
+
+  it('sends a signed-out visitor to the console’s sign-in before touching the store', async () => {
+    const store = fakeConsoleStore();
+    expect(await redirectOf(loadUserPage(GRACE_ID, deps(store, false)))).toBe(
+      `/product/login?next=${encodeURIComponent(`/product/users/${GRACE_ID}`)}`,
+    );
+    expect(store.isSuperadmin).not.toHaveBeenCalled();
+    expect(store.brandJourney).not.toHaveBeenCalled();
+  });
+
+  it('sends a super-admin who still owes a code to the code page before reading anything', async () => {
+    const store = fakeConsoleStore();
+    const d = deps(store);
+    d.requireViewer.mockRejectedValue(new NavigationThrow('/login/two-factor?next=%2Fproduct'));
+    expect(await redirectOf(loadOverviewPage(d))).toBe('/login/two-factor?next=%2Fproduct');
+    expect(store.brandFunnel).not.toHaveBeenCalled();
+  });
+
+  it('shows the journey as missing when the database found nobody, though the account is there', async () => {
+    const store = fakeConsoleStore({ brandJourney: vi.fn(() => Promise.resolve(null)) });
+    const { brand } = await loadUserPage(GRACE_ID, deps(store));
+    expect(brand).toEqual({ ok: true, value: null });
   });
 });

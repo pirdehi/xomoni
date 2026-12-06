@@ -37,6 +37,9 @@ test.describe('the dashboard', () => {
   });
 
   test('its main navigation works with the keyboard alone', async ({ dashboard }) => {
+    // Every page of the sidebar, each checked with axe: 19 s alone on a CI runner, 35 s beside three other workers
+    // (#563), past the default 30.
+    test.slow();
     await expect(dashboard.getByRole('heading', { level: 1, name: 'Welcome to Xomoni' })).toBeVisible();
     // The first run's one action, by keyboard: the X window opens, and Xomoni takes up its account.
     await tabTo(dashboard.getByRole('main').getByRole('button', { name: 'Open X window' }));

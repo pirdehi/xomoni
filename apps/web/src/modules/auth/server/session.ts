@@ -1,11 +1,14 @@
 import 'server-only';
 import { redirect } from 'next/navigation';
-import { getAccount, getSessionState } from '../application/use-cases';
+import { createServerSupabase } from '@/shared/supabase/server';
+import { getAccount, getAccountDates, getSessionState } from '../application/use-cases';
 import { ROUTES, safeNextPath, signInPathFor, twoFactorPath } from '../domain/routes';
-import type { AccountDetails, Viewer } from '../domain/viewer';
+import type { AccountDates, AccountDetails, Viewer } from '../domain/viewer';
+import { isSuperadmin } from '../infrastructure/supabase-superadmin';
 import { authDeps } from './deps';
 
-export type { AccountDetails, Viewer } from '../domain/viewer';
+export type { AccountDates, AccountDetails, Viewer } from '../domain/viewer';
+export { LANDING_FROM_SIGN_IN } from '../domain/routes';
 
 // The super-admin console's pages have their own sign-in page (#516); every other page uses the site's.
 const signInFor = (returnTo?: string) =>
@@ -48,6 +51,28 @@ export async function requireViewer(returnTo?: string): Promise<Viewer> {
   if (state.status === 'signed_out') redirect(signInFor(returnTo));
   if (state.status === 'second_factor_needed') redirect(twoFactorPath(returnTo));
   return state.viewer;
+}
+
+/**
+ * Whether the person signed in on this request is a super-admin (`public.is_superadmin()`, ADR-0048), for what a
+ * super-admin sees before everyone else, such as the brand book's preview (#564). Signed out, a session that still owes
+ * a code from the account's authenticator app, or any error is a no: closed when in doubt.
+ */
+export async function viewerIsSuperadmin(): Promise<boolean> {
+  try {
+    if ((await currentViewer()) === null) return false;
+    return await isSuperadmin(await createServerSupabase());
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * When the signed-in account was made and its email confirmed, for the landing after a sign-up (#544); `null` when
+ * signed out or still owing a code from the account's authenticator app. Asks the provider, so call it once per landing.
+ */
+export async function currentAccountDates(): Promise<AccountDates | null> {
+  return getAccountDates(await authDeps());
 }
 
 /**

@@ -23,7 +23,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 - When they turn two-step verification on, scan the QR code and enter the app's first code
 - Then it is on, the app is listed and the key is no longer shown, and their address gets Authenticator app added
 - And signing in again asks for a code after the password: a wrong one is refused, with no serious accessibility
-  violation, and the right one opens the dashboard
+  violation, and the right one opens home: the brand roadmap while the brand book is on (#565)
 - Test: apps/web/e2e/two-factor.spec.ts
 
 ## S173-02 · security
@@ -146,7 +146,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given the code page
 - When the person uses only the keyboard: types the code as the app shows it, in two groups of three, and presses Enter
-- Then the field had the focus from the start, and the dashboard opens
+- Then the field had the focus from the start, and home opens: the brand roadmap while the brand book is on (#565)
 - Test: apps/web/e2e/two-factor.spec.ts
 
 ## S173-19 · a11y

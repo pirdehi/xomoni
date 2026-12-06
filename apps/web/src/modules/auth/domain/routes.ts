@@ -10,14 +10,22 @@ export const ROUTES = {
   dashboard: '/dashboard',
   oauthCallback: '/auth/callback',
   emailConfirm: '/auth/confirm',
+  landing: '/auth/landing',
   signOut: '/auth/signout',
   product: '/product',
   productSignIn: '/product/login',
   productDocument: '/product/document',
+  brand: '/brand',
 } as const;
 
-/** Paths that need a signed-in session; the proxy sends signed-out visitors to sign in. */
-const PROTECTED_PREFIXES: readonly string[] = [ROUTES.dashboard, ROUTES.account, ROUTES.resetPassword, ROUTES.product];
+/** Paths that need a signed-in session; the proxy sends signed-out visitors to sign in. The brand book's too (#541). */
+const PROTECTED_PREFIXES: readonly string[] = [
+  ROUTES.dashboard,
+  ROUTES.account,
+  ROUTES.resetPassword,
+  ROUTES.product,
+  ROUTES.brand,
+];
 
 /**
  * Paths under a protected prefix that anyone may open, exactly these and nothing under them: the console's own sign-in
@@ -73,6 +81,39 @@ export function isGuestOnly(path: string): boolean {
 export function withNext(path: string, next?: string | null): string {
   const target = safeNextPath(next);
   return target === ROUTES.dashboard ? path : `${path}?next=${encodeURIComponent(target)}`;
+}
+
+/**
+ * Where a sign-up goes once signed in (#544): `/auth/landing`, which decides on the server where the person lands, then
+ * on to `next`. An email sign-up's confirmation and a Google sign-in go there, as either can be an account's first
+ * sign-in; with the brand book on, a new account that asked for no page starts the brand book. `next` is kept as
+ * {@link withNext} keeps it, and the landing checks it again.
+ */
+export function landingPath(next?: string | null): string {
+  return withNext(ROUTES.landing, next);
+}
+
+/** Whether `path` is the landing (`/auth/landing`), with or without its `next`: a route handler, loaded as a new page. */
+export function isLandingPath(path: string): boolean {
+  return path === ROUTES.landing || path.startsWith(`${ROUTES.landing}?`);
+}
+
+/**
+ * The landing's `from` for a sign-in that is no sign-up (#565): a password, or the code after it. The landing then
+ * only decides home and records nothing, since an account's sign-up is its email's confirmation or its first Google
+ * sign-in; a person who deleted their brand data and signs in again isn't signed up anew.
+ */
+export const LANDING_FROM_SIGN_IN = 'sign-in';
+
+/**
+ * Where a sign-in goes once the session is complete (#565): `next` when it is a same-site page other than the
+ * dashboard; otherwise, when it asked for no page, the landing marked as a sign-in ({@link LANDING_FROM_SIGN_IN}),
+ * which decides home on the server (the brand roadmap while the brand book is on, the dashboard otherwise). A page
+ * asked for skips the landing, as it did before.
+ */
+export function afterSignInPath(next?: string | null): string {
+  const target = safeNextPath(next);
+  return target === ROUTES.dashboard ? `${ROUTES.landing}?from=${LANDING_FROM_SIGN_IN}` : target;
 }
 
 /**

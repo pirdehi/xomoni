@@ -89,11 +89,13 @@ select is(
   (select string_agg(p.proname::text, ', ' order by p.proname)
    from pg_proc p
    where p.pronamespace = 'public'::regnamespace and p.proname like 'admin\_%'
+     and p.proname not like 'admin\_brand\_%'
      and p.prosecdef and p.proconfig = array['search_path=""']
      and has_function_privilege('authenticated', p.oid, 'execute')
      and not has_function_privilege('anon', p.oid, 'execute')),
   'admin_audit_log, admin_delete_user, admin_overview, admin_set_banned, admin_sign_out_user, admin_user, admin_users',
-  'the seven console functions run as their owner with an empty search path, for signed-in people only');
+  'the seven console functions run as their owner with an empty search path, for signed-in people only (the brand '
+    || 'book''s admin_brand_* are checked in brand_admin.test.sql)');
 
 -- ── The overview, before the seed ─────────────────────────────────────────────────────────────────
 set local role authenticated;
@@ -280,8 +282,9 @@ select is(
   (public.admin_users('ben@console') -> 'rows' -> 0) - 'created_at' - 'last_sign_in_at' - 'last_seen_at',
   '{"id": "00000000-0000-4000-a000-0000000000c2", "email": "ben@console.test.xomoni.com", "confirmed": true,
     "providers": ["email", "google"], "mfa": false, "banned": false, "superadmin": false, "devices": 2, "jobs": 3,
-    "tier": "plus"}'::jsonb,
-  'an account''s row: its providers once each, its browsers and jobs counted, its plan as it counts now');
+    "tier": "plus", "stage": "signed_up", "brand_activity_at": null}'::jsonb,
+  'an account''s row: its providers once each, its browsers and jobs counted, its plan as it counts now, and its '
+    || 'brand stage (#545, admin_users_brand.test.sql)');
 select ok(
   (select (r ->> 'created_at')::timestamptz = now() - interval '3 days'
       and (r ->> 'last_sign_in_at')::timestamptz = now() - interval '2 days'
@@ -291,7 +294,8 @@ select ok(
 select is(
   (public.admin_users('dee%50') -> 'rows' -> 0) - 'id' - 'email' - 'created_at',
   '{"last_sign_in_at": null, "confirmed": false, "providers": [], "mfa": false, "banned": false,
-    "superadmin": false, "devices": 0, "last_seen_at": null, "jobs": 0, "tier": "free"}'::jsonb,
+    "superadmin": false, "devices": 0, "last_seen_at": null, "jobs": 0, "tier": "free", "stage": "signed_up",
+    "brand_activity_at": null}'::jsonb,
   'an unconfirmed account with nothing yet, and a revoked plan');
 select is(
   (select jsonb_object_agg(split_part(r ->> 'email', '@', 1),
@@ -404,7 +408,9 @@ select throws_ok($$ select public.admin_delete_user('00000000-0000-4000-a000-000
   'and deleting one');
 select throws_ok($$ select public.admin_set_banned('00000000-0000-4000-a000-0000000000c2', null) $$, '22023', null,
   'a ban must say whether');
-select is((select count(*)::integer from public.admin_audit where actor = '00000000-0000-4000-a000-0000000000c1'), 0,
+-- Her looks at the accounts list are logged since #545, a stage being brand data (admin_users_brand.test.sql).
+select is((select count(*)::integer from public.admin_audit
+  where actor = '00000000-0000-4000-a000-0000000000c1' and action not like 'view\_%'), 0,
   'and nothing refused was logged');
 
 -- ── Banning ───────────────────────────────────────────────────────────────────────────────────────
@@ -451,7 +457,7 @@ select ok(public.admin_user('00000000-0000-4000-a000-0000000000c6') is null, 'an
 select is(
   (select jsonb_agg(jsonb_build_array(e ->> 'action', split_part(e ->> 'target', '-', 5), e -> 'detail') order by i)
    from jsonb_array_elements(public.admin_audit_log()) with ordinality as x (e, i)
-   where e ->> 'actor' = '00000000-0000-4000-a000-0000000000c1'),
+   where e ->> 'actor' = '00000000-0000-4000-a000-0000000000c1' and e ->> 'action' not like 'view\_%'),
   '[["delete", "0000000000c6", {"email_domain": "console.test.xomoni.com"}],
     ["sign_out", "0000000000c5", {"sessions": 0}], ["sign_out", "0000000000c5", {"sessions": 1}],
     ["unban", "0000000000c2", {}], ["ban", "0000000000c2", {}]]'::jsonb,
@@ -467,7 +473,8 @@ select is(jsonb_array_length(public.admin_audit_log(1)), 1, 'the log comes a pag
 select is(public.admin_audit_log(1) -> 0 ->> 'action', 'delete', 'the newest first');
 select throws_ok($$ select public.admin_audit_log(0) $$, '22023', null, 'a page of no entries is refused');
 select throws_ok($$ select public.admin_audit_log(201) $$, '22023', null, 'so is one of more than 200');
-select is((select count(*)::integer from public.admin_audit where actor = '00000000-0000-4000-a000-0000000000c1'), 5,
+select is((select count(*)::integer from public.admin_audit
+  where actor = '00000000-0000-4000-a000-0000000000c1' and action not like 'view\_%'), 5,
   'a super-admin reads the log table too');
 select throws_ok(
   $$ insert into public.admin_audit (action, target) values ('ban', '00000000-0000-4000-a000-0000000000c2') $$,
@@ -535,7 +542,8 @@ select is(
     ["ban", "cy@console.test.xomoni.com"]]'::jsonb,
   'and reads the log, with her own acts first');
 select is((select count(*)::integer from public.admin_audit
-  where actor in ('00000000-0000-4000-a000-0000000000c1', '00000000-0000-4000-a000-0000000000c3')), 8,
+  where actor in ('00000000-0000-4000-a000-0000000000c1', '00000000-0000-4000-a000-0000000000c3')
+    and action not like 'view\_%'), 8,
   'and the log table');
 select is((select count(*)::integer from public.product_plan), 1, 'and the product plan');
 
@@ -564,7 +572,7 @@ select pg_temp.session('00000000-0000-4000-a000-0000000000c3', 'aal2');
 select is(
   (select jsonb_build_object('acts', count(*), 'emails', jsonb_agg(distinct e -> 'actor_email'))
    from jsonb_array_elements(public.admin_audit_log()) e
-   where e ->> 'actor' = '00000000-0000-4000-a000-0000000000c1'),
+   where e ->> 'actor' = '00000000-0000-4000-a000-0000000000c1' and e ->> 'action' not like 'view\_%'),
   '{"acts": 5, "emails": [null]}'::jsonb,
   'when Ada''s account is deleted, her five acts stay, with her id and no email');
 

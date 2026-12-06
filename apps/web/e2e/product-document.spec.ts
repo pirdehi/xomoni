@@ -5,7 +5,7 @@ import {
   publishProductDocument,
   unpublishProductDocument,
 } from './support/admin';
-import { PASSWORD, signIn, uniqueEmail } from './support/flows';
+import { PASSWORD, uniqueEmail, signInToDashboard } from './support/flows';
 import { expect, test } from './support/test';
 
 // The product document at /product/document (ADR-0048), public by link in Persian and English since ADR-0049: anyone
@@ -126,8 +126,7 @@ test('?v= stays a super-admin’s: a visitor is sent to sign in, an ordinary acc
 
   const email = uniqueEmail('product-stranger');
   await createConfirmedUser(email, PASSWORD);
-  await signIn(tab, email, PASSWORD);
-  await expect(tab).toHaveURL(/\/dashboard$/);
+  await signInToDashboard(tab, email, PASSWORD);
 
   for (const query of [`?v=${olderId}`, '?v=abc', `?v=${olderId}&lang=en`]) {
     const response = await tab.goto(`/product/document${query}`);
@@ -169,8 +168,7 @@ test('a super-admin reads the newest version sandboxed, uploads one in English a
   await makeSuperadmin(userId);
   const first = `Brand engine ${Date.now()}`;
   const firstId = await addProductDocument(userId, first, page(first, 'en'), 'product-en');
-  await signIn(tab, email, PASSWORD);
-  await expect(tab).toHaveURL(/\/dashboard$/);
+  await signInToDashboard(tab, email, PASSWORD);
 
   const response = await tab.goto('/product/document?lang=en');
   expect(response?.status()).toBe(200);

@@ -10,7 +10,7 @@ import {
   healthAlertQueueOf,
   updateJob,
 } from './support/admin';
-import { PASSWORD, expectDashboard, signIn, uniqueEmail } from './support/flows';
+import { PASSWORD, uniqueEmail, signInToDashboard } from './support/flows';
 import { apiSignIn } from './support/two-factor';
 import { expect, test } from './support/test';
 
@@ -30,8 +30,7 @@ const choice = (page: Page) => card(page).getByRole('switch', { name: 'Email me 
 async function signedIn(page: Page, label: string) {
   const email = uniqueEmail(label);
   const userId = await createConfirmedUser(email, PASSWORD);
-  await signIn(page, email, PASSWORD);
-  await expectDashboard(page);
+  await signInToDashboard(page, email, PASSWORD);
   return { userId, email };
 }
 
@@ -377,8 +376,7 @@ test.describe('the email when X warns an account', { tag: '@task-407' }, () => {
     await expect(choice(page)).toBeChecked();
     const other = await browser.newContext();
     const second = await other.newPage();
-    await signIn(second, email, PASSWORD);
-    await expectDashboard(second);
+    await signInToDashboard(second, email, PASSWORD);
     await openSettings(second);
     await expect(choice(second)).toBeChecked();
     await other.close();

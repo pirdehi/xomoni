@@ -38,6 +38,8 @@ import {
 } from '@fluentui/react-icons';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { type FeatureAccess, UNCHECKED } from '@/modules/billing/ui/plan-gate';
+import { BrandBookCard } from '@/modules/brand/ui/brand-card';
+import type { BrandCard } from '@/modules/brand/ui/menu-entry';
 import { INSTALL_URL } from '@/shared/config/site';
 import { TextLink } from '@/shared/ui/links';
 import { isOnline, jobProgress, jobRemaining, jobStateView, relativeTime, type Tone } from '../domain/job-status';
@@ -401,6 +403,15 @@ export function useJustConnected(devices: readonly Device[], ms = 20_000): Reado
   return fresh;
 }
 
+/** The brand book on the dashboard (#544): whether it is on, and Overview's card (null or missing: no card). */
+export interface DashboardBrandBook {
+  readonly active: boolean;
+  readonly card?: BrandCard | null;
+}
+
+/** The brand book while it is off: nothing of it on the dashboard. */
+const NO_BRAND_BOOK: DashboardBrandBook = { active: false };
+
 /**
  * The signed-in dashboard: account bar, jobs that need the person, each X account's risk level, live jobs and
  * connected browsers. It shows; it never starts, resumes or changes a job (ADR-0006).
@@ -410,6 +421,7 @@ export function Dashboard({
   initial,
   section,
   reach = UNCHECKED,
+  brand = NO_BRAND_BOOK,
 }: {
   viewer: DashboardViewer;
   initial: DashboardSnapshot;
@@ -420,6 +432,11 @@ export function Dashboard({
    * Without it, Reach stays closed as unchecked: the page never opens a paid part on its own.
    */
   reach?: FeatureAccess;
+  /**
+   * The brand book, as the server read it (#544): while it is on, the menus are brand first (#565), and Overview
+   * shows its card, if there is one. Without it, the dashboard is as it was before the brand book.
+   */
+  brand?: DashboardBrandBook;
 }) {
   const s = useStyles();
   const {
@@ -468,6 +485,7 @@ export function Dashboard({
   } else if (section.id === 'overview') {
     content = (
       <>
+        {brand.active && brand.card && <BrandBookCard card={brand.card} />}
         <PendingConnectNotice />
         {devices.length === 0 && <SetupBar />}
         {needsYou.length > 0 && <NeedsYou jobs={needsYou} deviceName={deviceName} />}
@@ -631,7 +649,7 @@ export function Dashboard({
   }
 
   return (
-    <DashboardFrame section={section} accounts={accountsIn(jobs)} live={live}>
+    <DashboardFrame section={section} accounts={accountsIn(jobs)} live={live} brandBook={brand.active}>
       <div className={s.root}>
         {xomoni.ui}
         {content}

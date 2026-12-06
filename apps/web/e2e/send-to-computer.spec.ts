@@ -45,8 +45,11 @@ async function failingClipboard(page: Page) {
   });
 }
 
-/** The home page's first section, its hero. */
-const hero = (page: Page) => page.getByRole('main').locator('section').first();
+/**
+ * The home page's digital footprint chapter, where its install button is, with the tools for LinkedIn and X (#548, the
+ * redesign of #577): the hero leads to the brand book.
+ */
+const tools = (page: Page) => page.getByRole('region', { name: 'Your past, in line with who you are now.' });
 
 /** Takes the share sheet away, and the clipboard too when `clipboard` is false. */
 async function without(page: Page, { clipboard }: { clipboard: boolean }) {
@@ -75,21 +78,21 @@ test.describe('Send to my computer (#243)', { tag: '@task-243' }, () => {
   test.describe('on an iPhone', () => {
     test.use({ userAgent: IPHONE, viewport: { width: 390, height: 844 } });
 
-    test('S243-01 the hero offers to send the install guide instead of an install button, through the share sheet', async ({
+    test('S243-01 the home page offers to send the install guide instead of an install button, through the share sheet', async ({
       page,
     }) => {
       await shareSheet(page);
       await page.goto('/');
-      const hero = page.getByRole('main').locator('section').first();
-      const send = hero.getByRole('button', { name: 'Send to my computer' });
+      const send = tools(page).getByRole('button', { name: 'Send to my computer' });
       await expect(send).toBeVisible();
-      await expect(hero.getByRole('link', { name: 'Get the extension' })).toHaveCount(0);
+      await expect(tools(page).getByRole('link', { name: 'Get the extension' })).toHaveCount(0);
       await expect(page.getByRole('main').getByRole('link', { name: 'Get the extension' })).toHaveCount(0);
-      await expect(hero.getByRole('link', { name: 'Sign in to your dashboard' })).toBeVisible();
+      // The brand book needs no extension, so its way in stays, on a phone too.
+      await expect(page.getByRole('main').getByRole('link', { name: 'Get your brand book' }).first()).toBeVisible();
 
       const requests = requestsOf(page);
       await send.click();
-      await expect(hero.getByRole('status')).toHaveText('Sent. Open the link on your computer.');
+      await expect(tools(page).getByRole('status')).toHaveText('Sent. Open the link on your computer.');
       const install = new URL('/install', page.url()).href;
       expect(await page.evaluate(() => (window as unknown as { __shared: unknown[] }).__shared)).toEqual([
         { title: 'Xomoni', text: 'Open Xomoni on my computer', url: install },
@@ -105,7 +108,7 @@ test.describe('Send to my computer (#243)', { tag: '@task-243' }, () => {
       await listIn(page, { chrome: CHROME_STORE, edge: EDGE_STORE });
       await page.goto('/');
       const main = page.getByRole('main');
-      await expect(main.getByRole('button', { name: 'Send to my computer' })).toHaveCount(2);
+      await expect(main.getByRole('button', { name: 'Send to my computer' })).toHaveCount(1);
       const installs = main.getByRole('link', { name: /^(Add to Chrome|Get it for Edge|Get the extension)$/ });
       await expect(installs).toHaveCount(0);
       await expect(page.locator(`a[href="${CHROME_STORE}"], a[href="${EDGE_STORE}"]`)).toHaveCount(0);
@@ -128,9 +131,9 @@ test.describe('Send to my computer (#243)', { tag: '@task-243' }, () => {
       await context.grantPermissions(['clipboard-read', 'clipboard-write']);
       await failingShareSheet(page, 'AbortError');
       await page.goto('/');
-      const send = hero(page).getByRole('button', { name: 'Send to my computer' });
+      const send = tools(page).getByRole('button', { name: 'Send to my computer' });
       await send.click();
-      await expect(hero(page).getByRole('status')).toHaveText('');
+      await expect(tools(page).getByRole('status')).toHaveText('');
       expect(await page.evaluate(() => navigator.clipboard.readText().catch(() => ''))).not.toContain('/install');
       await expect(send).toBeEnabled();
     });
@@ -139,8 +142,8 @@ test.describe('Send to my computer (#243)', { tag: '@task-243' }, () => {
       await context.grantPermissions(['clipboard-read', 'clipboard-write']);
       await failingShareSheet(page, 'NotAllowedError');
       await page.goto('/');
-      await hero(page).getByRole('button', { name: 'Send to my computer' }).click();
-      await expect(hero(page).getByRole('status')).toHaveText(
+      await tools(page).getByRole('button', { name: 'Send to my computer' }).click();
+      await expect(tools(page).getByRole('status')).toHaveText(
         'Link copied. Paste it into a note or a message to yourself, and open it on your computer.',
       );
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(new URL('/install', page.url()).href);
@@ -150,9 +153,9 @@ test.describe('Send to my computer (#243)', { tag: '@task-243' }, () => {
       await failingShareSheet(page, 'NotAllowedError');
       await failingClipboard(page);
       await page.goto('/');
-      await hero(page).getByRole('button', { name: 'Send to my computer' }).click();
-      await expect(hero(page).getByRole('status')).toContainText('Couldn’t share or copy the link here.');
-      const email = hero(page).getByRole('link', { name: /email/i });
+      await tools(page).getByRole('button', { name: 'Send to my computer' }).click();
+      await expect(tools(page).getByRole('status')).toContainText('Couldn’t share or copy the link here.');
+      const email = tools(page).getByRole('link', { name: /email/i });
       await expect(email).toHaveAttribute('href', /^mailto:\?subject=Open%20Xomoni%20on%20my%20computer&body=/);
     });
 
@@ -161,8 +164,8 @@ test.describe('Send to my computer (#243)', { tag: '@task-243' }, () => {
     }) => {
       await shareSheet(page);
       await page.goto('/?utm_source=newsletter&ref=friend#how');
-      await hero(page).getByRole('button', { name: 'Send to my computer' }).click();
-      await expect(hero(page).getByRole('status')).toHaveText('Sent. Open the link on your computer.');
+      await tools(page).getByRole('button', { name: 'Send to my computer' }).click();
+      await expect(tools(page).getByRole('status')).toHaveText('Sent. Open the link on your computer.');
       const shared = await page.evaluate(() => (window as unknown as { __shared: { url: string }[] }).__shared[0]?.url);
       expect(shared).toBe(new URL('/install', page.url()).href);
       expect(shared).not.toMatch(/[?#]/);
@@ -173,12 +176,12 @@ test.describe('Send to my computer (#243)', { tag: '@task-243' }, () => {
     }) => {
       await shareSheet(page);
       await page.goto('/');
-      const send = hero(page).getByRole('button', { name: 'Send to my computer' });
+      const send = tools(page).getByRole('button', { name: 'Send to my computer' });
       for (let i = 0; i < 30 && !(await send.evaluate((el) => el === document.activeElement)); i++)
         await page.keyboard.press('Tab');
       await expect(send).toBeFocused();
       await page.keyboard.press('Enter');
-      await expect(hero(page).getByRole('status')).toHaveText('Sent. Open the link on your computer.');
+      await expect(tools(page).getByRole('status')).toHaveText('Sent. Open the link on your computer.');
     });
 
     test('S243-15 on a phone, the home page and /install have no serious accessibility violation', async ({ page }) => {
@@ -195,11 +198,11 @@ test.describe('Send to my computer (#243)', { tag: '@task-243' }, () => {
     }) => {
       await shareSheet(page);
       await page.goto('/');
-      await hero(page).getByRole('button', { name: 'Send to my computer' }).click();
-      await expect(hero(page).getByRole('status')).toHaveText('Sent. Open the link on your computer.');
+      await tools(page).getByRole('button', { name: 'Send to my computer' }).click();
+      await expect(tools(page).getByRole('status')).toHaveText('Sent. Open the link on your computer.');
       await page.reload();
-      await expect(hero(page).getByRole('button', { name: 'Send to my computer' })).toBeVisible();
-      await expect(hero(page).getByRole('status')).toHaveText('');
+      await expect(tools(page).getByRole('button', { name: 'Send to my computer' })).toBeVisible();
+      await expect(tools(page).getByRole('status')).toHaveText('');
       expect(await page.evaluate(() => Object.keys(localStorage).length + Object.keys(sessionStorage).length)).toBe(0);
     });
     test('S243-18 a share sheet that can’t take the link is skipped: the link is copied instead', async ({
@@ -212,8 +215,8 @@ test.describe('Send to my computer (#243)', { tag: '@task-243' }, () => {
         Object.defineProperty(Navigator.prototype, 'canShare', { configurable: true, value: () => false });
       });
       await page.goto('/');
-      await hero(page).getByRole('button', { name: 'Send to my computer' }).click();
-      await expect(hero(page).getByRole('status')).toContainText('Link copied.');
+      await tools(page).getByRole('button', { name: 'Send to my computer' }).click();
+      await expect(tools(page).getByRole('status')).toContainText('Link copied.');
       expect(await page.evaluate(() => (window as unknown as { __shared: unknown[] }).__shared)).toEqual([]);
     });
 
@@ -245,11 +248,11 @@ test.describe('Send to my computer (#243)', { tag: '@task-243' }, () => {
         });
       });
       await page.goto('/');
-      const send = hero(page).getByRole('button', { name: 'Send to my computer' });
+      const send = tools(page).getByRole('button', { name: 'Send to my computer' });
       await send.click();
-      await expect(hero(page).getByRole('status')).toHaveText('');
+      await expect(tools(page).getByRole('status')).toHaveText('');
       await send.click();
-      await expect(hero(page).getByRole('status')).toHaveText('Sent. Open the link on your computer.');
+      await expect(tools(page).getByRole('status')).toHaveText('Sent. Open the link on your computer.');
       expect(await page.evaluate(() => (window as unknown as { __shared: unknown[] }).__shared)).toHaveLength(1);
     });
   });
@@ -260,8 +263,8 @@ test.describe('Send to my computer (#243)', { tag: '@task-243' }, () => {
     test('S243-16 a tablet is offered Send to my computer too, as Xomoni runs on a computer', async ({ page }) => {
       await shareSheet(page);
       await page.goto('/');
-      await expect(hero(page).getByRole('button', { name: 'Send to my computer' })).toBeVisible();
-      await expect(hero(page).getByRole('link', { name: 'Get the extension' })).toHaveCount(0);
+      await expect(tools(page).getByRole('button', { name: 'Send to my computer' })).toBeVisible();
+      await expect(tools(page).getByRole('link', { name: 'Get the extension' })).toHaveCount(0);
     });
   });
 
@@ -272,17 +275,15 @@ test.describe('Send to my computer (#243)', { tag: '@task-243' }, () => {
       await context.grantPermissions(['clipboard-read', 'clipboard-write']);
       await without(page, { clipboard: true });
       await page.goto('/');
-      const hero = page.getByRole('main').locator('section').first();
-      await hero.getByRole('button', { name: 'Send to my computer' }).click();
-      await expect(hero.getByRole('status')).toContainText('Link copied.');
+      await tools(page).getByRole('button', { name: 'Send to my computer' }).click();
+      await expect(tools(page).getByRole('status')).toContainText('Link copied.');
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(new URL('/install', page.url()).href);
     });
 
     test('S243-04 offers an email to oneself where the phone can neither share nor copy', async ({ page }) => {
       await without(page, { clipboard: false });
       await page.goto('/');
-      const hero = page.getByRole('main').locator('section').first();
-      const email = hero.getByRole('link', { name: 'Send to my computer' });
+      const email = tools(page).getByRole('link', { name: 'Send to my computer' });
       await expect(email).toBeVisible();
       const href = (await email.getAttribute('href'))!;
       expect(href).toMatch(/^mailto:\?subject=/);
@@ -294,20 +295,20 @@ test.describe('Send to my computer (#243)', { tag: '@task-243' }, () => {
       await without(page, { clipboard: true });
       await failingClipboard(page);
       await page.goto('/');
-      await hero(page).getByRole('button', { name: 'Send to my computer' }).click();
-      await expect(hero(page).getByRole('status')).toContainText('Couldn’t share or copy the link here.');
-      await expect(hero(page).getByRole('link', { name: /email/i })).toHaveAttribute('href', /^mailto:\?/);
+      await tools(page).getByRole('button', { name: 'Send to my computer' }).click();
+      await expect(tools(page).getByRole('status')).toContainText('Couldn’t share or copy the link here.');
+      await expect(tools(page).getByRole('link', { name: /email/i })).toHaveAttribute('href', /^mailto:\?/);
     });
 
     test('S243-12 copying, or the email, sends nothing to any server', async ({ page, context }) => {
       await context.grantPermissions(['clipboard-read', 'clipboard-write']);
       await without(page, { clipboard: true });
       await page.goto('/');
-      const send = hero(page).getByRole('button', { name: 'Send to my computer' });
+      const send = tools(page).getByRole('button', { name: 'Send to my computer' });
       await expect(send).toBeVisible();
       const requests = requestsOf(page);
       await send.click();
-      await expect(hero(page).getByRole('status')).toContainText('Link copied.');
+      await expect(tools(page).getByRole('status')).toContainText('Link copied.');
       expect(requests).toEqual([]);
     });
 
@@ -316,7 +317,7 @@ test.describe('Send to my computer (#243)', { tag: '@task-243' }, () => {
     }) => {
       await without(page, { clipboard: false });
       await page.goto('/');
-      const href = (await hero(page).getByRole('link', { name: 'Send to my computer' }).getAttribute('href'))!;
+      const href = (await tools(page).getByRole('link', { name: 'Send to my computer' }).getAttribute('href'))!;
       expect(href.startsWith('mailto:?')).toBe(true);
       const params = new URLSearchParams(href.slice('mailto:?'.length));
       expect([...params.keys()]).toEqual(['subject', 'body']);
@@ -353,7 +354,7 @@ test.describe('Send to my computer (#243)', { tag: '@task-243' }, () => {
       await page.goto('/');
       // The device is read only after hydration, so with no script the page is the general one, a computer's.
       await expect(page.getByText('Send to my computer')).toHaveCount(0);
-      const install = hero(page).getByRole('link', { name: 'Get the extension' });
+      const install = tools(page).getByRole('link', { name: 'Get the extension' });
       await expect(install).toHaveAttribute('href', '/install');
       await install.click();
       await expect(page).toHaveURL(/\/install$/);

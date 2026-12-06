@@ -1,0 +1,48 @@
+{
+  "key": "big-five",
+  "version": 1,
+  "kind": "likert",
+  "title": "Fixture trait inventory",
+  "intro": "Synthetic test data. Not the IPIP items.",
+  "scale": {
+    "min": 1,
+    "max": 5,
+    "labels": ["Strongly disagree", "Disagree", "Neutral", "Agree", "Strongly agree"]
+  },
+  "dimensions": [
+    {
+      "key": "fixture-trait-a",
+      "name": "Fixture trait A",
+      "description": "A made-up trait for tests."
+    },
+    {
+      "key": "fixture-trait-b",
+      "name": "Fixture trait B",
+      "description": "A made-up trait for tests."
+    }
+  ],
+  "items": [
+    {
+      "key": "t01",
+      "text": "Fixture trait statement one.",
+      "dimension": "fixture-trait-a"
+    },
+    {
+      "key": "t02",
+      "text": "Fixture trait statement two.",
+      "dimension": "fixture-trait-a",
+      "reverse": true
+    },
+    {
+      "key": "t03",
+      "text": "Fixture trait statement three.",
+      "dimension": "fixture-trait-b"
+    },
+    {
+      "key": "t04",
+      "text": "Fixture trait statement four.",
+      "dimension": "fixture-trait-b",
+      "reverse": true
+    }
+  ]
+}

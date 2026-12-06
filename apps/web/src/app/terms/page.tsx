@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { BrandTermsSection } from '@/modules/brand/ui/legal-sections';
 import { billingPagesOn } from '@/shared/config/billing-pages';
 import { publicPage } from '@/shared/config/page-metadata';
 import { LegalPage } from '@/shared/ui/legal-page';
@@ -15,14 +16,15 @@ export const metadata: Metadata = publicPage({
 
 /**
  * `/terms`: the terms of use. While the server shows the pages for paid plans (`BILLING_PAGES=1`, #420), it says paid
- * plans are sold under the Terms of Sale, as a draft until the maintainer approves it.
+ * plans are sold under the Terms of Sale, as a draft until the maintainer approves it. Its brand book clause is the
+ * brand module's (#547).
  */
 export default function TermsPage() {
   const billing = billingPagesOn();
   return (
     <LegalPage
       title="Terms of Use"
-      updated="November 1, 2026"
+      updated="December 1, 2026"
       draft={
         billing ? 'The part about paid plans waits for the maintainer’s approval, and isn’t in force yet.' : undefined
       }
@@ -83,6 +85,8 @@ export default function TermsPage() {
         suspend accounts that misuse the service, and we may change or discontinue the website; the open-source
         extension keeps working without it.
       </p>
+
+      <BrandTermsSection />
 
       <h2>No warranty</h2>
       <p>

@@ -7,7 +7,7 @@ const fake = (name: string) => path.join(import.meta.dirname, 'test/fakes', name
 
 // Unit and component tests. They run without Supabase, Next.js's server or Cloudflare: domain rules, use
 // cases and adapter mappers in Node; React components in happy-dom (`// @vitest-environment happy-dom`),
-// with Next.js's navigation and the Turnstile widget replaced by the fakes in test/fakes. Pages and route
+// with Next.js's navigation, its font loaders and the Turnstile widget replaced by the fakes in test/fakes. Pages and route
 // handlers in src/app are covered end to end by Playwright (e2e/).
 export default defineConfig({
   resolve: {
@@ -16,6 +16,7 @@ export default defineConfig({
       '@': path.join(import.meta.dirname, 'src'),
       'server-only': fake('server-only.ts'),
       'next/navigation': fake('navigation.ts'),
+      'next/font/google': fake('next-font.ts'),
       '@marsidev/react-turnstile': fake('turnstile.tsx'),
     },
   },

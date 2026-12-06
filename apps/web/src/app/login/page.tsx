@@ -1,15 +1,6 @@
 import type { Metadata } from 'next';
-import { Suspense } from 'react';
-import {
-  AuthCard,
-  AuthLegalNote,
-  AuthSwitchLink,
-  FormSkeleton,
-  NoScriptNote,
-  OrDivider,
-} from '@/modules/auth/ui/auth-card';
-import { CallbackError, GoogleButton } from '@/modules/auth/ui/google-button';
-import { SignInForm } from '@/modules/auth/ui/sign-in-form';
+import { AuthWindowPage } from '@/modules/auth/ui/auth-window';
+import { SignInWindow } from '@/modules/auth/ui/auth-windows';
 import { publicPage } from '@/shared/config/page-metadata';
 
 export const metadata: Metadata = publicPage({
@@ -19,26 +10,15 @@ export const metadata: Metadata = publicPage({
     'Sign in to Xomoni to follow your cleanups from any device, with your email and password or with Google.',
 });
 
-/** `/login`: sign in with email and password, or with Google. */
+/**
+ * `/login` opened directly (a link in an email, a redirect from a private page, a reload): the sign-in window on a
+ * page of its own, with Google or email and password. A link on the site opens the same window over the page it is on
+ * (`app/@auth/(.)login`, #605).
+ */
 export default function LoginPage() {
   return (
-    <AuthCard
-      title="Sign in to Xomoni"
-      description="Follow your cleanups from any device."
-      footer={
-        <>
-          New to Xomoni? <AuthSwitchLink href="/signup">Create an account</AuthSwitchLink>
-        </>
-      }
-    >
-      <NoScriptNote />
-      <Suspense fallback={<FormSkeleton />}>
-        <CallbackError />
-        <SignInForm />
-        <OrDivider />
-        <GoogleButton />
-      </Suspense>
-      <AuthLegalNote />
-    </AuthCard>
+    <AuthWindowPage>
+      <SignInWindow />
+    </AuthWindowPage>
   );
 }

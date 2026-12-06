@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
-import { AuthCard, AuthLink } from '@/modules/auth/ui/auth-card';
-import { ForgotPasswordForm } from '@/modules/auth/ui/forgot-password-form';
+import { AuthWindowPage } from '@/modules/auth/ui/auth-window';
+import { ForgotPasswordWindow } from '@/modules/auth/ui/auth-windows';
 import { publicPage } from '@/shared/config/page-metadata';
 
 export const metadata: Metadata = publicPage({
@@ -9,19 +9,14 @@ export const metadata: Metadata = publicPage({
   description: 'Enter the email you use for Xomoni and we’ll send you a link to choose a new password.',
 });
 
-/** `/forgot-password`: request a link to choose a new password. */
+/**
+ * `/forgot-password` opened directly: request a link to choose a new password, in the sign-in window on a page of its
+ * own (#606). From the sign-in window over a page it opens in that window instead (`app/@auth`).
+ */
 export default function ForgotPasswordPage() {
   return (
-    <AuthCard
-      title="Reset your password"
-      description="Enter the email you use for Xomoni and we’ll send you a link to choose a new password."
-      footer={
-        <>
-          Remembered it? <AuthLink href="/login">Sign in</AuthLink>
-        </>
-      }
-    >
-      <ForgotPasswordForm />
-    </AuthCard>
+    <AuthWindowPage>
+      <ForgotPasswordWindow />
+    </AuthWindowPage>
   );
 }

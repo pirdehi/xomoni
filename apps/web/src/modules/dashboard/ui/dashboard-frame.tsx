@@ -1,11 +1,17 @@
 'use client';
 // The dashboard's frame (#245, docs/reports/2026-11/DASHBOARD-PLAN-2026-11-19.md): every place in a sidebar on a
-// computer, a bottom bar on a phone, and the account and period pickers on every page, kept in the address. On Fluent
-// UI (ADR-0019).
+// computer, a bottom bar on a phone, and the account and period pickers on every page, kept in the address. While the
+// brand book is on, the menus are brand first (#565): *My brand* (the roadmap, the brand book, the tests, the analyses
+// and the coach), then *Tools for X* with every place about X, then *Account*; the phone's bar holds Roadmap, Brand
+// book, Coach and More, and the brand's pages sit in the same menus. While it is off, the menus are as they were. On
+// Fluent UI (ADR-0019).
 import {
   Badge,
   Button,
   Menu,
+  MenuDivider,
+  MenuGroup,
+  MenuGroupHeader,
   MenuItemLink,
   MenuList,
   MenuPopover,
@@ -29,6 +35,7 @@ import {
   Library20Regular,
   MoreHorizontal20Regular,
   People20Regular,
+  PersonCircle20Regular,
   Search20Regular,
   Settings20Regular,
   ShieldCheckmark20Regular,
@@ -37,8 +44,15 @@ import {
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import type { ReactNode } from 'react';
+import {
+  BRAND_PHONE_BAR,
+  BRAND_PLACES,
+  type BrandPlace,
+  type BrandTabId,
+  MY_BRAND_GROUP,
+} from '@/modules/brand/ui/menu-entry';
 import { PERIODS, type Period, type Scope, parseScope, scopeQuery } from '../domain/scope';
-import { GROUPS, SECTIONS, type Section, type SectionId, sectionHref } from '../domain/sections';
+import { BRAND_FIRST_GROUPS, GROUPS, SECTIONS, type Section, type SectionId, sectionHref } from '../domain/sections';
 
 /** Each place's icon. */
 export const SECTION_ICON: Record<SectionId, FluentIcon> = {
@@ -57,6 +71,9 @@ export const SECTION_ICON: Record<SectionId, FluentIcon> = {
   browsers: Laptop20Regular,
   settings: Settings20Regular,
 };
+
+/** The account page (`modules/auth`'s `/account`), last in the brand-first menu's *Account* group (#565). */
+const ACCOUNT_PAGE = { label: 'Your account', href: '/account' } as const;
 
 /** The phone's bottom bar: the three places people open most, and *More* for the rest. */
 const PHONE_BAR: readonly { id: SectionId; label: string; icon: FluentIcon }[] = [
@@ -219,6 +236,15 @@ const useStyles = makeStyles({
     cursor: 'pointer',
   },
   phoneCurrent: { color: tokens.colorBrandForeground1, fontWeight: tokens.fontWeightSemibold },
+  // Brand first (#565): a place whose page this build lacks is shown, never a link.
+  soonLink: { color: tokens.colorNeutralForeground3, ':hover': { backgroundColor: 'transparent' } },
+  // Brand first (#565): touch targets of at least 44 px on a phone, the row of places and More's items.
+  tabTouch: { [NARROW]: { display: 'inline-flex', alignItems: 'center', minHeight: '44px', boxSizing: 'border-box' } },
+  menuTouch: { [NARROW]: { minHeight: '44px' } },
+  // Brand first (#565): the sidebar's three groups can be taller than a laptop's screen; it scrolls on its own.
+  sidebarScroll: {
+    [WIDE]: { maxHeight: 'calc(100vh - 104px)', overflowY: 'auto', paddingBottom: tokens.spacingVerticalL },
+  },
 });
 
 /**
@@ -245,140 +271,100 @@ export function useScope(): [Scope, (change: (current: Scope) => Scope) => void]
 }
 
 /**
- * The frame around every place of the dashboard (#245):
- * - a sidebar of every place in four groups on a computer, with *Soon* on places not built yet;
- * - a bottom bar on a phone (*Overview, Insights, Comments, More*), and the current group's places as a row of links;
- * - the place's title and purpose, the account and period pickers (kept in the address), and whether the page is
- *   live.
- * Links keep the account and period.
+ * The place a page of the dashboard's frame shows: one of the dashboard's own, or one of the person's brand (#544,
+ * #565), as the page itself or, with `within`, as a page under it, such as a test's result under Tests.
  */
-export function DashboardFrame({
-  section,
-  accounts,
-  live,
-  children,
-}: {
-  section: Section;
-  /** The X accounts to pick from. */
-  accounts: readonly string[];
-  /** Whether the live feed is connected. */
-  live: boolean;
-  children: ReactNode;
-}) {
-  const s = useStyles();
-  const [scope, setScope] = useScope();
-  const query = scopeQuery(scope);
-  const siblings = SECTIONS.filter((other) => other.group === section.group);
-  // An account the address names but no job here ran on (an old link, another device's) is still what the page
-  // shows, so the picker names it rather than showing nothing.
-  const choices =
-    scope.account && !accounts.includes(scope.account)
-      ? [...accounts, scope.account].sort((a, b) => a.localeCompare(b))
-      : accounts;
+export type FramePlace = SectionId | { readonly brand: BrandTabId; readonly within?: boolean };
 
+/** The brand place `current` names, if it names one. */
+function brandPlaceOf(current: FramePlace): { readonly brand: BrandTabId; readonly within?: boolean } | null {
+  return typeof current === 'object' ? current : null;
+}
+
+/** `aria-current` for a brand place: the page itself, or `true` for a page under it. */
+function brandCurrent(current: FramePlace, id: BrandTabId): 'page' | 'true' | undefined {
+  const brand = brandPlaceOf(current);
+  if (brand?.brand !== id) return undefined;
+  return brand.within ? 'true' : 'page';
+}
+
+/** One dashboard place as a sidebar link, keeping the account and period (`query`). */
+function SectionLink({ item, current, query }: { item: Section; current: FramePlace; query: string }) {
+  const s = useStyles();
+  const Icon = SECTION_ICON[item.id];
+  const isCurrent = item.id === current;
   return (
-    <div className={s.frame}>
+    <li className={s.item}>
+      <Link
+        href={sectionHref(item.id, query)}
+        className={mergeClasses(s.link, isCurrent && s.current)}
+        aria-current={isCurrent ? 'page' : undefined}
+      >
+        <Icon aria-hidden />
+        <span className={s.linkLabel}>{item.label}</span>
+        {!item.ready && (
+          <Badge appearance="tint" color="informative" size="small">
+            Soon
+          </Badge>
+        )}
+      </Link>
+    </li>
+  );
+}
+
+/** One place of the person's brand as a sidebar link, or, while this build lacks its page, its name marked *Soon*. */
+function BrandLink({ place, current }: { place: BrandPlace; current: FramePlace }) {
+  const s = useStyles();
+  const Icon = place.icon;
+  const mark = brandCurrent(current, place.id);
+  return (
+    <li className={s.item}>
+      {place.href ? (
+        <Link href={place.href} className={mergeClasses(s.link, mark && s.current)} aria-current={mark}>
+          <Icon aria-hidden />
+          <span className={s.linkLabel}>{place.label}</span>
+        </Link>
+      ) : (
+        <span className={mergeClasses(s.link, s.soonLink)}>
+          <Icon aria-hidden />
+          <span className={s.linkLabel}>{place.label}</span>
+          <Badge appearance="tint" color="informative" size="small">
+            Soon
+          </Badge>
+        </span>
+      )}
+    </li>
+  );
+}
+
+/** The menus as they were before the brand book, and while it is off: the dashboard's four groups (#245). */
+function DashboardMenus({ current, query }: { current: FramePlace; query: string }) {
+  const s = useStyles();
+  const currentGroup = SECTIONS.find((x) => x.id === current)?.group ?? null;
+  return (
+    <>
       <nav className={s.sidebar} aria-label="Dashboard" data-print="hide">
         {GROUPS.map((group) => (
           <div key={group.id}>
             {group.id !== 'overview' && <p className={s.groupLabel}>{group.label}</p>}
             <ul className={s.group}>
-              {SECTIONS.filter((item) => item.group === group.id).map((item) => {
-                const Icon = SECTION_ICON[item.id];
-                const current = item.id === section.id;
-                return (
-                  <li key={item.id} className={s.item}>
-                    <Link
-                      href={sectionHref(item.id, query)}
-                      className={mergeClasses(s.link, current && s.current)}
-                      aria-current={current ? 'page' : undefined}
-                    >
-                      <Icon aria-hidden />
-                      <span className={s.linkLabel}>{item.label}</span>
-                      {!item.ready && (
-                        <Badge appearance="tint" color="informative" size="small">
-                          Soon
-                        </Badge>
-                      )}
-                    </Link>
-                  </li>
-                );
-              })}
+              {SECTIONS.filter((item) => item.group === group.id).map((item) => (
+                <SectionLink key={item.id} item={item} current={current} query={query} />
+              ))}
             </ul>
           </div>
         ))}
       </nav>
-
-      <div className={s.main}>
-        {siblings.length > 1 && (
-          <nav aria-label={GROUPS.find((g) => g.id === section.group)?.label} data-print="hide">
-            <ul className={s.tabs}>
-              {siblings.map((item) => (
-                <li key={item.id} className={s.item}>
-                  <Link
-                    href={sectionHref(item.id, query)}
-                    className={mergeClasses(s.tab, item.id === section.id && s.tabCurrent)}
-                    aria-current={item.id === section.id ? 'page' : undefined}
-                  >
-                    {item.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        )}
-
-        <div className={s.toolbar}>
-          <div className={s.heading}>
-            <h1 className={s.title}>{section.label}</h1>
-            <p className={s.summary}>{section.summary}</p>
-          </div>
-          <div className={s.pickers} data-print="hide">
-            <span className={mergeClasses(s.live, s.liveRow)} role="status">
-              <span className={mergeClasses(s.dot, live && s.dotOn)} aria-hidden />
-              {live ? 'Live' : 'Connecting…'}
-            </span>
-            <Select
-              className={s.picker}
-              aria-label="X account"
-              value={scope.account ?? ''}
-              onChange={(_, data) => setScope((current) => ({ ...current, account: data.value || null }))}
-            >
-              <option value="">All accounts</option>
-              {choices.map((handle) => (
-                <option key={handle} value={handle}>
-                  @{handle}
-                </option>
-              ))}
-            </Select>
-            <Select
-              className={s.picker}
-              aria-label="Period"
-              value={scope.period}
-              onChange={(_, data) => setScope((current) => ({ ...current, period: data.value as Period }))}
-            >
-              {PERIODS.map((period) => (
-                <option key={period.id} value={period.id}>
-                  {period.label}
-                </option>
-              ))}
-            </Select>
-          </div>
-        </div>
-
-        {children}
-      </div>
-
       <nav className={s.phoneBar} aria-label="Dashboard, on a phone" data-print="hide">
         {PHONE_BAR.map((item) => {
           const Icon = item.icon;
-          const current = SECTIONS.find((x) => x.id === item.id)?.group === section.group;
+          const inGroup = SECTIONS.find((x) => x.id === item.id)?.group === currentGroup;
           return (
             <Link
               key={item.id}
               href={sectionHref(item.id, query)}
-              className={mergeClasses(s.phoneItem, current && s.phoneCurrent)}
-              aria-current={item.id === section.id ? 'page' : undefined}
+              className={mergeClasses(s.phoneItem, inGroup && s.phoneCurrent)}
+              aria-current={item.id === current ? 'page' : undefined}
             >
               <Icon aria-hidden />
               {item.label}
@@ -405,6 +391,252 @@ export function DashboardFrame({
           </MenuPopover>
         </Menu>
       </nav>
+    </>
+  );
+}
+
+/**
+ * The brand-first menus (#565): in the sidebar, *My brand* (Roadmap, Brand book, Tests, Analyses, Coach), then *Tools
+ * for X* with every place about X, then *Account* (Browsers, Settings and the account page). On a phone, the bar holds
+ * Roadmap, Brand book and Coach, and *More* everything else by the same groups, marked as current on a page it holds.
+ */
+function BrandFirstMenus({ current, query }: { current: FramePlace; query: string }) {
+  const s = useStyles();
+  const inBar = BRAND_PHONE_BAR.some((place) => brandCurrent(current, place.id));
+  const sectionsOf = (ids: readonly SectionId[]) =>
+    ids.flatMap((id) => SECTIONS.filter((section) => section.id === id));
+  return (
+    <>
+      <nav className={mergeClasses(s.sidebar, s.sidebarScroll)} aria-label="Dashboard" data-print="hide">
+        <div>
+          <p className={s.groupLabel}>{MY_BRAND_GROUP}</p>
+          <ul className={s.group}>
+            {BRAND_PLACES.map((place) => (
+              <BrandLink key={place.id} place={place} current={current} />
+            ))}
+          </ul>
+        </div>
+        {BRAND_FIRST_GROUPS.map((group) => (
+          <div key={group.id}>
+            <p className={s.groupLabel}>{group.label}</p>
+            <ul className={s.group}>
+              {sectionsOf(group.sections).map((item) => (
+                <SectionLink key={item.id} item={item} current={current} query={query} />
+              ))}
+              {group.id === 'account' && (
+                <li className={s.item}>
+                  <Link href={ACCOUNT_PAGE.href} className={s.link}>
+                    <PersonCircle20Regular aria-hidden />
+                    <span className={s.linkLabel}>{ACCOUNT_PAGE.label}</span>
+                  </Link>
+                </li>
+              )}
+            </ul>
+          </div>
+        ))}
+      </nav>
+      <nav className={s.phoneBar} aria-label="Dashboard, on a phone" data-print="hide">
+        {BRAND_PHONE_BAR.map((place) => {
+          const Icon = place.icon;
+          const mark = brandCurrent(current, place.id);
+          return place.href ? (
+            <Link
+              key={place.id}
+              href={place.href}
+              className={mergeClasses(s.phoneItem, mark && s.phoneCurrent)}
+              aria-current={mark}
+            >
+              <Icon aria-hidden />
+              {place.label}
+            </Link>
+          ) : (
+            <span key={place.id} className={mergeClasses(s.phoneItem, s.soonLink)}>
+              <Icon aria-hidden />
+              {place.label}
+            </span>
+          );
+        })}
+        <Menu positioning={{ position: 'above', align: 'end', autoSize: 'height' }}>
+          <MenuTrigger disableButtonEnhancement>
+            <Button
+              appearance="transparent"
+              className={mergeClasses(s.phoneItem, !inBar && s.phoneCurrent)}
+              icon={<MoreHorizontal20Regular />}
+            >
+              More
+            </Button>
+          </MenuTrigger>
+          <MenuPopover>
+            <MenuList>
+              <MenuGroup>
+                <MenuGroupHeader>{MY_BRAND_GROUP}</MenuGroupHeader>
+                {BRAND_PLACES.filter((place) => place.href && !BRAND_PHONE_BAR.includes(place)).map((place) => {
+                  const Icon = place.icon;
+                  return (
+                    <MenuItemLink key={place.id} href={place.href ?? ''} icon={<Icon />} className={s.menuTouch}>
+                      {place.label}
+                    </MenuItemLink>
+                  );
+                })}
+              </MenuGroup>
+              {BRAND_FIRST_GROUPS.map((group) => (
+                <MenuGroup key={group.id}>
+                  <MenuDivider />
+                  <MenuGroupHeader>{group.label}</MenuGroupHeader>
+                  {sectionsOf(group.sections).map((item) => {
+                    const Icon = SECTION_ICON[item.id];
+                    return (
+                      <MenuItemLink
+                        key={item.id}
+                        href={sectionHref(item.id, query)}
+                        icon={<Icon />}
+                        className={s.menuTouch}
+                      >
+                        {item.label}
+                      </MenuItemLink>
+                    );
+                  })}
+                  {group.id === 'account' && (
+                    <MenuItemLink href={ACCOUNT_PAGE.href} icon={<PersonCircle20Regular />} className={s.menuTouch}>
+                      {ACCOUNT_PAGE.label}
+                    </MenuItemLink>
+                  )}
+                </MenuGroup>
+              ))}
+            </MenuList>
+          </MenuPopover>
+        </Menu>
+      </nav>
+    </>
+  );
+}
+
+/**
+ * The dashboard's menus around a page (#245, #565): every place in the sidebar on a computer and the bottom bar on a
+ * phone. While the brand book is on (`brandBook`), the menus are brand first ({@link BrandFirstMenus}); while it is off,
+ * as they were: four groups, and the bar's *Overview, Insights, Comments, More*. `current` marks the place shown, one
+ * of the dashboard's or of the person's brand; `query` (the account and period, without `?`) rides on every link to a
+ * place of the dashboard. The page itself is `children`, which brings its own heading. {@link DashboardFrame} puts a
+ * dashboard place in it; the brand's pages use it as it is.
+ */
+export function DashboardLayout({
+  current,
+  query = '',
+  brandBook = false,
+  children,
+}: {
+  current: FramePlace;
+  query?: string;
+  brandBook?: boolean;
+  children: ReactNode;
+}) {
+  const s = useStyles();
+  return (
+    <div className={s.frame}>
+      {brandBook ? (
+        <BrandFirstMenus current={current} query={query} />
+      ) : (
+        <DashboardMenus current={current} query={query} />
+      )}
+      <div className={s.main}>{children}</div>
     </div>
+  );
+}
+
+/**
+ * The frame around every place of the dashboard (#245), in {@link DashboardLayout}'s menus:
+ * - the current group's places as a row of links on a phone;
+ * - the place's title and purpose, the account and period pickers (kept in the address), and whether the page is
+ *   live.
+ * Links keep the account and period. While the brand book is on (`brandBook`), the menus are brand first (#565), and
+ * the row of places on a phone has touch targets of at least 44 px.
+ */
+export function DashboardFrame({
+  section,
+  accounts,
+  live,
+  brandBook = false,
+  children,
+}: {
+  section: Section;
+  /** The X accounts to pick from. */
+  accounts: readonly string[];
+  /** Whether the live feed is connected. */
+  live: boolean;
+  /** Whether the brand book is on: the menus brand first (#565). */
+  brandBook?: boolean;
+  children: ReactNode;
+}) {
+  const s = useStyles();
+  const [scope, setScope] = useScope();
+  const query = scopeQuery(scope);
+  const siblings = SECTIONS.filter((other) => other.group === section.group);
+  // An account the address names but no job here ran on (an old link, another device's) is still what the page
+  // shows, so the picker names it rather than showing nothing.
+  const choices =
+    scope.account && !accounts.includes(scope.account)
+      ? [...accounts, scope.account].sort((a, b) => a.localeCompare(b))
+      : accounts;
+
+  return (
+    <DashboardLayout current={section.id} query={query} brandBook={brandBook}>
+      {siblings.length > 1 && (
+        <nav aria-label={GROUPS.find((g) => g.id === section.group)?.label} data-print="hide">
+          <ul className={s.tabs}>
+            {siblings.map((item) => (
+              <li key={item.id} className={s.item}>
+                <Link
+                  href={sectionHref(item.id, query)}
+                  className={mergeClasses(s.tab, brandBook && s.tabTouch, item.id === section.id && s.tabCurrent)}
+                  aria-current={item.id === section.id ? 'page' : undefined}
+                >
+                  {item.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+
+      <div className={s.toolbar}>
+        <div className={s.heading}>
+          <h1 className={s.title}>{section.label}</h1>
+          <p className={s.summary}>{section.summary}</p>
+        </div>
+        <div className={s.pickers} data-print="hide">
+          <span className={mergeClasses(s.live, s.liveRow)} role="status">
+            <span className={mergeClasses(s.dot, live && s.dotOn)} aria-hidden />
+            {live ? 'Live' : 'Connecting…'}
+          </span>
+          <Select
+            className={s.picker}
+            aria-label="X account"
+            value={scope.account ?? ''}
+            onChange={(_, data) => setScope((current) => ({ ...current, account: data.value || null }))}
+          >
+            <option value="">All accounts</option>
+            {choices.map((handle) => (
+              <option key={handle} value={handle}>
+                @{handle}
+              </option>
+            ))}
+          </Select>
+          <Select
+            className={s.picker}
+            aria-label="Period"
+            value={scope.period}
+            onChange={(_, data) => setScope((current) => ({ ...current, period: data.value as Period }))}
+          >
+            {PERIODS.map((period) => (
+              <option key={period.id} value={period.id}>
+                {period.label}
+              </option>
+            ))}
+          </Select>
+        </div>
+      </div>
+
+      {children}
+    </DashboardLayout>
   );
 }

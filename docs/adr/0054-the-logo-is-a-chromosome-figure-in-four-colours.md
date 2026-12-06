@@ -1,0 +1,48 @@
+# ADR-0054: The logo is a chromosome figure in four colours, with a logotype
+
+- Status: Accepted
+- Date: 2026-12-04
+
+## Context
+
+Xomoni's mark was two shoe prints on a blue tile ([ADR-0035](0035-xomoni-has-its-own-mark.md)), drawn when Xomoni was a *digital footprint manager*. Xomoni is now a personal-branding service: it helps a person find the path and the values of their professional life, gives them a brand book, and helps them live it. Shoe prints being tidied say nothing about that.
+
+The founder set the brief on 2026-12-04: the X of the name becomes DNA, because Xomoni gives a person the DNA of their professional life; the mark must feel dynamic; it must still be one cross, read as the letter; and it carries the four primary colours. Three rounds of black-and-white sketches and one round of colour studies followed. The founder approved the form (round 3, sketch 06, with the head of sketch 10) and the colour treatment *Four Arms*.
+
+ADR-0035 refused any letter X, because Xomoni works on X and a mark like X Corp's can read as a claim of affiliation, the likeliest cause of a trademark refusal in the Chrome Web Store.
+
+## Decision
+
+1. **The mark** (#579) is an X drawn as a chromosome, with a dot above it.
+   - Two strands cross once, as half a turn of a double helix seen from the front. They are thick, with round ends and a narrow waist, and the upper arms are shorter than the lower ones, as on a chromosome.
+   - The dot sits above the upper arms on the body's axis, so the mark also reads as a person with raised arms.
+   - The whole figure leans 11° clockwise.
+   - It stands on no tile: the ground around it is transparent.
+2. **The colours** are red `#F04438`, yellow `#FDB022`, green `#12B76A` and blue `#2E90FA`, one per arm: red upper left, yellow upper right, green lower left, blue lower right. The strand that rises to the right is in front, and each strand blends its two colours where it passes the crossing. The head is red.
+3. **The logotype** is the mark standing for the X, followed by the letters *omoni* in Outfit Medium, drawn as outlines. The mark's height, from the feet to the top of the head, is 0.98 of the em, and its feet stand on the letters' baseline. The letters take the text's color: near-black on light grounds, white on dark ones.
+4. **It is drawn in code, once.** `apps/extension/scripts/icon.mjs` holds the mark's geometry and colours and renders it as PNG or SVG; `scripts/logotype.mjs` holds the letters' outlines. `npm run icons -w @xomoni/extension` writes every copy:
+   - the extension's icons, and `icons/omoni.svg`, the letters its sidebar shows after the mark;
+   - the website's favicon, Apple touch icon (on white, since Apple shows transparent pixels as black) and header logo, which Supabase's emails also load, and `public/omoni.svg`;
+   - the master files in `docs/brand`: the mark as SVG and as a 512-pixel PNG, and the logotype for light and for dark grounds.
+
+   `npm run store:images -w @xomoni/extension` writes the stores' icons, screenshots and promo tile. `npm run brand:files -w @xomoni/extension` writes the files people use outside the code into `docs/brand/logo`: the mark and the logotype in colour, in colour for dark grounds, in black and in white, as SVG, PNG and PDF. `tooling/brand.test.mjs` fails when a committed copy no longer matches the drawing.
+5. **This replaces decision 1 of ADR-0035** (the shoe prints) and its refusal of a letter. Decisions 2 to 4 of ADR-0035 stand: one drawing, no platform's mark for Xomoni or for the platform, and the exception for a third party's own button.
+6. **The mark stays clear of X Corp's.** It is a figure in four colours with a head, round limbs and a lean; X Corp's mark is a black-and-white geometric letter. Xomoni never draws the mark in one flat colour on a dark square or disc, never sets it beside X's name as if it named X, and still names X in words only.
+
+## Consequences
+
+- The logo now says what Xomoni is for: a person, and the DNA of their professional life.
+- People who know the blue tile see a new icon in the toolbar, the header, the emails and the stores.
+- The interfaces show the logotype with the letters as a mask image, so they follow the theme's text color, and keep the word *Xomoni* as text for screen readers.
+- **A store reviewer may still read an X-shaped mark on an extension that works on X as a reference to X.** The mark is far from X Corp's, but ADR-0035's risk is no longer zero. If a store refuses the listing for it, the fallback is to submit the mark with the logotype, where it clearly reads as the first letter of *Xomoni*, and to answer the refusal with this ADR.
+- The letters are outlines of Outfit, under the SIL Open Font License 1.1 (`licenses/fonts/Outfit-OFL.txt`). No interface loads the font.
+- A change to the mark is a change to `icon.mjs`, followed by the three commands. The tests say which copy is stale.
+
+## Alternatives considered
+
+- **Keeping the shoe prints:** they belong to the digital footprint manager, not to a personal-branding service.
+- **A helix with several turns:** refused by the founder. The letter X is lost after the first turn.
+- **Rungs between the strands, rotating blades, slices, a swoosh** (rounds 1 to 3): the clearest references to DNA, but they read as a diagram, not as a logo, and they break up at 16 pixels.
+- **The chromosome without the head:** approved as a form, then the founder added the head, so the mark holds the person as well as the DNA.
+- **Other colour treatments** (one gradient top to bottom, a diagonal, a colour wheel, two warm and cool strands, soft blobs, flat colours, a radial from the head, translucent overlap): *Four Arms* keeps all four colours distinct down to 16 pixels and gives each arm a meaning.
+- **Google's own four colours:** refused. The tones are shifted so the mark doesn't borrow another company's palette.

@@ -38,17 +38,17 @@ afterEach(() => {
 });
 
 describe('GET /auth/callback', () => {
-  it('trades the code for a session and opens the dashboard', async () => {
+  it('trades the code for a session and goes to the landing, which decides on the server (#544)', async () => {
     const response = await callback('code=one-time');
 
     expect(gateway.exchangeCode).toHaveBeenCalledWith('one-time');
     expect(response.status).toBe(307);
-    expect(location(response).href).toBe(`${SITE}/dashboard`);
+    expect(location(response).href).toBe(`${SITE}/auth/landing`);
   });
 
-  it('returns to a same-site next path, keeping its query', async () => {
+  it('carries a same-site next path through the landing, keeping its query', async () => {
     const response = await callback(`code=c&next=${encodeURIComponent('/account?tab=security')}`);
-    expect(location(response).href).toBe(`${SITE}/account?tab=security`);
+    expect(location(response).href).toBe(`${SITE}/auth/landing?next=${encodeURIComponent('/account?tab=security')}`);
   });
 
   it('asks for a code first when the account has an authenticator app, then returns (#173)', async () => {
@@ -69,7 +69,8 @@ describe('GET /auth/callback', () => {
     const response = await callback(`code=c&next=${encodeURIComponent(next)}`);
 
     expect(location(response).origin).toBe(SITE);
-    expect(location(response).pathname).toBe('/dashboard');
+    expect(location(response).pathname).toBe('/auth/landing');
+    expect(location(response).searchParams.has('next')).toBe(false);
   });
 
   // Bug: safeNextPath (domain/routes.ts:41) returns the *normalized* path without re-checking it, and
@@ -112,7 +113,7 @@ describe('GET /auth/callback', () => {
 
   it('redirects on the request’s own origin', async () => {
     const response = await handleOAuthCallback(new NextRequest('http://localhost:3000/auth/callback?code=c'));
-    expect(location(response).href).toBe('http://localhost:3000/dashboard');
+    expect(location(response).href).toBe('http://localhost:3000/auth/landing');
   });
 });
 

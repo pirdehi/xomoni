@@ -107,7 +107,7 @@ console.log(`Store images written to ${out}, the website's to ${site}`);
 
 /**
  * The small promo tile: the mark, the name and what Xomoni is, on the page color of Xomoni's light theme
- * (packages/fluent-theme), where the blue tile stands out as it does in a light toolbar.
+ * (packages/fluent-theme), where the four colours stand out as they do in a light toolbar.
  */
 function promoTile(iconBase64) {
   return `<!doctype html>
@@ -128,7 +128,7 @@ function promoTile(iconBase64) {
   <div>
     <h1>Xomoni</h1>
     <p class="what">Digital footprint manager</p>
-    <p class="how">Starting with X: review and remove your old posts and likes.</p>
+    <p class="how">Review and remove your old X posts and likes.</p>
   </div>
 </body></html>`;
 }

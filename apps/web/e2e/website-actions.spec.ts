@@ -1,7 +1,7 @@
 import type { Page, Request } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { addDevice, addJobs, createConfirmedUser } from './support/admin';
-import { PASSWORD, signIn, uniqueEmail } from './support/flows';
+import { PASSWORD, uniqueEmail, signInToDashboard } from './support/flows';
 import { expect, test } from './support/test';
 
 // Xomoni's actions on xomoni.com (docs/scenarios/251-website-actions.md, #251, ADR-0027, #345): a job's Pause, Cancel
@@ -136,8 +136,7 @@ async function signedInWithXomoni(page: Page, jobs?: ReportedJob[]) {
   const fake = await installFakeXomoni(page, jobs);
   await page.goto(`/#ext=${EXT}`);
   await expect(page).toHaveURL(/\/$/);
-  await signIn(page, email, PASSWORD);
-  await page.waitForURL(/\/dashboard/);
+  await signInToDashboard(page, email, PASSWORD);
   await expect.poll(() => fake.connection?.deviceId).toBeTruthy();
   return { fake, userId };
 }
@@ -146,8 +145,7 @@ async function signedInWithXomoni(page: Page, jobs?: ReportedJob[]) {
 async function signedInWithoutXomoni(page: Page) {
   const email = uniqueEmail('actions-none');
   const userId = await createConfirmedUser(email, PASSWORD);
-  await signIn(page, email, PASSWORD);
-  await page.waitForURL(/\/dashboard/);
+  await signInToDashboard(page, email, PASSWORD);
   return userId;
 }
 

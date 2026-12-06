@@ -11,11 +11,12 @@ import { db, kvSet, upsertAccount } from '../../src/shared/db';
 import { markSignedOut } from '../../src/shared/session';
 import type { PageInfo } from '../../src/shared/messages';
 import { App } from '../../src/ui/App';
-import { WRONG_TAB_MS, startJob, toast } from '../../src/ui/hooks';
+import { WRONG_TAB_MS, clearToasts, startJob, toast } from '../../src/ui/hooks';
 import { tabShare } from '../../src/ui/tab-share';
 import { fakeStream, refusal, stubDisplayMedia, stubMediaDevices } from '../support/display-media';
 import { WORKER_TAB, stubChrome } from '../support/chrome';
 import { ME, account, resetDb } from '../support/fixtures';
+import { layOutBody } from '../support/layout';
 import { fakeRunner, openWorker, pageInfo } from '../support/shell';
 
 let chrome: ReturnType<typeof stubChrome>;
@@ -38,6 +39,8 @@ function signOutState(): string {
 }
 
 beforeEach(async () => {
+  // The sidebar's Connections panel takes the focus on opening, as in a browser, so it stays readable (`layOutBody`).
+  layOutBody();
   chrome = stubChrome();
   await resetDb();
   window.location.hash = '';
@@ -46,6 +49,9 @@ beforeEach(async () => {
 afterEach(() => {
   // Unmount first: a component's pending effect must not run against removed stubs or mocks.
   cleanup();
+  // The toasts outlive the shell: a sign-out toast left from one test would make the next test's identical one appear
+  // twice until the first expired, 5 s after it came.
+  clearToasts();
   tabShare.stop();
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -118,7 +124,7 @@ describe('App sign-out (#226)', () => {
       ),
     ).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Sign out of Xomoni?' })).not.toBeInTheDocument());
-    expect(within(sidebar()).queryByRole('button', { name: 'Me @me' })).not.toBeInTheDocument();
+    expect(within(sidebar()).queryByRole('button', { name: 'Me @me', hidden: true })).not.toBeInTheDocument();
     expect(await screen.findByText('Signed out of Xomoni. @me is no longer used in this browser.')).toBeInTheDocument();
     expect(await db.accounts.get(ME)).toBeDefined();
   }, 45_000);
@@ -277,6 +283,18 @@ describe('App navigation', () => {
     expect(await within(side).findByText('Digital footprint manager')).toBeInTheDocument();
     expect(within(side).getByText('Xomoni')).toBeInTheDocument();
     expect(within(side).queryByText(/X account manager/i)).toBeNull();
+  });
+
+  it('shows the logotype in the sidebar: the mark, then the letters as a picture screen readers skip (#579)', async () => {
+    render(<App />);
+    const side = sidebar();
+    await within(side).findByText('Digital footprint manager');
+    expect(side.querySelector('img')).toHaveAttribute('src', 'icons/icon48.png');
+    const letters = side.querySelector('[data-logo-letters]');
+    expect(letters).toHaveAttribute('aria-hidden', 'true');
+    expect(letters).toBeEmptyDOMElement();
+    // The name is still there as text, once.
+    expect(within(side).getAllByText('Xomoni')).toHaveLength(1);
   });
 
   it('shows the account in the sidebar, with its initial when it has no picture', async () => {
@@ -554,7 +572,6 @@ describe('App toasts and consent', () => {
     render(<App />);
     await pageHeading('Home');
 
-    // The toast store outlives a test, so these texts are new to this one.
     act(() => {
       toast('Backup saved', 'good');
       toast('Export failed', 'critical');

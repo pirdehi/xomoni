@@ -14,6 +14,7 @@ import { type WorkerStatus, useToasts } from '../../src/ui/hooks';
 import type { PageId } from '../../src/ui/navigation';
 import { stubChrome } from '../support/chrome';
 import { account, resetDb } from '../support/fixtures';
+import { layOutBody } from '../support/layout';
 
 type Fetch = Mock<(url: string, init?: RequestInit) => Promise<Response>>;
 
@@ -38,6 +39,8 @@ let chrome: ReturnType<typeof stubChrome>;
 let navigate: Mock<(page: PageId) => void>;
 
 beforeEach(async () => {
+  // The panel takes the focus on opening, as in a browser, so it stays readable while open (`layOutBody`).
+  layOutBody();
   chrome = stubChrome();
   fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(() =>
     Promise.resolve(new Response(null, { status: 204 })),
@@ -48,6 +51,7 @@ beforeEach(async () => {
 });
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -66,7 +70,9 @@ async function openPanel(status = worker(true)) {
 describe('the sidebar’s Connections panel (#182)', () => {
   it('opens from the account in the corner, saying it is open', async () => {
     await openPanel();
-    expect(screen.getByRole('button', { name: 'Me @me' })).toHaveAttribute('aria-expanded', 'true');
+    // The open panel is modal: a quarter second on, the rest of the page, the corner included, is hidden from
+    // assistive technology, so the corner is looked up whether hidden yet or not.
+    expect(screen.getByRole('button', { name: 'Me @me', hidden: true })).toHaveAttribute('aria-expanded', 'true');
   });
 
   it('is named by the words it shows, and says it opens a panel (WCAG 2.5.3, #342)', () => {

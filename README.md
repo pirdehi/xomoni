@@ -5,7 +5,7 @@
 
 # Xomoni
 
-**Digital footprint manager.** Manage your digital footprint, starting with X: review and remove your own old posts, replies, reposts and likes from a dashboard on your computer. No API keys. Paced to stay within X's limits.
+**Your Brand Management System.** Xomoni designs your personal brand with you, gives you a brand book you can edit, and helps you create content that fits it on LinkedIn and X. For X, the extension reviews and removes your own old posts, replies, reposts and likes from a dashboard on your computer. No API keys. Paced to stay within X's limits.
 
 [![CI](https://github.com/pirdehi/xomoni/actions/workflows/ci.yml/badge.svg)](https://github.com/pirdehi/xomoni/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -246,7 +246,7 @@ How the parts fit together, the layer rules and the documentation rules are in [
 | `npm run readme` | Writes the feature list and status of both READMEs from `docs/features.json` ([CONTRIBUTING.md](CONTRIBUTING.md#the-feature-registry)) |
 | `npm run verify` | Everything CI checks: formatting, lint and code docs, types, architecture rules, documentation, the READMEs against the feature registry, unit tests |
 
-`npm run verify` also runs automatically before every `git push`.
+`npm run verify:changed`, its fast mode for the files you changed, runs automatically before every `git push`; CI runs the full `npm run verify` ([CONTRIBUTING.md](CONTRIBUTING.md#before-every-push-the-fast-mode)).
 
 **Stack:** TypeScript, React 19 and Fluent UI for both interfaces; Dexie (IndexedDB), Vite and esbuild for the extension; Next.js 16, Supabase and Vercel for the website; Vitest, ESLint, Prettier and dependency-cruiser for quality.
 

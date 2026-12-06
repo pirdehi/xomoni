@@ -1,9 +1,13 @@
+import type { TestAnswers } from '../domain/brand-journey';
 import { problemOf, type AdminProblem } from '../domain/problems';
 import { actionsWithheld, type UserDetail } from '../domain/users';
 import type { ConsoleStore } from './ports';
 
-/** How many lines the audit log page shows. */
-export const AUDIT_LOG_LIMIT = 50;
+/**
+ * How many lines the audit log page shows: the most the database gives at once, since every look at brand data is a
+ * line too (#545).
+ */
+export const AUDIT_LOG_LIMIT = 200;
 
 /** What an action on an account did: done (with what it returned), or the problem and, for the logs, its detail. */
 export type ActionResult<T = null> =
@@ -81,4 +85,17 @@ export function deleteAccount(
     await store.deleteUser(targetId);
     return { ok: true, value: null };
   });
+}
+
+/**
+ * One test's answers, asked for by the super-admin (#545): the database shows them only on demand, one test at a time,
+ * and logs each look. A test that is gone (deleted with the person's brand data, or never there) is `not-found`.
+ */
+export async function testAnswers(store: ConsoleStore, sessionId: string): Promise<ActionResult<TestAnswers>> {
+  try {
+    const answers = await store.brandAnswers(sessionId);
+    return answers ? { ok: true, value: answers } : refused('not-found');
+  } catch (error) {
+    return refused(problemOf(error), error instanceof Error ? error.message : String(error));
+  }
 }

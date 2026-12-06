@@ -1,0 +1,121 @@
+'use client';
+// The person's brand as the first section of the dashboard (#544, #565): its pages sit in the dashboard's own menus,
+// brand first, with the page's place marked current in *My brand*, and, on a phone or a small tablet, where the sidebar
+// isn't shown, its places as tabs above the page (Roadmap, Brand book, Tests, Analyses, Coach), each at least 44 px
+// tall. A place whose page isn't in this build yet is shown, as *Soon*, but is never a link. The start page, a test in
+// progress and the interview keep their own focused page, without the menus. On Fluent UI (ADR-0019).
+import { Badge, makeStyles, mergeClasses, tokens, typographyStyles } from '@fluentui/react-components';
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { DashboardLayout } from '@/modules/dashboard/ui/dashboard-frame';
+import { DashboardMain } from '@/modules/dashboard/ui/dashboard-shell';
+import { type BrandTabId, brandTabs } from '../domain/journey';
+
+/** Wide enough for the dashboard's sidebar, which lists the same places: the tabs are only for narrower screens. */
+const WIDE = '@media (min-width: 1024px)';
+
+const useStyles = makeStyles({
+  tabs: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: tokens.spacingHorizontalS,
+    margin: 0,
+    padding: 0,
+    [WIDE]: { display: 'none' },
+  },
+  item: { listStyleType: 'none' },
+  tab: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: tokens.spacingHorizontalXS,
+    boxSizing: 'border-box',
+    minHeight: '44px',
+    padding: `${tokens.spacingVerticalXS} ${tokens.spacingHorizontalL}`,
+    borderRadius: tokens.borderRadiusCircular,
+    border: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
+    color: tokens.colorNeutralForeground2,
+    textDecorationLine: 'none',
+    ...typographyStyles.body1Strong,
+    ':focus-visible': { outline: `${tokens.strokeWidthThick} solid ${tokens.colorStrokeFocus2}` },
+  },
+  link: {
+    ':hover': { backgroundColor: tokens.colorSubtleBackgroundHover, color: tokens.colorNeutralForeground1 },
+  },
+  current: {
+    backgroundColor: tokens.colorBrandBackground2,
+    border: `${tokens.strokeWidthThin} solid ${tokens.colorBrandStroke2}`,
+    color: tokens.colorBrandForeground2,
+  },
+  soon: {
+    color: tokens.colorNeutralForeground3,
+    border: `${tokens.strokeWidthThin} dashed ${tokens.colorNeutralStroke2}`,
+  },
+  page: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: tokens.spacingVerticalXL,
+    minWidth: 0,
+    maxWidth: '800px',
+  },
+});
+
+/**
+ * The brand's places as tabs, on a phone or a small tablet: links to the pages in this build, *Soon* for the others,
+ * the current one marked: as the page itself, or (`within`) as the tab of a page under it.
+ */
+function BrandTabs({ current, within }: { current: BrandTabId; within: boolean }) {
+  const s = useStyles();
+  return (
+    <nav aria-label="My brand" data-print="hide">
+      <ul className={s.tabs}>
+        {brandTabs().map((tab) =>
+          tab.href ? (
+            <li key={tab.id} className={s.item}>
+              <Link
+                href={tab.href}
+                className={mergeClasses(s.tab, s.link, tab.id === current && s.current)}
+                aria-current={tab.id === current ? (within ? 'true' : 'page') : undefined}
+              >
+                {tab.label}
+              </Link>
+            </li>
+          ) : (
+            <li key={tab.id} className={s.item}>
+              <span className={mergeClasses(s.tab, s.soon)}>
+                {tab.label}
+                <Badge appearance="tint" color="informative" size="small">
+                  Soon
+                </Badge>
+              </span>
+            </li>
+          ),
+        )}
+      </ul>
+    </nav>
+  );
+}
+
+/**
+ * A page of the person's brand inside the dashboard: the dashboard's `<main>` and brand-first menus with `tab`'s place
+ * current, the tabs on a phone with `tab` current, and the page, which brings its own heading. `within` is for a page
+ * under a tab, such as a test's result under Tests.
+ */
+export function MyBrandBookSection({
+  tab,
+  within = false,
+  children,
+}: {
+  tab: BrandTabId;
+  within?: boolean;
+  children: ReactNode;
+}) {
+  const s = useStyles();
+  return (
+    <DashboardMain>
+      <DashboardLayout current={{ brand: tab, within }} brandBook>
+        <BrandTabs current={tab} within={within} />
+        <div className={s.page}>{children}</div>
+      </DashboardLayout>
+    </DashboardMain>
+  );
+}

@@ -18,10 +18,12 @@ import './globals.css';
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] });
 const geistMono = Geist_Mono({ variable: '--font-geist-mono', subsets: ['latin'] });
 
-// Xomoni, Your Brand Management System (#528; a digital footprint manager before, #313): X today, LinkedIn next. The
-// description says only what works today. Each public page names its own address, title, description and card with
-// `publicPage` (#513); these are the defaults of the pages that don't, which name no address of their own. The share
-// card is `opengraph-image.tsx`'s; Next.js copies the Open Graph title, description and card to `twitter:*`.
+// Xomoni, Your Brand Management System (#548; #528 and a digital footprint manager, #313, before): a service for a
+// person's brand on LinkedIn and X. The site's default description says what Xomoni is for, true whether or not the
+// brand book is switched on; the home page has its own, for the switch (`modules/landing/server/home.ts`). Each public
+// page names its own address, title, description and card with `publicPage` (#513); these are the defaults of the
+// pages that don't, which name no address of their own. The share card is `opengraph-image.tsx`'s; Next.js copies the
+// Open Graph title, description and card to `twitter:*`.
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_ORIGIN),
   title: { default: SITE_TITLE, template: TITLE_TEMPLATE },
@@ -43,15 +45,19 @@ export const viewport: Viewport = {
  * Root layout: fonts, theme color, Fluent UI with server-rendered styles (ADR-0019) and the page shell, and one sign-in
  * with the Xomoni extension in this browser on every page (#232, ADR-0025). The sync comes first, so it keeps an
  * `#ext=` fragment before a page clears it. The footer learns from here whether the pages for paid plans are shown
- * (`BILLING_PAGES`, #420).
+ * (`BILLING_PAGES`, #420). The `auth` slot holds the sign-in window over whatever page a visitor is on, when a link on
+ * the site leads to `/login` or `/signup` (#605, ADR-0059); otherwise it is empty.
  */
-export default function RootLayout({ children }: LayoutProps<'/'>) {
+export default function RootLayout({ children, auth }: LayoutProps<'/'>) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
       <body>
         <ExtensionSessionSync />
         <BillingPagesProvider on={billingPagesOn()}>
-          <SiteFluentProvider>{children}</SiteFluentProvider>
+          <SiteFluentProvider>
+            {children}
+            {auth}
+          </SiteFluentProvider>
         </BillingPagesProvider>
       </body>
     </html>

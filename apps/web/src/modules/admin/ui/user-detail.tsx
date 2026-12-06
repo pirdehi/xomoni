@@ -6,7 +6,9 @@ import { ButtonLink } from '@/shared/ui/links';
 import { formatDate, formatNumber, formatWhen } from '../domain/format';
 import { tierLabel } from '../domain/overview';
 import { CONSOLE_PATHS } from '../domain/routes';
+import type { BrandJourney } from '../domain/brand-journey';
 import { providerLabel, userBadges, type UserDetail } from '../domain/users';
+import { BrandJourneySection } from './brand-journey';
 import { ConsolePage, UserBadges } from './page-frame';
 import { UserActions } from './user-actions';
 
@@ -66,10 +68,19 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
 }
 
 /**
- * One account in the console (#516): who it is and how it signs in, its plan and choices, its browsers, its recent jobs
- * (status only, never X content) and its sessions, and what a super-admin can do to it (`UserActions`).
+ * One account in the console (#516): who it is and how it signs in, its plan and choices, its brand journey (#545,
+ * `BrandJourneySection`; null when the database had none, `'failed'` when it couldn't say), its browsers, its recent
+ * jobs (status only, never X content) and its sessions, and what a super-admin can do to it (`UserActions`).
  */
-export function UserDetailView({ user, viewerId }: { user: UserDetail; viewerId: string }) {
+export function UserDetailView({
+  user,
+  viewerId,
+  brand,
+}: {
+  user: UserDetail;
+  viewerId: string;
+  brand: BrandJourney | null | 'failed';
+}) {
   const s = useStyles();
   return (
     <ConsolePage title={user.email || user.id} description={<UserBadges badges={userBadges(user)} />}>
@@ -123,6 +134,7 @@ export function UserDetailView({ user, viewerId }: { user: UserDetail; viewerId:
           </dl>
         </Card>
       </div>
+      <BrandJourneySection brand={brand} />
       <Card title="Browsers">
         {user.devices.length === 0 ? (
           <p className={s.muted}>No browser connected.</p>

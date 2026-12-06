@@ -79,6 +79,8 @@ describe('writeZip', () => {
     expect(view.getUint16(12, true)).toBe(((2026 - 1980) << 9) | (11 << 5) | 24);
   });
 
+  // The size is the claim: ZIP64 starts past 65,535 entries, so no smaller ZIP shows it. Writing and listing that many
+  // takes about half a second alone and several on a busy machine, hence a minute rather than the usual 15 seconds.
   it('writes the ZIP64 records past 65,535 entries, which Xomoni’s reader follows', async () => {
     const many = Array.from({ length: 65_540 }, (_, i) => ({ path: `f/${String(i)}`, data: 'x' }));
     const zip = await writeZip(many, { compress: false });

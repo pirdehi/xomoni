@@ -5,12 +5,13 @@ import {
   NEW_PASSWORD,
   PASSWORD,
   followEmailLink,
-  expectDashboard,
+  expectRoadmap,
   passwordInput,
   signIn,
   signOut,
   submit,
   uniqueEmail,
+  signInToDashboard,
 } from './support/flows';
 import { emailsTo, waitForEmail } from './support/mailpit';
 import { expect, test } from './support/test';
@@ -29,8 +30,7 @@ const formAlert = (page: Page) => page.getByRole('main').getByRole('alert');
 async function signedIn(page: Page, label: string): Promise<{ email: string; userId: string }> {
   const email = uniqueEmail(label);
   const userId = await createConfirmedUser(email, PASSWORD);
-  await signIn(page, email, PASSWORD);
-  await expectDashboard(page);
+  await signInToDashboard(page, email, PASSWORD);
   return { email, userId };
 }
 
@@ -80,7 +80,7 @@ test.describe('two-step verification', { tag: '@task-173' }, () => {
     await expectNoSeriousA11yViolations(page);
 
     await enterCode(page, totp(secret));
-    await expectDashboard(page);
+    await expectRoadmap(page);
   });
 
   test('S173-02 a session with the password alone reaches no private page, and the server sends it to the code page', async ({
@@ -172,8 +172,7 @@ test.describe('two-step verification', { tag: '@task-173' }, () => {
     await expect(section(page)).toContainText('Off.');
 
     await signOut(page);
-    await signIn(page, email, PASSWORD);
-    await expectDashboard(page);
+    await signInToDashboard(page, email, PASSWORD);
 
     // Starting again replaces the abandoned app rather than clashing with its name.
     await turnOn(page);
@@ -195,8 +194,7 @@ test.describe('two-step verification', { tag: '@task-173' }, () => {
     await waitForEmail(email, 'An authenticator app was removed from your Xomoni account');
 
     await signOut(page);
-    await signIn(page, email, PASSWORD);
-    await expectDashboard(page);
+    await signInToDashboard(page, email, PASSWORD);
   });
 
   test('S173-07 a password reset by email asks an account with an app for its code before the new password', async ({
@@ -239,7 +237,7 @@ test.describe('two-step verification', { tag: '@task-173' }, () => {
     await signIn(page, email, NEW_PASSWORD);
     await expect(page).toHaveURL(/\/login\/two-factor$/);
     await enterCode(page, totp(secret));
-    await expectDashboard(page);
+    await expectRoadmap(page);
   });
 
   test('S173-09 a code that isn’t six digits is refused on the spot, and the person stays on the code page', async ({
@@ -315,7 +313,7 @@ test.describe('two-step verification', { tag: '@task-173' }, () => {
       await signIn(page, email, PASSWORD);
       await expect(page).toHaveURL(/\/login\/two-factor$/);
       await enterCode(page, totp(secret));
-      await expectDashboard(page);
+      await expectRoadmap(page);
     }
   });
 
@@ -345,8 +343,7 @@ test.describe('two-step verification', { tag: '@task-173' }, () => {
     await expect(section(page).getByRole('button', { name: 'Turn on two-step verification' })).toBeEnabled();
     await expect(section(page)).toContainText('Off.');
     await signOut(page);
-    await signIn(page, email, PASSWORD);
-    await expectDashboard(page);
+    await signInToDashboard(page, email, PASSWORD);
   });
 
   test('S173-15 an old code is refused: only the app’s newest codes work', async ({ page }) => {
@@ -360,7 +357,7 @@ test.describe('two-step verification', { tag: '@task-173' }, () => {
     // The field is emptied, ready for the newest code.
     await expect(page.getByLabel('6-digit code')).toHaveValue('');
     await enterCode(page, totp(secret));
-    await expectDashboard(page);
+    await expectRoadmap(page);
   });
 
   test('S173-16 Sign out on the code page ends the half-done sign-in: the dashboard asks to sign in again', async ({
@@ -386,8 +383,7 @@ test.describe('two-step verification', { tag: '@task-173' }, () => {
     await expect(section(page).getByRole('button', { name: 'Turn on two-step verification' })).toBeEnabled();
     await expect(section(page).getByRole('list', { name: 'Your authenticator apps' })).toHaveCount(0);
     await signOut(page);
-    await signIn(page, email, PASSWORD);
-    await expectDashboard(page);
+    await signInToDashboard(page, email, PASSWORD);
   });
 
   test('S173-18 keyboard only: the code page starts in its field, a code typed as the app shows it and Enter sign in', async ({
@@ -402,7 +398,7 @@ test.describe('two-step verification', { tag: '@task-173' }, () => {
     // As an authenticator app shows it: two groups of three.
     await page.keyboard.type(`${code.slice(0, 3)} ${code.slice(3)}`);
     await page.keyboard.press('Enter');
-    await expectDashboard(page);
+    await expectRoadmap(page);
   });
 
   test('S173-19 adding an app and the code page have no serious accessibility violation, in light and dark', async ({
@@ -446,9 +442,9 @@ test.describe('two-step verification', { tag: '@task-173' }, () => {
     const { secret } = await apiEnroll(await apiSignIn(email, PASSWORD));
     await signIn(page, email, PASSWORD);
     await enterCode(page, totp(secret));
-    await expectDashboard(page);
+    await expectRoadmap(page);
     await page.reload();
-    await expectDashboard(page);
+    await expectRoadmap(page);
     await page.goto('/account');
     await expect(page.getByRole('heading', { name: 'Account', level: 1 })).toBeVisible();
 
@@ -524,6 +520,6 @@ test.describe('two-step verification', { tag: '@task-173' }, () => {
     await enterCode(page, totp(lost.secret));
     await expect(formAlert(page)).toContainText('That code didn’t work');
     await enterCode(page, totp(kept.secret));
-    await expectDashboard(page);
+    await expectRoadmap(page);
   });
 });

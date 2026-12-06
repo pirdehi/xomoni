@@ -10,16 +10,20 @@ import {
 } from '@test/server-helpers';
 import type { AuthGateway, FactorList } from '../application/ports';
 import { authDeps } from './deps';
+import { createServerSupabase } from '@/shared/supabase/server';
 import {
+  currentAccountDates,
   currentViewer,
   requireAccount,
   requireSecondFactorStep,
   requireViewer,
   sameSitePath,
   secondFactorPath,
+  viewerIsSuperadmin,
 } from './session';
 
 vi.mock('./deps', () => ({ authDeps: vi.fn() }));
+vi.mock('@/shared/supabase/server', () => ({ createServerSupabase: vi.fn() }));
 
 function session(overrides: Partial<AuthGateway> = {}, factors: FactorList | null = NO_FACTORS): AuthGateway {
   const gateway = fakeAuthGateway(overrides);
@@ -239,5 +243,63 @@ describe('sign-in helpers for the console (#516)', () => {
     expect(secondFactorPath('/product/users?q=a&page=2')).toBe(
       '/login/two-factor?next=%2Fproduct%2Fusers%3Fq%3Da%26page%3D2',
     );
+  });
+});
+
+describe('currentAccountDates (#544)', () => {
+  it('gives a signed-in account’s dates, read from the provider', async () => {
+    const gateway = session();
+    expect(await currentAccountDates()).toEqual({
+      createdAt: '2026-12-02T09:00:00Z',
+      confirmedAt: '2026-12-02T09:01:00Z',
+    });
+    expect(gateway.accountDates).toHaveBeenCalledOnce();
+  });
+
+  it('is null when signed out, or while a code from the account’s app is owed', async () => {
+    session(SIGNED_OUT);
+    expect(await currentAccountDates()).toBeNull();
+    const owing = session({}, WITH_APP);
+    expect(await currentAccountDates()).toBeNull();
+    expect(owing.accountDates).not.toHaveBeenCalled();
+  });
+});
+
+describe('viewerIsSuperadmin (#564)', () => {
+  const rpc = vi.fn();
+  beforeEach(() => {
+    rpc.mockReset();
+    vi.mocked(createServerSupabase).mockResolvedValue({ rpc } as unknown as Awaited<
+      ReturnType<typeof createServerSupabase>
+    >);
+  });
+
+  it('asks the database for a signed-in person, and says yes only for a clear yes', async () => {
+    session();
+    rpc.mockResolvedValue({ data: true, error: null });
+    expect(await viewerIsSuperadmin()).toBe(true);
+    expect(rpc).toHaveBeenCalledWith('is_superadmin');
+    rpc.mockResolvedValue({ data: false, error: null });
+    expect(await viewerIsSuperadmin()).toBe(false);
+  });
+
+  it('says no, asking nothing, while signed out', async () => {
+    session(SIGNED_OUT);
+    expect(await viewerIsSuperadmin()).toBe(false);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('says no, asking nothing, while the session still owes a code from the authenticator app', async () => {
+    session({}, WITH_APP);
+    expect(await viewerIsSuperadmin()).toBe(false);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('says no when the database answers with an error, or the call fails', async () => {
+    session();
+    rpc.mockResolvedValue({ data: true, error: { message: 'JWT expired' } });
+    expect(await viewerIsSuperadmin()).toBe(false);
+    rpc.mockRejectedValue(new Error('network'));
+    expect(await viewerIsSuperadmin()).toBe(false);
   });
 });

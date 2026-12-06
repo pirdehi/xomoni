@@ -369,7 +369,7 @@ The website is the product, and later the mobile app. After sign-in, a person's 
 | ✅ | Forgot password in the sign-in window too, and every page around signing in (new password, code, emailed link, `/welcome`, `/connect`, the emails' stop pages) painted as the window is, on a page of its own | [#606](https://github.com/pirdehi/xomoni/issues/606) | [#607](https://github.com/pirdehi/xomoni/pull/607) |
 | ✅ | The email confirmation and the two-step code in a modal: the code window takes the sign-in window's place over the page; the code page and an emailed link's page, opened directly, in a dialog over the hero's painting | [#608](https://github.com/pirdehi/xomoni/issues/608) | [#609](https://github.com/pirdehi/xomoni/pull/609) |
 | ✅ | The header shows Sign in until the code from the authenticator app is entered, and Sign in then leads to the code; the account menu once it is given, in every open tab | [#610](https://github.com/pirdehi/xomoni/issues/610) | [#611](https://github.com/pirdehi/xomoni/pull/611) |
-| ✅ | The name in the painted windows' titles is the logotype, the four-colour mark standing for the X: sign-in, sign-up, `/welcome` and the console's sign-in | [#613](https://github.com/pirdehi/xomoni/issues/613) | [#614](https://github.com/pirdehi/xomoni/pull/614) |
+| ✅ | The name in the painted windows' titles is the logotype, the four-colour mark standing for the X: sign-in, sign-up, `/welcome` and the console's sign-in | [#613](https://github.com/pirdehi/xomoni/issues/613) | [#615](https://github.com/pirdehi/xomoni/pull/615) |
 
 ## Dropped
 

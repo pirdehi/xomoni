@@ -6,6 +6,10 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Changed
 
+- **Signed in only after the code** (#610, [ADR-0036](docs/adr/0036-two-step-verification-with-an-authenticator-app.md)). When your account has an authenticator app, the header keeps showing *Sign in* after your password, until you enter the code.
+  - *Sign in* then takes you straight to the code, over the page you are on.
+  - Once the code is right, your account menu appears, in every tab you have open.
+  - Your account's pages asked for the code before, and still do.
 - **The email confirmation and the two-step code in a window too** (#608, [ADR-0059](docs/adr/0059-sign-in-and-sign-up-in-a-window-over-the-page.md)).
   - When your account has an authenticator app and you sign in from the window, the code window takes its place over the same page: you never leave the page you were on.
   - The link in a Xomoni email, and the code page when it opens on its own (after Google, for example), now show their window in a dialog over the home page's painting, its sky, door and traveller softly blurred behind it. Close or Escape takes you to the home page.

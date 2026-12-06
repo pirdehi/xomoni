@@ -38,9 +38,21 @@ const part = (scope: Page | Locator, name: string) =>
 const style = (locator: Locator, property: 'color' | 'backgroundColor') =>
   locator.evaluate((element, name) => getComputedStyle(element)[name], property);
 
-/** How far the page scrolls sideways: 0 when it fits the screen. */
+/**
+ * How far the page scrolls sideways: none when it fits the screen. While the window is open the page's own scrollbar is
+ * gone and its room kept, so where scrollbars take room (Windows, Linux) the page is narrower than the screen and this
+ * is below zero.
+ */
 const sideways = (page: Page) =>
-  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  page.evaluate(() => Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth));
+
+/**
+ * Whether the page is where it was, at `before`: within a line of text of it. Where scrollbars take room, the page
+ * settles a few pixels off while its scrollbar is away.
+ */
+async function expectScrolledTo(page: Page, before: number): Promise<void> {
+  expect(Math.abs((await page.evaluate(() => scrollY)) - before)).toBeLessThanOrEqual(32);
+}
 
 /** Opens the sign-in window over `path` by the header's *Sign in*, and waits for the security check. */
 async function openSignIn(page: Page, path = '/'): Promise<Locator> {
@@ -397,13 +409,13 @@ test.describe('the sign-in window (#605)', { tag: '@task-605' }, () => {
     await closing.click();
     const win = signInWindow(page);
     await expect(win).toBeVisible();
-    expect(await page.evaluate(() => scrollY)).toBe(scrolled);
+    await expectScrolledTo(page, scrolled);
     await email(win).fill('half@typed.example');
 
     await page.keyboard.press('Escape');
     await expect(dialog(page)).toHaveCount(0);
     await expect(page).toHaveURL(/\/$/);
-    expect(await page.evaluate(() => scrollY)).toBe(scrolled);
+    await expectScrolledTo(page, scrolled);
     await expect(closing).toBeFocused();
 
     await closing.click();

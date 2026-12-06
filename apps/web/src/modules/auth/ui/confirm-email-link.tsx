@@ -5,10 +5,9 @@ import { useState, useTransition } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { browserAuth } from '../client/auth';
 import { AUTH_ERROR_MESSAGES } from '../domain/auth-error';
-import { isLandingPath } from '../domain/routes';
 import { SubmitButton } from './fields';
 import { FormAlert } from './form-alert';
-import { replacePage, useSignedInNavigation } from './navigation';
+import { replacePage } from './navigation';
 
 const useStyles = makeStyles({
   stack: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalL },
@@ -23,7 +22,6 @@ export function ConfirmEmailLink({ action }: { action: string }) {
   const s = useStyles();
   const params = useSearchParams();
   const query = { token_hash: params.get('token_hash'), type: params.get('type'), next: params.get('next') };
-  const navigate = useSignedInNavigation();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -31,9 +29,10 @@ export function ConfirmEmailLink({ action }: { action: string }) {
     startTransition(async () => {
       const result = await browserAuth.confirmEmailLink(query);
       if (!result.ok) setError(AUTH_ERROR_MESSAGES[result.code]);
-      // A sign-up's confirmation goes through the landing, a route handler, so the server decides where it lands (#544).
-      else if (isLandingPath(result.next)) replacePage(result.next);
-      else navigate(result.next);
+      // The next page loads anew, in this page's place in the history: a sign-up's landing is a route handler that
+      // decides on the server (#544), and any other page, opened by the client router, would keep this one in the
+      // document behind it, hidden, the painting and the used link with it (#608).
+      else replacePage(result.next);
     });
   }
 

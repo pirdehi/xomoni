@@ -5,7 +5,7 @@ import { useState, useTransition, type SubmitEvent } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { browserAuth } from '../client/auth';
 import { AUTH_ERROR_MESSAGES, type AuthFailure } from '../domain/auth-error';
-import { ROUTES, isLandingPath } from '../domain/routes';
+import { ROUTES, isLandingPath, isTwoFactorPath } from '../domain/routes';
 import { AuthLink } from './auth-parts';
 import { CaptchaStatus, useCaptcha } from './captcha';
 import { PasswordField, SubmitButton, TextField } from './fields';
@@ -23,8 +23,9 @@ const useStyles = makeStyles({
  * Email and password sign-in. Offers to resend the confirmation link when the email isn't confirmed yet.
  *
  * `inPlace`, in the window over a page (#606): *Forgot password?* changes the window in place, as the way to the
- * sign-up does. Otherwise, on a page of its own, it loads its page: followed by the client router, it would open as a
- * window over this one.
+ * sign-up does, and so does the code page after the password, for an account with an authenticator app (#608).
+ * Otherwise, on a page of its own, each loads its page: followed by the client router, it would open as a window over
+ * this one.
  */
 export function SignInForm({ inPlace = false }: { inPlace?: boolean }) {
   const s = useStyles();
@@ -45,8 +46,10 @@ export function SignInForm({ inPlace = false }: { inPlace?: boolean }) {
     startTransition(async () => {
       const result = await browserAuth.signIn(input);
       captcha.reset();
-      // A sign-in that asked for no page goes through the landing, a route handler, which decides home (#565).
-      if (result.ok && isLandingPath(result.next)) replacePage(result.next);
+      // A sign-in that asked for no page goes through the landing, a route handler, which decides home (#565). From a
+      // page of its own, the code page loads anew too (#608).
+      if (result.ok && (isLandingPath(result.next) || (!inPlace && isTwoFactorPath(result.next))))
+        replacePage(result.next);
       else if (result.ok) navigate(result.next);
       else setFailure(result);
     });

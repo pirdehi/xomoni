@@ -28,7 +28,8 @@ Local emails (confirmation, password reset) land in Mailpit at http://127.0.0.1:
 src/
   app/            routes only: pages, layouts, route handlers (thin)
                   `@auth/` is the root layout's slot for the sign-in window over a page (ADR-0059): `(.)login`,
-                  `(.)signup` and `(.)forgot-password` intercept those addresses when a link on the site leads there
+                  `(.)signup`, `(.)forgot-password` and `(.)login/two-factor` intercept those addresses when the
+                  client router goes there
   modules/
     algorithm/    the digest of X's open ranking code at /algorithm and /algorithm/<yyyy-mm>, from digest files in the repository (ADR-0046)
     billing/      payments with Polar (ADR-0042): POST /api/billing/webhook, Polar's signed events, the only writer of plans; a person's plan for the pages

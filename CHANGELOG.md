@@ -6,6 +6,12 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Changed
 
+- **The email confirmation and the two-step code in a window too** (#608, [ADR-0059](docs/adr/0059-sign-in-and-sign-up-in-a-window-over-the-page.md)).
+  - When your account has an authenticator app and you sign in from the window, the code window takes its place over the same page: you never leave the page you were on.
+  - The link in a Xomoni email, and the code page when it opens on its own (after Google, for example), now show their window in a dialog over the home page's painting, its sky, door and traveller softly blurred behind it. Close or Escape takes you to the home page.
+  - Opening a link still confirms nothing until you press its button, so a mail scanner can't use it up.
+  - It looks the same in light and dark, and fits a phone.
+  - The code and the links work as before: the same field, the same checks and the same messages.
 - **Forgot password and the other pages around your account, in the same design as the sign-in window** (#606, [ADR-0059](docs/adr/0059-sign-in-and-sign-up-in-a-window-over-the-page.md)). Every page that still stood on the old plain card now shows the piece of the home page's sky with the lit door, and its content on glass beside it.
   - *Forgot password?* in the sign-in window opens in that window: you ask for the link without leaving the page you are on, and *Remembered it? Sign in* takes you back.
   - The pages for choosing a new password, entering the code from your authenticator app and confirming a link from an email have the new design, and so do `/welcome`, `/connect` and the pages that stop the weekly email and the alerts.

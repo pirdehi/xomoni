@@ -3,7 +3,8 @@
 // is its own element (an <svg> per cloud, the halo, the doorway, the spill and the aura; a <span> per mote), moved by
 // `transform` and `opacity` in `home-hero.module.css`, so its paint filters are drawn once and never again. The parts
 // that never move (the sky, the door's frame, the stairs, the traveller and the grain) are plain layers between them.
-// The whole scene is decoration: the hero hides it from assistive technology.
+// The whole scene is decoration: the hero hides it from assistive technology. Its ids are under a prefix, `hero` on the
+// home page; a copy elsewhere (behind a dialog, #608, or on the console's sign-in) takes its own, so no id is there twice.
 import type { CSSProperties, ReactNode } from 'react';
 import {
   type Box,
@@ -24,6 +25,7 @@ import {
 } from '../domain/hero-scene';
 import type { SkyLight } from '../domain/day-sky';
 import { TRAVELLER_ART } from '../domain/hero-traveller-art';
+import { type SvgNode, renameIds } from '../domain/svg-tree';
 import css from './home-hero.module.css';
 import { SvgTree } from './svg-tree';
 
@@ -360,37 +362,40 @@ export function DoorDefinitions({ prefix }: { prefix: string }) {
   );
 }
 
-/** The gradients and filters the layers share, in a zero-size <svg> (not `display: none`, which would void them). */
-function SharedDefinitions() {
+/**
+ * The gradients and filters the layers share, in a zero-size <svg> (not `display: none`, which would void them), under
+ * `paint`'s ids.
+ */
+function SharedDefinitions({ paint }: { paint: string }) {
   return (
     <svg className={css.defs} focusable="false" aria-hidden>
       <defs>
-        <linearGradient id="hero-sky" x1="1" y1="0" x2="0.15" y2="1">
+        <linearGradient id={`${paint}-sky`} x1="1" y1="0" x2="0.15" y2="1">
           <stop offset="0" stopColor="#2a5bc6" />
           <stop offset="0.42" stopColor="#5a8ce4" />
           <stop offset="0.78" stopColor="#93b8f0" />
           <stop offset="1" stopColor="#bcd4f6" />
         </linearGradient>
-        <radialGradient id="hero-haze" cx="1090" cy="470" r="620" gradientUnits="userSpaceOnUse">
+        <radialGradient id={`${paint}-haze`} cx="1090" cy="470" r="620" gradientUnits="userSpaceOnUse">
           <stop offset="0" stopColor="#ffd99a" stopOpacity="0.55" />
           <stop offset="0.45" stopColor="#ffd2a0" stopOpacity="0.18" />
           <stop offset="1" stopColor="#ffd2a0" stopOpacity="0" />
         </radialGradient>
         {/* Morning light on the left, behind the words, so they read on the sky at any width. */}
-        <radialGradient id="hero-veil" cx="250" cy="420" r="640" gradientUnits="userSpaceOnUse">
+        <radialGradient id={`${paint}-veil`} cx="250" cy="420" r="640" gradientUnits="userSpaceOnUse">
           <stop offset="0" stopColor="#fdf6e8" stopOpacity="0.34" />
           <stop offset="0.6" stopColor="#fdf6e8" stopOpacity="0.14" />
           <stop offset="1" stopColor="#fdf6e8" stopOpacity="0" />
         </radialGradient>
-        <DoorDefinitions prefix="hero" />
-        <PaintFilters prefix="hero" />
-        <filter id="hero-rim-blur" x="-40%" y="-40%" width="180%" height="180%">
+        <DoorDefinitions prefix={paint} />
+        <PaintFilters prefix={paint} />
+        <filter id={`${paint}-rim-blur`} x="-40%" y="-40%" width="180%" height="180%">
           <feGaussianBlur stdDeviation="0.8" />
         </filter>
-        <filter id="hero-echo-blur" x="-50%" y="-25%" width="200%" height="150%">
+        <filter id={`${paint}-echo-blur`} x="-50%" y="-25%" width="200%" height="150%">
           <feGaussianBlur stdDeviation="2.4" />
         </filter>
-        <filter id="hero-aura-blur" x="-120%" y="-70%" width="340%" height="240%">
+        <filter id={`${paint}-aura-blur`} x="-120%" y="-70%" width="340%" height="240%">
           <feGaussianBlur stdDeviation="14" />
         </filter>
       </defs>
@@ -488,21 +493,38 @@ const underShoe = (sole: { left: number; right: number; y: number }) => ({
 const BACK = underShoe(SOLES.back);
 const FRONT = underShoe(SOLES.front);
 
+/** The traveller's drawing under each prefix's ids, renamed once per server process. */
+const TRAVELLERS = new Map<string, readonly SvgNode[]>([['hero', TRAVELLER_ART]]);
+
+/** The traveller's drawing with its own ids (`hero-trav-…`) under `paint`'s. */
+function travellerArt(paint: string): readonly SvgNode[] {
+  const known = TRAVELLERS.get(paint);
+  if (known) return known;
+  const art = renameIds(TRAVELLER_ART, 'hero-', `${paint}-`);
+  TRAVELLERS.set(paint, art);
+  return art;
+}
+
+/** A cloud of the scene with its gradient's id under `paint`'s, in place of the hero's (`hero-cloud-…`). */
+function painted(cloud: Cloud, paint: string): Cloud {
+  return paint === 'hero' ? cloud : { ...cloud, id: `${paint}${cloud.id.slice('hero'.length)}` };
+}
+
 /**
  * The traveller (#595): soft shadows on the steps under his shoes, then the figure the founder approved on 2026-12-05,
  * a man in a camel trench coat with a brick-red scarf blowing left, his hands crossed behind his back. The figure is
  * data (`domain/hero-traveller-art.ts`, written by `tooling/hero-traveller.mjs`) with its own paper grain and lean,
  * drawn by `SvgTree` and placed by `TRAVELLER_TRANSFORM`.
  */
-function Traveller() {
+function Traveller({ paint }: { paint: string }) {
   return (
     <Layer part="traveller" box={aroundTraveller(TRAVELLER_BOX)} inShift>
-      <g fill="#2b3a6b" filter={ref('hero-rim-blur')}>
+      <g fill="#2b3a6b" filter={ref(`${paint}-rim-blur`)}>
         <ellipse cx={BACK.cx} cy={n(BACK.cy + 0.6)} rx={n(BACK.half + 2)} ry="2.2" opacity="0.26" />
         <ellipse cx={FRONT.cx} cy={n(FRONT.cy + 0.6)} rx={n(FRONT.half + 2)} ry="2" opacity="0.22" />
       </g>
       <g transform={TRAVELLER_TRANSFORM}>
-        <SvgTree nodes={TRAVELLER_ART} />
+        <SvgTree nodes={travellerArt(paint)} />
       </g>
     </Layer>
   );
@@ -512,12 +534,16 @@ function Traveller() {
  * The scene, layer by layer from the back: the sky, the far clouds, the door's halo, the door, its light, the cloud
  * beside it, the light spilling down the stairs, the stairs, the traveller's aura, the traveller, the mist at their
  * feet, the dust, the near clouds and the grain over everything.
+ *
+ * `paint` is the prefix of every id it defines, `hero` by default, as on the home page. A copy that can be in the same
+ * document as the home page's, kept hidden by Next.js after a visitor moved on, takes another: a reference to an id
+ * finds the first element with it, hidden or not, where a hidden gradient paints nothing.
  */
-export function HeroScene() {
+export function HeroScene({ paint = 'hero' }: { paint?: string } = {}) {
   const { far, mid, near, motes } = GEOMETRY;
   return (
     <div className={css.stage}>
-      <SharedDefinitions />
+      <SharedDefinitions paint={paint} />
       <svg
         className={css.sky}
         viewBox={`0 0 ${SCENE.width} ${SCENE.height}`}
@@ -525,18 +551,18 @@ export function HeroScene() {
         focusable="false"
         aria-hidden
       >
-        <rect width={SCENE.width} height={SCENE.height} fill={ref('hero-sky')} />
-        <rect width={SCENE.width} height={SCENE.height} fill={ref('hero-haze')} />
-        <rect width={SCENE.width} height={SCENE.height} fill={ref('hero-veil')} />
+        <rect width={SCENE.width} height={SCENE.height} fill={ref(`${paint}-sky`)} />
+        <rect width={SCENE.width} height={SCENE.height} fill={ref(`${paint}-haze`)} />
+        <rect width={SCENE.width} height={SCENE.height} fill={ref(`${paint}-veil`)} />
       </svg>
       {far.map((c) => (
-        <CloudLayer key={c.id} cloud={c} />
+        <CloudLayer key={c.id} cloud={painted(c, paint)} paint={paint} />
       ))}
       <Layer part="halo" box={HALO_BOX} inShift className={css.glow}>
-        <DoorHalo />
+        <DoorHalo paint={paint} />
       </Layer>
       <Layer part="door" box={DOOR_BOX} inShift>
-        <DoorFrame />
+        <DoorFrame paint={paint} />
       </Layer>
       <Layer
         part="door-light"
@@ -545,16 +571,16 @@ export function HeroScene() {
         className={css.glow}
         style={{ '--origin': originIn(DOORWAY_BOX, 1090, 560) }}
       >
-        <DoorLight />
+        <DoorLight paint={paint} />
       </Layer>
       {mid.map((c) => (
-        <CloudLayer key={c.id} cloud={c} />
+        <CloudLayer key={c.id} cloud={painted(c, paint)} paint={paint} />
       ))}
       <Layer part="spill" box={SPILL_BOX} inShift className={`${css.spill} ${css.screen}`}>
-        <DoorSpill />
+        <DoorSpill paint={paint} />
       </Layer>
       <Layer part="stairs" box={STAIRS_BOX} inShift>
-        <Stairs />
+        <Stairs paint={paint} />
       </Layer>
       {/* The prototype gave the aura `opacity="0.34"`, but its breathing animation's opacity overrode it: the approved
           aura breathes between 0.78 and 1, as the door's light does. */}
@@ -565,13 +591,13 @@ export function HeroScene() {
           rx="30"
           ry="98"
           fill="#ffe3ae"
-          filter={ref('hero-aura-blur')}
+          filter={ref(`${paint}-aura-blur`)}
           transform={`translate(${TRAVELLER_AT.x} ${TRAVELLER_AT.y})`}
         />
       </Layer>
-      <Traveller />
+      <Traveller paint={paint} />
       <Layer part="mist" box={aroundTraveller(MIST_BOX)} inShift className={css.screen}>
-        <g fill="#fff1d6" filter={ref('hero-echo-blur')}>
+        <g fill="#fff1d6" filter={ref(`${paint}-echo-blur`)}>
           <ellipse cx={BACK.cx} cy={n(BACK.cy - 1.6)} rx={n(BACK.half + 4)} ry="3.6" opacity="0.35" />
           <ellipse cx={FRONT.cx} cy={n(FRONT.cy - 1.6)} rx={n(FRONT.half + 4)} ry="3.4" opacity="0.32" />
         </g>
@@ -589,7 +615,7 @@ export function HeroScene() {
         return <span key={k} className={css.mote} style={{ ...box, ...vars }} data-part="mote" />;
       })}
       {near.map((c) => (
-        <CloudLayer key={c.id} cloud={c} />
+        <CloudLayer key={c.id} cloud={painted(c, paint)} paint={paint} />
       ))}
       <svg
         className={css.grain}
@@ -598,7 +624,7 @@ export function HeroScene() {
         focusable="false"
         aria-hidden
       >
-        <rect width={SCENE.width} height={SCENE.height} filter={ref('hero-grain')} />
+        <rect width={SCENE.width} height={SCENE.height} filter={ref(`${paint}-grain`)} />
       </svg>
     </div>
   );

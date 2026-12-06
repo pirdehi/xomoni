@@ -6,6 +6,7 @@ import {
   isSvgAttribute,
   isSvgTag,
   pathPoints,
+  renameIds,
   svgIds,
   svgNodes,
   svgReferences,
@@ -143,5 +144,43 @@ describe('pathPoints', () => {
     expect(() => pathPoints('M0 0 A1 1 0 0 1 2 2')).toThrow(/A command/);
     expect(() => pathPoints('M0')).toThrow(/number is missing/);
     expect(() => pathPoints('M0 0 C1 1 2 2')).toThrow(/number is missing/);
+  });
+});
+
+describe('renameIds (#608)', () => {
+  const tree: readonly SvgNode[] = [
+    {
+      tag: 'defs',
+      attrs: {},
+      children: [
+        { tag: 'linearGradient', attrs: { id: 'hero-trav-q0' } },
+        { tag: 'filter', attrs: { id: 'hero-trav-grain' } },
+        { tag: 'clipPath', attrs: { id: 'other' } },
+      ],
+    },
+    { tag: 'path', attrs: { d: 'M0 0 L1 1 Z', fill: 'url(#hero-trav-q0)', filter: 'url(#hero-trav-grain)' } },
+    { tag: 'g', attrs: { 'clip-path': 'url(#other)' }, children: [{ tag: 'path', attrs: { fill: '#hero-trav-q0' } }] },
+  ];
+
+  it('renames the ids that start with the prefix, and every reference to them, by url(#…) or #…', () => {
+    const renamed = renameIds(tree, 'hero-', 'painting-');
+
+    expect(svgIds(renamed)).toEqual(['painting-trav-q0', 'painting-trav-grain', 'other']);
+    expect(svgReferences(renamed)).toEqual(['painting-trav-q0', 'painting-trav-grain', 'other']);
+    expect(svgNodes(renamed).at(-1)?.attrs.fill).toBe('#painting-trav-q0');
+  });
+
+  it('keeps everything else as it is, and leaves the tree it was given unchanged', () => {
+    const before = JSON.stringify(tree);
+    const renamed = renameIds(tree, 'hero-', 'painting-');
+
+    expect(JSON.stringify(tree)).toBe(before);
+    expect(svgNodes(renamed).map((node) => node.tag)).toEqual(svgNodes(tree).map((node) => node.tag));
+    expect(svgNodes(renamed).find((node) => node.attrs.d !== undefined)?.attrs).toEqual({
+      d: 'M0 0 L1 1 Z',
+      fill: 'url(#painting-trav-q0)',
+      filter: 'url(#painting-trav-grain)',
+    });
+    expect(svgNodes(renamed).find((node) => node.tag === 'g')?.attrs).toEqual({ 'clip-path': 'url(#other)' });
   });
 });

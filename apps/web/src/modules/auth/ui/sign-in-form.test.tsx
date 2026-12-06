@@ -77,6 +77,29 @@ describe('SignInForm', () => {
     expect(replacePage).not.toHaveBeenCalled();
   });
 
+  it('loads the code page anew from a page of its own, where the client router would open it over this one (#608)', async () => {
+    setLocation('/login', 'next=/account');
+    signIn.mockResolvedValue({ ok: true, next: '/login/two-factor?next=%2Faccount' });
+    render(<SignInForm />);
+
+    await fillAndSubmit();
+
+    expect(replacePage).toHaveBeenCalledWith('/login/two-factor?next=%2Faccount');
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('in the window over a page, goes to the code through the client router, so its window takes this one’s place (#608)', async () => {
+    setLocation('/login', 'next=/account');
+    signIn.mockResolvedValue({ ok: true, next: '/login/two-factor?next=%2Faccount' });
+    render(<SignInForm inPlace />);
+
+    await fillAndSubmit();
+
+    expect(router.replace).toHaveBeenCalledWith('/login/two-factor?next=%2Faccount');
+    expect(router.refresh).toHaveBeenCalled();
+    expect(replacePage).not.toHaveBeenCalled();
+  });
+
   it('keeps the button off until the security check passes', () => {
     turnstile.outcome = 'silent';
     render(<SignInForm />);

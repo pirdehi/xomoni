@@ -50,13 +50,14 @@ const useStyles = makeStyles({
 /**
  * "Sign in" for visitors; for signed-in people, a Dashboard button (except on the dashboard) and a menu named after
  * their email with the dashboard, the account page and "Sign out". The session comes from this browser's cookie (`watchSessionEmail`),
- * so it only decides what is shown; a placeholder holds the space until it is read. `signInClassName` adds to "Sign
- * in"'s look, such as the home page's glass over its hero (#571).
+ * so it only decides what is shown; a placeholder holds the space until it is read. `buttonClassName` adds to the look
+ * of "Sign in" and "Dashboard", such as the home page's glass at the top and its smoked glass below (#571, #612), so
+ * neither is Fluent's blue on the painting.
  *
  * Until the code from the account's authenticator app is entered, the person is shown "Sign in" (#610): `/login` then
  * leads to the code, since the proxy sends a session that owes one there.
  */
-export function HeaderAccount({ signInClassName }: { signInClassName?: string } = {}) {
+export function HeaderAccount({ buttonClassName }: { buttonClassName?: string } = {}) {
   const s = useStyles();
   const pathname = usePathname();
   const person = useSession();
@@ -64,7 +65,7 @@ export function HeaderAccount({ signInClassName }: { signInClassName?: string } 
   if (person === undefined) return <span className={s.placeholder} aria-hidden data-testid="account-loading" />;
   if (person === null) {
     return (
-      <ButtonLink href={ACCOUNT_PATHS.signIn} appearance="primary" className={signInClassName}>
+      <ButtonLink href={ACCOUNT_PATHS.signIn} appearance="primary" className={buttonClassName}>
         Sign in
       </ButtonLink>
     );
@@ -73,7 +74,7 @@ export function HeaderAccount({ signInClassName }: { signInClassName?: string } 
     <span className={s.corner}>
       {pathname !== ACCOUNT_PATHS.dashboard && (
         <span className={s.dashboard}>
-          <ButtonLink href={ACCOUNT_PATHS.dashboard} appearance="primary">
+          <ButtonLink href={ACCOUNT_PATHS.dashboard} appearance="primary" className={buttonClassName}>
             Dashboard
           </ButtonLink>
         </span>

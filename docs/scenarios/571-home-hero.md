@@ -5,7 +5,7 @@ title: 'The home page hero: the threshold scene'
 
 # The home page's hero: the threshold scene
 
-The home page's first section as the founder approved it on 2026-12-04 (#571): on the right, stairs rise to an arched door standing in the sky, with warm light inside it, and a traveller climbs them, a man in a camel trench coat with a brick-red scarf blowing in the wind, his hands crossed behind his back (redrawn as the founder approved on 2026-12-05, #595); clouds drift in three depths, the door's light breathes and dust rises in it. On the left, the four questions every personal brand begins with take turns, each rising out of a cloud and dissolving back into it: _Who am I?_, _What's my purpose?_, _What are my core values?_, _What's my legacy?_ Under them, what Xomoni does about them and the calls to action; along the bottom, the four questions in a row with the current one marked. Over the hero, the site's header has no bar, its links sit in a glass pill, and the hero's way in is an orange pill beside _Sign in_.
+The home page's first section as the founder approved it on 2026-12-04 (#571): on the right, stairs rise to an arched door standing in the sky, with warm light inside it, and a traveller climbs them, a man in a camel trench coat with a brick-red scarf blowing in the wind, his hands crossed behind his back (redrawn as the founder approved on 2026-12-05, #595); clouds drift in three depths, the door's light breathes and dust rises in it. On the left, the four questions every personal brand begins with take turns, each rising out of a cloud and dissolving back into it: _Who am I?_, _What's my purpose?_, _What are my core values?_, _What's my legacy?_ Under them, what Xomoni does about them and the calls to action; along the bottom, the four questions in a row with the current one marked. At the top, the site's header has no bar: a deeper sky behind the logo, its links in a glass pill, and the hero's way in as an orange pill beside _Sign in_. Once the page scrolls, all the way down, it is a bar of smoked glass, in light and dark alike (#612).
 
 The scene is static markup from the server; only the question cycle and the pause control run in the browser. Nothing moves until the page can stop it, and everything stops off screen, in a hidden tab, under `prefers-reduced-motion` (where the questions only cross-fade) and with _Pause motion_ (WCAG 2.2.2). The page's one h1 reads the four questions once; the moving letters are hidden from screen readers.
 
@@ -51,7 +51,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 - Given a visitor on the home page
 - When they press See how it works
 - Then the page scrolls to How it works, its heading clear of the header
-- And the header, past the hero, is the site's usual bar again
+- And the header, past the hero, is a bar of smoked glass
 - Test: apps/web/e2e/home-hero.spec.ts
 
 ## S571-05 · happy
@@ -61,7 +61,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 - Then it has no bar: How it works, Brand book, Content, Footprint, Privacy, GitHub and Install sit in a glass pill,
   each to its usual page
 - And Sign in and an orange Get your brand book lead to sign-in and sign-up
-- And once they scroll a little, the header becomes a frosted glass bar
+- And once they scroll a little, the header becomes a bar of smoked glass
 - Test: apps/web/e2e/home-hero.spec.ts
 
 ## S571-06 · invalid
@@ -215,3 +215,21 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
   See how it works, and says the brand book opens soon, and nothing leads into it
 - Manual: the end-to-end build has the brand book on and the home page is static, so no browser test can turn it off;
   the unit tests in apps/web/src/modules/landing/ui/home-hero.test.tsx and home-page.test.tsx prove it
+
+## S571-26 · happy
+
+- Given a visitor on a computer, then on a phone, with the system in light mode, then in dark mode
+- When they open the home page and scroll from the top to the footer
+- Then at the top the header has no bar: a deeper sky lies behind the logo, deeper on the computer than on the
+  phone, and its letters are cream on it
+- And from the first scroll to the footer it is a bar of the painting's smoked glass, never the theme's own bar, with the
+  section links, Sign in and the menu button in cream, each reading at 4.5:1 or more even with white behind the glass
+- Test: apps/web/e2e/home-hero.spec.ts
+
+## S571-27 · happy
+
+- Given a visitor who opens a link to one of the home page's sections, /#privacy
+- When the page lands on it
+- Then the header is the smoked glass at once
+- And back at the top, it is clear again, with the deeper sky behind the logo
+- Test: apps/web/e2e/home-hero.spec.ts

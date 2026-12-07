@@ -15,6 +15,10 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Changed
 
+- **The home page's header stays glass all the way down, and the logo stands out at the top** (#612, [ADR-0053](docs/adr/0053-the-home-hero-is-a-painting.md)).
+  - Once you scroll, the header is a bar of smoked glass over the painting, down to the footer. It no longer turns into a black or grey bar past the hero, and *Sign in* is no longer blue.
+  - At the top of the page, a deeper sky in the logo's corner and cream letters let the logo's colours stand out from the blue sky and the clouds.
+  - The links, *Sign in* and the menu read clearly over every part of the page, in light and dark, on a computer and on a phone.
 - **Xomoni's logo in the sign-in titles** (#613, [ADR-0054](docs/adr/0054-the-logo-is-a-chromosome-figure-in-four-colours.md)). Where a sign-in window's title names Xomoni, it now shows our logo, as the top of every page does: the four-colour figure stands for the X, followed by *omoni*. This applies to *Sign in to Xomoni*, *Create your Xomoni account*, *Welcome to Xomoni* and the console's sign-in.
   - Screen readers still read the name as a word.
   - It looks the same in light and dark, in high contrast, and on a phone.

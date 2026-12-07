@@ -110,6 +110,9 @@ $$;
 
 revoke execute on function public.brand_valid_instrument_v2(jsonb, text, integer), public.brand_valid_part_v2(jsonb, boolean)
   from public, anon, authenticated;
+-- The table's check calls them with the writer's rights, and the seed and the tests write instruments as service_role.
+grant execute on function public.brand_valid_instrument_v2(jsonb, text, integer), public.brand_valid_part_v2(jsonb, boolean)
+  to service_role;
 
 -- The first contract's checks, unchanged, for `schema_version` 1; the v2 frame for `schema_version` 2.
 alter table public.brand_instruments drop constraint brand_instruments_kind_check;

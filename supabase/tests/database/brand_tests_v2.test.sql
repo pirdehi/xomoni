@@ -3,7 +3,7 @@
 -- keeps its checks. A v2 test seeded active is never listed, shown or started before #617 switches the five on, and
 -- a version people have taken stays frozen, its contract included. Run with `supabase test db`.
 begin;
-select plan(37);
+select plan(39);
 
 insert into auth.users (id, email, aud, role)
 values ('00000000-0000-4000-b000-0000000006a1', 'ada@brand-tests-v2.test.xomoni.com', 'authenticated', 'authenticated');
@@ -152,5 +152,9 @@ values ('00000000-0000-4000-b000-0000000006a1',
 select throws_ok($$ update public.brand_instruments set schema_version = 2 where key = 'values' and version = 9301 $$,
   '55000', null, 'a version someone has taken can''t change its contract');
 
+select ok(has_function_privilege('service_role', 'public.brand_valid_instrument_v2(jsonb, text, integer)', 'execute'),
+  'service_role, which seeds instruments, can run the v2 check');
+select ok(not has_function_privilege('authenticated', 'public.brand_valid_instrument_v2(jsonb, text, integer)', 'execute'),
+  'a signed-in person cannot call the v2 check directly');
 select * from finish();
 rollback;

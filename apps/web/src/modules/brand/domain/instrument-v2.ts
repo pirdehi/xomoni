@@ -195,11 +195,24 @@ const httpsUrl = z.url({ protocol: /^https?$/, error: 'A link is an http(s) addr
 
 /**
  * Where a test's items come from, when they aren't Xomoni's own words (a public-domain item pool used verbatim, say):
- * the credit, as the report and the credits show it, and its links.
+ * the credit and its links, shown in the results page's sources list with the test's `references`.
  */
 const attribution = z.strictObject({
   text: plainText(1000),
   urls: z.array(httpsUrl).max(5).default([]),
+});
+
+/**
+ * One of a test's scientific and research sources, as the results page lists them under *Scientific and research
+ * sources* (rendered `rel="nofollow noopener noreferrer"`, in a new tab, #617): its citation in plain text, and an
+ * https link or none (`""`). A norm sample's credit is one of them.
+ */
+const reference = z.strictObject({
+  cite: plainText(1000),
+  url: z.union([
+    z.literal(''),
+    z.url({ protocol: /^https$/, error: 'A reference links to an https page, or to none ("").' }),
+  ]),
 });
 
 /** A point of a norm table: a raw mean score on the scale, and the percentile of the norm sample at or below it. */
@@ -862,6 +875,7 @@ const v2Fields = z.strictObject({
   intro: plainText(4000),
   minutes: z.strictObject({ basic: z.int().min(1).max(120), advanced: z.int().min(1).max(240) }).optional(),
   attribution: attribution.optional(),
+  references: z.array(reference).max(30).default([]),
   domains: z.array(domain).max(V2_LIMITS.domains).optional(),
   dimensions: z.array(dimension).max(V2_LIMITS.dimensions).default([]),
   norms: norms.optional(),
@@ -1161,14 +1175,15 @@ export interface PublicInstrumentV2 {
   readonly intro: string;
   readonly minutes?: { basic: number; advanced: number };
   readonly attribution?: { text: string; urls: readonly string[] };
+  readonly references: readonly { cite: string; url: string }[];
   readonly domains: readonly { key: string; name: string; description: string }[];
   readonly dimensions: readonly { key: string; name: string; description: string; domain?: string }[];
   readonly parts: readonly PublicPart[];
 }
 
 /**
- * The v2 test without its scoring key, built field by field (see `publicSimple`). Its credit is shown; its norms are
- * not: the server scores against them (#618), as it scores everything else.
+ * The v2 test without its scoring key, built field by field (see `publicSimple`). Its credit and its references are
+ * shown; its norms are not: the server scores against them (#618), as it scores everything else.
  */
 export function publicInstrumentV2(test: InstrumentV2): PublicInstrumentV2 {
   return {
@@ -1179,6 +1194,7 @@ export function publicInstrumentV2(test: InstrumentV2): PublicInstrumentV2 {
     intro: test.intro,
     ...(test.minutes ? { minutes: { basic: test.minutes.basic, advanced: test.minutes.advanced } } : {}),
     ...(test.attribution ? { attribution: { text: test.attribution.text, urls: [...test.attribution.urls] } } : {}),
+    references: test.references.map((r) => ({ cite: r.cite, url: r.url })),
     domains: (test.domains ?? []).map((d) => ({ key: d.key, name: d.name, description: d.description })),
     dimensions: test.dimensions.map((d) => ({
       key: d.key,

@@ -12,6 +12,16 @@
     "text": "Synthetic credit: a made-up public item pool, used for tests.",
     "urls": ["https://example.com/fixture-item-pool"]
   },
+  "references": [
+    {
+      "cite": "Synthetic, A. (2026). A made-up item pool for tests. Nowhere Press.",
+      "url": "https://example.com/fixture-item-pool"
+    },
+    {
+      "cite": "Synthetic norm sample (2026). Made-up norms for tests.",
+      "url": "https://example.com/fixture-norms"
+    }
+  ],
   "domains": [
     {
       "key": "fixture-sky",

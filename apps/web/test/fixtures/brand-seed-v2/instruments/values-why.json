@@ -4,6 +4,12 @@
   "version": 1,
   "title": "Fixture values and why test",
   "intro": "Synthetic test data. Not Xomoni's values test.",
+  "references": [
+    {
+      "cite": "Synthetic, B. (2026). A made-up source with no link.",
+      "url": ""
+    }
+  ],
   "domains": [
     {
       "key": "fixture-near",

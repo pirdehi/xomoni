@@ -266,8 +266,17 @@ describe('what a person sees', () => {
   it('has every word, but no scoring key and no norms', () => {
     for (const json of Object.values(FIXTURES)) {
       const shown = JSON.stringify(publicInstrumentV2(parsed(json)));
-      for (const hidden of ['"dimension"', '"reverse"', '"tags"', '"points"', '"score"', '"norms"', 'fixture-norms'])
-        expect([parsed(json).key, shown.includes(hidden)]).toEqual([parsed(json).key, false]);
+      for (const hidden of [
+        '"dimension"',
+        '"reverse"',
+        '"tags"',
+        '"points"',
+        '"score"',
+        '"norms"',
+        '"sample"',
+        'Synthetic norm sample"',
+      ])
+        expect([parsed(json).key, hidden, shown.includes(hidden)]).toEqual([parsed(json).key, hidden, false]);
     }
   });
 
@@ -685,6 +694,41 @@ describe('refusals: rater forms', () => {
     expect(broken('brand-perception', ['parts.4.parts.3', cards])[0]).toBe(
       'parts.4.parts.3.kind: A rater form holds only likert, choice, written parts.',
     );
+  });
+});
+
+describe('the references', () => {
+  it('are a list of citations with an https link or none, empty when a test has none', () => {
+    expect(parsed(personality).references).toHaveLength(2);
+    expect(parsed(valuesWhy).references).toEqual([
+      { cite: 'Synthetic, B. (2026). A made-up source with no link.', url: '' },
+    ]);
+    expect(parsed(strengthsCareer).references).toEqual([]);
+  });
+
+  it('are shown to the person, for the results page’s sources list', () => {
+    expect(publicInstrumentV2(parsed(personality)).references).toEqual([
+      {
+        cite: 'Synthetic, A. (2026). A made-up item pool for tests. Nowhere Press.',
+        url: 'https://example.com/fixture-item-pool',
+      },
+      { cite: 'Synthetic norm sample (2026). Made-up norms for tests.', url: 'https://example.com/fixture-norms' },
+    ]);
+    expect(publicInstrumentV2(parsed(archetypeShadow)).references).toEqual([]);
+  });
+
+  it('refuse a link that isn’t https, a citation that isn’t plain text, and any other field', () => {
+    const https = 'A reference links to an https page, or to none ("").';
+    expect(broken('personality', ['references.0.url', 'http://example.com/x'])).toEqual([`references.0.url: ${https}`]);
+    expect(broken('personality', ['references.0.url', 'javascript:alert(1)'])).toEqual([`references.0.url: ${https}`]);
+    expect(broken('personality', ['references.0.cite', 'A <a href="x">link</a>'])).toEqual([
+      'references.0.cite: Plain text only, with no HTML tags.',
+    ]);
+    expect(broken('personality', ['references.0.cite', ' '])).toEqual(['references.0.cite: Write something here.']);
+    expect(broken('personality', ['references.0.rel', 'follow'])[0]).toMatch(/^references\.0: /);
+    expect(
+      broken('personality', ['references', Array.from({ length: 31 }, () => ({ cite: 'X.', url: '' }))])[0],
+    ).toMatch(/^references: /);
   });
 });
 

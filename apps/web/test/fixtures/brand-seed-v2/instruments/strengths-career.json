@@ -1,0 +1,142 @@
+{
+  "schema": 2,
+  "key": "strengths-career",
+  "version": 1,
+  "title": "Fixture strengths and interests test",
+  "intro": "Synthetic test data. Not Xomoni's strengths test.",
+  "domains": [
+    {
+      "key": "fixture-make",
+      "name": "Fixture Make",
+      "description": "A made-up family for tests."
+    },
+    {
+      "key": "fixture-mind",
+      "name": "Fixture Mind",
+      "description": "A made-up family for tests."
+    }
+  ],
+  "dimensions": [
+    {
+      "key": "fixture-forge",
+      "name": "Fixture Forge",
+      "description": "A made-up dimension for tests.",
+      "domain": "fixture-make"
+    },
+    {
+      "key": "fixture-loom",
+      "name": "Fixture Loom",
+      "description": "A made-up dimension for tests.",
+      "domain": "fixture-make"
+    },
+    {
+      "key": "fixture-lamp",
+      "name": "Fixture Lamp",
+      "description": "A made-up dimension for tests.",
+      "domain": "fixture-mind"
+    },
+    {
+      "key": "fixture-map",
+      "name": "Fixture Map",
+      "description": "A made-up dimension for tests.",
+      "domain": "fixture-mind"
+    },
+    {
+      "key": "fixture-r",
+      "name": "Fixture R",
+      "description": "A made-up dimension for tests."
+    },
+    {
+      "key": "fixture-i",
+      "name": "Fixture I",
+      "description": "A made-up dimension for tests."
+    },
+    {
+      "key": "fixture-a",
+      "name": "Fixture A",
+      "description": "A made-up dimension for tests."
+    }
+  ],
+  "parts": [
+    {
+      "key": "strengths",
+      "kind": "likert",
+      "level": "basic",
+      "scale": {
+        "min": 1,
+        "max": 5,
+        "labels": ["Strongly disagree", "Disagree", "Neutral", "Agree", "Strongly agree"]
+      },
+      "items": [
+        {
+          "key": "s01",
+          "text": "Synthetic statement 1.",
+          "dimension": "fixture-forge",
+          "tags": ["family:make"]
+        },
+        {
+          "key": "s02",
+          "text": "Synthetic statement 2.",
+          "dimension": "fixture-loom"
+        },
+        {
+          "key": "s03",
+          "text": "Synthetic statement 3.",
+          "dimension": "fixture-lamp"
+        },
+        {
+          "key": "s04",
+          "text": "Synthetic statement 4.",
+          "dimension": "fixture-map"
+        },
+        {
+          "key": "s05",
+          "text": "Synthetic statement 5.",
+          "dimension": "fixture-forge",
+          "level": "advanced"
+        },
+        {
+          "key": "s06",
+          "text": "Synthetic statement 6.",
+          "dimension": "fixture-map",
+          "reverse": true,
+          "level": "advanced"
+        }
+      ]
+    },
+    {
+      "key": "interests",
+      "kind": "likert",
+      "level": "basic",
+      "stem": "Synthetic stem: how much would you enjoy",
+      "scale": {
+        "min": 1,
+        "max": 5,
+        "labels": ["Not at all", "A little", "Somewhat", "Much", "Very much"]
+      },
+      "items": [
+        {
+          "key": "i01",
+          "text": "Synthetic statement 11.",
+          "dimension": "fixture-r"
+        },
+        {
+          "key": "i02",
+          "text": "Synthetic statement 12.",
+          "dimension": "fixture-i"
+        },
+        {
+          "key": "i03",
+          "text": "Synthetic statement 13.",
+          "dimension": "fixture-a"
+        },
+        {
+          "key": "i04",
+          "text": "Synthetic statement 14.",
+          "dimension": "fixture-r",
+          "level": "advanced"
+        }
+      ]
+    }
+  ]
+}

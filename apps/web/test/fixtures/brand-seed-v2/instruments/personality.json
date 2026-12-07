@@ -1,0 +1,237 @@
+{
+  "schema": 2,
+  "key": "personality",
+  "version": 1,
+  "title": "Fixture personality test",
+  "intro": "Synthetic test data. Not Xomoni's personality test.",
+  "minutes": {
+    "basic": 2,
+    "advanced": 4
+  },
+  "attribution": {
+    "text": "Synthetic credit: a made-up public item pool, used for tests.",
+    "urls": ["https://example.com/fixture-item-pool"]
+  },
+  "references": [
+    {
+      "cite": "Synthetic, A. (2026). A made-up item pool for tests. Nowhere Press.",
+      "url": "https://example.com/fixture-item-pool"
+    },
+    {
+      "cite": "Synthetic norm sample (2026). Made-up norms for tests.",
+      "url": "https://example.com/fixture-norms"
+    }
+  ],
+  "domains": [
+    {
+      "key": "fixture-sky",
+      "name": "Fixture Sky",
+      "description": "A made-up domain for tests."
+    },
+    {
+      "key": "fixture-sea",
+      "name": "Fixture Sea",
+      "description": "A made-up domain for tests."
+    }
+  ],
+  "dimensions": [
+    {
+      "key": "fixture-cloud",
+      "name": "Fixture Cloud",
+      "description": "A made-up dimension for tests.",
+      "domain": "fixture-sky"
+    },
+    {
+      "key": "fixture-wind",
+      "name": "Fixture Wind",
+      "description": "A made-up dimension for tests.",
+      "domain": "fixture-sky"
+    },
+    {
+      "key": "fixture-wave",
+      "name": "Fixture Wave",
+      "description": "A made-up dimension for tests.",
+      "domain": "fixture-sea"
+    },
+    {
+      "key": "fixture-tide",
+      "name": "Fixture Tide",
+      "description": "A made-up dimension for tests.",
+      "domain": "fixture-sea"
+    }
+  ],
+  "norms": {
+    "sample": {
+      "name": "Synthetic norm sample",
+      "size": 1000,
+      "source": "Made up for tests.",
+      "licence": "Synthetic, no licence needed.",
+      "url": "https://example.com/fixture-norms"
+    },
+    "groups": [
+      {
+        "key": "f-18-34",
+        "label": "Synthetic group A"
+      },
+      {
+        "key": "m-18-34",
+        "label": "Synthetic group B"
+      }
+    ],
+    "scales": [
+      {
+        "scale": "fixture-sky",
+        "tables": [
+          {
+            "points": [
+              {
+                "mean": 1,
+                "percentile": 0
+              },
+              {
+                "mean": 2.5,
+                "percentile": 20
+              },
+              {
+                "mean": 3.5,
+                "percentile": 60
+              },
+              {
+                "mean": 5,
+                "percentile": 100
+              }
+            ]
+          },
+          {
+            "group": "f-18-34",
+            "points": [
+              {
+                "mean": 1,
+                "percentile": 0
+              },
+              {
+                "mean": 2.5,
+                "percentile": 25
+              },
+              {
+                "mean": 3.5,
+                "percentile": 65
+              },
+              {
+                "mean": 5,
+                "percentile": 100
+              }
+            ]
+          },
+          {
+            "group": "m-18-34",
+            "points": [
+              {
+                "mean": 1,
+                "percentile": 0
+              },
+              {
+                "mean": 2.5,
+                "percentile": 15
+              },
+              {
+                "mean": 3.5,
+                "percentile": 55
+              },
+              {
+                "mean": 5,
+                "percentile": 100
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "scale": "fixture-cloud",
+        "tables": [
+          {
+            "points": [
+              {
+                "mean": 1,
+                "percentile": 0
+              },
+              {
+                "mean": 2.5,
+                "percentile": 20
+              },
+              {
+                "mean": 3.5,
+                "percentile": 60
+              },
+              {
+                "mean": 5,
+                "percentile": 100
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "parts": [
+    {
+      "key": "traits",
+      "kind": "likert",
+      "level": "basic",
+      "scale": {
+        "min": 1,
+        "max": 5,
+        "labels": ["Strongly disagree", "Disagree", "Neutral", "Agree", "Strongly agree"]
+      },
+      "items": [
+        {
+          "key": "p01",
+          "text": "Synthetic statement 1.",
+          "dimension": "fixture-cloud"
+        },
+        {
+          "key": "p02",
+          "text": "Synthetic statement 2.",
+          "dimension": "fixture-wind",
+          "reverse": true
+        },
+        {
+          "key": "p03",
+          "text": "Synthetic statement 3.",
+          "dimension": "fixture-wave"
+        },
+        {
+          "key": "p04",
+          "text": "Synthetic statement 4.",
+          "dimension": "fixture-tide"
+        },
+        {
+          "key": "p05",
+          "text": "Synthetic statement 5.",
+          "dimension": "fixture-cloud",
+          "reverse": true,
+          "level": "advanced"
+        },
+        {
+          "key": "p06",
+          "text": "Synthetic statement 6.",
+          "dimension": "fixture-wind",
+          "level": "advanced"
+        },
+        {
+          "key": "p07",
+          "text": "Synthetic statement 7.",
+          "dimension": "fixture-wave",
+          "reverse": true,
+          "level": "advanced"
+        },
+        {
+          "key": "p08",
+          "text": "Synthetic statement 8.",
+          "dimension": "fixture-tide",
+          "level": "advanced"
+        }
+      ]
+    }
+  ]
+}

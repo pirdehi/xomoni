@@ -14,6 +14,7 @@ import { DB_URL_ENV, SEED_FOLDERS, USAGE, collectSeedFiles, parseArgs, run } fro
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURE = join(ROOT, 'apps/web/test/fixtures/brand-seed');
+const FIXTURE_V2 = join(ROOT, 'apps/web/test/fixtures/brand-seed-v2');
 const TEMP = mkdtempSync(join(tmpdir(), 'xomoni-brand-seed-test-'));
 after(() => rmSync(TEMP, { recursive: true, force: true }));
 
@@ -131,6 +132,41 @@ describe('run: printing the SQL', () => {
     const { code, stdout } = await runWith(['--help']);
     assert.equal(code, 0);
     assert.equal(stdout, `${USAGE}\n`);
+  });
+});
+
+describe('run: the five tests in contract v2 (#616)', () => {
+  it('prints the synthetic v2 seed, a partial one, each test with schema_version 2 and the kind parts', async () => {
+    assert.equal((await runWith([FIXTURE_V2])).code, 1);
+    const { code, stdout, stderr } = await runWith([FIXTURE_V2, '--partial']);
+    assert.equal(code, 0);
+    assert.equal(stderr, '');
+    assert.match(stdout, /: 5 instruments, 0 knowledge-base notes and 0 prompts/);
+    for (const key of ['archetype-shadow', 'brand-perception', 'personality', 'strengths-career', 'values-why'])
+      assert.match(stdout, new RegExp(`\\nvalues \\('${key}', 1, 2, 'parts', '\\{"schema":2,`));
+  });
+
+  it('seeds the four first tests and the five new ones together, as one whole seed', async () => {
+    const dir = fixtureCopy();
+    cpSync(join(FIXTURE_V2, 'instruments'), join(dir, 'instruments'), { recursive: true });
+    const { code, stdout } = await runWith([dir]);
+    assert.equal(code, 0);
+    assert.match(stdout, /: 9 instruments, 3 knowledge-base notes and 27 prompts/);
+    assert.match(stdout, /\nvalues \('values', 1, 1, 'likert', /);
+  });
+
+  it('names a broken v2 test’s problems by file and path, and prints no SQL', async () => {
+    const dir = fixtureCopy();
+    cpSync(join(FIXTURE_V2, 'instruments'), join(dir, 'instruments'), { recursive: true });
+    const file = join(dir, 'instruments', 'values-why.json');
+    writeFileSync(file, readFileSync(file, 'utf8').replace('"minAge": 18', '"minAge": 16'));
+    const { code, stdout, stderr } = await runWith([dir]);
+    assert.equal(code, 1);
+    assert.equal(stdout, '');
+    assert.match(
+      stderr,
+      /- instruments\/values-why\.json: parts\.5\.minAge: A gated section is for people 18 or over: its minAge is 18\./,
+    );
   });
 });
 

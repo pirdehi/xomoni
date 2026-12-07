@@ -1,0 +1,274 @@
+{
+  "schema": 2,
+  "key": "brand-perception",
+  "version": 1,
+  "title": "Fixture brand perception test",
+  "intro": "Synthetic test data. Not Xomoni's perception test.",
+  "dimensions": [
+    {
+      "key": "fixture-pull",
+      "name": "Fixture Pull",
+      "description": "A made-up dimension for tests."
+    },
+    {
+      "key": "fixture-edge",
+      "name": "Fixture Edge",
+      "description": "A made-up dimension for tests."
+    },
+    {
+      "key": "fixture-reach",
+      "name": "Fixture Reach",
+      "description": "A made-up dimension for tests."
+    }
+  ],
+  "parts": [
+    {
+      "key": "words",
+      "kind": "choice",
+      "level": "basic",
+      "options": [
+        {
+          "key": "w1",
+          "text": "Synthetic word 1",
+          "tags": ["type:evaluative", "valence:positive"]
+        },
+        {
+          "key": "w2",
+          "text": "Synthetic word 2",
+          "tags": ["type:observable", "valence:positive"]
+        },
+        {
+          "key": "w3",
+          "text": "Synthetic word 3",
+          "tags": ["type:evaluative", "valence:positive"]
+        },
+        {
+          "key": "w4",
+          "text": "Synthetic word 4",
+          "tags": ["type:observable", "valence:positive"]
+        },
+        {
+          "key": "w5",
+          "text": "Synthetic word 5",
+          "tags": ["type:evaluative", "valence:positive"]
+        },
+        {
+          "key": "w6",
+          "text": "Synthetic word 6",
+          "tags": ["type:observable", "valence:positive"]
+        },
+        {
+          "key": "w7",
+          "text": "Synthetic word 7",
+          "tags": ["type:evaluative", "valence:positive"]
+        },
+        {
+          "key": "w8",
+          "text": "Synthetic word 8",
+          "tags": ["type:observable", "valence:positive"]
+        }
+      ],
+      "items": [
+        {
+          "key": "words-now",
+          "text": "Synthetic: pick the words people use now.",
+          "pick": {
+            "min": 5,
+            "max": 7
+          }
+        },
+        {
+          "key": "words-want",
+          "text": "Synthetic: pick the words you want.",
+          "pick": {
+            "min": 5,
+            "max": 7
+          }
+        },
+        {
+          "key": "words-predict",
+          "text": "Synthetic: predict the raters.",
+          "pick": {
+            "min": 5,
+            "max": 5
+          },
+          "level": "advanced"
+        }
+      ]
+    },
+    {
+      "key": "attributes",
+      "kind": "likert",
+      "level": "basic",
+      "score": "none",
+      "scale": {
+        "min": 1,
+        "max": 7,
+        "anchors": [
+          {
+            "point": 1,
+            "label": "Not at all"
+          },
+          {
+            "point": 4,
+            "label": "Partly"
+          },
+          {
+            "point": 7,
+            "label": "Completely"
+          }
+        ]
+      },
+      "columns": [
+        {
+          "key": "now",
+          "label": "Now"
+        },
+        {
+          "key": "want",
+          "label": "In a year"
+        }
+      ],
+      "items": [
+        {
+          "key": "visible",
+          "label": "Synthetic attribute 1",
+          "text": "Synthetic statement 1.",
+          "tags": ["type:observable", "trust:others"]
+        },
+        {
+          "key": "purposeful",
+          "label": "Synthetic attribute 2",
+          "text": "Synthetic statement 2.",
+          "tags": ["type:inner", "trust:self"]
+        }
+      ]
+    },
+    {
+      "key": "equity",
+      "kind": "likert",
+      "level": "advanced",
+      "scale": {
+        "min": 1,
+        "max": 5,
+        "labels": ["Strongly disagree", "Disagree", "Neutral", "Agree", "Strongly agree"]
+      },
+      "items": [
+        {
+          "key": "e01",
+          "text": "Synthetic statement 11.",
+          "dimension": "fixture-pull"
+        },
+        {
+          "key": "e02",
+          "text": "Synthetic statement 12.",
+          "dimension": "fixture-edge",
+          "reverse": true
+        },
+        {
+          "key": "e03",
+          "text": "Synthetic statement 13.",
+          "dimension": "fixture-reach"
+        }
+      ]
+    },
+    {
+      "key": "position",
+      "kind": "written",
+      "level": "basic",
+      "items": [
+        {
+          "key": "audience",
+          "text": "Synthetic: who you serve.",
+          "maxLength": 400,
+          "skippable": false,
+          "private": false
+        },
+        {
+          "key": "proof",
+          "text": "Synthetic: your proof.",
+          "maxLength": 600,
+          "private": false,
+          "lines": "many"
+        }
+      ]
+    },
+    {
+      "key": "raters",
+      "kind": "rater-form",
+      "level": "advanced",
+      "title": "Fixture rater form",
+      "intro": "Synthetic intro for a rater.",
+      "raters": {
+        "min": 3,
+        "max": 10,
+        "showAfter": 3
+      },
+      "parts": [
+        {
+          "key": "about-you",
+          "kind": "choice",
+          "items": [
+            {
+              "key": "relationship",
+              "text": "Synthetic: how do you know them?",
+              "options": [
+                {
+                  "key": "work",
+                  "text": "Synthetic: work"
+                },
+                {
+                  "key": "other",
+                  "text": "Synthetic: other"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "key": "rated",
+          "kind": "likert",
+          "score": "none",
+          "unknownLabel": "Can’t say",
+          "scale": {
+            "min": 1,
+            "max": 7,
+            "anchors": [
+              {
+                "point": 1,
+                "label": "Not at all"
+              },
+              {
+                "point": 7,
+                "label": "Completely"
+              }
+            ]
+          },
+          "items": [
+            {
+              "key": "visible",
+              "label": "Synthetic attribute 1",
+              "text": "Synthetic statement 1."
+            },
+            {
+              "key": "purposeful",
+              "label": "Synthetic attribute 2",
+              "text": "Synthetic statement 2."
+            }
+          ]
+        },
+        {
+          "key": "story",
+          "kind": "written",
+          "items": [
+            {
+              "key": "best-story",
+              "text": "Synthetic: a time they were at their best.",
+              "maxLength": 600
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,10 +1,25 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { TEST_KEYS, isInstrumentV2 } from '../domain/instrument-v2';
 import { PROMPT_KEYS } from '../domain/seed';
 import { type SeedFile, readSeed, seedSql, splitFrontmatter, sqlString } from './seed';
 
 const FIXTURE = join(import.meta.dirname, '../../../../test/fixtures/brand-seed');
+const FIXTURE_V2 = join(import.meta.dirname, '../../../../test/fixtures/brand-seed-v2');
+
+/** The synthetic v2 seed's files (#616): the five tests, and nothing else. */
+function v2Files(): SeedFile[] {
+  return readdirSync(join(FIXTURE_V2, 'instruments')).map((name) => ({
+    path: `instruments/${name}`,
+    text: readFileSync(join(FIXTURE_V2, 'instruments', name), 'utf8'),
+  }));
+}
+
+/** One of the v2 fixture's tests, as JSON to break. */
+function v2Test(key: string): Record<string, unknown> {
+  return JSON.parse(readFileSync(join(FIXTURE_V2, 'instruments', `${key}.json`), 'utf8')) as Record<string, unknown>;
+}
 
 /** The synthetic fixture seed's files, as the seed tool reads them. */
 function fixtureFiles(): SeedFile[] {
@@ -94,13 +109,11 @@ describe('readSeed: the synthetic fixture', () => {
     const result = readSeed(fixtureFiles());
     if (!result.ok) throw new Error(result.problems.join('\n'));
     const professional = result.seed.instruments.find((i) => i.key === 'professional')!;
-    expect(professional.kind === 'questionnaire' && professional.items.map((item) => item.required)).toEqual([
-      true,
-      false,
-      true,
-      false,
-      true,
-    ]);
+    expect(
+      !isInstrumentV2(professional) &&
+        professional.kind === 'questionnaire' &&
+        professional.items.map((item) => item.required),
+    ).toEqual([true, false, true, false, true]);
   });
 });
 
@@ -235,13 +248,14 @@ describe('seedSql', () => {
       "update public.brand_instruments set active = false where key = 'archetypes' and version <> 1 and active;",
     );
     expect(sql).toContain('on conflict (key, version) do update');
+    expect(sql).toContain('  where (t.schema_version, t.kind, t.definition, t.active)');
     expect(sql).toContain(
-      'where (t.kind, t.definition, t.active) is distinct from (excluded.kind, excluded.definition, excluded.active);',
+      '    is distinct from (excluded.schema_version, excluded.kind, excluded.definition, excluded.active);',
     );
   });
 
   it('writes each instrument whole, its scoring key included, with its defaults filled in', () => {
-    const line = sql.split('\n').find((l) => l.startsWith("values ('archetypes', 1, 'likert', "))!;
+    const line = sql.split('\n').find((l) => l.startsWith("values ('archetypes', 1, 1, 'likert', "))!;
     const json = /'(\{.*\})'::jsonb/.exec(line)![1]!.replaceAll("''", "'");
     const definition = JSON.parse(json) as { items: { reverse: boolean; dimension: string }[] };
     expect(definition.items[0]).toEqual({
@@ -272,5 +286,68 @@ describe('seedSql', () => {
     expect(seedSql(reversed.seed)).toBe(sql);
     const order = [...sql.matchAll(/^-- Prompt (\S+),/gm)].map((m) => m[1]);
     expect(order).toEqual([...order].sort());
+  });
+});
+
+describe('readSeed and seedSql: the five tests in contract v2 (#616)', () => {
+  it('reads the synthetic v2 seed on its own, as a partial seed, with every level filled in', () => {
+    const result = readSeed(v2Files(), { partial: true });
+    if (!result.ok) throw new Error(result.problems.join('\n'));
+    expect(result.seed.instruments.map((i) => i.key).sort()).toEqual([...TEST_KEYS].sort());
+    const personality = result.seed.instruments.find((i) => i.key === 'personality')!;
+    expect(
+      isInstrumentV2(personality) && personality.parts[0]?.kind === 'likert' && personality.parts[0].items[0],
+    ).toMatchObject({ key: 'p01', level: 'basic', reverse: false });
+  });
+
+  it('reads a whole seed with the four first tests and the five new ones side by side', () => {
+    const result = readSeed([...fixtureFiles(), ...v2Files()]);
+    if (!result.ok) throw new Error(result.problems.join('\n'));
+    expect(result.seed.instruments).toHaveLength(9);
+    expect(result.seed.instruments.filter(isInstrumentV2)).toHaveLength(5);
+  });
+
+  it('still wants the four first tests in a whole seed: the five new ones don’t replace them yet', () => {
+    expect(problemsOf([...withFile('instruments/values.json', null), ...v2Files()])).toEqual([
+      'instruments/values.json: missing; the brand book has four tests.',
+    ]);
+  });
+
+  it('names each problem of a v2 test with its file and path', () => {
+    const broken = { ...v2Test('personality'), parts: [] };
+    expect(problemsOf([{ path: 'instruments/personality.json', text: JSON.stringify(broken) }], true)).toEqual([
+      expect.stringMatching(/^instruments\/personality\.json: parts: /),
+    ]);
+  });
+
+  it('refuses a test written in the other contract, or not one of the nine', () => {
+    const v1 = readFileSync(join(FIXTURE, 'instruments/values.json'), 'utf8');
+    expect(
+      problemsOf(
+        [{ path: 'instruments/personality.json', text: v1.replace('"key": "values"', '"key": "personality"') }],
+        true,
+      ),
+    ).toEqual([
+      'instruments/personality.json: "personality" is one of the five tests; write it in contract v2 ("schema": 2).',
+    ]);
+    const asV2 = { ...v2Test('personality'), key: 'values' };
+    expect(problemsOf([{ path: 'instruments/values.json', text: JSON.stringify(asV2) }], true)).toEqual([
+      'instruments/values.json: "values" is one of the four first tests; write it without "schema".',
+    ]);
+    const unknown = { ...v2Test('personality'), key: 'astrology' };
+    expect(problemsOf([{ path: 'instruments/astrology.json', text: JSON.stringify(unknown) }], true)).toEqual([
+      `instruments/astrology.json: not one of the five tests (${TEST_KEYS.join(', ')}).`,
+    ]);
+  });
+
+  it('writes a v2 test with schema_version 2 and the kind parts, whole, its scoring key and norms included', () => {
+    const result = readSeed(v2Files(), { partial: true });
+    if (!result.ok) throw new Error(result.problems.join('\n'));
+    const sql = seedSql(result.seed);
+    expect(sql).toContain('-- Instrument personality, version 1, contract v2');
+    const line = sql.split('\n').find((l) => l.startsWith("values ('personality', 1, 2, 'parts', "))!;
+    const definition = JSON.parse(/'(\{.*\})'::jsonb/.exec(line)![1]!.replaceAll("''", "'")) as Record<string, unknown>;
+    expect(definition).toMatchObject({ schema: 2, key: 'personality', norms: { sample: { size: 1000 } } });
+    expect(JSON.stringify(definition)).toContain('"dimension":"fixture-wind","reverse":true');
   });
 });

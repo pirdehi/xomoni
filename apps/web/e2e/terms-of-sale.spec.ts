@@ -45,6 +45,7 @@ test.describe('the terms of sale and the refund policy (#420)', () => {
         'Who sells to you',
         'What you buy',
         'Price and taxes',
+        'The advanced level of the tests',
         'Renewal and cancelling',
         'When a plan ends',
         'Refunds',
@@ -149,7 +150,7 @@ test.describe('the terms of sale and the refund policy (#420)', () => {
     );
     await open(page, '/terms-of-sale', 'Terms of Sale');
     await expect(main(page)).toContainText(DRAFT);
-    await expect(main(page).getByRole('heading', { level: 2 })).toHaveCount(10);
+    await expect(main(page).getByRole('heading', { level: 2 })).toHaveCount(11);
   });
 
   test(
@@ -159,7 +160,7 @@ test.describe('the terms of sale and the refund policy (#420)', () => {
       await blockScripts(page);
       await open(page, '/refunds', 'Refund Policy');
       await expect(main(page)).toContainText(DRAFT);
-      await expect(main(page).getByRole('heading', { level: 2 })).toHaveCount(8);
+      await expect(main(page).getByRole('heading', { level: 2 })).toHaveCount(9);
       await expect(main(page).getByRole('link', { name: CONTACT }).first()).toBeVisible();
     },
   );
@@ -275,7 +276,9 @@ test.describe('the terms of sale and the refund policy (#420)', () => {
       await expect(section).toContainText(
         'Your plan stays until the end of the period you have paid for, and you aren’t charged again.',
       );
-      await expect(section).toContainText('A one-time pass ends by itself: there is nothing to cancel.');
+      await expect(section).toContainText(
+        'A one-time pass, or the advanced level of the tests, ends by itself: there is nothing to cancel.',
+      );
       await expect(section).toContainText('Deleting your Xomoni account cancels your subscription first.');
     },
   );
@@ -322,7 +325,7 @@ test.describe('the terms of sale and the refund policy (#420)', () => {
       await page.keyboard.press('Enter');
       await expect(page).toHaveURL(/\/refunds$/);
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(['Refund Policy']);
-      await expect(main(page).getByRole('heading', { level: 2 })).toHaveCount(8);
+      await expect(main(page).getByRole('heading', { level: 2 })).toHaveCount(9);
     },
   );
 

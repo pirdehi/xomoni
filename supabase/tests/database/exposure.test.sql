@@ -50,10 +50,11 @@ select is(
    where has_function_privilege('authenticated', oid, 'execute')),
   'admin_audit_log, admin_brand_answers, admin_brand_funnel, admin_brand_user, admin_brand_users, '
     || 'admin_delete_user, admin_overview, admin_set_banned, admin_sign_out_user, admin_user, admin_users, '
-    || 'billing_live, brand_active_instruments, brand_ai_calls_today, brand_complete_test, brand_delete_my_data, '
-    || 'brand_export_my_data, brand_finish_book, brand_instrument, brand_kb_search, brand_log_ai_usage, brand_prompt, '
-    || 'brand_queue_book, brand_record_event, brand_restore_book_version, brand_save_analysis, '
-    || 'brand_save_book_version, brand_start, brand_start_test, brand_test_session, brand_update_section_job, '
+    || 'billing_live, brand_active_instruments, brand_ai_calls_today, brand_complete_test, brand_complete_test_v2, '
+    || 'brand_continue_advanced, brand_delete_my_data, brand_export_my_data, brand_finish_book, brand_instrument, '
+    || 'brand_kb_search, brand_log_ai_usage, brand_my_test_v2, brand_prompt, brand_queue_book, brand_record_event, '
+    || 'brand_restore_book_version, brand_save_analysis, brand_save_book_version, brand_start, brand_start_test, '
+    || 'brand_start_test_v2, brand_test_session, brand_tests_v2, brand_update_section_job, '
     || 'create_pairing_code, delete_account, device_report, device_report_stats, device_set_daily_stats, '
     || 'health_alert_status, is_superadmin, mfa_satisfied, my_entitlement, pair_device, public_product_document, '
     || 'set_daily_stats, set_health_alert, set_weekly_email, stop_health_alert, stop_weekly_email, unpair_device',
@@ -61,7 +62,7 @@ select is(
     || 'the weekly email and the health alert (#407), asking whether their session verified a code where the account '
     || 'needs one (#173), reading their own plan (#420), asking whether they are a super-admin (ADR-0048), the '
     || 'console''s functions (#516), which refuse anyone but a super-admin at the right level, and the brand book''s '
-    || '(#539), each on the caller''s own data, and the super-admin''s view of it');
+    || '(#539) with its five tests (#617), each on the caller''s own data, and the super-admin''s view of it');
 
 -- ── Something created from now on is exposed to nobody ────────────────────────────────────────────
 create table public.exposure_probe (id integer primary key);

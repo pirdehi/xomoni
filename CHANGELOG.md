@@ -4,6 +4,15 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ## [Unreleased]
 
+### Added
+
+- **Other people's view, by link, with no account** (#619, [ADR-0060](docs/adr/0060-raters-answer-by-link-pseudonymous-released-at-three.md)), behind the brand book's switch. For the brand perception test, you can ask 3 to 10 people who know your work how they see you.
+  - On *Other people's view* (from your tests page), make personal links, with the name they know you by and a note of whom each is for, and copy each one, or an invitation with it, to send yourself. Xomoni keeps only a fingerprint of each link, so copy it when it is made.
+  - Each person answers on their phone in about ten minutes, with no account, after their own privacy notice and confirming they are 18 or over. They can withdraw, or decline, with the same link at any time.
+  - You see whether each link was answered, and how many answered: never what anyone said. Nothing is released until three people answered, and then only pooled.
+  - Revoke a link that wasn't answered; copy a reminder for a link waiting a week. Links work for 14 days.
+  - *Download my brand data* and *Delete my brand data* cover your links too.
+
 ### Changed
 
 - **Signed in only after the code** (#610, [ADR-0036](docs/adr/0036-two-step-verification-with-an-authenticator-app.md)). When your account has an authenticator app, the header keeps showing *Sign in* after your password, until you enter the code.

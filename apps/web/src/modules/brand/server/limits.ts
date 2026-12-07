@@ -35,5 +35,14 @@ export const COACH_QUESTIONS_PER_MINUTE = 10;
 /** The per-person limit on coach questions. */
 export const coachLimiter = slidingWindowLimiter({ limit: COACH_QUESTIONS_PER_MINUTE, windowMs: 60_000 });
 
+/**
+ * The most links a person makes or revokes in a minute (#619): a batch of links and a few revocations take a few
+ * clicks; 20 stops a script, with the database's ten live links and thirty a day behind it.
+ */
+export const RATER_LINK_WRITES_PER_MINUTE = 20;
+
+/** The per-person limit on making and revoking rater links. */
+export const raterLinkLimiter = slidingWindowLimiter({ limit: RATER_LINK_WRITES_PER_MINUTE, windowMs: 60_000 });
+
 /** One interview write, one making of each analysis, and one coach question, at a time per person, in this instance. */
 export const brandOnce = oneAtATime();

@@ -11,6 +11,8 @@ import {
   PRIVATE_DOCUMENT_PATHS,
   privateDocumentHeaders,
   privateDocumentPolicy,
+  RATER_LINK_PATHS,
+  raterLinkHeaders,
   securityHeaders,
 } from './security-headers';
 
@@ -139,6 +141,21 @@ describe('Trusted Types, reports, images and resource policy (#147)', () => {
     }
     expect(loaded.size).toBeGreaterThan(0);
     for (const file of loaded) expect(EMBEDDABLE_PATHS).toContain(file);
+  });
+});
+
+describe('rater links (#619, ADR-0060)', () => {
+  it('add to the site’s headers on /rate/<token> only: no referrer at all, and never indexed', () => {
+    expect(RATER_LINK_PATHS).toEqual(['/rate/:token']);
+    expect(raterLinkHeaders()).toEqual([
+      { key: 'Referrer-Policy', value: 'no-referrer' },
+      { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' },
+    ]);
+    // The site's own policy stays strict-origin-when-cross-origin everywhere else.
+    expect(securityHeaders(PRODUCTION)).toContainEqual({
+      key: 'Referrer-Policy',
+      value: 'strict-origin-when-cross-origin',
+    });
   });
 });
 

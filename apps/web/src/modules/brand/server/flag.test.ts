@@ -10,6 +10,7 @@ import {
   brandBookMode,
   brandBookOn,
   brandBookOnFor,
+  raterLinksOpen,
 } from './flag';
 
 vi.mock('next/headers', () => ({ cookies: vi.fn() }));
@@ -69,6 +70,34 @@ describe('the BRAND_BOOK switch (#541)', () => {
     expect(await brandBookActive()).toBe(true);
     vi.stubEnv('BRAND_BOOK', 'off');
     expect(await brandBookActive()).toBe(false);
+  });
+});
+
+describe('raterLinksOpen, the rater page’s switch (#619)', () => {
+  it('is open while the brand book is on, and in preview, where only a super-admin can make a link', async () => {
+    withCookie(undefined);
+    expect(await raterLinksOpen(ON)).toBe(true);
+    expect(await raterLinksOpen(PREVIEW)).toBe(true);
+  });
+
+  it('is shut while the brand book is off, whatever its value', async () => {
+    withCookie(undefined);
+    for (const value of [undefined, '', 'ON', 'true']) expect(await raterLinksOpen({ BRAND_BOOK: value })).toBe(false);
+  });
+
+  it('is shut by the end-to-end tests’ cookie in a local test build, and never opened by it', async () => {
+    withCookie('off');
+    expect(await raterLinksOpen(TESTING)).toBe(false);
+    withCookie('on');
+    expect(await raterLinksOpen({ XOMONI_E2E_BRAND_FLAG: '1' })).toBe(false);
+  });
+
+  it('reads the server’s environment by default', async () => {
+    withCookie(undefined);
+    vi.stubEnv('BRAND_BOOK', 'preview');
+    expect(await raterLinksOpen()).toBe(true);
+    vi.stubEnv('BRAND_BOOK', 'off');
+    expect(await raterLinksOpen()).toBe(false);
   });
 });
 

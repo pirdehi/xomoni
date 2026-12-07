@@ -3,8 +3,10 @@ import type { NextConfig } from 'next';
 import {
   EMBEDDABLE_PATHS,
   PRIVATE_DOCUMENT_PATHS,
+  RATER_LINK_PATHS,
   embeddableHeaders,
   privateDocumentHeaders,
+  raterLinkHeaders,
   securityHeaders,
 } from './src/shared/config/security-headers';
 
@@ -35,6 +37,7 @@ const nextConfig: NextConfig = {
       { source: '/:path*', headers: securityHeaders(settings) },
       ...EMBEDDABLE_PATHS.map((source) => ({ source, headers: embeddableHeaders() })),
       ...PRIVATE_DOCUMENT_PATHS.map((source) => ({ source, headers: privateDocumentHeaders() })),
+      ...RATER_LINK_PATHS.map((source) => ({ source, headers: raterLinkHeaders() })),
     ]);
   },
   turbopack: {

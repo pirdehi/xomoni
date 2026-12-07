@@ -81,8 +81,9 @@ select is(
      and c.relrowsecurity),
   'brand_ai_usage, brand_analyses, brand_book_sections_jobs, brand_book_versions, brand_books, brand_coach_messages, '
     || 'brand_events, brand_instruments, brand_interview_turns, brand_kb_entries, brand_profiles, brand_prompts, '
+    || 'brand_rater_forms, brand_rater_invites, brand_rater_responses, '
     || 'brand_test_answers, brand_test_results, brand_test_sessions',
-  'all fifteen tables have Row Level Security on');
+  'all eighteen tables (with the raters'', #619) have Row Level Security on');
 select is(
   (select string_agg(table_name || '.' || column_name || ' ' || privilege_type, ', '
      order by table_name, privilege_type, column_name)

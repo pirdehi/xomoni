@@ -40,19 +40,23 @@ select is(
     || 'their own brand data and clearing an answer (#539), whose writes are column grants (brand_rls.test.sql)');
 select is(
   (select string_agg(name, ', ' order by name) from own_functions where has_function_privilege('anon', oid, 'execute')),
-  'billing_live, device_report, device_report_stats, device_set_daily_stats, pair_device, public_product_document, '
-    || 'stop_health_alert, stop_weekly_email, unpair_device',
+  'billing_live, brand_rater_open, brand_rater_submit, brand_rater_withdraw, device_report, device_report_stats, '
+    || 'device_set_daily_stats, pair_device, public_product_document, stop_health_alert, stop_weekly_email, '
+    || 'unpair_device',
   'anon calls only the extension''s functions: pairing, reports, and the daily numbers with their choice (#250), '
     || 'stopping the weekly email (ADR-0031) and the health alert (ADR-0047) from their links, asking whether sales '
-    || 'are open (#422), and reading the published product document (ADR-0049)');
+    || 'are open (#422), reading the published product document (ADR-0049), and opening, answering and withdrawing '
+    || 'from a rater''s link, by its token alone (#619, ADR-0060)');
 select is(
   (select string_agg(name, ', ' order by name) from own_functions
    where has_function_privilege('authenticated', oid, 'execute')),
-  'admin_audit_log, admin_brand_answers, admin_brand_funnel, admin_brand_user, admin_brand_users, '
+  'admin_audit_log, admin_brand_answers, admin_brand_funnel, admin_brand_raters, admin_brand_user, admin_brand_users, '
     || 'admin_delete_user, admin_overview, admin_set_banned, admin_sign_out_user, admin_user, admin_users, '
     || 'billing_live, brand_active_instruments, brand_ai_calls_today, brand_complete_test, brand_delete_my_data, '
     || 'brand_export_my_data, brand_finish_book, brand_instrument, brand_kb_search, brand_log_ai_usage, brand_prompt, '
-    || 'brand_queue_book, brand_record_event, brand_restore_book_version, brand_save_analysis, '
+    || 'brand_queue_book, brand_rater_invite, brand_rater_open, brand_rater_overview, brand_rater_results, '
+    || 'brand_rater_revoke, brand_rater_submit, brand_rater_withdraw, brand_record_event, brand_restore_book_version, '
+    || 'brand_save_analysis, '
     || 'brand_save_book_version, brand_start, brand_start_test, brand_test_session, brand_update_section_job, '
     || 'create_pairing_code, delete_account, device_report, device_report_stats, device_set_daily_stats, '
     || 'health_alert_status, is_superadmin, mfa_satisfied, my_entitlement, pair_device, public_product_document, '

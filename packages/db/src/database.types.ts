@@ -462,6 +462,109 @@ export type Database = {
         };
         Relationships: [];
       };
+      brand_rater_forms: {
+        Row: {
+          active: boolean;
+          definition: Json;
+          id: number;
+          key: string;
+          updated_at: string;
+          version: number;
+        };
+        Insert: {
+          active?: boolean;
+          definition: Json;
+          id?: never;
+          key: string;
+          updated_at?: string;
+          version: number;
+        };
+        Update: {
+          active?: boolean;
+          definition?: Json;
+          id?: never;
+          key?: string;
+          updated_at?: string;
+          version?: number;
+        };
+        Relationships: [];
+      };
+      brand_rater_invites: {
+        Row: {
+          closed_at: string | null;
+          created_at: string;
+          expires_at: string;
+          form_id: number;
+          id: string;
+          label: string | null;
+          shown_name: string;
+          status: string;
+          token_hash: string;
+          user_id: string;
+        };
+        Insert: {
+          closed_at?: string | null;
+          created_at?: string;
+          expires_at: string;
+          form_id: number;
+          id?: string;
+          label?: string | null;
+          shown_name: string;
+          status?: string;
+          token_hash: string;
+          user_id: string;
+        };
+        Update: {
+          closed_at?: string | null;
+          created_at?: string;
+          expires_at?: string;
+          form_id?: number;
+          id?: string;
+          label?: string | null;
+          shown_name?: string;
+          status?: string;
+          token_hash?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'brand_rater_invites_form_id_fkey';
+            columns: ['form_id'];
+            isOneToOne: false;
+            referencedRelation: 'brand_rater_forms';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      brand_rater_responses: {
+        Row: {
+          answers: Json;
+          created_at: string;
+          invite_id: string;
+          user_id: string;
+        };
+        Insert: {
+          answers: Json;
+          created_at?: string;
+          invite_id: string;
+          user_id: string;
+        };
+        Update: {
+          answers?: Json;
+          created_at?: string;
+          invite_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'brand_rater_responses_invite_id_fkey';
+            columns: ['invite_id'];
+            isOneToOne: true;
+            referencedRelation: 'brand_rater_invites';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       brand_test_answers: {
         Row: {
           answered_at: string;
@@ -1032,6 +1135,7 @@ export type Database = {
       admin_audit_log: { Args: { page_size?: number }; Returns: Json };
       admin_brand_answers: { Args: { session_id: string }; Returns: Json };
       admin_brand_funnel: { Args: never; Returns: Json };
+      admin_brand_raters: { Args: { target: string }; Returns: Json };
       admin_brand_user: { Args: { target: string }; Returns: Json };
       admin_brand_users: {
         Args: {
@@ -1117,6 +1221,70 @@ export type Database = {
       brand_prompt: { Args: { key: string }; Returns: Json };
       brand_public_instrument: { Args: { definition: Json }; Returns: Json };
       brand_queue_book: { Args: { book_id: string }; Returns: undefined };
+      brand_rater_aggregate: { Args: { target: string }; Returns: Json };
+      brand_rater_answers_problem: {
+        Args: { answers: Json; form: Json };
+        Returns: string;
+      };
+      brand_rater_int: {
+        Args: { high: number; low: number; value: Json };
+        Returns: boolean;
+      };
+      brand_rater_invite: {
+        Args: { how_many: number; labels?: string[]; shown_name: string };
+        Returns: Json;
+      };
+      brand_rater_invite_by_token: {
+        Args: { token: string };
+        Returns: {
+          closed_at: string | null;
+          created_at: string;
+          expires_at: string;
+          form_id: number;
+          id: string;
+          label: string | null;
+          shown_name: string;
+          status: string;
+          token_hash: string;
+          user_id: string;
+        };
+        SetofOptions: {
+          from: '*';
+          to: 'brand_rater_invites';
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      brand_rater_links: { Args: { target: string }; Returns: Json };
+      brand_rater_minimum: { Args: never; Returns: number };
+      brand_rater_only_keys: {
+        Args: { allowed: string[]; obj: Json };
+        Returns: boolean;
+      };
+      brand_rater_open: { Args: { token: string }; Returns: Json };
+      brand_rater_overview: { Args: never; Returns: Json };
+      brand_rater_pool: { Args: { target: string }; Returns: Json[] };
+      brand_rater_public_form: { Args: { definition: Json }; Returns: Json };
+      brand_rater_results: { Args: never; Returns: Json };
+      brand_rater_revoke: { Args: { invite_id: string }; Returns: undefined };
+      brand_rater_state: {
+        Args: { expires_at: string; status: string };
+        Returns: string;
+      };
+      brand_rater_submit: {
+        Args: { adult: boolean; answers: Json; token: string };
+        Returns: undefined;
+      };
+      brand_rater_text: {
+        Args: { high: number; low: number; value: Json };
+        Returns: boolean;
+      };
+      brand_rater_valid_options: {
+        Args: { high: number; low: number; options: Json };
+        Returns: boolean;
+      };
+      brand_rater_valid_scale: { Args: { scale: Json }; Returns: boolean };
+      brand_rater_withdraw: { Args: { token: string }; Returns: boolean };
       brand_record_event: {
         Args: { detail?: Json; kind: string };
         Returns: string;
@@ -1164,6 +1332,7 @@ export type Database = {
         Returns: undefined;
       };
       brand_valid_book: { Args: { sections: Json }; Returns: boolean };
+      brand_valid_rater_form: { Args: { definition: Json }; Returns: boolean };
       brand_valid_section: {
         Args: { expected?: string; section: Json };
         Returns: boolean;

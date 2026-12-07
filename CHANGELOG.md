@@ -6,6 +6,9 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Changed
 
+- **Xomoni's logo in the sign-in titles** (#613, [ADR-0054](docs/adr/0054-the-logo-is-a-chromosome-figure-in-four-colours.md)). Where a sign-in window's title names Xomoni, it now shows our logo, as the top of every page does: the four-colour figure stands for the X, followed by *omoni*. This applies to *Sign in to Xomoni*, *Create your Xomoni account*, *Welcome to Xomoni* and the console's sign-in.
+  - Screen readers still read the name as a word.
+  - It looks the same in light and dark, in high contrast, and on a phone.
 - **Signed in only after the code** (#610, [ADR-0036](docs/adr/0036-two-step-verification-with-an-authenticator-app.md)). When your account has an authenticator app, the header keeps showing *Sign in* after your password, until you enter the code.
   - *Sign in* then takes you straight to the code, over the page you are on.
   - Once the code is right, your account menu appears, in every tab you have open.

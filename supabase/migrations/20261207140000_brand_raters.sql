@@ -449,7 +449,7 @@ declare
   total integer;
   form jsonb;
   group_key text;
-  groups text[] := '{}';
+  groups text[] := '{}'::text[];
   q jsonb;
   questions jsonb := '[]'::jsonb;
   part jsonb;

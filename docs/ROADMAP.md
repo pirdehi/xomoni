@@ -378,7 +378,7 @@ Xomoni's five tests replace the brand book's four: personality, values and the w
 
 | | Task | Issue | Pull request |
 | --- | --- | --- | --- |
-| ✅ | Tests v2: the instrument contract, its checker and the seed for five tests with basic and advanced levels | [#616](https://github.com/pirdehi/xomoni/issues/616) | |
+| ✅ | Tests v2: the instrument contract, its checker and the seed for five tests with basic and advanced levels | [#616](https://github.com/pirdehi/xomoni/issues/616) | [#624](https://github.com/pirdehi/xomoni/pull/624) |
 | ⬜ | Tests v2: the pages for every new kind of item, with pause and resume across visits | [#617](https://github.com/pirdehi/xomoni/issues/617) | |
 | ⬜ | Tests v2: scoring and derived results | [#618](https://github.com/pirdehi/xomoni/issues/618) | |
 | ⬜ | Tests v2: other people's view, invited by link, with no account | [#619](https://github.com/pirdehi/xomoni/issues/619) | |

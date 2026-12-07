@@ -1,0 +1,217 @@
+{
+  "schema": 2,
+  "key": "archetype-shadow",
+  "version": 1,
+  "title": "Fixture archetype and shadow test",
+  "intro": "Synthetic test data. Not Xomoni's archetype test.",
+  "dimensions": [
+    {
+      "key": "fixture-owl",
+      "name": "The Fixture Owl",
+      "description": "A made-up dimension for tests."
+    },
+    {
+      "key": "fixture-fox",
+      "name": "The Fixture Fox",
+      "description": "A made-up dimension for tests."
+    },
+    {
+      "key": "fixture-elk",
+      "name": "The Fixture Elk",
+      "description": "A made-up dimension for tests."
+    },
+    {
+      "key": "fixture-hare",
+      "name": "The Fixture Hare",
+      "description": "A made-up dimension for tests."
+    }
+  ],
+  "parts": [
+    {
+      "key": "archetype",
+      "kind": "likert",
+      "level": "basic",
+      "scale": {
+        "min": 1,
+        "max": 5,
+        "labels": ["Strongly disagree", "Disagree", "Neutral", "Agree", "Strongly agree"]
+      },
+      "items": [
+        {
+          "key": "a01",
+          "text": "Synthetic statement 1.",
+          "dimension": "fixture-owl"
+        },
+        {
+          "key": "a02",
+          "text": "Synthetic statement 2.",
+          "dimension": "fixture-fox"
+        },
+        {
+          "key": "a03",
+          "text": "Synthetic statement 3.",
+          "dimension": "fixture-elk",
+          "reverse": true
+        },
+        {
+          "key": "a04",
+          "text": "Synthetic statement 4.",
+          "dimension": "fixture-hare"
+        },
+        {
+          "key": "a05",
+          "text": "Synthetic statement 5.",
+          "dimension": "fixture-owl",
+          "level": "advanced"
+        },
+        {
+          "key": "a06",
+          "text": "Synthetic statement 6.",
+          "dimension": "fixture-hare",
+          "level": "advanced"
+        }
+      ]
+    },
+    {
+      "key": "scenarios",
+      "kind": "choice",
+      "level": "basic",
+      "items": [
+        {
+          "key": "sc1",
+          "text": "Synthetic scenario 1.",
+          "options": [
+            {
+              "key": "sc1a",
+              "text": "Synthetic option 1",
+              "dimension": "fixture-owl"
+            },
+            {
+              "key": "sc1b",
+              "text": "Synthetic option 2",
+              "dimension": "fixture-fox"
+            },
+            {
+              "key": "sc1c",
+              "text": "Synthetic option 3",
+              "dimension": "fixture-elk"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "choices",
+      "kind": "forced-choice",
+      "level": "advanced",
+      "labels": {
+        "most": "Most like me",
+        "least": "Least like me"
+      },
+      "blocks": [
+        {
+          "key": "fc01",
+          "statements": [
+            {
+              "key": "fc01a",
+              "text": "Synthetic statement A.",
+              "dimension": "fixture-owl"
+            },
+            {
+              "key": "fc01b",
+              "text": "Synthetic statement B.",
+              "dimension": "fixture-fox"
+            },
+            {
+              "key": "fc01c",
+              "text": "Synthetic statement C.",
+              "dimension": "fixture-elk"
+            },
+            {
+              "key": "fc01d",
+              "text": "Synthetic statement D.",
+              "dimension": "fixture-hare"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "shadow",
+      "kind": "gated",
+      "level": "advanced",
+      "title": "Fixture shadow section",
+      "gate": {
+        "text": "Synthetic gate text. This section is optional.",
+        "confirm": [
+          {
+            "key": "adult",
+            "text": "Synthetic: I am 18 or over."
+          },
+          {
+            "key": "opt-in",
+            "text": "Synthetic: I choose to go on."
+          }
+        ],
+        "decline": "Synthetic: skip this section."
+      },
+      "minAge": 18,
+      "mood": {
+        "scale": {
+          "min": 1,
+          "max": 5,
+          "labels": ["Very low", "Low", "Okay", "Good", "Very good"]
+        },
+        "before": {
+          "key": "mood-before",
+          "text": "Synthetic mood question before."
+        },
+        "after": {
+          "key": "mood-after",
+          "text": "Synthetic mood question after."
+        },
+        "lowAt": 2
+      },
+      "parts": [
+        {
+          "key": "overuse",
+          "kind": "likert",
+          "stem": "Synthetic stem: when it goes too far",
+          "scale": {
+            "min": 1,
+            "max": 5,
+            "labels": ["Never", "Rarely", "Sometimes", "Often", "Always"]
+          },
+          "items": [
+            {
+              "key": "t01",
+              "text": "Synthetic statement 21.",
+              "dimension": "fixture-owl"
+            },
+            {
+              "key": "t02",
+              "text": "Synthetic statement 22.",
+              "dimension": "fixture-fox"
+            }
+          ]
+        },
+        {
+          "key": "shadow-prompts",
+          "kind": "written",
+          "items": [
+            {
+              "key": "irritation",
+              "text": "Synthetic shadow prompt 1.",
+              "maxLength": 600
+            },
+            {
+              "key": "admiration",
+              "text": "Synthetic shadow prompt 2.",
+              "maxLength": 600
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

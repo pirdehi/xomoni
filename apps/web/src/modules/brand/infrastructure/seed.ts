@@ -4,7 +4,13 @@
 // nothing. `tooling/brand-seed.mjs` reads the directory, prints the SQL or applies it with psql. The content never
 // enters this repository: the tests use a synthetic seed (`test/fixtures/brand-seed/`). No I/O here.
 import { parse as parseYaml } from 'yaml';
-import { type Instrument, parseInstrument } from '../domain/instrument';
+import {
+  type AnyInstrument,
+  INSTRUMENT_SCHEMA_V2,
+  V2_ROW_KIND,
+  isInstrumentV2,
+  parseAnyInstrument,
+} from '../domain/instrument-v2';
 import {
   BODY_LIMITS,
   type KbEntry,
@@ -77,8 +83,8 @@ function readYaml(text: string): { ok: true; data: unknown } | { ok: false; prob
   }
 }
 
-/** One instrument's file, checked: the definition, its key the file's name. */
-function readInstrument(path: string, name: string, text: string, problems: string[]): Instrument | null {
+/** One instrument's file, checked with the contract it names (v2 with `"schema"`): its key the file's name. */
+function readInstrument(path: string, name: string, text: string, problems: string[]): AnyInstrument | null {
   let json: unknown;
   try {
     json = JSON.parse(text);
@@ -86,7 +92,7 @@ function readInstrument(path: string, name: string, text: string, problems: stri
     problems.push(`${path}: not JSON (${error instanceof Error ? error.message : String(error)}).`);
     return null;
   }
-  const result = parseInstrument(json);
+  const result = parseAnyInstrument(json);
   if (!result.ok) {
     for (const problem of result.problems) problems.push(`${path}: ${problem}`);
     return null;
@@ -159,7 +165,7 @@ function readPrompt(path: string, name: string, text: string, problems: string[]
  */
 export function readSeed(files: readonly SeedFile[], options: { partial?: boolean } = {}): SeedRead {
   const problems: string[] = [];
-  const instruments: Instrument[] = [];
+  const instruments: AnyInstrument[] = [];
   const kb: KbEntry[] = [];
   const prompts: Prompt[] = [];
   for (const { path, text } of [...files].sort((a, b) => byText(a.path, b.path))) {
@@ -206,17 +212,25 @@ function sqlTextArray(values: readonly string[]): string {
   return `array[${values.map(sqlString).join(', ')}]::text[]`;
 }
 
-/** An instrument's upsert; the version seeded becomes the key's active one. */
-function instrumentSql(instrument: Instrument): string {
+/**
+ * An instrument's upsert; the version seeded becomes the key's active one. A v2 test (#616) is stored with
+ * `schema_version` 2 and the kind `parts`; one of the four first tests with `schema_version` 1 and its own kind.
+ */
+function instrumentSql(instrument: AnyInstrument): string {
   const key = sqlString(instrument.key);
+  const v2 = isInstrumentV2(instrument);
+  const schemaVersion = v2 ? INSTRUMENT_SCHEMA_V2 : 1;
+  const kind = v2 ? V2_ROW_KIND : instrument.kind;
   return [
-    `-- Instrument ${instrument.key}, version ${instrument.version}`,
+    `-- Instrument ${instrument.key}, version ${instrument.version}${v2 ? ', contract v2' : ''}`,
     `update public.brand_instruments set active = false where key = ${key} and version <> ${instrument.version} and active;`,
-    'insert into public.brand_instruments as t (key, version, kind, definition, active)',
-    `values (${key}, ${instrument.version}, ${sqlString(instrument.kind)}, ${sqlJson(instrument)}, true)`,
+    'insert into public.brand_instruments as t (key, version, schema_version, kind, definition, active)',
+    `values (${key}, ${instrument.version}, ${schemaVersion}, ${sqlString(kind)}, ${sqlJson(instrument)}, true)`,
     'on conflict (key, version) do update',
-    '  set kind = excluded.kind, definition = excluded.definition, active = excluded.active',
-    '  where (t.kind, t.definition, t.active) is distinct from (excluded.kind, excluded.definition, excluded.active);',
+    '  set schema_version = excluded.schema_version, kind = excluded.kind, definition = excluded.definition,',
+    '    active = excluded.active',
+    '  where (t.schema_version, t.kind, t.definition, t.active)',
+    '    is distinct from (excluded.schema_version, excluded.kind, excluded.definition, excluded.active);',
   ].join('\n');
 }
 

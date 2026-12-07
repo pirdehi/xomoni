@@ -1,5 +1,5 @@
 import 'server-only';
-// Other people's view in Supabase (#619, ADR-0060). The person's links through `brand_rater_overview`,
+// Other people's view in Supabase (#619, ADR-0061). The person's links through `brand_rater_overview`,
 // `brand_rater_invite` and `brand_rater_revoke`, with their own session: the functions work on the caller alone and
 // check the consent and the two-step rule themselves. A rater's link through `brand_rater_open`, `brand_rater_submit`
 // and `brand_rater_withdraw`, which anyone holding the token may call, signed in or not: the token is what allows it,

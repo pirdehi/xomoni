@@ -1,5 +1,5 @@
 'use client';
-// /rate/<token> (#619, ADR-0060): the page a rater opens from their link, with no account, on a phone first. Waiting:
+// /rate/<token> (#619, ADR-0061): the page a rater opens from their link, with no account, on a phone first. Waiting:
 // the form's welcome, its own privacy notice, its questions (one option, a point of a scale, a few words, each item
 // rated or *Can't say*, written answers with their counters), the 18+ confirmation and consent, *Send my view*, and *I'd
 // rather not take part*; each answer checked here first, by the form's own rules, and again on the server. Sent: the

@@ -41,7 +41,7 @@ export const WORKSPACE_CONFIG =
  */
 export const TOOLING_WATCH = Object.freeze({
   'tooling/algorithm-digest.test.mjs': ['.prettierrc.json'],
-  'tooling/brand-seed.test.mjs': ['apps/web/test/fixtures/brand-seed/'],
+  'tooling/brand-seed.test.mjs': ['apps/web/test/fixtures/brand-seed/', 'apps/web/test/fixtures/brand-seed-v2/'],
   'tooling/brand.test.mjs': [
     'apps/extension/dashboard.html',
     'apps/extension/public/',

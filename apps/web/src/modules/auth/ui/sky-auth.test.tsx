@@ -38,6 +38,8 @@ describe('SkyAuth, a sign-in page on the home page’s painting (ADR-0058)', () 
     const heading = screen.getByRole('heading', { level: 1 });
     expect(heading.textContent).toBe('Xomoni console');
     expect(heading.querySelector('em')?.textContent).toBe('console');
+    // The name before it is the logotype (#613).
+    expect(heading.querySelector('[data-logotype]')?.textContent).toBe('Xomoni');
     const squiggle = heading.querySelector('svg');
     expect(squiggle).toHaveAttribute('aria-hidden', 'true');
     expect(squiggle).toHaveAttribute('focusable', 'false');

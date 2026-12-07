@@ -1,4 +1,4 @@
-// The form other people answer about a person, by a link, with no account (#619, ADR-0060): its shape, and whether a
+// The form other people answer about a person, by a link, with no account (#619, ADR-0061): its shape, and whether a
 // rater's answers fit it. The database checks the same (`brand_valid_rater_form`, `brand_rater_answers_problem` in
 // supabase/migrations/*_brand_raters.sql), so a form the seed writes and an answer the page sends are refused the same
 // way on both sides. Kept as its own small shape, apart from the instruments' contract (`instrument.ts`), so it can later

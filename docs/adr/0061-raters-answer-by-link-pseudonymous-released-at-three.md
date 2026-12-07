@@ -1,4 +1,4 @@
-# ADR-0060: Raters answer by link, pseudonymous, released at three
+# ADR-0061: Raters answer by link, pseudonymous, released at three
 
 - Status: Proposed
 - Date: 2026-12-07

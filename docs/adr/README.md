@@ -63,4 +63,5 @@ Why Xomoni is built the way it is. Each record captures one decision; see [ADR-0
 | [0057](0057-data-features-prove-their-whole-lifecycle.md) | Data features prove their whole lifecycle: create, read, update and delete, in a real browser | Accepted |
 | [0058](0058-a-sign-in-page-on-the-painting.md) | A sign-in page on the painting: the hero's scene behind it, the form on glass, Fluent on a painted theme | Accepted |
 | [0059](0059-sign-in-and-sign-up-in-a-window-over-the-page.md) | Sign-in and sign-up open in a window over the page: an intercepting route in a slot, a small window of the painting, Google first | Accepted |
-| [0060](0060-raters-answer-by-link-pseudonymous-released-at-three.md) | Raters answer by link, pseudonymous, released at three: a hashed token, no account, answers only pooled | Proposed |
+| [0060](0060-five-tests-basic-as-a-part-of-advanced.md) | The five tests, basic as a part of advanced, every item Xomoni's own | Accepted |
+| [0061](0061-raters-answer-by-link-pseudonymous-released-at-three.md) | Raters answer by link, pseudonymous, released at three: a hashed token, no account, answers only pooled | Proposed |

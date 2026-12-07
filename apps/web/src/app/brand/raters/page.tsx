@@ -9,7 +9,7 @@ import { SiteFooter, SiteHeader } from '@/shared/ui/site-chrome';
 export const metadata: Metadata = { title: 'Other people’s view', robots: { index: false, follow: false } };
 
 /**
- * `/brand/raters`: other people's view (#619, ADR-0060), in the Tests place of *My brand*: the person's links for
+ * `/brand/raters`: other people's view (#619, ADR-0061), in the Tests place of *My brand*: the person's links for
  * raters, who answered (how many, never what), and revoking one. Before consent, the start page.
  */
 export default function BrandRatersPage() {

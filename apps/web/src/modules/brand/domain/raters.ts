@@ -1,4 +1,4 @@
-// Other people's view of a person, invited by link (#619, ADR-0060): the links' rules, their states as the person sees
+// Other people's view of a person, invited by link (#619, ADR-0061): the links' rules, their states as the person sees
 // them, the request to make links, the pooled view's shape, a rater link's address and token, the reminders' rule and
 // words, and why something didn't happen. The database holds the same numbers (`brand_rater_*` in
 // supabase/migrations/*_brand_raters.sql) and enforces them; these are for the pages. Pure.

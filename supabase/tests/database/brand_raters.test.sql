@@ -1,4 +1,4 @@
--- Other people's view, invited by link, with no account (#619, ADR-0060): a rater reads nothing of the person and a
+-- Other people's view, invited by link, with no account (#619, ADR-0061): a rater reads nothing of the person and a
 -- person never reads one rater's answer; nothing is released under three answers, and groups and options under three
 -- are pooled; one answer per link; expired, revoked and withdrawn links; the limits on making links; other accounts and
 -- visitors through Row Level Security; the person's delete and export; the super-admin's audited view. The form is a

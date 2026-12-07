@@ -22,7 +22,7 @@ import {
 import { hydrated } from './support/hydration';
 import { expect, test } from './support/test';
 
-// Other people's view, invited by link, with no account (#619, ADR-0060), against the local stack with the synthetic
+// Other people's view, invited by link, with no account (#619, ADR-0061), against the local stack with the synthetic
 // rater form. The person makes links on /brand/raters; each rater opens theirs in a browser of their own, with no
 // session, and answers on /rate/<token>. The person sees each link's state and how many answered, never what anyone
 // said.

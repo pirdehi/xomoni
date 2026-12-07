@@ -187,6 +187,13 @@ describe('the rest of the book (#599)', () => {
     expect(LOGO_RULES.some((rule) => rule.includes('16 pixels'))).toBe(true);
   });
 
+  it('says that a title writes the name as the logotype, and running text in words (#613)', () => {
+    const rule = LOGO_RULES.find((r) => r.startsWith('In a title'));
+    expect(rule).toContain('the mark stands for the X, then omoni');
+    expect(rule).toContain('Never slant or underline it');
+    expect(rule).toContain('write Xomoni in words');
+  });
+
   it('names what is open and what isn’t written yet, so the page never hides a gap', () => {
     expect(OPEN_DECISIONS.length).toBeGreaterThan(0);
     expect(OPEN_DECISIONS[0]).toContain('#2E90FA');

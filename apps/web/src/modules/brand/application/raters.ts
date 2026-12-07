@@ -1,4 +1,4 @@
-// Other people's view, invited by link (#619, ADR-0060), as use cases: the person's (their links at a glance, making
+// Other people's view, invited by link (#619, ADR-0061), as use cases: the person's (their links at a glance, making
 // links, revoking one) on a `RaterStore` bound to their session, and the rater's (opening a link, answering it once,
 // withdrawing) on a `RaterLinkStore` that needs no account and knows nothing but the token. Each returns its value or
 // the problem to show; a store's failure becomes a problem here, never thrown at a page. The database checks every rule

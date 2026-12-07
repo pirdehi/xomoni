@@ -80,7 +80,7 @@ export async function brandBookActive(
 }
 
 /**
- * Whether rater links work (#619, ADR-0060): the rater page and its route, which a person opens with no account. On
+ * Whether rater links work (#619, ADR-0061): the rater page and its route, which a person opens with no account. On
  * while the brand book is on for everyone, and in preview too, since only a super-admin can make a link then, so only
  * the people they invite reach one. Off, both answer the site's 404 (the end-to-end tests' cookie turns them off as it
  * does the brand book).

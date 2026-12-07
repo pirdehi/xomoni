@@ -144,7 +144,7 @@ describe('Trusted Types, reports, images and resource policy (#147)', () => {
   });
 });
 
-describe('rater links (#619, ADR-0060)', () => {
+describe('rater links (#619, ADR-0061)', () => {
   it('add to the site’s headers on /rate/<token> only: no referrer at all, and never indexed', () => {
     expect(RATER_LINK_PATHS).toEqual(['/rate/:token']);
     expect(raterLinkHeaders()).toEqual([

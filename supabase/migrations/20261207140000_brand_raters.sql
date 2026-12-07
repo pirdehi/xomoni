@@ -1,8 +1,8 @@
--- Other people's view, invited by link, with no account (#619, ADR-0060): for the brand perception test, a person
+-- Other people's view, invited by link, with no account (#619, ADR-0061): for the brand perception test, a person
 -- invites three to ten people they know by personal link, and each answers a short form on their phone without an
 -- account. Additive: three new tables and their functions, and the person's delete and export extended to them.
 --
--- The rules (ADR-0060):
+-- The rules (ADR-0061):
 --   - A link is 32 random bytes, base64url. The database keeps only its SHA-256, so a link is shown once, when it is
 --     made, and nobody (the person, Xomoni or a database dump) can rebuild it. It works for 14 days, for one answer.
 --   - A rater is pseudonymous, not anonymous: their answer is tied to the link, so it can be withdrawn and so one link
@@ -428,7 +428,7 @@ as $$
   select r.answers from public.brand_rater_responses r where r.user_id = target
 $$;
 
--- What `target`'s raters said, pooled (ADR-0060), as the person, their export and the super-admin see it. Under three
+-- What `target`'s raters said, pooled (ADR-0061), as the person, their export and the super-admin see it. Under three
 -- answers: only how many, and nothing else. From three, every answer read by the latest version of the form answered,
 -- question by question:
 --   - a choice: how many chose each option chosen by three or more; the rest `pooled`, with no option named;
@@ -846,7 +846,7 @@ $$;
 
 -- As before (#547), and `raters`: the person's links with their states (`links`, as their page shows them) and what
 -- their raters said, pooled as their page would show it (`results`): never one rater's answer, which is the rater's
--- own and the person never sees (ADR-0060).
+-- own and the person never sees (ADR-0061).
 create or replace function public.brand_export_my_data() returns jsonb
 language plpgsql
 security definer

@@ -6,7 +6,7 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Added
 
-- **Other people's view, by link, with no account** (#619, [ADR-0060](docs/adr/0060-raters-answer-by-link-pseudonymous-released-at-three.md)), behind the brand book's switch. For the brand perception test, you can ask 3 to 10 people who know your work how they see you.
+- **Other people's view, by link, with no account** (#619, [ADR-0061](docs/adr/0061-raters-answer-by-link-pseudonymous-released-at-three.md)), behind the brand book's switch. For the brand perception test, you can ask 3 to 10 people who know your work how they see you.
   - On *Other people's view* (from your tests page), make personal links, with the name they know you by and a note of whom each is for, and copy each one, or an invitation with it, to send yourself. Xomoni keeps only a fingerprint of each link, so copy it when it is made.
   - Each person answers on their phone in about ten minutes, with no account, after their own privacy notice and confirming they are 18 or over. They can withdraw, or decline, with the same link at any time.
   - You see whether each link was answered, and how many answered: never what anyone said. Nothing is released until three people answered, and then only pooled.
@@ -15,6 +15,9 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Changed
 
+- **Xomoni's logo in the sign-in titles** (#613, [ADR-0054](docs/adr/0054-the-logo-is-a-chromosome-figure-in-four-colours.md)). Where a sign-in window's title names Xomoni, it now shows our logo, as the top of every page does: the four-colour figure stands for the X, followed by *omoni*. This applies to *Sign in to Xomoni*, *Create your Xomoni account*, *Welcome to Xomoni* and the console's sign-in.
+  - Screen readers still read the name as a word.
+  - It looks the same in light and dark, in high contrast, and on a phone.
 - **Signed in only after the code** (#610, [ADR-0036](docs/adr/0036-two-step-verification-with-an-authenticator-app.md)). When your account has an authenticator app, the header keeps showing *Sign in* after your password, until you enter the code.
   - *Sign in* then takes you straight to the code, over the page you are on.
   - Once the code is right, your account menu appears, in every tab you have open.

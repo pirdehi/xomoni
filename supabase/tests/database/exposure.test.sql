@@ -46,7 +46,7 @@ select is(
   'anon calls only the extension''s functions: pairing, reports, and the daily numbers with their choice (#250), '
     || 'stopping the weekly email (ADR-0031) and the health alert (ADR-0047) from their links, asking whether sales '
     || 'are open (#422), reading the published product document (ADR-0049), and opening, answering and withdrawing '
-    || 'from a rater''s link, by its token alone (#619, ADR-0060)');
+    || 'from a rater''s link, by its token alone (#619, ADR-0061)');
 select is(
   (select string_agg(name, ', ' order by name) from own_functions
    where has_function_privilege('authenticated', oid, 'execute')),

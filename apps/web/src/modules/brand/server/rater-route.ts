@@ -1,5 +1,5 @@
 import 'server-only';
-// `POST /api/rate` (#619, ADR-0060): a rater's answers, or their withdrawal, by the link's token, with no account. In
+// `POST /api/rate` (#619, ADR-0061): a rater's answers, or their withdrawal, by the link's token, with no account. In
 // order: rater links on (404 otherwise), a request from the site's own pages (403), the body's size (413), the
 // address's limit (429 with `Retry-After`), the body's shape (400), the token's limit (429), then the use case: a token
 // that names no link (404), a link answered (409) or closed (410), no 18+ confirmation (422), answers that don't fit

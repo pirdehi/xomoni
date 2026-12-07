@@ -116,7 +116,7 @@ export function embeddableHeaders(): Header[] {
 }
 
 /**
- * Where a rater's personal link leads (#619, ADR-0060): `/rate/<token>`, whose address is the only key to one person's
+ * Where a rater's personal link leads (#619, ADR-0061): `/rate/<token>`, whose address is the only key to one person's
  * form. Their headers are added to the site's: no `Referer` ever carries the token to another site (not even its
  * origin), and no search engine indexes or follows it.
  */

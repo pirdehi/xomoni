@@ -319,6 +319,7 @@ export type Database = {
           id: number;
           key: string;
           kind: string;
+          schema_version: number;
           updated_at: string;
           version: number;
         };
@@ -328,6 +329,7 @@ export type Database = {
           id?: never;
           key: string;
           kind: string;
+          schema_version?: number;
           updated_at?: string;
           version: number;
         };
@@ -337,6 +339,7 @@ export type Database = {
           id?: never;
           key?: string;
           kind?: string;
+          schema_version?: number;
           updated_at?: string;
           version?: number;
         };
@@ -1333,6 +1336,14 @@ export type Database = {
       };
       brand_valid_book: { Args: { sections: Json }; Returns: boolean };
       brand_valid_rater_form: { Args: { definition: Json }; Returns: boolean };
+      brand_valid_instrument_v2: {
+        Args: { definition: Json; key: string; version: number };
+        Returns: boolean;
+      };
+      brand_valid_part_v2: {
+        Args: { nested: boolean; part: Json };
+        Returns: boolean;
+      };
       brand_valid_section: {
         Args: { expected?: string; section: Json };
         Returns: boolean;

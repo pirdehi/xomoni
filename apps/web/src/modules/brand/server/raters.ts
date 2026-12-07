@@ -1,5 +1,5 @@
 import 'server-only';
-// Other people's view, invited by link (#619, ADR-0060), on the server: what the person's page reads and the work of
+// Other people's view, invited by link (#619, ADR-0061), on the server: what the person's page reads and the work of
 // its two Server Actions (making links, revoking one), which `actions.ts` exposes; and what the rater's page reads by
 // the token alone. The person's side is the brand book's, behind its switch and its session check; the rater's needs
 // no account, is on while the brand book is on or in preview (`raterLinksOpen`), and is limited per address.

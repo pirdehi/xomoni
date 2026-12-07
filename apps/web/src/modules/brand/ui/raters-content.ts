@@ -1,4 +1,4 @@
-// The words of other people's view (#619, ADR-0060): the person's page and the rater's. The rater form's own words are
+// The words of other people's view (#619, ADR-0061): the person's page and the rater's. The rater form's own words are
 // the form's, seeded privately; these are the frame around it.
 
 /** The tests page's card that leads to the person's raters (#619). */

@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-04
+- Amended: 2026-12-06 (#613): in a title, the name is the logotype, not the word ([below](#amendment-613-the-name-in-a-title-is-the-logotype))
 
 ## Context
 
@@ -46,3 +47,30 @@ ADR-0035 refused any letter X, because Xomoni works on X and a mark like X Corp'
 - **The chromosome without the head:** approved as a form, then the founder added the head, so the mark holds the person as well as the DNA.
 - **Other colour treatments** (one gradient top to bottom, a diagonal, a colour wheel, two warm and cool strands, soft blobs, flat colours, a radial from the head, translucent overlap): *Four Arms* keeps all four colours distinct down to 16 pixels and gives each arm a meaning.
 - **Google's own four colours:** refused. The tones are shifted so the mark doesn't borrow another company's palette.
+
+## Amendment (#613): the name in a title is the logotype
+
+On 2026-12-06 the founder saw *Sign in to Xomoni* in the sign-in window's title, with the name set as a word in the hero's italic and a plain letter X. The X must be the logo: the brand's identity was not followed.
+
+### Decision
+
+1. **In a title, the name is the logotype** (decision 3): the mark stands for the X, then come the letters *omoni*.
+   - It is drawn inside the line of the title. The logotype's em is 0.9 of the title's, so its letters stand about as tall as the title's lowercase, and the mark rises above its capitals as the X does in the logotype.
+   - At that size the line is no taller than without it. The box is lowered by the letters' overshoot, so their baseline is the title's.
+   - The mark is its colour file, `public/brand-kit/xomoni-mark-colour.svg`. The letters are `public/omoni.svg` as a mask, so they take the title's ink, as decision 3 asks. Both are pictures, so no id in them can meet another copy of the title in the page. In forced colours, the letters take the system's text colour.
+   - The word stays in the text, out of sight, so the heading's name, screen readers and copied text still say *Xomoni*.
+2. **The logotype is never slanted or underlined.** A painted title puts its last word in the hero's italic over a squiggle (ADR-0058). A title that ends with the name has no italic word.
+3. **One place draws it:** `PaintedTitle` (`modules/auth/ui/painted-title.tsx`), for every painted title. Those are the sign-in and sign-up windows, `/welcome` and the console's sign-in. The rule is also in `docs/brand/README.md` and the console's brand book.
+4. **Running text, eyebrows, labels and buttons keep the word**, as any sentence would.
+
+### Consequences
+
+- The name looks the same in the header and in the titles: the logotype, never a typed X.
+- The titles depend on two small files from the site. When one can't load, the title keeps its size and its name. A missing mask hides the letters rather than painting a block.
+
+### Alternatives considered
+
+- **Only the mark in place of the X, with *omoni* in the title's italic serif.** That redraws the logotype in another typeface, which decision 3 and the brand's rules forbid.
+- **The logotype at the title's full em.** The mark would make the line taller and push the title down.
+- **The logotype's SVG inline in the page.** Its gradients have ids, and a hidden copy of the title elsewhere in the page would take them over, as the hero's sky did before #608.
+

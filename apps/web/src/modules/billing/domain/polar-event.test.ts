@@ -1,4 +1,10 @@
-import { TEST_FOUNDING_DISCOUNT, TEST_PRODUCTS, orderEvent, subscriptionEvent } from '@test/fakes/polar';
+import {
+  TEST_ADVANCED_FOUNDING_DISCOUNT,
+  TEST_FOUNDING_DISCOUNT,
+  TEST_PRODUCTS,
+  orderEvent,
+  subscriptionEvent,
+} from '@test/fakes/polar';
 import { describe, expect, it } from 'vitest';
 import { type Catalog, ORDER_EVENTS, SUBSCRIPTION_EVENTS, parsePolarEvent } from './polar-event';
 
@@ -13,6 +19,11 @@ const CATALOG: Catalog = {
     [TEST_PRODUCTS.POLAR_PRODUCT_PLUS_PASS, { tier: 'plus', source: 'pass', passDays: 30 }],
   ]),
   foundingDiscountId: TEST_FOUNDING_DISCOUNT,
+  advanced: new Map([
+    [TEST_PRODUCTS.POLAR_PRODUCT_ADVANCED, 'full'],
+    [TEST_PRODUCTS.POLAR_PRODUCT_ADVANCED_REFRESH, 'refresh'],
+  ]),
+  advancedFoundingDiscountId: TEST_ADVANCED_FOUNDING_DISCOUNT,
 };
 
 const sub = (type: string, options: Parameters<typeof subscriptionEvent>[2] = {}) =>
@@ -238,6 +249,94 @@ describe('parsePolarEvent: the one-time pass (#421)', () => {
         parsePolarEvent({ ...event, data: { ...event.data, ...change } }, CATALOG),
         JSON.stringify(change),
       ).toEqual({ kind: 'invalid' });
+  });
+});
+
+describe('parsePolarEvent: the advanced level’s one-time orders (#620)', () => {
+  const BOUGHT = new Date('2026-08-31T10:00:00.000Z');
+  const advanced = (type: string, options: Parameters<typeof orderEvent>[2] = {}) =>
+    parsePolarEvent(
+      orderEvent(type, USER, {
+        at: BOUGHT,
+        productId: TEST_PRODUCTS.POLAR_PRODUCT_ADVANCED,
+        id: 'ord_adv_1',
+        ...options,
+      }),
+      CATALOG,
+    );
+
+  it('records a paid order of the level, valid six calendar months from its purchase, and nothing about the person', () => {
+    const parsed = advanced('order.paid');
+    expect(parsed).toEqual({
+      kind: 'advanced',
+      change: {
+        type: 'order.paid',
+        at: BOUGHT.toISOString(),
+        userId: USER,
+        orderId: 'ord_adv_1',
+        kind: 'full',
+        purchasedAt: BOUGHT.toISOString(),
+        validUntil: '2027-02-28T10:00:00.000Z',
+        refunded: false,
+        founding: false,
+        polarCustomerId: 'cus_00000000',
+      },
+    });
+    expect(JSON.stringify(parsed)).not.toMatch(/buyer@example\.com|A Buyer/);
+  });
+
+  it('tells the refresh from the level by its product', () => {
+    expect(advanced('order.paid', { productId: TEST_PRODUCTS.POLAR_PRODUCT_ADVANCED_REFRESH })).toMatchObject({
+      change: { kind: 'refresh' },
+    });
+  });
+
+  it('marks the founding discount, and neither the plans’ discount nor another', () => {
+    expect(advanced('order.paid', { discountId: TEST_ADVANCED_FOUNDING_DISCOUNT })).toMatchObject({
+      change: { founding: true },
+    });
+    for (const discountId of [TEST_FOUNDING_DISCOUNT, 'disc_other', null])
+      expect(advanced('order.paid', { discountId })).toMatchObject({ change: { founding: false } });
+  });
+
+  it('ends the level on a full refund, dated by the refund and keeping the purchase’s six months', () => {
+    const refunded = new Date('2026-09-02T08:00:00.000Z');
+    expect(advanced('order.refunded', { status: 'refunded', at: refunded, createdAt: BOUGHT })).toMatchObject({
+      kind: 'advanced',
+      change: {
+        refunded: true,
+        at: refunded.toISOString(),
+        purchasedAt: BOUGHT.toISOString(),
+        validUntil: '2027-02-28T10:00:00.000Z',
+      },
+    });
+  });
+
+  it('keeps the level through a partial refund, and skips an order not paid', () => {
+    expect(advanced('order.refunded', { status: 'partially_refunded' })).toEqual({
+      kind: 'skip',
+      type: 'order.refunded',
+      reason: 'partial_refund',
+    });
+    expect(advanced('order.paid', { status: 'pending' })).toMatchObject({ kind: 'skip', reason: 'not_paid' });
+    expect(advanced('order.refunded', { status: 'paid' })).toMatchObject({ kind: 'skip', reason: 'not_paid' });
+  });
+
+  it('skips an order for no account, and refuses one whose id isn’t one of Polar’s', () => {
+    expect(
+      parsePolarEvent(orderEvent('order.paid', null, { productId: TEST_PRODUCTS.POLAR_PRODUCT_ADVANCED }), CATALOG),
+    ).toMatchObject({ kind: 'skip', reason: 'no_account' });
+    expect(advanced('order.paid', { id: 'ord with spaces' })).toEqual({ kind: 'invalid' });
+    expect(advanced('order.paid', { id: 'o'.repeat(101) })).toEqual({ kind: 'invalid' });
+  });
+
+  it('takes nothing for the level while its products aren’t configured', () => {
+    expect(
+      parsePolarEvent(orderEvent('order.paid', USER, { productId: TEST_PRODUCTS.POLAR_PRODUCT_ADVANCED }), {
+        ...CATALOG,
+        advanced: new Map(),
+      }),
+    ).toMatchObject({ kind: 'skip', reason: 'unknown_product' });
   });
 });
 

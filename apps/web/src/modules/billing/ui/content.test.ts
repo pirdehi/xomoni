@@ -13,6 +13,7 @@ const lines = () =>
     content.MANAGED_BY_POLAR,
     content.CONFIRMING_LINE,
     content.PAST_DUE_LINE,
+    ...Object.values(content.ADVANCED_LINES).map((line) => (typeof line === 'string' ? line : line('June 7, 2027'))),
   ].join('\n');
 
 describe('the words of the pages for paid plans (#422)', () => {
@@ -30,6 +31,13 @@ describe('the words of the pages for paid plans (#422)', () => {
     expect(lines()).not.toMatch(
       /\b(we|xomoni|a plan|your plan|it) (will|can|does) (restore|recover|unlock|unban|boost|grow|increase|get)\b|guarantee/i,
     );
+  });
+
+  it('says the advanced level is one purchase for six months, with a refresh at half the price (#620)', () => {
+    expect(content.ADVANCED_LINES.description).toMatch(/not a subscription, valid for six months/);
+    expect(content.ADVANCED_LINES.expired).toMatch(/half the price/);
+    expect(content.ADVANCED_LINES.activeUntil('June 7, 2027')).toBe('Active until June 7, 2027.');
+    expect(content.ADVANCED_LINES.expiredOn('June 7, 2027')).toBe('Out of date since June 7, 2027.');
   });
 
   it('writes a date in words, by the UTC day', () => {

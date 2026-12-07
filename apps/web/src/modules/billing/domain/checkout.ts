@@ -18,7 +18,8 @@ export type BillingErrorCode =
   | 'polar_unreachable'
   | 'not_configured'
   | 'too_soon'
-  | 'unavailable';
+  | 'unavailable'
+  | 'advanced_active';
 
 /** What the person reads for each code: what happened and what to do, never Polar's or the database's words. */
 export const BILLING_ERROR_MESSAGES: Record<BillingErrorCode, string> = {
@@ -30,6 +31,7 @@ export const BILLING_ERROR_MESSAGES: Record<BillingErrorCode, string> = {
   not_configured: 'Payments aren’t set up on this site yet.',
   too_soon: 'Your plan was just checked. Try again in a minute.',
   unavailable: 'We couldn’t check your plan right now. Try again in a moment.',
+  advanced_active: 'Your advanced level is already active. You can refresh it once its six months are over.',
 };
 
 /**

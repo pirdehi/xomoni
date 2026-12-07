@@ -95,11 +95,11 @@ describe('BillingSection (#422)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Try again in a minute.');
   });
 
-  it('says when Polar has no subscription, or the plan was already up to date', async () => {
+  it('says when Polar has no purchase, or the plan was already up to date', async () => {
     refresh.mockResolvedValueOnce({ refreshed: 'nothing' }).mockResolvedValueOnce({ refreshed: 'unchanged' });
     render(<BillingSection plan={known()} />);
     await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-    expect(await screen.findByText('Polar has no subscription for this account.')).toBeInTheDocument();
+    expect(await screen.findByText('Polar has no purchase for this account.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(await screen.findByText('Your plan was already up to date.')).toBeInTheDocument();
   });

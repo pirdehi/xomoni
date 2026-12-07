@@ -53,3 +53,25 @@ export const TIER_NAMES = { free: 'Free', plus: 'Plus', pro: 'Pro' } as const;
 /** A date as the pages write it: "December 24, 2026". */
 export const formatDate = (date: Date): string =>
   date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
+
+/** The advanced level of the brand tests on the billing page (#620): no amount, which Polar shows at checkout. */
+export const ADVANCED_LINES = {
+  title: 'Advanced tests',
+  description:
+    'The basic level of each test is free. The advanced level of all five tests and the advanced brand book are one ' +
+    'purchase, not a subscription, valid for six months.',
+  none: 'You haven’t bought the advanced level.',
+  founding: 'A founding price for the first beta buyers, while seats last.',
+  activeUntil: (until: string) => `Active until ${until}.`,
+  foundingBought: 'Bought at the founding price.',
+  expiredOn: (until: string) => `Out of date since ${until}.`,
+  expired:
+    'Your advanced results stay readable, marked out of date. A refresh costs half the price and opens the advanced ' +
+    'level for six more months.',
+  preview: 'The advanced level isn’t on sale yet. It is open to everyone as a preview until it is.',
+  noPaywall: 'The advanced level is open on this site.',
+  unavailable: 'We couldn’t check your advanced level right now. Reload the page in a moment.',
+  confirming: 'Confirming your payment… This takes a few seconds. Press Refresh above if it doesn’t show.',
+  buy: 'Buy the advanced level',
+  refresh: 'Refresh the advanced level',
+} as const;

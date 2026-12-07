@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { BillingChange } from '../domain/polar-event';
+import type { AdvancedChange, BillingChange } from '../domain/polar-event';
 
 const rpc = vi.fn();
 const createClient = vi.fn((..._args: unknown[]) => ({ rpc }));
@@ -70,5 +70,43 @@ describe('the webhook’s service-role store (ADR-0042)', () => {
     await expect(store.apply('msg_3', CHANGE)).rejects.toThrow(/^apply_billing_event failed$/);
     rpc.mockResolvedValue({ data: 'done', error: null });
     await expect(store.apply('msg_4', CHANGE)).rejects.toThrow('answered oddly');
+  });
+
+  it('writes an advanced order only through apply_advanced_purchase_event, and passes no message on (#620)', async () => {
+    const order: AdvancedChange = {
+      type: 'order.paid',
+      at: '2026-12-07T10:00:00.000Z',
+      userId: CHANGE.userId,
+      orderId: 'ord_1',
+      kind: 'full',
+      purchasedAt: '2026-12-07T09:59:00.000Z',
+      validUntil: '2027-06-07T09:59:00.000Z',
+      refunded: false,
+      founding: true,
+      polarCustomerId: 'cus_1',
+    };
+    rpc.mockResolvedValue({ data: 'applied', error: null });
+    const store = adminBillingStore('key')!;
+    await expect(store.applyAdvanced('msg_5', order)).resolves.toBe('applied');
+    expect(rpc).toHaveBeenCalledWith('apply_advanced_purchase_event', {
+      webhook_id: 'msg_5',
+      event_type: 'order.paid',
+      event_at: order.at,
+      order_id: 'ord_1',
+      user_id: order.userId,
+      kind: 'full',
+      purchased_at: order.purchasedAt,
+      valid_until: order.validUntil,
+      refunded: false,
+      founding: true,
+      polar_customer_id: 'cus_1',
+    });
+    rpc.mockResolvedValue({
+      data: null,
+      error: { message: 'violates check constraint "advanced_purchases_six_months"' },
+    });
+    await expect(store.applyAdvanced('msg_6', order)).rejects.toThrow(/^apply_advanced_purchase_event failed$/);
+    rpc.mockResolvedValue({ data: 42, error: null });
+    await expect(store.applyAdvanced('msg_7', order)).rejects.toThrow('answered oddly');
   });
 });

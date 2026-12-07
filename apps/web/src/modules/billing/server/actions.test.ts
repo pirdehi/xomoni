@@ -10,26 +10,40 @@ const polar = {
   createCheckout: vi.fn(),
   createPortal: vi.fn(),
   subscriptionsOf: vi.fn(),
+  ordersOf: vi.fn(),
   revokeSubscription: vi.fn(),
 };
 const apply = vi.fn();
+const readAdvanced = vi.fn<() => Promise<unknown>>();
+const claimSeat = vi.fn<() => Promise<boolean | null>>();
 vi.mock('@/modules/auth/server/session', () => ({ requireViewer: (to: string) => requireViewer(to) }));
 vi.mock('./plan', () => ({ currentPlan: () => plan() }));
 vi.mock('./purchases', () => ({
   polarFromEnv: () => polar,
-  billingUrls: (back: string) => ({
-    success: 'https://xomoni.com/account/billing?checkout=done',
+  billingUrls: (back: string, checkout = 'done') => ({
+    success: `https://xomoni.com/account/billing?checkout=${checkout}`,
     back,
     api: 'https://api.polar.sh',
   }),
 }));
 vi.mock('../infrastructure/supabase-admin', () => ({ adminBillingStore: () => ({ apply }) }));
+vi.mock('@/shared/supabase/server', () => ({ createServerSupabase: async () => ({}) }));
+vi.mock('../infrastructure/supabase-advanced', () => ({
+  readMyAdvancedPurchases: () => readAdvanced(),
+  claimFoundingSeat: () => claimSeat(),
+}));
 vi.mock('./config', () => ({
-  billingCatalog: () => ({ products: new Map(), foundingDiscountId: null }),
+  billingCatalog: () => ({
+    products: new Map(),
+    foundingDiscountId: null,
+    advanced: new Map(),
+    advancedFoundingDiscountId: 'disc_advanced_founding',
+  }),
   productFor: () => 'prod_plus_month',
+  advancedProductFor: (kind: string) => `prod_advanced_${kind}`,
 }));
 
-const { openBillingPortal, refreshPlan, startCheckout } = await import('./actions');
+const { buyAdvanced, openBillingPortal, refreshPlan, startCheckout } = await import('./actions');
 
 const USER = '00000000-0000-4000-a000-0000000000b1';
 const FREE: PlanView = { state: 'known', tier: 'free', status: null, validUntil: null, live: true };
@@ -86,7 +100,59 @@ describe('billing’s Server Actions (#421)', () => {
 
   it('refreshes once, then asks the person to wait', async () => {
     polar.subscriptionsOf.mockResolvedValue({ ok: true, value: [] });
+    polar.ordersOf.mockResolvedValue({ ok: true, value: [] });
     expect(await refreshPlan()).toEqual({ refreshed: 'nothing' });
     expect(await refreshPlan()).toEqual({ error: BILLING_ERROR_MESSAGES.too_soon });
+  });
+
+  describe('buyAdvanced (#620)', () => {
+    beforeEach(() => {
+      readAdvanced.mockResolvedValue({ purchases: [], live: true });
+      claimSeat.mockResolvedValue(true);
+    });
+
+    it('sends a signed-out visitor to sign in and back to Billing, buying nothing and holding no seat', async () => {
+      requireViewer.mockRejectedValue(new NavigationThrow('/login?next=%2Faccount%2Fbilling'));
+      expect(await redirectOf(buyAdvanced({}))).toBe('/login?next=%2Faccount%2Fbilling');
+      expect(requireViewer).toHaveBeenCalledWith('/account/billing');
+      expect(readAdvanced).not.toHaveBeenCalled();
+      expect(claimSeat).not.toHaveBeenCalled();
+      expect(polar.createCheckout).not.toHaveBeenCalled();
+    });
+
+    it('sends the buyer to Polar’s checkout for their own account, at the founding price while a seat is held', async () => {
+      polar.createCheckout.mockResolvedValue({ ok: true, value: { url: 'https://buy.polar.sh/polar_c_adv' } });
+      expect(await redirectOf(buyAdvanced({}, form({ kind: 'refresh', discount: 'free' })))).toBe(
+        'https://buy.polar.sh/polar_c_adv',
+      );
+      expect(polar.createCheckout).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: USER,
+          productId: 'prod_advanced_full',
+          discountId: 'disc_advanced_founding',
+          successUrl: 'https://xomoni.com/account/billing?checkout=advanced',
+          returnUrl: '/account/billing',
+        }),
+      );
+    });
+
+    it('says the level is already active, and makes no checkout', async () => {
+      const bought = new Date(Date.now() - 86_400_000);
+      readAdvanced.mockResolvedValue({
+        purchases: [
+          {
+            orderId: 'ord_1',
+            kind: 'full',
+            founding: false,
+            purchasedAt: bought,
+            validUntil: new Date(Date.now() + 100 * 86_400_000),
+            refundedAt: null,
+          },
+        ],
+        live: true,
+      });
+      expect(await buyAdvanced({})).toEqual({ error: BILLING_ERROR_MESSAGES.advanced_active });
+      expect(polar.createCheckout).not.toHaveBeenCalled();
+    });
   });
 });

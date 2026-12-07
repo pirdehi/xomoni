@@ -36,6 +36,7 @@ describe('the refund policy (#420)', () => {
     render(<RefundsPage />);
     expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
       'Your first 14 days',
+      'The advanced level of the tests',
       'Renewals',
       'How to ask',
       'After a refund',
@@ -52,6 +53,20 @@ describe('the refund policy (#420)', () => {
       'href',
       `mailto:${CONTACT_EMAIL}`,
     );
+  });
+
+  it('refunds the advanced level within 14 days, ends it at once, and keeps the answers (#620)', () => {
+    vi.stubEnv('BILLING_PAGES', '1');
+    render(<RefundsPage />);
+    const section = screen.getByRole('heading', {
+      level: 2,
+      name: 'The advanced level of the tests',
+    }).nextElementSibling;
+    expect(section).toHaveTextContent('Ask within 14 days of buying either and you get all of it back.');
+    expect(section).toHaveTextContent('A refund ends the advanced level at once');
+    expect(section).toHaveTextContent('a refunded refresh leaves the level out of date again');
+    expect(section).toHaveTextContent('A refund of part of a payment keeps the level open.');
+    expect(section?.textContent).not.toMatch(/[$€£]\s?\d/);
   });
 
   it('deletes nothing when a plan is refunded', () => {

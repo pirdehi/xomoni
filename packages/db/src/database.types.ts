@@ -30,6 +30,60 @@ export type Database = {
         };
         Relationships: [];
       };
+      advanced_founding_claims: {
+        Row: {
+          expires_at: string;
+          user_id: string;
+        };
+        Insert: {
+          expires_at: string;
+          user_id: string;
+        };
+        Update: {
+          expires_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      advanced_purchases: {
+        Row: {
+          event_at: string;
+          founding: boolean;
+          kind: string;
+          order_id: string;
+          polar_customer_id: string | null;
+          purchased_at: string;
+          refunded_at: string | null;
+          updated_at: string;
+          user_id: string;
+          valid_until: string;
+        };
+        Insert: {
+          event_at: string;
+          founding?: boolean;
+          kind: string;
+          order_id: string;
+          polar_customer_id?: string | null;
+          purchased_at: string;
+          refunded_at?: string | null;
+          updated_at?: string;
+          user_id: string;
+          valid_until: string;
+        };
+        Update: {
+          event_at?: string;
+          founding?: boolean;
+          kind?: string;
+          order_id?: string;
+          polar_customer_id?: string | null;
+          purchased_at?: string;
+          refunded_at?: string | null;
+          updated_at?: string;
+          user_id?: string;
+          valid_until?: string;
+        };
+        Relationships: [];
+      };
       app_admins: {
         Row: {
           created_at: string;
@@ -71,16 +125,19 @@ export type Database = {
       };
       billing_settings: {
         Row: {
+          advanced_founding_cap: number;
           changed_at: string;
           id: boolean;
           live: boolean;
         };
         Insert: {
+          advanced_founding_cap?: number;
           changed_at?: string;
           id?: boolean;
           live?: boolean;
         };
         Update: {
+          advanced_founding_cap?: number;
           changed_at?: string;
           id?: boolean;
           live?: boolean;
@@ -1061,6 +1118,25 @@ export type Database = {
         };
         Returns: Json;
       };
+      advanced_access_of: { Args: { owner: string }; Returns: Json };
+      advanced_founding_open: { Args: never; Returns: boolean };
+      advanced_founding_taken: { Args: never; Returns: number };
+      apply_advanced_purchase_event: {
+        Args: {
+          event_at: string;
+          event_type: string;
+          founding?: boolean;
+          kind: string;
+          order_id: string;
+          polar_customer_id?: string;
+          purchased_at: string;
+          refunded?: boolean;
+          user_id: string;
+          valid_until: string;
+          webhook_id: string;
+        };
+        Returns: string;
+      };
       apply_billing_event: {
         Args: {
           cancel_at_period_end?: boolean;
@@ -1173,6 +1249,7 @@ export type Database = {
         Args: { enabled: boolean; owner: string };
         Returns: boolean;
       };
+      claim_advanced_founding_seat: { Args: never; Returns: boolean };
       create_pairing_code: {
         Args: never;
         Returns: {
@@ -1213,6 +1290,7 @@ export type Database = {
       };
       entitlement_of: { Args: { owner: string }; Returns: Json };
       forget_health_alert: { Args: { owner: string }; Returns: undefined };
+      has_advanced_level: { Args: { owner: string }; Returns: boolean };
       health_account_level: {
         Args: { at_time: string; handle: string; owner: string };
         Returns: number;
@@ -1237,6 +1315,7 @@ export type Database = {
       is_superadmin: { Args: never; Returns: boolean };
       mask_email: { Args: { email: string }; Returns: string };
       mfa_satisfied: { Args: never; Returns: boolean };
+      my_advanced_purchases: { Args: never; Returns: Json };
       my_entitlement: { Args: never; Returns: Json };
       normalize_pairing_code: { Args: { code: string }; Returns: string };
       pair_device: {

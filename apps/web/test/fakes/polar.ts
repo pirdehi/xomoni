@@ -54,10 +54,15 @@ export const TEST_PRODUCTS = {
   POLAR_PRODUCT_PRO_MONTHLY: 'prod_pro_monthly_test',
   POLAR_PRODUCT_PRO_YEARLY: 'prod_pro_yearly_test',
   POLAR_PRODUCT_PLUS_PASS: 'prod_plus_pass_test',
+  POLAR_PRODUCT_ADVANCED: 'prod_advanced_test',
+  POLAR_PRODUCT_ADVANCED_REFRESH: 'prod_advanced_refresh_test',
 } as const;
 
 /** The founders' discount in the tests (`POLAR_FOUNDING_DISCOUNT_ID`). Made up. */
 export const TEST_FOUNDING_DISCOUNT = 'disc_founding_test';
+
+/** The advanced level's founding discount in the tests (`POLAR_ADVANCED_FOUNDING_DISCOUNT_ID`, #620). Made up. */
+export const TEST_ADVANCED_FOUNDING_DISCOUNT = 'disc_advanced_founding_test';
 
 /** A customer as Polar's payloads carry one; the email is made up, and Xomoni never keeps it. */
 const customerOf = (userId: string | null) => ({
@@ -118,6 +123,10 @@ export interface OrderOptions {
   billingReason?: string;
   subscriptionId?: string | null;
   discountId?: string | null;
+  /** Polar's order id; one per account unless given. */
+  id?: string;
+  /** When the order was made, if before `at` (a refund comes later than its purchase). */
+  createdAt?: Date;
 }
 
 /** An order event for the Xomoni account `userId`, as Polar sends one: by default the one-time Plus pass, paid. */
@@ -131,14 +140,16 @@ export function orderEvent(
     billingReason = 'purchase',
     subscriptionId = null,
     discountId = null,
+    id = `ord_${(userId ?? 'nobody').slice(0, 8)}`,
+    createdAt = at,
   }: OrderOptions = {},
 ): PolarEvent {
   return {
     type,
     timestamp: at.toISOString(),
     data: {
-      id: `ord_${(userId ?? 'nobody').slice(0, 8)}`,
-      created_at: at.toISOString(),
+      id,
+      created_at: createdAt.toISOString(),
       modified_at: at.toISOString(),
       status,
       paid: status === 'paid',
@@ -205,6 +216,8 @@ export interface FakePolar {
   subscriptions: Map<string, Record<string, unknown>[]>;
   /** The subscriptions revoked with `DELETE /v1/subscriptions/{id}`, in order. */
   revoked: string[];
+  /** Each account's orders, in Polar's shape, as `GET /v1/orders/` lists them (#620). */
+  orders: Map<string, Record<string, unknown>[]>;
 }
 
 /** A request's body: its JSON, or its text when it isn't JSON, or null when empty. */
@@ -227,7 +240,8 @@ const invalid = (field: string, msg: string) =>
 /**
  * A fake of Polar's API, in memory, at `url`. It takes `POST /v1/checkouts/` (`products` and `external_customer_id`
  * needed; the account becomes a customer), `POST /v1/customer-sessions/` (for a customer only, else 422), `GET
- * /v1/subscriptions/?external_customer_id=…` (from `subscriptions`) and `DELETE /v1/subscriptions/{id}` (404 unknown,
+ * /v1/subscriptions/?external_customer_id=…` (from `subscriptions`), `GET /v1/orders/?external_customer_id=…` (from
+ * `orders`) and `DELETE /v1/subscriptions/{id}` (404 unknown,
  * 409 already revoked), each with `TEST_ACCESS_TOKEN` as a bearer token, and answers 404 to anything else. A timeout never answers: the request ends only when its signal aborts, and
  * a request without a signal fails at once, since a client that waits for Polar forever would hang.
  */
@@ -239,6 +253,7 @@ export function fakePolarFetch({ url = FAKE_POLAR_URL }: { url?: string } = {}):
     customers: new Set(),
     subscriptions: new Map(),
     revoked: [],
+    orders: new Map(),
     failNext: (next) => {
       failure = next;
     },
@@ -306,6 +321,11 @@ export function fakePolarFetch({ url = FAKE_POLAR_URL }: { url?: string } = {}):
       if (request.method === 'GET' && listing) {
         const account = new URLSearchParams(listing[1]).get('external_customer_id') ?? '';
         return json(200, { items: fake.subscriptions.get(account) ?? [], pagination: { total_count: 0, max_page: 1 } });
+      }
+      const orders = /^\/v1\/orders\/\?(.*)$/.exec(path);
+      if (request.method === 'GET' && orders) {
+        const account = new URLSearchParams(orders[1]).get('external_customer_id') ?? '';
+        return json(200, { items: fake.orders.get(account) ?? [], pagination: { total_count: 0, max_page: 1 } });
       }
       const one = /^\/v1\/subscriptions\/([^/?]+)$/.exec(path)?.[1];
       if (request.method === 'DELETE' && one) {

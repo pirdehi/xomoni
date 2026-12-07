@@ -87,7 +87,7 @@ export function BillingSection({ plan, justPaid = false }: { plan: PlanView; jus
                 ? 'Your plan is up to date with Polar.'
                 : refresh.refreshed === 'unchanged'
                   ? 'Your plan was already up to date.'
-                  : 'Polar has no subscription for this account.'}
+                  : 'Polar has no purchase for this account.'}
             </MessageBarBody>
           </MessageBar>
         )}

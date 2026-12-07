@@ -28,7 +28,7 @@ select is_empty(
 select is(
   (select string_agg(table_name || ' ' || privilege_type, ', ' order by table_name, privilege_type)::text
    from information_schema.role_table_grants where grantee = 'authenticated' and table_schema = 'public'),
-  'admin_audit SELECT, brand_ai_usage SELECT, brand_analyses SELECT, brand_book_sections_jobs SELECT, '
+  'admin_audit SELECT, advanced_purchases SELECT, brand_ai_usage SELECT, brand_analyses SELECT, brand_book_sections_jobs SELECT, '
     || 'brand_book_versions SELECT, brand_books SELECT, brand_coach_messages SELECT, brand_events SELECT, '
     || 'brand_interview_turns SELECT, brand_profiles SELECT, brand_test_answers DELETE, brand_test_answers SELECT, '
     || 'brand_test_results SELECT, brand_test_sessions SELECT, daily_stats SELECT, daily_stats_choices SELECT, '
@@ -36,8 +36,9 @@ select is(
     || 'jobs SELECT, jobs UPDATE, product_documents INSERT, product_documents SELECT, product_plan SELECT',
   'authenticated has exactly what was granted by name: no TRUNCATE, nothing on the secret tables, only reads of '
     || 'the daily numbers (#250) and of the plan (#420), reading and adding product documents (ADR-0048), reading '
-    || 'the console''s log and the product plan (#516), which Row Level Security keeps to super-admins, and reading '
-    || 'their own brand data and clearing an answer (#539), whose writes are column grants (brand_rls.test.sql)');
+    || 'the console''s log and the product plan (#516), which Row Level Security keeps to super-admins, reading '
+    || 'their own brand data and clearing an answer (#539), whose writes are column grants (brand_rls.test.sql), and '
+    || 'reading their own orders of the advanced level (#620)');
 select is(
   (select string_agg(name, ', ' order by name) from own_functions where has_function_privilege('anon', oid, 'execute')),
   'billing_live, device_report, device_report_stats, device_set_daily_stats, pair_device, public_product_document, '
@@ -50,18 +51,19 @@ select is(
    where has_function_privilege('authenticated', oid, 'execute')),
   'admin_audit_log, admin_brand_answers, admin_brand_funnel, admin_brand_user, admin_brand_users, '
     || 'admin_delete_user, admin_overview, admin_set_banned, admin_sign_out_user, admin_user, admin_users, '
-    || 'billing_live, brand_active_instruments, brand_ai_calls_today, brand_complete_test, brand_delete_my_data, '
+    || 'advanced_founding_open, billing_live, brand_active_instruments, brand_ai_calls_today, brand_complete_test, brand_delete_my_data, '
     || 'brand_export_my_data, brand_finish_book, brand_instrument, brand_kb_search, brand_log_ai_usage, brand_prompt, '
     || 'brand_queue_book, brand_record_event, brand_restore_book_version, brand_save_analysis, '
     || 'brand_save_book_version, brand_start, brand_start_test, brand_test_session, brand_update_section_job, '
-    || 'create_pairing_code, delete_account, device_report, device_report_stats, device_set_daily_stats, '
-    || 'health_alert_status, is_superadmin, mfa_satisfied, my_entitlement, pair_device, public_product_document, '
+    || 'claim_advanced_founding_seat, create_pairing_code, delete_account, device_report, device_report_stats, device_set_daily_stats, '
+    || 'health_alert_status, is_superadmin, mfa_satisfied, my_advanced_purchases, my_entitlement, pair_device, public_product_document, '
     || 'set_daily_stats, set_health_alert, set_weekly_email, stop_health_alert, stop_weekly_email, unpair_device',
   'a signed-in person calls only those, plus making a code, deleting their account, choosing the daily numbers, '
     || 'the weekly email and the health alert (#407), asking whether their session verified a code where the account '
     || 'needs one (#173), reading their own plan (#420), asking whether they are a super-admin (ADR-0048), the '
     || 'console''s functions (#516), which refuse anyone but a super-admin at the right level, and the brand book''s '
-    || '(#539), each on the caller''s own data, and the super-admin''s view of it');
+    || '(#539), each on the caller''s own data, and the super-admin''s view of it, and their own orders of the advanced '
+    || 'level with a founding seat while they pay (#620)');
 
 -- ── Something created from now on is exposed to nobody ────────────────────────────────────────────
 create table public.exposure_probe (id integer primary key);

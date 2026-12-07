@@ -4,6 +4,13 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ## [Unreleased]
 
+### Added
+
+- **The advanced level of the tests** (#620, [ADR-0042](docs/adr/0042-payments-and-entitlements-with-polar.md)). The basic level of each of Xomoni's brand tests stays free; the advanced level of all five tests and the advanced brand book become one purchase, paid once through Polar.
+  - It lasts six months. After that what it made stays yours to read, marked as out of date, and a refresh at half the price opens it again.
+  - The first beta buyers get a founding price while places last; the checkout shows the price before you pay.
+  - *Billing* on your account shows the advanced level's state; the Terms of Sale and the Refund Policy say how it works.
+
 ### Changed
 
 - **Xomoni's logo in the sign-in titles** (#613, [ADR-0054](docs/adr/0054-the-logo-is-a-chromosome-figure-in-four-colours.md)). Where a sign-in window's title names Xomoni, it now shows our logo, as the top of every page does: the four-colour figure stands for the X, followed by *omoni*. This applies to *Sign in to Xomoni*, *Create your Xomoni account*, *Welcome to Xomoni* and the console's sign-in.

@@ -5,10 +5,13 @@
 // X (ADR-0006).
 import { redirect } from 'next/navigation';
 import { requireViewer } from '@/modules/auth/server/session';
+import { createServerSupabase } from '@/shared/supabase/server';
+import { startAdvancedCheckout } from '../application/advanced';
 import { openPortal, refreshEntitlement, startCheckout as startCheckoutCase } from '../application/purchases';
 import { BILLING_ERROR_MESSAGES, readPurchase } from '../domain/checkout';
+import { claimFoundingSeat, readMyAdvancedPurchases } from '../infrastructure/supabase-advanced';
 import { adminBillingStore } from '../infrastructure/supabase-admin';
-import { billingCatalog, productFor } from './config';
+import { advancedProductFor, billingCatalog, productFor } from './config';
 import { currentPlan } from './plan';
 import { billingUrls, polarFromEnv } from './purchases';
 import { refreshLimiter } from './refresh-limit';
@@ -45,6 +48,30 @@ export async function startCheckout(_previous: BillingActionState, form: FormDat
     if (result.code === 'already_subscribed') redirect('/account/billing');
     return { error: BILLING_ERROR_MESSAGES[result.code] };
   }
+  redirect(result.url);
+}
+
+/**
+ * Buys the advanced level of the brand tests (#620), or its refresh once it ran out, and sends the browser to Polar's
+ * checkout. The server decides which, and whether the founding price applies, from the person's own orders: the form
+ * carries nothing to choose or tamper with. A visitor goes to sign in first, back to `/account/billing`.
+ */
+export async function buyAdvanced(_previous: BillingActionState, _form?: FormData): Promise<BillingActionState> {
+  const viewer = await requireViewer('/account/billing');
+  const supabase = await createServerSupabase();
+  const result = await startAdvancedCheckout(
+    {
+      read: () => readMyAdvancedPurchases(supabase),
+      claimFoundingSeat: () => claimFoundingSeat(supabase),
+      productFor: (kind) => advancedProductFor(kind),
+      foundingDiscountId: billingCatalog().advancedFoundingDiscountId,
+      polar: polarFromEnv(),
+      urls: billingUrls('/account/billing', 'advanced'),
+      now: Date.now(),
+    },
+    viewer.id,
+  );
+  if (!result.ok) return { error: BILLING_ERROR_MESSAGES[result.code] };
   redirect(result.url);
 }
 

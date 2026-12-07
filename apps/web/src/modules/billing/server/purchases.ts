@@ -15,10 +15,13 @@ export function polarFromEnv(): PolarPort | null {
   return settings ? polarApi(settings) : null;
 }
 
-/** The addresses Polar sends the person back to, from `back` (a path of the site). */
-export function billingUrls(back: string): BillingUrls {
+/**
+ * The addresses Polar sends the person back to, from `back` (a path of the site); after paying, to the billing page with
+ * `checkout=done` for a plan, or `checkout=advanced` for the advanced level of the tests (#620).
+ */
+export function billingUrls(back: string, checkout: 'done' | 'advanced' = 'done'): BillingUrls {
   return {
-    success: new URL('/account/billing?checkout=done', SITE_URL).href,
+    success: new URL(`/account/billing?checkout=${checkout}`, SITE_URL).href,
     back: new URL(back, SITE_URL).href,
     api: billingEnv().POLAR_API_URL?.trim() || POLAR_API_DEFAULT,
   };

@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-11-23
+- Amended: 2026-12-07, a one-time purchase with six months' validity: the advanced level of the brand tests, its refresh and its founding seats (#620)
 
 ## Context
 
@@ -112,6 +113,40 @@ Built in [#420](https://github.com/pirdehi/xomoni/issues/420) (the data and the 
   - New environment variables are documented in `.env.example`.
 - **Releases.** Sales opening is a box in the release checklist. A release must not ship a paid feature that bypasses `hasPlan`.
 
+## Amended 2026-12-07: the advanced level of the tests, one purchase valid six months (#620)
+
+The five brand tests (Phase 23, #616 to #622) have a free basic level and a paid advanced level. The advanced level of all five tests and the advanced brand book are sold once, not by subscription. The founder hasn't decided the prices. This adds a second kind of purchase beside the plans, under the same rules: Polar is the merchant, only a signed webhook writes, the cloud keeps no amount, email or card, and a fork may remove the paywall.
+
+1. **One order, six calendar months.** An order of the advanced level is valid until six calendar months after its purchase, in UTC; a day the month doesn't have becomes its last (August 31 ends on February 28 or 29). At exactly that moment it has ended. The rule is one pure function, `advancedAccessOf` in `modules/billing/domain/advanced.ts`:
+   - `none`: no order that counts;
+   - `active` while the latest end of an order that counts is still ahead;
+   - `expired` from then on. The results stay readable and are marked out of date (`outOfDate`), and a refresh may be bought (`refreshEligible`).
+
+   A refunded order counts for nothing. A refresh counts only after a full purchase that counts. Overlapping orders don't add up: the latest end counts. The database keeps the same rule in `advanced_access_of(owner)` for its own functions (the tests' pages, #617, through `has_advanced_level(owner)`), and pgTAP pins both to the same cases.
+2. **Two products, no amount in the code.** Polar sells the level (`POLAR_PRODUCT_ADVANCED`) and its refresh (`POLAR_PRODUCT_ADVANCED_REFRESH`), both one-time products whose prices the maintainer sets on Polar, the refresh at half the level's. The server names them by their ids from its environment, never by a price.
+   - **Where the price shows:** on Polar's checkout, with any tax, as for the plans. The site writes no amount. The billing page says the refresh costs half the price, which is how the maintainer sets the two products. Fetching prices from Polar for every page view, or a configured display value that could drift from Polar's, were both left out: the checkout is the one place the amount can't be wrong.
+   - **Which product:** the server decides, from the person's own orders. A form carries nothing to choose: none bought sells the level, out of date sells the refresh, active sells nothing.
+3. **The founding price: a Polar discount, and seats held on the server.** The first buyers pay a founding price, a Polar discount (`POLAR_ADVANCED_FOUNDING_DISCOUNT_ID`), on the first purchase only, never on a refresh. The cap is kept in the database, `billing_settings.advanced_founding_cap`, 100 by default, which the maintainer may change from the SQL editor. Just before it asks Polar for a checkout with the discount, the server calls `claim_advanced_founding_seat()` with the person's own session.
+   - The function holds a seat in `advanced_founding_claims` for an hour, the life of a checkout, under an advisory lock, so two people can't both take the last seat.
+   - The seats taken are founding orders that weren't refunded, and live holds of people who haven't bought.
+   - A founding order replaces its hold. A refund frees its seat.
+   - With no seat, or if the seat can't be asked for, the checkout goes ahead at the full price, never refused.
+   - On Polar, the discount has no code, so it can't be typed in, and at most 100 redemptions, as a second guard.
+4. **The orders in the cloud.** `advanced_purchases` keeps one row per order: Polar's order id, the account, `full` or `refresh`, `founding`, when it was bought, `valid_until` (held to six months by a check), when it was refunded, Polar's customer id, and the time of the event it came from. It holds no amount, email or card.
+   - The owner reads their own rows, at `aal2` with an authenticator app, and `my_advanced_purchases()`, which refuses a session short of `aal2` rather than say nothing was bought.
+   - Nobody else reads or writes any of it.
+   - Deleting the account deletes the orders and the hold.
+5. **Only the signed webhook writes.** It writes through `apply_advanced_purchase_event(…)`, which only `service_role` may run, with the same ledger as the plans (`billing_events`):
+   - a webhook id seen before is `ignored`;
+   - an event older than the order's row is `stale`, as is one that names another account than the order's;
+   - an event from the future is refused.
+
+   `order.paid` records the order. `order.refunded` with the status `refunded` ends it at once. A partial refund keeps it (`202`, `skipped:partial_refund`). *Refresh* on `/account/billing` also asks Polar for the account's orders (`GET /v1/orders/`) and writes them through the same function, for when an event was lost.
+6. **One port for the pages.** `advancedAccess()` in `modules/billing/server/advanced.ts` answers for the signed-in person only. It takes no user id, since a person can only ask about themselves. It answers `signed_out`, `unavailable` (never taken for none) or `{ state, validUntil, refreshEligible, founding, live, open, mark, outOfDate }`. `open` follows decisions 7 and 8: the level opens when bought and active, for everyone as a preview before sales open, and always without the paywall (`XOMONI_PAYWALL=off`).
+7. **The pages.** `/account/billing` shows the level's state and its one button (*Buy the advanced level*, or *Refresh the advanced level*). The terms of sale and the refund policy describe a one-time purchase that lasts six months, the refresh at half the price, the founding price, and a refund that ends the level. Neither names an amount.
+
+Consequences: a breach of the cloud would also show who bought the advanced level and when, still with no amount, card or content. The founder creates two products and one discount on Polar and sets three environment variables (`apps/web/.env.example`). The prices change on Polar with no release.
+
 ## Alternatives considered
 
 - **Stripe directly.** Xomoni would be the merchant: tax registration and returns in every country, card disputes, and more payment data on our side.
@@ -120,3 +155,5 @@ Built in [#420](https://github.com/pirdehi/xomoni/issues/420) (the data and the 
 - **A licence key in the extension.** It works offline, but keys get shared and leak, need their own revocation, and add a secret to keep. The plan from `device_report` needs nothing new.
 - **Checking paid features on the server.** Impossible without the data, which never leaves the browser (ADR-0004).
 - **Paying inside the extension.** The stores have rules for in-extension payments, and it would need a permission. A link to xomoni.com keeps payment in one place.
+- **The advanced level as a third tier of `entitlements`** (#620). A person may pay for Plus and the advanced level at once, a refresh is a second order of the same thing, and a refund ends one order, not a plan. One row per account can't hold that; one row per order can.
+- **A subscription that renews every six months** (#620). The founder chose a one-time purchase: nothing renews by itself, and a refresh is the person's choice when they want new results.

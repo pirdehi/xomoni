@@ -37,6 +37,7 @@ describe('the terms of sale (#420)', () => {
       'Who sells to you',
       'What you buy',
       'Price and taxes',
+      'The advanced level of the tests',
       'Renewal and cancelling',
       'When a plan ends',
       'Refunds',
@@ -52,6 +53,19 @@ describe('the terms of sale (#420)', () => {
     expect(main).toHaveTextContent('Your plan stays until the end of the period you have paid for');
     expect(main).toHaveTextContent('you keep that price for as long as your subscription stays active');
     expect(main).toHaveTextContent('Nothing is deleted: your data stays in your browser');
+  });
+
+  it('sells the advanced level once, for six months, with a refresh at half the price and no amount (#620)', () => {
+    vi.stubEnv('BILLING_PAGES', '1');
+    render(<TermsOfSalePage />);
+    const list = screen.getByRole('heading', { level: 2, name: 'The advanced level of the tests' }).nextElementSibling;
+    expect(list).toHaveTextContent('The basic level of each of Xomoni’s brand tests is free.');
+    expect(list).toHaveTextContent('It is not a subscription and never renews by itself.');
+    expect(list).toHaveTextContent('It lasts six calendar months from the moment you buy it.');
+    expect(list).toHaveTextContent('what it made stays yours to read, marked as out of date');
+    expect(list).toHaveTextContent('at half the price of the advanced level');
+    expect(list).toHaveTextContent('The first beta buyers pay a founding price');
+    expect(list?.textContent).not.toMatch(/[$€£]\s?\d|\d\s?(USD|EUR)/);
   });
 
   it('keeps data and safety free on every plan', () => {

@@ -19,10 +19,10 @@ export type SaveOutcome =
       readonly retryAfterMs?: number;
     };
 
-/** Sends one write of answers to the server. */
-export type SendAnswers = (
+/** Sends one write of answers to the server (the four tests' values by default; the five tests' JSON, #617). */
+export type SendAnswers<V = AnswerValue> = (
   sessionId: string,
-  answers: AnswerChanges,
+  answers: Readonly<Record<string, V | null>>,
   options: { readonly keepalive: boolean },
 ) => Promise<SaveOutcome>;
 
@@ -45,21 +45,34 @@ export async function sendAnswers(
   { keepalive }: { readonly keepalive: boolean },
   fetcher: typeof fetch = fetch,
 ): Promise<SaveOutcome> {
+  return postAnswers(ANSWERS_API_PATH, { sessionId, answers }, keepalive, fetcher);
+}
+
+/**
+ * Posts one write (`body`) to the answers' route at `path`: the outcome, with the server's message, the answers it
+ * refused and how long to wait after too many writes.
+ */
+export async function postAnswers(
+  path: string,
+  body: Readonly<Record<string, unknown>>,
+  keepalive: boolean,
+  fetcher: typeof fetch = fetch,
+): Promise<SaveOutcome> {
   try {
-    const response = await fetcher(ANSWERS_API_PATH, {
+    const response = await fetcher(path, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sessionId, answers }),
+      body: JSON.stringify(body),
       credentials: 'same-origin',
       keepalive,
     });
     if (response.ok) return { ok: true };
-    const body = (await response.json().catch(() => null)) as { error?: unknown; problems?: unknown } | null;
+    const answer = (await response.json().catch(() => null)) as { error?: unknown; problems?: unknown } | null;
     const wait = Number(response.headers.get('Retry-After'));
     return {
       ok: false,
-      error: typeof body?.error === 'string' ? body.error : BRAND_PROBLEM_MESSAGES.failed,
-      ...(isRecordOfStrings(body?.problems) ? { problems: body.problems } : {}),
+      error: typeof answer?.error === 'string' ? answer.error : BRAND_PROBLEM_MESSAGES.failed,
+      ...(isRecordOfStrings(answer?.problems) ? { problems: answer.problems } : {}),
       ...(response.status === 429 && wait > 0 ? { retryAfterMs: Math.min(wait * 1000, MAX_RETRY_WAIT_MS) } : {}),
     };
   } catch {
@@ -80,9 +93,9 @@ export interface SaverState {
 }
 
 /** The saver of one test session's answers. */
-export interface AnswerSaver {
+export interface AnswerSaver<V = AnswerValue> {
   /** Saves an answer, or clears it with `null`: at once, or after a pause in typing with `defer`. */
-  set(itemKey: string, value: AnswerValue | null, options?: { readonly defer?: boolean }): void;
+  set(itemKey: string, value: V | null, options?: { readonly defer?: boolean }): void;
   /** Sends what isn't saved yet and waits: true once every answer is saved and none was refused. */
   flush(): Promise<boolean>;
   /** The page is closing or hiding: sends what isn't saved yet with `keepalive`, without waiting. */
@@ -92,10 +105,10 @@ export interface AnswerSaver {
 }
 
 /** How a saver is made: its session, and what tests replace. */
-export interface AnswerSaverOptions {
+export interface AnswerSaverOptions<V = AnswerValue> {
   readonly sessionId: string;
-  /** Sends a write; the site's route by default. */
-  readonly send?: SendAnswers;
+  /** Sends a write; the four tests' route by default (the five tests' pages give their own, #617). */
+  readonly send?: SendAnswers<V>;
   /** The pause in typing before a deferred answer is sent, in milliseconds. */
   readonly delayMs?: number;
   /** Called after every change of state. */
@@ -103,14 +116,16 @@ export interface AnswerSaverOptions {
 }
 
 /** A saver for `sessionId`'s answers; see the file's comment for how it sends them. */
-export function createAnswerSaver({
+export function createAnswerSaver<V = AnswerValue>({
   sessionId,
-  send = sendAnswers,
+  // The default posts the four tests' values; a saver of other values is given its own `send`.
+  send = sendAnswers as unknown as SendAnswers<V>,
   delayMs = 800,
   onChange,
-}: AnswerSaverOptions): AnswerSaver {
-  const pending = new Map<string, AnswerValue | null>();
-  let sending: AnswerChanges | null = null;
+}: AnswerSaverOptions<V>): AnswerSaver<V> {
+  type Changes = Readonly<Record<string, V | null>>;
+  const pending = new Map<string, V | null>();
+  let sending: Changes | null = null;
   let running: Promise<boolean> | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let current: SaverState = { status: 'idle', error: null, unsaved: 0, problems: {} };
@@ -134,7 +149,7 @@ export function createAnswerSaver({
 
   async function drain(): Promise<boolean> {
     while (pending.size > 0) {
-      const batch: AnswerChanges = Object.fromEntries(pending);
+      const batch: Changes = Object.fromEntries(pending);
       pending.clear();
       sending = batch;
       update({ status: 'saving', error: null });
@@ -164,6 +179,8 @@ export function createAnswerSaver({
 
   return {
     set(itemKey, value, { defer = false } = {}) {
+      // Last given goes last, so a write keeps the order answers were given in (a card, then the ranking after it).
+      pending.delete(itemKey);
       pending.set(itemKey, value);
       const { [itemKey]: _cleared, ...problems } = current.problems;
       update({ problems });
@@ -177,7 +194,7 @@ export function createAnswerSaver({
       return saved && Object.keys(current.problems).length === 0;
     },
     leave() {
-      const batch: AnswerChanges = { ...(sending ?? {}), ...Object.fromEntries(pending) };
+      const batch: Changes = { ...(sending ?? {}), ...Object.fromEntries(pending) };
       if (Object.keys(batch).length === 0) return;
       stopTimer();
       void send(sessionId, batch, { keepalive: true }).then((outcome) => {

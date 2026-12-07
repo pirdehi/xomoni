@@ -41,6 +41,7 @@ const headerLook = (page: Page) =>
       look: header.dataset.look,
       bar: css(header)!.backgroundColor,
       zenith: getComputedStyle(header, '::before').opacity,
+      zenithImage: getComputedStyle(header, '::before').backgroundImage,
       letters: css(header.querySelector('[data-logo-letters]'))!.backgroundColor,
       link: shown(link) ? { color: css(link!)!.color, ground: css(link!.parentElement)!.backgroundColor } : undefined,
       signIn: signIn && { color: css(signIn)!.color, ground: css(signIn)!.backgroundColor },
@@ -543,6 +544,8 @@ test.describe('the home page’s hero: the threshold scene (#571)', { tag: '@tas
           const top = await headerLook(page);
           expect(top.bar).toBe('rgba(0, 0, 0, 0)');
           expect(top.letters).toBe(CREAM);
+          // Deeper on a computer, where the logo is small against a wide sky, than on a phone.
+          expect(top.zenithImage).toContain(`rgba(20, 26, 58, ${viewport.width >= 960 ? '0.74' : '0.56'}) 0%`);
 
           const bottom = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
           for (const y of [300, 1600, Math.round(bottom / 2), bottom]) {

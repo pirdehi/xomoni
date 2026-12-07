@@ -58,19 +58,24 @@ const HERO_LOOK = {
 } as const;
 
 /**
- * The deeper sky behind the logo at the top of the home page: the painting's night, as a zenith over the logo's corner
+ * A deeper sky behind the logo at the top of the home page: the painting's night, as a zenith over the logo's corner
  * only, so its colours and its cream letters stand out from the blue sky and the clouds. Strongest in the corner,
- * eased out before the hero's first words; its stops follow an ease-out, so it has no edge.
+ * eased out before the hero's first words; its stops follow an ease-out, so it has no edge. `alphas` are the night's
+ * strength at 0, 25, 50, 70 and 86 % of the way out.
  */
-const ZENITH = [
-  'radial-gradient(ellipse 100% 100% at 0 0',
-  'rgba(20, 26, 58, 0.56) 0%',
-  'rgba(20, 26, 58, 0.48) 25%',
-  'rgba(20, 26, 58, 0.32) 50%',
-  'rgba(20, 26, 58, 0.16) 70%',
-  'rgba(20, 26, 58, 0.05) 86%',
-  'rgba(20, 26, 58, 0) 100%)',
-].join(', ');
+function zenith(alphas: readonly [number, number, number, number, number]): string {
+  const stops = [0, 25, 50, 70, 86].map((at, i) => `rgba(20, 26, 58, ${alphas[i]}) ${at}%`);
+  return ['radial-gradient(ellipse 100% 100% at 0 0', ...stops, 'rgba(20, 26, 58, 0) 100%)'].join(', ');
+}
+
+/** The zenith on a phone or a tablet, where the logo sits close to the hero's first words. */
+const ZENITH = zenith([0.56, 0.48, 0.32, 0.16, 0.05]);
+
+/**
+ * The zenith from the width where the header's links show (`WIDE_SCREEN`): deeper, as the founder asked on 2026-12-07,
+ * since the logo is small against a wide sky there and the hero's words start well below it.
+ */
+const ZENITH_WIDE = zenith([0.74, 0.64, 0.46, 0.25, 0.08]);
 
 /** The hero's horizontal gutter, so the header's logo lines up with the hero's words (#571). */
 const HERO_GUTTER = 'clamp(16px, 5.6vw, 80px)';
@@ -138,6 +143,7 @@ const useStyles = makeStyles({
       transitionDuration: tokens.durationNormal,
       transitionTimingFunction: tokens.curveEasyEase,
     },
+    [`@media ${WIDE_SCREEN}`]: { '::before': { backgroundImage: ZENITH_WIDE } },
   },
   // At the top of the page: no bar at all, only the logo on its zenith, the glass pill and the calls to action.
   clear: {

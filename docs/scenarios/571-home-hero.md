@@ -220,7 +220,8 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a visitor on a computer, then on a phone, with the system in light mode, then in dark mode
 - When they open the home page and scroll from the top to the footer
-- Then at the top the header has no bar: a deeper sky lies behind the logo and its letters are cream on it
+- Then at the top the header has no bar: a deeper sky lies behind the logo, deeper on the computer than on the
+  phone, and its letters are cream on it
 - And from the first scroll to the footer it is a bar of the painting's smoked glass, never the theme's own bar, with the
   section links, Sign in and the menu button in cream, each reading at 4.5:1 or more even with white behind the glass
 - Test: apps/web/e2e/home-hero.spec.ts

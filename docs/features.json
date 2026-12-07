@@ -838,6 +838,10 @@
     {
       "issue": 566,
       "reason": "The brand book's visual identity (its two named fonts, the palette's contrast check and the brand at a glance), behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
+    },
+    {
+      "issue": 620,
+      "reason": "The advanced level's purchase and its six months' validity: the Billing section, the Terms of Sale and the Refund Policy say how it works, but the advanced tests it unlocks ship with Phase 23's tests (#617, #621). It becomes part of a feature when the five tests launch."
     }
   ]
 }

@@ -6,6 +6,7 @@ import {
   TEST_WEBHOOK_SECRET,
   fakePolarFetch,
   isRealPolar,
+  orderEvent,
   signTestEvent,
   subscriptionEvent,
 } from './polar';
@@ -226,5 +227,16 @@ describe('the fake Polar’s customers and subscriptions', () => {
     expect(
       (await polar.fetch(`${polar.url}/v1/subscriptions/sub_unknown`, { method: 'DELETE', headers: auth })).status,
     ).toBe(404);
+  });
+
+  it('lists an account’s orders, and none of another account’s (#620)', async () => {
+    const polar = fakePolarFetch();
+    const order = orderEvent('order.paid', USER, { id: 'ord_custom', createdAt: new Date('2026-12-01T00:00:00Z') });
+    expect(order.data).toMatchObject({ id: 'ord_custom', created_at: '2026-12-01T00:00:00.000Z' });
+    polar.orders.set(USER, [order.data]);
+    const list = await polar.fetch(`${polar.url}/v1/orders/?external_customer_id=${USER}`, { headers: auth });
+    expect(await list.json()).toMatchObject({ items: [{ id: 'ord_custom' }] });
+    const other = await polar.fetch(`${polar.url}/v1/orders/?external_customer_id=nobody`, { headers: auth });
+    expect(await other.json()).toMatchObject({ items: [] });
   });
 });

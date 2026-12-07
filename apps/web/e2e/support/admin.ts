@@ -76,6 +76,63 @@ export async function setBillingLive(live: boolean): Promise<void> {
   });
 }
 
+/** One order of the advanced level of the tests (#620), as the webhook route passes it to `apply_advanced_purchase_event`. */
+export interface SeedAdvancedOrder {
+  webhook_id: string;
+  event_type: 'order.paid' | 'order.refunded';
+  event_at: string;
+  order_id: string;
+  user_id: string;
+  kind: 'full' | 'refresh';
+  purchased_at: string;
+  /** Six calendar months after `purchased_at`, which the database holds it to. */
+  valid_until: string;
+  refunded?: boolean;
+  founding?: boolean;
+}
+
+/** Applies one order of the advanced level with the service-role key, as the webhook does; returns the result. */
+export async function applyAdvancedOrder(order: SeedAdvancedOrder): Promise<string> {
+  return call<string>('/rest/v1/rpc/apply_advanced_purchase_event', { method: 'POST', body: order });
+}
+
+/** The orders of the advanced level stored for `userId`, oldest first, read with the service-role key. */
+export async function advancedOrdersOf(
+  userId: string,
+): Promise<{ order_id: string; kind: string; founding: boolean; refunded_at: string | null; valid_until: string }[]> {
+  return call(
+    `/rest/v1/advanced_purchases?user_id=eq.${encodeURIComponent(userId)}` +
+      '&select=order_id,kind,founding,refunded_at,valid_until&order=purchased_at',
+    { method: 'GET' },
+  );
+}
+
+/**
+ * Sets how many founding seats the advanced level has (`billing_settings.advanced_founding_cap`, #620), as the
+ * maintainer may. A test that changes it sets it back to 100.
+ */
+export async function setFoundingCap(cap: number): Promise<void> {
+  await call('/rest/v1/billing_settings?id=eq.true', { method: 'PATCH', body: { advanced_founding_cap: cap } });
+}
+
+/**
+ * How many founding seats of the advanced level are taken now, counted as `advanced_founding_taken()` does: founding
+ * orders not refunded, and live holds of people who haven't bought. The local stack keeps every earlier run's orders,
+ * so a test sets the cap from this rather than from a fixed number.
+ */
+export async function foundingTaken(): Promise<number> {
+  const bought = await call<{ user_id: string }[]>(
+    '/rest/v1/advanced_purchases?founding=is.true&refunded_at=is.null&select=user_id',
+    { method: 'GET' },
+  );
+  const buyers = new Set(bought.map((row) => row.user_id));
+  const holds = await call<{ user_id: string }[]>(
+    `/rest/v1/advanced_founding_claims?expires_at=gt.${encodeURIComponent(new Date().toISOString())}&select=user_id`,
+    { method: 'GET' },
+  );
+  return buyers.size + holds.filter((hold) => !buyers.has(hold.user_id)).length;
+}
+
 /** Adds a browser for the user, seen just now; returns its id. */
 export async function addDevice(userId: string, name: string): Promise<string> {
   const [device] = await call<{ id: string }[]>('/rest/v1/devices', {

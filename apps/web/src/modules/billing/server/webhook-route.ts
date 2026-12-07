@@ -67,6 +67,7 @@ export async function handleBillingWebhook(request: Request, deps: WebhookDeps =
     {
       verify: (headers, raw) => verifyWebhook(headers, raw, secret, deps.now()),
       apply: (webhookId, change) => store.apply(webhookId, change),
+      applyAdvanced: (webhookId, change) => store.applyAdvanced(webhookId, change),
       catalog: deps.catalog,
     },
     request.headers,

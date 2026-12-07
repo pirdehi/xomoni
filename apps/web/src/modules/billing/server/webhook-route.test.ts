@@ -1,6 +1,6 @@
 import { TEST_PRODUCTS, TEST_WEBHOOK_SECRET, orderEvent, signTestEvent, subscriptionEvent } from '@test/fakes/polar';
 import { describe, expect, it } from 'vitest';
-import type { BillingChange } from '../domain/polar-event';
+import type { AdvancedChange, BillingChange } from '../domain/polar-event';
 import type { BillingStore } from '../infrastructure/supabase-admin';
 import { billingCatalog } from './config';
 import { type WebhookDeps, handleBillingWebhook } from './webhook-route';
@@ -12,7 +12,16 @@ const NOW = Date.parse('2026-11-24T10:00:00Z');
 function memoryStore() {
   const seen = new Set<string>();
   const plans = new Map<string, BillingChange>();
+  const orders = new Map<string, AdvancedChange>();
   const store: BillingStore = {
+    async applyAdvanced(webhookId, change) {
+      if (seen.has(webhookId)) return 'ignored';
+      seen.add(webhookId);
+      const order = orders.get(change.orderId);
+      if (order && Date.parse(order.at) > Date.parse(change.at)) return 'stale';
+      orders.set(change.orderId, change);
+      return 'applied';
+    },
     async apply(webhookId, change) {
       if (seen.has(webhookId)) return 'ignored';
       seen.add(webhookId);
@@ -22,11 +31,11 @@ function memoryStore() {
       return 'applied';
     },
   };
-  return { store, plans };
+  return { store, plans, orders };
 }
 
 function setup(overrides: Partial<WebhookDeps> = {}) {
-  const { store, plans } = memoryStore();
+  const { store, plans, orders } = memoryStore();
   const lines: string[] = [];
   const deps: WebhookDeps = {
     secret: TEST_WEBHOOK_SECRET,
@@ -36,7 +45,7 @@ function setup(overrides: Partial<WebhookDeps> = {}) {
     log: (line) => lines.push(line),
     ...overrides,
   };
-  return { deps, plans, lines };
+  return { deps, plans, orders, lines };
 }
 
 /** A POST of `event` as the fake Polar signs it, at the test's time. */
@@ -94,6 +103,62 @@ describe('POST /api/billing/webhook (#421, ADR-0042)', () => {
     expect(plans.get(USER)).toMatchObject({ source: 'pass', status: 'active', tier: 'plus' });
   });
 
+  describe('the advanced level, a one-time order (#620)', () => {
+    const OTHER = '00000000-0000-4000-a000-0000000000b2';
+    const advanced = (type: string, minutes: number, options: Parameters<typeof orderEvent>[2] = {}) =>
+      orderEvent(type, USER, {
+        at: at(minutes),
+        createdAt: at(-30),
+        productId: TEST_PRODUCTS.POLAR_PRODUCT_ADVANCED,
+        id: 'ord_advanced_1',
+        ...options,
+      });
+
+    it('records a paid order, valid six months from its purchase, and a refund that ends it', async () => {
+      const { deps, orders, plans } = setup();
+      const paid = await handleBillingWebhook(delivery(advanced('order.paid', -20), { id: 'msg_paid' }), deps);
+      expect(paid.status).toBe(200);
+      expect(orders.get('ord_advanced_1')).toMatchObject({
+        userId: USER,
+        kind: 'full',
+        refunded: false,
+        purchasedAt: at(-30).toISOString(),
+        validUntil: '2027-05-24T09:30:00.000Z',
+      });
+      const refund = advanced('order.refunded', -1, { status: 'refunded' });
+      expect((await handleBillingWebhook(delivery(refund, { id: 'msg_refund' }), deps)).status).toBe(200);
+      expect(orders.get('ord_advanced_1')).toMatchObject({ refunded: true });
+      expect(plans.size).toBe(0);
+    });
+
+    it('gives a replayed order one effect, and a late paid event never undoes its refund', async () => {
+      const { deps, orders } = setup();
+      await handleBillingWebhook(
+        delivery(advanced('order.refunded', -1, { status: 'refunded' }), { id: 'msg_r' }),
+        deps,
+      );
+      const replay = await handleBillingWebhook(delivery(advanced('order.paid', -20), { id: 'msg_r' }), deps);
+      await expect(replay.json()).resolves.toEqual({ result: 'ignored' });
+      const late = await handleBillingWebhook(delivery(advanced('order.paid', -20), { id: 'msg_late' }), deps);
+      await expect(late.json()).resolves.toEqual({ result: 'stale' });
+      expect(orders.get('ord_advanced_1')).toMatchObject({ refunded: true });
+    });
+
+    it('refuses a forged order: another account or the refresh written in after signing, and writes nothing', async () => {
+      const { deps, orders } = setup();
+      for (const [from, to] of [
+        [USER, OTHER],
+        [TEST_PRODUCTS.POLAR_PRODUCT_ADVANCED, TEST_PRODUCTS.POLAR_PRODUCT_ADVANCED_REFRESH],
+      ] as const) {
+        const forged = delivery(advanced('order.paid', -1), { change: (body) => body.replaceAll(from, to) });
+        expect((await handleBillingWebhook(forged, deps)).status).toBe(401);
+      }
+      const attacker = delivery(advanced('order.paid', -1), { secret: 'polar_whs_attacker' });
+      expect((await handleBillingWebhook(attacker, deps)).status).toBe(401);
+      expect(orders.size).toBe(0);
+    });
+  });
+
   it('refuses a body changed after signing, with 401, and writes nothing', async () => {
     const { deps, plans } = setup();
     const forged = delivery(
@@ -147,6 +212,7 @@ describe('POST /api/billing/webhook (#421, ADR-0042)', () => {
     const { deps } = setup({
       store: {
         apply: () => Promise.reject(new Error('password authentication failed for user "postgres"')),
+        applyAdvanced: () => Promise.reject(new Error('password authentication failed for user "postgres"')),
       },
     });
     const response = await handleBillingWebhook(

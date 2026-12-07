@@ -1,17 +1,20 @@
-import { TEST_PRODUCTS, signTestEvent, subscriptionEvent } from '@test/fakes/polar';
+import { TEST_PRODUCTS, orderEvent, signTestEvent, subscriptionEvent } from '@test/fakes/polar';
 import { describe, expect, it, vi } from 'vitest';
-import type { BillingChange, Catalog } from '../domain/polar-event';
+import type { AdvancedChange, BillingChange, Catalog } from '../domain/polar-event';
 import { MAX_WEBHOOK_BODY, type StoreResult, type WebhookPorts, applyWebhook } from './apply-webhook';
 
 const USER = '00000000-0000-4000-a000-0000000000b1';
 const CATALOG: Catalog = {
   products: new Map([[TEST_PRODUCTS.POLAR_PRODUCT_PLUS_MONTHLY, { tier: 'plus', source: 'subscription' }]]),
   foundingDiscountId: null,
+  advanced: new Map([[TEST_PRODUCTS.POLAR_PRODUCT_ADVANCED, 'full']]),
+  advancedFoundingDiscountId: null,
 };
 
 /** Ports whose signature check says `signed`, and whose store answers `stored` (or throws). */
 function ports({ signed = true, stored = 'applied' }: { signed?: boolean; stored?: StoreResult | Error } = {}) {
   const applied: [string, BillingChange][] = [];
+  const advanced: [string, AdvancedChange][] = [];
   const verify = vi.fn<WebhookPorts['verify']>(async () =>
     signed ? { ok: true, id: 'msg_1', timestamp: 1 } : { ok: false, reason: 'bad-signature' },
   );
@@ -20,7 +23,19 @@ function ports({ signed = true, stored = 'applied' }: { signed?: boolean; stored
     applied.push([id, change]);
     return stored;
   });
-  return { ports: { verify, apply, catalog: CATALOG } satisfies WebhookPorts, applied, verify, apply };
+  const applyAdvanced = vi.fn<WebhookPorts['applyAdvanced']>(async (id, change) => {
+    if (stored instanceof Error) throw stored;
+    advanced.push([id, change]);
+    return stored;
+  });
+  return {
+    ports: { verify, apply, applyAdvanced, catalog: CATALOG } satisfies WebhookPorts,
+    applied,
+    advanced,
+    verify,
+    apply,
+    applyAdvanced,
+  };
 }
 
 const body = (event: unknown) => (typeof event === 'string' ? event : JSON.stringify(event));
@@ -39,6 +54,33 @@ describe('applyWebhook (#421, ADR-0042)', () => {
     expect(applied).toHaveLength(1);
     expect(applied[0]![0]).toBe('msg_1');
     expect(applied[0]![1]).toMatchObject({ userId: USER, tier: 'plus', status: 'active' });
+  });
+
+  it('writes an order of the advanced level to its own writer, never to the plan’s (#620)', async () => {
+    const { ports: p, applied, advanced } = ports();
+    const paid = body(orderEvent('order.paid', USER, { productId: TEST_PRODUCTS.POLAR_PRODUCT_ADVANCED }));
+    await expect(applyWebhook(p, headers, paid)).resolves.toEqual({
+      status: 200,
+      outcome: 'applied',
+      webhookId: 'msg_1',
+      type: 'order.paid',
+    });
+    expect(applied).toEqual([]);
+    expect(advanced).toHaveLength(1);
+    expect(advanced[0]![1]).toMatchObject({ userId: USER, kind: 'full', refunded: false });
+  });
+
+  it('answers 200 to a repeated advanced order, and 500 when its writer fails (#620)', async () => {
+    const paid = body(orderEvent('order.paid', USER, { productId: TEST_PRODUCTS.POLAR_PRODUCT_ADVANCED }));
+    await expect(applyWebhook(ports({ stored: 'ignored' }).ports, headers, paid)).resolves.toMatchObject({
+      status: 200,
+      outcome: 'ignored',
+    });
+    await expect(applyWebhook(ports({ stored: new Error('down') }).ports, headers, paid)).resolves.toMatchObject({
+      status: 500,
+      outcome: 'database_error',
+      type: 'order.paid',
+    });
   });
 
   it('answers 200 to a repeat and to an older event, which the store left alone', async () => {

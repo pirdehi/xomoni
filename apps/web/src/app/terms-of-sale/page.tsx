@@ -8,7 +8,8 @@ import { LegalPage } from '@/shared/ui/legal-page';
 export const metadata: Metadata = { title: 'Terms of Sale' };
 
 /**
- * `/terms-of-sale`: the terms of a paid plan (#420, ADR-0042). A draft until the maintainer approves it: the page
+ * `/terms-of-sale`: the terms of a paid plan (#420, ADR-0042), and of the advanced level of the brand tests, a one-time
+ * purchase valid six months (#620). A draft until the maintainer approves it: the page
  * answers 404 unless the server shows the pages for paid plans (`BILLING_PAGES=1`), and says it is a draft when it does.
  */
 export default function TermsOfSalePage() {
@@ -16,7 +17,7 @@ export default function TermsOfSalePage() {
   return (
     <LegalPage
       title="Terms of Sale"
-      updated="November 23, 2026"
+      updated="December 7, 2026"
       draft="Waiting for the maintainer’s approval. Nothing on this page is in force yet, and paid plans aren’t on sale."
     >
       <p>
@@ -60,6 +61,30 @@ export default function TermsOfSalePage() {
         it ends, a new subscription is at the price of the day.
       </p>
 
+      <h2>The advanced level of the tests</h2>
+      <ul>
+        <li>
+          The basic level of each of Xomoni’s brand tests is free. The advanced level of all five tests and the advanced
+          brand book are one purchase, paid once. It is not a subscription and never renews by itself.
+        </li>
+        <li>
+          It lasts six calendar months from the moment you buy it. After that it is out of date: what it made stays
+          yours to read, marked as out of date, and the advanced level closes until you refresh it.
+        </li>
+        <li>
+          A refresh is a second purchase, at half the price of the advanced level, that opens it again for six months
+          from the moment you buy it. It can be bought once the six months are over.
+        </li>
+        <li>
+          The first beta buyers pay a founding price, while founding places last. It applies to the first purchase only,
+          not to a refresh, and the checkout shows whether it applies before you pay.
+        </li>
+        <li>
+          The price, and any tax added to it, is shown on Polar’s checkout before you pay. A change of price applies
+          only to purchases made after it.
+        </li>
+      </ul>
+
       <h2>Renewal and cancelling</h2>
       <ul>
         <li>A subscription renews automatically at the end of each period, monthly or yearly, until you cancel it.</li>
@@ -67,7 +92,7 @@ export default function TermsOfSalePage() {
           You can cancel at any time from Polar’s customer portal, which your account page on xomoni.com opens. Your
           plan stays until the end of the period you have paid for, and you aren’t charged again.
         </li>
-        <li>A one-time pass ends by itself: there is nothing to cancel.</li>
+        <li>A one-time pass, or the advanced level of the tests, ends by itself: there is nothing to cancel.</li>
         <li>Deleting your Xomoni account cancels your subscription first.</li>
       </ul>
 

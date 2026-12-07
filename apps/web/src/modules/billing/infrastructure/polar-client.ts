@@ -1,6 +1,6 @@
 import 'server-only';
 // The one adapter that calls Polar's API (ADR-0042, decision 1), with `fetch` and no SDK: a checkout, a customer
-// portal session, an account's subscriptions, and revoking one. A checkout names the Supabase user id as Polar's
+// portal session, an account's subscriptions and orders, and revoking a subscription. A checkout names the Supabase user id as Polar's
 // `external_customer_id` and nothing else about the person; no X content goes to Polar. Every request carries the
 // server's access token and ends after `timeoutMs`; Polar's answers are read for the few fields used, and its errors
 // become our codes, never its words. The tests hand it the fake Polar (`apps/web/test/fakes/polar.ts`).
@@ -25,6 +25,8 @@ export interface PolarApi {
   createPortal(userId: string, returnUrl: string): Promise<PolarAnswer<{ url: string }>>;
   /** The account's subscriptions on Polar, in Polar's shape, newest change first (at most 10). */
   subscriptionsOf(userId: string): Promise<PolarAnswer<unknown[]>>;
+  /** The account's orders on Polar, in Polar's shape, newest first (at most 20): for the advanced level (#620). */
+  ordersOf(userId: string): Promise<PolarAnswer<unknown[]>>;
   /** Revokes a subscription at once; one already ended counts as done. */
   revokeSubscription(subscriptionId: string): Promise<PolarAnswer<null>>;
 }
@@ -45,6 +47,14 @@ const field = (value: unknown, name: string): string | null =>
   typeof value === 'object' && value !== null && typeof (value as Record<string, unknown>)[name] === 'string'
     ? ((value as Record<string, unknown>)[name] as string)
     : null;
+
+/** A page of Polar's list: its `items`, or unreachable when the answer has none. */
+function items(answer: PolarAnswer<unknown>): PolarAnswer<unknown[]> {
+  if (!answer.ok) return answer;
+  const list =
+    typeof answer.value === 'object' && answer.value !== null ? (answer.value as { items?: unknown }).items : null;
+  return Array.isArray(list) ? { ok: true, value: list } : { ok: false, failure: 'unreachable' };
+}
 
 /** Polar's API at `baseUrl` with `token`, through `fetch` (the fake one in tests). */
 export function polarApi({
@@ -108,11 +118,12 @@ export function polarApi({
 
     async subscriptionsOf(userId) {
       const query = new URLSearchParams({ external_customer_id: userId, limit: '10', sorting: '-modified_at' });
-      const answer = await call('GET', `/v1/subscriptions/?${query.toString()}`);
-      if (!answer.ok) return answer;
-      const items =
-        typeof answer.value === 'object' && answer.value !== null ? (answer.value as { items?: unknown }).items : null;
-      return Array.isArray(items) ? { ok: true, value: items } : { ok: false, failure: 'unreachable' };
+      return items(await call('GET', `/v1/subscriptions/?${query.toString()}`));
+    },
+
+    async ordersOf(userId) {
+      const query = new URLSearchParams({ external_customer_id: userId, limit: '20', sorting: '-created_at' });
+      return items(await call('GET', `/v1/orders/?${query.toString()}`));
     },
 
     async revokeSubscription(subscriptionId) {

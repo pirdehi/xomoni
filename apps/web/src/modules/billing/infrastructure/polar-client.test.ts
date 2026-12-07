@@ -1,4 +1,4 @@
-import { TEST_ACCESS_TOKEN, fakePolarFetch, subscriptionEvent } from '@test/fakes/polar';
+import { TEST_ACCESS_TOKEN, fakePolarFetch, orderEvent, subscriptionEvent } from '@test/fakes/polar';
 import { describe, expect, it } from 'vitest';
 import { POLAR_TIMEOUT_MS, polarApi } from './polar-client';
 
@@ -117,5 +117,16 @@ describe('polarApi (#421, ADR-0042)', () => {
     polar.failNext('server');
     expect(await api.revokeSubscription('sub_x')).toEqual({ ok: false, failure: 'unreachable' });
     expect(polar.revoked).toEqual([subscription.id]);
+  });
+
+  it('lists the account’s orders, newest first, for the advanced level (#620)', async () => {
+    const { polar, api } = client();
+    const order = orderEvent('order.paid', USER, { productId: 'prod_advanced_test' }).data;
+    polar.orders.set(USER, [order]);
+    expect(await api.ordersOf(USER)).toEqual({ ok: true, value: [order] });
+    expect(polar.requests.at(-1)!.path).toBe(`/v1/orders/?external_customer_id=${USER}&limit=20&sorting=-created_at`);
+    expect(await api.ordersOf('00000000-0000-4000-a000-0000000000ff')).toEqual({ ok: true, value: [] });
+    polar.failNext('unauthorized');
+    expect(await api.ordersOf(USER)).toEqual({ ok: false, failure: 'refused' });
   });
 });

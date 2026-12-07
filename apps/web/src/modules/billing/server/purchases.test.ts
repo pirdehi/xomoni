@@ -30,6 +30,9 @@ describe('billing’s server composition (#421)', () => {
     });
     vi.stubEnv('POLAR_API_URL', '');
     expect(billingUrls('/account/billing').api).toBe('https://api.polar.sh');
+    expect(billingUrls('/account/billing', 'advanced').success).toBe(
+      'http://localhost:3000/account/billing?checkout=advanced',
+    );
   });
 
   it('lets a deletion go ahead without Polar when the person never subscribed', async () => {

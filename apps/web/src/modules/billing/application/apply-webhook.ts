@@ -1,7 +1,13 @@
 // One delivery of Polar's webhook, end to end (#421, ADR-0042, decision 3): the size, the signature and its time, the
 // body, then the plan. Each event takes effect once: the store refuses a webhook id it has seen and an event older
 // than the plan. The answer tells Polar what to do next: 2xx stops its retries, a 500 asks for one.
-import { type BillingChange, type Catalog, type SkipReason, parsePolarEvent } from '../domain/polar-event';
+import {
+  type AdvancedChange,
+  type BillingChange,
+  type Catalog,
+  type SkipReason,
+  parsePolarEvent,
+} from '../domain/polar-event';
 
 /** The largest body taken: Polar's events are a few kilobytes; anything bigger is refused before it is read. */
 export const MAX_WEBHOOK_BODY = 512 * 1024;
@@ -23,6 +29,11 @@ export interface WebhookPorts {
   verify(headers: HeaderReader, body: string): Promise<SignatureCheck>;
   /** Writes one change through `apply_billing_event`. Throws when the database can't be asked. */
   apply(webhookId: string, change: BillingChange): Promise<StoreResult>;
+  /**
+   * Writes one order of the advanced level (#620) through `apply_advanced_purchase_event`. Throws when the database
+   * can't be asked.
+   */
+  applyAdvanced(webhookId: string, change: AdvancedChange): Promise<StoreResult>;
   /** Xomoni's products on Polar and the founders' discount. */
   catalog: Catalog;
 }
@@ -44,8 +55,9 @@ export interface WebhookAnswer {
 /**
  * Handles one delivery: 413 for a body over `MAX_WEBHOOK_BODY`; 401 for a bad signature or a time more than 5 minutes
  * away (nothing is read before the signature holds); 400 for a body that isn't one of Polar's events; 202 for an event
- * no plan depends on; 500 when the database can't be asked, so Polar sends it again; otherwise 200, with what the
- * store did (`applied`, `stale`, or `ignored` for a repeat).
+ * no plan or advanced order depends on; 500 when the database can't be asked, so Polar sends it again; otherwise 200,
+ * with what the store did (`applied`, `stale`, or `ignored` for a repeat). An order of the advanced level (#620) goes
+ * to its own writer, `applyAdvanced`.
  */
 export async function applyWebhook(ports: WebhookPorts, headers: HeaderReader, body: string): Promise<WebhookAnswer> {
   const answer = (
@@ -70,7 +82,10 @@ export async function applyWebhook(ports: WebhookPorts, headers: HeaderReader, b
   if (event.kind === 'skip') return answer(202, `skipped:${event.reason}`, signed.id, event.type);
 
   try {
-    const stored = await ports.apply(signed.id, event.change);
+    const stored =
+      event.kind === 'advanced'
+        ? await ports.applyAdvanced(signed.id, event.change)
+        : await ports.apply(signed.id, event.change);
     return answer(200, stored, signed.id, event.change.type);
   } catch {
     return answer(500, 'database_error', signed.id, event.change.type);

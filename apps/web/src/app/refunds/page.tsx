@@ -17,7 +17,7 @@ export default function RefundsPage() {
   return (
     <LegalPage
       title="Refund Policy"
-      updated="November 23, 2026"
+      updated="December 7, 2026"
       draft="Waiting for the maintainer’s approval. Nothing on this page is in force yet, and paid plans aren’t on sale."
     >
       <p>
@@ -30,6 +30,14 @@ export default function RefundsPage() {
       <p>
         If a plan isn’t for you, ask within 14 days of your first payment for it and you get all of it back, with no
         questions asked. The same goes for a one-time pass, within 14 days of buying it.
+      </p>
+
+      <h2>The advanced level of the tests</h2>
+      <p>
+        The advanced level of the brand tests is a one-time purchase, and so is its refresh. Ask within 14 days of
+        buying either and you get all of it back. A refund ends the advanced level at once: its sections close, and a
+        refunded refresh leaves the level out of date again. Your answers stay yours to read, export or delete. A refund
+        of part of a payment keeps the level open.
       </p>
 
       <h2>Renewals</h2>
@@ -52,8 +60,8 @@ export default function RefundsPage() {
 
       <h2>After a refund</h2>
       <p>
-        A refunded plan ends at once, and its features close. Nothing is deleted: your data stays in your browser, and
-        you can still export it.
+        A refunded plan, pass or advanced level ends at once, and its features close. Nothing is deleted: your data
+        stays in your browser, and you can still export it.
       </p>
 
       <h2>Chargebacks</h2>

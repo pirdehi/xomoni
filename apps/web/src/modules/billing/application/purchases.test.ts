@@ -1,4 +1,4 @@
-import { TEST_ACCESS_TOKEN, TEST_PRODUCTS, fakePolarFetch, subscriptionEvent } from '@test/fakes/polar';
+import { TEST_ACCESS_TOKEN, TEST_PRODUCTS, fakePolarFetch, orderEvent, subscriptionEvent } from '@test/fakes/polar';
 import { describe, expect, it, vi } from 'vitest';
 import type { PlanView } from '../domain/plan';
 import type { Catalog } from '../domain/polar-event';
@@ -17,6 +17,8 @@ const FREE: PlanView = { state: 'known', tier: 'free', status: null, validUntil:
 const CATALOG: Catalog = {
   products: new Map([[TEST_PRODUCTS.POLAR_PRODUCT_PLUS_MONTHLY, { tier: 'plus', source: 'subscription' }]]),
   foundingDiscountId: 'disc_founding',
+  advanced: new Map([[TEST_PRODUCTS.POLAR_PRODUCT_ADVANCED, 'full']]),
+  advancedFoundingDiscountId: null,
 };
 
 function polarSetup() {
@@ -174,8 +176,15 @@ describe('refreshEntitlement (#421, CB.2.4)', () => {
   function refreshPorts(overrides: Partial<RefreshPorts> = {}) {
     const { fake, polar } = polarSetup();
     const apply = vi.fn(async () => 'applied' as const);
-    const ports: RefreshPorts = { polar, store: { apply }, catalog: CATALOG, allow: () => true, ...overrides };
-    return { fake, ports, apply };
+    const applyAdvanced = vi.fn<NonNullable<RefreshPorts['store']>['applyAdvanced']>(async () => 'applied');
+    const ports: RefreshPorts = {
+      polar,
+      store: { apply, applyAdvanced },
+      catalog: CATALOG,
+      allow: () => true,
+      ...overrides,
+    };
+    return { fake, ports, apply, applyAdvanced };
   }
 
   it('writes the newest subscription’s state through the same function as the webhook, with an id of its state', async () => {
@@ -200,6 +209,44 @@ describe('refreshEntitlement (#421, CB.2.4)', () => {
     expect(apply).not.toHaveBeenCalled();
   });
 
+  it('writes each order of the advanced level, paid or refunded, by an id of its state (#620)', async () => {
+    const { fake, ports, apply, applyAdvanced } = refreshPorts();
+    const bought = new Date('2026-11-01T10:00:00Z');
+    const refundedAt = new Date('2026-11-03T10:00:00Z');
+    fake.orders.set(USER, [
+      orderEvent('order.paid', USER, { productId: TEST_PRODUCTS.POLAR_PRODUCT_ADVANCED, id: 'ord_a', at: bought }).data,
+      orderEvent('order.refunded', USER, {
+        productId: TEST_PRODUCTS.POLAR_PRODUCT_ADVANCED,
+        id: 'ord_b',
+        status: 'refunded',
+        at: refundedAt,
+        createdAt: bought,
+      }).data,
+      orderEvent('order.paid', USER, { productId: TEST_PRODUCTS.POLAR_PRODUCT_PLUS_PASS, id: 'ord_pass' }).data,
+      orderEvent('order.paid', '00000000-0000-4000-a000-0000000000ff', {
+        productId: TEST_PRODUCTS.POLAR_PRODUCT_ADVANCED,
+        id: 'ord_other',
+      }).data,
+    ]);
+    applyAdvanced.mockResolvedValueOnce('ignored').mockResolvedValueOnce('applied');
+    expect(await refreshEntitlement(ports, USER)).toEqual({ ok: true, result: 'applied' });
+    expect(apply).not.toHaveBeenCalled();
+    expect(applyAdvanced.mock.calls.map(([id, change]) => [id, change.orderId, change.refunded])).toEqual([
+      [`refresh:ord_a:paid:${bought.getTime()}`, 'ord_a', false],
+      [`refresh:ord_b:refunded:${refundedAt.getTime()}`, 'ord_b', true],
+    ]);
+  });
+
+  it('says what the store said when nothing changed, and that Polar is unreachable when its orders fail', async () => {
+    const { fake, ports, applyAdvanced } = refreshPorts();
+    fake.orders.set(USER, [orderEvent('order.paid', USER, { productId: TEST_PRODUCTS.POLAR_PRODUCT_ADVANCED }).data]);
+    applyAdvanced.mockResolvedValue('ignored');
+    expect(await refreshEntitlement(ports, USER)).toEqual({ ok: true, result: 'ignored' });
+    const down = refreshPorts();
+    down.ports.polar = { ...down.ports.polar!, ordersOf: async () => ({ ok: false, failure: 'unreachable' }) };
+    expect(await refreshEntitlement(down.ports, USER)).toEqual({ ok: false, code: 'polar_unreachable' });
+  });
+
   it('asks Polar at most as often as the limit allows', async () => {
     const { ports, fake } = refreshPorts({ allow: () => false });
     expect(await refreshEntitlement(ports, USER)).toEqual({ ok: false, code: 'too_soon' });
@@ -218,7 +265,9 @@ describe('refreshEntitlement (#421, CB.2.4)', () => {
     const down = refreshPorts();
     down.fake.failNext('server');
     expect(await refreshEntitlement(down.ports, USER)).toEqual({ ok: false, code: 'polar_unreachable' });
-    const failing = refreshPorts({ store: { apply: () => Promise.reject(new Error('db')) } });
+    const failing = refreshPorts({
+      store: { apply: () => Promise.reject(new Error('db')), applyAdvanced: () => Promise.reject(new Error('db')) },
+    });
     failing.fake.subscriptions.set(USER, [subscriptionEvent('subscription.active', USER).data]);
     expect(await refreshEntitlement(failing.ports, USER)).toEqual({ ok: false, code: 'unavailable' });
   });

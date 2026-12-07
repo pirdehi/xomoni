@@ -3,7 +3,7 @@
 // deleted. Paying never starts, resumes or approves anything on X (ADR-0006). Polar and the stores are ports.
 import { type BillingErrorCode, type Purchase, isPolarPage } from '../domain/checkout';
 import { type PlanView, hasPaidPlan } from '../domain/plan';
-import { type BillingChange, type Catalog, parsePolarEvent } from '../domain/polar-event';
+import { type AdvancedChange, type BillingChange, type Catalog, parsePolarEvent } from '../domain/polar-event';
 import type { StoreResult } from './apply-webhook';
 
 /** How a call to Polar failed (`infrastructure/polar-client.ts`). */
@@ -23,6 +23,7 @@ export interface PolarPort {
   }): Promise<PolarAnswer<{ url: string }>>;
   createPortal(userId: string, returnUrl: string): Promise<PolarAnswer<{ url: string }>>;
   subscriptionsOf(userId: string): Promise<PolarAnswer<unknown[]>>;
+  ordersOf(userId: string): Promise<PolarAnswer<unknown[]>>;
   revokeSubscription(subscriptionId: string): Promise<PolarAnswer<null>>;
 }
 
@@ -100,7 +101,10 @@ export async function openPortal(polar: PolarPort | null, urls: BillingUrls, use
 /** What *Refresh* needs: Polar, the writer of plans, the products, and a limit of one refresh a minute per person. */
 export interface RefreshPorts {
   polar: PolarPort | null;
-  store: { apply(webhookId: string, change: BillingChange): Promise<StoreResult> } | null;
+  store: {
+    apply(webhookId: string, change: BillingChange): Promise<StoreResult>;
+    applyAdvanced(webhookId: string, change: AdvancedChange): Promise<StoreResult>;
+  } | null;
   catalog: Catalog;
   /** True at most once a minute for one person; records the attempt. */
   allow(userId: string): boolean;
@@ -110,27 +114,51 @@ export interface RefreshPorts {
 export type RefreshResult = { ok: true; result: StoreResult | 'nothing' } | { ok: false; code: BillingErrorCode };
 
 /**
- * Asks Polar for the signed-in person's subscriptions and writes the newest one's state through the same
- * `apply_billing_event` as the webhook (ADR-0042), for when an event was lost. Its ledger id names the subscription and
- * its last change, so asking again for the same state changes nothing. At most once a minute per person.
+ * Asks Polar for the signed-in person's subscriptions and orders, and writes through the same functions as the webhook
+ * (ADR-0042), for when an event was lost: the newest subscription's state, and each order of the advanced level (#620),
+ * paid or refunded. Each ledger id names the subscription or the order and its last change, so asking again for the
+ * same state changes nothing. `applied` when anything changed, else what the store said of the first, else `nothing`.
+ * At most once a minute per person.
  */
 export async function refreshEntitlement(ports: RefreshPorts, userId: string): Promise<RefreshResult> {
   if (!ports.polar || !ports.store) return { ok: false, code: 'not_configured' };
   if (!ports.allow(userId)) return { ok: false, code: 'too_soon' };
-  const answer = await ports.polar.subscriptionsOf(userId);
-  if (!answer.ok) return { ok: false, code: fromPolar(answer.failure) };
-  for (const data of answer.value) {
+  const [subscriptions, orders] = await Promise.all([
+    ports.polar.subscriptionsOf(userId),
+    ports.polar.ordersOf(userId),
+  ]);
+  if (!subscriptions.ok) return { ok: false, code: fromPolar(subscriptions.failure) };
+  if (!orders.ok) return { ok: false, code: fromPolar(orders.failure) };
+  const account = userId.toLowerCase();
+  const writes: (() => Promise<StoreResult>)[] = [];
+  const store = ports.store;
+
+  for (const data of subscriptions.value) {
     const parsed = parsePolarEvent({ type: 'subscription.updated', data }, ports.catalog);
     // Only the account's own subscriptions: Polar was asked by this account's id, and the event must name it too.
-    if (parsed.kind !== 'change' || parsed.change.userId !== userId.toLowerCase()) continue;
-    const id = `refresh:${parsed.change.polarSubscriptionId ?? 'none'}:${Date.parse(parsed.change.at)}`;
-    try {
-      return { ok: true, result: await ports.store.apply(id, parsed.change) };
-    } catch {
-      return { ok: false, code: 'unavailable' };
-    }
+    if (parsed.kind !== 'change' || parsed.change.userId !== account) continue;
+    const { change } = parsed;
+    writes.push(() => store.apply(`refresh:${change.polarSubscriptionId ?? 'none'}:${Date.parse(change.at)}`, change));
+    break;
   }
-  return { ok: true, result: 'nothing' };
+  for (const data of orders.value) {
+    const refunded = typeof data === 'object' && data !== null && (data as { status?: unknown }).status === 'refunded';
+    const parsed = parsePolarEvent({ type: refunded ? 'order.refunded' : 'order.paid', data }, ports.catalog);
+    if (parsed.kind !== 'advanced' || parsed.change.userId !== account) continue;
+    const { change } = parsed;
+    const state = change.refunded ? 'refunded' : 'paid';
+    writes.push(() => store.applyAdvanced(`refresh:${change.orderId}:${state}:${Date.parse(change.at)}`, change));
+  }
+
+  const results: StoreResult[] = [];
+  try {
+    for (const write of writes) results.push(await write());
+  } catch {
+    return { ok: false, code: 'unavailable' };
+  }
+  const [first] = results;
+  if (first === undefined) return { ok: true, result: 'nothing' };
+  return { ok: true, result: results.includes('applied') ? 'applied' : first };
 }
 
 /** The statuses of Polar's under which a subscription can still charge. */

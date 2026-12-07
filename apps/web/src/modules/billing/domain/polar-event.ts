@@ -3,6 +3,11 @@
 // the right types. It keeps only what `entitlements` holds: the account's id, the plan, its status and dates, and
 // Polar's ids. Never an email, a name or an address, which Polar's payload also carries. Pure: the products and the
 // founders' discount come from the server's configuration as arguments.
+//
+// The advanced level of the brand tests (#620) is a one-time order too: `order.paid` records it, valid six months from
+// its purchase (`advancedValidUntil`), and `order.refunded` ends it. Its products and its founding discount are their
+// own part of the catalog.
+import { type AdvancedKind, advancedValidUntil } from './advanced';
 
 /** A paid plan. */
 export type PaidTier = 'plus' | 'pro';
@@ -17,6 +22,32 @@ export type Product = { tier: PaidTier; source: 'subscription' } | { tier: PaidT
 export interface Catalog {
   products: ReadonlyMap<string, Product>;
   foundingDiscountId: string | null;
+  /** The advanced level's products (#620): the level itself (`full`) and its refresh, at half the price. */
+  advanced: ReadonlyMap<string, AdvancedKind>;
+  /** The advanced level's founding discount on Polar, while it is set. */
+  advancedFoundingDiscountId: string | null;
+}
+
+/** One order of the advanced level, in the shape `apply_advanced_purchase_event` takes. Times are ISO 8601. */
+export interface AdvancedChange {
+  /** Polar's event type, kept in the ledger. */
+  type: string;
+  /** When Polar made the change: an older one never undoes a newer one. */
+  at: string;
+  /** The Xomoni account, from the customer's `external_id`. */
+  userId: string;
+  /** Polar's order id. */
+  orderId: string;
+  kind: AdvancedKind;
+  /** When the order was made: its six months count from here. */
+  purchasedAt: string;
+  /** Six calendar months after `purchasedAt` (`advancedValidUntil`). */
+  validUntil: string;
+  /** Refunded in full: the level it bought ends now. */
+  refunded: boolean;
+  /** Bought with the advanced level's founding discount. */
+  founding: boolean;
+  polarCustomerId: string;
 }
 
 /** One change to an account's plan, in the shape `apply_billing_event` takes. Times are ISO 8601. */
@@ -49,11 +80,16 @@ export type SkipReason =
   /** A subscription not paid for yet (`incomplete`), or an order not paid. */
   | 'not_paid'
   /** An order of a subscription, which its own subscription events cover. */
-  | 'subscription_order';
+  | 'subscription_order'
+  /** A part of an advanced order refunded: the level stays, as only a full refund ends it. */
+  | 'partial_refund';
 
 /** What a webhook's body is: a change to apply, an event to answer and skip, or not one of Polar's events at all. */
 export type ParsedEvent =
-  { kind: 'change'; change: BillingChange } | { kind: 'skip'; type: string; reason: SkipReason } | { kind: 'invalid' };
+  | { kind: 'change'; change: BillingChange }
+  | { kind: 'advanced'; change: AdvancedChange }
+  | { kind: 'skip'; type: string; reason: SkipReason }
+  | { kind: 'invalid' };
 
 /** The subscription events that act on a plan. */
 export const SUBSCRIPTION_EVENTS = [
@@ -188,6 +224,12 @@ function parseOrder(type: string, data: Fields, catalog: Catalog): ParsedEvent {
   if (data.billing_reason !== 'purchase' || data.subscription_id !== null)
     return { kind: 'skip', type, reason: 'subscription_order' };
   if (account.userId === null) return { kind: 'skip', type, reason: 'no_account' };
+  const advanced = typeof data.product_id === 'string' ? catalog.advanced.get(data.product_id) : undefined;
+  if (advanced)
+    return parseAdvancedOrder(type, data, catalog, advanced, bought, {
+      userId: account.userId,
+      customerId: account.customerId,
+    });
   const product = typeof data.product_id === 'string' ? catalog.products.get(data.product_id) : undefined;
   if (!product || product.source !== 'pass') return { kind: 'skip', type, reason: 'unknown_product' };
 
@@ -213,10 +255,42 @@ function parseOrder(type: string, data: Fields, catalog: Catalog): ParsedEvent {
   };
 }
 
+/** An order of the advanced level (#620): paid opens it for six months from its purchase, refunded in full ends it. */
+function parseAdvancedOrder(
+  type: string,
+  data: Fields,
+  catalog: Catalog,
+  kind: AdvancedKind,
+  bought: string,
+  { userId, customerId }: { userId: string; customerId: string },
+): ParsedEvent {
+  // The order's id is the row's key: it must be one of Polar's ids.
+  if (typeof data.id !== 'string' || !POLAR_ID.test(data.id)) return { kind: 'invalid' };
+  const refunded = type === 'order.refunded';
+  if (refunded && data.status === 'partially_refunded') return { kind: 'skip', type, reason: 'partial_refund' };
+  if (refunded ? data.status !== 'refunded' : data.status !== 'paid') return { kind: 'skip', type, reason: 'not_paid' };
+  return {
+    kind: 'advanced',
+    change: {
+      type,
+      at: time(data.modified_at) ?? bought,
+      userId,
+      orderId: data.id,
+      kind,
+      purchasedAt: bought,
+      validUntil: advancedValidUntil(new Date(bought)).toISOString(),
+      refunded,
+      founding: data.discount_id !== null && data.discount_id === catalog.advancedFoundingDiscountId,
+      polarCustomerId: customerId,
+    },
+  };
+}
+
 /**
  * The change one of Polar's webhook bodies makes to a plan. Not an object with a `type` and a `data` object: invalid.
  * A type no plan depends on: skipped. A subscription or pass event whose fields aren't what Polar sends: invalid;
  * one for no Xomoni account, another product, an unpaid subscription or order, or a subscription's own order: skipped.
+ * An order of the advanced level (#620) is its own kind of answer, `advanced`.
  */
 export function parsePolarEvent(body: unknown, catalog: Catalog): ParsedEvent {
   if (!isObject(body) || typeof body.type !== 'string' || !TYPE.test(body.type) || !isObject(body.data))

@@ -67,8 +67,9 @@ const page = (title: string, body: string) =>
 /**
  * Starts the fake Polar on 127.0.0.1 (`port`, or one the system picks). A checkout's page (`url` in Polar's answer)
  * offers *Pay* and *Back*, as Polar's does. *Pay* sends the signed event Polar would to `webhookUrl` (the tests' secret
- * unless given): `subscription.active` for a subscription, `order.paid` for the one-time pass. The account then has
- * that subscription when asked, and the browser goes to the checkout's `success_url`. *Back* goes to its
+ * unless given): `subscription.active` for a subscription, `order.paid` for the one-time pass and for the advanced
+ * level or its refresh (#620), each order with an id of its own. The account then has that subscription, or that order
+ * of the advanced level, when asked, and the browser goes to the checkout's `success_url`. *Back* goes to its
  * `return_url`, paying nothing. With `deliver: false`, *Pay* sends no event, as when Polar's webhook is late.
  */
 export async function startFakePolar({
@@ -92,17 +93,26 @@ export async function startFakePolar({
 
   /** Pays `checkout`: the account's subscription or pass, and Polar's event for it unless held back. */
   async function pay(checkout: FakeCheckout) {
+    const advanced = (
+      [TEST_PRODUCTS.POLAR_PRODUCT_ADVANCED, TEST_PRODUCTS.POLAR_PRODUCT_ADVANCED_REFRESH] as string[]
+    ).includes(checkout.productId);
     const pass = checkout.productId === TEST_PRODUCTS.POLAR_PRODUCT_PLUS_PASS;
-    const event = pass
-      ? orderEvent('order.paid', checkout.externalCustomerId, {
-          productId: checkout.productId,
-          discountId: checkout.discountId,
-        })
-      : subscriptionEvent('subscription.active', checkout.externalCustomerId, {
-          productId: checkout.productId,
-          discountId: checkout.discountId,
-        });
-    if (!pass) server.api.subscriptions.set(checkout.externalCustomerId, [event.data]);
+    const event =
+      pass || advanced
+        ? orderEvent('order.paid', checkout.externalCustomerId, {
+            productId: checkout.productId,
+            discountId: checkout.discountId,
+            // Each order its own id, as Polar gives them: a refresh is a second order of the same account.
+            ...(advanced ? { id: `ord_${checkout.id}` } : {}),
+          })
+        : subscriptionEvent('subscription.active', checkout.externalCustomerId, {
+            productId: checkout.productId,
+            discountId: checkout.discountId,
+          });
+    if (advanced) {
+      const orders = server.api.orders.get(checkout.externalCustomerId) ?? [];
+      server.api.orders.set(checkout.externalCustomerId, [event.data, ...orders]);
+    } else if (!pass) server.api.subscriptions.set(checkout.externalCustomerId, [event.data]);
     if (!deliver) return;
     const { headers, body } = signTestEvent(event, { secret });
     const status = await fetch(webhookUrl, {

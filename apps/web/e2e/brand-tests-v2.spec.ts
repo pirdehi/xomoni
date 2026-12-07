@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { createConfirmedUser } from './support/admin';
-import { brandBookOff, brandPerson } from './support/brand';
+import { brandBookOff, brandPerson, seedBrandStage } from './support/brand';
 import {
   V2_TESTS,
   postV2Answers,
@@ -249,7 +249,9 @@ test.describe('the five tests’ pages (#617)', { tag: ['@task-617'] }, () => {
   test('S617-12 a visitor is sent to sign in and back, and the route refuses them', async ({ page }) => {
     await seedV2Tests();
     const email = uniqueEmail('brand-v2-visitor');
-    await createConfirmedUser(email, PASSWORD);
+    // Agreed already, as the person a link to a test is for: one who never agreed is sent to the start page after
+    // signing in, which S617-17 proves.
+    await seedBrandStage(await createConfirmedUser(email, PASSWORD), 'started');
     await page.goto('/brand/tests/v2/personality');
     await expect(page).toHaveURL(/\/login\?next=%2Fbrand%2Ftests%2Fv2%2Fpersonality$/);
     const refused = await postV2Answers(page, {
@@ -262,6 +264,7 @@ test.describe('the five tests’ pages (#617)', { tag: ['@task-617'] }, () => {
     await passwordInput(page).fill(PASSWORD);
     await submit(page, 'Sign in');
     await expect(page).toHaveURL(/\/brand\/tests\/v2\/personality$/);
+    await expect(page.getByRole('heading', { level: 1, name: V2_TESTS.personality })).toBeVisible();
   });
 
   test('S617-13 another person sees nothing of a take, and can’t write in it', async ({ page, browser }) => {
@@ -514,13 +517,13 @@ test.describe('the five tests’ pages (#617)', { tag: ['@task-617'] }, () => {
     await open.click();
     await page
       .getByRole('radiogroup', { name: 'Synthetic mood question before.' })
-      .getByRole('radio', { name: 'Good' })
+      .getByRole('radio', { name: 'Good', exact: true })
       .check();
     await page.getByRole('textbox', { name: /Synthetic shadow prompt 1/ }).fill('A made-up reflection.');
     await page.getByRole('textbox', { name: /Synthetic shadow prompt 1/ }).blur();
     await page
       .getByRole('radiogroup', { name: 'Synthetic mood question after.' })
-      .getByRole('radio', { name: 'Low' })
+      .getByRole('radio', { name: 'Low', exact: true })
       .check();
     const support = page.getByRole('status', { name: 'Take a moment' });
     await expect(support).toBeVisible();

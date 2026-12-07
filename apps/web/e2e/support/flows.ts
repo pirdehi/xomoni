@@ -7,6 +7,9 @@ export const PASSWORD = 'first password 1';
 /** A second password that meets the policy. */
 export const NEW_PASSWORD = 'second password 2';
 
+/** What the sign-in form says when the auth server fails on its side (not a wrong password). */
+const SERVER_ERROR = 'Something went wrong on our side. Try again in a moment.';
+
 /** A fresh address per test, so tests never share an account or an inbox. */
 export function uniqueEmail(label: string): string {
   // A random suffix from the platform's secure generator: CodeQL rightly flags Math.random near credentials.
@@ -99,10 +102,21 @@ export async function signIn(page: Page, email: string, password: string, path =
  * Signs in from the sign-in page and opens the dashboard's Overview, as the dashboard's own tests start. A sign-in that
  * asks for no page lands home (#565): the brand roadmap while the brand book is on, as in the tests' build, or the
  * dashboard itself while a test has it off; from the roadmap, the dashboard is opened.
+ *
+ * This is a test's setup, not what it proves: when the local stack's auth server answers the password sign-in with a
+ * 500 of its own (`unexpected_failure`, seen once under CI's load in run 47800509587, before any password check), the
+ * form says "Something went wrong on our side. Try again in a moment.", and the helper does what it says, once. A
+ * wrong password, a refused account or a second failure still fails the test.
  */
 export async function signInToDashboard(page: Page, email: string, password: string): Promise<void> {
+  const home = /\/(brand|dashboard)$/;
+  const serverError = page.getByRole('alert').filter({ hasText: SERVER_ERROR, visible: true });
   await signIn(page, email, password);
-  await expect(page).toHaveURL(/\/(brand|dashboard)$/);
+  await expect
+    .poll(async () => home.test(new URL(page.url()).pathname) || (await serverError.count()) > 0, { timeout: 15_000 })
+    .toBe(true);
+  if (!home.test(new URL(page.url()).pathname)) await submit(page, 'Sign in');
+  await expect(page).toHaveURL(home);
   if (new URL(page.url()).pathname !== '/dashboard') await page.goto('/dashboard');
   await expectDashboard(page);
 }

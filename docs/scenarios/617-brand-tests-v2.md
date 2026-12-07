@@ -108,7 +108,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 ## S617-12 · security
 
-- Given a visitor who isn't signed in
+- Given a visitor who isn't signed in, whose account has agreed to the brand book's consent
 - When they open a test's page, or post answers to /api/brand/v2/answers
 - Then the page sends them to sign in and the route answers 401
 - And once signed in, they are back on the test's page

@@ -1,6 +1,6 @@
 // The five tests' words on their pages (#617), in one place: the levels, the privacy note under a private prompt, the
-// advanced level's locked preview (a neutral call to action, never a price: #620 sets the price in configuration), the
-// support card after a low mood, and the sources' heading.
+// way on to the advanced level (open to everyone until the payment task, #620: no price, no paywall), the support
+// card after a low mood, and the sources' heading.
 
 /** The words of the five tests' pages. */
 export const V2_WORDS = {
@@ -13,11 +13,8 @@ export const V2_WORDS = {
   advancedDone: 'Advanced level done',
   doneLead: 'Your answers are saved. Your report is on its way in a coming update.',
   continueAdvanced: 'Continue to advanced',
-  lockedTitle: 'Advanced level',
-  lockedLead: 'Goes deeper and continues where basic stopped, so nothing you answered is asked again.',
-  lockedCta: 'Available with Advanced',
-  lockedNote: 'The advanced level opens with Xomoni’s paid plan for the brand tests, coming soon.',
-  expiredNote: 'Your Advanced access has ended. Renewing it opens the advanced level again.',
+  advancedLead:
+    'The advanced level goes deeper and continues where basic stopped, so nothing you answered is asked again:',
   sourcesTitle: 'Scientific and research sources',
   supportTitle: 'Take a moment',
   supportText:

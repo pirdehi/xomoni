@@ -83,7 +83,7 @@ export function fakeTestsV2Deps(
     requireViewer: () => Promise.resolve({ id: ADA_ID }),
     currentViewer: () => Promise.resolve({ id: ADA_ID }),
     store: () => Promise.resolve(store),
-    access: { advancedAccess: () => Promise.resolve('none') },
+    access: { advancedAccess: () => Promise.resolve('active') },
     ...overrides,
   };
 }

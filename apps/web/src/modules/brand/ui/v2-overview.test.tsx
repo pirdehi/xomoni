@@ -7,7 +7,7 @@ import { sampleCards } from './v2-sample';
 
 describe('TestsV2Overview (#617)', () => {
   it('lists each test with its state, each level’s size and its way in', () => {
-    render(<TestsV2Overview cards={sampleCards()} access="none" />);
+    render(<TestsV2Overview cards={sampleCards()} />);
     expect(screen.getByRole('heading', { level: 1, name: V2_WORDS.overviewTitle })).toBeInTheDocument();
     const first = screen.getByRole('region', { name: /^1\. Sample: your personality/ });
     expect(within(first).getByText('Not started')).toBeInTheDocument();
@@ -19,13 +19,11 @@ describe('TestsV2Overview (#617)', () => {
     const third = screen.getByRole('region', { name: /^3\./ });
     expect(within(third).getByText('Basic done')).toBeInTheDocument();
     expect(within(third).getByRole('link', { name: /Open/ })).toBeInTheDocument();
-    expect(within(third).getByText(/Advanced level: Available with Advanced/)).toBeInTheDocument();
+    expect(screen.queryByText(/Available with|locked/i)).toBeNull();
   });
 
-  it('shows no lock with the paid level, and says when no test is open', () => {
-    const { rerender } = render(<TestsV2Overview cards={sampleCards()} access="active" />);
-    expect(screen.queryByText(/Available with Advanced/)).toBeNull();
-    rerender(<TestsV2Overview cards={[]} access="none" />);
+  it('says when no test is open', () => {
+    render(<TestsV2Overview cards={[]} />);
     expect(screen.getByText(/No tests are open just now/)).toBeInTheDocument();
   });
 

@@ -6,19 +6,30 @@ import { BASIC_ANSWERS, V2_KEY, V2_TAKE_ID, v2Take } from '@test/fakes/brand-v2'
 import { SAMPLE_PUBLIC_TEST } from '../domain/sample-test-v2';
 import { continueTestV2Advanced, finishTestV2, startTestV2 } from '../server/actions';
 import { V2_WORDS } from './v2-content';
-import { TestV2Page } from './v2-test-page';
+import { TestV2Page, takeKey } from './v2-test-page';
 
 vi.mock('../server/actions', () => ({ startTestV2: vi.fn(), finishTestV2: vi.fn(), continueTestV2Advanced: vi.fn() }));
+
+describe('takeKey (#617)', () => {
+  it('changes when the take’s answers, level or state change, so the runner opens afresh', () => {
+    const base = takeKey(v2Take({ answers: { v01: 4 } }));
+    expect(takeKey(v2Take({ answers: { v01: 4 } }))).toBe(base);
+    expect(takeKey(v2Take({ answers: { v01: 5 } }))).not.toBe(base);
+    expect(takeKey(v2Take({ answers: { v01: 4 }, level: 'advanced' }))).not.toBe(base);
+    expect(takeKey(v2Take({ answers: { v01: 4 }, status: 'completed' }))).not.toBe(base);
+  });
+});
 
 describe('TestV2Page (#617)', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('before a take: what the test is, basic free, Start, advanced locked, and its sources', async () => {
+  it('before a take: what the test is, basic free, Start, what advanced adds after it, and its sources', async () => {
     vi.mocked(startTestV2).mockResolvedValue({ error: 'This test isn’t available right now.' });
-    render(<TestV2Page test={SAMPLE_PUBLIC_TEST} take={null} access="none" />);
+    render(<TestV2Page test={SAMPLE_PUBLIC_TEST} take={null} access="active" />);
     expect(screen.getByRole('heading', { level: 2, name: 'Basic level, free' })).toBeInTheDocument();
     expect(screen.getByText(/14 questions, about 6 minutes/)).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: V2_WORDS.lockedTitle })).toBeInTheDocument();
+    expect(screen.getByText(/the advanced level: 10 more questions/)).toBeInTheDocument();
+    expect(screen.queryByText(/Available with|locked/i)).toBeNull();
     expect(screen.getByRole('region', { name: V2_WORDS.sourcesTitle })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Start the basic level' }));
     expect(startTestV2).toHaveBeenCalledWith(V2_KEY);
@@ -27,7 +38,7 @@ describe('TestV2Page (#617)', () => {
 
   it('says calmly when the request didn’t get through', async () => {
     vi.mocked(startTestV2).mockRejectedValue(new TypeError('offline'));
-    render(<TestV2Page test={SAMPLE_PUBLIC_TEST} take={null} access="none" />);
+    render(<TestV2Page test={SAMPLE_PUBLIC_TEST} take={null} access="active" />);
     await userEvent.click(screen.getByRole('button', { name: 'Start the basic level' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/couldn’t save that|Check your connection/);
   });
@@ -36,7 +47,7 @@ describe('TestV2Page (#617)', () => {
     vi.mocked(finishTestV2).mockResolvedValue({});
     vi.mocked(continueTestV2Advanced).mockResolvedValue({});
     const { unmount } = render(
-      <TestV2Page test={SAMPLE_PUBLIC_TEST} take={v2Take({ answers: BASIC_ANSWERS })} access="none" />,
+      <TestV2Page test={SAMPLE_PUBLIC_TEST} take={v2Take({ answers: BASIC_ANSWERS })} access="active" />,
     );
     await userEvent.click(screen.getByRole('button', { name: 'Finish the basic level' }));
     await waitFor(() => expect(finishTestV2).toHaveBeenCalledWith(V2_KEY, V2_TAKE_ID));

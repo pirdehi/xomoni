@@ -6,9 +6,9 @@ crud: create, read, update, delete
 
 # The five tests' pages
 
-A signed-in person who agreed to the brand book's consent takes Xomoni's five tests at `/brand/tests/v2` (#617, [ADR-0060](../adr/0060-five-tests-basic-as-a-part-of-advanced.md)): each test starts at its free basic level, one page per part (Likert statements, most and least like me, cards sorted then ranked, two-pole sliders, written prompts, gated sections), every answer saved as it is given under the contract's keys and picked up where it stopped, on any device. A finished level shows its done state; the advanced level stays a locked preview with a neutral *Available with Advanced* until the paid level is the person's (#620). Each test page ends with its *Scientific and research sources*. The database checks every answer against its kind, the person's level and the session's owner.
+A signed-in person who agreed to the brand book's consent takes Xomoni's five tests at `/brand/tests/v2` (#617, [ADR-0060](../adr/0060-five-tests-basic-as-a-part-of-advanced.md)): each test starts at its free basic level, one page per part (Likert statements, most and least like me, cards sorted then ranked, two-pole sliders, written prompts, gated sections), every answer saved as it is given under the contract's keys and picked up where it stopped, on any device. A finished basic level shows its done state with what the advanced level adds and *Continue to advanced*, which goes on in the same take: payment comes last (the founder's decision of 2026-12-07), so the advanced level is open to every signed-in person until the payment task (#620) replaces the access port. Each test page ends with its *Scientific and research sources*. The database checks every answer against its kind, the person's level and the session's owner.
 
-The tests run against the local stack with the synthetic seed's made-up tests in contract v2 (`apps/web/test/fixtures/brand-seed-v2/instruments`), never the private ones. `playwright.config.ts` turns the brand book on and sets `BRAND_TESTS_V2=on`; a test turns the brand book off for its own browser with the tests' cookie. Nobody has the advanced level until #620, so the advanced pages and the gated sections (all advanced in the fixtures) are proven by pgTAP (`supabase/tests/database/brand_tests_v2_answers.test.sql`, which switches the access port on inside its transaction) and the component tests; the two manual scenarios below say so.
+The tests run against the local stack with the synthetic seed's made-up tests in contract v2 (`apps/web/test/fixtures/brand-seed-v2/instruments`), never the private ones. `playwright.config.ts` turns the brand book on and sets `BRAND_TESTS_V2=on`; a test turns the brand book off for its own browser with the tests' cookie. The access port's refusal (what the payment task will use) is proven by pgTAP (`supabase/tests/database/brand_tests_v2_answers.test.sql`, which switches the port inside its transaction) and the unit tests.
 
 ```bash
 supabase start
@@ -38,8 +38,8 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a person who answered every statement of the personality test's basic level
 - When they press Finish the basic level
-- Then the page says Basic level done, the advanced level shows as a locked preview with Available with Advanced and
-  no price, and there is no Continue to advanced
+- Then the page says Basic level done, says the advanced level asks 4 more questions, and offers Continue to advanced,
+  with no price, no lock and no call to buy anything
 - And the test's Scientific and research sources list its references and credit, each link opening in a new tab with
   rel nofollow noopener noreferrer
 - Test: apps/web/e2e/brand-tests-v2.spec.ts
@@ -163,7 +163,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 ## S617-19 · security
 
 - Given a person on the five tests' sample page, made for review
-- When they answer a question and switch the sample to With Advanced
+- When they answer a question
 - Then the page says All answers saved, and no request reaches the answers' routes: the sample keeps everything in
   the page
 - Test: apps/web/e2e/brand-tests-v2.spec.ts
@@ -203,16 +203,18 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 - Then the route answers 404, and both answers stay in the database
 - Test: apps/web/e2e/brand-tests-v2.spec.ts
 
-## S617-25 · happy
+## S617-25 · happy · update
 
-- Given a person who finished a test's basic level and has the advanced level (#620)
-- When they press Continue to advanced
-- Then the same take opens again at the advanced level, every basic answer kept, asking only the advanced questions
-- Manual: nobody has the advanced level until #620 provides it; pgTAP proves the database's path with the access port switched on, and the component tests the page's
+- Given a person who finished the personality test's basic level
+- When they press Continue to advanced, answer the four advanced statements and finish the advanced level
+- Then the same take is at the advanced level, the basic answers still chosen, and the page says Advanced level done
+- And the database holds all eight answers in that one take
+- Test: apps/web/e2e/brand-tests-v2.spec.ts
 
 ## S617-26 · happy
 
-- Given a person at the advanced level, on an optional gated section
-- When they tick every confirmation and 18 or over, open it, give their mood, write, and give a mood two points lower
-- Then the section's answers are saved, and a calm support card offers a helpline in a new tab
-- Manual: the fixtures' gated sections are advanced, which nobody can reach until #620; pgTAP proves the opt-in, the mood checks and leaving the section, and the component tests the support card
+- Given a person at the archetype and shadow test's advanced level, on its optional gated section
+- When they tick each box, open it, give their mood as Good, write a reflection, and give their mood after as Low
+- Then a calm support card offers a helpline, its link to findahelpline.com
+- And the database holds the opt-in with every confirmation, both moods and the reflection marked private
+- Test: apps/web/e2e/brand-tests-v2.spec.ts

@@ -42,7 +42,7 @@ export interface TestsV2Deps {
   readonly currentViewer: () => Promise<BrandViewer | null>;
   /** The store, as the signed-in person. */
   readonly store: () => Promise<TestsV2Store>;
-  /** The paid level's port (#620; a stub that says `none` until then). */
+  /** The paid level's port (#620; until then a stub that says `active` for everyone: payment comes last). */
   readonly access: AdvancedAccessPort;
 }
 
@@ -143,7 +143,7 @@ export async function finishTestV2Work(
   redirect(testV2Path(String(key)));
 }
 
-/** Continues the finished basic take to advanced, when the paid level is the person's; then its page. */
+/** Continues the finished basic take to advanced, while the access port says `active`; then its page. */
 export async function continueAdvancedWork(
   key: unknown,
   sessionId: unknown,

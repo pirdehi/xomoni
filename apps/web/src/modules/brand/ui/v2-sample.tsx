@@ -2,14 +2,14 @@
 // /brand/tests/v2/sample (#617): the five tests' pages drawn with a synthetic sample (`domain/sample-test-v2.ts`), for
 // the founder's review on a preview deployment that has no seeded tests. Nothing is sent or saved: answers live in
 // this page only, finishing and continuing are played here. Two views: the overview (one test not started, one in
-// progress, one done) and the test itself, with a switch to see it without or with the advanced level.
-import { Button, MessageBar, MessageBarBody, Radio, RadioGroup } from '@fluentui/react-components';
+// progress, one done) and the test itself, basic then advanced, open to everyone as on the site until payment.
+import { Button, MessageBar, MessageBarBody } from '@fluentui/react-components';
 import { ButtonLink } from '@/shared/ui/links';
 import { useMemo, useRef, useState } from 'react';
 import type { AnswersV2, JsonValue } from '../domain/answers-v2';
 import { BRAND_ROUTES } from '../domain/routes';
 import { SAMPLE_PUBLIC_TEST } from '../domain/sample-test-v2';
-import { type AdvancedAccess, type MyTestV2, type TakeV2, takeProgress } from '../domain/session-v2';
+import { type MyTestV2, type TakeV2, takeProgress } from '../domain/session-v2';
 import { useBrandStyles } from './brand-page';
 import { V2_WORDS } from './v2-content';
 import { TestsV2Overview, type V2OverviewCard } from './v2-overview';
@@ -63,7 +63,6 @@ export function sampleCards(): V2OverviewCard[] {
 /** The sample page. */
 export function TestsV2Sample({ view }: { view: SampleView }) {
   const s = useBrandStyles();
-  const [access, setAccess] = useState<AdvancedAccess>('none');
   const [take, setTake] = useState<TakeV2>(() => sampleTake());
   const [round, setRound] = useState(0);
   const cards = useMemo(() => sampleCards(), []);
@@ -96,18 +95,9 @@ export function TestsV2Sample({ view }: { view: SampleView }) {
         </ButtonLink>
       </nav>
       {view === 'overview' ? (
-        <TestsV2Overview cards={cards} access={access} hrefOf={() => TEST_ADDRESS} />
+        <TestsV2Overview cards={cards} hrefOf={() => TEST_ADDRESS} />
       ) : (
         <>
-          <RadioGroup
-            aria-label="Show the sample as"
-            layout="horizontal"
-            value={access}
-            onChange={(_, data) => setAccess(data.value === 'active' ? 'active' : 'none')}
-          >
-            <Radio value="none" label="Without Advanced" />
-            <Radio value="active" label="With Advanced" />
-          </RadioGroup>
           <div>
             <Button
               onClick={() => {
@@ -124,7 +114,7 @@ export function TestsV2Sample({ view }: { view: SampleView }) {
               key={round}
               test={SAMPLE_PUBLIC_TEST}
               take={take}
-              access={access}
+              access="active"
               send={send}
               backHref={BRAND_ROUTES.testsV2Sample}
               actions={{

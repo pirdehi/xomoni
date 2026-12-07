@@ -17,7 +17,7 @@ interface DbError {
 /**
  * The problem behind a database error from the five tests' functions and the answers' table (#617):
  * - the functions' hints: `consent_required`, `incomplete` (a question left, or basic not finished before advanced),
- *   `advanced_locked` (the paid level isn't the person's), and answers-v2.ts's codes from the answers' trigger
+ *   `advanced_locked` (the access port refused the advanced level), and answers-v2.ts's codes from the answers' trigger
  *   (`22023`), an answer that doesn't fit;
  * - `42501`: signed out or owing a code from an authenticator app; on the answers' table, a row Row Level Security
  *   refuses: a take finished meanwhile, or not the person's;

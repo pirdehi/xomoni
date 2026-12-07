@@ -18,7 +18,8 @@ import { expect, test } from './support/test';
 
 // The five tests' pages (#617), against the local stack with the synthetic seed's made-up tests in contract v2: the
 // overview, a test started at basic, every answer saved as it is given under the contract's keys and picked up where it
-// stopped, a level finished with its done state, the advanced level as a locked preview (no one has it until #620),
+// stopped, a level finished with its done state, the same take continued to advanced (open to everyone until the
+// payment task, #620), a gated section with its opt-in, mood checks and support card,
 // the sources list, and what the site refuses: an answer that doesn't fit, another person's take, a visitor, and
 // everything while the brand book is off. playwright.config.ts sets BRAND_TESTS_V2=on.
 
@@ -92,21 +93,18 @@ test.describe('the five tests’ pages (#617)', { tag: ['@task-617'] }, () => {
       });
   });
 
-  test('S617-03 finishing basic shows it done, advanced locked with no price, and the test’s sources', async ({
+  test('S617-03 finishing basic shows it done, the way on to advanced with no paywall, and the test’s sources', async ({
     page,
   }) => {
     const { id } = await v2Person(page, 'finish');
     await startV2Test(page, 'personality', V2_TESTS.personality);
     await answerPersonality(page);
     await page.getByRole('button', { name: 'Finish the basic level' }).click();
-    await expect(page.getByRole('heading', { name: 'Basic level done' })).toBeVisible();
-    const locked = page.getByRole('region', { name: 'Advanced level' });
-    await expect(locked.getByRole('button', { name: 'Available with Advanced' })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
-    await expect(locked).not.toContainText(/[$€£]/);
-    await expect(page.getByRole('button', { name: 'Continue to advanced' })).toHaveCount(0);
+    const done = page.getByRole('region', { name: 'Basic level done' });
+    await expect(done).toBeVisible();
+    await expect(done).toContainText('4 more questions');
+    await expect(done.getByRole('button', { name: 'Continue to advanced' })).toBeEnabled();
+    await expect(page.getByRole('main')).not.toContainText(/[$€£]|Available with|locked/i);
     const sources = page.getByRole('region', { name: 'Scientific and research sources' });
     const link = sources.getByRole('link').first();
     await expect(link).toHaveAttribute('rel', 'nofollow noopener noreferrer');
@@ -363,10 +361,9 @@ test.describe('the five tests’ pages (#617)', { tag: ['@task-617'] }, () => {
       if (request.url().includes('/api/brand/')) posts.push(request.url());
     });
     await page.goto('/brand/tests/v2/sample?view=test');
-    await expect(page.getByText(/nothing you answer here is saved/)).toBeVisible();
+    await expect(page.getByText(/^Sample for review/)).toBeVisible();
     await (await hydrated(page.getByRole('radio', { name: 'Like me', exact: true }).first())).check();
     await expect(page.getByText('All answers saved.')).toBeVisible();
-    await page.getByRole('radio', { name: 'With Advanced' }).check();
     expect(posts).toEqual([]);
   });
 
@@ -473,5 +470,76 @@ test.describe('the five tests’ pages (#617)', { tag: ['@task-617'] }, () => {
       await otherContext.close();
     }
     await expect.poll(() => storedV2Answers(session)).toEqual({ p01: 4, p02: 4 });
+  });
+
+  test('S617-25 after basic, the same take continues to advanced, every basic answer kept', async ({ page }) => {
+    const { id } = await v2Person(page, 'advanced');
+    await startV2Test(page, 'personality', V2_TESTS.personality);
+    await answerPersonality(page);
+    await page.getByRole('button', { name: 'Finish the basic level' }).click();
+    const basic = await take(id, 'personality');
+    await (await hydrated(page.getByRole('button', { name: 'Continue to advanced' }))).click();
+    await expect(page.getByText('Advanced level').first()).toBeVisible();
+    await expect(page.getByText('4 of 8 answered')).toBeVisible();
+    await expect(v2Statement(page, 1).getByRole('radio', { name: 'Agree', exact: true })).toBeChecked();
+    for (let number = 5; number <= 8; number++)
+      await v2Statement(page, number).getByRole('radio', { name: 'Disagree', exact: true }).check();
+    await expect(page.getByText('All answers saved.')).toBeVisible();
+    await page.getByRole('button', { name: 'Finish the advanced level' }).click();
+    await expect(page.getByRole('heading', { name: 'Advanced level done' })).toBeVisible();
+    expect(await take(id, 'personality')).toEqual({ id: basic.id, level: 'advanced', status: 'completed' });
+    await expect
+      .poll(() => storedV2Answers(basic.id))
+      .toEqual({ p01: 4, p02: 4, p03: 4, p04: 4, p05: 2, p06: 2, p07: 2, p08: 2 });
+  });
+
+  test('S617-26 a gated section opens after its boxes, checks the mood before and after, and offers support', async ({
+    page,
+  }) => {
+    const { id } = await v2Person(page, 'gated');
+    await startV2Test(page, 'archetype-shadow', 'Fixture archetype and shadow test');
+    for (let number = 1; number <= 4; number++)
+      await v2Statement(page, number).getByRole('radio', { name: 'Agree', exact: true }).check();
+    await page.getByRole('button', { name: 'Next' }).click();
+    await page.getByRole('radio', { name: 'Synthetic option 2' }).check();
+    await expect(page.getByText('All answers saved.')).toBeVisible();
+    await page.getByRole('button', { name: 'Finish the basic level' }).click();
+    await (await hydrated(page.getByRole('button', { name: 'Continue to advanced' }))).click();
+    await expect(page.getByText('Advanced level').first()).toBeVisible();
+    for (let step = 0; step < 3; step++) await page.getByRole('button', { name: 'Next' }).click();
+    await expect(page.getByRole('heading', { level: 2, name: 'Fixture shadow section' })).toBeVisible();
+    const open = page.getByRole('button', { name: 'Open this section' });
+    await expect(open).toHaveAttribute('aria-disabled', 'true');
+    for (const box of await page.getByRole('checkbox').all()) await box.check();
+    await open.click();
+    await page
+      .getByRole('radiogroup', { name: 'Synthetic mood question before.' })
+      .getByRole('radio', { name: 'Good' })
+      .check();
+    await page.getByRole('textbox', { name: /Synthetic shadow prompt 1/ }).fill('A made-up reflection.');
+    await page.getByRole('textbox', { name: /Synthetic shadow prompt 1/ }).blur();
+    await page
+      .getByRole('radiogroup', { name: 'Synthetic mood question after.' })
+      .getByRole('radio', { name: 'Low' })
+      .check();
+    const support = page.getByRole('status', { name: 'Take a moment' });
+    await expect(support).toBeVisible();
+    await expect(support.getByRole('link', { name: 'Find a helpline near you' })).toHaveAttribute(
+      'href',
+      'https://findahelpline.com',
+    );
+    await expect(page.getByText('All answers saved.')).toBeVisible();
+    const { id: session } = await take(id, 'archetype-shadow');
+    await expect
+      .poll(async () => {
+        const answers = await storedV2Answers(session);
+        return [answers.shadow, answers['mood-before'], answers.irritation, answers['mood-after']];
+      })
+      .toEqual([
+        { optIn: true, adult: true, confirmed: ['adult', 'opt-in'] },
+        4,
+        { text: 'A made-up reflection.', private: true },
+        2,
+      ]);
   });
 });

@@ -24,8 +24,6 @@ describe('TestsV2Sample (#617)', () => {
     await userEvent.click(screen.getAllByRole('radio', { name: 'Like me' })[0]!);
     await waitFor(() => expect(screen.getByText('All answers saved.')).toBeInTheDocument());
     expect(fetcher).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('radio', { name: 'With Advanced' }));
-    expect(screen.getByRole('radio', { name: 'With Advanced' })).toBeChecked();
     await userEvent.click(screen.getByRole('button', { name: 'Start the sample again' }));
     expect(screen.getAllByRole('radio', { name: 'Like me' })[0]).not.toBeChecked();
   });

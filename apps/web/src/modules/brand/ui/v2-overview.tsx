@@ -1,12 +1,11 @@
 'use client';
 // /brand/tests/v2 (#617): the five tests in the order they are taken, each with its state at each level, its progress,
 // how long each level takes, and one way in: *Start*, *Continue* where it stopped, or *Open* once done. The advanced
-// level shows as locked (a neutral *Available with Advanced*, never a price) unless the paid level is the person's.
+// level is open to everyone after basic until the payment task (#620).
 import { Badge, MessageBar, MessageBarBody, ProgressBar } from '@fluentui/react-components';
-import { LockClosed16Regular } from '@fluentui/react-icons';
 import { ButtonLink, TextLink } from '@/shared/ui/links';
 import { BRAND_ROUTES, testV2Path } from '../domain/routes';
-import type { AdvancedAccess, MyTestV2, TakeProgress, TestV2Listing } from '../domain/session-v2';
+import type { MyTestV2, TakeProgress, TestV2Listing } from '../domain/session-v2';
 import { useBrandStyles } from './brand-page';
 import { V2_WORDS } from './v2-content';
 
@@ -27,17 +26,7 @@ export function standing(card: V2OverviewCard): { label: string; color: 'informa
 }
 
 /** One test: what it is, where the person is with it, and the way in. */
-function Card({
-  card,
-  index,
-  access,
-  hrefOf,
-}: {
-  card: V2OverviewCard;
-  index: number;
-  access: AdvancedAccess;
-  hrefOf: (key: string) => string;
-}) {
+function Card({ card, index, hrefOf }: { card: V2OverviewCard; index: number; hrefOf: (key: string) => string }) {
   const s = useBrandStyles();
   const { listing, progress } = card;
   const take = card.test?.take ?? null;
@@ -85,11 +74,6 @@ function Card({
           )}
         </>
       )}
-      {!atAdvanced && access !== 'active' && (
-        <p className={s.note}>
-          <LockClosed16Regular aria-hidden /> Advanced level: {V2_WORDS.lockedCta}
-        </p>
-      )}
       <div className={s.row}>
         <ButtonLink href={hrefOf(listing.key)} appearance={take?.status === 'completed' ? 'secondary' : 'primary'}>
           {action}
@@ -103,11 +87,9 @@ function Card({
 /** The five tests' overview; `hrefOf` gives a test's address (the sample's own in the sample). */
 export function TestsV2Overview({
   cards,
-  access,
   hrefOf = testV2Path,
 }: {
   cards: readonly V2OverviewCard[];
-  access: AdvancedAccess;
   hrefOf?: (key: string) => string;
 }) {
   const s = useBrandStyles();
@@ -118,9 +100,7 @@ export function TestsV2Overview({
       {cards.length === 0 ? (
         <p className={s.text}>No tests are open just now. Come back soon.</p>
       ) : (
-        cards.map((card, index) => (
-          <Card key={card.listing.key} card={card} index={index} access={access} hrefOf={hrefOf} />
-        ))
+        cards.map((card, index) => <Card key={card.listing.key} card={card} index={index} hrefOf={hrefOf} />)
       )}
     </>
   );

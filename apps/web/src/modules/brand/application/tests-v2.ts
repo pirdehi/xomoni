@@ -1,7 +1,8 @@
 // The five tests' use cases (#617, ADR-0060): the overview with each test's progress per level, one test with the
 // person's latest take, starting at basic, saving answers (all or none, each checked against its question in the order
-// sent), finishing a level, and continuing to advanced, which only the paid level opens (#620's port; until it merges,
-// a stub that says `none`). Each returns its value or the problem to show; a store's failure becomes a problem here.
+// sent), finishing a level, and continuing to advanced when the access port says `active` (#620's port; payment comes
+// last, so until it merges a stub opens it to everyone). Each returns its value or the problem to show; a store's
+// failure becomes a problem here.
 // Nothing here computes or accepts a score: scoring is the server's, #618.
 import {
   ANSWER_V2_PROBLEMS,
@@ -24,7 +25,7 @@ import {
 import { type BrandProfile, hasCurrentConsent } from '../domain/start';
 import type { RateLimiter } from './ports';
 
-/** The paid level's port: #620 provides it; until then a stub that says `none` in production. */
+/** The paid level's port: #620 provides it; until then a stub that says `active` for everyone (no paywall). */
 export interface AdvancedAccessPort {
   advancedAccess(userId: string): Promise<AdvancedAccess>;
 }

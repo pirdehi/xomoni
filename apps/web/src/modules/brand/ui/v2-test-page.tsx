@@ -1,8 +1,9 @@
 'use client';
-// /brand/tests/v2/<test> (#617): one of the five tests for the signed-in person. Before a take, its intro, how long each
-// level takes and *Start*; with a take, the runner at its level (`v2-runner.tsx`), wired to the Server Actions that
-// finish a level and continue to advanced. The runner is keyed by the take's id, level and state, so a take that moved
-// on (finished, or continued to advanced) opens fresh. The test's sources close the page.
+// /brand/tests/v2/<test> (#617): one of the five tests for the signed-in person. Before a take, its intro, how long
+// the basic level takes, *Start*, and what the advanced level adds after it; with a take, the runner at its level
+// (`v2-runner.tsx`), wired to the Server Actions that finish a level and continue to advanced. The runner is keyed by
+// the take and its answers (`takeKey`), so a take that moved on (answered elsewhere, finished, or continued to
+// advanced) opens afresh at its first question left. The test's sources close the page.
 import { Button, MessageBar, MessageBarBody } from '@fluentui/react-components';
 import { useState, useTransition } from 'react';
 import type { PublicInstrumentV2 } from '../domain/instrument-v2';
@@ -12,7 +13,7 @@ import { continueTestV2Advanced, finishTestV2, startTestV2 } from '../server/act
 import { callAction } from './action-call';
 import { NonClinicalNote, useBrandStyles } from './brand-page';
 import { V2_WORDS } from './v2-content';
-import { AdvancedPreview, TestV2Runner } from './v2-runner';
+import { TestV2Runner, advancedCount } from './v2-runner';
 import { SourcesList } from './v2-sources';
 
 /** A test before its first take: what it is, and *Start*. */
@@ -61,10 +62,26 @@ export function TestV2Intro({
           </MessageBar>
         )}
       </section>
-      {access !== 'active' && <AdvancedPreview test={test} access={access} />}
+      {access === 'active' && (
+        <p className={s.muted}>
+          Then, if you like, the {V2_WORDS.level.advanced.toLowerCase()} level: {String(advancedCount(test))} more
+          questions, going on where basic stops.
+        </p>
+      )}
       <SourcesList test={test} />
     </>
   );
+}
+
+/**
+ * What the runner is keyed by: the take, its level and state, and the answers the server holds, so a page kept alive
+ * by the router (a link back to a test opened before) opens afresh whenever the take changed meanwhile, here or on
+ * another device, rather than showing what it held before.
+ */
+export function takeKey(take: TakeV2): string {
+  let hash = 0;
+  for (const char of JSON.stringify(take.answers)) hash = (Math.imul(hash, 31) + (char.codePointAt(0) ?? 0)) | 0;
+  return `${take.id}:${take.level}:${take.status}:${String(hash)}`;
 }
 
 /** One of the five tests: its intro, or the person's take of it. */
@@ -80,7 +97,7 @@ export function TestV2Page({
   if (!take) return <TestV2Intro test={test} access={access} onStart={() => callAction(() => startTestV2(test.key))} />;
   return (
     <TestV2Runner
-      key={`${take.id}:${take.level}:${take.status}`}
+      key={takeKey(take)}
       test={test}
       take={take}
       access={access}

@@ -7,7 +7,7 @@ import { ANSWERS_V2_API_PATH } from '../domain/answer-write-v2';
 import { SAMPLE_PUBLIC_TEST } from '../domain/sample-test-v2';
 import type { AdvancedAccess, TakeV2 } from '../domain/session-v2';
 import { V2_WORDS } from './v2-content';
-import { AdvancedPreview, TestV2Runner, advancedOnlyTitles } from './v2-runner';
+import { TestV2Runner, advancedCount, advancedOnlyTitles } from './v2-runner';
 
 /** The site's route, played: each post recorded and answered from `answers` in turn (then saved). */
 function serveAnswers(answers: { status: number; body: unknown }[] = []) {
@@ -27,7 +27,7 @@ function serveAnswers(answers: { status: number; body: unknown }[] = []) {
   return posts;
 }
 
-function run(take: TakeV2, access: AdvancedAccess = 'none') {
+function run(take: TakeV2, access: AdvancedAccess = 'active') {
   const actions = { finish: vi.fn(() => Promise.resolve({})), continueAdvanced: vi.fn(() => Promise.resolve({})) };
   render(<TestV2Runner test={SAMPLE_PUBLIC_TEST} take={take} access={access} actions={actions} />);
   return actions;
@@ -104,24 +104,28 @@ describe('TestV2Runner (#617)', () => {
     await waitFor(() => expect(actions.finish).toHaveBeenCalled());
   });
 
-  it('shows basic done, and advanced as a locked preview with a neutral call to action, never a price', () => {
+  it('shows basic done, what advanced adds and Continue to advanced, with no lock and no price', async () => {
     serveAnswers();
-    run(v2Take({ status: 'completed', answers: BASIC_ANSWERS }));
-    expect(screen.getByRole('heading', { name: V2_WORDS.basicDone })).toBeInTheDocument();
-    const preview = screen.getByRole('region', { name: V2_WORDS.lockedTitle });
-    const cta = within(preview).getByRole('button', { name: V2_WORDS.lockedCta });
-    expect(cta).toHaveAttribute('aria-disabled', 'true');
-    expect(preview.textContent).not.toMatch(/[$€£]|\bprice\b|\d+\s*(USD|EUR)/i);
-    expect(screen.queryByRole('button', { name: V2_WORDS.continueAdvanced })).toBeNull();
+    const actions = run(v2Take({ status: 'completed', answers: BASIC_ANSWERS }));
+    const done = screen.getByRole('region', { name: V2_WORDS.basicDone });
+    expect(done).toHaveTextContent(`${String(advancedCount(SAMPLE_PUBLIC_TEST))} more questions`);
+    expect(
+      within(done)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toContain('Between two poles');
+    expect(done.textContent).not.toMatch(/[$€£]|\bprice\b|Available with|locked/i);
     for (const radio of screen.queryAllByRole('radio')) expect(radio).toBeDisabled();
+    await userEvent.click(within(done).getByRole('button', { name: V2_WORDS.continueAdvanced }));
+    await waitFor(() => expect(actions.continueAdvanced).toHaveBeenCalled());
   });
 
-  it('continues to advanced only when the paid level is the person’s', async () => {
+  it('offers no way on, and no call to action, when the access port says otherwise (after payment)', () => {
     serveAnswers();
-    const actions = run(v2Take({ status: 'completed', answers: BASIC_ANSWERS }), 'active');
-    expect(screen.queryByRole('region', { name: V2_WORDS.lockedTitle })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: V2_WORDS.continueAdvanced }));
-    await waitFor(() => expect(actions.continueAdvanced).toHaveBeenCalled());
+    run(v2Take({ status: 'completed', answers: BASIC_ANSWERS }), 'none');
+    expect(screen.getByRole('heading', { name: V2_WORDS.basicDone })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: V2_WORDS.continueAdvanced })).toBeNull();
+    expect(screen.queryByText(/more questions/)).toBeNull();
   });
 
   it('at advanced, shows both levels’ progress and asks the advanced parts', () => {
@@ -152,7 +156,6 @@ describe('TestV2Runner (#617)', () => {
       'Between two poles',
       'The life you haven’t lived (optional)',
     ]);
-    render(<AdvancedPreview test={SAMPLE_PUBLIC_TEST} access="expired" />);
-    expect(screen.getByText(V2_WORDS.expiredNote)).toBeInTheDocument();
+    expect(advancedCount(SAMPLE_PUBLIC_TEST)).toBe(10);
   });
 });

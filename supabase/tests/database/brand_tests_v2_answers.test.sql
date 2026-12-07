@@ -1,8 +1,8 @@
 -- Tests v2's pages (#617, ADR-0060): the five tests listed and shown without their scoring key or norms, started at
 -- the basic level, every answer checked against its kind under the contract's keys (Likert values and columns,
 -- choices, most and least, piles and ranks with notes, sliders and importance, written text kept private, a gated
--- section's opt-in and its mood checks), a level finished once complete, advanced only with the paid level, and
--- another account refused everywhere. Run with `supabase test db`.
+-- section's opt-in and its mood checks), a level finished once complete, advanced while the access port says active
+-- (everyone, until the payment task), and another account refused everywhere. Run with `supabase test db`.
 begin;
 select plan(87);
 
@@ -115,8 +115,8 @@ select ok(not has_function_privilege('authenticated', 'public.brand_advanced_acc
   and not has_function_privilege('authenticated', 'public.brand_public_instrument_v2(jsonb)', 'execute')
   and not has_function_privilege('authenticated', 'public.brand_v2_checked_answer(jsonb, text, jsonb, text, jsonb)', 'execute'),
   'nor the helpers, the access port or the public view directly');
-select is(public.brand_advanced_access('00000000-0000-4000-b000-0000000006b1'), 'none',
-  'until #620, nobody has the advanced level');
+select is(public.brand_advanced_access('00000000-0000-4000-b000-0000000006b1'), 'active',
+  'until the payment task (#620), everyone has the advanced level');
 
 -- ── Reading ─────────────────────────────────────────────────────────────────────────────────────
 set local role authenticated;
@@ -210,12 +210,17 @@ select is(public.brand_complete_test_v2((select id from ids where name = 'ada'))
   'with every basic question answered (an optional choice left empty, a prompt skipped), basic is finished');
 select is(pg_temp.hint_of_answer('ada', 'p1', '3'), 'unknown_item', 'a finished take takes no answer');
 
--- ── Advanced, only with the paid level ──────────────────────────────────────────────────────────
-select is(pg_temp.hint_of($$ select public.brand_continue_advanced((select id from ids where name = 'ada')) $$),
-  'advanced_locked', 'without the advanced level, a take stays at basic');
+-- ── Advanced, while the access port says active (everyone, until #620) ──────────────────────────
+-- The port refusing, as the payment task's will for someone without the level: the take stays at basic.
 reset role;
 create or replace function public.brand_advanced_access(target uuid) returns text language sql stable set search_path = ''
-  as $$ select case when target = '00000000-0000-4000-b000-0000000006b1' then 'active' else 'none' end $$;
+  as $$ select 'none'::text $$;
+set local role authenticated;
+select is(pg_temp.hint_of($$ select public.brand_continue_advanced((select id from ids where name = 'ada')) $$),
+  'advanced_locked', 'when the access port refuses, a take stays at basic');
+reset role;
+create or replace function public.brand_advanced_access(target uuid) returns text language sql stable set search_path = ''
+  as $$ select 'active'::text $$;
 set local role authenticated;
 select pg_temp.session('00000000-0000-4000-b000-0000000006b1', 'aal1');
 select lives_ok($$ select public.brand_continue_advanced((select id from ids where name = 'ada')) $$,

@@ -65,7 +65,7 @@ describe('the pages’ data', () => {
 
   it('reads the overview, and sends a person who hasn’t agreed to the start page', async () => {
     const page = await testsV2PageData(fakeTestsV2Deps());
-    expect(page).toMatchObject({ ok: true, data: { access: 'none' } });
+    expect(page).toMatchObject({ ok: true, data: { access: 'active' } });
     const fresh = fakeTestsV2Deps(fakeTestsV2Store({ profile: () => Promise.resolve(null) }));
     expect(await navigated(testsV2PageData(fresh))).toBe('/brand/start');
   });
@@ -99,9 +99,12 @@ describe('the actions’ work', () => {
     expect(await finishTestV2Work(V2_KEY, V2_TAKE_ID, open)).toMatchObject({ problem: 'incomplete' });
   });
 
-  it('continues to advanced only with the paid level', async () => {
+  it('continues to advanced while the access port says active, and says when it doesn’t', async () => {
     const take = v2Take({ status: 'completed', answers: BASIC_ANSWERS });
-    expect(await continueAdvancedWork(V2_KEY, V2_TAKE_ID, fakeTestsV2Deps(fakeTestsV2Store({}, take)))).toEqual({
+    const refusing = fakeTestsV2Deps(fakeTestsV2Store({}, take), {
+      access: { advancedAccess: () => Promise.resolve('none') },
+    });
+    expect(await continueAdvancedWork(V2_KEY, V2_TAKE_ID, refusing)).toEqual({
       error: TESTS_V2_PROBLEM_MESSAGES.advanced_locked,
       problem: 'advanced_locked',
     });

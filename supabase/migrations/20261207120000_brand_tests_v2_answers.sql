@@ -1,7 +1,8 @@
 -- Tests v2's pages (#617, ADR-0060): the five tests switched on beside the four. A person lists the active v2 tests,
 -- reads one without its scoring key or norms (its references and credit kept), starts it at the basic level, saves
--- every answer as it is given under the contract's keys, finishes a level, and continues to advanced once the paid
--- level is theirs (#620 decides that; until it merges, `brand_advanced_access` says `none` to everyone).
+-- every answer as it is given under the contract's keys, finishes a level, and continues to advanced. Payment comes
+-- last (founder, 2026-12-07): until the payment task (#620) replaces it, `brand_advanced_access` says `active` to
+-- everyone, so every signed-in person may go on to advanced after basic.
 --
 -- Answers live where the first contract's do, one row per key in `brand_test_answers`, and the same trigger checks
 -- them: for a v2 test, against its kind (apps/web/src/modules/brand/domain/answers-v2.ts is the same rule):
@@ -28,14 +29,15 @@ alter table public.brand_test_sessions
   add column level text not null default 'basic' check (level in ('basic', 'advanced'));
 
 -- ── The paid level's port (#620 replaces its body) ──────────────────────────────────────────────
--- Whether `target` may take the advanced level: `none`, `active` or `expired`. Until #620's entitlements merge, no one
--- may: every call says `none`. The pgTAP tests replace it inside their transaction to prove the advanced path.
+-- Whether `target` may take the advanced level: `none`, `active` or `expired`. There is no paywall until the payment
+-- task (#620) replaces this with its entitlements: every call says `active`. The pgTAP tests replace it inside their
+-- transaction to prove the refusal too.
 create function public.brand_advanced_access(target uuid) returns text
 language sql
 stable
 set search_path = ''
 as $$
-  select 'none'::text
+  select 'active'::text
 $$;
 
 -- ── Reading a v2 definition ─────────────────────────────────────────────────────────────────────
@@ -955,7 +957,8 @@ end;
 $$;
 
 -- Continues a finished basic take to the advanced level: the same take, open again, so nothing answered is asked
--- again. Only with the paid level (brand_advanced_access, #620); the basic result goes, as advanced's replaces it.
+-- again. Only when brand_advanced_access says `active` (everyone, until #620); the basic result goes, as advanced's
+-- replaces it.
 create function public.brand_continue_advanced(session_id uuid) returns void
 language plpgsql
 security definer

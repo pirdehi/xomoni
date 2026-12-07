@@ -3,9 +3,9 @@
 // at the first question not answered, so a take picks up where it stopped on any day and any device. Every answer is
 // saved as it is given (`client/answer-saver.ts`, through the five tests' route), with *Try again* after a failure and
 // what isn't saved sent as the page closes. Its progress shows per level. *Finish* finishes the level the take is at;
-// a finished take shows its done state, and at basic either *Continue to advanced* (only when the paid level is the
-// person's, #620) or the advanced level as a locked preview with a neutral call to action. The test's sources close
-// every page.
+// a finished take shows its done state, and at basic what the advanced level adds with *Continue to advanced*, open to
+// everyone until the payment task (#620; the founder's decision of 2026-12-07: no paywall until then). The test's
+// sources close every page.
 import {
   Badge,
   Button,
@@ -15,7 +15,7 @@ import {
   MessageBarBody,
   ProgressBar,
 } from '@fluentui/react-components';
-import { CheckmarkCircle20Regular, LockClosed20Regular } from '@fluentui/react-icons';
+import { CheckmarkCircle20Regular } from '@fluentui/react-icons';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { TextLink } from '@/shared/ui/links';
 import { type SaverState, type SendAnswers, createAnswerSaver } from '../client/answer-saver';
@@ -80,7 +80,7 @@ function LevelBar({ label, done, total }: { label: string; done: number; total: 
   );
 }
 
-/** The parts the advanced level adds, by title, for the locked preview. */
+/** The parts the advanced level adds, by title, as the done state lists them before *Continue to advanced*. */
 export function advancedOnlyTitles(test: PublicInstrumentV2): string[] {
   const titles: string[] = [];
   for (const part of test.parts) {
@@ -95,32 +95,9 @@ export function advancedOnlyTitles(test: PublicInstrumentV2): string[] {
   return titles;
 }
 
-/** The advanced level, locked: what it adds, and a neutral call to action (never a price). */
-export function AdvancedPreview({ test, access }: { test: PublicInstrumentV2; access: AdvancedAccess }) {
-  const s = useBrandStyles();
-  const advanced = progressV2(test, 'advanced', {}).total - progressV2(test, 'basic', {}).total;
-  return (
-    <section className={s.card} aria-labelledby="advanced-preview">
-      <h2 id="advanced-preview" className={s.subtitle}>
-        <LockClosed20Regular aria-hidden /> {V2_WORDS.lockedTitle}
-      </h2>
-      <p className={s.text}>{V2_WORDS.lockedLead}</p>
-      <ul className={s.list}>
-        {advancedOnlyTitles(test).map((title) => (
-          <li key={title}>{title}</li>
-        ))}
-      </ul>
-      <p className={s.muted}>{String(advanced)} more questions.</p>
-      <div>
-        <Button appearance="primary" disabledFocusable aria-describedby="advanced-preview-note">
-          {V2_WORDS.lockedCta}
-        </Button>
-      </div>
-      <p id="advanced-preview-note" className={s.muted}>
-        {access === 'expired' ? V2_WORDS.expiredNote : V2_WORDS.lockedNote}
-      </p>
-    </section>
-  );
+/** How many more questions the advanced level asks than basic. */
+export function advancedCount(test: PublicInstrumentV2): number {
+  return progressV2(test, 'advanced', {}).total - progressV2(test, 'basic', {}).total;
 }
 
 /** The step a key's part is on. */
@@ -160,6 +137,18 @@ function Done({
         </h2>
         <p className={s.text}>{V2_WORDS.doneLead}</p>
         {take.level === 'basic' && access === 'active' && (
+          <>
+            <p className={s.text}>
+              {V2_WORDS.advancedLead} {String(advancedCount(test))} more questions:
+            </p>
+            <ul className={s.list}>
+              {advancedOnlyTitles(test).map((title) => (
+                <li key={title}>{title}</li>
+              ))}
+            </ul>
+          </>
+        )}
+        {take.level === 'basic' && access === 'active' && (
           <div>
             <Button
               appearance="primary"
@@ -181,7 +170,6 @@ function Done({
           </MessageBar>
         )}
       </section>
-      {take.level === 'basic' && access !== 'active' && <AdvancedPreview test={test} access={access} />}
     </>
   );
 }

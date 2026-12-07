@@ -29,7 +29,7 @@ export default function BrandTestsV2Page() {
 async function Tests() {
   const page = await testsV2PageData();
   return page.ok ? (
-    <TestsV2Overview cards={page.data.cards} access={page.data.access} />
+    <TestsV2Overview cards={page.data.cards} />
   ) : (
     <BrandLoadError title="Your five brand tests" message={page.message} />
   );

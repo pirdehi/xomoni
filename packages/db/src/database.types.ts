@@ -1093,7 +1093,10 @@ export type Database = {
       brand_caller: { Args: never; Returns: string };
       brand_complete_test: { Args: { session_id: string }; Returns: Json };
       brand_complete_test_v2: { Args: { session_id: string }; Returns: string };
-      brand_continue_advanced: { Args: { session_id: string }; Returns: undefined };
+      brand_continue_advanced: {
+        Args: { session_id: string };
+        Returns: undefined;
+      };
       brand_delete_my_data: { Args: never; Returns: undefined };
       brand_event_stage: { Args: { kind: string }; Returns: string };
       brand_export_my_data: { Args: never; Returns: Json };
@@ -1127,7 +1130,10 @@ export type Database = {
       brand_prompt: { Args: { key: string }; Returns: Json };
       brand_public_instrument: { Args: { definition: Json }; Returns: Json };
       brand_public_instrument_v2: { Args: { definition: Json }; Returns: Json };
-      brand_public_part_v2: { Args: { parent_level: string; part: Json }; Returns: Json };
+      brand_public_part_v2: {
+        Args: { parent_level: string; part: Json };
+        Returns: Json;
+      };
       brand_queue_book: { Args: { book_id: string }; Returns: undefined };
       brand_record_event: {
         Args: { detail?: Json; kind: string };
@@ -1179,19 +1185,42 @@ export type Database = {
       };
       brand_v2_asked: { Args: { level: string; own: string }; Returns: boolean };
       brand_v2_checked_answer: {
-        Args: { answer_key: string; answers: Json; definition: Json; level: string; value: Json };
+        Args: {
+          answer_key: string;
+          answers: Json;
+          definition: Json;
+          level: string;
+          value: Json;
+        };
         Returns: Json;
       };
       brand_v2_checked_item: {
-        Args: { answer_key: string; answers: Json; level: string; located: Json; value: Json };
+        Args: {
+          answer_key: string;
+          answers: Json;
+          level: string;
+          located: Json;
+          value: Json;
+        };
         Returns: Json;
       };
       brand_v2_checked_rank: {
-        Args: { answers: Json; level: string; own: string; part: Json; value: Json };
+        Args: {
+          answers: Json;
+          level: string;
+          own: string;
+          part: Json;
+          value: Json;
+        };
         Returns: Json;
       };
       brand_v2_done: {
-        Args: { answer_key: string; answers: Json; definition: Json; level: string };
+        Args: {
+          answer_key: string;
+          answers: Json;
+          definition: Json;
+          level: string;
+        };
         Returns: boolean;
       };
       brand_v2_entries: { Args: { part: Json }; Returns: Json };
@@ -1199,14 +1228,23 @@ export type Database = {
         Args: { answers: Json; gated: Json; need_mood: boolean };
         Returns: boolean;
       };
-      brand_v2_level_keys: { Args: { definition: Json; level: string }; Returns: string[] };
-      brand_v2_locate: { Args: { answer_key: string; definition: Json }; Returns: Json };
+      brand_v2_level_keys: {
+        Args: { definition: Json; level: string };
+        Returns: string[];
+      };
+      brand_v2_locate: {
+        Args: { answer_key: string; definition: Json };
+        Returns: Json;
+      };
       brand_v2_object_keys: { Args: { value: Json }; Returns: string[] };
       brand_v2_on_scale: {
         Args: { scale: Json; unknown_allowed?: boolean; value: Json };
         Returns: boolean;
       };
-      brand_v2_rank_count: { Args: { level: string; part: Json }; Returns: number };
+      brand_v2_rank_count: {
+        Args: { level: string; part: Json };
+        Returns: number;
+      };
       brand_v2_refuse: { Args: { hint: string }; Returns: undefined };
       brand_v2_simple_keys: {
         Args: { level: string; parent_level: string; part: Json };

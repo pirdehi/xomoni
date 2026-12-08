@@ -299,9 +299,11 @@ test.describe('the five tests’ consent and safety (#622)', { tag: ['@task-622'
     await visitor.close();
   });
 
-  test('S622-14 nobody changes another person’s consent, nor their own directly', async ({ page }) => {
+  test('S622-14 nobody changes another person’s consent, nor their own directly', async ({ page, browser }) => {
     const { id, email } = await v2Person(page, 'forger');
-    const victim = await v2Person(await page.context().newPage(), 'victim');
+    // The other person signs in in a browser of their own: one context holds one session.
+    const victimPage = await browser.newPage();
+    const victim = await v2Person(victimPage, 'victim');
     const client = await apiSignIn(email, PASSWORD);
     const forged = await client.from('brand_consents').update({ version: 'forged' }).eq('user_id', victim.id);
     expect(forged.error).not.toBeNull();
@@ -313,11 +315,13 @@ test.describe('the five tests’ consent and safety (#622)', { tag: ['@task-622'
     expect(added.error).not.toBeNull();
     expect(await consentsOf(victim.id)).toEqual([TESTS + ' active']);
     expect(await consentsOf(id)).toEqual([TESTS + ' active']);
+    await victimPage.close();
   });
 
-  test('S622-15 a withdrawal ends only the caller’s own consent', async ({ page }) => {
+  test('S622-15 a withdrawal ends only the caller’s own consent', async ({ page, browser }) => {
     const { email } = await v2Person(page, 'withdrawer');
-    const keeper = await v2Person(await page.context().newPage(), 'keeper');
+    const keeperPage = await browser.newPage();
+    const keeper = await v2Person(keeperPage, 'keeper');
     const client = await apiSignIn(email, PASSWORD);
     const first = await client.rpc('brand_withdraw_consent', { scope: 'tests' });
     expect(first.data).toBe(true);
@@ -326,6 +330,7 @@ test.describe('the five tests’ consent and safety (#622)', { tag: ['@task-622'
     const bad = await client.rpc('brand_withdraw_consent', { scope: 'everything' });
     expect(bad.error?.hint).toBe('bad_scope');
     expect(await consentsOf(keeper.id)).toEqual([TESTS + ' active']);
+    await keeperPage.close();
   });
 
   test('S622-16 a section’s answer without its consent is refused, and nothing is stored', async ({ page }) => {

@@ -4,6 +4,7 @@ import { createConfirmedUser } from './support/admin';
 import { brandBookOff, brandPerson, seedBrandStage } from './support/brand';
 import {
   V2_TESTS,
+  giveV2Consent,
   postV2Answers,
   seedV2Tests,
   startV2Test,
@@ -265,7 +266,10 @@ test.describe('the five tests’ pages (#617)', { tag: ['@task-617'] }, () => {
     const email = uniqueEmail('brand-v2-visitor');
     // Agreed already, as the person a link to a test is for: one who never agreed is sent to the start page after
     // signing in, which S617-17 proves.
-    await seedBrandStage(await createConfirmedUser(email, PASSWORD), 'started');
+    const userId = await createConfirmedUser(email, PASSWORD);
+    await seedBrandStage(userId, 'started');
+    // And to the five tests' own consent (#622), which a test's page asks for on the overview otherwise.
+    await giveV2Consent(userId, 'tests');
     await page.goto('/brand/tests/v2/personality');
     await expect(page).toHaveURL(/\/login\?next=%2Fbrand%2Ftests%2Fv2%2Fpersonality$/);
     const refused = await postV2Answers(page, {

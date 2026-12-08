@@ -213,7 +213,10 @@ describe('RaterLinkPage, a link answered or closed (#619)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Yes, withdraw' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(RATER_PROBLEM_MESSAGES.failed);
     await user.click(await within(dialog).findByRole('button', { name: 'Yes, withdraw' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Your link is closed' })).toBeInTheDocument();
+    // The page behind the dialog stays hidden from assistive technology until the dialog has closed: wait for that.
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Your link is closed' }, { timeout: 5_000 }),
+    ).toBeInTheDocument();
   });
 
   it('says a closed link is closed, with nothing to do', () => {

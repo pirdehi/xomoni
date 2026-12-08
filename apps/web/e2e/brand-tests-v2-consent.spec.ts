@@ -133,7 +133,7 @@ test.describe('the five tests’ consent and safety (#622)', { tag: ['@task-622'
     expect(await consentsOf(id)).toEqual([TESTS + ' active', MOOD + ' active', SECTION_CONSENT + ' active']);
     await expect
       .poll(async () => (await storedV2Answers(session)).shadow)
-      .toEqual({ optIn: true, adult: true, confirmed: ['adult', 'opt-in'] });
+      .toEqual({ optIn: true, adult: true, confirmed: ['opt-in'] });
   });
 
   test('S622-03 the account page lists each active consent, after a reload and in a second tab', async ({
@@ -202,7 +202,6 @@ test.describe('the five tests’ consent and safety (#622)', { tag: ['@task-622'
     const { id } = await v2Person(page, 'no-mood');
     await atShadowGate(page, id);
     await hydrated(openButton(page));
-    await page.getByRole('checkbox', { name: 'Synthetic: I am 18 or over.' }).check();
     await page.getByRole('checkbox', { name: 'Synthetic: I choose to go on.' }).check();
     await page.getByRole('checkbox', { name: 'I am 18 or over.', exact: true }).check();
     await expect(openButton(page)).toHaveAttribute('aria-disabled', 'true');
@@ -337,7 +336,7 @@ test.describe('the five tests’ consent and safety (#622)', { tag: ['@task-622'
       data: JSON.stringify({
         test: 'archetype-shadow',
         sessionId: session,
-        answers: { shadow: { optIn: true, adult: true, confirmed: ['adult', 'opt-in'] } },
+        answers: { shadow: { optIn: true, adult: true, confirmed: ['opt-in'] } },
       }),
     });
     expect(response.status()).toBeGreaterThanOrEqual(400);

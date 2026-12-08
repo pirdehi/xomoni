@@ -59,6 +59,8 @@ create policy "Accounts with an authenticator app need aal2" on public.brand_con
 
 revoke all on public.brand_consents from anon, authenticated;
 grant select on public.brand_consents to authenticated;
+-- The maintainer's tools and the browser tests' set-up write as service_role, like every brand table (#539).
+grant all on public.brand_consents to service_role;
 
 -- Whether `target` has an active consent of `scope`.
 create function public.brand_consent_active(target uuid, scope text) returns boolean
@@ -107,6 +109,8 @@ $$;
 revoke execute on function public.brand_consent_scope_ok(text), public.brand_consent_active(uuid, text),
   public.brand_v2_gated_keys(jsonb, text), public.brand_end_consents(uuid, text, text, text)
   from public, anon, authenticated;
+-- The table's check calls it with the writer's rights, and service_role writes consents in the browser tests' set-up.
+grant execute on function public.brand_consent_scope_ok(text) to service_role;
 
 -- Gives the caller's consent of `scope` to the words of `version`, with their age confirmed (`adult`). The brand
 -- book's consent comes first, then `tests`, then `mood`, then a section's, which must be an opt-in section of one of

@@ -1249,6 +1249,7 @@ export type Database = {
           form_id: number;
           id: string;
           label: string | null;
+          made_seq: number;
           shown_name: string;
           status: string;
           token_hash: string;

@@ -61,7 +61,8 @@ const useStyles = makeStyles({
   legend: { padding: `0 ${tokens.spacingHorizontalXS}`, fontWeight: tokens.fontWeightSemibold },
   scale: { display: 'flex', flexWrap: 'wrap', gap: tokens.spacingHorizontalXS, [PHONE]: { columnGap: 0 } },
   // On a phone each point takes an equal share of one row, its number under its circle, the whole column its target.
-  point: { [PHONE]: { flexDirection: 'column', alignItems: 'center', flexGrow: 1, flexBasis: 0, minWidth: 0 } },
+  // Its basis is 1 px, not 0: points of 0 beside *Can't say*'s 100 % would fit one line, and the points would vanish.
+  point: { [PHONE]: { flexDirection: 'column', alignItems: 'center', flexGrow: 1, flexBasis: '1px', minWidth: 0 } },
   pointInput: { [PHONE]: { width: '100%' } },
   pointLabel: { [PHONE]: { padding: `0 0 ${tokens.spacingVerticalXS}`, margin: 0, textAlign: 'center' } },
   // The point's words stay in its name for screen readers; on a phone the row above shows the scale's ends instead.

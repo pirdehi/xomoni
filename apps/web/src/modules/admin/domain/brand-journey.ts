@@ -401,7 +401,7 @@ export interface TestAnswer {
   readonly answeredAt: string | null;
 }
 
-/** Why an answer of the five tests isn't shown to the super-admin (ADR-0063). */
+/** Why an answer of the five tests isn't shown to the super-admin (ADR-0061). */
 export type Withheld = 'mood' | 'section' | 'private';
 
 /** What the console says in place of a withheld answer. */

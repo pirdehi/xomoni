@@ -1,5 +1,5 @@
 import 'server-only';
-// The five tests' consents on the account page (#622, ADR-0063): reading them and withdrawing one. Neither needs the
+// The five tests' consents on the account page (#622, ADR-0061): reading them and withdrawing one. Neither needs the
 // five tests' switch: whoever gave a consent can always see and withdraw it, as they can always delete their brand
 // data. Both run with the request's own session, so the database reads and ends only the caller's consents; nothing
 // takes an id from the page but the scope, which is checked before the database is asked.

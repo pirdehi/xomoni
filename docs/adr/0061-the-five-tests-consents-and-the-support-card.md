@@ -1,4 +1,4 @@
-# ADR-0063: The five tests' consents, the support card, and what the super-admin never sees
+# ADR-0061: The five tests' consents, the support card, and what the super-admin never sees
 
 - Status: Accepted
 - Date: 2026-12-08

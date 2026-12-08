@@ -1,4 +1,4 @@
--- Tests v2's consent and safety (#622, ADR-0063): the five tests' consent, the mood checks' and each opt-in section's,
+-- Tests v2's consent and safety (#622, ADR-0061): the five tests' consent, the mood checks' and each opt-in section's,
 -- each versioned, stored with the age confirmed and withdrawable; each needing the one before it; the database
 -- refusing a take, an answer, a section's opt-in, its moods and its answers without them; a withdrawal deleting what
 -- it covered and nothing else; the person's export and delete covering the consents and the five tests; and the

@@ -1,9 +1,9 @@
--- Tests v2's consent and safety (#622, ADR-0063): the five tests' own consent, versioned, stored and withdrawable, with
+-- Tests v2's consent and safety (#622, ADR-0061): the five tests' own consent, versioned, stored and withdrawable, with
 -- the person's age confirmed; a separate, explicit consent for the mood checks and one for each opt-in section (the
 -- shadow, the unlived life); the super-admin's audited view of the new takes, which never shows a mood, a private
 -- answer or what was written inside an opt-in section; and the person's export and delete covering it all.
 --
--- The rules (ADR-0063):
+-- The rules (ADR-0061):
 --   - `brand_consents` keeps every consent a person gave, one row each: its scope, the version of the words they read,
 --     that they confirmed they are 18 or over, when it was given and when it ended (withdrawn, or renewed by agreeing
 --     to a newer version). At most one is active per scope. Scopes: `tests` (the five tests at all), `mood` (the mood
@@ -240,7 +240,7 @@ begin
 end;
 $$;
 
--- Why the super-admin doesn't see an answer of a v2 test (ADR-0063): `mood` for a mood check, `section` for anything
+-- Why the super-admin doesn't see an answer of a v2 test (ADR-0061): `mood` for a mood check, `section` for anything
 -- inside an opt-in section (its opt-in itself is shown), `private` for a private written answer; null when shown.
 create function public.brand_v2_withheld(definition jsonb, answer_key text, value jsonb) returns text
 language plpgsql
@@ -495,7 +495,7 @@ begin
 end;
 $$;
 
--- ── The super-admin's view (ADR-0050, ADR-0063) ──────────────────────────────────────────────────
+-- ── The super-admin's view (ADR-0050, ADR-0061) ──────────────────────────────────────────────────
 -- One person's brand, as before (#545), and each test's level (null for one of the four first tests) and every consent the
 -- person gave, active or ended. Audited as before.
 create or replace function public.admin_brand_user(target uuid) returns jsonb

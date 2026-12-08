@@ -1,7 +1,7 @@
 'use client';
 // A gated section of the five tests (#617, ADR-0052): optional and for adults. It opens only once the person has read
 // what it asks, ticked each confirmation and that they are 18 or over, and, the first time, agreed to the mood checks
-// in a box of their own (#622, ADR-0063): opening it gives the mood checks' consent and the section's before its opt-in
+// in a box of their own (#622, ADR-0061): opening it gives the mood checks' consent and the section's before its opt-in
 // is saved. It can be skipped, and left later (which clears what was written in it, after asking). Inside, a mood
 // check comes first and last; the support card (`domain/support.ts`) shows above the section when the mood before is
 // low, and after it when the mood after is low or fell by two, with the international helpline directory.

@@ -1,4 +1,4 @@
-// The support card of the five tests' opt-in sections (#622, ADR-0063): when it shows, deterministically, from the two
+// The support card of the five tests' opt-in sections (#622, ADR-0061): when it shows, deterministically, from the two
 // mood checks around a section, and what it says. Nothing here is a diagnosis or an inference about anyone's health,
 // and nothing is stored: the page works it out from the moods on screen each time. Pure.
 import type { AnswersV2, GatedPart } from './answers-v2';

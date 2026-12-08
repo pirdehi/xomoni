@@ -1,4 +1,4 @@
-// The five tests' consents (#622, ADR-0063): agreeing to the five tests (their form: 18 or over, and the consent),
+// The five tests' consents (#622, ADR-0061): agreeing to the five tests (their form: 18 or over, and the consent),
 // opening an opt-in section (the mood checks' consent when it isn't given yet, then the section's own, each a separate
 // box), withdrawing one (which deletes what it covered, in the database), and reading them for the account page. Each
 // returns its value or the problem to show; a store's failure becomes a problem here. Nothing here takes an id from

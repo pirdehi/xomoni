@@ -6,7 +6,7 @@ crud: create, read, update, delete
 
 # The five tests' pages
 
-A signed-in person who agreed to the brand book's consent takes Xomoni's five tests at `/brand/tests/v2` (#617, [ADR-0060](../adr/0060-five-tests-basic-as-a-part-of-advanced.md)): each test starts at its free basic level, one page per part (Likert statements, most and least like me, cards sorted then ranked, two-pole sliders, written prompts, gated sections), every answer saved as it is given under the contract's keys and picked up where it stopped, on any device. A finished basic level shows its done state with what the advanced level adds and *Continue to advanced*, which goes on in the same take: payment comes last (the founder's decision of 2026-12-07), so the advanced level is open to every signed-in person until the payment task (#620) replaces the access port. Each test page ends with its *Scientific and research sources*. The database checks every answer against its kind, the person's level and the session's owner.
+A signed-in person who agreed to the brand book's consent takes Xomoni's five tests at `/brand/tests/v2` (#617, [ADR-0060](../adr/0060-five-tests-basic-as-a-part-of-advanced.md)): each test starts at its free basic level, one page per part (Likert statements, most and least like me as a table, cards sorted then ranked, two-pole sliders, written prompts, gated sections) and a big part over pages of about the same size, every answer saved as it is given under the contract's keys, in the order given even after a refused write, and picked up on the page where it stopped, on any device. The test's intro opens its first page only, and a part without a title is named by its kind, never by the test's title. At *Finish*, an optional prompt left empty counts as skipped, and anything else left is named, each a link to it. A finished level shows its done state with the next test, and at basic what the advanced level adds and *Continue to advanced*, which goes on in the same take: payment comes last (the founder's decision of 2026-12-07), so the advanced level is open to every signed-in person until the payment task (#620) replaces the access port. Each test page ends with its *Scientific and research sources*. The database checks every answer against its kind, the person's level and the session's owner.
 
 The tests run against the local stack with the synthetic seed's made-up tests in contract v2 (`apps/web/test/fixtures/brand-seed-v2/instruments`), never the private ones. `playwright.config.ts` turns the brand book on and sets `BRAND_TESTS_V2=on`; a test turns the brand book off for its own browser with the tests' cookie. The access port's refusal (what the payment task will use) is proven by pgTAP (`supabase/tests/database/brand_tests_v2_answers.test.sql`, which switches the port inside its transaction) and the unit tests.
 
@@ -32,6 +32,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
   holds its share), add two cards to the ranking and move one up, and write the prompt
 - Then the database holds each answer under its key: the points, each card's pile, the ranking in order, and the
   written answer marked private
+- And the test's intro shows on its first page only
 - Test: apps/web/e2e/brand-tests-v2.spec.ts
 
 ## S617-03 · happy
@@ -40,6 +41,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 - When they press Finish the basic level
 - Then the page says Basic level done, says the advanced level asks 4 more questions, and offers Continue to advanced,
   with no price, no lock and no call to buy anything
+- And it offers the next test, the values and why test, by its link
 - And the test's Scientific and research sources list its references and credit, each link opening in a new tab with
   rel nofollow noopener noreferrer
 - Test: apps/web/e2e/brand-tests-v2.spec.ts
@@ -79,7 +81,8 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a person who answered three of the personality test's four basic statements
 - When they press Finish the basic level
-- Then the page says Answer every question to finish: 1 is left, and the take stays in progress
+- Then the page says Answer every question to finish: 1 is left, and names the fourth statement as a link
+- And the link takes the focus to that statement, and the take stays in progress
 - Test: apps/web/e2e/brand-tests-v2.spec.ts
 
 ## S617-09 · error
@@ -149,6 +152,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 - Given a signed-in person who never agreed to the consent
 - When they open the five tests' overview, or a test
 - Then they are sent to /brand/start
+- And the start page announces five tests, with the basic and the advanced levels' times, not the four
 - Test: apps/web/e2e/brand-tests-v2.spec.ts
 
 ## S617-18 · cancel
@@ -214,7 +218,44 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 ## S617-26 · happy
 
 - Given a person at the archetype and shadow test's advanced level, on its optional gated section
-- When they tick each box, open it, give their mood as Good, write a reflection, and give their mood after as Low
+- When they tick each box (one age box only, the page's own), open it, give their mood as Good, write a reflection,
+  and give their mood after as Low
 - Then a calm support card offers a helpline, its link to findahelpline.com
 - And the database holds the opt-in with every confirmation, both moods and the reflection marked private
+- Test: apps/web/e2e/brand-tests-v2.spec.ts
+
+## S617-27 · error · create
+
+- Given a person opening the archetype and shadow test's gated section, whose opt-in write the server holds a moment
+  and then refuses as one too many (429, try again in a second)
+- When they give their mood and answer a statement inside the section meanwhile
+- Then the page says they're answering faster than it can save, and then All answers saved, never Open this section
+  first
+- And the database holds the opt-in, the mood and the statement, and no write sent anything of the section ahead of
+  its opt-in
+- Test: apps/web/e2e/brand-tests-v2.spec.ts
+
+## S617-28 · persistence · read
+
+- Given the fixture strengths test, whose first part has 30 basic statements
+- When a person starts it
+- Then the page says Part 1 of 2 · Page 1 of 2 and shows statements 1 to 15
+- And Next shows statements 16 to 30 on page 2, its heading taking the focus
+- And after answering statement 16 and a reload, the test opens on page 2 with it chosen, 16 of 33 answered
+- Test: apps/web/e2e/brand-tests-v2.spec.ts
+
+## S617-29 · happy · create
+
+- Given a person who answered every basic question of the values test but left its optional prompt empty
+- When they press Finish the basic level
+- Then the level is done, and the database holds the prompt as skipped
+- Test: apps/web/e2e/brand-tests-v2.spec.ts
+
+## S617-30 · a11y
+
+- Given a person on the sample's most and least like me
+- When they look at a group, and choose by keyboard
+- Then it is a table named Group 1, each statement once as a row, with a Most like me and a Least like me column
+- And the arrow keys move the choice within a column, the statement chosen there can't be chosen in the other, and
+  axe finds no serious or critical violation
 - Test: apps/web/e2e/brand-tests-v2.spec.ts

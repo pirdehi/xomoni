@@ -11,6 +11,7 @@ import {
   takeOf,
   v2Person,
   v2Statement,
+  v2Step,
 } from './support/brand-v2';
 import { PASSWORD, passwordInput, signInToDashboard, submit, uniqueEmail } from './support/flows';
 import { hydrated } from './support/hydration';
@@ -60,10 +61,14 @@ test.describe('the five tests’ pages (#617)', { tag: ['@task-617'] }, () => {
   test('S617-02 cards are sorted, then ranked, and a prompt is written, each kept under its key', async ({ page }) => {
     const { id } = await v2Person(page, 'cards');
     await startV2Test(page, 'values-why', V2_TESTS.values);
+    const intro = page.getByText("Synthetic test data. Not Xomoni's values test.");
+    await expect(intro).toBeVisible();
     for (let number = 1; number <= 4; number++)
       await v2Statement(page, number).getByRole('radio', { name: 'Like me', exact: true }).check();
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(page.getByText('Part 2 of 3')).toBeVisible();
+    // The test's intro opens its first page only.
+    await expect(intro).toHaveCount(0);
     const pile = (card: string) => page.getByRole('radiogroup', { name: card });
     await pile('Synthetic card 1').getByRole('radio', { name: 'Synthetic pile: very' }).check();
     await expect(pile('Synthetic card 2').getByRole('radio', { name: 'Synthetic pile: very (full)' })).toBeDisabled();
@@ -104,6 +109,10 @@ test.describe('the five tests’ pages (#617)', { tag: ['@task-617'] }, () => {
     await expect(done).toBeVisible();
     await expect(done).toContainText('4 more questions');
     await expect(done.getByRole('button', { name: 'Continue to advanced' })).toBeEnabled();
+    await expect(done.getByRole('link', { name: V2_TESTS.values })).toHaveAttribute(
+      'href',
+      '/brand/tests/v2/values-why',
+    );
     await expect(page.getByRole('main')).not.toContainText(/[$€£]|Available with|locked/i);
     const sources = page.getByRole('region', { name: 'Scientific and research sources' });
     const link = sources.getByRole('link').first();
@@ -179,6 +188,11 @@ test.describe('the five tests’ pages (#617)', { tag: ['@task-617'] }, () => {
     await answerPersonality(page, 'Agree', 3);
     await page.getByRole('button', { name: 'Finish the basic level' }).click();
     await expect(alertOf(page)).toContainText('Answer every question to finish: 1 is left.');
+    // The one left is named, as a link to it.
+    await alertOf(page)
+      .getByRole('button', { name: /^4\. Synthetic/ })
+      .click();
+    await expect(v2Statement(page, 4).getByRole('radio').first()).toBeFocused();
     expect(await take(id, 'personality')).toMatchObject({ status: 'in_progress' });
   });
 
@@ -337,6 +351,9 @@ test.describe('the five tests’ pages (#617)', { tag: ['@task-617'] }, () => {
     await brandPerson(page, 'v2-no-consent');
     await page.goto('/brand/tests/v2');
     await expect(page).toHaveURL(/\/brand\/start$/);
+    // While the five are on, the start page announces them, with their times, not the four.
+    await expect(page.getByText(/Five tests follow\./)).toBeVisible();
+    await expect(page.getByText(/Four short tests/)).toHaveCount(0);
     await page.goto('/brand/tests/v2/personality');
     await expect(page).toHaveURL(/\/brand\/start$/);
   });
@@ -513,6 +530,8 @@ test.describe('the five tests’ pages (#617)', { tag: ['@task-617'] }, () => {
     await expect(page.getByRole('heading', { level: 2, name: 'Fixture shadow section' })).toBeVisible();
     const open = page.getByRole('button', { name: 'Open this section' });
     await expect(open).toHaveAttribute('aria-disabled', 'true');
+    // One age box, the page's own, beside the section's confirmation.
+    await expect(page.getByRole('checkbox', { name: /18/ })).toHaveCount(1);
     for (const box of await page.getByRole('checkbox').all()) await box.check();
     await open.click();
     await page
@@ -539,10 +558,143 @@ test.describe('the five tests’ pages (#617)', { tag: ['@task-617'] }, () => {
         return [answers.shadow, answers['mood-before'], answers.irritation, answers['mood-after']];
       })
       .toEqual([
-        { optIn: true, adult: true, confirmed: ['adult', 'opt-in'] },
+        { optIn: true, adult: true, confirmed: ['opt-in'] },
         4,
         { text: 'A made-up reflection.', private: true },
         2,
       ]);
+  });
+
+  /** Takes the archetype fixture to its gated section at advanced, the section's boxes not yet ticked. */
+  async function toShadowSection(page: Page): Promise<void> {
+    await startV2Test(page, 'archetype-shadow', 'Fixture archetype and shadow test');
+    for (let number = 1; number <= 4; number++)
+      await v2Statement(page, number).getByRole('radio', { name: 'Agree', exact: true }).check();
+    await page.getByRole('button', { name: 'Next' }).click();
+    await page.getByRole('radio', { name: 'Synthetic option 2' }).check();
+    await expect(page.getByText('All answers saved.')).toBeVisible();
+    await page.getByRole('button', { name: 'Finish the basic level' }).click();
+    await (await hydrated(page.getByRole('button', { name: 'Continue to advanced' }))).click();
+    await expect(page.getByText('Advanced level').first()).toBeVisible();
+    for (let step = 0; step < 3; step++) await page.getByRole('button', { name: 'Next' }).click();
+    await expect(page.getByRole('heading', { level: 2, name: 'Fixture shadow section' })).toBeVisible();
+  }
+
+  test('S617-27 a save refused for too many writes across a gated section loses no answer, and keeps their order', async ({
+    page,
+  }) => {
+    const { id } = await v2Person(page, 'throttled');
+    await toShadowSection(page);
+    // The opt-in's write is held a moment, then refused as too many writes: the mood and a question inside are
+    // answered meanwhile, as in the walk-through that lost them (2026-12-08).
+    const writes: string[][] = [];
+    let refused = false;
+    await page.route('**/api/brand/v2/answers', async (route) => {
+      const keys = Object.keys((route.request().postDataJSON() as { answers: Record<string, unknown> }).answers);
+      writes.push(keys);
+      if (refused || !keys.includes('shadow')) return route.fallback();
+      refused = true;
+      await new Promise((resolve) => setTimeout(resolve, 1_500));
+      return route.fulfill({
+        status: 429,
+        headers: { 'Retry-After': '1' },
+        json: {
+          ok: false,
+          error: 'You’re answering faster than we can save. Wait a few seconds; your answers are kept.',
+        },
+      });
+    });
+    for (const box of await page.getByRole('checkbox').all()) await box.check();
+    await page.getByRole('button', { name: 'Open this section' }).click();
+    await page
+      .getByRole('radiogroup', { name: 'Synthetic mood question before.' })
+      .getByRole('radio', { name: 'Good', exact: true })
+      .check();
+    await v2Statement(page, 1).getByRole('radio').nth(3).check();
+    await expect(alertOf(page)).toContainText('You’re answering faster than we can save.');
+    await expect(page.getByText('All answers saved.')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('Open this section first.')).toHaveCount(0);
+    const { id: session } = await take(id, 'archetype-shadow');
+    await expect
+      .poll(async () => {
+        const answers = await storedV2Answers(session);
+        return [answers.shadow, answers['mood-before'], answers.t01];
+      })
+      .toEqual([{ optIn: true, adult: true, confirmed: ['opt-in'] }, 4, 4]);
+    // Nothing inside the section was ever sent ahead of its opt-in.
+    for (const keys of writes.slice(1))
+      if (keys.includes('shadow')) expect(keys.indexOf('shadow'), keys.join(',')).toBe(0);
+    // The progress counts what is saved: the opt-in, the mood and the question.
+    await page.reload();
+    await expect(v2Statement(page, 1).getByRole('radio').nth(3)).toBeChecked();
+  });
+
+  test('S617-28 a big part is split over pages, numbered on, and a take opens on the page where it stopped', async ({
+    page,
+  }) => {
+    await v2Person(page, 'pages');
+    await startV2Test(page, 'strengths-career', 'Fixture strengths and interests test');
+    await expect(page.getByText('Part 1 of 2 · Page 1 of 2')).toBeVisible();
+    await expect(v2Statement(page, 15)).toBeVisible();
+    await expect(v2Statement(page, 16)).toHaveCount(0);
+    for (let number = 1; number <= 15; number++)
+      await v2Statement(page, number).getByRole('radio', { name: 'Agree', exact: true }).check();
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect(page.getByText('Part 1 of 2 · Page 2 of 2')).toBeVisible();
+    await expect(v2Step(page)).toBeFocused();
+    await expect(v2Statement(page, 1)).toHaveCount(0);
+    await v2Statement(page, 16).getByRole('radio', { name: 'Agree', exact: true }).check();
+    await expect(page.getByText('All answers saved.')).toBeVisible();
+    await page.reload();
+    await expect(page.getByText('Part 1 of 2 · Page 2 of 2')).toBeVisible();
+    await expect(v2Statement(page, 16).getByRole('radio', { name: 'Agree', exact: true })).toBeChecked();
+    await expect(page.getByText('16 of 33 answered')).toBeVisible();
+  });
+
+  test('S617-29 an optional prompt left empty counts as skipped at Finish, and the level finishes', async ({
+    page,
+  }) => {
+    const { id } = await v2Person(page, 'optional');
+    await startV2Test(page, 'values-why', V2_TESTS.values);
+    for (let number = 1; number <= 4; number++)
+      await v2Statement(page, number).getByRole('radio', { name: 'Like me', exact: true }).check();
+    await page.getByRole('button', { name: 'Next' }).click();
+    const pile = (card: string) => page.getByRole('radiogroup', { name: card });
+    await pile('Synthetic card 1').getByRole('radio', { name: 'Synthetic pile: very' }).check();
+    await pile('Synthetic card 2').getByRole('radio', { name: 'Synthetic pile: some' }).check();
+    await pile('Synthetic card 3').getByRole('radio', { name: 'Synthetic pile: less' }).check();
+    const ranking = page.getByRole('region', { name: 'Rank your top 2' });
+    await ranking.getByRole('button', { name: 'Add Synthetic card 1 to your ranking' }).click();
+    await ranking.getByRole('button', { name: 'Add Synthetic card 2 to your ranking' }).click();
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect(page.getByRole('textbox', { name: /Synthetic written prompt 1/ })).toHaveValue('');
+    await page.getByRole('button', { name: 'Finish the basic level' }).click();
+    await expect(page.getByRole('heading', { name: 'Basic level done' })).toBeVisible();
+    const found = await take(id, 'values-why');
+    expect(found).toMatchObject({ status: 'completed' });
+    expect((await storedV2Answers(found.id))['why-basic']).toEqual({ skipped: true });
+  });
+
+  test('S617-30 forced choice is a table, each statement once, a radio group per column, by keyboard', async ({
+    page,
+  }) => {
+    await v2Person(page, 'forced-choice');
+    await page.goto('/brand/tests/v2/sample?view=test');
+    for (let step = 0; step < 3; step++) await (await hydrated(page.getByRole('button', { name: 'Next' }))).click();
+    await expect(v2Step(page)).toHaveText('Most and least like you');
+    const table = page.getByRole('table', { name: 'Group 1' });
+    await expect(table.getByRole('columnheader')).toHaveText(['Statement', 'Most like me', 'Least like me']);
+    await expect(page.getByText('Sample: I push to finish first.')).toHaveCount(1);
+    const most = (text: string) => page.getByRole('radio', { name: `Most like me ${text}` });
+    await most('Sample: I make sure everyone is heard.').focus();
+    await page.keyboard.press('Space');
+    await page.keyboard.press('ArrowDown');
+    await expect(most('Sample: I push to finish first.')).toBeChecked();
+    await expect(page.getByRole('radio', { name: 'Least like me Sample: I push to finish first.' })).toBeDisabled();
+    const least = page.getByRole('radio', { name: 'Least like me Sample: I keep my options open.' });
+    await least.focus();
+    await page.keyboard.press('Space');
+    await expect(least).toBeChecked();
+    await expectNoSeriousA11yViolations(page);
   });
 });

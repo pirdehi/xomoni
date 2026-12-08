@@ -86,13 +86,16 @@ export async function storedV2Answers(sessionId: string): Promise<Record<string,
   return Object.fromEntries(rows.map((row) => [row.item_key, row.value]));
 }
 
-/** Opens the test `key` and starts its basic level, ending on its first part. */
+/** Opens the test `key` and starts its basic level, ending on its first page. */
 export async function startV2Test(page: Page, key: string, title: string): Promise<void> {
   await page.goto(`/brand/tests/v2/${key}`);
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
   await (await hydrated(page.getByRole('button', { name: 'Start the basic level' }))).click();
-  await expect(page.getByText('Part 1 of', { exact: false })).toBeVisible();
+  await expect(v2Step(page)).toBeVisible();
 }
+
+/** The heading of the page of a test in progress (a part's title, or its kind's words when it has none). */
+export const v2Step = (page: Page) => page.locator('#v2-step');
 
 /** The radio group of Likert statement `number` (1-based) on the page. */
 export const v2Statement = (page: Page, number: number) =>

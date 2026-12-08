@@ -9,7 +9,7 @@ describe('SimplePartView (#617)', () => {
     const cases = [
       [sampleByKey('likert', 'values'), 'radiogroup'],
       [sampleByKey('choice', 'words'), 'checkbox'],
-      [sampleByKey('forced-choice', 'most-least'), 'radiogroup'],
+      [sampleByKey('forced-choice', 'most-least'), 'table'],
       [sampleByKey('cards', 'value-cards'), 'radiogroup'],
       [sampleByKey('sliders', 'lifestyle'), 'slider'],
       [sampleByKey('written', 'why'), 'textbox'],
@@ -19,5 +19,13 @@ describe('SimplePartView (#617)', () => {
       expect(screen.getAllByRole(role).length).toBeGreaterThan(0);
       unmount();
     }
+  });
+
+  it('shows only the questions of a page of a big part, numbered on from the page before', () => {
+    renderPart(SimplePartView, sampleByKey('likert', 'values'), { level: 'advanced', range: { from: 2, to: 4 } });
+    const groups = screen.getAllByRole('radiogroup');
+    expect(groups).toHaveLength(2);
+    expect(groups[0]).toHaveAccessibleName(/^3\. /);
+    expect(groups[1]).toHaveAccessibleName(/^4\. /);
   });
 });

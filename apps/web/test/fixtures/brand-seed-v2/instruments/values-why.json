@@ -279,10 +279,6 @@
         "text": "Synthetic gate text. This section is optional.",
         "confirm": [
           {
-            "key": "adult",
-            "text": "Synthetic: I am 18 or over."
-          },
-          {
             "key": "opt-in",
             "text": "Synthetic: I choose to go on."
           }

@@ -31,6 +31,7 @@ describe('TestV2Page (#617)', () => {
     expect(screen.getByText(/the advanced level: 10 more questions/)).toBeInTheDocument();
     expect(screen.queryByText(/Available with|locked/i)).toBeNull();
     expect(screen.getByRole('region', { name: V2_WORDS.sourcesTitle })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: V2_WORDS.backToTests })).toHaveAttribute('href', '/brand/tests/v2');
     await userEvent.click(screen.getByRole('button', { name: 'Start the basic level' }));
     expect(startTestV2).toHaveBeenCalledWith(V2_KEY);
     expect(await screen.findByRole('alert')).toHaveTextContent('This test isn’t available right now.');
@@ -61,5 +62,20 @@ describe('TestV2Page (#617)', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: V2_WORDS.continueAdvanced }));
     await waitFor(() => expect(continueTestV2Advanced).toHaveBeenCalledWith(V2_KEY, V2_TAKE_ID));
+  });
+
+  it('once done, offers the next test by its address', () => {
+    render(
+      <TestV2Page
+        test={SAMPLE_PUBLIC_TEST}
+        take={v2Take({ status: 'completed', answers: BASIC_ANSWERS })}
+        access="active"
+        next={{ key: 'archetype-shadow', title: 'Archetype and shadow' }}
+      />,
+    );
+    expect(screen.getByRole('link', { name: 'Archetype and shadow' })).toHaveAttribute(
+      'href',
+      '/brand/tests/v2/archetype-shadow',
+    );
   });
 });

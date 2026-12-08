@@ -112,7 +112,7 @@ export function GatedSection(props: V2PartProps<GatedPart>) {
 
   if (!gateOpen(gated, answers, false))
     return (
-      <div className={s.part}>
+      <div className={s.part} data-question={gated.key}>
         <p className={s.hint}>{gated.gate.text}</p>
         <fieldset className={s.question}>
           <legend className={s.legend}>Before you open it</legend>

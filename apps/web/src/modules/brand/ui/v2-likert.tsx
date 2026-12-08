@@ -4,8 +4,16 @@
 // statements' dimensions and facets are never shown: the person sees the words only, as `publicInstrumentV2` gives.
 import { Radio, RadioGroup } from '@fluentui/react-components';
 import { useId } from 'react';
-import { type JsonValue, type PartOf, UNKNOWN, askedAt } from '../domain/answers-v2';
-import { Problem, type V2PartProps, labelsEveryPoint, pointLabel, pointsOf, useV2Styles } from './v2-shared';
+import { type JsonValue, type PartOf, UNKNOWN } from '../domain/answers-v2';
+import {
+  Problem,
+  type V2PartProps,
+  labelsEveryPoint,
+  onThisPage,
+  pointLabel,
+  pointsOf,
+  useV2Styles,
+} from './v2-shared';
 
 type Likert = PartOf<'likert'>;
 
@@ -123,14 +131,13 @@ function Statement({
   );
 }
 
-/** A Likert part: its statements asked at the take's level, in order. */
+/** A Likert part: its statements asked at the take's level, in order, or those of this page of it. */
 export function LikertPart(props: V2PartProps<Likert>) {
   const s = useV2Styles();
-  const items = props.part.items.filter((item) => askedAt(item.level, props.level));
   return (
     <div className={s.part}>
-      {items.map((item, index) => (
-        <Statement key={item.key} part={props.part} item={item} number={index + 1} props={props} />
+      {onThisPage(props.part.items, props.level, props.range).map(({ entry, number }) => (
+        <Statement key={entry.key} part={props.part} item={entry} number={number} props={props} />
       ))}
     </div>
   );

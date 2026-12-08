@@ -1,8 +1,9 @@
 'use client';
-// What the five tests' part components share (#617): how an answer changes, a scale's points and their words, a
-// question's problem under it, and the styles of a question. Plain text in and out, never HTML.
+// What the five tests' part components share (#617): how an answer changes, a scale's points and their words, the
+// questions one page of a big part shows, a question's problem under it, and the styles of a question. Plain text in
+// and out, never HTML.
 import { makeStyles, tokens } from '@fluentui/react-components';
-import type { AnswersV2, JsonValue } from '../domain/answers-v2';
+import { type AnswersV2, type JsonValue, askedAt } from '../domain/answers-v2';
 import type { Level, Scale } from '../domain/instrument-v2';
 
 /** How an answer changes: the key, the new value (`null` clears it), and whether to wait for a pause in typing. */
@@ -19,6 +20,22 @@ export interface V2PartProps<P> {
   readonly onAnswer: V2AnswerChange;
   /** A finished take: shown, not changed. */
   readonly readOnly?: boolean;
+  /**
+   * The questions of a big part this page shows, of those asked at the level: `from` up to (not including) `to`
+   * (`domain/pages-v2.ts`). All of them when left out. Numbers go on from the page before.
+   */
+  readonly range?: { readonly from: number; readonly to: number };
+}
+
+/** The questions of `entries` asked at `level` that `range` shows, each with its number in the part (1-based). */
+export function onThisPage<E extends { readonly level: Level }>(
+  entries: readonly E[],
+  level: Level,
+  range: V2PartProps<unknown>['range'],
+): { readonly entry: E; readonly number: number }[] {
+  const asked = entries.filter((entry) => askedAt(entry.level, level));
+  const from = range?.from ?? 0;
+  return asked.slice(from, range?.to ?? asked.length).map((entry, index) => ({ entry, number: from + index + 1 }));
 }
 
 /** A scale's points, low to high. */

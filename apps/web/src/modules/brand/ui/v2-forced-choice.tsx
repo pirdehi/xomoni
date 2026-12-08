@@ -1,13 +1,57 @@
 'use client';
-// A forced-choice part of the five tests (#617): in each block, the statement most like the person and the one least
-// like them, as two radio groups over the same statements; the one chosen in one group can't be chosen in the other.
-// Each choice is saved as it is made: `{ most, least }`.
-import { Radio, RadioGroup } from '@fluentui/react-components';
+// A forced-choice part of the five tests (#617): each group a small table, its statements as rows and *Most like me*
+// and *Least like me* as two columns of radio buttons, so each statement is listed once. The buttons of a column share
+// a name, so each column is one radio group (arrow keys move within it, Tab goes on to the other), and each button is
+// named by its column and its statement. The statement chosen in one column can't be chosen in the other. Each choice
+// is saved as it is made: `{ most, least }`. A big part shows a page of groups at a time.
+import { Radio, makeStyles, tokens } from '@fluentui/react-components';
 import { useId } from 'react';
-import { type PartOf, askedAt } from '../domain/answers-v2';
-import { Problem, type V2PartProps, useV2Styles } from './v2-shared';
+import type { PartOf } from '../domain/answers-v2';
+import { Problem, type V2PartProps, onThisPage, useV2Styles } from './v2-shared';
 
 type ForcedChoice = PartOf<'forced-choice'>;
+
+const useStyles = makeStyles({
+  table: { width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' },
+  caption: {
+    textAlign: 'start',
+    paddingBottom: tokens.spacingVerticalS,
+    color: tokens.colorNeutralForeground1,
+    fontWeight: tokens.fontWeightSemibold,
+  },
+  choiceColumn: { width: '5.5rem' },
+  head: {
+    padding: `0 ${tokens.spacingHorizontalXS} ${tokens.spacingVerticalXS}`,
+    textAlign: 'center',
+    verticalAlign: 'bottom',
+    color: tokens.colorNeutralForeground3,
+    fontSize: tokens.fontSizeBase200,
+    fontWeight: tokens.fontWeightRegular,
+  },
+  statement: {
+    padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalS} ${tokens.spacingVerticalS} 0`,
+    textAlign: 'start',
+    fontWeight: tokens.fontWeightRegular,
+    color: tokens.colorNeutralForeground1,
+    overflowWrap: 'anywhere',
+    borderTop: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke3}`,
+  },
+  cell: {
+    padding: 0,
+    textAlign: 'center',
+    verticalAlign: 'middle',
+    borderTop: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke3}`,
+  },
+  radio: { minHeight: '44px', minWidth: '44px', justifyContent: 'center' },
+  hidden: {
+    position: 'absolute',
+    width: '1px',
+    height: '1px',
+    overflow: 'hidden',
+    clipPath: 'inset(50%)',
+    whiteSpace: 'nowrap',
+  },
+});
 
 /** The most and least chosen, from a stored answer. */
 function pickOf(value: unknown): { most?: string; least?: string } {
@@ -19,7 +63,7 @@ function pickOf(value: unknown): { most?: string; least?: string } {
   };
 }
 
-/** One block, `number` in the part. */
+/** One group, `number` in the part. */
 function Block({
   part,
   block,
@@ -32,58 +76,79 @@ function Block({
   props: V2PartProps<ForcedChoice>;
 }) {
   const s = useV2Styles();
-  const titleId = useId();
-  const mostId = useId();
-  const leastId = useId();
-  const errorId = useId();
+  const own = useStyles();
+  const id = useId();
+  const titleId = `${id}-title`;
+  const errorId = `${id}-error`;
   const pick = pickOf(props.answers[block.key]);
   const problem = props.problems[block.key];
   const disabled = props.readOnly === true;
+  const sides = [
+    { side: 'most', label: part.labels.most, headId: `${id}-most` },
+    { side: 'least', label: part.labels.least, headId: `${id}-least` },
+  ] as const;
   const set = (side: 'most' | 'least', statement: string) => props.onAnswer(block.key, { ...pick, [side]: statement });
-  const group = (side: 'most' | 'least', labelId: string, label: string) => (
-    <div className={s.column}>
-      <span id={labelId} className={s.hint}>
-        {label}
-      </span>
-      <RadioGroup
-        aria-labelledby={`${titleId} ${labelId}`}
-        aria-describedby={problem ? errorId : undefined}
-        value={pick[side] ?? ''}
-        disabled={disabled}
-        onChange={(_, data) => set(side, data.value)}
-      >
-        {block.statements.map((statement) => (
-          <Radio
-            key={statement.key}
-            value={statement.key}
-            label={statement.text}
-            className={s.target}
-            disabled={pick[side === 'most' ? 'least' : 'most'] === statement.key}
-          />
-        ))}
-      </RadioGroup>
-    </div>
-  );
   return (
     <section className={s.question} aria-labelledby={titleId} data-question={block.key}>
-      <p id={titleId} className={s.text}>
-        Group {number}
-      </p>
-      {group('most', mostId, part.labels.most)}
-      {group('least', leastId, part.labels.least)}
+      <table className={own.table} aria-describedby={problem ? errorId : undefined}>
+        <caption id={titleId} className={own.caption}>
+          Group {number}
+        </caption>
+        <colgroup>
+          <col />
+          <col className={own.choiceColumn} />
+          <col className={own.choiceColumn} />
+        </colgroup>
+        <thead>
+          <tr>
+            <th scope="col" className={own.head}>
+              <span className={own.hidden}>Statement</span>
+            </th>
+            {sides.map(({ side, label, headId }) => (
+              <th key={side} id={headId} scope="col" className={own.head}>
+                {label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {block.statements.map((statement) => {
+            const rowId = `${id}-${statement.key}`;
+            return (
+              <tr key={statement.key}>
+                <th id={rowId} scope="row" className={own.statement}>
+                  {statement.text}
+                </th>
+                {sides.map(({ side, headId }) => (
+                  <td key={side} className={own.cell}>
+                    <Radio
+                      className={own.radio}
+                      name={`${id}-${side}`}
+                      value={statement.key}
+                      checked={pick[side] === statement.key}
+                      disabled={disabled || pick[side === 'most' ? 'least' : 'most'] === statement.key}
+                      aria-labelledby={`${headId} ${rowId}`}
+                      onChange={() => set(side, statement.key)}
+                    />
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
       <Problem id={errorId} message={problem} />
     </section>
   );
 }
 
-/** A forced-choice part: its blocks asked at the take's level, in order. */
+/** A forced-choice part: its groups asked at the take's level, in order, or those of this page of it. */
 export function ForcedChoicePart(props: V2PartProps<ForcedChoice>) {
   const s = useV2Styles();
-  const blocks = props.part.blocks.filter((block) => askedAt(block.level, props.level));
   return (
     <div className={s.part}>
-      {blocks.map((block, index) => (
-        <Block key={block.key} part={props.part} block={block} number={index + 1} props={props} />
+      {onThisPage(props.part.blocks, props.level, props.range).map(({ entry, number }) => (
+        <Block key={entry.key} part={props.part} block={entry} number={number} props={props} />
       ))}
     </div>
   );

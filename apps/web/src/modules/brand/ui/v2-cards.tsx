@@ -106,7 +106,7 @@ export function CardsPart(props: V2PartProps<Cards>) {
       ))}
 
       {part.rank && ranks > 0 && (
-        <section className={s.card} aria-labelledby={rankTitleId}>
+        <section className={s.card} aria-labelledby={rankTitleId} data-question={part.key}>
           <h3 id={rankTitleId} className={s.text}>
             Rank your top {String(ranks)}
           </h3>

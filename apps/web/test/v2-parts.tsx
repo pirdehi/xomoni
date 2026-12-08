@@ -31,7 +31,14 @@ export function renderPart<P>(
     level = 'basic',
     problems = {},
     readOnly = false,
-  }: { start?: AnswersV2; level?: Level; problems?: Record<string, string>; readOnly?: boolean } = {},
+    range,
+  }: {
+    start?: AnswersV2;
+    level?: Level;
+    problems?: Record<string, string>;
+    readOnly?: boolean;
+    range?: { from: number; to: number };
+  } = {},
 ) {
   const changes = vi.fn<(key: string, value: JsonValue | null, options?: { defer?: boolean }) => void>();
   const latest: { answers: AnswersV2 } = { answers: start };
@@ -45,6 +52,7 @@ export function renderPart<P>(
         answers={answers}
         problems={problems}
         readOnly={readOnly}
+        {...(range ? { range } : {})}
         onAnswer={(key, value, options) => {
           changes(key, value, options);
           setAnswers((now) => {

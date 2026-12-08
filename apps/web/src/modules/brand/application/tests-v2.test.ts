@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ADA_ID, PROFILE } from '@test/fakes/brand';
-import { BASIC_ANSWERS, V2_KEY, V2_TAKE_ID, fakeTestsV2Store, v2Take } from '@test/fakes/brand-v2';
+import { BASIC_ANSWERS, V2_KEY, V2_LISTING, V2_TAKE_ID, fakeTestsV2Store, v2Take } from '@test/fakes/brand-v2';
 import { ANSWER_V2_PROBLEMS } from '../domain/answers-v2';
 import { BrandError } from '../domain/problems';
 import type { AdvancedAccess } from '../domain/session-v2';
@@ -49,9 +49,35 @@ describe('loadTestV2', () => {
     const store = fakeTestsV2Store();
     expect(await loadTestV2(store, access('none'), ADA_ID, 'archetypes')).toMatchObject({
       ok: true,
-      value: { test: null },
+      value: { test: null, next: null },
     });
     expect(store.myTest).not.toHaveBeenCalled();
+    expect(store.tests).not.toHaveBeenCalled();
+  });
+
+  it('names the next test in the order they are taken, and none after the last', async () => {
+    const listing = (key: string, title: string) => ({ ...V2_LISTING, key, title });
+    const store = fakeTestsV2Store({
+      tests: () =>
+        Promise.resolve([
+          listing('personality', 'Personality'),
+          listing(V2_KEY, 'Values'),
+          listing('strengths-career', 'Strengths'),
+        ]),
+    });
+    expect(await loadTestV2(store, access('active'), ADA_ID, V2_KEY)).toMatchObject({
+      ok: true,
+      value: { next: { key: 'strengths-career', title: 'Strengths' } },
+    });
+    const last = fakeTestsV2Store({
+      tests: () => Promise.resolve([listing('personality', 'Personality'), listing(V2_KEY, 'Values')]),
+    });
+    expect(await loadTestV2(last, access('active'), ADA_ID, V2_KEY)).toMatchObject({ ok: true, value: { next: null } });
+  });
+
+  it('turns the list’s failure into its problem', async () => {
+    const store = fakeTestsV2Store({ tests: () => Promise.reject(new Error('down')) });
+    expect(await loadTestV2(store, access('active'), ADA_ID, V2_KEY)).toMatchObject({ ok: false, problem: 'failed' });
   });
 });
 

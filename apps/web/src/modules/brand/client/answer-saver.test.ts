@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BRAND_PROBLEM_MESSAGES } from '../domain/problems';
-import { type SaveOutcome, type SendAnswers, createAnswerSaver, sendAnswers } from './answer-saver';
+import { MAX_EARLY_RETRIES, type SaveOutcome, type SendAnswers, createAnswerSaver, sendAnswers } from './answer-saver';
 
 const SESSION = '00000000-0000-4000-b000-000000000001';
 
@@ -163,6 +163,129 @@ describe('createAnswerSaver (#541)', () => {
     // The deferred answer went with the page; its timer sends nothing more.
     await vi.advanceTimersByTimeAsync(2_000);
     expect(script.calls).toHaveLength(2);
+  });
+
+  it('sends a failed write again ahead of the answers given meanwhile, in the order given (#617)', async () => {
+    const script = scriptedSend([{ ok: false, error: BRAND_PROBLEM_MESSAGES.rate_limited, retryAfterMs: 1_000 }]);
+    const saver = createAnswerSaver({ sessionId: SESSION, send: script.send });
+    script.holdNext();
+    saver.set('gate', 'open');
+    await vi.waitFor(() => expect(script.calls).toHaveLength(1));
+    saver.set('mood', 4);
+    saver.set('inside', 2);
+    script.release();
+    await vi.waitFor(() => expect(saver.state().status).toBe('error'));
+    expect(saver.state().unsaved).toBe(3);
+    await vi.advanceTimersByTimeAsync(1_000);
+    await vi.waitFor(() => expect(saver.state().status).toBe('saved'));
+    expect(script.calls.map((call) => Object.keys(call.answers))).toEqual([['gate'], ['gate', 'mood', 'inside']]);
+  });
+
+  it('keeps a failed write’s own order, and a newer answer to one of its keys where that was given', async () => {
+    const script = scriptedSend([{ ok: false, error: 'down' }]);
+    const saver = createAnswerSaver({ sessionId: SESSION, send: script.send });
+    saver.set('a', 1, { defer: true });
+    saver.set('b', 2, { defer: true });
+    script.holdNext();
+    const first = saver.flush();
+    await vi.waitFor(() => expect(script.calls).toHaveLength(1));
+    saver.set('c', 3, { defer: true });
+    saver.set('a', 9, { defer: true });
+    script.release();
+    expect(await first).toBe(false);
+    expect(await saver.flush()).toBe(true);
+    expect(script.calls.map((call) => Object.entries(call.answers))).toEqual([
+      [
+        ['a', 1],
+        ['b', 2],
+      ],
+      [
+        ['b', 2],
+        ['c', 3],
+        ['a', 9],
+      ],
+    ]);
+  });
+
+  it('saves the rest of a write at once when the server refuses one answer of it, and sets that one aside', async () => {
+    const script = scriptedSend([
+      { ok: true },
+      { ok: false, error: BRAND_PROBLEM_MESSAGES.invalid_answer, problems: { b: 'That answer is too long.' } },
+    ]);
+    const saved: Record<string, unknown>[] = [];
+    const saver = createAnswerSaver({ sessionId: SESSION, send: script.send, onSaved: (batch) => saved.push(batch) });
+    script.holdNext();
+    saver.set('z', 0);
+    await vi.waitFor(() => expect(script.calls).toHaveLength(1));
+    saver.set('a', 1);
+    saver.set('b', 'x'.repeat(50));
+    saver.set('c', 3);
+    script.release();
+    await vi.waitFor(() => expect(script.calls).toHaveLength(3));
+    await vi.waitFor(() => expect(saver.state().unsaved).toBe(0));
+    expect(script.calls.map((call) => call.answers)).toEqual([
+      { z: 0 },
+      { a: 1, b: 'x'.repeat(50), c: 3 },
+      { a: 1, c: 3 },
+    ]);
+    // Never sent again as it is, never counted as saved, and shown until it changes.
+    expect(saved).toEqual([{ z: 0 }, { a: 1, c: 3 }]);
+    expect(saver.state()).toMatchObject({
+      status: 'error',
+      error: BRAND_PROBLEM_MESSAGES.invalid_answer,
+      problems: { b: 'That answer is too long.' },
+    });
+    expect(await saver.flush()).toBe(false);
+    saver.set('b', 'Short');
+    expect(await saver.flush()).toBe(true);
+    expect(saver.state()).toMatchObject({ status: 'saved', error: null, problems: {} });
+  });
+
+  it('sends an answer refused for coming too early again after the rest, and never drops it (#617)', async () => {
+    const tooEarly = { ok: false as const, error: 'Not saved.', problems: { mood: 'Open this section first.' } };
+    // The server holds no opt-in yet: the mood is refused; the opt-in, given after it here, then goes first.
+    const script = scriptedSend([tooEarly]);
+    const saver = createAnswerSaver({
+      sessionId: SESSION,
+      send: script.send,
+      retryable: (_key, message) => message === 'Open this section first.',
+    });
+    script.holdNext();
+    saver.set('mood', 4);
+    await vi.waitFor(() => expect(script.calls).toHaveLength(1));
+    saver.set('gate', 'open');
+    script.release();
+    await vi.waitFor(() => expect(saver.state().status).toBe('saved'));
+    expect(script.calls.map((call) => Object.keys(call.answers))).toEqual([['mood'], ['gate', 'mood']]);
+    expect(saver.state().problems).toEqual({});
+  });
+
+  it('sets an answer aside with its message once it is still too early after its retries', async () => {
+    const tooEarly = { ok: false as const, error: 'Not saved.', problems: { inside: 'Open this section first.' } };
+    const script = scriptedSend([tooEarly, tooEarly, tooEarly, tooEarly]);
+    const saver = createAnswerSaver({
+      sessionId: SESSION,
+      send: script.send,
+      retryable: (_key, message) => message === 'Open this section first.',
+    });
+    saver.set('inside', 2);
+    await vi.waitFor(() => expect(saver.state().problems).toEqual({ inside: 'Open this section first.' }));
+    expect(script.calls).toHaveLength(MAX_EARLY_RETRIES + 1);
+    expect(saver.state()).toMatchObject({ status: 'error', error: 'Not saved.', unsaved: 0 });
+    expect(await saver.flush()).toBe(false);
+    expect(script.calls).toHaveLength(MAX_EARLY_RETRIES + 1);
+  });
+
+  it('tells which writes were saved, a keepalive one included', async () => {
+    const script = scriptedSend();
+    const saved: Record<string, unknown>[] = [];
+    const saver = createAnswerSaver({ sessionId: SESSION, send: script.send, onSaved: (batch) => saved.push(batch) });
+    saver.set('a01', 4);
+    await vi.waitFor(() => expect(saver.state().status).toBe('saved'));
+    saver.set('role', 'Typed', { defer: true });
+    saver.leave();
+    await vi.waitFor(() => expect(saved).toHaveLength(2));
+    expect(saved).toEqual([{ a01: 4 }, { role: 'Typed' }]);
   });
 
   it('on leaving, keeps what a failed keepalive couldn’t save', async () => {

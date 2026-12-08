@@ -1,13 +1,39 @@
 'use client';
 // A choice part of the five tests (#617): a question that takes one option is a radio group; one that takes several is
-// a group of checkboxes, the rest disabled once the most it takes are ticked. An optional question says so, and its
-// last option unticked clears it.
-import { Button, Checkbox, Radio, RadioGroup } from '@fluentui/react-components';
+// a group of checkboxes, the rest disabled once the most it takes are ticked, its hint saying how many it takes and how
+// many are chosen. An optional question says so, and its last option unticked clears it. Many short options (a list of
+// fifty words) sit in a grid of columns, as many as the width holds, rather than one long column.
+import { Button, Checkbox, Radio, RadioGroup, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import { useId } from 'react';
 import { type PartOf, askedAt } from '../domain/answers-v2';
 import { Problem, type V2PartProps, useV2Styles } from './v2-shared';
 
 type Choice = PartOf<'choice'>;
+
+const useStyles = makeStyles({
+  grid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fill, minmax(9.5rem, 1fr))',
+    columnGap: tokens.spacingHorizontalS,
+    rowGap: 0,
+    minWidth: 0,
+  },
+});
+
+/** The most characters an option has for the options to sit in a grid of columns. */
+const SHORT_OPTION = 24;
+
+/** Whether `options` are many and short enough for a grid: words, not sentences. */
+export function inGrid(options: readonly { readonly text: string }[]): boolean {
+  return options.length > 6 && options.every((option) => option.text.length <= SHORT_OPTION);
+}
+
+/** What a question that takes several says it takes: "Choose 5.", "Choose 5 to 7." or "Choose up to 3.". */
+export function pickHint(pick: { readonly min: number; readonly max: number }): string {
+  if (pick.min === pick.max) return `Choose ${String(pick.max)}.`;
+  if (pick.min > 1) return `Choose ${String(pick.min)} to ${String(pick.max)}.`;
+  return `Choose up to ${String(pick.max)}.`;
+}
 
 /** The options chosen, from a stored answer. */
 const chosenOf = (value: unknown): string[] =>
@@ -16,6 +42,7 @@ const chosenOf = (value: unknown): string[] =>
 /** One question. */
 function Question({ part, item, props }: { part: Choice; item: Choice['items'][number]; props: V2PartProps<Choice> }) {
   const s = useV2Styles();
+  const own = useStyles();
   const legendId = useId();
   const errorId = useId();
   const hintId = useId();
@@ -23,10 +50,8 @@ function Question({ part, item, props }: { part: Choice; item: Choice['items'][n
   const chosen = chosenOf(props.answers[item.key]);
   const problem = props.problems[item.key];
   const disabled = props.readOnly === true;
-  const hint =
-    item.pick.max > 1
-      ? `Choose ${item.pick.min === item.pick.max ? String(item.pick.max) : `up to ${String(item.pick.max)}`}.`
-      : undefined;
+  const hint = item.pick.max > 1 ? pickHint(item.pick) : undefined;
+  const layout = inGrid(options) ? own.grid : s.column;
   const describedBy = [hint ? hintId : '', problem ? errorId : ''].filter(Boolean).join(' ') || undefined;
   return (
     <fieldset className={s.question} data-question={item.key} aria-describedby={describedBy}>
@@ -42,6 +67,7 @@ function Question({ part, item, props }: { part: Choice; item: Choice['items'][n
       {item.pick.max === 1 ? (
         <RadioGroup
           aria-labelledby={legendId}
+          className={mergeClasses(inGrid(options) && own.grid)}
           value={chosen[0] ?? ''}
           disabled={disabled}
           onChange={(_, data) => props.onAnswer(item.key, [data.value])}
@@ -51,7 +77,7 @@ function Question({ part, item, props }: { part: Choice; item: Choice['items'][n
           ))}
         </RadioGroup>
       ) : (
-        <div className={s.column}>
+        <div className={layout}>
           {options.map((option) => {
             const checked = chosen.includes(option.key);
             return (

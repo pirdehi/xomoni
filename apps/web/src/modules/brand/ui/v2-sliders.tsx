@@ -5,8 +5,8 @@
 // is a radio group from 1 up. Each answer is `{ value, importance? }`.
 import { Button, Radio, RadioGroup, Slider } from '@fluentui/react-components';
 import { useId } from 'react';
-import { type PartOf, askedAt } from '../domain/answers-v2';
-import { Problem, type V2PartProps, pointsOf, useV2Styles } from './v2-shared';
+import type { PartOf } from '../domain/answers-v2';
+import { Problem, type V2PartProps, onThisPage, pointsOf, useV2Styles } from './v2-shared';
 
 type Sliders = PartOf<'sliders'>;
 
@@ -105,16 +105,14 @@ function One({ part, item, props }: { part: Sliders; item: Sliders['items'][numb
   );
 }
 
-/** A part of sliders: those asked at the take's level, in order. */
+/** A part of sliders: those asked at the take's level, in order, or those of this page of it. */
 export function SlidersPart(props: V2PartProps<Sliders>) {
   const s = useV2Styles();
   return (
     <div className={s.part}>
-      {props.part.items
-        .filter((item) => askedAt(item.level, props.level))
-        .map((item) => (
-          <One key={item.key} part={props.part} item={item} props={props} />
-        ))}
+      {onThisPage(props.part.items, props.level, props.range).map(({ entry }) => (
+        <One key={entry.key} part={props.part} item={entry} props={props} />
+      ))}
     </div>
   );
 }

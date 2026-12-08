@@ -16,7 +16,8 @@ type Props = { params: Promise<{ test: string }> };
 
 /**
  * `/brand/tests/v2/<test>`: one of the five tests (#617), its intro before a take, then the person's take at its level,
- * picked up where it stopped, its done state, and its sources. A test that isn't there is the not-found page.
+ * picked up where it stopped, its done state with the next test, and its sources. A test that isn't there is the
+ * not-found page.
  */
 export default function BrandTestV2Page({ params }: Props) {
   return (
@@ -35,6 +36,6 @@ export default function BrandTestV2Page({ params }: Props) {
 async function Test({ test }: { test: Promise<string> }) {
   const page = await testV2PageData(await test);
   if (!page.ok) return <BrandLoadError title="Your brand test" message={page.message} />;
-  const { test: found, access } = page.data;
-  return found ? <TestV2Page test={found.instrument} take={found.take} access={access} /> : null;
+  const { test: found, access, next } = page.data;
+  return found ? <TestV2Page test={found.instrument} take={found.take} access={access} next={next} /> : null;
 }

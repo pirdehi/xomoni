@@ -153,11 +153,13 @@ export async function loadTestsV2(
   });
 }
 
-/** One test's page: the profile, the test with the person's take, and whether advanced is open. */
+/** One test's page: the profile, the test with the person's take, whether advanced is open, and the next test. */
 export interface TestV2Page {
   readonly profile: BrandProfile | null;
   readonly test: MyTestV2 | null;
   readonly access: AdvancedAccess;
+  /** The active test after this one in the order they are taken, for the done state's way on; null after the last. */
+  readonly next: Pick<TestV2Listing, 'key' | 'title'> | null;
 }
 
 /** One of the five tests (`key`, untrusted) for `userId`; the test is null when there is no such test. */
@@ -167,13 +169,22 @@ export async function loadTestV2(
   userId: string,
   key: string,
 ): Promise<TestsV2Result<TestV2Page>> {
+  if (!isTestKey(key)) {
+    return guard(async () => {
+      const [profile, level] = await Promise.all([store.profile(), access.advancedAccess(userId)]);
+      return ok({ profile, test: null, access: level, next: null });
+    });
+  }
   return guard(async () => {
-    const [profile, test, level] = await Promise.all([
+    const [profile, test, level, listings] = await Promise.all([
       store.profile(),
-      isTestKey(key) ? store.myTest(key) : null,
+      store.myTest(key),
       access.advancedAccess(userId),
+      store.tests(),
     ]);
-    return ok({ profile, test, access: level });
+    const at = listings.findIndex((listing) => listing.key === key);
+    const after = at >= 0 ? listings[at + 1] : undefined;
+    return ok({ profile, test, access: level, next: after ? { key: after.key, title: after.title } : null });
   });
 }
 

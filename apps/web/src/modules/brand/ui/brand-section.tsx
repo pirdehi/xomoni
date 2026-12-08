@@ -14,13 +14,19 @@ import { type BrandTabId, brandTabs } from '../domain/journey';
 /** Wide enough for the dashboard's sidebar, which lists the same places: the tabs are only for narrower screens. */
 const WIDE = '@media (min-width: 1024px)';
 
+/** Narrower than `WIDE`: where the tabs show. */
+const NARROW = '@media (max-width: 1023.98px)';
+
 const useStyles = makeStyles({
+  // Each `display` sits in its own media query, never one outside them: after a move between pages, Griffel adds a
+  // page's new rules to the document's head, before the styles the server sent in its body, so a `display: flex` of
+  // those would outrank a later `display: none` for wide screens and show the tabs beside the sidebar (#617).
   tabs: {
-    display: 'flex',
     flexWrap: 'wrap',
     gap: tokens.spacingHorizontalS,
     margin: 0,
     padding: 0,
+    [NARROW]: { display: 'flex' },
     [WIDE]: { display: 'none' },
   },
   item: { listStyleType: 'none' },

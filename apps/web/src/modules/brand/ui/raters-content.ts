@@ -30,6 +30,14 @@ export const COPY_NOW =
   'Copy each link now and send it yourself, by message or email. Xomoni keeps only a fingerprint of each link, so it ' +
   'can’t show it again. If you lose one, revoke it and make a new one.';
 
+/** The first card's title before any link is made, in place of a count of answers and four empty states. */
+export const NO_LINKS_TITLE = 'No links yet';
+
+/** What to do first, before any link is made. */
+export const NO_LINKS_YET =
+  'You haven’t made a link yet. Start with three below and send each one yourself: nothing is shown until three ' +
+  'people have answered, and then only pooled.';
+
 /** Said while fewer than three answered. */
 export const UNDER_MINIMUM =
   'Nothing is shown until three people have answered. Their view then goes, pooled, into your perception report.';

@@ -97,7 +97,7 @@ export interface RaterOverview {
   readonly counts: Readonly<Record<RaterLinkState, number>>;
   /** Whether at least {@link RATER_LIMITS.release} answered, so the pooled view is released. */
   readonly released: boolean;
-  /** Every link, newest first. */
+  /** Every link, in the order made: oldest first, a batch in the order of its labels (`brand_rater_links`). */
   readonly links: readonly RaterLink[];
 }
 
@@ -126,9 +126,12 @@ export function linksLeft(overview: Pick<RaterOverview, 'counts'>): number {
   return Math.max(0, RATER_LIMITS.live - overview.counts.waiting - overview.counts.answered);
 }
 
-/** The most recent name the person gave their raters, to fill the form again; empty when they made no link. */
+/**
+ * The most recent name the person gave their raters, to fill the form again: the last link's, since the links come
+ * oldest first. Empty when they made no link.
+ */
 export function lastShownName(overview: Pick<RaterOverview, 'links'>): string {
-  return overview.links[0]?.shownName ?? '';
+  return overview.links.at(-1)?.shownName ?? '';
 }
 
 /** A link just made: the only time its token is known outside the database. */

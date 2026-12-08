@@ -1,9 +1,11 @@
 'use client';
 // /brand/raters (#619, ADR-0061): the person's links for other people's view. Make 1 to 10 links at a time (three to
-// start), each with the name the raters see and an optional label only the person sees; copy each link, or an
-// invitation with it, once, since only a fingerprint is kept; see each link's state (waiting, answered, expired,
-// closed) and how many are in each; revoke one not answered, after a confirmation; and copy a reminder for a link
-// waiting a week or close to expiring. Never what anyone answered. One column, 44 px targets, on Fluent UI.
+// start), each with the name the raters see and an optional label only the person sees, the labels cleared once made so
+// a second click can't make the same links again; copy each link, or an invitation with it, once, since only a
+// fingerprint is kept; see each link's state (waiting, answered, expired, closed), oldest first as the database lists
+// them, and how many are in each, or what to do first before any link; revoke one not answered, after a confirmation;
+// and copy a reminder for a link waiting a week or close to expiring. Never what anyone answered. One column, 44 px
+// targets, on Fluent UI.
 import {
   Badge,
   Button,
@@ -47,6 +49,8 @@ import {
   COPY_NOW,
   NOT_READY,
   NO_LINKS_LEFT,
+  NO_LINKS_TITLE,
+  NO_LINKS_YET,
   RATERS_LEAD,
   RATERS_TITLE,
   RATER_PROTECTIONS,
@@ -148,12 +152,18 @@ function MadeLinks({ made }: { made: readonly MadeLink[] }) {
   );
 }
 
-/** The form that makes links: how many, the name raters see, and a label for each. */
+/**
+ * The form that makes links: how many, the name raters see, and a label for each. Once links are made, the labels are
+ * emptied (each batch's fields are new ones, keyed by `batch`) and the name kept, so a second click can't make the same
+ * links again; the count stays, unless fewer links are left.
+ */
 function MakeLinks({ overview, onMade }: { overview: RaterOverview; onMade: (made: readonly MadeLink[]) => void }) {
   const s = useBrandStyles();
   const r = useStyles();
   const left = linksLeft(overview);
-  const [count, setCount] = useState(Math.min(RATER_LIMITS.suggested, Math.max(left, 1)));
+  const [chosen, setChosen] = useState(Math.min(RATER_LIMITS.suggested, Math.max(left, 1)));
+  const count = Math.min(chosen, Math.max(left, 1));
+  const [batch, setBatch] = useState(0);
   const [state, setState] = useState<RaterLinksState>({});
   const [pending, startTransition] = useTransition();
 
@@ -186,7 +196,10 @@ function MakeLinks({ overview, onMade }: { overview: RaterOverview; onMade: (mad
         return;
       }
       setState(outcome);
-      if (outcome.made) onMade(outcome.made);
+      if (outcome.made) {
+        setBatch((n) => n + 1);
+        onMade(outcome.made);
+      }
     });
   }
 
@@ -198,7 +211,7 @@ function MakeLinks({ overview, onMade }: { overview: RaterOverview; onMade: (mad
           name="count"
           className={r.target}
           value={String(count)}
-          onChange={(_, data) => setCount(Number(data.value))}
+          onChange={(_, data) => setChosen(Number(data.value))}
         >
           {Array.from({ length: left }, (_, i) => i + 1).map((n) => (
             <option key={n} value={n}>
@@ -222,7 +235,7 @@ function MakeLinks({ overview, onMade }: { overview: RaterOverview; onMade: (mad
       </Field>
       {Array.from({ length: count }, (_, i) => (
         <Field
-          key={i}
+          key={`${String(batch)}-${String(i)}`}
           label={`Who is link ${String(i + 1)} for? (optional)`}
           hint={i === 0 ? 'Only you see this, to remember whom you sent it to.' : undefined}
           {...(i === 0 ? validation(wrong('labels')) : {})}
@@ -302,6 +315,7 @@ export function RatersPage({ overview, now }: { overview: RaterOverview; now: nu
   const [revokeError, setRevokeError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const answered = overview.counts.answered;
+  const none = overview.links.length === 0;
 
   function onMade(links: readonly MadeLink[]) {
     setMade(links);
@@ -332,27 +346,37 @@ export function RatersPage({ overview, now }: { overview: RaterOverview; now: nu
       <h1 className={s.title}>{RATERS_TITLE}</h1>
       <p className={s.lead}>{RATERS_LEAD}</p>
 
-      <section className={s.card} aria-labelledby="rater-progress">
-        <h2 id="rater-progress" className={s.subtitle}>
-          {overview.released
-            ? `${String(answered)} people answered`
-            : `${String(Math.min(answered, RATER_LIMITS.release))} of ${String(RATER_LIMITS.release)} answers so far`}
-        </h2>
-        <ProgressBar
-          value={Math.min(answered / RATER_LIMITS.release, 1)}
-          aria-label={`${String(answered)} of ${String(RATER_LIMITS.release)} answers needed`}
-        />
-        <p className={s.text}>{overview.released ? RELEASED : UNDER_MINIMUM}</p>
-        <ul className={r.counts} aria-label="Your links by state">
-          {(['waiting', 'answered', 'expired', 'closed'] as const).map((state) => (
-            <li key={state} style={{ listStyleType: 'none' }}>
-              <Badge appearance="tint" color={STATE_BADGE[state].color}>
-                {`${STATE_BADGE[state].text}: ${String(overview.counts[state])}`}
-              </Badge>
-            </li>
-          ))}
-        </ul>
-      </section>
+      {/* Before any link: what to do first, not a count of nothing. */}
+      {none ? (
+        <section className={s.card} aria-labelledby="rater-progress">
+          <h2 id="rater-progress" className={s.subtitle}>
+            {NO_LINKS_TITLE}
+          </h2>
+          <p className={s.text}>{NO_LINKS_YET}</p>
+        </section>
+      ) : (
+        <section className={s.card} aria-labelledby="rater-progress">
+          <h2 id="rater-progress" className={s.subtitle}>
+            {overview.released
+              ? `${String(answered)} people answered`
+              : `${String(Math.min(answered, RATER_LIMITS.release))} of ${String(RATER_LIMITS.release)} answers so far`}
+          </h2>
+          <ProgressBar
+            value={Math.min(answered / RATER_LIMITS.release, 1)}
+            aria-label={`${String(answered)} of ${String(RATER_LIMITS.release)} answers needed`}
+          />
+          <p className={s.text}>{overview.released ? RELEASED : UNDER_MINIMUM}</p>
+          <ul className={r.counts} aria-label="Your links by state">
+            {(['waiting', 'answered', 'expired', 'closed'] as const).map((state) => (
+              <li key={state} style={{ listStyleType: 'none' }}>
+                <Badge appearance="tint" color={STATE_BADGE[state].color}>
+                  {`${STATE_BADGE[state].text}: ${String(overview.counts[state])}`}
+                </Badge>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {made.length > 0 && <MadeLinks made={made} />}
 
@@ -363,20 +387,19 @@ export function RatersPage({ overview, now }: { overview: RaterOverview; now: nu
         <MakeLinks overview={overview} onMade={onMade} />
       </section>
 
-      <section className={s.card} aria-labelledby="rater-links">
-        <h2 id="rater-links" className={s.subtitle}>
-          Your links
-        </h2>
-        {overview.links.length === 0 ? (
-          <p className={s.text}>You haven’t made a link yet. Start with three: nothing is shown until three answer.</p>
-        ) : (
+      {!none && (
+        <section className={s.card} aria-labelledby="rater-links">
+          <h2 id="rater-links" className={s.subtitle}>
+            Your links
+          </h2>
+          <p className={s.muted}>In the order you made them, oldest first.</p>
           <ul className={r.links} aria-label="Your links">
             {overview.links.map((link) => (
               <LinkRow key={link.id} link={link} now={now} onRevoke={setRevoking} />
             ))}
           </ul>
-        )}
-      </section>
+        </section>
+      )}
 
       <section className={s.card} aria-labelledby="rater-rules">
         <h2 id="rater-rules" className={s.subtitle}>

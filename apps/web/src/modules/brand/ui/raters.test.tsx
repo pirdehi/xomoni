@@ -6,7 +6,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RaterLink, RaterOverview } from '../domain/raters';
 import { makeRaterLinks, revokeRaterLink } from '../server/actions';
 import { RatersPage } from './raters';
-import { COPY_NOW, NOT_READY, NO_LINKS_LEFT, RELEASED, UNDER_MINIMUM } from './raters-content';
+import {
+  COPY_NOW,
+  NOT_READY,
+  NO_LINKS_LEFT,
+  NO_LINKS_TITLE,
+  NO_LINKS_YET,
+  RELEASED,
+  UNDER_MINIMUM,
+} from './raters-content';
 
 vi.mock('../server/actions', () => ({ makeRaterLinks: vi.fn(), revokeRaterLink: vi.fn() }));
 const make = vi.mocked(makeRaterLinks);
@@ -68,14 +76,21 @@ describe('RatersPage (#619)', () => {
     expect(screen.queryByRole('button', { name: /Revoke/ })).not.toBeInTheDocument();
   });
 
-  it('says so before any link, and offers three to start', () => {
+  it('before any link, says what to do first instead of counting nothing, and offers three to start', () => {
     render(
       <RatersPage
         overview={overview({ counts: { waiting: 0, answered: 0, expired: 0, closed: 0 }, links: [] })}
         now={NOW}
       />,
     );
-    expect(screen.getByText(/You haven’t made a link yet/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: NO_LINKS_TITLE })).toBeInTheDocument();
+    expect(screen.getByText(NO_LINKS_YET)).toBeInTheDocument();
+    // No four empty states, no bar at zero, and no empty list of links.
+    expect(screen.queryByRole('list', { name: 'Your links by state' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Waiting: 0/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /answers so far/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Your links' })).not.toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: /How many links/ })).toHaveValue('3');
     expect(screen.getByRole('button', { name: 'Make 3 links' })).toBeInTheDocument();
     expect(screen.getAllByRole('textbox', { name: /Who is link \d for/ })).toHaveLength(3);
@@ -122,6 +137,55 @@ describe('RatersPage (#619)', () => {
     expect(sent?.get('shownName')).toBe('Ada');
     expect(sent?.get('label-0')).toBe('Ben');
     expect(router.refresh).toHaveBeenCalled();
+  });
+
+  it('empties the labels once links are made, keeping the name and the count, so a second click makes new ones', async () => {
+    const made = (label: string) => ({ id: `new-${label}`, token: TOKEN, label, expiresAt: '2026-12-24T09:00:00Z' });
+    make.mockResolvedValueOnce({ made: [made('Ana'), made('Ben')] });
+    const user = userEvent.setup();
+    render(<RatersPage overview={overview()} now={NOW} />);
+    await user.selectOptions(screen.getByRole('combobox', { name: /How many links/ }), '2');
+    await user.type(screen.getByRole('textbox', { name: /Who is link 1 for/ }), 'Ana');
+    await user.type(screen.getByRole('textbox', { name: /Who is link 2 for/ }), 'Ben');
+    await user.click(screen.getByRole('button', { name: 'Make 2 links' }));
+    await screen.findByRole('region', { name: 'Your new links' });
+    expect(screen.getByRole('textbox', { name: /Who is link 1 for/ })).toHaveValue('');
+    expect(screen.getByRole('textbox', { name: /Who is link 2 for/ })).toHaveValue('');
+    expect(screen.getByRole('textbox', { name: /Your name, as they know you/ })).toHaveValue('Ada');
+    expect(screen.getByRole('combobox', { name: /How many links/ })).toHaveValue('2');
+
+    make.mockResolvedValueOnce({ made: [made('Cy'), made('Dee')] });
+    await user.type(screen.getByRole('textbox', { name: /Who is link 1 for/ }), 'Cy');
+    await user.click(screen.getByRole('button', { name: 'Make 2 links' }));
+    await screen.findByRole('textbox', { name: 'Cy: its address' });
+    const second = make.mock.calls[1]?.[0];
+    expect(second?.get('label-0')).toBe('Cy');
+    expect(second?.get('label-1')).toBe('');
+  });
+
+  it('never offers more links than are left, when fewer are left than were chosen', async () => {
+    const { rerender } = render(<RatersPage overview={overview()} now={NOW} />);
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: /How many links/ }), '5');
+    expect(screen.getByRole('button', { name: 'Make 5 links' })).toBeInTheDocument();
+    // Links were made elsewhere meanwhile: two are left.
+    rerender(
+      <RatersPage overview={overview({ counts: { waiting: 7, answered: 1, expired: 0, closed: 0 } })} now={NOW} />,
+    );
+    expect(screen.getByRole('combobox', { name: /How many links/ })).toHaveValue('2');
+    expect(screen.getByRole('button', { name: 'Make 2 links' })).toBeInTheDocument();
+    expect(screen.getAllByRole('textbox', { name: /Who is link \d for/ })).toHaveLength(2);
+  });
+
+  it('lists the links in the order the database gives, oldest first, and says so', () => {
+    const links = [link(3, { label: 'Ana' }), link(1, { label: 'Ben' }), link(2, { label: 'Cy' })];
+    render(<RatersPage overview={overview({ links })} now={NOW} />);
+    const list = screen.getByRole('list', { name: 'Your links' });
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent.match(/^(Ana|Ben|Cy)/)?.[0]),
+    ).toEqual(['Ana', 'Ben', 'Cy']);
+    expect(screen.getByText('In the order you made them, oldest first.')).toBeInTheDocument();
   });
 
   it('copies a link, and says so', async () => {

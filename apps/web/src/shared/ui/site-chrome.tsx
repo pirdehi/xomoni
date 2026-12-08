@@ -373,10 +373,22 @@ function useScrolled(): boolean {
  * glass with the hero's ink. Once the page scrolls, a bar of smoked glass, with the pill and the buttons outlined in
  * cream on it. `data-look` says which: `clear` or `smoke`. The links, their targets and the phone's menu are the same
  * as on every other page.
+ *
+ * A page for someone with no account and nothing to sign in to, such as the form a rater opens from their link (#619),
+ * passes `bare`: the logo alone, like a checkout page, with no links, *Install* or account corner, and no look up of a
+ * session.
  */
-export function SiteHeader({ app = false, hero }: { app?: boolean; hero?: HeaderHero }) {
+export function SiteHeader({ app = false, hero, bare = false }: { app?: boolean; hero?: HeaderHero; bare?: boolean }) {
   const s = useStyles();
   const scrolled = useScrolled();
+  if (bare)
+    return (
+      <header className={s.header} data-print="hide">
+        <div className={s.bar}>
+          <Logo />
+        </div>
+      </header>
+    );
   const look = hero ? (scrolled ? 'smoke' : 'clear') : undefined;
   const clear = look === 'clear';
   const smoke = look === 'smoke';

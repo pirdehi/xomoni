@@ -7,7 +7,7 @@ import { sendRaterAnswers, withdrawRaterAnswers } from '../client/rater-client';
 import { RATER_ANSWER_MESSAGES, checkRaterForm } from '../domain/rater-form';
 import { RATER_PROBLEM_MESSAGES, type RaterLinkView } from '../domain/raters';
 import { RaterLinkPage } from './rater-form';
-import { ANSWERED_BEFORE, CLOSED_LINK, RATER_FOOTNOTE, WITHDRAWN } from './raters-content';
+import { ANSWERED_BEFORE, CLOSED_LINK, RATER_FOOTNOTE, SENT_WITHDRAW, WITHDRAWN } from './raters-content';
 
 vi.mock('../client/rater-client', () => ({ sendRaterAnswers: vi.fn(), withdrawRaterAnswers: vi.fn() }));
 const send = vi.mocked(sendRaterAnswers);
@@ -69,6 +69,43 @@ describe('RaterLinkPage, an open link (#619)', () => {
     expect(screen.getAllByText(RATER_ANSWER_MESSAGES.required).length).toBeGreaterThanOrEqual(5);
     expect(screen.getByText('Confirm this to send your view.')).toBeInTheDocument();
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it('shows every problem in one style, the groups’ (words, ratings) as Fluent’s own error message (#619)', async () => {
+    const user = userEvent.setup();
+    render(<RaterLinkPage token={TOKEN} link={OPEN} />);
+    await user.click(screen.getByRole('button', { name: 'Send my view' }));
+    await screen.findByText('Some answers need another look.');
+    const messages = [
+      ...screen.getAllByText(RATER_ANSWER_MESSAGES.required),
+      screen.getByText('Confirm this to send your view.'),
+    ];
+    // Seven questions are required, the words and the ratings among them, plus the 18+ box: each one Fluent's red
+    // validation message, announced as an alert, none in the page's grey.
+    expect(messages).toHaveLength(7);
+    for (const message of messages) {
+      expect(message).toHaveClass('fui-Field__validationMessage');
+      expect(message).toHaveAttribute('role', 'alert');
+    }
+    const words = screen.getByRole('group', { name: /Fixture: pick 2 to 3 words for Ada\./ });
+    expect(words).toHaveAccessibleDescription(`Pick 2 to 3: 0 picked. ${RATER_ANSWER_MESSAGES.required}`);
+    const marks = screen.getByRole('group', { name: /Fixture: how true is each\?/ });
+    expect(marks).toHaveAccessibleDescription(RATER_ANSWER_MESSAGES.required);
+  });
+
+  it('keeps each point’s whole name in a rated item’s radio group, with the scale’s end words for a phone’s row', () => {
+    render(<RaterLinkPage token={TOKEN} link={OPEN} />);
+    const glow = screen.getByRole('radiogroup', { name: 'Glow: Fixture: Ada glows.' });
+    expect(
+      within(glow)
+        .getAllByRole('radio')
+        .map((radio) => radio.getAttribute('value')),
+    ).toEqual(['1', '2', '3', '4', '5', '6', '7', 'unknown']);
+    for (const name of ['1 · Fixture low', '2', '6', '7 · Fixture high', "Fixture can't say"])
+      expect(within(glow).getByRole('radio', { name })).toBeInTheDocument();
+    // The row above the points, shown below 480 px: the ends' words, hidden from screen readers, who hear each radio's.
+    const ends = glow.parentElement?.querySelector('[aria-hidden="true"]');
+    expect(ends).toHaveTextContent(/^Fixture lowFixture high$/);
   });
 
   it('needs the 18+ confirmation even with every answer given', async () => {
@@ -148,6 +185,15 @@ describe('RaterLinkPage, an open link (#619)', () => {
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Yes, withdraw' }));
     expect(await screen.findByText(WITHDRAWN)).toBeInTheDocument();
     expect(withdraw).toHaveBeenCalledWith(TOKEN);
+  });
+});
+
+describe('the rater page’s own words (#619, ADR-0061)', () => {
+  it('never promise an email or a reminder: Xomoni keeps no rater’s address and sends raters nothing', () => {
+    const own = [RATER_FOOTNOTE, SENT_WITHDRAW, WITHDRAWN, ANSWERED_BEFORE, CLOSED_LINK];
+    const said = [...own, ...Object.values(RATER_PROBLEM_MESSAGES), ...Object.values(RATER_ANSWER_MESSAGES)];
+    for (const text of said) expect(text).not.toMatch(/e-?mail|remind|confirmation/i);
+    expect(SENT_WITHDRAW).toMatch(/with this same link/);
   });
 });
 

@@ -83,9 +83,13 @@ test.describe('other people’s view (#619)', { tag: ['@task-619'] }, () => {
     const rater = await raterOn(browser, link?.token ?? '');
     await expect(rater.getByRole('heading', { level: 1, name: `Fixture: how you see ${SHOWN_NAME}` })).toBeVisible();
     await expect(rater.getByRole('heading', { level: 2, name: 'Fixture privacy notice' })).toBeVisible();
+    // On a wide screen each point carries its own words, and the phone's row of end words stays hidden.
+    await expect(rater.getByText('Fixture high', { exact: true }).first()).toBeHidden();
     await fillAndSend(rater, { moment: 'Redrew the river overnight' });
     await expect(rater.getByRole('heading', { level: 1, name: 'Thank you' })).toBeVisible();
     await expect(rater.getByRole('button', { name: 'Withdraw my answers' })).toBeVisible();
+    // Xomoni keeps no rater's address: nothing on the page promises an email or a reminder.
+    await expect(rater.getByText(/e-?mail|remind/i)).toHaveCount(0);
     const stored = await answersOf(id);
     expect(stored).toHaveLength(1);
     expect(stored[0]?.answers).toMatchObject({ circle: 'desk', moment: 'Redrew the river overnight' });
@@ -113,8 +117,13 @@ test.describe('other people’s view (#619)', { tag: ['@task-619'] }, () => {
   test('S619-04 a person who made no link yet is told to start with three', async ({ page }) => {
     await raterPerson(page, 'raters-empty');
     await openRaters(page);
-    await expect(page.getByText(/You haven’t made a link yet/)).toBeVisible();
-    await expect(page.getByRole('heading', { level: 2, name: '0 of 3 answers so far' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'No links yet' })).toBeVisible();
+    await expect(page.getByText(/You haven’t made a link yet\. Start with three/)).toBeVisible();
+    // An empty state, not four counts of nothing, a bar at zero or an empty list.
+    await expect(page.getByRole('list', { name: 'Your links by state' })).toHaveCount(0);
+    await expect(page.getByText('Waiting: 0')).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 2, name: /answers so far/ })).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 2, name: 'Your links' })).toHaveCount(0);
     await expect(makeForm(page).getByLabel('How many links?')).toHaveValue('3');
   });
 
@@ -148,6 +157,14 @@ test.describe('other people’s view (#619)', { tag: ['@task-619'] }, () => {
     await expect(form.getByText('Some answers need another look.')).toBeVisible();
     await expect(form.getByText('Answer this question to send your view.').first()).toBeVisible();
     await expect(form.getByText('Confirm this to send your view.')).toBeVisible();
+    // Every problem in one style: the words' and the ratings' groups as red as each question's and the 18+ box's.
+    const missing = form.getByText('Answer this question to send your view.');
+    await expect(missing).toHaveCount(6);
+    const colors = await missing.evaluateAll((els) => els.map((el) => getComputedStyle(el).color));
+    colors.push(await form.getByText('Confirm this to send your view.').evaluate((el) => getComputedStyle(el).color));
+    expect(new Set(colors).size).toBe(1);
+    const muted = await form.getByText(/^Pick 2 to 3: 0 picked\.$/).evaluate((el) => getComputedStyle(el).color);
+    expect(colors[0]).not.toBe(muted);
     await fillAndSend(rater, { adult: false });
     await expect(form.getByText('Confirm this to send your view.')).toBeVisible();
     expect(await answersOf(id)).toEqual([]);
@@ -469,6 +486,22 @@ test.describe('other people’s view (#619)', { tag: ['@task-619'] }, () => {
       await openLink(rater, link?.token ?? '');
       await expect(raterForm(rater)).toBeVisible();
       expect(await rater.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
+      // A rated item's seven points on one row, under the scale's end words, *Can't say* on a line of its own; still
+      // one radio group, each radio with its whole name.
+      const glow = raterForm(rater).getByRole('radiogroup', { name: /^Glow:/ });
+      const names = ['1 · Fixture low', '2', '3', '4', '5', '6', '7 · Fixture high'];
+      const points = await Promise.all(
+        names.map(async (name) => (await glow.getByRole('radio', { name, exact: true }).boundingBox())!),
+      );
+      for (const box of points) {
+        expect(Math.abs(box.y - points[0]!.y)).toBeLessThan(1);
+        expect(box.width).toBeGreaterThanOrEqual(32);
+        expect(box.height).toBeGreaterThanOrEqual(44);
+      }
+      const unknown = (await glow.getByRole('radio', { name: "Fixture can't say" }).boundingBox())!;
+      expect(unknown.y).toBeGreaterThanOrEqual(points[0]!.y + points[0]!.height - 1);
+      await expect(rater.getByText('Fixture low', { exact: true }).first()).toBeVisible();
+      await expect(rater.getByText('Fixture high', { exact: true }).first()).toBeVisible();
       const send = raterForm(rater).getByRole('button', { name: 'Send my view' });
       expect((await send.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
       await fillAndSend(rater);
@@ -516,5 +549,46 @@ test.describe('other people’s view (#619)', { tag: ['@task-619'] }, () => {
     await expect(rater.getByRole('heading', { level: 1, name: 'Your link is closed' })).toBeVisible();
     expect((await linksOf(id))[0]?.status).toBe('withdrawn');
     expect(await answersOf(id)).toEqual([]);
+  });
+
+  test('S619-29 once links are made the labels are empty again, and every link is listed in the order made', async ({
+    page,
+  }) => {
+    const { id } = await raterPerson(page, 'raters-order');
+    await openRaters(page);
+    await makeLinksOnPage(page, 3, ['Ana', 'Ben', 'Cy']);
+    await expect(page.getByRole('textbox', { name: 'Ana: its address' })).toBeVisible();
+    const form = makeForm(page);
+    for (const n of [1, 2, 3])
+      await expect(form.getByRole('textbox', { name: new RegExp(`Who is link ${String(n)} for`) })).toHaveValue('');
+    await expect(form.getByRole('textbox', { name: /Your name, as they know you/ })).toHaveValue(SHOWN_NAME);
+    await expect(linkList(page).getByRole('listitem')).toHaveText([/^Ana/, /^Ben/, /^Cy/]);
+    await makeLinksOnPage(page, 2, ['Dee', 'Eli']);
+    await expect(page.getByRole('textbox', { name: 'Dee: its address' })).toBeVisible();
+    await page.reload();
+    const order = [/^Ana/, /^Ben/, /^Cy/, /^Dee/, /^Eli/];
+    await expect(linkList(page).getByRole('listitem')).toHaveText(order);
+    await expect(page.getByText('In the order you made them, oldest first.')).toBeVisible();
+    expect((await linksOf(id)).map((l) => l.label)).toEqual(['Ana', 'Ben', 'Cy', 'Dee', 'Eli']);
+  });
+
+  test('S619-30 a rater’s page carries the logo alone: no sign-in, no install, no site links', async ({
+    page,
+    browser,
+  }) => {
+    const { client } = await raterPerson(page, 'raters-header');
+    const [link] = await makeLinks(client, 1);
+    const rater = await raterOn(browser, link?.token ?? '');
+    await expect(raterForm(rater)).toBeVisible();
+    const banner = rater.getByRole('banner');
+    await expect(banner.getByRole('link', { name: 'Xomoni' })).toBeVisible();
+    await expect(banner.getByRole('link')).toHaveCount(1);
+    await expect(banner.getByRole('navigation')).toHaveCount(0);
+    await expect(banner.getByRole('button')).toHaveCount(0);
+    await expect(rater.getByRole('link', { name: 'Sign in' })).toHaveCount(0);
+    await fillAndSend(rater);
+    await expect(rater.getByRole('heading', { level: 1, name: 'Thank you' })).toBeVisible();
+    await expect(rater.getByRole('banner').getByRole('link')).toHaveCount(1);
+    await rater.context().close();
   });
 });

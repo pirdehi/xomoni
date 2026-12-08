@@ -119,11 +119,12 @@ export async function answerAsVisitor(token: string, answers: Record<string, unk
   return error ? error.hint || error.message : null;
 }
 
-/** The person's links in the database, read with the service-role key. */
+/** The person's links in the database, read with the service-role key, in the order they were made. */
 export async function linksOf(userId: string): Promise<{ id: string; status: string; label: string | null }[]> {
-  return asService(`brand_rater_invites?user_id=eq.${userId}&select=id,status,label&order=created_at.asc`, {
-    method: 'GET',
-  });
+  return asService(
+    `brand_rater_invites?user_id=eq.${userId}&select=id,status,label&order=created_at.asc,made_seq.asc`,
+    { method: 'GET' },
+  );
 }
 
 /** The answers about the person in the database, read with the service-role key. */

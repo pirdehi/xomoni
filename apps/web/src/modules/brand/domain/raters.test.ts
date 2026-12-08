@@ -88,6 +88,11 @@ describe('the person’s overview (#619)', () => {
     expect(linksLeft({ counts: { waiting: 8, answered: 4, expired: 0, closed: 0 } })).toBe(0);
     expect(lastShownName(overview)).toBe('Ada');
     expect(lastShownName({ links: [] })).toBe('');
+    // The links come oldest first: the name given last is the last link's.
+    const [only] = overview.links;
+    if (!only) throw new Error('link');
+    expect(lastShownName({ links: [{ ...only, shownName: 'Ada L.' }, only] })).toBe('Ada');
+    expect(lastShownName({ links: [only, { ...only, shownName: 'Ada L.' }] })).toBe('Ada L.');
   });
 
   it('reads links just made, with their tokens, and nothing else', () => {

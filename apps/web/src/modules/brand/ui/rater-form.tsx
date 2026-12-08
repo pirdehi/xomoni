@@ -2,9 +2,11 @@
 // /rate/<token> (#619, ADR-0061): the page a rater opens from their link, with no account, on a phone first. Waiting:
 // the form's welcome, its own privacy notice, its questions (one option, a point of a scale, a few words, each item
 // rated or *Can't say*, written answers with their counters), the 18+ confirmation and consent, *Send my view*, and *I'd
-// rather not take part*; each answer checked here first, by the form's own rules, and again on the server. Sent: the
-// form's thanks and *Withdraw my answers*. Answered before: that it was, never the answer. Closed: that it is. Every
-// withdrawal asks first. All plain text, as React text; nothing of the person but the name they chose.
+// rather not take part*; each answer checked here first, by the form's own rules, and again on the server, every
+// problem in Fluent's red error style. Sent: the form's thanks and *Withdraw my answers*. Answered before: that it was,
+// never the answer. Closed: that it is. Every withdrawal asks first. All plain text, as React text; nothing of the
+// person but the name they chose. Below 480 px a rated item's points are one row of numbers under the scale's end
+// words, with *Can't say* on a line of its own, still one radio group whose radios keep their whole names.
 import {
   Button,
   Checkbox,
@@ -21,6 +23,7 @@ import {
   RadioGroup,
   Textarea,
   makeStyles,
+  mergeClasses,
   tokens,
 } from '@fluentui/react-components';
 import { type SubmitEvent, useState, useTransition } from 'react';
@@ -39,6 +42,9 @@ import { charCount } from '../domain/text';
 import { useBrandStyles } from './brand-page';
 import { ANSWERED_BEFORE, CLOSED_LINK, RATER_FOOTNOTE, SENT_WITHDRAW, WITHDRAWN } from './raters-content';
 
+/** Below a phone's width, a rated item's points become one compact row. */
+const PHONE = '@media (max-width: 479px)';
+
 const useStyles = makeStyles({
   target: { minHeight: '44px' },
   fieldset: {
@@ -50,9 +56,41 @@ const useStyles = makeStyles({
     border: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
     borderRadius: tokens.borderRadiusXLarge,
     minWidth: 0,
+    [PHONE]: { padding: tokens.spacingHorizontalS },
   },
   legend: { padding: `0 ${tokens.spacingHorizontalXS}`, fontWeight: tokens.fontWeightSemibold },
-  scale: { display: 'flex', flexWrap: 'wrap', gap: tokens.spacingHorizontalXS },
+  scale: { display: 'flex', flexWrap: 'wrap', gap: tokens.spacingHorizontalXS, [PHONE]: { columnGap: 0 } },
+  // On a phone each point takes an equal share of one row, its number under its circle, the whole column its target.
+  point: { [PHONE]: { flexDirection: 'column', alignItems: 'center', flexGrow: 1, flexBasis: 0, minWidth: 0 } },
+  pointInput: { [PHONE]: { width: '100%' } },
+  pointLabel: { [PHONE]: { padding: `0 0 ${tokens.spacingVerticalXS}`, margin: 0, textAlign: 'center' } },
+  // The point's words stay in its name for screen readers; on a phone the row above shows the scale's ends instead.
+  pointWords: {
+    [PHONE]: {
+      position: 'absolute',
+      width: '1px',
+      height: '1px',
+      margin: '-1px',
+      padding: 0,
+      overflow: 'hidden',
+      clipPath: 'inset(50%)',
+      whiteSpace: 'nowrap',
+      border: 0,
+    },
+  },
+  unknown: { [PHONE]: { flexBasis: '100%' } },
+  ends: {
+    display: 'none',
+    [PHONE]: {
+      display: 'grid',
+      gridTemplateColumns: '1fr auto 1fr',
+      gap: tokens.spacingHorizontalXS,
+      color: tokens.colorNeutralForeground3,
+      fontSize: tokens.fontSizeBase200,
+      lineHeight: tokens.lineHeightBase200,
+    },
+  },
+  endHigh: { textAlign: 'end' },
   item: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXXS, minWidth: 0 },
   picks: {
     display: 'grid',
@@ -61,23 +99,42 @@ const useStyles = makeStyles({
   },
 });
 
+type Scale = { min: number; max: number; labels?: string[]; anchors?: Record<string, string> };
+
 /** A scale's points, low to high. */
 const pointsOf = (scale: { min: number; max: number }) =>
   Array.from({ length: scale.max - scale.min + 1 }, (_, i) => scale.min + i);
 
-/** A point's words: its label, else its anchor, else the number itself. */
-function pointLabel(
-  scale: { min: number; labels?: string[]; anchors?: Record<string, string> },
-  point: number,
-): string {
-  const label = scale.labels?.[point - scale.min];
-  if (label) return `${String(point)} · ${label}`;
-  const anchor = scale.anchors?.[String(point)];
-  return anchor ? `${String(point)} · ${anchor}` : String(point);
+/** A point's own words: its label, else its anchor, else none. */
+const pointWords = (scale: Scale, point: number): string | undefined =>
+  scale.labels?.[point - scale.min] ?? scale.anchors?.[String(point)];
+
+/** A point's name: its number, then its words when it has some (`3 · Fairly well`). */
+function pointLabel(scale: Scale, point: number): string {
+  const words = pointWords(scale, point);
+  return words ? `${String(point)} · ${words}` : String(point);
+}
+
+/** The words of a scale's lowest and highest points, and of its middle one when it has one, for a phone's row. */
+function scaleEnds(scale: Scale): { low?: string; middle?: string; high?: string } {
+  const sum = scale.min + scale.max;
+  return {
+    low: pointWords(scale, scale.min),
+    middle: sum % 2 === 0 ? pointWords(scale, sum / 2) : undefined,
+    high: pointWords(scale, scale.max),
+  };
 }
 
 /** The words that say what a problem means, next to its question. */
 const problemText = (problem: RaterAnswerProblem | undefined) => (problem ? RATER_ANSWER_MESSAGES[problem] : undefined);
+
+/**
+ * A group's problem (the words to pick, the statements to rate) looking like every field's: Fluent's own error message,
+ * red, with its icon, announced as an alert. `id` lets the group point to it.
+ */
+function GroupProblem({ id, text }: { id: string; text: string }) {
+  return <Field validationState="error" validationMessage={{ id, children: text }} />;
+}
 
 /** One question, its answer and its problem. */
 function Question({
@@ -147,7 +204,7 @@ function Question({
     const picked = Array.isArray(value) ? (value as readonly string[]) : [];
     const full = picked.length >= q.max;
     return (
-      <fieldset className={r.fieldset} aria-describedby={`${id}-count`}>
+      <fieldset className={r.fieldset} aria-describedby={problem ? `${id}-count ${id}-problem` : `${id}-count`}>
         <legend className={r.legend}>
           {label}
           {q.required ? ' *' : ''}
@@ -174,11 +231,7 @@ function Question({
             );
           })}
         </div>
-        {problem && (
-          <p className={s.muted} role="alert">
-            {problemText(problem)}
-          </p>
-        )}
+        {problem && <GroupProblem id={`${id}-problem`} text={problemText(problem) ?? ''} />}
       </fieldset>
     );
   }
@@ -187,8 +240,9 @@ function Question({
   const ratings: Readonly<Record<string, number | null>> =
     typeof value === 'object' && !Array.isArray(value) ? (value as Readonly<Record<string, number | null>>) : {};
   const unknown = 'unknown';
+  const ends = scaleEnds(q.scale);
   return (
-    <fieldset className={r.fieldset}>
+    <fieldset className={r.fieldset} aria-describedby={problem ? `${id}-problem` : undefined}>
       <legend className={r.legend}>
         {label}
         {q.required ? ' *' : ''}
@@ -198,6 +252,14 @@ function Question({
         const current = item.key in ratings ? ratings[item.key] : undefined;
         return (
           <Field key={item.key} label={`${item.label}: ${withName(item.text, name)}`} className={r.item}>
+            {/* A phone's row of the scale's end words, hidden from screen readers: each radio's name holds its own. */}
+            {(ends.low ?? ends.middle ?? ends.high) && (
+              <div className={r.ends} aria-hidden="true">
+                <span>{ends.low}</span>
+                <span>{ends.middle}</span>
+                <span className={r.endHigh}>{ends.high}</span>
+              </div>
+            )}
             <RadioGroup
               layout="horizontal"
               className={r.scale}
@@ -207,18 +269,44 @@ function Question({
                 onChange(next);
               }}
             >
-              {pointsOf(q.scale).map((p) => (
-                <Radio key={p} value={String(p)} className={r.target} label={pointLabel(q.scale, p)} />
-              ))}
-              {q.allowUnknown && <Radio value={unknown} className={r.target} label={q.unknownLabel ?? 'Can’t say'} />}
+              {pointsOf(q.scale).map((p) => {
+                const words = pointWords(q.scale, p);
+                return (
+                  <Radio
+                    key={p}
+                    value={String(p)}
+                    className={mergeClasses(r.target, r.point)}
+                    input={{ className: r.pointInput }}
+                    label={{
+                      className: r.pointLabel,
+                      children: (
+                        <>
+                          {String(p)}
+                          {words && <span className={r.pointWords}>{` · ${words}`}</span>}
+                        </>
+                      ),
+                    }}
+                  />
+                );
+              })}
+              {q.allowUnknown && (
+                <Radio
+                  value={unknown}
+                  className={mergeClasses(r.target, r.unknown)}
+                  label={q.unknownLabel ?? 'Can’t say'}
+                />
+              )}
             </RadioGroup>
           </Field>
         );
       })}
       {problem && (
-        <p className={s.muted} role="alert">
-          {problem === 'invalid' ? 'Rate every statement, or choose that you can’t say.' : problemText(problem)}
-        </p>
+        <GroupProblem
+          id={`${id}-problem`}
+          text={
+            problem === 'invalid' ? 'Rate every statement, or choose that you can’t say.' : (problemText(problem) ?? '')
+          }
+        />
       )}
     </fieldset>
   );

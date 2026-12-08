@@ -23,6 +23,7 @@ The tests run against the local stack with a synthetic rater form (`apps/web/tes
 - Given a person with three links
 - When a rater with no account opens one, reads the privacy notice, answers every question, confirms 18+ and sends
 - Then they are thanked and offered *Withdraw my answers*, and their answer is stored
+- And nothing on the page promises an email or a reminder: Xomoni keeps no rater's address
 - And the person's page says 1 of 3 answers so far and the link Answered, without any of the answer's words
 - Test: apps/web/e2e/brand-raters.spec.ts
 
@@ -38,7 +39,8 @@ The tests run against the local stack with a synthetic rater form (`apps/web/tes
 
 - Given a person who made no link yet
 - When they open /brand/raters
-- Then it says they haven't made a link yet and to start with three, 0 of 3 answers so far
+- Then a card *No links yet* says they haven't made a link yet and to start with three
+- And there are no counts of links by state, no count of answers and no empty list of links
 - And the form suggests 3 links
 - Test: apps/web/e2e/brand-raters.spec.ts
 
@@ -62,6 +64,7 @@ The tests run against the local stack with a synthetic rater form (`apps/web/tes
 - Given a rater on a waiting link
 - When they send with nothing answered, then with everything but the 18+ confirmation
 - Then the page says which answers are missing, and that the confirmation is needed
+- And every one of those messages is the same red, the words' and the ratings' groups included, never the page's grey
 - And nothing is stored
 - Test: apps/web/e2e/brand-raters.spec.ts
 
@@ -210,6 +213,7 @@ The tests run against the local stack with a synthetic rater form (`apps/web/tes
 - Given a rater on a phone 390 px wide
 - When they open their link and send
 - Then the form fits with no sideways scroll, its button is at least 44 px tall, and the answer is stored
+- And each rated item's seven points sit on one row, each at least 44 px tall, under the scale's end words, with *Can't say* on a line below, each radio keeping its whole name (`1 · Fixture low`)
 - And the person's page on a phone has no sideways scroll either
 - Test: apps/web/e2e/brand-raters.spec.ts
 
@@ -227,4 +231,19 @@ The tests run against the local stack with a synthetic rater form (`apps/web/tes
 - When they choose *I'd rather not take part* and confirm
 - Then the page says their link is closed
 - And the link is stored as withdrawn, with no answer
+- Test: apps/web/e2e/brand-raters.spec.ts
+
+## S619-29 · happy · create
+
+- Given a person on /brand/raters with the name Pia
+- When they make 3 links labelled Ana, Ben and Cy
+- Then the three label fields are empty again, the name and the count kept, so a second click can't make the same links
+- And when they then make 2 links labelled Dee and Eli and reload, the list shows Ana, Ben, Cy, Dee, Eli: in the order made, oldest first, as stored
+- Test: apps/web/e2e/brand-raters.spec.ts
+
+## S619-30 · happy · read
+
+- Given a rater with no account on a waiting link
+- When they open it, and after they send
+- Then the header holds the logo alone: no site links, no *Install*, no *Sign in*, no menu
 - Test: apps/web/e2e/brand-raters.spec.ts

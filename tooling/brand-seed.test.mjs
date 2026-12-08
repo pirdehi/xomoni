@@ -15,6 +15,7 @@ import { DB_URL_ENV, SEED_FOLDERS, USAGE, collectSeedFiles, parseArgs, run } fro
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURE = join(ROOT, 'apps/web/test/fixtures/brand-seed');
 const FIXTURE_V2 = join(ROOT, 'apps/web/test/fixtures/brand-seed-v2');
+const RATER_FORM = join(ROOT, 'apps/web/test/fixtures/brand-rater-form.json');
 const TEMP = mkdtempSync(join(tmpdir(), 'xomoni-brand-seed-test-'));
 after(() => rmSync(TEMP, { recursive: true, force: true }));
 
@@ -84,16 +85,16 @@ describe('parseArgs', () => {
 });
 
 describe('collectSeedFiles', () => {
-  it('reads the three folders of the fixture seed, as paths with /', () => {
+  it('reads the folders of the fixture seed, as paths with /', () => {
     const files = collectSeedFiles(FIXTURE);
-    assert.deepEqual(SEED_FOLDERS, ['instruments', 'kb', 'prompts']);
+    assert.deepEqual(SEED_FOLDERS, ['instruments', 'kb', 'prompts', 'rater-forms']);
     assert.equal(files.filter((file) => file.path.startsWith('instruments/')).length, 4);
     assert.equal(files.filter((file) => file.path.startsWith('kb/')).length, 3);
     assert.equal(files.filter((file) => file.path.startsWith('prompts/')).length, 27);
     assert.ok(files.every((file) => typeof file.text === 'string' && file.text.length > 0));
   });
 
-  it('leaves out hidden files and anything outside the three folders, but keeps a subfolder for the checks', () => {
+  it('leaves out hidden files and anything outside its folders, but keeps a subfolder for the checks', () => {
     const dir = fixtureCopy();
     writeFileSync(join(dir, 'kb', '.DS_Store'), 'x');
     writeFileSync(join(dir, 'README.md'), 'Not part of the seed.');
@@ -104,8 +105,18 @@ describe('collectSeedFiles', () => {
     assert.ok(paths.includes('kb/drafts/idea.md'));
   });
 
-  it('refuses a directory that holds none of the three folders', () => {
-    assert.throws(() => collectSeedFiles(TEMP), /has no instruments, kb, prompts folder/);
+  it('refuses a directory that holds none of its folders', () => {
+    assert.throws(() => collectSeedFiles(TEMP), /has no instruments, kb, prompts, rater-forms folder/);
+  });
+
+  it('reads a seed that holds only the raters’ form (#619)', () => {
+    const dir = mkdtempSync(join(TEMP, 'raters-'));
+    mkdirSync(join(dir, 'rater-forms'));
+    cpSync(RATER_FORM, join(dir, 'rater-forms', 'perception-rater.json'));
+    assert.deepEqual(
+      collectSeedFiles(dir).map((file) => file.path),
+      ['rater-forms/perception-rater.json'],
+    );
   });
 });
 
@@ -114,7 +125,10 @@ describe('run: printing the SQL', () => {
     const { code, stdout, stderr } = await runWith([FIXTURE]);
     assert.equal(code, 0);
     assert.equal(stderr, '');
-    assert.match(stdout, /^-- Xomoni's brand seed \(#539\): 4 instruments, 3 knowledge-base notes and 27 prompts/);
+    assert.match(
+      stdout,
+      /^-- Xomoni's brand seed \(#539\): 4 instruments, 3 knowledge-base notes, 27 prompts and 0 rater forms/,
+    );
     assert.equal(stdout.match(/insert into public\.brand_instruments/g).length, 4);
     assert.equal(stdout.match(/insert into public\.brand_kb_entries/g).length, 3);
     assert.equal(stdout.match(/insert into public\.brand_prompts/g).length, 27);
@@ -141,7 +155,7 @@ describe('run: the five tests in contract v2 (#616)', () => {
     const { code, stdout, stderr } = await runWith([FIXTURE_V2, '--partial']);
     assert.equal(code, 0);
     assert.equal(stderr, '');
-    assert.match(stdout, /: 5 instruments, 0 knowledge-base notes and 0 prompts/);
+    assert.match(stdout, /: 5 instruments, 0 knowledge-base notes, 0 prompts and 0 rater forms/);
     for (const key of ['archetype-shadow', 'brand-perception', 'personality', 'strengths-career', 'values-why'])
       assert.match(stdout, new RegExp(`\\nvalues \\('${key}', 1, 2, 'parts', '\\{"schema":2,`));
   });
@@ -151,7 +165,7 @@ describe('run: the five tests in contract v2 (#616)', () => {
     cpSync(join(FIXTURE_V2, 'instruments'), join(dir, 'instruments'), { recursive: true });
     const { code, stdout } = await runWith([dir]);
     assert.equal(code, 0);
-    assert.match(stdout, /: 9 instruments, 3 knowledge-base notes and 27 prompts/);
+    assert.match(stdout, /: 9 instruments, 3 knowledge-base notes, 27 prompts and 0 rater forms/);
     assert.match(stdout, /\nvalues \('values', 1, 1, 'likert', /);
   });
 
@@ -167,6 +181,38 @@ describe('run: the five tests in contract v2 (#616)', () => {
       stderr,
       /- instruments\/values-why\.json: parts\.5\.minAge: A gated section is for people 18 or over: its minAge is 18\./,
     );
+  });
+});
+
+describe('run: the raters’ form (#619)', () => {
+  it('seeds it beside the whole seed, or alone as a partial seed, the version seeded the active one', async () => {
+    const dir = fixtureCopy();
+    mkdirSync(join(dir, 'rater-forms'));
+    cpSync(RATER_FORM, join(dir, 'rater-forms', 'perception-rater.json'));
+    const { code, stdout } = await runWith([dir]);
+    assert.equal(code, 0);
+    assert.match(stdout, /: 4 instruments, 3 knowledge-base notes, 27 prompts and 1 rater forms/);
+    assert.match(
+      stdout,
+      /\nupdate public\.brand_rater_forms set active = false where key = 'perception-rater' and version <> 1/,
+    );
+    assert.match(stdout, /\nvalues \('perception-rater', 1, '\{"key":"perception-rater","version":1,/);
+    const alone = join(TEMP, `raters-alone-${tempCount++}`);
+    mkdirSync(join(alone, 'rater-forms'), { recursive: true });
+    cpSync(RATER_FORM, join(alone, 'rater-forms', 'perception-rater.json'));
+    assert.equal((await runWith([alone])).code, 1);
+    assert.match((await runWith([alone, '--partial'])).stdout, /0 prompts and 1 rater forms/);
+  });
+
+  it('names a broken form’s problems by file and path, and prints no SQL', async () => {
+    const dir = fixtureCopy();
+    mkdirSync(join(dir, 'rater-forms'));
+    const form = JSON.parse(readFileSync(RATER_FORM, 'utf8'));
+    writeFileSync(join(dir, 'rater-forms', 'perception-rater.json'), JSON.stringify({ ...form, privacy: undefined }));
+    const { code, stdout, stderr } = await runWith([dir]);
+    assert.equal(code, 1);
+    assert.equal(stdout, '');
+    assert.match(stderr, /- rater-forms\/perception-rater\.json: privacy: /);
   });
 });
 
@@ -192,7 +238,7 @@ describe('run: problems', () => {
     assert.equal((await runWith([dir])).code, 1);
     const partial = await runWith([dir, '--partial']);
     assert.equal(partial.code, 0);
-    assert.match(partial.stdout, /0 instruments, 0 knowledge-base notes and 1 prompts/);
+    assert.match(partial.stdout, /0 instruments, 0 knowledge-base notes, 1 prompts and 0 rater forms/);
   });
 
   it('stops with status 2 for a wrong command line or directory', async () => {
@@ -212,7 +258,7 @@ describe('run: applying the SQL with psql', () => {
       PATH: `${psql.bin}${delimiter}${process.env.PATH}`,
     });
     assert.equal(code, 0);
-    assert.equal(stdout, 'Seeded 4 instruments, 3 knowledge-base notes and 27 prompts.\n');
+    assert.equal(stdout, 'Seeded 4 instruments, 3 knowledge-base notes, 27 prompts and 0 rater forms.\n');
     const { args, input } = psql.read();
     assert.deepEqual(args, ['postgres://seed@localhost/db', '-X', '-q', '-v', 'ON_ERROR_STOP=1', '-f', '-']);
     assert.equal(input, (await runWith([FIXTURE])).stdout);

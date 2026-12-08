@@ -7,8 +7,8 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 ### Added
 
 - **Other people's view, by link, with no account** (#619, [ADR-0061](docs/adr/0061-raters-answer-by-link-pseudonymous-released-at-three.md)), behind the brand book's switch. For the brand perception test, you can ask 3 to 10 people who know your work how they see you.
-  - On *Other people's view* (from your tests page), make personal links, with the name they know you by and a note of whom each is for, and copy each one, or an invitation with it, to send yourself. Xomoni keeps only a fingerprint of each link, so copy it when it is made.
-  - Each person answers on their phone in about ten minutes, with no account, after their own privacy notice and confirming they are 18 or over. They can withdraw, or decline, with the same link at any time.
+  - On *Other people's view* (from your tests page), make personal links, with the name they know you by and a note of whom each is for, and copy each one, or an invitation with it, to send yourself. Xomoni keeps only a fingerprint of each link, so copy it when it is made. Your links are listed in the order you made them, oldest first.
+  - Each person answers on their phone in about ten minutes, with no account, on a page that carries only Xomoni's logo, after their own privacy notice and confirming they are 18 or over. On a phone each 1-to-7 rating is one compact row. They can withdraw, or decline, with the same link at any time. Xomoni never asks for their email and sends them nothing.
   - You see whether each link was answered, and how many answered: never what anyone said. Nothing is released until three people answered, and then only pooled.
   - Revoke a link that wasn't answered; copy a reminder for a link waiting a week. Links work for 14 days.
   - *Download my brand data* and *Delete my brand data* cover your links too.

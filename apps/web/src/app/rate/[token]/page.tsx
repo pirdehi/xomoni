@@ -21,12 +21,13 @@ type Props = { params: Promise<{ token: string }> };
 /**
  * `/rate/<token>`: where a rater's personal link leads (#619, ADR-0061), with no sign-in. The form while the link
  * waits, that it was answered or is closed otherwise; the site's 404 for a token that names no link, and while rater
- * links are off. Never indexed, never cached, and no `Referer` leaves it (`security-headers.ts`).
+ * links are off. Under the logo alone (`bare`): a rater has no account, so no sign-in, *Install* or site links. Never
+ * indexed, never cached, and no `Referer` leaves it (`security-headers.ts`).
  */
 export default function RaterPage({ params }: Props) {
   return (
     <>
-      <SiteHeader />
+      <SiteHeader bare />
       <BrandMain>
         <Suspense fallback={<BrandSkeleton label="Opening your link" />}>
           <Rater token={params.then((p) => p.token)} />

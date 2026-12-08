@@ -30,7 +30,7 @@ The brand perception test (Phase 23, #619) asks other people how they see the pe
 
 ## Consequences
 
-- The form is a small shape of its own (`domain/rater-form.ts`, checked by `brand_valid_rater_form`), seeded privately like the instruments, so #616's instrument contract can feed it from its `rater-form` part later.
+- The form is a small shape of its own (`domain/rater-form.ts`, checked by `brand_valid_rater_form`), seeded privately like the instruments (`tooling/brand-seed.mjs`, `rater-forms/perception-rater.json`, since 2026-12-08), so #616's instrument contract can feed it from its `rater-form` part later. Its words, like the page's, promise no email or reminder (point 9).
 - A lost link can't be recovered: the person revokes it and makes another.
 - **Known limit: differencing.** The pooled view updates as answers arrive, so a person who keeps every earlier view and knows who answered when could compare two views and isolate one answer. Pooling under three and hiding answer times make this harder, not impossible. Closing the round before release (a deadline) would remove it; that is a product decision for the report (#618, #621).
 - Rater answers are kept until the person deletes their brand data or the rater withdraws. A retention period for rounds is a follow-up, with the DPIA the research recommends before launch.

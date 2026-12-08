@@ -30,6 +30,7 @@ import {
   versionLabel,
 } from '../domain/brand';
 import {
+  consentLabel,
   jobCounts,
   type BrandBook,
   type BrandJourney,
@@ -207,6 +208,41 @@ function StageCard({ journey }: { journey: BrandJourney }) {
   );
 }
 
+/** Every consent to the five tests (#622), newest first: active or how it ended. */
+function ConsentsCard({ journey }: { journey: BrandJourney }) {
+  const s = useStyles();
+  return (
+    <Card title="Consents to the five tests">
+      {journey.consents.length === 0 ? (
+        <p className={s.muted}>No consent to the five tests.</p>
+      ) : (
+        <div className={s.scroller} role="region" aria-label="Consents, newest first" tabIndex={0}>
+          <table className={s.table}>
+            <thead>
+              <tr>
+                <th scope="col">Consent</th>
+                <th scope="col">Version</th>
+                <th scope="col">Given</th>
+                <th scope="col">State</th>
+              </tr>
+            </thead>
+            <tbody>
+              {journey.consents.map((c) => (
+                <tr key={`${c.scope}-${c.givenAt}`}>
+                  <td>{consentLabel(c.scope)}</td>
+                  <td>{c.version}</td>
+                  <td>{`${formatWhen(c.givenAt)}${c.adult ? ', 18 or over' : ''}`}</td>
+                  <td>{c.endedAt ? `${humanize(c.endReason ?? 'ended')} ${formatWhen(c.endedAt)}` : 'Active'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 /** The timeline in plain words, newest first. */
 function TimelineCard({ journey }: { journey: BrandJourney }) {
   const s = useStyles();
@@ -248,6 +284,11 @@ function TestView({ test, userId }: { test: BrandTest; userId: string }) {
         <Badge appearance="tint" color={test.status === 'completed' ? 'success' : 'informative'}>
           {testStatusLabel(test.status)}
         </Badge>
+        {test.level && (
+          <Badge appearance="outline" color={test.level === 'advanced' ? 'brand' : 'informative'}>
+            {test.level === 'advanced' ? 'Advanced level' : 'Basic level'}
+          </Badge>
+        )}
       </div>
       <dl className={s.facts}>
         <dt>Started</dt>
@@ -555,6 +596,7 @@ export function BrandJourneySection({ brand }: { brand: BrandJourney | null | 'f
           <StageCard journey={brand} />
           <TimelineCard journey={brand} />
           <TestsCard journey={brand} />
+          <ConsentsCard journey={brand} />
           <Card title="Interview">
             {brand.interview.length === 0 ? (
               <p className={s.muted}>No interview yet.</p>

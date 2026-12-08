@@ -85,7 +85,7 @@ export function parseConsents(data: unknown): ConsentRecord[] {
     return [
       {
         id: r.id,
-        scope: r.scope as ConsentScope,
+        scope: r.scope,
         version: r.version,
         adult: r.adult,
         givenAt: r.given_at,
@@ -139,11 +139,11 @@ export function isConsentV2Problem(value: unknown): value is ConsentV2Problem {
 export function sectionNeeded(test: PublicInstrumentV2, key: string, value: JsonValue | null): ConsentScope | null {
   const found = locateKey(test, key);
   if (!found || value === null) return null;
-  const gated = found.role === 'item' || found.role === 'rank' ? found.gated : found.gated;
+  const { gated } = found;
   if (!gated) return null;
   if (found.role === 'gate') {
-    const optIn = typeof value === 'object' && !Array.isArray(value) && value.optIn === true;
-    if (!optIn) return null;
+    const optIn = typeof value === 'object' && !Array.isArray(value) && (value as Record<string, JsonValue>).optIn;
+    if (optIn !== true) return null;
   }
   return sectionScope(test.key, gated.key);
 }
@@ -173,10 +173,21 @@ export function sectionKeysAnswered(test: PublicInstrumentV2, answers: AnswersV2
   });
 }
 
+/** What the five tests' consent form gets back when it didn't go on: a message, and each box not ticked. */
+export interface TestsConsentState {
+  readonly error?: string;
+  readonly fields?: Readonly<Partial<Record<'adult' | 'agree', string>>>;
+}
+
+/** What withdrawing a consent gets back: done (whether there was one to end), or a message safe to show. */
+export interface WithdrawState {
+  readonly withdrawn?: boolean;
+  readonly error?: string;
+}
+
 /** The five tests' consent form: both boxes ticked, or which one isn't. */
 export type TestsConsentCheck =
-  | { readonly ok: true }
-  | { readonly ok: false; readonly fields: Partial<Record<'adult' | 'agree', string>> };
+  { readonly ok: true } | { readonly ok: false; readonly fields: Partial<Record<'adult' | 'agree', string>> };
 
 /** A checkbox as a form sends it: `on` (or `true`) when ticked. */
 const ticked = (value: unknown) => value === 'on' || value === 'true' || value === true;
@@ -219,7 +230,8 @@ export const CONSENT_V2_WORDS = {
     section: 'An opt-in section',
   },
   withdraw: {
-    tests: 'Withdrawing deletes every answer you gave to the five tests, and ends your consent to the mood checks and to every opt-in section.',
+    tests:
+      'Withdrawing deletes every answer you gave to the five tests, and ends your consent to the mood checks and to every opt-in section.',
     mood: 'Withdrawing deletes everything you answered in the opt-in sections, your moods included, and ends your consent to each of them.',
     section: 'Withdrawing deletes everything you answered in this section, your moods included.',
   },
@@ -235,4 +247,14 @@ export function consentName(record: Pick<ConsentRecord, 'scope' | 'testTitle' | 
   if (kind !== 'section') return CONSENT_V2_WORDS.names[kind];
   const [, test, section] = record.scope.split(':');
   return `${record.testTitle ?? test ?? ''}: ${record.sectionTitle ?? section ?? ''}`;
+}
+
+/**
+ * Whether withdrawing `scope` ends `record` too, as `brand_withdraw_consent` does: the five tests' ends every consent
+ * of the five tests, the mood checks' ends every section's with it, a section's only itself.
+ */
+export function endedByWithdrawing(scope: ConsentScope, record: Pick<ConsentRecord, 'scope'>): boolean {
+  if (scope === 'tests') return true;
+  if (scope === 'mood') return record.scope === 'mood' || kindOf(record.scope) === 'section';
+  return record.scope === scope;
 }

@@ -6,7 +6,9 @@ import { AccountSettings } from '@/modules/auth/ui/account-settings';
 import { DeleteAccountSection } from '@/modules/auth/ui/delete-account';
 import { BillingAccountCard } from '@/modules/billing/ui/billing-section';
 import { hasBrandData } from '@/modules/brand/server/brand-data';
+import { accountConsents } from '@/modules/brand/server/consents-v2';
 import { BrandDataCard } from '@/modules/brand/ui/brand-data-card';
+import { ConsentsCard } from '@/modules/brand/ui/consents-card';
 import { billingPagesOn } from '@/shared/config/billing-pages';
 import { SiteFooter, SiteHeader } from '@/shared/ui/site-chrome';
 
@@ -14,7 +16,8 @@ export const metadata: Metadata = { title: 'Account' };
 
 /**
  * `/account`: sign-in email, password, sign-out and account deletion, a way to billing while the pages for paid
- * plans are shown (#422), and *Your brand data* for someone who has any (#547).
+ * plans are shown (#422), *Your brand data* for someone who has any (#547), and their consents to the five tests, each
+ * withdrawable, for someone who gave one (#622).
  */
 export default function AccountPage() {
   return (
@@ -32,12 +35,13 @@ export default function AccountPage() {
 
 async function Account() {
   const account = await requireAccount('/account');
-  const brandData = await hasBrandData();
+  const [brandData, consents] = await Promise.all([hasBrandData(), accountConsents()]);
   return (
     <>
       <AccountSettings account={account} />
       {billingPagesOn() && <BillingAccountCard />}
       <BrandDataCard hasData={brandData} />
+      <ConsentsCard consents={consents} />
       <DeleteAccountSection />
     </>
   );

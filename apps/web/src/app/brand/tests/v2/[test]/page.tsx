@@ -36,6 +36,8 @@ export default function BrandTestV2Page({ params }: Props) {
 async function Test({ test }: { test: Promise<string> }) {
   const page = await testV2PageData(await test);
   if (!page.ok) return <BrandLoadError title="Your brand test" message={page.message} />;
-  const { test: found, access, next } = page.data;
-  return found ? <TestV2Page test={found.instrument} take={found.take} access={access} next={next} /> : null;
+  const { test: found, access, next, consents } = page.data;
+  return found ? (
+    <TestV2Page test={found.instrument} take={found.take} access={access} next={next} consents={consents} />
+  ) : null;
 }

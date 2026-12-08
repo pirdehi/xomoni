@@ -2,7 +2,8 @@
 // person's latest take, starting at basic, saving answers (all or none, each checked against its question in the order
 // sent), finishing a level, and continuing to advanced when the access port says `active` (#620's port; payment comes
 // last, so until it merges a stub opens it to everyone). Each returns its value or the problem to show; a store's
-// failure becomes a problem here.
+// failure becomes a problem here. The five tests' own consent comes before a take, and an opt-in section's answers
+// need the mood checks' consent and the section's (#622, ADR-0063); the database checks both again.
 // Nothing here computes or accepts a score: scoring is the server's, #618.
 import {
   ANSWER_V2_PROBLEMS,
@@ -15,6 +16,15 @@ import { type AnswerChangesV2, parseAnswerWriteV2 } from '../domain/answer-write
 import { isSessionId } from '../domain/answer-write';
 import { type Level, isTestKey } from '../domain/instrument-v2';
 import { BrandError, type BrandProblem } from '../domain/problems';
+import {
+  CONSENT_V2_PROBLEMS,
+  type ConsentRecord,
+  type ConsentScope,
+  type ConsentV2Problem,
+  consentProblemV2,
+  hasCurrentConsentV2,
+  sectionNeeded,
+} from '../domain/consent-v2';
 import {
   type AdvancedAccess,
   type MyTestV2,
@@ -31,11 +41,25 @@ export interface AdvancedAccessPort {
 }
 
 /**
+ * The five tests' consents, as the signed-in person (#622): every one they gave (`brand_my_consents`), giving one to
+ * the words of a version (`brand_give_consent`, with the age confirmed), and withdrawing one, which deletes what it
+ * covered (`brand_withdraw_consent`). A call that fails throws a `BrandError` or a `TestsV2Error` with its problem.
+ */
+export interface ConsentsV2Store {
+  /** Every consent the person gave, newest first, ended ones too. */
+  consents(): Promise<ConsentRecord[]>;
+  /** Gives the consent of `scope` to the words of `version`, the person having confirmed they are 18 or over. */
+  giveConsent(scope: ConsentScope, version: string): Promise<void>;
+  /** Withdraws the active consent of `scope`; whether there was one. */
+  withdrawConsent(scope: ConsentScope): Promise<boolean>;
+}
+
+/**
  * The five tests' data, as the signed-in person (#617): their profile, the active tests, one test with their latest
  * take, and the take's writes through the database's functions and the answers' table (Row Level Security and the
  * answers' trigger check each). A call that fails throws a `BrandError` with its problem.
  */
-export interface TestsV2Store {
+export interface TestsV2Store extends ConsentsV2Store {
   /** The person's profile, or null when they never started. */
   profile(): Promise<BrandProfile | null>;
   /** The active v2 tests, in the order they are taken (`brand_tests_v2`). */
@@ -52,12 +76,16 @@ export interface TestsV2Store {
   continueAdvanced(sessionId: string): Promise<void>;
 }
 
-/** What went wrong: one of the brand book's problems, or the advanced level not open for this person. */
-export type TestsV2Problem = BrandProblem | 'advanced_locked';
+/**
+ * What went wrong: one of the brand book's problems, the advanced level not open for this person, or a consent of the
+ * five tests missing (#622).
+ */
+export type TestsV2Problem = BrandProblem | 'advanced_locked' | ConsentV2Problem;
 
-/** The words for each problem. */
+/** The words for each problem of the five tests' own. */
 export const TESTS_V2_PROBLEM_MESSAGES = {
   advanced_locked: 'The advanced level isn’t open on your account yet.',
+  ...CONSENT_V2_PROBLEMS,
 } as const;
 
 /** Why a v2 use case didn't do its work. */
@@ -122,9 +150,11 @@ export interface TestV2Card {
   readonly progress: TakeProgress | null;
 }
 
-/** The overview: the profile, one card per active test, and whether the advanced level is open. */
+/** The overview: the profile, the consents, one card per active test, and whether the advanced level is open. */
 export interface TestsV2Overview {
   readonly profile: BrandProfile | null;
+  /** Every consent the person gave to the five tests (#622). */
+  readonly consents: readonly ConsentRecord[];
   readonly cards: readonly TestV2Card[];
   readonly access: AdvancedAccess;
 }
@@ -136,14 +166,16 @@ export async function loadTestsV2(
   userId: string,
 ): Promise<TestsV2Result<TestsV2Overview>> {
   return guard(async () => {
-    const [profile, listings, level] = await Promise.all([
+    const [profile, consents, listings, level] = await Promise.all([
       store.profile(),
+      store.consents(),
       store.tests(),
       access.advancedAccess(userId),
     ]);
     const tests = await Promise.all(listings.map((listing) => store.myTest(listing.key)));
     return ok({
       profile,
+      consents,
       access: level,
       cards: listings.map((listing, index) => {
         const test = tests[index] ?? null;
@@ -153,9 +185,14 @@ export async function loadTestsV2(
   });
 }
 
-/** One test's page: the profile, the test with the person's take, whether advanced is open, and the next test. */
+/**
+ * One test's page: the profile, the consents, the test with the person's take, whether advanced is open, and the next
+ * test.
+ */
 export interface TestV2Page {
   readonly profile: BrandProfile | null;
+  /** Every consent the person gave to the five tests (#622). */
+  readonly consents: readonly ConsentRecord[];
   readonly test: MyTestV2 | null;
   readonly access: AdvancedAccess;
   /** The active test after this one in the order they are taken, for the done state's way on; null after the last. */
@@ -171,29 +208,38 @@ export async function loadTestV2(
 ): Promise<TestsV2Result<TestV2Page>> {
   if (!isTestKey(key)) {
     return guard(async () => {
-      const [profile, level] = await Promise.all([store.profile(), access.advancedAccess(userId)]);
-      return ok({ profile, test: null, access: level, next: null });
+      const [profile, consents, level] = await Promise.all([
+        store.profile(),
+        store.consents(),
+        access.advancedAccess(userId),
+      ]);
+      return ok({ profile, consents, test: null, access: level, next: null });
     });
   }
   return guard(async () => {
-    const [profile, test, level, listings] = await Promise.all([
+    const [profile, consents, test, level, listings] = await Promise.all([
       store.profile(),
+      store.consents(),
       store.myTest(key),
       access.advancedAccess(userId),
       store.tests(),
     ]);
     const at = listings.findIndex((listing) => listing.key === key);
     const after = at >= 0 ? listings[at + 1] : undefined;
-    return ok({ profile, test, access: level, next: after ? { key: after.key, title: after.title } : null });
+    return ok({ profile, consents, test, access: level, next: after ? { key: after.key, title: after.title } : null });
   });
 }
 
-/** Starts one of the five tests (`key`, untrusted) at basic, or picks up its take in progress; the take's id. */
+/**
+ * Starts one of the five tests (`key`, untrusted) at basic, or picks up its take in progress; the take's id. The brand
+ * book's consent first, then the five tests' own to the current words.
+ */
 export async function beginTestV2(store: TestsV2Store, key: unknown): Promise<TestsV2Result<string>> {
   if (!isTestKey(key)) return refused('no_such_test');
   return guard(async () => {
-    const profile = await store.profile();
+    const [profile, consents] = await Promise.all([store.profile(), store.consents()]);
     if (!hasCurrentConsent(profile)) return refused('consent_required');
+    if (!hasCurrentConsentV2(consents, 'tests')) return refused('tests_consent_required');
     return ok(await store.start(key));
   });
 }
@@ -214,8 +260,9 @@ async function openTake(
 /**
  * Saves answers for `userId` from an untrusted body: the person's limit, then the write's shape, then the take (theirs,
  * their latest of that test, in progress), then each answer against its question, in the order sent, each seeing the
- * ones before it (a card moved and the ranking after it, a section's answers cleared and then left). Nothing is saved
- * when any answer doesn't fit. The database checks every answer again.
+ * ones before it (a card moved and the ranking after it, a section's answers cleared and then left), and an opt-in
+ * section's against the consents it needs (#622), read only when the write touches a section. Nothing is saved when
+ * any answer doesn't fit. The database checks every answer again.
  */
 export async function saveAnswersV2(
   deps: { readonly store: TestsV2Store; readonly allow: RateLimiter },
@@ -246,6 +293,14 @@ export async function saveAnswersV2(
       else answers.set(key, value);
     }
     if (Object.keys(items).length > 0) return refused('invalid_answer', { items });
+    const sensitive = entries.filter(([key, value]) => sectionNeeded(instrument, key, value) !== null);
+    if (sensitive.length > 0) {
+      const consents = await deps.store.consents();
+      for (const [key, value] of sensitive) {
+        const problem = consentProblemV2(instrument, consents, key, value);
+        if (problem) return refused(problem, { items: { [key]: CONSENT_V2_PROBLEMS[problem] } });
+      }
+    }
     await deps.store.saveAnswers(write.sessionId, write.answers);
     return ok({ saved: entries.length });
   });

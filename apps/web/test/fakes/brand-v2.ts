@@ -1,9 +1,10 @@
-// The five tests' test data (#617): the synthetic sample test as the person sees it, takes of it at each level, and a
-// store whose every method is a `vi.fn` answering from them. Never the private content.
+// The five tests' test data (#617): the synthetic sample test as the person sees it, takes of it at each level, the
+// consents (#622), and a store whose every method is a `vi.fn` answering from them. Never the private content.
 import { vi } from 'vitest';
 import type { TestsV2Store } from '@/modules/brand/application/tests-v2';
 import type { TestsV2Deps } from '@/modules/brand/server/tests-v2';
 import type { AnswersV2 } from '@/modules/brand/domain/answers-v2';
+import { type ConsentRecord, type ConsentScope, currentVersion } from '@/modules/brand/domain/consent-v2';
 import { SAMPLE_PUBLIC_TEST } from '@/modules/brand/domain/sample-test-v2';
 import type { MyTestV2, TakeV2, TestV2Listing } from '@/modules/brand/domain/session-v2';
 import { ADA_ID, PROFILE } from './brand';
@@ -57,10 +58,32 @@ export const V2_LISTING: TestV2Listing = {
   questions: { basic: 14, advanced: 24 },
 };
 
+/** A consent of `scope` to the current words, active unless `more` says otherwise (#622). */
+export function v2Consent(scope: ConsentScope, more: Partial<ConsentRecord> = {}): ConsentRecord {
+  return {
+    id: `consent-${scope}`,
+    scope,
+    version: currentVersion(scope),
+    adult: true,
+    givenAt: '2026-12-08T09:00:00Z',
+    endedAt: null,
+    endReason: null,
+    testTitle: null,
+    sectionTitle: null,
+    ...more,
+  };
+}
+
+/** Ada's consents by default: the five tests', current. */
+export const V2_CONSENTS: readonly ConsentRecord[] = [v2Consent('tests')];
+
 /** A v2 store answering from the sample: one test, Ada's take as `take` (none by default). */
 export function fakeTestsV2Store(overrides: Partial<TestsV2Store> = {}, take: TakeV2 | null = null) {
   return {
     profile: vi.fn<TestsV2Store['profile']>(() => Promise.resolve(PROFILE)),
+    consents: vi.fn<TestsV2Store['consents']>(() => Promise.resolve([...V2_CONSENTS])),
+    giveConsent: vi.fn<TestsV2Store['giveConsent']>(() => Promise.resolve()),
+    withdrawConsent: vi.fn<TestsV2Store['withdrawConsent']>(() => Promise.resolve(true)),
     tests: vi.fn<TestsV2Store['tests']>(() => Promise.resolve([V2_LISTING])),
     myTest: vi.fn<TestsV2Store['myTest']>((key) => Promise.resolve(key === V2_KEY ? myV2Test(take) : null)),
     start: vi.fn<TestsV2Store['start']>(() => Promise.resolve(V2_TAKE_ID)),

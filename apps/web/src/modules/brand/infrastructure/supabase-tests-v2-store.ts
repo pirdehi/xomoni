@@ -1,7 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database, Json } from '@xomoni/db';
-import { type TestsV2Problem, type TestsV2Store, TestsV2Error } from '../application/tests-v2';
+import { type ConsentsV2Store, type TestsV2Problem, type TestsV2Store, TestsV2Error } from '../application/tests-v2';
 import { isAnswerV2Problem } from '../domain/answers-v2';
+import { isConsentV2Problem, parseConsents } from '../domain/consent-v2';
 import type { Level } from '../domain/instrument-v2';
 import { parseMyTestV2, parseTestsV2 } from '../domain/session-v2';
 
@@ -16,6 +17,9 @@ interface DbError {
 
 /**
  * The problem behind a database error from the five tests' functions and the answers' table (#617):
+ * - the five tests' consents' hints (#622): `tests_consent_required`, `mood_consent_required`,
+ *   `section_consent_required`, from the functions and the answers' consent trigger; `rate_limited` past a day's
+ *   consents; `adult_required`, `bad_scope` and `bad_version`, a request that isn't one;
  * - the functions' hints: `consent_required`, `incomplete` (a question left, or basic not finished before advanced),
  *   `advanced_locked` (the access port refused the advanced level), and answers-v2.ts's codes from the answers' trigger
  *   (`22023`), an answer that doesn't fit;
@@ -25,6 +29,9 @@ interface DbError {
  * Anything else failed.
  */
 export function problemOfV2DbError(error: DbError): TestsV2Problem {
+  if (isConsentV2Problem(error.hint)) return error.hint;
+  if (error.hint === 'rate_limited') return 'rate_limited';
+  if (error.hint === 'adult_required' || error.hint === 'bad_scope' || error.hint === 'bad_version') return 'bad_input';
   if (error.hint === 'consent_required') return 'consent_required';
   if (error.hint === 'incomplete') return 'incomplete';
   if (error.hint === 'advanced_locked') return 'advanced_locked';
@@ -39,6 +46,31 @@ function fail(what: string, error: DbError, problem: TestsV2Problem = problemOfV
 }
 
 /**
+ * The five tests' consents on Supabase (#622), as the signed-in person: `brand_my_consents`, `brand_give_consent` (the
+ * age confirmed: the pages ask for it before any consent is given) and `brand_withdraw_consent`, each on the caller.
+ */
+export function createSupabaseConsentsV2Store(supabase: Pick<Client, 'rpc'>): ConsentsV2Store {
+  return {
+    async consents() {
+      const { data, error } = await supabase.rpc('brand_my_consents');
+      if (error) fail('brand_my_consents', error);
+      return parseConsents(data);
+    },
+
+    async giveConsent(scope, version) {
+      const { error } = await supabase.rpc('brand_give_consent', { scope, version, adult: true });
+      if (error) fail('brand_give_consent', error, error.code === 'P0002' ? 'not_found' : problemOfV2DbError(error));
+    },
+
+    async withdrawConsent(scope) {
+      const { data, error } = await supabase.rpc('brand_withdraw_consent', { scope });
+      if (error) fail('brand_withdraw_consent', error);
+      return data;
+    },
+  };
+}
+
+/**
  * The five tests' store on Supabase (#617), as the signed-in person: the profile from its table (Row Level Security
  * gives each person their own), the tests and the takes through `brand_tests_v2`, `brand_my_test_v2`,
  * `brand_start_test_v2`, `brand_complete_test_v2` and `brand_continue_advanced`, and the answers upserted into the
@@ -46,6 +78,8 @@ function fail(what: string, error: DbError, problem: TestsV2Problem = problemOfV
  */
 export function createSupabaseTestsV2Store(supabase: Client): TestsV2Store {
   return {
+    ...createSupabaseConsentsV2Store(supabase),
+
     async profile() {
       const { data, error } = await supabase
         .from('brand_profiles')

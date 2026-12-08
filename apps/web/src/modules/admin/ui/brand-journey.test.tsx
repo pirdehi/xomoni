@@ -277,3 +277,53 @@ describe('BrandJourneySection: empty, odd and long', () => {
     expect(book).toHaveTextContent('No version is shown yet.');
   });
 });
+
+describe('BrandJourneySection: the five tests (#622)', () => {
+  it('shows each take’s level and every consent with its state', () => {
+    render(
+      <BrandJourneySection
+        brand={journey({
+          consents: [
+            {
+              scope: 'mood',
+              version: 'mood-1',
+              adult: true,
+              given_at: '2026-12-08T10:00:00Z',
+              ended_at: '2026-12-08T11:00:00Z',
+              end_reason: 'withdrawn',
+            },
+            {
+              scope: 'tests',
+              version: 'tests-1',
+              adult: true,
+              given_at: '2026-12-08T09:00:00Z',
+              ended_at: null,
+              end_reason: null,
+            },
+          ],
+          tests: [
+            {
+              id: 't1',
+              instrument: { key: 'values-why', kind: 'parts', title: 'Values' },
+              level: 'advanced',
+              status: 'in_progress',
+              answers: 3,
+            },
+          ],
+        })}
+      />,
+    );
+    const consents = card('Consents to the five tests');
+    const rows = within(consents)
+      .getAllByRole('row')
+      .map((r) => r.textContent);
+    expect(rows[1]).toMatch(/^The mood checksmood-1.*18 or overWithdrawn/);
+    expect(rows[2]).toMatch(/^The five teststests-1.*Active$/);
+    expect(screen.getByText('Advanced level')).toBeInTheDocument();
+  });
+
+  it('says when there is no consent', () => {
+    render(<BrandJourneySection brand={grace} />);
+    expect(within(card('Consents to the five tests')).getByText('No consent to the five tests.')).toBeInTheDocument();
+  });
+});

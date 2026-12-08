@@ -139,3 +139,32 @@ describe('TestAnswersToggle (#545)', () => {
     expect(await screen.findByText(long)).toBeInTheDocument();
   });
 });
+
+describe('TestAnswersToggle on one of the five tests (#622)', () => {
+  it('shows a withheld answer as withheld, never its value, and says what the five tests keep back', async () => {
+    vi.mocked(showTestAnswers).mockResolvedValue({
+      answers: parseTestAnswers({
+        session: { id: ARCHETYPES_SESSION, user_id: GRACE_ID, status: 'in_progress', level: 'basic' },
+        instrument: { key: 'archetype-shadow', kind: 'parts', title: 'Shadow' },
+        answers: [
+          { item_key: 'p1', text: 'I plan ahead.', value: 4 },
+          { item_key: 'mb', text: 'How are you?', withheld: 'mood' },
+          { item_key: 'w1', text: 'Private prompt.', withheld: 'private' },
+        ],
+      }) as TestAnswers,
+    });
+    toggle(3);
+    await userEvent.click(show());
+    const region = await screen.findByRole('region', { name: 'Archetypes: answers' });
+    expect(within(region).getByText(/no mood, no private writing/)).toBeInTheDocument();
+    const rows = within(region)
+      .getAllByRole('row')
+      .map((r) => r.textContent);
+    expect(rows).toEqual([
+      '#QuestionAnswer',
+      '1I plan ahead.4',
+      '2How are you?Withheld: a mood check',
+      '3Private prompt.Withheld: private writing',
+    ]);
+  });
+});

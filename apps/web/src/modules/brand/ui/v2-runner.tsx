@@ -43,7 +43,7 @@ import { BRAND_ROUTES } from '../domain/routes';
 import type { AdvancedAccess, TakeV2 } from '../domain/session-v2';
 import { NonClinicalNote, useBrandStyles } from './brand-page';
 import { V2_WORDS } from './v2-content';
-import { GatedSection } from './v2-gated';
+import { type GateConsent, GatedSection } from './v2-gated';
 import { SimplePartView } from './v2-part';
 import { SourcesList } from './v2-sources';
 
@@ -323,6 +323,7 @@ export function TestV2Runner({
   access,
   actions,
   send,
+  gate,
   backHref = BRAND_ROUTES.testsV2,
   next = null,
 }: {
@@ -331,6 +332,8 @@ export function TestV2Runner({
   access: AdvancedAccess;
   actions: RunnerActions;
   send?: SendAnswers<JsonValue>;
+  /** What an opt-in section asks of the server before it opens (#622); the sample gives nothing. */
+  gate?: GateConsent;
   backHref?: string;
   /** The test after this one, offered once this one is done. */
   next?: NextTestLink | null;
@@ -485,7 +488,7 @@ export function TestV2Runner({
               </h2>
               {shown.part.intro && <p className={s.text}>{shown.part.intro}</p>}
               {shown.part.kind === 'gated' ? (
-                <GatedSection {...partProps} part={shown.part} />
+                <GatedSection {...partProps} part={shown.part} gate={gate} />
               ) : (
                 <SimplePartView {...partProps} part={shown.part} range={{ from: shown.from, to: shown.to }} />
               )}

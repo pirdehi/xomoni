@@ -102,6 +102,13 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Added
 
+- **The five tests ask for your consent, offer support when a section weighs on you, and your answers stay yours, behind the switch** (#622, [ADR-0063](docs/adr/0063-the-five-tests-consents-and-the-support-card.md)).
+  - Before the five tests, a short page says what they are and are not: for people 18 or over, a description of how you see yourself and not a health or clinical assessment, and never for hiring. You confirm your age and agree; when these words change, you are asked again.
+  - The two optional sections, the shadow and the unlived life, each ask for their own consent, and the first one also asks you to agree to the mood checks, in a box of its own.
+  - When your mood is low before a section, or drops after it, a calm card offers the international helpline directory, findahelpline.com, and says to call your local emergency number if you might be in danger. Nothing about it is stored.
+  - *Your consents to the five tests* on your account page lists each consent with its date and lets you withdraw it. Withdrawing deletes what it covered at once: a section's answers, every answer in the sections, or all your answers to the five tests.
+  - *Download my brand data* now includes your consents and every answer to the five tests with the words you read; *Delete my brand data* deletes them all.
+  - In the console, Xomoni's administrators see your consents and the level of each test, but never your moods, your private writing or anything you wrote in an optional section, and every look is logged.
 - **Xomoni's own brand book, in the super-admin console** (#599). A new page, *Brand book*, holds Xomoni's visual identity as decided so far: the logo on a light or a dark ground with each version's SVG to download, the logo's and the interface's colours with their values and *Copy*, the typefaces in use, and the logo's rules. It also names what is still to decide and the parts not written yet. Only a super-admin sees it.
 
 - **The brand book in preview** (#564). With `BRAND_BOOK=preview`, xomoni.com shows the brand book to super-admins only, so the journey can be used in production before it opens to everyone. Everyone else sees the site as before.

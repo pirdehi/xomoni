@@ -103,4 +103,16 @@ describe('POST /api/brand/v2/answers (#617)', () => {
     expect(response.status).toBe(403);
     expect(await response.json()).toMatchObject({ error: TESTS_V2_PROBLEM_MESSAGES.advanced_locked });
   });
+
+  it('refuses an opt-in section’s answer without its consents with 403, naming it, and saves nothing (#622)', async () => {
+    const { deps, store } = routeDeps({}, fakeTestsV2Store({}, v2Take({ level: 'advanced' })));
+    const response = await handleSaveAnswersV2(
+      post(write({ unlived: { optIn: true, adult: true, confirmed: ['ok-optional', 'ok-not-therapy'] } })),
+      deps,
+    );
+    expect(response.status).toBe(403);
+    const body = (await response.json()) as { problems: Record<string, string> };
+    expect(Object.keys(body.problems)).toEqual(['unlived']);
+    expect(store.saveAnswers).not.toHaveBeenCalled();
+  });
 });

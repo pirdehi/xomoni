@@ -165,6 +165,7 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 ### Fixed
 
 - On a computer, *My brand*'s pages no longer show a second row of their places (*Roadmap*, *Brand book*, *Tests*…) above the page after you follow a link from another page. That row is for phones and small tablets only, where the sidebar isn't shown (#617).
+- A link followed from far down a page opens the next page at its top, rather than part way down with its top under the header (#617).
 - On a phone, the brand book's start page and *Your brand tests* no longer show wider than the screen while they load: their notes are drawn wrapped from the start, instead of on one line until the page had loaded (#575).
 - When X's page named your X account by something other than a handle, such as its `/i/user/<id>` link, Xomoni's dashboard took that as the account's handle: it showed it beside your name, and the account's jobs and daily numbers stopped reaching xomoni.com, which takes handles only (#345). It now keeps the handle X's own profile gave, as the rest of Xomoni already did; a cleanup still stops before acting until X's page names your handle again.
 

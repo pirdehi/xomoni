@@ -144,7 +144,8 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a person who has just agreed on the start page
 - When they follow See your five tests from their tests
-- Then the five tests are listed, each Not started with Start
+- Then the five tests are listed, each Not started with Start, and on a computer My brand's phone tabs stay hidden
+- And from the foot of a test's intro, Back to your tests opens the overview at its top
 - Test: apps/web/e2e/brand-tests-v2.spec.ts
 
 ## S617-17 · empty

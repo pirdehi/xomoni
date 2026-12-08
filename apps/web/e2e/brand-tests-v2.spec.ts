@@ -344,6 +344,20 @@ test.describe('the five tests’ pages (#617)', { tag: ['@task-617'] }, () => {
       await expect(card.getByText('Not started')).toBeVisible();
       await expect(card.getByRole('link', { name: /^Start/ })).toBeVisible();
     }
+    // On a computer the sidebar lists My brand's places: their phone tabs stay hidden after a move between pages.
+    await expect(page.getByRole('navigation', { name: 'My brand' }).getByRole('list')).toBeHidden();
+    // A link followed from far down a test's intro opens the overview at its top, not part way down under the header.
+    await cards
+      .first()
+      .getByRole('link', { name: /^Start/ })
+      .click();
+    await expect(page.getByRole('heading', { level: 1, name: V2_TESTS.personality })).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    await (await hydrated(page.getByRole('link', { name: 'Back to your tests' }))).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Your five brand tests' })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    await expect(page.getByRole('navigation', { name: 'My brand' }).getByRole('list')).toBeHidden();
   });
 
   test('S617-17 a person who never agreed is sent to the start page', async ({ page }) => {

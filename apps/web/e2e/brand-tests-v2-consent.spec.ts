@@ -190,6 +190,7 @@ test.describe('the five tests’ consent and safety (#622)', { tag: ['@task-622'
     await page.goto('/brand/tests/v2');
     await agree(page, ['agree']);
     await expect(consentForm(page).getByText('The five tests are for people 18 or over.')).toBeVisible();
+    await consentForm(page).getByRole('checkbox', { name: 'I agree to how the five tests use my answers.' }).uncheck();
     await agree(page, []);
     await expect(consentForm(page).getByText('Agree to how the five tests use your answers to go on.')).toBeVisible();
     expect(await consentsOf(id)).toEqual([]);
@@ -273,7 +274,8 @@ test.describe('the five tests’ consent and safety (#622)', { tag: ['@task-622'
     const other = await browser.newPage();
     await signInToDashboard(other, otherEmail, PASSWORD);
     await other.goto('/account');
-    await expect(other.getByRole('heading', { level: 1 })).toBeVisible();
+    // The cards render together, after the account's own: once Sessions shows, so would the consents.
+    await expect(other.getByRole('region', { name: 'Sessions' })).toBeVisible();
     await expect(consentsCard(other)).toHaveCount(0);
     const client = await apiSignIn(otherEmail, PASSWORD);
     const read = await client.from('brand_consents').select('id').eq('user_id', id);

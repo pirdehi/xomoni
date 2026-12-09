@@ -49,7 +49,7 @@ import {
 import { brandDataStore } from './brand-data';
 import { type RaterLinksState, type RevokeState, makeRaterLinksWork, revokeRaterLinkWork } from './raters';
 import { aiLimiter, brandOnce, coachLimiter, interviewLimiter } from './limits';
-import { continueAdvancedWork, finishTestV2Work, startTestV2Work } from './tests-v2';
+import { continueAdvancedWork, finishTestV2Work, startTestV2Work, testsV2Results } from './tests-v2';
 
 /** What the start form gets back when it didn't go on: each wrong field's message, or a message for the whole form. */
 export interface StartFormState {
@@ -213,7 +213,7 @@ export interface CoachActionState extends BrandActionState {
  */
 export async function askCoach(question: unknown): Promise<CoachActionState> {
   const { viewer, store } = await requireBrandSession(BRAND_ROUTES.coach);
-  const deps = { store, ai: brandAi, allow: coachLimiter, once: brandOnce };
+  const deps = { store, ai: brandAi, allow: coachLimiter, once: brandOnce, results: await testsV2Results() };
   const result = await askCoachCase(deps, viewer.id, question);
   if (result.ok) return { exchange: result.value };
   if (result.problem === 'consent_required') redirect(BRAND_ROUTES.start);

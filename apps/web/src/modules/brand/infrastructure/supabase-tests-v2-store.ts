@@ -3,6 +3,7 @@ import type { Database, Json } from '@xomoni/db';
 import { type TestsV2Problem, type TestsV2Store, TestsV2Error } from '../application/tests-v2';
 import { isAnswerV2Problem } from '../domain/answers-v2';
 import type { Level } from '../domain/instrument-v2';
+import { ResultInputError, parseResultInputV2 } from '../domain/results-v2';
 import { parseMyTestV2, parseTestsV2 } from '../domain/session-v2';
 
 type Client = SupabaseClient<Database>;
@@ -41,8 +42,9 @@ function fail(what: string, error: DbError, problem: TestsV2Problem = problemOfV
 /**
  * The five tests' store on Supabase (#617), as the signed-in person: the profile from its table (Row Level Security
  * gives each person their own), the tests and the takes through `brand_tests_v2`, `brand_my_test_v2`,
- * `brand_start_test_v2`, `brand_complete_test_v2` and `brand_continue_advanced`, and the answers upserted into the
- * person's take in progress (cleared ones deleted first), which the table's policies and `brand_check_answer` check.
+ * `brand_start_test_v2`, `brand_complete_test_v2` and `brand_continue_advanced`, a finished take with its test's full
+ * definition for the results through `brand_result_input_v2` (#621), and the answers upserted into the person's take
+ * in progress (cleared ones deleted first), which the table's policies and `brand_check_answer` check.
  */
 export function createSupabaseTestsV2Store(supabase: Client): TestsV2Store {
   return {
@@ -121,6 +123,17 @@ export function createSupabaseTestsV2Store(supabase: Client): TestsV2Store {
     async continueAdvanced(sessionId) {
       const { error } = await supabase.rpc('brand_continue_advanced', { session_id: sessionId });
       if (error) fail('brand_continue_advanced', error);
+    },
+
+    async resultInput(key) {
+      const { data, error } = await supabase.rpc('brand_result_input_v2', { key });
+      if (error) fail('brand_result_input_v2', error);
+      try {
+        return parseResultInputV2(data);
+      } catch (problem) {
+        if (problem instanceof ResultInputError) throw new TestsV2Error('failed', problem.message);
+        throw problem;
+      }
     },
   };
 }

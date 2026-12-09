@@ -1315,6 +1315,7 @@ export type Database = {
         Args: { version_id: string };
         Returns: string;
       };
+      brand_result_input_v2: { Args: { key: string }; Returns: Json };
       brand_save_analysis: {
         Args: {
           content: Json;

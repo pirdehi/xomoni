@@ -2,7 +2,9 @@
 // prompt input). The interview gets the person's goal, role and career stage from the start page, the latest score of
 // each dimension of each Likert test, and the professional questionnaire's answers; each analysis gets the same and the
 // interview. The coach (#546) gets what the person has so far of the same, with the latest analysis of each kind and
-// the brand book's current version. Never the person's name, email or anything of their account, and nothing of X.
+// the brand book's current version. The brand book's sections and the coach also get the five tests' readings (#621,
+// `results-ai-v2.ts`) for the tests the person finished. Never the person's name, email or anything of their account,
+// and nothing of X.
 // Built field by field, so a field added to a profile or a session later never reaches the AI by accident. Pure.
 import { ANALYSIS_KINDS, type AnalysisKind, parseAnalysisContent } from './analyses';
 import type { Answers, AnswerValue } from './answers';
@@ -11,6 +13,7 @@ import { readBook } from './display';
 import { type TestRecord, displayScore } from './history';
 import { INSTRUMENT_KEYS, type InstrumentKey } from './instrument';
 import { type Interview, interviewPairs } from './interview';
+import type { TestsV2Input } from './results-ai-v2';
 import { isLikertScores } from './session';
 import type { BrandProfile } from './start';
 
@@ -24,6 +27,11 @@ export interface PromptInput {
   readonly answers: { readonly professional: Readonly<Record<string, AnswerValue>> };
   /** The interview's questions and answers, for the analyses. */
   readonly interview?: readonly { readonly question: string; readonly answer: string }[];
+  /**
+   * The five tests' readings (#621), by test, for the tests the person finished a level of: where the brand book's
+   * sections and the coach read the new results beside the four tests' scores.
+   */
+  readonly tests_v2?: TestsV2Input;
 }
 
 /** The latest finished take of each of the four tests that has one. */
@@ -103,11 +111,13 @@ export function promptInput(parts: {
   readonly takes: Record<InstrumentKey, TestRecord>;
   readonly professional: Answers;
   readonly interview?: Interview;
+  readonly testsV2?: TestsV2Input;
 }): PromptInput {
   const input: PromptInput = {
     profile: profileOf(parts.profile),
     scores: scoresOf(parts.takes),
     answers: { professional: professionalOf(parts.professional) },
+    ...(parts.testsV2 ? { tests_v2: parts.testsV2 } : {}),
   };
   return parts.interview ? { ...input, interview: interviewPairs(parts.interview) } : input;
 }
@@ -130,6 +140,7 @@ export interface CoachInput {
   readonly interview?: PromptInput['interview'];
   readonly analyses?: Readonly<Partial<Record<AnalysisKind, ContentInput>>>;
   readonly book?: readonly ContentInput[];
+  readonly tests_v2?: TestsV2Input;
 }
 
 /** The latest stored analysis of each kind, checked against the analyses' schema; one that isn't is left out. */
@@ -165,8 +176,9 @@ function bookOf(sections: unknown): ContentInput[] | undefined {
 /**
  * The coach's prompt input from whatever the person has: the start page's three answers, the latest scores of each
  * Likert test taken, the professional questionnaire's answers once taken (`professional`, its latest finished take's),
- * the latest finished interview, the latest analysis of each kind and the book's current version (`book`, its stored
- * sections). Each part the person hasn't reached yet is left out; none of it is required.
+ * the latest finished interview, the latest analysis of each kind, the book's current version (`book`, its stored
+ * sections) and the five tests' readings (`tests_v2`). Each part the person hasn't reached yet is left out; none of it
+ * is required.
  */
 export function coachInput(parts: {
   readonly profile: BrandProfile;
@@ -175,6 +187,7 @@ export function coachInput(parts: {
   readonly interview?: Interview | null;
   readonly analyses?: Readonly<Partial<Record<AnalysisKind, unknown>>>;
   readonly book?: unknown;
+  readonly testsV2?: TestsV2Input;
 }): CoachInput {
   const interview = parts.interview ? interviewPairs(parts.interview) : [];
   const analyses = analysesOf(parts.analyses ?? {});
@@ -186,5 +199,6 @@ export function coachInput(parts: {
     ...(interview.length > 0 ? { interview } : {}),
     ...(analyses ? { analyses } : {}),
     ...(book ? { book } : {}),
+    ...(parts.testsV2 ? { tests_v2: parts.testsV2 } : {}),
   };
 }

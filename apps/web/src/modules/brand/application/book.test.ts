@@ -16,6 +16,7 @@ import { oneAtATime } from './one-at-a-time';
 import type { OneAtATime } from './ports';
 import { BrandError } from '../domain/problems';
 import { RUNNING_STALE_MS } from '../domain/book-generation';
+import { sampleResultInputV2 } from '../domain/sample-results-v2';
 import { ADA_ID, TESTED_PROFILE, analysisSummary, fakeBrandStore } from '@test/fakes/brand';
 import {
   ANALYSED_PROFILE,
@@ -226,6 +227,33 @@ describe('generateSection (#543)', () => {
     expect(sent).not.toContain('Ada Lovelace');
     expect(sent).not.toContain('Ada’s secret title');
     expect(sent).not.toMatch(/@|email/i);
+  });
+
+  it('tells the brand AI the five tests’ readings once a level is finished, never a private answer (#621)', async () => {
+    const results = {
+      resultInput: vi.fn((key: string) =>
+        Promise.resolve(key === 'values-why' || key === 'archetype-shadow' ? sampleResultInputV2(key, 'basic') : null),
+      ),
+    };
+    const d = { ...deps(), results };
+    expect(await generateSection(d, ADA_ID, ask('personality'))).toMatchObject({ ok: true });
+    const input = d.ai.section.mock.calls[0]?.[1];
+    expect(Object.keys(input?.tests_v2 ?? {})).toEqual(['values-why', 'archetype-shadow']);
+    expect(input?.tests_v2?.['values-why']).toMatchObject({ level: 'basic', top_values: expect.any(Array) });
+    expect(input?.scores).toBeDefined();
+    const sent = JSON.stringify(input);
+    expect(sent).toContain('Sample words: helping small teams');
+    expect(sent).not.toContain('Sample private words');
+    expect(results.resultInput).toHaveBeenCalledTimes(5);
+  });
+
+  it('makes the section from the four tests alone when the five aren’t on, or none is finished (#621)', async () => {
+    const off = deps();
+    await generateSection(off, ADA_ID, ask('personality'));
+    expect(off.ai.section.mock.calls[0]?.[1]).not.toHaveProperty('tests_v2');
+    const none = { ...deps(), results: { resultInput: vi.fn(() => Promise.resolve(null)) } };
+    await generateSection(none, ADA_ID, ask('personality'));
+    expect(none.ai.section.mock.calls[0]?.[1]).not.toHaveProperty('tests_v2');
   });
 
   it('returns a section already made with no call, so a reload or a second tab never makes it twice', async () => {

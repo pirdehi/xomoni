@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BASIC_ANSWERS, V2_TAKE_ID, v2Take } from '@test/fakes/brand-v2';
@@ -62,9 +62,17 @@ function serveAnswers(answers: { status: number; body: unknown }[] = []) {
   return posts;
 }
 
-function run(take: TakeV2, access: AdvancedAccess = 'active') {
+function run(take: TakeV2, access: AdvancedAccess = 'active', resultsHref?: string) {
   const actions = { finish: vi.fn(() => Promise.resolve({})), continueAdvanced: vi.fn(() => Promise.resolve({})) };
-  render(<TestV2Runner test={SAMPLE_PUBLIC_TEST} take={take} access={access} actions={actions} />);
+  render(
+    <TestV2Runner
+      test={SAMPLE_PUBLIC_TEST}
+      take={take}
+      access={access}
+      actions={actions}
+      {...(resultsHref ? { resultsHref } : {})}
+    />,
+  );
   return actions;
 }
 
@@ -161,6 +169,34 @@ describe('TestV2Runner (#617)', () => {
     expect(screen.getByRole('heading', { name: V2_WORDS.basicDone })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: V2_WORDS.continueAdvanced })).toBeNull();
     expect(screen.queryByText(/more questions/)).toBeNull();
+  });
+
+  it('links a finished level to its results, the test’s own page or the one given (#621)', () => {
+    serveAnswers();
+    run(v2Take({ status: 'completed', answers: BASIC_ANSWERS }));
+    const done = screen.getByRole('region', { name: V2_WORDS.basicDone });
+    expect(done).toHaveTextContent(V2_WORDS.doneLead);
+    expect(within(done).getByRole('link', { name: V2_WORDS.seeResults })).toHaveAttribute(
+      'href',
+      '/brand/tests/v2/values-why/results',
+    );
+    cleanup();
+    run(
+      v2Take({ status: 'completed', level: 'advanced', answers: BASIC_ANSWERS }),
+      'none',
+      '/brand/tests/v2/sample/results',
+    );
+    expect(
+      within(screen.getByRole('region', { name: V2_WORDS.advancedDone })).getByRole('link', {
+        name: V2_WORDS.seeResults,
+      }),
+    ).toHaveAttribute('href', '/brand/tests/v2/sample/results');
+  });
+
+  it('shows no results link while the level is open', () => {
+    serveAnswers();
+    run(v2Take());
+    expect(screen.queryByRole('link', { name: V2_WORDS.seeResults })).toBeNull();
   });
 
   it('at advanced, shows both levels’ progress and asks the advanced parts', () => {

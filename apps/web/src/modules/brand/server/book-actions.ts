@@ -23,6 +23,7 @@ import { requireBookSession } from './book-access';
 import { bookAi } from './book-ai';
 import { bookAiLimiter, bookWriteLimiter } from './book-limits';
 import { brandOnce } from './limits';
+import { testsV2Results } from './tests-v2';
 
 /** What a brand book action gets back when it didn't go on: the problem, and a message safe to show. */
 export interface BookActionState {
@@ -53,7 +54,10 @@ function refusal(problem: BrandProblem, action: string, detail?: string): BookAc
 async function session(writes: boolean) {
   const { viewer, books, store } = await requireBookSession(BRAND_ROUTES.book);
   const allow = writes ? bookWriteLimiter : bookAiLimiter;
-  return { userId: viewer.id, deps: { store, books, ai: bookAi, allow, once: brandOnce, now: () => new Date() } };
+  return {
+    userId: viewer.id,
+    deps: { store, books, ai: bookAi, allow, once: brandOnce, now: () => new Date(), results: await testsV2Results() },
+  };
 }
 
 /** *Create my brand book*: the person's book with its twenty sections queued, or the one they have. */

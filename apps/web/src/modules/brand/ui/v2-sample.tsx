@@ -117,6 +117,7 @@ export function TestsV2Sample({ view }: { view: SampleView }) {
               access="active"
               send={send}
               backHref={BRAND_ROUTES.testsV2Sample}
+              resultsHref={BRAND_ROUTES.testsV2SampleResults}
               actions={{
                 finish: () => moveOn({ status: 'completed', completedAt: new Date().toISOString() }),
                 continueAdvanced: () => moveOn({ status: 'in_progress', level: 'advanced', completedAt: null }),

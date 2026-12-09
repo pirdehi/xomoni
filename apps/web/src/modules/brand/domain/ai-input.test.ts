@@ -129,6 +129,14 @@ describe('what the brand AI is told (#542)', () => {
       { question: 'What changed?', answer: 'Tickets fell.' },
     ]);
   });
+
+  it('adds the five tests’ readings when a level of one is finished, and nothing when none is (#621)', () => {
+    const testsV2 = { 'values-why': { level: 'basic' as const, top_values: ['Care'] } };
+    expect(promptInput({ profile: PROFILE, takes, professional: {}, testsV2 }).tests_v2).toEqual(testsV2);
+    expect(promptInput({ profile: PROFILE, takes, professional: {} })).not.toHaveProperty('tests_v2');
+    expect(coachInput({ profile: PROFILE, takes: {}, professional: {}, testsV2 }).tests_v2).toEqual(testsV2);
+    expect(coachInput({ profile: PROFILE, takes: {}, professional: {} })).not.toHaveProperty('tests_v2');
+  });
 });
 
 describe('what the coach is told (#546)', () => {

@@ -3,6 +3,7 @@ import type { Database } from '@xomoni/db';
 import { describe, expect, it, vi } from 'vitest';
 import { V2_KEY, V2_LISTING, V2_TAKE_ID } from '@test/fakes/brand-v2';
 import { TestsV2Error } from '../application/tests-v2';
+import { sampleResultInputV2 } from '../domain/sample-results-v2';
 import { SAMPLE_PUBLIC_TEST } from '../domain/sample-test-v2';
 import {
   createSupabaseConsentsV2Store,
@@ -210,5 +211,67 @@ describe('the five tests’ consents on Supabase (#622)', () => {
     const { client, rpc } = fakeClient({ brand_my_consents: ok([]) });
     expect(await createSupabaseTestsV2Store(client).consents()).toEqual([]);
     expect(rpc).toHaveBeenCalledWith('brand_my_consents');
+  });
+});
+
+describe('the results’ input (#621)', () => {
+  const input = sampleResultInputV2('personality', 'advanced');
+  /** `brand_result_input_v2`'s row for the sample's take, the definition as stored (JSON). */
+  const row = (patch: Record<string, unknown> = {}) => ({
+    session_id: input.sessionId,
+    level: input.level,
+    completed_at: input.completedAt,
+    definition: JSON.parse(JSON.stringify(input.instrument)) as unknown,
+    answers: input.answers,
+    ...patch,
+  });
+
+  it('reads the latest finished take with its test’s full definition, checked against the contract', async () => {
+    const { client, rpc } = fakeClient({ brand_result_input_v2: ok(row()) });
+    const read = await createSupabaseTestsV2Store(client).resultInput('personality');
+    expect(rpc).toHaveBeenCalledWith('brand_result_input_v2', { key: 'personality' });
+    expect(read).toMatchObject({
+      sessionId: input.sessionId,
+      level: 'advanced',
+      completedAt: input.completedAt,
+      answers: input.answers,
+    });
+    expect(read?.instrument.key).toBe('personality');
+    expect(read?.instrument.norms?.groups.map((g) => g.key)).toEqual(['women-25-34', 'men-25-34']);
+  });
+
+  it('reads no finished take as none', async () => {
+    const { client } = fakeClient({ brand_result_input_v2: ok(null) });
+    expect(await createSupabaseTestsV2Store(client).resultInput('personality')).toBeNull();
+  });
+
+  it('turns the function’s refusal into its problem', async () => {
+    const { client } = fakeClient({
+      brand_result_input_v2: failed({ message: 'Sign in first.', code: '42501' }),
+    });
+    const refused = createSupabaseTestsV2Store(client).resultInput('personality');
+    await expect(refused).rejects.toBeInstanceOf(TestsV2Error);
+    await expect(refused).rejects.toMatchObject({ problem: 'signed_out' });
+    const down = fakeClient({ brand_result_input_v2: failed({ message: 'down', code: '08006' }) });
+    await expect(createSupabaseTestsV2Store(down.client).resultInput('personality')).rejects.toMatchObject({
+      problem: 'failed',
+      message: expect.stringContaining('brand_result_input_v2') as unknown,
+    });
+  });
+
+  it('fails a row out of shape, or a definition the contract refuses, as failed', async () => {
+    for (const bad of [
+      row({ level: 'expert' }),
+      row({ session_id: 7 }),
+      row({ answers: 'all of them' }),
+      { nothing: true },
+      row({ definition: { ...(row().definition as object), schema: 3 } }),
+      row({ definition: { ...(row().definition as object), parts: [] } }),
+    ]) {
+      const { client } = fakeClient({ brand_result_input_v2: ok(bad) });
+      const read = createSupabaseTestsV2Store(client).resultInput('personality');
+      await expect(read).rejects.toBeInstanceOf(TestsV2Error);
+      await expect(read).rejects.toMatchObject({ problem: 'failed' });
+    }
   });
 });

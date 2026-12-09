@@ -16,6 +16,7 @@ import { type AnswerChangesV2, parseAnswerWriteV2 } from '../domain/answer-write
 import { isSessionId } from '../domain/answer-write';
 import { type Level, isTestKey } from '../domain/instrument-v2';
 import { BrandError, type BrandProblem } from '../domain/problems';
+import type { ResultInputV2 } from '../domain/results-v2';
 import {
   CONSENT_V2_PROBLEMS,
   type ConsentRecord,
@@ -74,6 +75,11 @@ export interface TestsV2Store extends ConsentsV2Store {
   complete(sessionId: string): Promise<Level>;
   /** Opens a finished basic take again at advanced (`brand_continue_advanced`). */
   continueAdvanced(sessionId: string): Promise<void>;
+  /**
+   * The person's latest take of the test with a finished level, with the test's full definition, for the results
+   * (`brand_result_input_v2`, #621); null when no level of it is finished.
+   */
+  resultInput(key: string): Promise<ResultInputV2 | null>;
 }
 
 /**

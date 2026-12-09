@@ -8,6 +8,7 @@ import {
   resultsPath,
   testPath,
   testV2Path,
+  testV2ResultsPath,
 } from './routes';
 
 describe('the brand book’s addresses (#541)', () => {
@@ -15,6 +16,13 @@ describe('the brand book’s addresses (#541)', () => {
     expect(testPath('abc')).toBe('/brand/tests/abc');
     expect(resultsPath('abc')).toBe('/brand/tests/abc/results');
     expect(testPath('a/b?c')).toBe('/brand/tests/a%2Fb%3Fc');
+  });
+
+  it('builds one of the five tests’ results pages from its key, encoded, and the sample’s (#621)', () => {
+    expect(testV2ResultsPath('personality')).toBe('/brand/tests/v2/personality/results');
+    expect(testV2ResultsPath('a/b?c')).toBe('/brand/tests/v2/a%2Fb%3Fc/results');
+    expect(BRAND_ROUTES.testsV2SampleResults).toBe('/brand/tests/v2/sample/results');
+    expect(isBrandPath(testV2ResultsPath('values-why'))).toBe(true);
   });
 
   it('builds an analysis’s page from its id, encoded (#542)', () => {

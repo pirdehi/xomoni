@@ -817,3 +817,33 @@ describe('the credit and the norms', () => {
     ]);
   });
 });
+
+describe('the report key (#621)', () => {
+  it('is optional, kept as seeded, and never shown to a person taking the test', () => {
+    const test = parsed(personality);
+    expect(test.report?.stability).toBe('fixture-sea');
+    expect(test.report?.echoes?.length).toBeGreaterThan(0);
+    expect(parsed(valuesWhy).report).toBeUndefined();
+    const seen = JSON.stringify(publicInstrumentV2(test));
+    expect(seen).not.toContain('"report"');
+    expect(seen).not.toContain('Synthetic figure');
+    expect(seen).not.toContain('"lens"');
+  });
+
+  it('refuses names that aren’t the test’s dimensions or domains, and a shape it doesn’t know', () => {
+    expect(broken('personality', ['report.stability', 'nowhere'])).toEqual(['report.stability: No domain "nowhere".']);
+    expect(broken('personality', ['report.lens.anchors.Ni.0.facet', 'nowhere'])).toEqual([
+      'report.lens.anchors.Ni.0.facet: No dimension "nowhere".',
+    ]);
+    expect(broken('personality', ['report.lens.sources.EI', { domain: 'fixture-cloud' }])).toEqual([
+      'report.lens.sources.EI.domain: No domain "fixture-cloud".',
+    ]);
+    expect(broken('personality', ['report.colour', 'blue'])[0]).toMatch(/^report: /);
+    expect(broken('personality', ['report.lines', [{ key: 'domain sky', text: 'x' }]])[0]).toMatch(
+      /^report\.lines\.0\.key: /,
+    );
+    expect(broken('personality', ['report.lines', [{ key: 'a', text: '<b>x</b>' }]])).toEqual([
+      'report.lines.0.text: Plain text only, with no HTML tags.',
+    ]);
+  });
+});

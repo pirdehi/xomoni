@@ -109,6 +109,15 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
   - *Your consents to the five tests* on your account page lists each consent with its date and lets you withdraw it. Withdrawing deletes what it covered at once: a section's answers, every answer in the sections, or all your answers to the five tests.
   - *Download my brand data* now includes your consents and every answer to the five tests with the words you read; *Delete my brand data* deletes them all.
   - In the console, Xomoni's administrators see your consents and the level of each test, but never your moods, your private writing or anything you wrote in an optional section, and every look is logged.
+- **Your results for the five new brand tests, behind the switch** (#621, [ADR-0062](docs/adr/0062-results-scored-on-the-server-from-the-takes-own-test.md)). Once you finish a level of one of the five tests, *See your results* opens its report.
+  - The basic report is short and playful, with a few *echoes*: figures from myth, history and film whose spirit your pattern echoes, by name only. The advanced report goes deeper: every facet, the function stack and the four shadow sides, how strain may show, the unlived life you chose to explore, and ten to twenty career directions with why each fits.
+  - Every sentence says what it is based on: one of your scores, or words you chose to share. Written answers you kept private never appear.
+  - Where a test is compared with a population, each score shows its percentile, "compared with more than 619,000 people internationally who took this test", and its place among your own scores. You can compare with your sex and age group instead; the choice stays in the page's address and isn't saved.
+  - Others' view of your brand shows only once you close the round with at least three answers, so no single answer can be picked out.
+  - Each report ends with its *Scientific and research sources*, the norm sample's credit among them.
+  - Your brand book's sections and your coach read these results too.
+  - Not a psychological assessment, not a diagnosis, and not for hiring.
+
 - **Xomoni's own brand book, in the super-admin console** (#599). A new page, *Brand book*, holds Xomoni's visual identity as decided so far: the logo on a light or a dark ground with each version's SVG to download, the logo's and the interface's colours with their values and *Copy*, the typefaces in use, and the logo's rules. It also names what is still to decide and the parts not written yet. Only a super-admin sees it.
 
 - **The brand book in preview** (#564). With `BRAND_BOOK=preview`, xomoni.com shows the brand book to super-admins only, so the journey can be used in production before it opens to everyone. Everyone else sees the site as before.

@@ -12,7 +12,8 @@ export const V2_WORDS = {
   privateNote: 'Private: kept for you, and left out of your reports unless you choose to share it.',
   basicDone: 'Basic level done',
   advancedDone: 'Advanced level done',
-  doneLead: 'Your answers are saved. Your report is on its way in a coming update.',
+  doneLead: 'Your answers are saved, and your results are ready.',
+  seeResults: 'See your results',
   continueAdvanced: 'Continue to advanced',
   advancedLead:
     'The advanced level goes deeper and continues where basic stopped, so nothing you answered is asked again:',

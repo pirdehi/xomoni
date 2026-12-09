@@ -6,9 +6,9 @@
 // server refuses stays marked under its question and listed until it is changed. The progress shows per level, counted
 // from what the server saved. The test's intro opens its first page only. *Finish* finishes the level the take is at:
 // an optional prompt left empty counts as skipped, and anything else left is named, each with a way to it. A finished
-// take shows its done state, the way to the next test, and at basic what the advanced level adds with *Continue to
-// advanced*, open to everyone until the payment task (#620; the founder's decision of 2026-12-07: no paywall until
-// then). The test's sources close every page.
+// take shows its done state with a link to its results (#621), the way to the next test, and at basic what the
+// advanced level adds with *Continue to advanced*, open to everyone until the payment task (#620; the founder's
+// decision of 2026-12-07: no paywall until then). The test's sources close every page.
 import {
   Badge,
   Button,
@@ -39,7 +39,7 @@ import {
 } from '../domain/answers-v2';
 import type { Level, PublicInstrumentV2, PublicPart } from '../domain/instrument-v2';
 import { type TestPageV2, pageOfKey, pagesV2, questionWords } from '../domain/pages-v2';
-import { BRAND_ROUTES } from '../domain/routes';
+import { BRAND_ROUTES, testV2ResultsPath } from '../domain/routes';
 import type { AdvancedAccess, TakeV2 } from '../domain/session-v2';
 import { NonClinicalNote, useBrandStyles } from './brand-page';
 import { V2_WORDS } from './v2-content';
@@ -241,12 +241,14 @@ function Done({
   access,
   actions,
   next,
+  resultsHref,
 }: {
   test: PublicInstrumentV2;
   take: TakeV2;
   access: AdvancedAccess;
   actions: RunnerActions;
   next: NextTestLink | null;
+  resultsHref: string;
 }) {
   const s = useBrandStyles();
   const own = useStyles();
@@ -261,6 +263,9 @@ function Done({
         {take.level === 'advanced' ? V2_WORDS.advancedDone : V2_WORDS.basicDone}
       </h2>
       <p className={s.text}>{V2_WORDS.doneLead}</p>
+      <p className={s.text}>
+        <TextLink href={resultsHref}>{V2_WORDS.seeResults}</TextLink>
+      </p>
       {more && (
         <>
           <p className={s.text}>
@@ -326,6 +331,7 @@ export function TestV2Runner({
   gate,
   backHref = BRAND_ROUTES.testsV2,
   next = null,
+  resultsHref = testV2ResultsPath(test.key),
 }: {
   test: PublicInstrumentV2;
   take: TakeV2;
@@ -337,6 +343,8 @@ export function TestV2Runner({
   backHref?: string;
   /** The test after this one, offered once this one is done. */
   next?: NextTestLink | null;
+  /** Where a finished level's results are: the test's results page, or the sample's. */
+  resultsHref?: string;
 }) {
   const s = useBrandStyles();
   const level: Level = take.level;
@@ -470,7 +478,7 @@ export function TestV2Runner({
       {level === 'advanced' && <LevelBar label="Advanced level" done={advanced.done} total={advanced.total} />}
 
       {done ? (
-        <Done test={test} take={take} access={access} actions={actions} next={next} />
+        <Done test={test} take={take} access={access} actions={actions} next={next} resultsHref={resultsHref} />
       ) : (
         <>
           <SaveStatus

@@ -17,6 +17,8 @@ export const BRAND_ROUTES = {
   testsV2: '/brand/tests/v2',
   /** A synthetic sample of the five tests' pages, saving nothing (#617): for the founder's visual review. */
   testsV2Sample: '/brand/tests/v2/sample',
+  /** A synthetic sample of the five tests' results pages (#621), from made-up answers: for the founder's review. */
+  testsV2SampleResults: '/brand/tests/v2/sample/results',
   /** The brand AI's follow-up questions, once the four tests are done (#542). */
   interview: '/brand/interview',
   /** The three analyses, each with every earlier one (#542). */
@@ -45,6 +47,11 @@ export function testPath(sessionId: string): string {
 /** One of the five tests' pages (#617), by its key: the person's latest take of it, at its level. */
 export function testV2Path(key: string): string {
   return `${BRAND_ROUTES.testsV2}/${encodeURIComponent(key)}`;
+}
+
+/** One of the five tests' results page (#621): the person's latest finished level of it. */
+export function testV2ResultsPath(key: string): string {
+  return `${testV2Path(key)}/results`;
 }
 
 /** The results page of one finished session. */

@@ -117,6 +117,16 @@ export async function testV2PageData(key: string, deps: TestsV2Deps = testsV2Dep
   return { ok: true, data: result.value };
 }
 
+/**
+ * The five tests' results reader for the brand book's sections and the coach (#621): the store as the person while
+ * the five tests are on, else nothing, so the book reads only the four tests' scores.
+ */
+export async function testsV2Results(
+  deps: TestsV2Deps = testsV2Deps,
+): Promise<Pick<TestsV2Store, 'resultInput'> | undefined> {
+  return deps.on() ? deps.store() : undefined;
+}
+
 /** The sample's check: the brand book on for this request, and the sample or the tests on; else the site's 404. */
 export async function requireTestsV2Sample(deps: TestsV2Deps = testsV2Deps): Promise<void> {
   if (!deps.sample() || !(await deps.active())) notFound();

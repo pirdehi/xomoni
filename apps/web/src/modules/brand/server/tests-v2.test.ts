@@ -25,6 +25,7 @@ import {
   testV2PageData,
   testsV2Message,
   testsV2PageData,
+  testsV2Results,
 } from './tests-v2';
 
 vi.mock('@/shared/supabase/server', () => ({ createServerSupabase: vi.fn() }));
@@ -86,6 +87,14 @@ describe('the pages’ data', () => {
     expect(await navigated(testV2PageData('archetypes', fakeTestsV2Deps()))).toBe('not-found');
     const down = fakeTestsV2Deps(fakeTestsV2Store({ myTest: () => Promise.reject(new Error('down')) }));
     expect(await testV2PageData(V2_KEY, down)).toEqual({ ok: false, message: LOAD_FAILED_MESSAGE });
+  });
+});
+
+describe('the results reader for the brand book and the coach (#621)', () => {
+  it('gives nothing while the five tests are off, and the store as the person while they are on', async () => {
+    const store = fakeTestsV2Store();
+    expect(await testsV2Results(fakeTestsV2Deps(store, { on: () => false }))).toBeUndefined();
+    expect(await testsV2Results(fakeTestsV2Deps(store))).toBe(store);
   });
 });
 

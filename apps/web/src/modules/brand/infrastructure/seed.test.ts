@@ -7,6 +7,13 @@ import { type SeedFile, readSeed, seedSql, splitFrontmatter, sqlString } from '.
 
 const FIXTURE = join(import.meta.dirname, '../../../../test/fixtures/brand-seed');
 const FIXTURE_V2 = join(import.meta.dirname, '../../../../test/fixtures/brand-seed-v2');
+const RATER_FORM = join(import.meta.dirname, '../../../../test/fixtures/brand-rater-form.json');
+
+/** The synthetic rater form (#619) as a seed file, `over` replacing its fields. */
+function raterFormFile(over: Record<string, unknown> = {}, name = 'perception-rater'): SeedFile {
+  const form = JSON.parse(readFileSync(RATER_FORM, 'utf8')) as Record<string, unknown>;
+  return { path: `rater-forms/${name}.json`, text: JSON.stringify({ ...form, ...over }) };
+}
 
 /** The synthetic v2 seed's files (#616): the five tests, and nothing else. */
 function v2Files(): SeedFile[] {
@@ -193,9 +200,16 @@ describe('readSeed: problems', () => {
   });
 
   it('refuses a file outside the three folders, of the wrong kind, or in a subfolder', () => {
-    for (const path of ['notes.md', 'kb/fixture-owl.json', 'instruments/values.md', 'kb/drafts/x.md', 'kb/.md'])
+    for (const path of [
+      'notes.md',
+      'kb/fixture-owl.json',
+      'instruments/values.md',
+      'kb/drafts/x.md',
+      'kb/.md',
+      'rater-forms/perception-rater.md',
+    ])
       expect(problemsOf([...fixtureFiles(), { path, text: NOTE }])).toEqual([
-        `${path}: not a seed file; the seed holds instruments/*.json, kb/*.md and prompts/*.md.`,
+        `${path}: not a seed file; the seed holds instruments/*.json, kb/*.md, prompts/*.md and rater-forms/*.json.`,
       ]);
   });
 
@@ -235,8 +249,8 @@ describe('seedSql', () => {
   const sql = seedSql(result.seed);
 
   it('is one transaction, with a header that says what it holds', () => {
-    expect(sql.startsWith("-- Xomoni's brand seed (#539): 4 instruments, 3 knowledge-base notes and 27 prompts")).toBe(
-      true,
+    expect(sql).toMatch(
+      /^-- Xomoni's brand seed \(#539\): 4 instruments, 3 knowledge-base notes, 27 prompts and 0 rater forms,/,
     );
     expect(sql).toMatch(/\nbegin;\n\nset local standard_conforming_strings = on;\n/);
     expect(sql.trimEnd().endsWith('commit;')).toBe(true);
@@ -349,5 +363,52 @@ describe('readSeed and seedSql: the five tests in contract v2 (#616)', () => {
     const definition = JSON.parse(/'(\{.*\})'::jsonb/.exec(line)![1]!.replaceAll("''", "'")) as Record<string, unknown>;
     expect(definition).toMatchObject({ schema: 2, key: 'personality', norms: { sample: { size: 1000 } } });
     expect(JSON.stringify(definition)).toContain('"dimension":"fixture-wind","reverse":true');
+  });
+});
+
+describe('readSeed and seedSql: the raters’ form (#619)', () => {
+  it('reads it beside a whole seed, or on its own as a partial seed', () => {
+    const whole = readSeed([...fixtureFiles(), raterFormFile()]);
+    if (!whole.ok) throw new Error(whole.problems.join('\n'));
+    expect(whole.seed.raterForms.map((form) => [form.key, form.version])).toEqual([['perception-rater', 1]]);
+    expect(readSeed([raterFormFile()], { partial: true }).ok).toBe(true);
+    // Not required yet: the seed passes without it.
+    expect(readSeed(fixtureFiles()).ok).toBe(true);
+  });
+
+  it('names each problem of a broken form by file and path, a file that isn’t JSON, and a wrong name or key', () => {
+    expect(problemsOf([raterFormFile({ questions: [] })], true)).toEqual([
+      expect.stringMatching(/^rater-forms\/perception-rater\.json: questions: /),
+    ]);
+    expect(problemsOf([raterFormFile({ contact: '[privacy contact]' })], true)).toEqual([
+      expect.stringMatching(/^rater-forms\/perception-rater\.json: .*contact/),
+    ]);
+    expect(problemsOf([{ path: 'rater-forms/perception-rater.json', text: '{ "key": ' }], true)).toEqual([
+      expect.stringMatching(/^rater-forms\/perception-rater\.json: not JSON \(/),
+    ]);
+    expect(problemsOf([raterFormFile({}, 'raters')], true)).toEqual([
+      'rater-forms/raters.json: its key is "perception-rater"; name the file after its key.',
+    ]);
+    expect(problemsOf([raterFormFile({ key: 'friends-form' }, 'friends-form')], true)).toEqual([
+      'rater-forms/friends-form.json: not the raters\' form; links are made for "perception-rater" only.',
+    ]);
+  });
+
+  it('upserts it by key and version, only where it changed, and makes it the active one', () => {
+    const result = readSeed([...fixtureFiles(), raterFormFile({ welcome: "Fixture: [name]'s welcome." })]);
+    if (!result.ok) throw new Error(result.problems.join('\n'));
+    const sql = seedSql(result.seed);
+    expect(sql).toMatch(/27 prompts and 1 rater forms,/);
+    expect(sql).toContain('-- Rater form perception-rater, version 1');
+    expect(sql).toContain(
+      "update public.brand_rater_forms set active = false where key = 'perception-rater' and version <> 1 and active;",
+    );
+    expect(sql).toContain('  where (t.definition, t.active) is distinct from (excluded.definition, excluded.active);');
+    const line = sql.split('\n').find((l) => l.startsWith("values ('perception-rater', 1, "))!;
+    const definition = JSON.parse(/'(\{.*\})'::jsonb/.exec(line)![1]!.replaceAll("''", "'")) as Record<string, unknown>;
+    expect(definition).toMatchObject({ key: 'perception-rater', version: 1, welcome: "Fixture: [name]'s welcome." });
+    // After the prompts, before the commit.
+    expect(sql.indexOf('-- Rater form')).toBeGreaterThan(sql.lastIndexOf('-- Prompt '));
+    expect(sql.indexOf('-- Rater form')).toBeLessThan(sql.lastIndexOf('commit;'));
   });
 });

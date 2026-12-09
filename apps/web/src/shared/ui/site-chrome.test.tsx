@@ -288,6 +288,19 @@ describe('SiteHeader', () => {
     expect(within(nav).queryByRole('button', { name: 'Menu' })).not.toBeInTheDocument();
     expect(within(nav).getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
   });
+
+  it('shows the logo alone on a page for someone with no account, such as a rater’s form (#619)', async () => {
+    render(<SiteHeader bare />);
+
+    const banner = screen.getByRole('banner');
+    expect(within(banner).getByRole('link', { name: 'Xomoni' })).toHaveAttribute('href', '/');
+    expect(within(banner).getAllByRole('link')).toHaveLength(1);
+    expect(within(banner).queryByRole('navigation')).not.toBeInTheDocument();
+    expect(within(banner).queryByRole('button')).not.toBeInTheDocument();
+    // No account corner, now or once a session would have been read.
+    await waitFor(() => expect(within(banner).queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument());
+    expect(within(banner).queryByRole('link', { name: 'Install' })).not.toBeInTheDocument();
+  });
 });
 
 describe('SiteFooter', () => {

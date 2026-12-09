@@ -379,10 +379,25 @@ function useScrolled(): boolean {
  * Just before it, a marker of no height (`data-page-top`) stays in the page's flow, so a link followed from far down a
  * page opens the next page at its top: Next.js scrolls only when none of a page's first elements is in view, and a
  * sticky header always is (#617).
+ *
+ * A page for someone with no account and nothing to sign in to, such as the form a rater opens from their link (#619),
+ * passes `bare`: the logo alone, like a checkout page, with no links, *Install* or account corner, and no look up of a
+ * session. It keeps the same marker.
  */
-export function SiteHeader({ app = false, hero }: { app?: boolean; hero?: HeaderHero }) {
+export function SiteHeader({ app = false, hero, bare = false }: { app?: boolean; hero?: HeaderHero; bare?: boolean }) {
   const s = useStyles();
   const scrolled = useScrolled();
+  if (bare)
+    return (
+      <>
+        <span className={s.top} aria-hidden data-page-top="" />
+        <header className={s.header} data-print="hide">
+          <div className={s.bar}>
+            <Logo />
+          </div>
+        </header>
+      </>
+    );
   const look = hero ? (scrolled ? 'smoke' : 'clear') : undefined;
   const clear = look === 'clear';
   const smoke = look === 'smoke';

@@ -47,6 +47,7 @@ import {
   saveBrandBookWork,
 } from './book-actions';
 import { brandDataStore } from './brand-data';
+import { type RaterLinksState, type RevokeState, makeRaterLinksWork, revokeRaterLinkWork } from './raters';
 import { aiLimiter, brandOnce, coachLimiter, interviewLimiter } from './limits';
 import { continueAdvancedWork, finishTestV2Work, startTestV2Work } from './tests-v2';
 
@@ -234,6 +235,23 @@ export async function deleteMyBrandData(form: FormData): Promise<BrandDataAction
   await requireViewer('/account');
   const outcome = await deleteBrandData(await brandDataStore(), form.get('confirm'));
   return outcome.ok ? { deleted: true } : { error: DELETE_MESSAGES[outcome.problem] };
+}
+
+// ── Other people's view (#619) ───────────────────────────────────────────────────────────────
+
+export type { RaterLinksState, RevokeState } from './raters';
+
+/**
+ * *Make links*: makes the person's links for raters from the form (`count`, `shownName`, `label-N`), each valid for 14
+ * days, and hands back their tokens, the only time they leave the database. Before consent, the start page.
+ */
+export async function makeRaterLinks(form: FormData): Promise<RaterLinksState> {
+  return makeRaterLinksWork(form);
+}
+
+/** *Revoke*: closes one of the person's links not answered (`linkId`), so it never takes an answer. */
+export async function revokeRaterLink(linkId: unknown): Promise<RevokeState> {
+  return revokeRaterLinkWork(linkId);
 }
 
 // ── The brand book (#543) ────────────────────────────────────────────────────────────────────

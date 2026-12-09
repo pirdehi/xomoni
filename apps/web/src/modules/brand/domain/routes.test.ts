@@ -58,6 +58,12 @@ describe('the brand book’s addresses (#541)', () => {
       expect(isBrandPath(path), path).toBe(true);
   });
 
+  it('keeps the person’s raters among the brand pages, and a rater’s link outside them (#619)', () => {
+    expect(BRAND_ROUTES.raters).toBe('/brand/raters');
+    expect(isBrandPath(BRAND_ROUTES.raters)).toBe(true);
+    expect(isBrandPath('/rate/abc')).toBe(false);
+  });
+
   it('points to the privacy policy’s section on the brand book', () => {
     expect(BRAND_ROUTES.privacy).toBe('/privacy#brand-book');
   });

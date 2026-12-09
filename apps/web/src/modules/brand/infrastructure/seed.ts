@@ -1,8 +1,9 @@
-// The seed: the brand AI's private content, from a seed directory into the database (#539, ADR-0051).
-// `readSeed` checks every file against the domain's schemas and the seed as a whole; `seedSql` writes it as SQL that
-// inserts each row, or updates it only where it changed, by its key or slug and version, so running it twice changes
-// nothing. `tooling/brand-seed.mjs` reads the directory, prints the SQL or applies it with psql. The content never
-// enters this repository: the tests use a synthetic seed (`test/fixtures/brand-seed/`). No I/O here.
+// The seed: the brand AI's private content, from a seed directory into the database (#539, ADR-0051), and since #619
+// the form raters answer (`rater-forms/perception-rater.json`, ADR-0061). `readSeed` checks every file against the
+// domain's schemas and the seed as a whole; `seedSql` writes it as SQL that inserts each row, or updates it only where
+// it changed, by its key or slug and version, so running it twice changes nothing. `tooling/brand-seed.mjs` reads the
+// directory, prints the SQL or applies it with psql. The content never enters this repository: the tests use a
+// synthetic seed (`test/fixtures/brand-seed/`). No I/O here.
 import { parse as parseYaml } from 'yaml';
 import {
   type AnyInstrument,
@@ -11,6 +12,7 @@ import {
   isInstrumentV2,
   parseAnyInstrument,
 } from '../domain/instrument-v2';
+import { type RaterForm, checkRaterForm } from '../domain/rater-form';
 import {
   BODY_LIMITS,
   type KbEntry,
@@ -58,8 +60,8 @@ export function splitFrontmatter(text: string): FrontmatterFile | null {
   };
 }
 
-const SEED_PATH = /^(instruments|kb|prompts)\/([^/]+)\.(json|md)$/;
-const EXTENSION = { instruments: 'json', kb: 'md', prompts: 'md' } as const;
+const SEED_PATH = /^(instruments|kb|prompts|rater-forms)\/([^/]+)\.(json|md)$/;
+const EXTENSION = { instruments: 'json', kb: 'md', prompts: 'md', 'rater-forms': 'json' } as const;
 
 /** Orders strings by their code units, the same on every computer (unlike `localeCompare`). */
 function byText(a: string, b: string): number {
@@ -83,16 +85,21 @@ function readYaml(text: string): { ok: true; data: unknown } | { ok: false; prob
   }
 }
 
-/** One instrument's file, checked with the contract it names (v2 with `"schema"`): its key the file's name. */
-function readInstrument(path: string, name: string, text: string, problems: string[]): AnyInstrument | null {
-  let json: unknown;
+/** A JSON file's value, or null after noting that it isn't JSON. */
+function readJson(path: string, text: string, problems: string[]): { value: unknown } | null {
   try {
-    json = JSON.parse(text);
+    return { value: JSON.parse(text) as unknown };
   } catch (error) {
     problems.push(`${path}: not JSON (${error instanceof Error ? error.message : String(error)}).`);
     return null;
   }
-  const result = parseAnyInstrument(json);
+}
+
+/** One instrument's file, checked with the contract it names (v2 with `"schema"`): its key the file's name. */
+function readInstrument(path: string, name: string, text: string, problems: string[]): AnyInstrument | null {
+  const json = readJson(path, text, problems);
+  if (!json) return null;
+  const result = parseAnyInstrument(json.value);
   if (!result.ok) {
     for (const problem of result.problems) problems.push(`${path}: ${problem}`);
     return null;
@@ -102,6 +109,22 @@ function readInstrument(path: string, name: string, text: string, problems: stri
     return null;
   }
   return result.instrument;
+}
+
+/** The rater form's file (#619), checked with its own shape (`rater-form.ts`): its key the file's name. */
+function readRaterForm(path: string, name: string, text: string, problems: string[]): RaterForm | null {
+  const json = readJson(path, text, problems);
+  if (!json) return null;
+  const result = checkRaterForm(json.value);
+  if (!result.ok) {
+    for (const problem of result.problems) problems.push(`${path}: ${problem}`);
+    return null;
+  }
+  if (result.form.key !== name) {
+    problems.push(`${path}: its key is "${result.form.key}"; name the file after its key.`);
+    return null;
+  }
+  return result.form;
 }
 
 /** A Markdown file's frontmatter and body, or null after noting what is wrong. */
@@ -159,7 +182,8 @@ function readPrompt(path: string, name: string, text: string, problems: string[]
 }
 
 /**
- * Reads a seed directory's files (`instruments/<key>.json`, `kb/<slug>.md`, `prompts/<key>.md`) and checks each one,
+ * Reads a seed directory's files (`instruments/<key>.json`, `kb/<slug>.md`, `prompts/<key>.md`,
+ * `rater-forms/<key>.json`) and checks each one,
  * then the seed as a whole (`seedProblems`; `partial` lets a seed leave things out). Every problem is reported, not
  * only the first, so one run lists all there is to fix.
  */
@@ -168,11 +192,14 @@ export function readSeed(files: readonly SeedFile[], options: { partial?: boolea
   const instruments: AnyInstrument[] = [];
   const kb: KbEntry[] = [];
   const prompts: Prompt[] = [];
+  const raterForms: RaterForm[] = [];
   for (const { path, text } of [...files].sort((a, b) => byText(a.path, b.path))) {
     const match = SEED_PATH.exec(path);
     const folder = match?.[1] as keyof typeof EXTENSION | undefined;
     if (!match || !folder || match[3] !== EXTENSION[folder]) {
-      problems.push(`${path}: not a seed file; the seed holds instruments/*.json, kb/*.md and prompts/*.md.`);
+      problems.push(
+        `${path}: not a seed file; the seed holds instruments/*.json, kb/*.md, prompts/*.md and rater-forms/*.json.`,
+      );
       continue;
     }
     if (holdsNul(text)) {
@@ -186,12 +213,15 @@ export function readSeed(files: readonly SeedFile[], options: { partial?: boolea
     } else if (folder === 'kb') {
       const note = readNote(path, name, text, problems);
       if (note) kb.push(note);
+    } else if (folder === 'rater-forms') {
+      const form = readRaterForm(path, name, text, problems);
+      if (form) raterForms.push(form);
     } else {
       const prompt = readPrompt(path, name, text, problems);
       if (prompt) prompts.push(prompt);
     }
   }
-  const seed: Seed = { instruments, kb, prompts };
+  const seed: Seed = { instruments, kb, prompts, raterForms };
   problems.push(...seedProblems(seed, options));
   return problems.length ? { ok: false, problems } : { ok: true, seed };
 }
@@ -262,23 +292,41 @@ function promptSql(prompt: Prompt): string {
 }
 
 /**
- * The seed as one transaction of SQL upserts, in a stable order (instruments by key, notes by slug, prompts by key),
- * so the same seed always gives the same SQL. Each row is inserted, or updated only where it changed, by its key or
- * slug and version; for an instrument or a prompt, the version seeded becomes the active one. A note's older versions
- * stay: the readers take the newest.
+ * A rater form's upsert (#619); the version seeded becomes the key's active one, which new links are made for. A
+ * version people were invited to is frozen (`brand_rater_form_frozen`): seeding it again unchanged changes nothing,
+ * and seeding it changed fails the whole seed, so change the version instead.
+ */
+function raterFormSql(form: RaterForm): string {
+  const key = sqlString(form.key);
+  return [
+    `-- Rater form ${form.key}, version ${form.version}`,
+    `update public.brand_rater_forms set active = false where key = ${key} and version <> ${form.version} and active;`,
+    'insert into public.brand_rater_forms as t (key, version, definition, active)',
+    `values (${key}, ${form.version}, ${sqlJson(form)}, true)`,
+    'on conflict (key, version) do update set definition = excluded.definition, active = excluded.active',
+    '  where (t.definition, t.active) is distinct from (excluded.definition, excluded.active);',
+  ].join('\n');
+}
+
+/**
+ * The seed as one transaction of SQL upserts, in a stable order (instruments by key, notes by slug, prompts by key,
+ * rater forms by key), so the same seed always gives the same SQL. Each row is inserted, or updated only where it
+ * changed, by its key or slug and version; for an instrument, a prompt or a rater form, the version seeded becomes the
+ * active one. A note's older versions stay: the readers take the newest.
  */
 export function seedSql(seed: Seed): string {
   const byKey = <T extends { key: string }>(list: readonly T[]) => [...list].sort((a, b) => byText(a.key, b.key));
   const notes = [...seed.kb].sort((a, b) => byText(a.slug, b.slug));
   return [
-    `-- Xomoni's brand seed (#539): ${seed.instruments.length} instruments, ${notes.length} knowledge-base notes and ` +
-      `${seed.prompts.length} prompts, from tooling/brand-seed.mjs.\n` +
+    `-- Xomoni's brand seed (#539): ${seed.instruments.length} instruments, ${notes.length} knowledge-base notes, ` +
+      `${seed.prompts.length} prompts and ${seed.raterForms.length} rater forms, from tooling/brand-seed.mjs.\n` +
       '-- Idempotent: each row is inserted, or updated only where it changed, by its key or slug and version.',
     'begin;',
     'set local standard_conforming_strings = on;',
     ...byKey(seed.instruments).map(instrumentSql),
     ...notes.map(noteSql),
     ...byKey(seed.prompts).map(promptSql),
+    ...byKey(seed.raterForms).map(raterFormSql),
     'commit;',
     '',
   ].join('\n\n');

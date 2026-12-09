@@ -1,13 +1,14 @@
 'use client';
 // /brand/tests (#541): the four tests in the order they are taken, each with its state and date, *Start*, *Continue*
 // where it stopped, its results, *Retake*, and every earlier result, which a retake keeps. Once all four are done, the
-// way on to the interview (#542).
+// way on to the interview (#542). Then the way to other people's view of the person (#619).
 import { Badge, MessageBar, MessageBarBody, ProgressBar } from '@fluentui/react-components';
 import { ButtonLink, TextLink } from '@/shared/ui/links';
 import { type TestCard, anyTestBegun, formatDay } from '../domain/history';
 import { BRAND_ROUTES, resultsPath, testPath } from '../domain/routes';
 import { useBrandStyles } from './brand-page';
 import { ALL_DONE, GO_TO_INTERVIEW, NO_TESTS, NO_TEST_BEGUN, TESTS_LEAD } from './content';
+import { RATERS_ENTRY } from './raters-content';
 import { RetakeTestButton, StartTestButton } from './test-actions';
 
 /** The badge of a test's state. */
@@ -129,6 +130,17 @@ export function TestsOverview({ cards, allDone }: { cards: readonly TestCard[]; 
       {cards.map((card, index) => (
         <TestCardView key={card.instrument.key} card={card} index={index} />
       ))}
+      <section className={s.card} aria-labelledby="brand-raters-entry">
+        <h2 id="brand-raters-entry" className={s.subtitle}>
+          Other people’s view
+        </h2>
+        <p className={s.text}>{RATERS_ENTRY}</p>
+        <div className={s.row}>
+          <ButtonLink href={BRAND_ROUTES.raters} appearance="secondary">
+            Invite people to share their view
+          </ButtonLink>
+        </div>
+      </section>
     </>
   );
 }

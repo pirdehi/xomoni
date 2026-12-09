@@ -1,5 +1,7 @@
+import fixtureForm from '@test/fixtures/brand-rater-form.json';
 import { describe, expect, it } from 'vitest';
 import { instrumentSchema } from './instrument';
+import { raterFormSchema } from './rater-form';
 import {
   FRAMEWORK_LAYERS,
   KB_SLUG_PATTERN,
@@ -59,8 +61,12 @@ function completeSeed(): Seed {
     instruments: [likert('archetypes'), likert('big-five'), likert('values'), professional],
     kb: [{ slug: 'n', title: 'N', body: 'B', tags: ['t'], sources: [{ cite: 'C', url: '' }], version: 1 }],
     prompts: PROMPT_KEYS.map((key) => ({ key, version: 1, body: 'P' })),
+    raterForms: [],
   };
 }
+
+/** The synthetic rater form, `over` replacing fields. */
+const raterForm = (over: Record<string, unknown> = {}) => raterFormSchema.parse({ ...fixtureForm, ...over });
 
 describe('the prompt keys', () => {
   it('are the seven task prompts and one per section', () => {
@@ -151,6 +157,7 @@ describe('seedProblems', () => {
         instruments: seed.instruments.slice(1),
         kb: [],
         prompts: seed.prompts.filter((prompt) => prompt.key !== 'coach'),
+        raterForms: [],
       }),
     ).toEqual([
       'instruments/archetypes.json: missing; the brand book has four tests.',
@@ -160,12 +167,27 @@ describe('seedProblems', () => {
   });
 
   it('lets a partial seed leave things out', () => {
-    expect(seedProblems({ instruments: [], kb: [], prompts: [] }, { partial: true })).toEqual([]);
+    expect(seedProblems({ instruments: [], kb: [], prompts: [], raterForms: [] }, { partial: true })).toEqual([]);
+  });
+
+  it('takes the raters’ form, and refuses any other key, even in a partial seed (#619)', () => {
+    expect(seedProblems({ ...completeSeed(), raterForms: [raterForm()] })).toEqual([]);
+    expect(
+      seedProblems(
+        { instruments: [], kb: [], prompts: [], raterForms: [raterForm({ key: 'friends-form' })] },
+        { partial: true },
+      ),
+    ).toEqual(['rater-forms/friends-form.json: not the raters\' form; links are made for "perception-rater" only.']);
   });
 
   it('refuses a test that isn’t one of the four, or has the wrong kind, even in a partial seed', () => {
     const wrongKind = { ...likert('professional') };
-    expect(seedProblems({ instruments: [likert('mbti'), wrongKind], kb: [], prompts: [] }, { partial: true })).toEqual([
+    expect(
+      seedProblems(
+        { instruments: [likert('mbti'), wrongKind], kb: [], prompts: [], raterForms: [] },
+        { partial: true },
+      ),
+    ).toEqual([
       'instruments/mbti.json: not one of the four tests (archetypes, big-five, values, professional).',
       'instruments/professional.json: "professional" is a questionnaire test.',
     ]);

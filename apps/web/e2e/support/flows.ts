@@ -87,7 +87,14 @@ export async function expectDashboard(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/dashboard$/);
   // The header's account corner names whoever is signed in (#180).
   await expect(page.getByRole('button', { name: /^Account menu for / })).toBeVisible();
-  await expect(page.getByText(/Live|Connecting…/)).toBeVisible();
+  // The connection's status. Two can show at once while they settle (one *Live*, one still *Connecting…*), so any
+  // one visible is enough: this waits for the dashboard to have rendered, not for a connection.
+  await expect(
+    page
+      .getByText(/Live|Connecting…/)
+      .filter({ visible: true })
+      .first(),
+  ).toBeVisible();
 }
 
 /** Submits the sign-in form. */

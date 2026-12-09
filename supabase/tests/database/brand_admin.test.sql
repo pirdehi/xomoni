@@ -62,8 +62,8 @@ select is(
      and p.prosecdef and p.proconfig = array['search_path=""']
      and has_function_privilege('authenticated', p.oid, 'execute')
      and not has_function_privilege('anon', p.oid, 'execute')),
-  'admin_brand_answers, admin_brand_funnel, admin_brand_user, admin_brand_users',
-  'the four brand views run as their owner with an empty search path, for signed-in people only');
+  'admin_brand_answers, admin_brand_funnel, admin_brand_raters, admin_brand_user, admin_brand_users',
+  'the five brand views (with the raters'' view, #619) run as their owner with an empty search path, for signed-in people only');
 select throws_ok(
   $$ insert into public.admin_audit (action) values ('view_brand_secrets') $$, '23514', null,
   'the log takes only the actions it knows');

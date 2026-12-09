@@ -50,6 +50,15 @@ export function BrandPrivacySection() {
           {ai.region}. No content from your X or LinkedIn accounts is ever sent.
         </li>
         <li>
+          <strong>Other people’s view:</strong> if you invite people to share how they see you, each gets a personal
+          link and answers with no account. We keep their answers tied to that link, so they can withdraw, and nothing
+          else of them: no name, email or address. We keep only a fingerprint of each link, never the link itself. You
+          see whether each link was answered, never what one person said: their answers reach you only pooled, once at
+          least three people have answered. Each person sees their own privacy notice before answering, must be 18 or
+          over, and can withdraw at any time with the same link, which deletes their answers. Your download holds your
+          links and the pooled view, and deleting your brand data deletes their answers too.
+        </li>
+        <li>
           <strong>Not a clinical assessment:</strong> the tests and everything made from them are personality and brand
           insight, never a psychological or medical assessment or a diagnosis. The brand book is for people 18 or over.
         </li>

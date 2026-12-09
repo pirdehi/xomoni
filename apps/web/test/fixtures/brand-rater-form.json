@@ -1,0 +1,78 @@
+{
+  "key": "perception-rater",
+  "version": 1,
+  "title": "Fixture: how you see [name]",
+  "welcome": "Fixture welcome for [name]. Made-up words for the tests only.",
+  "minutes": 5,
+  "privacy": {
+    "title": "Fixture privacy notice",
+    "points": [
+      "Fixture point one: [name] sees answers only pooled.",
+      "Fixture point two: nothing shows before three answers.",
+      "Fixture point three: withdraw with this link."
+    ],
+    "consent": "Fixture consent: I am 18 or older and agree to take part."
+  },
+  "questions": [
+    {
+      "key": "circle",
+      "kind": "choice",
+      "text": "Fixture: where do you know [name] from?",
+      "required": true,
+      "group": true,
+      "options": [
+        { "key": "desk", "label": "Fixture desk", "helper": "Fixture helper for desk." },
+        { "key": "market", "label": "Fixture market" },
+        { "key": "street", "label": "Fixture street" }
+      ]
+    },
+    {
+      "key": "years",
+      "kind": "choice",
+      "text": "Fixture: for how long?",
+      "required": true,
+      "options": [
+        { "key": "short", "label": "Fixture short" },
+        { "key": "long", "label": "Fixture long" }
+      ]
+    },
+    {
+      "key": "closeness",
+      "kind": "scale",
+      "text": "Fixture: how close are you?",
+      "required": true,
+      "scale": { "min": 1, "max": 5, "labels": ["Fixture 1", "Fixture 2", "Fixture 3", "Fixture 4", "Fixture 5"] }
+    },
+    {
+      "key": "words",
+      "kind": "pick",
+      "text": "Fixture: pick 2 to 3 words for [name].",
+      "required": true,
+      "min": 2,
+      "max": 3,
+      "options": [
+        { "key": "amber", "label": "Amber" },
+        { "key": "birch", "label": "Birch" },
+        { "key": "cedar", "label": "Cedar" },
+        { "key": "delta", "label": "Delta" },
+        { "key": "ember", "label": "Ember" }
+      ]
+    },
+    {
+      "key": "marks",
+      "kind": "rate",
+      "text": "Fixture: how true is each?",
+      "required": true,
+      "scale": { "min": 1, "max": 7, "anchors": { "1": "Fixture low", "7": "Fixture high" } },
+      "allowUnknown": true,
+      "unknownLabel": "Fixture can't say",
+      "items": [
+        { "key": "glow", "label": "Glow", "text": "Fixture: [name] glows.", "type": "seen" },
+        { "key": "hum", "label": "Hum", "text": "Fixture: [name] hums.", "type": "judged" }
+      ]
+    },
+    { "key": "moment", "kind": "text", "text": "Fixture: a moment with [name].", "required": true, "maxLength": 300 },
+    { "key": "extra", "kind": "text", "text": "Fixture: anything else?", "required": false, "maxLength": 120 }
+  ],
+  "thanks": "Fixture thanks, from [name]'s page."
+}

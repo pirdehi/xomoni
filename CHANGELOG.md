@@ -102,7 +102,7 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Added
 
-- **The five tests ask for your consent, offer support when a section weighs on you, and your answers stay yours, behind the switch** (#622, [ADR-0061](docs/adr/0061-the-five-tests-consents-and-the-support-card.md)).
+- **The five tests ask for your consent, offer support when a section weighs on you, and your answers stay yours, behind the switch** (#622, [ADR-0063](docs/adr/0063-the-five-tests-consents-and-the-support-card.md)).
   - Before the five tests, a short page says what they are and are not: for people 18 or over, a description of how you see yourself and not a health or clinical assessment, and never for hiring. You confirm your age and agree; when these words change, you are asked again.
   - The two optional sections, the shadow and the unlived life, each ask for their own consent, and the first one also asks you to agree to the mood checks, in a box of its own.
   - When your mood is low before a section, or drops after it, a calm card offers the international helpline directory, findahelpline.com, and says to call your local emergency number if you might be in danger. Nothing about it is stored.

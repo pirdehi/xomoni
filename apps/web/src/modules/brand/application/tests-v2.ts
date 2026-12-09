@@ -3,7 +3,7 @@
 // sent), finishing a level, and continuing to advanced when the access port says `active` (#620's port; payment comes
 // last, so until it merges a stub opens it to everyone). Each returns its value or the problem to show; a store's
 // failure becomes a problem here. The five tests' own consent comes before a take, and an opt-in section's answers
-// need the mood checks' consent and the section's (#622, ADR-0061); the database checks both again.
+// need the mood checks' consent and the section's (#622, ADR-0063); the database checks both again.
 // Nothing here computes or accepts a score: scoring is the server's, #618.
 import {
   ANSWER_V2_PROBLEMS,

@@ -11,7 +11,7 @@ import { expect, test } from './support/test';
 import { apiSignIn } from './support/two-factor';
 import { CONSENT_V2_VERSIONS } from '../src/modules/brand/domain/consent-v2';
 
-// The five tests' consent and safety (docs/scenarios/622-tests-v2-consent-safety.md, #622, ADR-0061), against the local
+// The five tests' consent and safety (docs/scenarios/622-tests-v2-consent-safety.md, #622, ADR-0063), against the local
 // stack with the synthetic seed's made-up tests: the five tests' consent on their overview (18 or over, versioned,
 // asked again when the words change), the mood checks' and an opt-in section's consents at the section's gate, the
 // support card from the two moods, the consents listed and withdrawn on /account (each withdrawal deleting what it

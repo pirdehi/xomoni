@@ -1,5 +1,5 @@
 'use client';
-// The five tests' consent (#622, ADR-0061), on their overview before the person agreed to the current words: what the
+// The five tests' consent (#622, ADR-0063), on their overview before the person agreed to the current words: what the
 // tests are and are not (18 or over, non-clinical, not for hiring), who reads the answers, the opt-in sections' own
 // consent, and that withdrawing deletes the answers; then *I am 18 or over.* and the consent itself, each a box of its
 // own. Checked here first, so a box left empty says so at once; the server checks both again and records the version.

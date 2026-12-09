@@ -1,4 +1,4 @@
-// The five tests' consents (#622, ADR-0061): one for the tests themselves, a separate one for the mood checks, and one
+// The five tests' consents (#622, ADR-0063): one for the tests themselves, a separate one for the mood checks, and one
 // for each opt-in section (the shadow, the unlived life), each with the version of the words the person read and
 // their age confirmed. The database stores them (`brand_consents`), refuses what they don't cover, and deletes what a
 // withdrawn one covered; this file names the scopes, the current versions and words, reads the stored records, and

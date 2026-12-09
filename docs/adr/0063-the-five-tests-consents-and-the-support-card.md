@@ -1,4 +1,4 @@
-# ADR-0061: The five tests' consents, the support card, and what the super-admin never sees
+# ADR-0063: The five tests' consents, the support card, and what the super-admin never sees
 
 - Status: Accepted
 - Date: 2026-12-08
@@ -25,7 +25,7 @@ The super-admin's view ([ADR-0050](0050-brand-data-on-xomonis-server.md)) shows 
 - A person can stop the mood checks, or one section, without losing their other answers, and the record says what they agreed to, when, and to which words.
 - Changing the consent's words means changing its version in `domain/consent-v2.ts`. The next visit asks again, and agreeing renews the row.
 - The reports (#621) must leave out what a withdrawn consent covered. Its answers are gone, so a report made afterwards can't use them. A report saved before the withdrawal must be made again or dropped.
-- A migration that replaces `brand_delete_my_data` or `brand_export_my_data` must keep `brand_consents` and the five tests' words. The raters' tables (#619) are added the same way when that task lands.
+- A migration that replaces `brand_delete_my_data` or `brand_export_my_data` must keep `brand_consents`, the five tests' words and the raters' links and pooled view (#619).
 - Support and debugging can't read the sensitive answers, even with the audit log. If a person asks for help with one, they share it from their own download.
 
 ## Alternatives considered

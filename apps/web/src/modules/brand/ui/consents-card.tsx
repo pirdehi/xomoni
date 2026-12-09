@@ -1,5 +1,5 @@
 'use client';
-// *Your consents to the five tests* on the account page (#622, ADR-0061): each active consent (the five tests, the mood
+// *Your consents to the five tests* on the account page (#622, ADR-0063): each active consent (the five tests, the mood
 // checks, each opt-in section) with the day it was given, and *Withdraw*, which says first what it deletes and asks to
 // confirm. Withdrawing goes through a Server Action that checks the session again; the database ends the consent and
 // deletes what it covered in one transaction, and the card shows the consents it ended as gone. Ended consents stay

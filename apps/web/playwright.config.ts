@@ -58,6 +58,9 @@ const env = {
   // with a cookie, which only this local build honours, to prove the 404s it answers while off.
   BRAND_BOOK: 'on',
   XOMONI_E2E_BRAND_FLAG: '1',
+  // The five tests of Phase 23 (#617): on, so their scenarios run against the synthetic v2 seed; the four first tests
+  // keep working beside them.
+  BRAND_TESTS_V2: 'on',
   // The billing webhook (#421): the tests' secret, Xomoni's products under the tests' made-up ids, and the local stack's
   // fixed development service-role key, which only its writer reads (never a production secret).
   POLAR_WEBHOOK_SECRET: TEST_WEBHOOK_SECRET,

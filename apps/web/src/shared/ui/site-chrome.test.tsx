@@ -269,6 +269,15 @@ describe('SiteHeader', () => {
     });
   });
 
+  it('keeps the page’s top in the flow before the sticky header, taking no room and hidden from screen readers (#617)', () => {
+    const { container } = render(<SiteHeader app />);
+    const top = container.querySelector('[data-page-top]');
+    expect(top).not.toBeNull();
+    expect(top).toHaveAttribute('aria-hidden', 'true');
+    expect(top?.nextElementSibling?.tagName).toBe('HEADER');
+    expect(top?.textContent).toBe('');
+  });
+
   it('shows only the account corner on pages of the signed-in app', () => {
     render(<SiteHeader app />);
 

@@ -1,7 +1,8 @@
 // Tests v2 (#616, ADR-0060): the contract of Xomoni's five tests. A test is made of parts, since one test mixes kinds
 // of question: Likert statements grouped into dimensions and domains on a scale of any length, forced choices (most
 // and least like me), cards sorted into piles and then ranked, two-pole sliders, single or multiple choices, written
-// prompts (skippable, private by default), gated sections (opt-in, 18 or over, with a mood check before and after),
+// prompts (skippable, private by default), gated sections (opt-in, 18 or over as the page asks it, never one of the
+// section's own confirmations, with a mood check before and after),
 // and the form other people answer about the person (its pages and links are #619's). Every part and every question
 // has a level, basic (free) or advanced (paid), and the basic level is a part of the advanced one: advanced asks every
 // question, basic only the basic ones, so moving up never asks an answered question again. The tests are private
@@ -83,6 +84,12 @@ export const TAG_PATTERN = /^[a-z0-9][a-z0-9-]{0,39}(?::[a-z0-9][a-z0-9-]{0,39})
 
 /** The age a gated section asks the person to confirm again: the brand book's own (ADR-0052). */
 export const ADULT_AGE = 18;
+
+/**
+ * A confirmation that asks the age, which a gated section's page asks itself from its `minAge` (#617: a test's own
+ * "I am 18 or over" showed a second box): such a confirmation is refused.
+ */
+export const AGE_CONFIRMATION = /\b(?:18|eighteen)\b|\bor older\b|\byears old\b/i;
 
 /** The fewest raters who must have answered before anything they said is shown (#619). */
 export const RATER_MINIMUM = 3;
@@ -588,7 +595,17 @@ const gated = z
       }),
     parts: z.array(gatedPart).min(1).max(V2_LIMITS.nestedParts),
   })
-  .superRefine((part, ctx) => uniqueKeys(part.gate.confirm, ['gate', 'confirm'], ctx));
+  .superRefine((part, ctx) => {
+    uniqueKeys(part.gate.confirm, ['gate', 'confirm'], ctx);
+    part.gate.confirm.forEach((c, index) => {
+      if (AGE_CONFIRMATION.test(c.text))
+        problem(
+          ctx,
+          ['gate', 'confirm', index, 'text'],
+          `The page asks the age itself (minAge ${String(ADULT_AGE)}): leave it out of the confirmations.`,
+        );
+    });
+  });
 
 const raterForm = z
   .strictObject({

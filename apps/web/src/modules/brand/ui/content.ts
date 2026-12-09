@@ -10,6 +10,13 @@ export const NON_CLINICAL_NOTE = 'Brand insight, not a psychological assessment.
 export const START_LEAD =
   'Tell us what you want from your brand, then agree to how your answers are used. Four short tests follow, about 25 minutes in all, each answer saved as you give it.';
 
+/**
+ * The start page's lead while the five tests are on (#617): their basic levels together and their advanced levels
+ * together, from the tests' own minutes (5 + 7 + 8 + 7 + 7 and 20 + 42 + 23 + 25 + 16).
+ */
+export const START_LEAD_V2 =
+  'Tell us what you want from your brand, then agree to how your answers are used. Five tests follow. Each has a short basic level, about 35 minutes for all five, and an advanced level that goes deeper if you like, about two hours for all five. Each answer is saved as you give it, so you can stop at any time.';
+
 /** What the start page says to a person who already agreed to the current consent. */
 export const ALREADY_STARTED =
   'You’ve already started. Change your answers here and agree again, or go on to your tests.';

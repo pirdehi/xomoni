@@ -29,7 +29,7 @@ export const ARCHETYPE_STATEMENTS = 6;
 
 const api = () => process.env.SUPABASE_URL ?? 'http://127.0.0.1:54321';
 
-async function rest<T>(route: string, init: { method: string; body?: unknown; prefer?: string }): Promise<T> {
+export async function rest<T>(route: string, init: { method: string; body?: unknown; prefer?: string }): Promise<T> {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!key)
     throw new Error('SUPABASE_SERVICE_ROLE_KEY is not set; playwright.config.ts reads it from `supabase status`.');

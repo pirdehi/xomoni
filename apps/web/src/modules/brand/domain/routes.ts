@@ -13,6 +13,10 @@ export const BRAND_ROUTES = {
   start: '/brand/start',
   /** The four tests: each one's state, date, results and retake. */
   tests: '/brand/tests',
+  /** The five tests of Phase 23 (#617), behind their own switch (`BRAND_TESTS_V2`): each one's level and progress. */
+  testsV2: '/brand/tests/v2',
+  /** A synthetic sample of the five tests' pages, saving nothing (#617): for the founder's visual review. */
+  testsV2Sample: '/brand/tests/v2/sample',
   /** The brand AI's follow-up questions, once the four tests are done (#542). */
   interview: '/brand/interview',
   /** The three analyses, each with every earlier one (#542). */
@@ -36,6 +40,11 @@ export const BRAND_ROUTES = {
 /** The page that takes one session of a test. */
 export function testPath(sessionId: string): string {
   return `${BRAND_ROUTES.tests}/${encodeURIComponent(sessionId)}`;
+}
+
+/** One of the five tests' pages (#617), by its key: the person's latest take of it, at its level. */
+export function testV2Path(key: string): string {
+  return `${BRAND_ROUTES.testsV2}/${encodeURIComponent(key)}`;
 }
 
 /** The results page of one finished session. */

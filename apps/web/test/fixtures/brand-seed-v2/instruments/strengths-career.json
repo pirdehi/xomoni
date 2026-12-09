@@ -90,6 +90,136 @@
           "dimension": "fixture-map"
         },
         {
+          "key": "s07",
+          "text": "Synthetic strength 7.",
+          "dimension": "fixture-map"
+        },
+        {
+          "key": "s08",
+          "text": "Synthetic strength 8.",
+          "dimension": "fixture-forge"
+        },
+        {
+          "key": "s09",
+          "text": "Synthetic strength 9.",
+          "dimension": "fixture-loom"
+        },
+        {
+          "key": "s10",
+          "text": "Synthetic strength 10.",
+          "dimension": "fixture-lamp"
+        },
+        {
+          "key": "s11",
+          "text": "Synthetic strength 11.",
+          "dimension": "fixture-map"
+        },
+        {
+          "key": "s12",
+          "text": "Synthetic strength 12.",
+          "dimension": "fixture-forge"
+        },
+        {
+          "key": "s13",
+          "text": "Synthetic strength 13.",
+          "dimension": "fixture-loom"
+        },
+        {
+          "key": "s14",
+          "text": "Synthetic strength 14.",
+          "dimension": "fixture-lamp"
+        },
+        {
+          "key": "s15",
+          "text": "Synthetic strength 15.",
+          "dimension": "fixture-map"
+        },
+        {
+          "key": "s16",
+          "text": "Synthetic strength 16.",
+          "dimension": "fixture-forge"
+        },
+        {
+          "key": "s17",
+          "text": "Synthetic strength 17.",
+          "dimension": "fixture-loom"
+        },
+        {
+          "key": "s18",
+          "text": "Synthetic strength 18.",
+          "dimension": "fixture-lamp"
+        },
+        {
+          "key": "s19",
+          "text": "Synthetic strength 19.",
+          "dimension": "fixture-map"
+        },
+        {
+          "key": "s20",
+          "text": "Synthetic strength 20.",
+          "dimension": "fixture-forge"
+        },
+        {
+          "key": "s21",
+          "text": "Synthetic strength 21.",
+          "dimension": "fixture-loom"
+        },
+        {
+          "key": "s22",
+          "text": "Synthetic strength 22.",
+          "dimension": "fixture-lamp"
+        },
+        {
+          "key": "s23",
+          "text": "Synthetic strength 23.",
+          "dimension": "fixture-map"
+        },
+        {
+          "key": "s24",
+          "text": "Synthetic strength 24.",
+          "dimension": "fixture-forge"
+        },
+        {
+          "key": "s25",
+          "text": "Synthetic strength 25.",
+          "dimension": "fixture-loom"
+        },
+        {
+          "key": "s26",
+          "text": "Synthetic strength 26.",
+          "dimension": "fixture-lamp"
+        },
+        {
+          "key": "s27",
+          "text": "Synthetic strength 27.",
+          "dimension": "fixture-map"
+        },
+        {
+          "key": "s28",
+          "text": "Synthetic strength 28.",
+          "dimension": "fixture-forge"
+        },
+        {
+          "key": "s29",
+          "text": "Synthetic strength 29.",
+          "dimension": "fixture-loom"
+        },
+        {
+          "key": "s30",
+          "text": "Synthetic strength 30.",
+          "dimension": "fixture-lamp"
+        },
+        {
+          "key": "s31",
+          "text": "Synthetic strength 31.",
+          "dimension": "fixture-map"
+        },
+        {
+          "key": "s32",
+          "text": "Synthetic strength 32.",
+          "dimension": "fixture-forge"
+        },
+        {
           "key": "s05",
           "text": "Synthetic statement 5.",
           "dimension": "fixture-forge",

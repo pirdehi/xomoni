@@ -49,6 +49,7 @@ import {
 import { brandDataStore } from './brand-data';
 import { type RaterLinksState, type RevokeState, makeRaterLinksWork, revokeRaterLinkWork } from './raters';
 import { aiLimiter, brandOnce, coachLimiter, interviewLimiter } from './limits';
+import { continueAdvancedWork, finishTestV2Work, startTestV2Work } from './tests-v2';
 
 /** What the start form gets back when it didn't go on: each wrong field's message, or a message for the whole form. */
 export interface StartFormState {
@@ -297,4 +298,25 @@ export async function restoreBookVersion(versionId: unknown): ReturnType<typeof 
 /** Records that the person printed or saved their book as a PDF, which moves them to `book_edited`. */
 export async function recordBookExport(bookId: unknown): ReturnType<typeof recordBookExportWork> {
   return recordBookExportWork(bookId);
+}
+
+// ── The five tests (#617) ─────────────────────────────────────────────────────────────────────────
+// Their work is in `tests-v2.ts`, behind their own switch (`BRAND_TESTS_V2`) as well as the brand book's.
+
+/** Starts one of the five tests (`key`) at basic, or picks up its take; then its page. */
+export async function startTestV2(key: unknown): ReturnType<typeof startTestV2Work> {
+  return startTestV2Work(key);
+}
+
+/** Finishes the level the take is at, once every question of it is answered; then the test's page, done. */
+export async function finishTestV2(key: unknown, sessionId: unknown): ReturnType<typeof finishTestV2Work> {
+  return finishTestV2Work(key, sessionId);
+}
+
+/** Continues a finished basic take to advanced, only with the paid level (#620); then the test's page. */
+export async function continueTestV2Advanced(
+  key: unknown,
+  sessionId: unknown,
+): ReturnType<typeof continueAdvancedWork> {
+  return continueAdvancedWork(key, sessionId);
 }

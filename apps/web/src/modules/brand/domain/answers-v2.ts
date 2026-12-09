@@ -445,18 +445,6 @@ export function progressV2(test: PublicInstrumentV2, level: Level, answers: Answ
   return { done: keys.length - open.length, total: keys.length, complete: open.length === 0, next: open[0] ?? null };
 }
 
-/**
- * Whether the mood check calls for the support card (#617, #622): the mood after is at or below the section's low
- * mark, or it fell by two points or more since before. Null moods (not given) call for nothing.
- */
-export function needsSupport(gated: GatedPart, answers: AnswersV2): boolean {
-  const before = answers[gated.mood.before.key];
-  const after = answers[gated.mood.after.key];
-  if (typeof after !== 'number') return false;
-  if (after <= gated.mood.lowAt) return true;
-  return typeof before === 'number' && before - after >= 2;
-}
-
 /** The simple parts a person answers at `level`, in order, each with its gated section around it (or null). */
 export function partsAt(
   test: PublicInstrumentV2,

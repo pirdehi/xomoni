@@ -12,7 +12,7 @@ import {
 import { EyeOff16Regular, Eye16Regular } from '@fluentui/react-icons';
 import { useId, useRef, useState, useTransition } from 'react';
 import { humanize } from '../domain/brand';
-import { answerText, type TestAnswers } from '../domain/brand-journey';
+import { WITHHELD_WORDS, answerText, type TestAnswers } from '../domain/brand-journey';
 import { ADMIN_PROBLEM_MESSAGES } from '../domain/problems';
 import { showTestAnswers } from '../server/actions';
 
@@ -135,6 +135,12 @@ export function TestAnswersToggle({
           aria-label={label}
           tabIndex={-1}
         >
+          {answers.level && (
+            <p className={s.note}>
+              The five tests show no mood, no private writing and nothing inside an opt-in section here: those stay the
+              person’s.
+            </p>
+          )}
           {answers.answers.length === 0 ? (
             <p className={s.note}>No answer yet.</p>
           ) : (
@@ -155,7 +161,7 @@ export function TestAnswersToggle({
                       {answer.text ?? `Question ${answer.itemKey} (no longer in the test)`}
                     </td>
                     <td className={s.answer} dir="auto">
-                      {answerText(answer.value)}
+                      {answer.withheld ? <em>{WITHHELD_WORDS[answer.withheld]}</em> : answerText(answer.value)}
                     </td>
                     {answers.kind === 'likert' && (
                       <td>

@@ -164,8 +164,8 @@ describe('the matrices', () => {
     assert.deepEqual(Object.keys(rows[0]), ['part', 'suite', 'shard']);
   });
 
-  it("keeps the website's six shards and splits the extension's in three", () => {
-    assert.deepEqual(SHARDS, { website: 6, extension: 3 });
+  it("keeps the website's eight shards and splits the extension's in three", () => {
+    assert.deepEqual(SHARDS, { website: 8, extension: 3 });
   });
 
   it('gives no row for a suite that is not run, and the website first whatever the order asked', () => {

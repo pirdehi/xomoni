@@ -31,7 +31,8 @@ export function BrandPrivacySection() {
         <li>
           <strong>Who can see it:</strong> Xomoni’s technical and support team can view your answers, results, analyses,
           brand book, coach messages and activity, only to support you and to develop the product. Every such view is
-          recorded in an audit log.
+          recorded in an audit log. In the five brand tests, they never see how you said you feel, what you wrote
+          privately, or anything you answered in an optional section.
         </li>
         <li>
           <strong>Sharing:</strong> we never sell your brand data, and we never give it to any other company,
@@ -60,7 +61,16 @@ export function BrandPrivacySection() {
         </li>
         <li>
           <strong>Not a clinical assessment:</strong> the tests and everything made from them are personality and brand
-          insight, never a psychological or medical assessment or a diagnosis. The brand book is for people 18 or over.
+          insight, never a psychological or medical assessment or a diagnosis, and never for hiring or any decision
+          about you by someone else. The brand book is for people 18 or over.
+        </li>
+        <li>
+          <strong>The five brand tests’ consents:</strong> before them you confirm you are 18 or over and agree, and the
+          two optional sections, on the parts of yourself you push away and the life you haven’t lived, each ask for
+          their own consent, with a separate one for two short questions on how you feel before and after. We keep each
+          consent with its date and the version of its words. Your mood answers are used only to offer you a helpline if
+          you feel worse; nothing is inferred from them. You can withdraw any consent on your account page, and what it
+          covered is deleted at once.
         </li>
         <li>
           <strong>How long it is kept:</strong> until you delete it, or delete your Xomoni account. Either removes your

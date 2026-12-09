@@ -288,6 +288,39 @@ export type Database = {
         };
         Relationships: [];
       };
+      brand_consents: {
+        Row: {
+          adult: boolean;
+          end_reason: string | null;
+          ended_at: string | null;
+          given_at: string;
+          id: string;
+          scope: string;
+          user_id: string;
+          version: string;
+        };
+        Insert: {
+          adult: boolean;
+          end_reason?: string | null;
+          ended_at?: string | null;
+          given_at?: string;
+          id?: string;
+          scope: string;
+          user_id: string;
+          version: string;
+        };
+        Update: {
+          adult?: boolean;
+          end_reason?: string | null;
+          ended_at?: string | null;
+          given_at?: string;
+          id?: string;
+          scope?: string;
+          user_id?: string;
+          version?: string;
+        };
+        Relationships: [];
+      };
       brand_events: {
         Row: {
           created_at: string;
@@ -1200,14 +1233,32 @@ export type Database = {
       brand_caller: { Args: never; Returns: string };
       brand_complete_test: { Args: { session_id: string }; Returns: Json };
       brand_complete_test_v2: { Args: { session_id: string }; Returns: string };
+      brand_consent_active: {
+        Args: { scope: string; target: string };
+        Returns: boolean;
+      };
+      brand_consent_scope_ok: { Args: { scope: string }; Returns: boolean };
       brand_continue_advanced: {
         Args: { session_id: string };
         Returns: undefined;
       };
       brand_delete_my_data: { Args: never; Returns: undefined };
+      brand_end_consents: {
+        Args: {
+          prefix?: string;
+          reason: string;
+          scope?: string;
+          target: string;
+        };
+        Returns: undefined;
+      };
       brand_event_stage: { Args: { kind: string }; Returns: string };
       brand_export_my_data: { Args: never; Returns: Json };
       brand_finish_book: { Args: { book_id: string }; Returns: string };
+      brand_give_consent: {
+        Args: { adult: boolean; scope: string; version: string };
+        Returns: string;
+      };
       brand_instrument: { Args: { key: string }; Returns: Json };
       brand_kb_search: {
         Args: { max_entries?: number; query?: string; tags?: string[] };
@@ -1229,6 +1280,7 @@ export type Database = {
         Args: { detail?: Json; kind: string; target: string };
         Returns: string;
       };
+      brand_my_consents: { Args: never; Returns: Json };
       brand_my_test_v2: { Args: { key: string }; Returns: Json };
       brand_own_book: {
         Args: { book: string; caller: string };
@@ -1401,6 +1453,14 @@ export type Database = {
         Args: { answers: Json; gated: Json; need_mood: boolean };
         Returns: boolean;
       };
+      brand_v2_gated_keys: {
+        Args: { definition: Json; section_key?: string };
+        Returns: string[];
+      };
+      brand_v2_key_words: {
+        Args: { answer_key: string; definition: Json };
+        Returns: Json;
+      };
       brand_v2_level_keys: {
         Args: { definition: Json; level: string };
         Returns: string[];
@@ -1423,6 +1483,10 @@ export type Database = {
         Args: { level: string; parent_level: string; part: Json };
         Returns: string[];
       };
+      brand_v2_withheld: {
+        Args: { answer_key: string; definition: Json; value: Json };
+        Returns: string;
+      };
       brand_valid_book: { Args: { sections: Json }; Returns: boolean };
       brand_valid_instrument_v2: {
         Args: { definition: Json; key: string; version: number };
@@ -1438,6 +1502,7 @@ export type Database = {
         Returns: boolean;
       };
       brand_valid_text: { Args: { value: Json }; Returns: boolean };
+      brand_withdraw_consent: { Args: { scope: string }; Returns: boolean };
       choose_daily_stats: {
         Args: { enabled: boolean; owner: string };
         Returns: boolean;

@@ -8,7 +8,12 @@ import { continueTestV2Advanced, finishTestV2, startTestV2 } from '../server/act
 import { V2_WORDS } from './v2-content';
 import { TestV2Page, takeKey } from './v2-test-page';
 
-vi.mock('../server/actions', () => ({ startTestV2: vi.fn(), finishTestV2: vi.fn(), continueTestV2Advanced: vi.fn() }));
+vi.mock('../server/actions', () => ({
+  startTestV2: vi.fn(),
+  finishTestV2: vi.fn(),
+  continueTestV2Advanced: vi.fn(),
+  openSectionV2: vi.fn(),
+}));
 
 describe('takeKey (#617)', () => {
   it('changes when the take’s answers, level or state change, so the runner opens afresh', () => {

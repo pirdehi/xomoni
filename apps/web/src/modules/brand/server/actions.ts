@@ -31,6 +31,7 @@ import { beginTest, finishTest as finishTestCase, startBrand as startBrandCase }
 import type { AnalysisSummary } from '../domain/analyses';
 import { isSessionId } from '../domain/answer-write';
 import { coachProblemMessage } from '../domain/coach';
+import type { TestsConsentState, WithdrawState } from '../domain/consent-v2';
 import type { InterviewView } from '../domain/interview';
 import { DELETE_MESSAGES } from '../domain/my-data';
 import { BRAND_PROBLEM_MESSAGES, type BrandProblem, isAiProblem } from '../domain/problems';
@@ -49,7 +50,16 @@ import {
 import { brandDataStore } from './brand-data';
 import { type RaterLinksState, type RevokeState, makeRaterLinksWork, revokeRaterLinkWork } from './raters';
 import { aiLimiter, brandOnce, coachLimiter, interviewLimiter } from './limits';
-import { continueAdvancedWork, finishTestV2Work, startTestV2Work, testsV2Results } from './tests-v2';
+import { withdrawConsentWork } from './consents-v2';
+import {
+  type TestV2ActionState,
+  agreeToTestsV2Work,
+  continueAdvancedWork,
+  finishTestV2Work,
+  openSectionV2Work,
+  startTestV2Work,
+  testsV2Results,
+} from './tests-v2';
 
 /** What the start form gets back when it didn't go on: each wrong field's message, or a message for the whole form. */
 export interface StartFormState {
@@ -319,4 +329,27 @@ export async function continueTestV2Advanced(
   sessionId: unknown,
 ): ReturnType<typeof continueAdvancedWork> {
   return continueAdvancedWork(key, sessionId);
+}
+
+// ── The five tests' consents (#622) ──────────────────────────────────────────────────────────
+// Agreeing to the five tests and opening an opt-in section are behind the five tests' switch; withdrawing, from the
+// account page, needs only the session, so a consent can always be withdrawn.
+
+/** Agrees to the five tests from their consent form (18 or over, and the consent), then their overview. */
+export async function agreeToTestsV2(_state: TestsConsentState, form: FormData): Promise<TestsConsentState> {
+  return agreeToTestsV2Work({ adult: form.get('adult'), agree: form.get('agree') });
+}
+
+/** Gives the mood checks' consent (when `moodAgreed`) and the opt-in section's, before the page opens it. */
+export async function openSectionV2(
+  testKey: unknown,
+  sectionKey: unknown,
+  moodAgreed: unknown,
+): Promise<TestV2ActionState> {
+  return openSectionV2Work(testKey, sectionKey, moodAgreed);
+}
+
+/** Withdraws one consent of the five tests, deleting what it covered. */
+export async function withdrawConsent(scope: unknown): Promise<WithdrawState> {
+  return withdrawConsentWork(scope);
 }

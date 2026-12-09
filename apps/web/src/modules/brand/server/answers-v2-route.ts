@@ -4,7 +4,8 @@ import 'server-only';
 // `BRAND_TESTS_V2`), a request from the site's own pages (403), the body's size (413), the session (401), the person's
 // limit, shared with the four tests' route (429, with `Retry-After`), the write's shape (400), the take being theirs
 // and their latest of that test (404, the same as one that doesn't exist) and in progress (409), and each answer
-// against its question (422, naming each). Answers only: a score is never accepted.
+// against its question (422, naming each), and an opt-in section's answer against its consents (403, naming it: the
+// mood checks' and the section's, #622). Answers only: a score is never accepted.
 import { crossSiteRefused, isSameOriginRequest } from '@/shared/http/same-origin';
 import type { RateLimiter } from '../application/ports';
 import { type TestsV2Problem, saveAnswersV2 } from '../application/tests-v2';
@@ -30,6 +31,9 @@ const STATUS: Partial<Record<TestsV2Problem, number>> = {
   rate_limited: 429,
   consent_required: 403,
   advanced_locked: 403,
+  tests_consent_required: 403,
+  mood_consent_required: 403,
+  section_consent_required: 403,
 };
 
 const NO_STORE = { 'Cache-Control': 'no-store' };

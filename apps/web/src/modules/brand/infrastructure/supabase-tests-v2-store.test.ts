@@ -5,7 +5,11 @@ import { V2_KEY, V2_LISTING, V2_TAKE_ID } from '@test/fakes/brand-v2';
 import { TestsV2Error } from '../application/tests-v2';
 import { sampleResultInputV2 } from '../domain/sample-results-v2';
 import { SAMPLE_PUBLIC_TEST } from '../domain/sample-test-v2';
-import { createSupabaseTestsV2Store, problemOfV2DbError } from './supabase-tests-v2-store';
+import {
+  createSupabaseConsentsV2Store,
+  createSupabaseTestsV2Store,
+  problemOfV2DbError,
+} from './supabase-tests-v2-store';
 
 type DbError = { message: string; code?: string; hint?: string | null };
 type Result = { data: unknown; error: DbError | null };
@@ -133,6 +137,80 @@ describe('createSupabaseTestsV2Store', () => {
     await expect(
       createSupabaseTestsV2Store(finished.client).saveAnswers(V2_TAKE_ID, { v01: 4 }),
     ).rejects.toBeInstanceOf(TestsV2Error);
+  });
+});
+
+describe('the five tests’ consents on Supabase (#622)', () => {
+  const row = {
+    id: 'c1',
+    scope: 'tests',
+    version: 'tests-2026-12-08',
+    adult: true,
+    given_at: '2026-12-08T09:00:00Z',
+    ended_at: null,
+    end_reason: null,
+    test_title: null,
+    section_title: null,
+  };
+
+  it('maps the consents’ hints to their problems', () => {
+    for (const hint of ['tests_consent_required', 'mood_consent_required', 'section_consent_required'])
+      expect(problemOfV2DbError({ message: 'x', code: 'P0001', hint })).toBe(hint);
+    expect(problemOfV2DbError({ message: 'x', code: 'P0001', hint: 'rate_limited' })).toBe('rate_limited');
+    for (const hint of ['adult_required', 'bad_scope', 'bad_version'])
+      expect(problemOfV2DbError({ message: 'x', code: '22023', hint })).toBe('bad_input');
+  });
+
+  it('reads the consents through brand_my_consents', async () => {
+    const { client, rpc } = fakeClient({ brand_my_consents: ok([row, { id: 'odd' }]) });
+    const consents = await createSupabaseConsentsV2Store(client).consents();
+    expect(rpc).toHaveBeenCalledWith('brand_my_consents');
+    expect(consents).toEqual([
+      {
+        id: 'c1',
+        scope: 'tests',
+        version: 'tests-2026-12-08',
+        adult: true,
+        givenAt: '2026-12-08T09:00:00Z',
+        endedAt: null,
+        endReason: null,
+        testTitle: null,
+        sectionTitle: null,
+      },
+    ]);
+  });
+
+  it('gives a consent with the age confirmed, and withdraws one', async () => {
+    const { client, rpc } = fakeClient({ brand_withdraw_consent: ok(true) });
+    const store = createSupabaseConsentsV2Store(client);
+    await store.giveConsent('mood', 'mood-2026-12-08');
+    expect(rpc).toHaveBeenCalledWith('brand_give_consent', { scope: 'mood', version: 'mood-2026-12-08', adult: true });
+    expect(await store.withdrawConsent('mood')).toBe(true);
+    expect(rpc).toHaveBeenCalledWith('brand_withdraw_consent', { scope: 'mood' });
+  });
+
+  it('throws each refusal as its problem', async () => {
+    const { client } = fakeClient({
+      brand_my_consents: failed({ message: 'Sign in first.', code: '42501' }),
+      brand_give_consent: failed({ message: 'No such section.', code: 'P0002' }),
+      brand_withdraw_consent: failed({ message: 'down', code: '08006' }),
+    });
+    const store = createSupabaseConsentsV2Store(client);
+    await expect(store.consents()).rejects.toMatchObject({ problem: 'signed_out' });
+    await expect(store.giveConsent('section:values-why:nope', 'v')).rejects.toMatchObject({ problem: 'not_found' });
+    await expect(store.withdrawConsent('tests')).rejects.toMatchObject({ problem: 'failed' });
+    const tests = fakeClient({
+      brand_give_consent: failed({ message: 'x', code: 'P0001', hint: 'tests_consent_required' }),
+    });
+    await expect(createSupabaseConsentsV2Store(tests.client).giveConsent('mood', 'v')).rejects.toBeInstanceOf(
+      TestsV2Error,
+    );
+  });
+
+  it('is part of the five tests’ store', async () => {
+    const { client, rpc } = fakeClient({ brand_my_consents: ok([]) });
+    expect(await createSupabaseTestsV2Store(client).consents()).toEqual([]);
+    expect(rpc).toHaveBeenCalledWith('brand_my_consents');
   });
 });
 

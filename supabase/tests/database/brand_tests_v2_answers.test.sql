@@ -101,6 +101,11 @@ insert into public.brand_instruments (key, version, schema_version, kind, active
 insert into public.brand_profiles (user_id, consent_at, consent_version) values
   ('00000000-0000-4000-b000-0000000006b1', now(), 'v1'),
   ('00000000-0000-4000-b000-0000000006b2', now(), 'v1');
+-- The five tests' own consents (#622), the mood checks' and the opt-in section's, as the website gives them.
+insert into public.brand_consents (user_id, scope, version, adult)
+select u, s, 'v1', true
+from unnest(array['00000000-0000-4000-b000-0000000006b1', '00000000-0000-4000-b000-0000000006b2']::uuid[]) u,
+  unnest(array['tests', 'mood', 'section:values-why:g']) s;
 
 -- ── The column and the grants ───────────────────────────────────────────────────────────────────
 select col_default_is('public', 'brand_test_sessions', 'level', 'basic', 'a take starts at basic');

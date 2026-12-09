@@ -4,15 +4,17 @@
 // the runner at its level (`v2-runner.tsx`), wired to the Server Actions that finish a level and continue to advanced,
 // with the next test to offer once it is done. The runner is keyed by the take and its answers (`takeKey`), so a take
 // that moved on (answered elsewhere, finished, or continued to advanced) opens afresh at its first question left. The
-// test's sources close the page.
+// An opt-in section gives its consents through the Server Action `openSectionV2` before it opens (#622). The test's
+// sources close the page.
 import { Button, MessageBar, MessageBarBody } from '@fluentui/react-components';
 import { useState, useTransition } from 'react';
 import { TextLink } from '@/shared/ui/links';
 import type { PublicInstrumentV2 } from '../domain/instrument-v2';
 import { progressV2 } from '../domain/answers-v2';
+import { type ConsentRecord, hasCurrentConsentV2 } from '../domain/consent-v2';
 import { BRAND_ROUTES, testV2Path } from '../domain/routes';
 import type { AdvancedAccess, TakeV2, TestV2Listing } from '../domain/session-v2';
-import { continueTestV2Advanced, finishTestV2, startTestV2 } from '../server/actions';
+import { continueTestV2Advanced, finishTestV2, openSectionV2, startTestV2 } from '../server/actions';
 import { callAction } from './action-call';
 import { NonClinicalNote, useBrandStyles } from './brand-page';
 import { V2_WORDS } from './v2-content';
@@ -90,17 +92,22 @@ export function takeKey(take: TakeV2): string {
   return `${take.id}:${take.level}:${take.status}:${String(hash)}`;
 }
 
-/** One of the five tests: its intro, or the person's take of it; `next` is the test after it, if any. */
+/**
+ * One of the five tests: its intro, or the person's take of it; `next` is the test after it, if any, and `consents` the
+ * ones the person gave (#622).
+ */
 export function TestV2Page({
   test,
   take,
   access,
   next = null,
+  consents = [],
 }: {
   test: PublicInstrumentV2;
   take: TakeV2 | null;
   access: AdvancedAccess;
   next?: Pick<TestV2Listing, 'key' | 'title'> | null;
+  consents?: readonly ConsentRecord[];
 }) {
   if (!take) return <TestV2Intro test={test} access={access} onStart={() => callAction(() => startTestV2(test.key))} />;
   return (
@@ -110,6 +117,10 @@ export function TestV2Page({
       take={take}
       access={access}
       next={next ? { title: next.title, href: testV2Path(next.key) } : null}
+      gate={{
+        moodGiven: hasCurrentConsentV2(consents, 'mood'),
+        open: (sectionKey, moodAgreed) => callAction(() => openSectionV2(test.key, sectionKey, moodAgreed)),
+      }}
       actions={{
         finish: () => callAction(() => finishTestV2(test.key, take.id)),
         continueAdvanced: () => callAction(() => continueTestV2Advanced(test.key, take.id)),

@@ -72,7 +72,7 @@ The browser tests are most of CI's time, so a pull request runs only those its c
 | The pull request changes | Chromium (`e2e`) | Edge (`e2e-edge`) |
 | --- | --- | --- |
 | Only documentation: `docs/`, or Markdown outside a `fixtures/` folder | Nothing | Nothing |
-| `apps/web/`, outside its extension specs and what both suites share | The website's 6 shards | Nothing |
+| `apps/web/`, outside its extension specs and what both suites share | The website's 8 shards | Nothing |
 | `apps/extension/` or `apps/web/e2e/extension/` | The extension's 3 shards | Nothing |
 | `packages/`, `supabase/`, `package-lock.json`, root configs, `.github/`, `tooling/`, `apps/web/e2e/support/` and `fixtures/`, Playwright's configs, or anything else | Both | Nothing |
 

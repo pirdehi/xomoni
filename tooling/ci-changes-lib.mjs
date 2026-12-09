@@ -9,11 +9,12 @@ export const SUITES = ['website', 'extension'];
 
 /**
  * How many runners each suite is split over, with Playwright's `--shard`. The website's run one worker each (a shard
- * shares one Auth server and one inbox, #412); its six keep the slowest shard under 30 minutes (five since #563, six
- * since the five tests' pages and other people's view, #617 and #619, took one of them past it). The
+ * shares one Auth server and one inbox, #412); its eight keep the slowest shard under 30 minutes (five since #563, six
+ * since the five tests' pages and other people's view, #617 and #619, eight since their results and consents, #621 and
+ * #622, took a shard of six to 228 tests and past the limit). The
  * extension's run four workers each (`playwright.extension.config.ts`), so three shards do what five did with two.
  */
-export const SHARDS = { website: 6, extension: 3 };
+export const SHARDS = { website: 8, extension: 3 };
 
 /** The only event whose run is cut down to what it changes. Every other one runs everything. */
 export const PULL_REQUEST = 'pull_request';

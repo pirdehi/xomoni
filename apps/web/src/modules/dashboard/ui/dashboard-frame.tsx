@@ -239,8 +239,8 @@ const useStyles = makeStyles({
   phoneCurrent: { color: tokens.colorBrandForeground1, fontWeight: tokens.fontWeightSemibold },
   // Brand first (#630): five columns, Roadmap, My Brand Book, My Tests, My Analyses and More, whose names may take two
   // lines on a narrow phone.
-  phoneBarFive: { gridTemplateColumns: 'repeat(5, 1fr)' },
-  phoneItemWrap: { textAlign: 'center', paddingInline: '2px', overflowWrap: 'anywhere' },
+  phoneBarFive: { gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' },
+  phoneItemWrap: { minWidth: 0, textAlign: 'center', paddingInline: '2px', overflowWrap: 'anywhere' },
   // Brand first (#565): a place whose page this build lacks is shown, never a link.
   soonLink: { color: tokens.colorNeutralForeground3, ':hover': { backgroundColor: 'transparent' } },
   // Brand first (#565): touch targets of at least 44 px on a phone, the row of places and More's items.
@@ -482,7 +482,7 @@ function BrandFirstMenus({ current, query }: { current: FramePlace; query: strin
           <MenuTrigger disableButtonEnhancement>
             <Button
               appearance="transparent"
-              className={mergeClasses(s.phoneItem, !inBar && s.phoneCurrent)}
+              className={mergeClasses(s.phoneItem, s.phoneItemWrap, !inBar && s.phoneCurrent)}
               icon={<MoreHorizontal20Regular />}
             >
               More

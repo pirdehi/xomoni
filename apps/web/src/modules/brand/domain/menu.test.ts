@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { LaterPage } from './journey';
-import { SWITCHES_OFF, allPlaces, brandMenu } from './menu';
+import { type BrandMenu, SWITCHES_OFF, brandMenu } from './menu';
+
+/** Every place of the menu, guides first, in menu order. */
+const allPlaces = (menu: BrandMenu) => [...menu.guides, ...menu.places];
 
 const NONE_BUILT: Record<LaterPage, boolean> = { interview: false, analyses: false, book: false, coach: false };
 const ALL_BUILT: Record<LaterPage, boolean> = { interview: true, analyses: true, book: true, coach: true };

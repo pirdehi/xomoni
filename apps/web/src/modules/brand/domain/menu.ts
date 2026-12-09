@@ -89,8 +89,3 @@ export function brandMenu(
     ],
   };
 }
-
-/** Every place of the menu, guides first, in menu order. */
-export function allPlaces(menu: BrandMenu): readonly BrandTab[] {
-  return [...menu.guides, ...menu.places];
-}

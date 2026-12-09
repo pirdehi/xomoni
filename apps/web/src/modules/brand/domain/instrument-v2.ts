@@ -11,6 +11,7 @@
 // contract (`instrument.ts`) until the new ones are switched on. Pure.
 import { z } from 'zod';
 import { INSTRUMENT_KEY_PATTERN, ITEM_KEY_PATTERN, type Instrument, parseInstrument } from './instrument';
+import { reportKeyProblems, reportKeyV2 } from './report-key-v2';
 import { issueLines, plainText } from './text';
 
 /** The contract's version, as a v2 definition states it (`"schema": 2`) and `brand_instruments.schema_version` holds it. */
@@ -823,6 +824,12 @@ function testProblems(test: DraftV2, ctx: z.RefinementCtx): void {
   });
   if (!asked.basic) problem(ctx, ['parts'], 'The basic level asks nothing: make at least one part basic.');
   if (test.norms) normProblems(test, test.norms, ctx);
+  if (test.report)
+    for (const found of reportKeyProblems(test.report, {
+      dimensions: known,
+      domains: new Set((test.domains ?? []).map((d) => d.key)),
+    }))
+      problem(ctx, ['report', ...found.path], found.message);
 }
 
 /**
@@ -896,6 +903,8 @@ const v2Fields = z.strictObject({
   domains: z.array(domain).max(V2_LIMITS.domains).optional(),
   dimensions: z.array(dimension).max(V2_LIMITS.dimensions).default([]),
   norms: norms.optional(),
+  /** The report key (#621, ADR-0062): what the results need beyond the items' scoring key; private like it. */
+  report: reportKeyV2.optional(),
   parts: z.array(part).min(1).max(V2_LIMITS.parts),
 });
 

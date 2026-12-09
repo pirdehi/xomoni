@@ -173,6 +173,302 @@
       }
     ]
   },
+  "report": {
+    "stability": "fixture-sea",
+    "lens": {
+      "sources": {
+        "EI": {
+          "domain": "fixture-sky"
+        },
+        "NS": {
+          "domain": "fixture-sea"
+        },
+        "FT": {
+          "facets": [
+            {
+              "facet": "fixture-cloud",
+              "weight": 2
+            },
+            {
+              "facet": "fixture-wave",
+              "weight": 1
+            }
+          ]
+        },
+        "JP": {
+          "facets": [
+            {
+              "facet": "fixture-tide",
+              "weight": 1
+            }
+          ]
+        },
+        "AT": {
+          "domain": "fixture-sea"
+        }
+      },
+      "anchors": {
+        "Se": [
+          {
+            "facet": "fixture-wind"
+          }
+        ],
+        "Si": [
+          {
+            "facet": "fixture-tide"
+          }
+        ],
+        "Ne": [
+          {
+            "facet": "fixture-cloud"
+          }
+        ],
+        "Ni": [
+          {
+            "facet": "fixture-wave"
+          }
+        ],
+        "Te": [
+          {
+            "facet": "fixture-tide"
+          }
+        ],
+        "Ti": [
+          {
+            "facet": "fixture-wave",
+            "reverse": true
+          }
+        ],
+        "Fe": [
+          {
+            "facet": "fixture-cloud"
+          }
+        ],
+        "Fi": [
+          {
+            "facet": "fixture-wind",
+            "reverse": true
+          }
+        ]
+      }
+    },
+    "lines": [
+      {
+        "key": "domain:fixture-sky:higher",
+        "text": "Synthetic line for a higher sky score."
+      }
+    ],
+    "echoes": [
+      {
+        "match": "code:ENFJ",
+        "kind": "figure",
+        "name": "Synthetic figure",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ENFJ",
+        "kind": "character",
+        "name": "Synthetic character",
+        "from": "A synthetic film",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ENFP",
+        "kind": "figure",
+        "name": "Synthetic figure",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ENFP",
+        "kind": "character",
+        "name": "Synthetic character",
+        "from": "A synthetic film",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ENTJ",
+        "kind": "figure",
+        "name": "Synthetic figure",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ENTJ",
+        "kind": "character",
+        "name": "Synthetic character",
+        "from": "A synthetic film",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ENTP",
+        "kind": "figure",
+        "name": "Synthetic figure",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ENTP",
+        "kind": "character",
+        "name": "Synthetic character",
+        "from": "A synthetic film",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ESFJ",
+        "kind": "figure",
+        "name": "Synthetic figure",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ESFJ",
+        "kind": "character",
+        "name": "Synthetic character",
+        "from": "A synthetic film",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ESFP",
+        "kind": "figure",
+        "name": "Synthetic figure",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ESFP",
+        "kind": "character",
+        "name": "Synthetic character",
+        "from": "A synthetic film",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ESTJ",
+        "kind": "figure",
+        "name": "Synthetic figure",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ESTJ",
+        "kind": "character",
+        "name": "Synthetic character",
+        "from": "A synthetic film",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ESTP",
+        "kind": "figure",
+        "name": "Synthetic figure",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ESTP",
+        "kind": "character",
+        "name": "Synthetic character",
+        "from": "A synthetic film",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:INFJ",
+        "kind": "figure",
+        "name": "Synthetic figure",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:INFJ",
+        "kind": "character",
+        "name": "Synthetic character",
+        "from": "A synthetic film",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:INFP",
+        "kind": "figure",
+        "name": "Synthetic figure",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:INFP",
+        "kind": "character",
+        "name": "Synthetic character",
+        "from": "A synthetic film",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:INTJ",
+        "kind": "figure",
+        "name": "Synthetic figure",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:INTJ",
+        "kind": "character",
+        "name": "Synthetic character",
+        "from": "A synthetic film",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:INTP",
+        "kind": "figure",
+        "name": "Synthetic figure",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:INTP",
+        "kind": "character",
+        "name": "Synthetic character",
+        "from": "A synthetic film",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ISFJ",
+        "kind": "figure",
+        "name": "Synthetic figure",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ISFJ",
+        "kind": "character",
+        "name": "Synthetic character",
+        "from": "A synthetic film",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ISFP",
+        "kind": "figure",
+        "name": "Synthetic figure",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ISFP",
+        "kind": "character",
+        "name": "Synthetic character",
+        "from": "A synthetic film",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ISTJ",
+        "kind": "figure",
+        "name": "Synthetic figure",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ISTJ",
+        "kind": "character",
+        "name": "Synthetic character",
+        "from": "A synthetic film",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ISTP",
+        "kind": "figure",
+        "name": "Synthetic figure",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ISTP",
+        "kind": "character",
+        "name": "Synthetic character",
+        "from": "A synthetic film",
+        "reason": "a synthetic reason."
+      }
+    ]
+  },
   "parts": [
     {
       "key": "traits",

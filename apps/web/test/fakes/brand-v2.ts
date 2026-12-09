@@ -67,6 +67,7 @@ export function fakeTestsV2Store(overrides: Partial<TestsV2Store> = {}, take: Ta
     saveAnswers: vi.fn<TestsV2Store['saveAnswers']>(() => Promise.resolve()),
     complete: vi.fn<TestsV2Store['complete']>(() => Promise.resolve(take?.level ?? 'basic')),
     continueAdvanced: vi.fn<TestsV2Store['continueAdvanced']>(() => Promise.resolve()),
+    resultInput: vi.fn<TestsV2Store['resultInput']>(() => Promise.resolve(null)),
     ...overrides,
   };
 }

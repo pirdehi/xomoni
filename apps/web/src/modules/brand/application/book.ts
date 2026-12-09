@@ -7,8 +7,11 @@
 import { type Journey, readJourney, testsDone } from './journey';
 import type { BookAi, BookStore } from './book-ports';
 import type { BrandStore, OneAtATime, RateLimiter } from './ports';
+import { finishedTestsV2 } from './results-v2';
+import type { TestsV2Store } from './tests-v2';
 import { type BrandResult, guard, ok, refused } from './use-cases';
 import { promptInput } from '../domain/ai-input';
+import { testsV2Input } from '../domain/results-ai-v2';
 import { ANALYSIS_KINDS, type AnalysisKind, analysisCards } from '../domain/analyses';
 import { isSessionId } from '../domain/answer-write';
 import { type BookSection, parseBook, parseSection } from '../domain/blocks';
@@ -40,6 +43,8 @@ export interface BookDeps {
   readonly once: OneAtATime;
   /** Now, for whether a running section was abandoned and for a section's time on the page. */
   readonly now: () => Date;
+  /** The five tests' finished takes (#621), whose readings each section reads beside the four tests' scores. */
+  readonly results?: Pick<TestsV2Store, 'resultInput'>;
 }
 
 /** What editing, restoring and exporting need: no brand AI. */
@@ -166,17 +171,25 @@ async function sectionInputFor(
   const cards = analysisCards(await deps.store.analyses(), null);
   const latest = cards.map((card) => card.latest);
   if (latest.some((summary) => summary === null)) return { problem: 'analyses_needed' };
-  const [records, questionnaire, written] = await Promise.all([
+  const [records, questionnaire, written, finished] = await Promise.all([
     Promise.all(latest.map((summary) => deps.store.analysis(summary?.id ?? ''))),
     deps.store.session(takes.professional.id),
     deps.books.writtenSections(bookId),
+    deps.results ? finishedTestsV2(deps.results) : Promise.resolve([]),
   ]);
   const analyses: Partial<Record<AnalysisKind, unknown>> = {};
   ANALYSIS_KINDS.forEach((kind, i) => {
     const record = records[i];
     if (record) analyses[kind] = record.content;
   });
-  const base = promptInput({ profile, takes, professional: questionnaire?.answers ?? {}, interview });
+  const testsV2 = testsV2Input(finished);
+  const base = promptInput({
+    profile,
+    takes,
+    professional: questionnaire?.answers ?? {},
+    interview,
+    ...(testsV2 ? { testsV2 } : {}),
+  });
   return { input: fitSectionInput({ ...base, analyses, book: sectionsBefore(written, key) }) };
 }
 

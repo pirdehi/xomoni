@@ -384,7 +384,7 @@ Xomoni's five tests replace the brand book's four: personality, values and the w
 | ✅ | Tests v2: scoring and derived results | [#618](https://github.com/pirdehi/xomoni/issues/618) | [#627](https://github.com/pirdehi/xomoni/pull/627) |
 | ✅ | Tests v2: other people's view, invited by link, with no account | [#619](https://github.com/pirdehi/xomoni/issues/619) | [#628](https://github.com/pirdehi/xomoni/pull/628) |
 | ⬜ | Tests v2: the free and paid levels, with an adjustable price and six months' validity | [#620](https://github.com/pirdehi/xomoni/issues/620) | |
-| ⬜ | Tests v2: the basic and advanced reports from the brand AI, and the brand book | [#621](https://github.com/pirdehi/xomoni/issues/621) | |
+| ⬜ | Tests v2: the basic and advanced reports from the brand AI, and the brand book | [#621](https://github.com/pirdehi/xomoni/issues/621) | [#632](https://github.com/pirdehi/xomoni/pull/632) (deterministic reports; the AI narrative follows) |
 | ⬜ | Tests v2: consent, safety, the super-admin's view, and export and delete | [#622](https://github.com/pirdehi/xomoni/issues/622) | |
 
 ## Dropped

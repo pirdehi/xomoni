@@ -18,6 +18,7 @@ import {
 import type { CoachInput } from '../domain/ai-input';
 import { COACH_LIMITS } from '../domain/coach';
 import { BrandError } from '../domain/problems';
+import { sampleResultInputV2 } from '../domain/sample-results-v2';
 import { askCoach, loadCoach } from './coach';
 import { oneAtATime } from './one-at-a-time';
 import type { BrandStore, OneAtATime, RateLimiter } from './ports';
@@ -290,6 +291,26 @@ describe('askCoach: what the brand AI is told (#546)', () => {
     await askCoach(deps(store, { ai }), ADA_ID, 'My brand?');
     const sent = JSON.stringify(told(ai));
     for (const word of ['Ada Lovelace', 'ada@example.com', ADA_ID, 'consent']) expect(sent, word).not.toContain(word);
+  });
+
+  it('sends the five tests’ readings for the levels finished, and skips one that can’t be read (#621)', async () => {
+    const ai = fakeBrandAi();
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const results = {
+      resultInput: vi.fn((key: string) =>
+        key === 'personality'
+          ? Promise.resolve(sampleResultInputV2('personality', 'advanced'))
+          : key === 'brand-perception'
+            ? Promise.reject(new Error('down'))
+            : Promise.resolve(null),
+      ),
+    };
+    await askCoach({ ...deps(fakeBrandStore(), { ai }), results }, ADA_ID, 'My brand?');
+    const { input } = told(ai);
+    expect(Object.keys(input.tests_v2 ?? {})).toEqual(['personality']);
+    expect(input.tests_v2?.personality).toMatchObject({ level: 'advanced', lens_code: expect.any(String) });
+    expect(errors).toHaveBeenCalledWith('brand: a v2 result could not be read', 'brand-perception', 'down');
+    errors.mockRestore();
   });
 
   it('shortens a book too long for the gateway, keeping the question and the profile', async () => {

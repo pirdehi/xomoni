@@ -824,6 +824,10 @@
       "reason": "The super-admin console's view of each person's brand journey: for Xomoni's administrators only, nothing people use on xomoni.com. The brand book becomes a feature when it ships (#548)."
     },
     {
+      "issue": 621,
+      "reason": "The five new brand tests' results pages, their reports and the brand book reading them, behind the BRAND_BOOK and BRAND_TESTS_V2 switches, which stay off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
+    },
+    {
       "issue": 599,
       "reason": "Xomoni's own brand book in the super-admin console: for Xomoni's administrators only, nothing people use on xomoni.com."
     },

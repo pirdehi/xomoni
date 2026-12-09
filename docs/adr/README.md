@@ -65,3 +65,4 @@ Why Xomoni is built the way it is. Each record captures one decision; see [ADR-0
 | [0059](0059-sign-in-and-sign-up-in-a-window-over-the-page.md) | Sign-in and sign-up open in a window over the page: an intercepting route in a slot, a small window of the painting, Google first | Accepted |
 | [0060](0060-five-tests-basic-as-a-part-of-advanced.md) | The five tests, basic as a part of advanced, every item Xomoni's own | Accepted |
 | [0061](0061-raters-answer-by-link-pseudonymous-released-at-three.md) | Raters answer by link, pseudonymous, released at three: a hashed token, no account, answers only pooled | Proposed |
+| [0062](0062-results-scored-on-the-server-from-the-takes-own-test.md) | Results scored on the server from the take's own test, reported from the scores alone | Proposed |

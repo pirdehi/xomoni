@@ -9,7 +9,7 @@ vi.mock('./book-actions', () => ({}));
 vi.mock('./ai', () => ({ brandAi: {} }));
 vi.mock('./brand-data', () => ({ brandDataStore: vi.fn() }));
 vi.mock('./access', () => ({ requireBrandSession: vi.fn() }));
-vi.mock('@/modules/auth/server/session', () => ({ requireViewer: vi.fn() }));
+vi.mock('@/modules/auth/server/session', () => ({ currentViewer: vi.fn(), requireViewer: vi.fn() }));
 
 describe('the raters’ Server Actions (#619)', () => {
   it('make links with the form as the page sent it', async () => {

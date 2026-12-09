@@ -60,6 +60,10 @@ insert into public.brand_instruments (key, version, schema_version, kind, active
 insert into public.brand_profiles (user_id, consent_at, consent_version) values
   ('00000000-0000-4000-b000-0000000006c1', now(), 'v1'),
   ('00000000-0000-4000-b000-0000000006c2', now(), 'v1');
+-- The five tests' own consent (#622), as the website gives it: answers are refused without it.
+insert into public.brand_consents (user_id, scope, version, adult)
+select u, 'tests', 'v1', true
+from unnest(array['00000000-0000-4000-b000-0000000006c1', '00000000-0000-4000-b000-0000000006c2']::uuid[]) u;
 
 -- ── Who may call it ─────────────────────────────────────────────────────────────────────────────
 select ok(has_function_privilege('authenticated', 'public.brand_result_input_v2(text)', 'execute'),

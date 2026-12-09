@@ -7,6 +7,7 @@ import valuesWhy from '@test/fixtures/brand-seed-v2/instruments/values-why.json'
 import valuesV1 from '@test/fixtures/brand-seed/instruments/values.json';
 import {
   ADULT_AGE,
+  AGE_CONFIRMATION,
   DEFAULT_WRITTEN_LENGTH,
   GATED_PART_KINDS,
   INSTRUMENT_SCHEMA_V2,
@@ -304,7 +305,7 @@ describe('what a person sees', () => {
       importance: { max: 5 },
       items: [{ key: 'l-one', left: { label: 'Synthetic left 1' } }, { right: { label: 'Synthetic right 2' } }],
     });
-    expect(values.parts[5]).toMatchObject({ minAge: 18, gate: { confirm: [{ key: 'adult' }, { key: 'opt-in' }] } });
+    expect(values.parts[5]).toMatchObject({ minAge: 18, gate: { confirm: [{ key: 'opt-in' }] } });
     const perception = publicInstrumentV2(parsed(brandPerception));
     expect(perception.parts[0]).toMatchObject({
       options: expect.arrayContaining([{ key: 'w1', text: 'Synthetic word 1' }]),
@@ -652,10 +653,27 @@ describe('refusals: gated sections', () => {
     expect(broken('values-why', ['parts.5.gate.confirm', []])).toEqual([
       'parts.5.gate.confirm: Ask for at least one confirmation.',
     ]);
-    expect(broken('values-why', ['parts.5.gate.confirm.1.key', 'adult'])).toEqual([
-      'parts.5.gate.confirm.1.key: The key "adult" is used twice.',
+    const twice = [
+      { key: 'opt-in', text: 'Synthetic: I choose to go on.' },
+      { key: 'opt-in', text: 'Synthetic: again.' },
+    ];
+    expect(broken('values-why', ['parts.5.gate.confirm', twice])).toEqual([
+      'parts.5.gate.confirm.1.key: The key "opt-in" is used twice.',
     ]);
     expect(broken('values-why', ['parts.5.title', REMOVE])[0]).toMatch(/^parts\.5\.title: /);
+  });
+
+  it('leaves the age to the page: a confirmation that asks it is refused (#617, two boxes)', () => {
+    const asking = (text: string) => [
+      { key: 'age', text },
+      { key: 'opt-in', text: 'Synthetic: I choose to go on.' },
+    ];
+    const refusal =
+      'parts.5.gate.confirm.0.text: The page asks the age itself (minAge 18): leave it out of the confirmations.';
+    for (const text of ['I am 18 or over.', 'I am 18 or older.', 'I am over eighteen.', 'I am 21 years old or older.'])
+      expect(broken('values-why', ['parts.5.gate.confirm', asking(text)]), text).toEqual([refusal]);
+    expect(broken('values-why', ['parts.5.gate.confirm', asking('I know I can stop at any time.')])).toEqual([]);
+    expect(AGE_CONFIRMATION.test('I understand this is reflection, not therapy.')).toBe(false);
   });
 
   it('checks the mood before and after, its low mark on its scale', () => {

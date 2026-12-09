@@ -7,6 +7,7 @@ import {
   isBrandPath,
   resultsPath,
   testPath,
+  testV2Path,
 } from './routes';
 
 describe('the brand book’s addresses (#541)', () => {
@@ -72,5 +73,14 @@ describe('the brand book’s addresses (#543)', () => {
     expect(bookVersionPath('a/b?c')).toBe('/brand/book/versions/a%2Fb%3Fc');
     for (const path of [BRAND_ROUTES.book, BRAND_ROUTES.bookEdit, BRAND_ROUTES.bookPrint, bookVersionPath('x')])
       expect(isBrandPath(path), path).toBe(true);
+  });
+});
+
+describe('the five tests’ addresses (#617)', () => {
+  it('has the overview, the sample, and one test by its key, under the four tests’ place', () => {
+    expect(BRAND_ROUTES.testsV2).toBe('/brand/tests/v2');
+    expect(BRAND_ROUTES.testsV2Sample).toBe('/brand/tests/v2/sample');
+    expect(testV2Path('values-why')).toBe('/brand/tests/v2/values-why');
+    expect(testV2Path('a/b')).toBe('/brand/tests/v2/a%2Fb');
   });
 });

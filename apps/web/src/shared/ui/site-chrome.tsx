@@ -81,6 +81,8 @@ const ZENITH_WIDE = zenith([0.74, 0.64, 0.46, 0.25, 0.08]);
 const HERO_GUTTER = 'clamp(16px, 5.6vw, 80px)';
 
 const useStyles = makeStyles({
+  // In the page's flow at its very top, taking no room: see `SiteHeader`.
+  top: { display: 'block', height: 0, overflow: 'hidden' },
   logo: {
     display: 'inline-flex',
     alignItems: 'flex-end',
@@ -373,6 +375,10 @@ function useScrolled(): boolean {
  * glass with the hero's ink. Once the page scrolls, a bar of smoked glass, with the pill and the buttons outlined in
  * cream on it. `data-look` says which: `clear` or `smoke`. The links, their targets and the phone's menu are the same
  * as on every other page.
+ *
+ * Just before it, a marker of no height (`data-page-top`) stays in the page's flow, so a link followed from far down a
+ * page opens the next page at its top: Next.js scrolls only when none of a page's first elements is in view, and a
+ * sticky header always is (#617).
  */
 export function SiteHeader({ app = false, hero }: { app?: boolean; hero?: HeaderHero }) {
   const s = useStyles();
@@ -398,52 +404,58 @@ export function SiteHeader({ app = false, hero }: { app?: boolean; hero?: Header
     </>
   );
   return (
-    <header
-      className={mergeClasses(s.header, hero && s.heroHeader, clear && s.clear, smoke && s.smokeBar)}
-      data-print="hide"
-      data-look={look}
-    >
-      <div className={mergeClasses(s.bar, hero && s.heroBar)}>
-        <Logo className={hero ? mergeClasses(s.heroLogo, clear && s.logoLift) : undefined} />
-        <nav className={mergeClasses(s.nav, hero && s.heroNav)} aria-label="Main">
-          {!app && (
-            <>
-              {hero ? (
-                <span className={mergeClasses(s.pill, clear && s.glassPill, smoke && s.smokePill)}>{links}</span>
-              ) : (
-                links
-              )}
-              <span className={s.phone}>
-                <PhoneMenu buttonClassName={button} />
-              </span>
-            </>
-          )}
-          <span className={s.account}>
-            <HeaderAccount buttonClassName={button} />
-          </span>
-          {hero && (
-            <Link href={hero.action.href} className={s.cta}>
-              {hero.action.label}
-              <span className={s.ctaArrow} aria-hidden>
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  focusable="false"
-                >
-                  <path d="M3 8h10M9 4l4 4-4 4" />
-                </svg>
-              </span>
-            </Link>
-          )}
-        </nav>
-      </div>
-    </header>
+    <>
+      {/* The page's top, for Next.js's scroll on a move between pages (#617). It scrolls a page back to its top only
+          when none of the page's first elements is in view, and the sticky header always is, at the top: so a link
+          followed from far down opened the next page part way down, under the header. This marker isn't sticky. */}
+      <span className={s.top} aria-hidden data-page-top="" />
+      <header
+        className={mergeClasses(s.header, hero && s.heroHeader, clear && s.clear, smoke && s.smokeBar)}
+        data-print="hide"
+        data-look={look}
+      >
+        <div className={mergeClasses(s.bar, hero && s.heroBar)}>
+          <Logo className={hero ? mergeClasses(s.heroLogo, clear && s.logoLift) : undefined} />
+          <nav className={mergeClasses(s.nav, hero && s.heroNav)} aria-label="Main">
+            {!app && (
+              <>
+                {hero ? (
+                  <span className={mergeClasses(s.pill, clear && s.glassPill, smoke && s.smokePill)}>{links}</span>
+                ) : (
+                  links
+                )}
+                <span className={s.phone}>
+                  <PhoneMenu buttonClassName={button} />
+                </span>
+              </>
+            )}
+            <span className={s.account}>
+              <HeaderAccount buttonClassName={button} />
+            </span>
+            {hero && (
+              <Link href={hero.action.href} className={s.cta}>
+                {hero.action.label}
+                <span className={s.ctaArrow} aria-hidden>
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    focusable="false"
+                  >
+                    <path d="M3 8h10M9 4l4 4-4 4" />
+                  </svg>
+                </span>
+              </Link>
+            )}
+          </nav>
+        </div>
+      </header>
+    </>
   );
 }
 

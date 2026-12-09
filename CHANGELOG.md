@@ -102,6 +102,12 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Added
 
+- **My brand's menu, in the order you use it, behind the switch** (#630). While the brand book is on, the menu opens with *Roadmap*, your home, and *Brand coach*, then *My brand*: *My Brand Book*, *My Tests*, *My Analyses*, *My Calendar* and *My Content*. Then come *Tools for X* and *Account*, as before.
+  - *My Brand Book* holds your book, its versions and its print view. *My Tests* holds your tests, each with its level and progress: the five new tests once they are switched on. *My Analyses* holds every result and your brand book's analyses.
+  - *My Calendar* and *My Content* are marked *Coming*. Each has a short page that says what it will hold, your content calendar, your drafts and published posts, with nothing posted without your approval. Nothing is in them yet: no sample and no made-up data.
+  - The page you are on is marked in the menu, for screen readers too, and the keyboard reaches every place in order.
+  - On a phone, the bar at the bottom holds *Roadmap*, *My Brand Book*, *My Tests*, *My Analyses* and *More*, which marks the page you are on. A brand page shows *My brand*'s five places as tabs above it.
+
 - **Your results for the five new brand tests, behind the switch** (#621, [ADR-0062](docs/adr/0062-results-scored-on-the-server-from-the-takes-own-test.md)). Once you finish a level of one of the five tests, *See your results* opens its report.
   - The basic report is short and playful, with a few *echoes*: figures from myth, history and film whose spirit your pattern echoes, by name only. The advanced report goes deeper: every facet, the function stack and the four shadow sides, how strain may show, the unlived life you chose to explore, and ten to twenty career directions with why each fits.
   - Every sentence says what it is based on: one of your scores, or words you chose to share. Written answers you kept private never appear.

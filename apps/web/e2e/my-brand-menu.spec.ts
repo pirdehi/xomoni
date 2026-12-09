@@ -4,7 +4,6 @@ import { expectNoSeriousA11yViolations } from './support/a11y';
 import { brandBookOff, brandEventsOf, brandStageOf, existingAccount } from './support/brand';
 import { analysedPerson } from './support/brand-book';
 import { freshAccount, midwayPerson } from './support/brand-roadmap';
-import { seedV2Tests } from './support/brand-v2';
 import { PASSWORD, expectBrandStart, expectRoadmap, passwordInput, signIn, signOut, submit } from './support/flows';
 import { hydrated } from './support/hydration';
 import { expect, test } from './support/test';
@@ -63,7 +62,7 @@ async function tabTo(page: Page, target: Locator, max = 60): Promise<void> {
 
 /** Expects a coming place's page: its title, Coming, that it holds nothing yet, and what it will hold. */
 async function expectComing(page: Page, title: 'My Calendar' | 'My Content'): Promise<void> {
-  await expect(page).toHaveURL(title === 'My Calendar' ? /\/brand\/calendar$/ : /\/brand\/content$/);
+  await expect(page).toHaveURL(title === 'My Calendar' ? /\/brand\/calendar(\?.*)?$/ : /\/brand\/content(\?.*)?$/);
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
   const main = page.getByRole('main');
   await expect(main.getByText('Coming', { exact: true }).last()).toBeVisible();
@@ -90,7 +89,6 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
   });
 
   test('S630-02 each place opens its page and is the one marked current', async ({ page }) => {
-    await seedV2Tests();
     await analysedPerson(page, 'menu-places');
     await page.goto('/dashboard');
     const places: [string, RegExp, string][] = [
@@ -146,6 +144,7 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
 
   test('S630-05 a test’s result sits under My Analyses, where every result is', async ({ page }) => {
     const { done } = await midwayPerson(page, 'menu-result');
+    await expectRoadmap(page);
     await page.goto('/brand/tests');
     await page
       .getByRole('link', { name: /^See results of / })
@@ -177,6 +176,7 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     page,
   }) => {
     await midwayPerson(page, 'menu-four');
+    await expectRoadmap(page);
     await page.goto('/brand/tests');
     await expect(page.getByRole('heading', { level: 1, name: 'Your brand tests' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'See your five tests' })).toHaveAttribute('href', '/brand/tests/v2');
@@ -186,8 +186,8 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
   });
 
   test('S630-08 every link of the menus answers its page, never a 404', async ({ page }) => {
-    await seedV2Tests();
     await midwayPerson(page, 'menu-links');
+    await expectRoadmap(page);
     const hrefs = new Set<string>();
     const collect = async (links: Locator) => {
       for (const href of await links.evaluateAll((all) => all.map((link) => link.getAttribute('href') ?? '')))

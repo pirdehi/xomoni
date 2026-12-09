@@ -221,7 +221,10 @@ test.describe('dashboard (#41)', () => {
     ]);
 
     await signInToDashboard(page, email, PASSWORD);
-    await page.getByRole('navigation', { name: 'Dashboard' }).getByRole('link', { name: 'Content' }).click();
+    await page
+      .getByRole('navigation', { name: 'Dashboard' })
+      .getByRole('link', { name: 'Content', exact: true })
+      .click();
 
     const tiles = page.getByRole('list', { name: 'What you published' }).getByRole('listitem');
     await expect(tiles.nth(0)).toContainText('Posts3');

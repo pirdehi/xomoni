@@ -2,6 +2,8 @@ import { Suspense } from 'react';
 import { requireViewer } from '@/modules/auth/server/session';
 import { featureAccess } from '@/modules/billing/server/plan';
 import { brandOnDashboard } from '@/modules/brand/server/entry';
+import { brandMenuSwitches } from '@/modules/brand/server/menu';
+import { BrandMenuProvider } from '@/modules/brand/ui/brand-menu';
 import { loadDashboardSnapshot } from '@/modules/dashboard/server/load';
 import { sectionOr404 } from '@/modules/dashboard/server/sections';
 import { Dashboard } from '@/modules/dashboard/ui/dashboard';
@@ -13,17 +15,20 @@ import { SiteFooter, SiteHeader } from '@/shared/ui/site-chrome';
  * segment (`slug`, none for Overview) is read inside the Suspense boundary, as Cache Components ask: an unknown place
  * shows the not-found page there. For Reach, the person's plan is read here, on the server, and decides whether the
  * place opens (#423, ADR-0042). The brand book's switch is read here too: while it is on, the menus are brand first
- * (#565), and Overview has its card (#544).
+ * (#565), and Overview has its card (#544); the switches that change where My brand's places lead are handed to its
+ * menus (#630).
  */
 export function DashboardScreen({ slug }: { slug?: Promise<string> }) {
   return (
     <>
       <SiteHeader app />
-      <DashboardMain>
-        <Suspense fallback={<DashboardSkeleton />}>
-          <DashboardContent slug={slug} />
-        </Suspense>
-      </DashboardMain>
+      <BrandMenuProvider switches={brandMenuSwitches()}>
+        <DashboardMain>
+          <Suspense fallback={<DashboardSkeleton />}>
+            <DashboardContent slug={slug} />
+          </Suspense>
+        </DashboardMain>
+      </BrandMenuProvider>
       <SiteFooter />
     </>
   );

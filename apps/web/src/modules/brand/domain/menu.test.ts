@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+import type { LaterPage } from './journey';
+import { SWITCHES_OFF, allPlaces, brandMenu } from './menu';
+
+const NONE_BUILT: Record<LaterPage, boolean> = { interview: false, analyses: false, book: false, coach: false };
+const ALL_BUILT: Record<LaterPage, boolean> = { interview: true, analyses: true, book: true, coach: true };
+
+describe('My brand’s menu (#630)', () => {
+  it('lists the founder’s five places in order, after the roadmap and the brand coach', () => {
+    const menu = brandMenu(SWITCHES_OFF, ALL_BUILT);
+    expect(menu.guides.map((tab) => [tab.label, tab.href])).toEqual([
+      ['Roadmap', '/brand'],
+      ['Brand coach', '/brand/coach'],
+    ]);
+    expect(menu.places.map((tab) => [tab.label, tab.href])).toEqual([
+      ['My Brand Book', '/brand/book'],
+      ['My Tests', '/brand/tests'],
+      ['My Analyses', '/brand/analyses'],
+      ['My Calendar', '/brand/calendar'],
+      ['My Content', '/brand/content'],
+    ]);
+    expect(allPlaces(menu).map((tab) => tab.id)).toEqual([
+      'roadmap',
+      'coach',
+      'book',
+      'tests',
+      'analyses',
+      'calendar',
+      'content',
+    ]);
+  });
+
+  it('marks only My Calendar and My Content as coming', () => {
+    const coming = allPlaces(brandMenu()).filter((tab) => tab.status === 'coming');
+    expect(coming.map((tab) => tab.id)).toEqual(['calendar', 'content']);
+  });
+
+  it('leads My Tests to the five tests only while BRAND_TESTS_V2 is on, and to the four otherwise', () => {
+    const tests = (testsV2: boolean) => brandMenu({ testsV2 }, ALL_BUILT).places.find((tab) => tab.id === 'tests');
+    expect(tests(true)?.href).toBe('/brand/tests/v2');
+    expect(tests(false)?.href).toBe('/brand/tests');
+    // Nothing else moves with the switch.
+    const others = (testsV2: boolean) =>
+      allPlaces(brandMenu({ testsV2 }, ALL_BUILT))
+        .filter((tab) => tab.id !== 'tests')
+        .map((tab) => tab.href);
+    expect(others(true)).toEqual(others(false));
+  });
+
+  it('assumes every switch off when given none, so it never leads to a page they hide', () => {
+    expect(SWITCHES_OFF).toEqual({ testsV2: false });
+    expect(brandMenu().places.find((tab) => tab.id === 'tests')?.href).toBe('/brand/tests');
+  });
+
+  it('never links a later page this build lacks, and still shows its place', () => {
+    const menu = brandMenu({ testsV2: true }, NONE_BUILT);
+    expect(allPlaces(menu).map((tab) => [tab.id, tab.href])).toEqual([
+      ['roadmap', '/brand'],
+      ['coach', null],
+      ['book', null],
+      ['tests', '/brand/tests/v2'],
+      ['analyses', null],
+      ['calendar', '/brand/calendar'],
+      ['content', '/brand/content'],
+    ]);
+  });
+
+  it('gives every place a name of its own', () => {
+    const labels = allPlaces(brandMenu()).map((tab) => tab.label);
+    expect(new Set(labels).size).toBe(labels.length);
+  });
+});

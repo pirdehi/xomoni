@@ -9,14 +9,14 @@ import { SiteFooter, SiteHeader } from '@/shared/ui/site-chrome';
 export const metadata: Metadata = { title: 'Your five brand tests', robots: { index: false, follow: false } };
 
 /**
- * `/brand/tests/v2`: the five tests of Phase 23 (#617), each one's level and progress, under *My brand*'s Tests, while
- * `BRAND_TESTS_V2` is `on` (the site's 404 otherwise). Before consent, the start page.
+ * `/brand/tests/v2`: the five tests of Phase 23 (#617), each one's level and progress, while `BRAND_TESTS_V2` is `on`
+ * (the site's 404 otherwise): then *My brand*'s My Tests itself (#630). Before consent, the start page.
  */
 export default function BrandTestsV2Page() {
   return (
     <>
       <SiteHeader app />
-      <MyBrandBookSection tab="tests" within>
+      <MyBrandBookSection tab="tests">
         <Suspense fallback={<BrandSkeleton label="Loading your tests" />}>
           <Tests />
         </Suspense>

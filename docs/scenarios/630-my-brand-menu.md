@@ -12,7 +12,7 @@ in this order:
 
 1. **My Brand Book**: the book, its editor, versions and print view;
 2. **My Tests**: the tests with each one's level and progress (the five tests while `BRAND_TESTS_V2` is on, the four
-   otherwise), and later other people's view (#619);
+   otherwise), and other people's view (#619), which both tests' pages lead to;
 3. **My Analyses**: every result, the four tests' and the five's, and the brand book's three analyses;
 4. **My Calendar**, marked *Coming*;
 5. **My Content**, marked *Coming*;
@@ -22,7 +22,7 @@ hold, that it isn't open yet and holds nothing, and what there is today instead:
 a phone, the bottom bar holds Roadmap, My Brand Book, My Tests, My Analyses and More, with everything else in More by
 the same groups, and a brand page shows My brand's five as tabs. The page's place is marked current everywhere:
 `aria-current="page"` on its own page, `"true"` on a page under it (a result under My Analyses, the four tests under My
-Tests while it leads to the five). Where each place leads follows the server's switches, so no link answers 404; while
+Tests while it leads to the five, other people's view under My Tests). Where each place leads follows the server's switches, so no link answers 404; while
 the brand book is off for the person, nothing of it shows.
 
 The menu takes, saves and shows nothing of a person's data, so `crud` is none; the pages it leads to keep their own
@@ -78,6 +78,13 @@ npm run test:e2e -w @xomoni/web -- --grep @task-630
 - When they open its result from their tests
 - Then the result sits under My Analyses, where every result is: My Analyses is marked as the current place, and My
   Tests isn't
+- Test: apps/web/e2e/my-brand-menu.spec.ts
+
+## S630-24 · happy
+
+- Given a person on My Tests, the five tests
+- When they follow Invite people to share their view, under Other people's view
+- Then other people's view opens under My Tests: My Tests is marked as the current place, not as the page
 - Test: apps/web/e2e/my-brand-menu.spec.ts
 
 ## S630-06 · invalid

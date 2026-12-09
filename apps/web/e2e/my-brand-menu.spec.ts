@@ -157,6 +157,20 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     await expect(sidebar(page).locator('[aria-current="page"]')).toHaveCount(0);
   });
 
+  test('S630-24 other people’s view sits under My Tests, reached from the five tests', async ({ page }) => {
+    await midwayPerson(page, 'menu-raters');
+    await expectRoadmap(page);
+    await place(page, 'My Tests').click();
+    await expect(page).toHaveURL(/\/brand\/tests\/v2$/);
+    await expect(place(page, 'My Tests')).toHaveAttribute('aria-current', 'page');
+    const raters = page.getByRole('region', { name: 'Other people’s view' });
+    await (await hydrated(raters.getByRole('link', { name: 'Invite people to share their view' }))).click();
+    await expect(page).toHaveURL(/\/brand\/raters$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Other people’s view' })).toBeVisible();
+    await expect(place(page, 'My Tests')).toHaveAttribute('aria-current', 'true');
+    await expect(sidebar(page).locator('[aria-current="page"]')).toHaveCount(0);
+  });
+
   test('S630-06 an address under a coming place that names nothing is not found, and a date in it shows none', async ({
     page,
   }) => {

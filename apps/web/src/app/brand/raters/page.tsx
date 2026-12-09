@@ -9,14 +9,14 @@ import { SiteFooter, SiteHeader } from '@/shared/ui/site-chrome';
 export const metadata: Metadata = { title: 'Other people’s view', robots: { index: false, follow: false } };
 
 /**
- * `/brand/raters`: other people's view (#619, ADR-0061), in the Tests place of *My brand*: the person's links for
- * raters, who answered (how many, never what), and revoking one. Before consent, the start page.
+ * `/brand/raters`: other people's view (#619, ADR-0061), a page under *My brand*'s My Tests (#630): the person's links
+ * for raters, who answered (how many, never what), and revoking one. Before consent, the start page.
  */
 export default function BrandRatersPage() {
   return (
     <>
       <SiteHeader app />
-      <MyBrandBookSection tab="tests">
+      <MyBrandBookSection tab="tests" within>
         <Suspense fallback={<BrandSkeleton label="Loading your links" />}>
           <Raters />
         </Suspense>

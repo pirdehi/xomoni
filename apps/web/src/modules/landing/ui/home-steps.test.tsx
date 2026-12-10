@@ -80,7 +80,7 @@ describe('HomeSteps, How it works in the hero’s sky (#577)', () => {
     const links = within(region()).getAllByRole('link');
     expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['Your brand book', '#brand-book'],
-      ['Your content strategy', '#strategy'],
+      ['Your plan', '#strategy'],
       ['Your publishing rhythm', '#rhythm'],
       ['Your digital footprint', '#footprint'],
       [STEPS_GOAL.title, '#values'],

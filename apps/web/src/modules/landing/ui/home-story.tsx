@@ -332,7 +332,7 @@ function StrategyChapter({ brandBook }: { brandBook: boolean }) {
             Your brand book turns into a plan for LinkedIn and X: the pillars you speak about, your key messages, a bio
             for each profile and a 90-day starter plan.
           </p>
-          <ul className={css.tags} aria-label="In your content strategy">
+          <ul className={css.tags} aria-label="In your plan">
             <li>Content pillars</li>
             <li>Key messages</li>
             <li>Bios</li>

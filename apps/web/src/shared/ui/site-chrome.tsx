@@ -4,6 +4,9 @@
 import {
   Button,
   Menu,
+  MenuDivider,
+  MenuGroup,
+  MenuGroupHeader,
   MenuItemLink,
   MenuList,
   MenuPopover,
@@ -13,7 +16,7 @@ import {
   shorthands,
   tokens,
 } from '@fluentui/react-components';
-import { Navigation24Regular } from '@fluentui/react-icons';
+import { ChevronDown16Regular, Navigation24Regular } from '@fluentui/react-icons';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useState, useSyncExternalStore } from 'react';
@@ -269,6 +272,13 @@ const useStyles = makeStyles({
     '@media (min-width: 640px)': { padding: `0 ${tokens.spacingHorizontalXXL}` },
   },
   nav: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalXS },
+  // The Services button, sized as the links beside it rather than as Fluent's default button.
+  servicesButton: { minWidth: 'auto', fontWeight: tokens.fontWeightSemibold },
+  servicesList: { minWidth: '300px' },
+  // Each service in the menu: its name, and its one line under it.
+  serviceItem: { height: 'auto', paddingTop: tokens.spacingVerticalS, paddingBottom: tokens.spacingVerticalS },
+  serviceName: { display: 'block', fontWeight: tokens.fontWeightSemibold },
+  serviceLine: { display: 'block', color: tokens.colorNeutralForeground3, fontSize: tokens.fontSizeBase200 },
   // Section links only fit next to the logo on wider screens.
   wide: { display: 'none', [`@media ${WIDE_SCREEN}`]: { display: 'inline-flex' } },
   // The menu that holds them below 768 px.
@@ -333,16 +343,28 @@ export function GithubMark({ className }: { className?: string }) {
 }
 
 /**
- * The home page's sections, as public pages link them: How it works, then the chapters of the founder's story (the
- * redesign of 2026-12-05) and privacy.
+ * The home page's sections that public pages link: How it works and privacy. The chapters in between (the brand book,
+ * the strategy and the footprint) are the services' pages since #638, under *Services*.
  */
 const SECTIONS = [
   { href: '/#how', label: 'How it works' },
-  { href: '/#brand-book', label: 'Brand book' },
-  { href: '/#strategy', label: 'Content' },
-  { href: '/#footprint', label: 'Footprint' },
   { href: '/#privacy', label: 'Privacy' },
 ] as const;
+
+/**
+ * The *Services* menu (#638), in the journey's order, each with its one line, then the hub. The addresses and names
+ * are `modules/landing/domain/services.ts`' own, which `shared/` may not import: `services-page.test.tsx` holds the
+ * two the same.
+ */
+export const SERVICE_MENU = {
+  label: 'Services',
+  items: [
+    { href: '/services/brand-book', label: 'Brand book', line: 'Your brand, written down' },
+    { href: '/services/footprint', label: 'Footprint', line: 'What your online past says today' },
+    { href: '/services/planning', label: 'Planning', line: 'Where, what and how often you show up' },
+  ],
+  all: { href: '/services', label: 'All services' },
+} as const;
 
 /** The home page's hero, for the header to take its look over it (#571): the hero's way in, its call to action. */
 export interface HeaderHero {
@@ -403,13 +425,16 @@ export function SiteHeader({ app = false, hero, bare = false }: { app?: boolean;
   const smoke = look === 'smoke';
   const button = clear ? s.glassButton : smoke ? s.smokeButton : undefined;
   const link = hero ? mergeClasses(s.pillLink, clear && s.glassLink, smoke && s.smokeLink) : s.wide;
+  const [how, privacy] = SECTIONS;
   const links = (
     <>
-      {SECTIONS.map((section) => (
-        <ButtonLink key={section.href} href={section.href} appearance="subtle" className={link}>
-          {section.label}
-        </ButtonLink>
-      ))}
+      <ButtonLink href={how.href} appearance="subtle" className={link}>
+        {how.label}
+      </ButtonLink>
+      <ServicesMenu className={mergeClasses(link, s.servicesButton)} />
+      <ButtonLink href={privacy.href} appearance="subtle" className={link}>
+        {privacy.label}
+      </ButtonLink>
       <ButtonLink href={GITHUB_URL} appearance="subtle" className={link}>
         GitHub
       </ButtonLink>
@@ -475,7 +500,42 @@ export function SiteHeader({ app = false, hero, bare = false }: { app?: boolean;
 }
 
 /**
- * The phone's menu: the home page's sections, *Install* and GitHub. `buttonClassName` adds to its button's look (the
+ * The *Services* menu (#638): a button that opens the three services, each with its one line, then *All services*.
+ * Fluent's `Menu` opens it with Enter, Space or the down arrow, moves through it with the arrows, and closes it with
+ * Escape, giving focus back to the button. `className` gives the button the look of the header's links around it.
+ */
+function ServicesMenu({ className }: { className?: string }) {
+  const s = useStyles();
+  return (
+    <Menu positioning="below">
+      <MenuTrigger disableButtonEnhancement>
+        <Button
+          appearance="subtle"
+          icon={<ChevronDown16Regular />}
+          iconPosition="after"
+          className={className}
+          data-services-menu=""
+        >
+          {SERVICE_MENU.label}
+        </Button>
+      </MenuTrigger>
+      <MenuPopover>
+        <MenuList className={s.servicesList}>
+          {SERVICE_MENU.items.map((item) => (
+            <MenuItemLink key={item.href} href={item.href} className={s.serviceItem}>
+              <span className={s.serviceName}>{item.label}</span> <span className={s.serviceLine}>{item.line}</span>
+            </MenuItemLink>
+          ))}
+          <MenuDivider />
+          <MenuItemLink href={SERVICE_MENU.all.href}>{SERVICE_MENU.all.label}</MenuItemLink>
+        </MenuList>
+      </MenuPopover>
+    </Menu>
+  );
+}
+
+/**
+ * The phone's menu: How it works, the services under their own heading, privacy, *Install* and GitHub. `buttonClassName` adds to its button's look (the
  * home page's glass at the top, its smoked glass below). A phone turned on its side, or a window made
  * wider, hides its button from 768 px; the menu then closes, rather than float over the logo beside the header's own
  * links (#345).
@@ -497,11 +557,19 @@ function PhoneMenu({ buttonClassName }: { buttonClassName?: string }) {
       </MenuTrigger>
       <MenuPopover>
         <MenuList>
-          {SECTIONS.map((section) => (
-            <MenuItemLink key={section.href} href={section.href}>
-              {section.label}
-            </MenuItemLink>
-          ))}
+          <MenuItemLink href={SECTIONS[0].href}>{SECTIONS[0].label}</MenuItemLink>
+          <MenuDivider />
+          <MenuGroup>
+            <MenuGroupHeader>{SERVICE_MENU.label}</MenuGroupHeader>
+            {SERVICE_MENU.items.map((item) => (
+              <MenuItemLink key={item.href} href={item.href}>
+                {item.label}
+              </MenuItemLink>
+            ))}
+            <MenuItemLink href={SERVICE_MENU.all.href}>{SERVICE_MENU.all.label}</MenuItemLink>
+          </MenuGroup>
+          <MenuDivider />
+          <MenuItemLink href={SECTIONS[1].href}>{SECTIONS[1].label}</MenuItemLink>
           <MenuItemLink href={INSTALL_URL}>Install</MenuItemLink>
           <MenuItemLink href={GITHUB_URL}>GitHub</MenuItemLink>
         </MenuList>

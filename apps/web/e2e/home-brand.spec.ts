@@ -8,7 +8,7 @@ import { expect, test } from './support/test';
 
 // The hero's heading since #571: the four questions every personal brand begins with.
 const H1 = 'Who am I? What’s my purpose? What are my core values? What’s my legacy?';
-const STEPS = ['Your brand book', 'Your content strategy', 'Your publishing rhythm', 'Your digital footprint'];
+const STEPS = ['Your brand book', 'Your plan', 'Your publishing rhythm', 'Your digital footprint'];
 const TOOLS = [
   'Your post history',
   'Your activity, at a glance',

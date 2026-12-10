@@ -54,7 +54,7 @@ test.describe('the home page: Your Brand Management System (#548, #528, #313)', 
     const steps = page.getByRole('list', { name: 'How Xomoni works, step by step' }).getByRole('listitem');
     await expect(steps.getByRole('heading', { level: 3 })).toHaveText([
       'Your brand book',
-      'Your content strategy',
+      'Your plan',
       'Your publishing rhythm',
       'Your digital footprint',
       'Your values, in the world',

@@ -6,6 +6,8 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Added
 
+- **Services** (#638). The site's header has one *Services* menu in place of the *Brand book*, *Content* and *Footprint* links: **Brand book** (your brand, written down), **Footprint** (what your online past says today) and **Planning** (where, what and how often you show up), and *All services*. Each has its own page, and `/services` tells the three as one journey. Every page says what works today and what is coming: the review and cleanup of your past on X work today through the extension, while the analysis against your brand book, LinkedIn, the weekly rhythm and publishing with your approval are coming. On the home page, the step *Your content strategy* is now *Your plan*.
+
 - **Other people's view, by link, with no account** (#619, [ADR-0061](docs/adr/0061-raters-answer-by-link-pseudonymous-released-at-three.md)), behind the brand book's switch. For the brand perception test, you can ask 3 to 10 people who know your work how they see you.
   - On *Other people's view* (from your tests page), make personal links, with the name they know you by and a note of whom each is for, and copy each one, or an invitation with it, to send yourself. Xomoni keeps only a fingerprint of each link, so copy it when it is made. Your links are listed in the order you made them, oldest first.
   - Each person answers on their phone in about ten minutes, with no account, on a page that carries only Xomoni's logo, after their own privacy notice and confirming they are 18 or over. On a phone each 1-to-7 rating is one compact row. They can withdraw, or decline, with the same link at any time. Xomoni never asks for their email and sends them nothing.

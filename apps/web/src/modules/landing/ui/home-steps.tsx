@@ -23,7 +23,7 @@ export const STEPS_TITLE = 'From who you are to what the world sees.';
 
 /** The line under the heading. */
 export const STEPS_INTRO =
-  'Everyone leaves traces online. Xomoni helps you make yours say something true: first your brand book, then a content strategy, then a rhythm for what to share and when, while you tend what you have already left behind.';
+  'Everyone leaves traces online. Xomoni helps you make yours say something true: first your brand book, then a plan, then a rhythm for what to share and when, while you tend what you have already left behind.';
 
 /**
  * The ink lines of each emblem, on a 32-unit square: an open book, three pillars joined, the sun's arc over the

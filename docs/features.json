@@ -418,6 +418,22 @@
       }
     },
     {
+      "id": "services",
+      "area": "website",
+      "status": "shipped",
+      "since": "unreleased",
+      "issues": [638],
+      "scenarios": "docs/scenarios/638-services.md",
+      "en": {
+        "title": "Services",
+        "summary": "one *Services* menu in the header for **Brand book**, **Footprint** and **Planning**, and a page for each that says what works today and what is coming."
+      },
+      "fa": {
+        "title": "خدمات",
+        "summary": "یک منوی *Services* در سربرگ برای **Brand book**، **Footprint** و **Planning**، و یک صفحه برای هر کدام که می‌گوید چه چیزی امروز کار می‌کند و چه چیزی در راه است."
+      }
+    },
+    {
       "id": "website-vault",
       "area": "website",
       "status": "shipped",

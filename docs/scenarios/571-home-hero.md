@@ -58,8 +58,8 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a visitor at the top of the home page
 - When they look at the header over the hero
-- Then it has no bar: How it works, Brand book, Content, Footprint, Privacy, GitHub and Install sit in a glass pill,
-  each to its usual page
+- Then it has no bar: How it works, Services (a menu of the services, since #638), Privacy, GitHub and Install sit
+  in a glass pill, each to its usual page
 - And Sign in and an orange Get your brand book lead to sign-in and sign-up
 - And once they scroll a little, the header becomes a bar of smoked glass
 - Test: apps/web/e2e/home-hero.spec.ts

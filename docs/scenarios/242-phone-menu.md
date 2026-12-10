@@ -6,7 +6,7 @@ feature: phone-menu
 
 # xomoni.com on a phone
 
-Below 960 px, xomoni.com's header folds its links into one _Menu_ (#242): _How it works_, _Brand book_, _Content_, _Footprint_ and _Privacy_, the home page's sections (since its redesign, #577), then _Install_ and _GitHub_. It opens and closes with the pointer, a tap or the keyboard, and _Sign in_, or a signed-in person's account menu, stays beside it. The home page, the install guide, the risks, the privacy policy and the terms have this header, and they, the dashboard and the account page end with the full footer: the credits and _Install_, _What's new_, _Risks_, _Privacy_, _Terms_, _Security_, _Support_ and _GitHub_. The pages of the signed-in app show only the account corner in the header; the dashboard's own bar on a phone has its own scenarios (#245). Written for #345, the features shipped before the scenarios gate.
+Below 960 px, xomoni.com's header folds its links into one _Menu_ (#242): _How it works_, the services under their own heading (_Brand book_, _Footprint_, _Planning_ and _All services_, since #638), _Privacy_, then _Install_ and _GitHub_. It opens and closes with the pointer, a tap or the keyboard, and _Sign in_, or a signed-in person's account menu, stays beside it. The home page, the install guide, the risks, the privacy policy and the terms have this header, and they, the dashboard and the account page end with the full footer: the credits and _Install_, _What's new_, _Risks_, _Privacy_, _Terms_, _Security_, _Support_ and _GitHub_. The pages of the signed-in app show only the account corner in the header; the dashboard's own bar on a phone has its own scenarios (#245). Written for #345, the features shipped before the scenarios gate.
 
 The tests run xomoni.com in a real browser at a phone's width, 390 × 844, against the local stack. Where a scenario follows a link to github.com, the test answers for GitHub, so nothing leaves the computer. Run them with:
 
@@ -21,8 +21,8 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a visitor on the home page, on a phone, where the header shows the logo, Menu and Sign in, but no section links
 - When they open the Menu and choose Footprint
-- Then the menu closes, the address ends in /#footprint, and the footprint chapter, with the tools for X and Safety on X
-  since #577, sits at the top of the screen, its heading just below the header
+- Then the menu closes, the address ends in /services/footprint, and the Footprint service's page opens, its heading in
+  view (since #638)
 - Test: apps/web/e2e/phone-menu.spec.ts
 
 ## S242-02 · happy
@@ -93,9 +93,8 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 - When the screen gets shorter but stays a phone's width, then the phone is turned on its side, 844 px wide, then the
   window grows to a tablet's on its side, 1024 px wide
 - Then the menu stays open under its button while the screen is under 960 px, and closes once it is wider: the header
-  has room for How it works, Brand book, Content, Footprint, Privacy, GitHub and Install, and no menu floats over the
-  logo
-- And turned upright again, the Menu is closed until it is opened, and opens with its seven links
+  has room for How it works, Services, Privacy, GitHub and Install, and no menu floats over the logo
+- And turned upright again, the Menu is closed until it is opened, and opens with its eight links
 - Test: apps/web/e2e/phone-menu.spec.ts
 
 ## S242-11 · error
@@ -232,23 +231,22 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given an iPhone, used by touch
 - When the visitor taps Menu, then Footprint
-- Then the menu opens, closes as the footprint chapter is reached at the top of the screen, and nothing is wider than
-  the screen
+- Then the menu opens, closes as the Footprint service's page opens, and nothing is wider than the screen
 - Test: apps/web/e2e/phone-menu.spec.ts
 
 ## S242-29 · browser
 
 - Given a window 959 px wide, then 960 px
 - When the visitor looks at the header
-- Then at 959 px it shows the Menu and hides the links; from 960 px it shows How it works, Brand book, Content,
-  Footprint, Privacy, Install and GitHub, each leading where the menu's would, and no Menu
+- Then at 959 px it shows the Menu and hides the links; from 960 px it shows How it works, Services, Privacy,
+  Install and GitHub, each leading where the menu's would, and no Menu
 - Test: apps/web/e2e/phone-menu.spec.ts
 
 ## S242-30 · persistence
 
-- Given a visitor at the home page's footprint chapter, with the Menu open again
+- Given a visitor at the home page's privacy section, reached from the Menu, with the Menu open again
 - When they reload the page
-- Then the address still ends in /#footprint, the chapter is in view, the menu is closed, and it opens again
+- Then the address still ends in /#privacy, the section is in view, the menu is closed, and it opens again
 - Test: apps/web/e2e/phone-menu.spec.ts
 
 ## S242-31 · persistence

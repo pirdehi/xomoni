@@ -86,10 +86,6 @@
   }
 }
 
-:root {
-  color-scheme: light dark;
-}
-
 html {
   scroll-behavior: smooth;
 }
@@ -112,11 +108,21 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-@media (prefers-color-scheme: dark) {
-  body {
-    background: #0d0d0d;
-    color: #f0efec;
-  }
+/*
+  The site opens light; the person chooses Dark or System (#640, ADR-0064). The head's script sets `data-theme` on
+  <html> before the first paint, so these follow the choice, never the operating system alone.
+*/
+:root {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+:root[data-theme='dark'] body {
+  background: #0d0d0d;
+  color: #f0efec;
 }
 
 /*

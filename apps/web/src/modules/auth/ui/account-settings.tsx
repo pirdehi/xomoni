@@ -8,6 +8,7 @@ import { browserAuth } from '../client/auth';
 import { AUTH_ERROR_MESSAGES, type AuthFailure } from '../domain/auth-error';
 import { ROUTES } from '../domain/routes';
 import type { AccountDetails } from '../domain/viewer';
+import { ThemeSwitch } from '@/shared/ui/theme-switch';
 import { AccountSection } from './account-layout';
 import { CaptchaStatus, useCaptcha } from './captcha';
 import { PasswordField, SubmitButton, TextField } from './fields';
@@ -40,8 +41,8 @@ const NOTICES: Record<string, string> = {
 };
 
 /**
- * The account page: sign-in email, password, two-step verification (#173), sign-out here or everywhere. Account
- * deletion is a separate section.
+ * The account page: sign-in email, password, two-step verification (#173), the site's theme (#640), sign-out here or
+ * everywhere. Account deletion is a separate section.
  */
 export function AccountSettings({ account }: { account: AccountDetails }) {
   const s = useStyles();
@@ -71,8 +72,21 @@ export function AccountSettings({ account }: { account: AccountDetails }) {
       <ChangeEmail account={account} />
       <ChangePassword account={account} />
       <TwoFactorSection email={account.email} factors={account.secondFactors} />
+      <Appearance />
       <Sessions />
     </div>
+  );
+}
+
+/** The site's theme in this browser (#640): Light unless the person chooses Dark or System. */
+function Appearance() {
+  return (
+    <AccountSection
+      title="Appearance"
+      description="Xomoni opens light. Choose Dark, or System to follow your computer's setting. The choice is kept in this browser."
+    >
+      <ThemeSwitch />
+    </AccountSection>
   );
 }
 

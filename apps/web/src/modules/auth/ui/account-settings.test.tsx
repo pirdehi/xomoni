@@ -89,8 +89,24 @@ describe('AccountSettings', () => {
       render(<AccountSettings account={WITH_APP} />);
 
       const names = screen.getAllByRole('region').map((r) => r.getAttribute('aria-labelledby'));
-      expect(names).toEqual(['sign-in-email', 'password', 'two-step-verification', 'sessions']);
+      expect(names).toEqual(['sign-in-email', 'password', 'two-step-verification', 'appearance', 'sessions']);
       expect(screen.getByRole('list', { name: 'Your authenticator apps' })).toHaveTextContent('Phone');
+    });
+
+    it('lets the person choose the site’s theme, Light until they do (#640)', async () => {
+      window.localStorage.clear();
+      document.documentElement.removeAttribute('data-theme');
+      render(<AccountSettings account={ACCOUNT} />);
+
+      const appearance = screen.getByRole('region', { name: 'Appearance' });
+      expect(appearance).toHaveTextContent('Xomoni opens light.');
+      const theme = within(appearance).getByRole('radiogroup', { name: 'Theme' });
+      expect(within(theme).getByRole('radio', { name: 'Light' })).toBeChecked();
+      await userEvent.click(within(theme).getByRole('radio', { name: 'Dark' }));
+      expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+      expect(window.localStorage.getItem('xomoni-theme')).toBe('dark');
+      window.localStorage.clear();
+      document.documentElement.removeAttribute('data-theme');
     });
 
     it('signs out every session of the account from the Sessions section', () => {

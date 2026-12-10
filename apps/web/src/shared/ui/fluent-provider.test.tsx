@@ -1,11 +1,32 @@
 // @vitest-environment happy-dom
-import { Dialog, DialogBody, DialogContent, DialogSurface, DialogTitle, useFluent } from '@fluentui/react-components';
-import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogSurface,
+  DialogTitle,
+  type FluentProviderProps,
+  useFluent,
+} from '@fluentui/react-components';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import type * as FluentModule from '@fluentui/react-components';
 import { XOMONI_BRAND_AA } from '@xomoni/fluent-theme';
-import { isValidElement } from 'react';
+import { createElement, isValidElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetNavigation, serverInsertedHTML } from '@test/fakes/navigation';
-import { DARK_MEDIA_CSS, SiteFluentProvider, siteDark, siteLight, usePrefersDark } from './fluent-provider';
+import { DARK_THEME_CSS, SiteFluentProvider, siteDark, siteLight } from './fluent-provider';
+import { setThemePreference } from './theme';
+
+/** Every theme the site's provider gives Fluent's, in order: Fluent's own provider, recording its `theme`. */
+const providedThemes = vi.hoisted(() => [] as unknown[]);
+vi.mock('@fluentui/react-components', async (importOriginal) => {
+  const fluent = await importOriginal<typeof FluentModule>();
+  function RecordingProvider(props: FluentProviderProps) {
+    providedThemes.push(props.theme);
+    return createElement(fluent.FluentProvider, props);
+  }
+  return { ...fluent, FluentProvider: RecordingProvider };
+});
 
 /** A `matchMedia` whose dark-mode answer the test sets, with listeners it can fire. */
 function stubSystem(dark: boolean) {
@@ -34,6 +55,9 @@ function Probe() {
 
 beforeEach(() => {
   resetNavigation();
+  window.localStorage.clear();
+  document.documentElement.removeAttribute('data-theme');
+  document.documentElement.removeAttribute('data-theme-preference');
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -47,9 +71,11 @@ describe('Fluent UI on xomoni.com (ADR-0019)', () => {
     expect(siteLight.fontFamilyBase).toMatch(/^var\(--font-geist-sans\)/);
   });
 
-  it('puts the dark theme’s variables under the system’s dark mode, outranking the light ones', () => {
-    expect(DARK_MEDIA_CSS).toMatch(/^@media \(prefers-color-scheme: dark\) \{ \.xomoni-theme\.xomoni-theme \{/);
-    expect(DARK_MEDIA_CSS).toContain('--colorNeutralBackground1: #1a1a19;');
+  it('puts the dark theme’s variables under a page drawn dark, outranking the light ones (#640)', () => {
+    expect(DARK_THEME_CSS).toMatch(/^html\[data-theme="dark"\] \.xomoni-theme\.xomoni-theme \{/);
+    expect(DARK_THEME_CSS).toContain('--colorNeutralBackground1: #1a1a19;');
+    // A dark system alone never draws the site dark.
+    expect(DARK_THEME_CSS).not.toContain('prefers-color-scheme');
   });
 
   it('wraps the page in the provider, out of the layout, with the dark-mode rules in the page', () => {
@@ -60,7 +86,7 @@ describe('Fluent UI on xomoni.com (ADR-0019)', () => {
       </SiteFluentProvider>,
     );
     expect(screen.getByText('inside Fluent')).toBeInTheDocument();
-    expect(container.querySelector('style')?.textContent).toBe(DARK_MEDIA_CSS);
+    expect(container.querySelector('style')?.textContent).toBe(DARK_THEME_CSS);
     const root = container.querySelector('.xomoni-theme');
     expect(root).toHaveStyle({ display: 'contents' });
   });
@@ -127,14 +153,45 @@ describe('dialogs (#315)', () => {
   });
 });
 
-describe('usePrefersDark', () => {
-  it('follows the system’s dark mode and stops listening when unmounted', () => {
-    const system = stubSystem(true);
-    const { result, unmount } = renderHook(() => usePrefersDark());
-    expect(result.current).toBe(true);
-    act(() => system.change(false));
-    expect(result.current).toBe(false);
-    unmount();
-    expect(system.listeners.size).toBe(0);
+describe('the theme (#640, ADR-0064)', () => {
+  function Background() {
+    return <span>page</span>;
+  }
+
+  /** The theme the site's provider last gave Fluent's. */
+  const drawn = () => providedThemes.at(-1);
+
+  it('draws light on a dark system when the person hasn’t chosen', () => {
+    stubSystem(true);
+    render(
+      <SiteFluentProvider>
+        <Background />
+      </SiteFluentProvider>,
+    );
+    expect(drawn()).toBe(siteLight);
+  });
+
+  it('draws dark once the person chooses Dark, and light again when they choose Light', () => {
+    stubSystem(false);
+    render(
+      <SiteFluentProvider>
+        <Background />
+      </SiteFluentProvider>,
+    );
+    act(() => setThemePreference('dark'));
+    expect(drawn()).toBe(siteDark);
+    act(() => setThemePreference('light'));
+    expect(drawn()).toBe(siteLight);
+  });
+
+  it('draws dark when the head script drew the page dark', () => {
+    stubSystem(false);
+    document.documentElement.setAttribute('data-theme', 'dark');
+    render(
+      <SiteFluentProvider>
+        <Background />
+      </SiteFluentProvider>,
+    );
+    expect(drawn()).toBe(siteDark);
   });
 });

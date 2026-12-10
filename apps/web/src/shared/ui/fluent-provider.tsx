@@ -1,7 +1,8 @@
 'use client';
 // Fluent UI on xomoni.com (ADR-0019): Xomoni's shared themes, with Griffel's styles rendered on the server so pages
-// arrive styled. The dark theme's variables sit under `prefers-color-scheme: dark` in the page itself, so a dark
-// system sees dark from the first paint; the provider then follows the system as it changes.
+// arrive styled. The site opens light, and the person chooses Dark or System (#640, ADR-0064): the head script sets
+// `<html data-theme>` before the first paint, the dark theme's variables in the page itself follow that attribute, so
+// a chosen dark theme shows from the first paint too, and the provider then follows the choice as it changes.
 import {
   FluentProvider,
   RendererProvider,
@@ -12,7 +13,8 @@ import {
 } from '@fluentui/react-components';
 import { themeVariables, xomoniDarkTheme, xomoniLightTheme } from '@xomoni/fluent-theme';
 import { useServerInsertedHTML } from 'next/navigation';
-import { type ReactNode, useRef, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
+import { useTheme } from './theme';
 
 /** The site's font, loaded by `next/font` in the root layout, ahead of Xomoni's system font stack. */
 const SITE_FONT = "var(--font-geist-sans), system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif";
@@ -23,29 +25,15 @@ export const siteLight = xomoniLightTheme(SITE_FONT);
 /** Xomoni's dark theme on the site's font. */
 export const siteDark = xomoniDarkTheme(SITE_FONT);
 
-/** The class on the provider's element that the dark-mode variables target. */
+/** The class on the provider's element that the dark theme's variables target. */
 const ROOT_CLASS = 'xomoni-theme';
 
 /**
- * The dark theme's variables for a dark system, written into the page. Doubled class: it outranks the light
- * variables Fluent's provider sets on the same element.
+ * The dark theme's variables for a page drawn dark (`<html data-theme="dark">`), written into the page, so the first
+ * paint is dark before React runs. Doubled class: it outranks the light variables Fluent's provider sets on the same
+ * element. A dark operating system alone doesn't match: the site opens light.
  */
-export const DARK_MEDIA_CSS = `@media (prefers-color-scheme: dark) { .${ROOT_CLASS}.${ROOT_CLASS} { ${themeVariables(siteDark)} } }`;
-
-const DARK_QUERY = '(prefers-color-scheme: dark)';
-
-/** Whether the system is in dark mode, following its changes; `false` while rendering on the server. */
-export function usePrefersDark(): boolean {
-  return useSyncExternalStore(
-    (onChange) => {
-      const media = window.matchMedia(DARK_QUERY);
-      media.addEventListener('change', onChange);
-      return () => media.removeEventListener('change', onChange);
-    },
-    () => window.matchMedia(DARK_QUERY).matches,
-    () => false,
-  );
-}
+export const DARK_THEME_CSS = `html[data-theme="dark"] .${ROOT_CLASS}.${ROOT_CLASS} { ${themeVariables(siteDark)} }`;
 
 /**
  * Holds Fluent's focus manager, tabster, for as long as the site is open (#315). An open modal `Dialog` hides the
@@ -64,13 +52,14 @@ function ModalHost({ children }: { children: ReactNode }) {
 /**
  * Wraps the site in Fluent's provider. On the server it collects Griffel's styles and inserts them into the page
  * (`useServerInsertedHTML`), so nothing flashes unstyled; the provider's element takes no part in the layout
- * (`display: contents`). It holds Fluent's focus manager while the site is open, so the page behind a dialog never
- * stays hidden from assistive technology once the dialog is gone (#315).
+ * (`display: contents`). It draws in the theme the person chose, Light unless they chose otherwise (#640). It holds
+ * Fluent's focus manager while the site is open, so the page behind a dialog never stays hidden from assistive
+ * technology once the dialog is gone (#315).
  */
 export function SiteFluentProvider({ children }: { children: ReactNode }) {
   const [renderer] = useState(() => createDOMRenderer());
   const inserted = useRef(false);
-  const dark = usePrefersDark();
+  const dark = useTheme() === 'dark';
   useServerInsertedHTML(() => {
     if (inserted.current) return null;
     inserted.current = true;
@@ -79,7 +68,7 @@ export function SiteFluentProvider({ children }: { children: ReactNode }) {
   return (
     <RendererProvider renderer={renderer}>
       <SSRProvider>
-        <style>{DARK_MEDIA_CSS}</style>
+        <style>{DARK_THEME_CSS}</style>
         <FluentProvider
           theme={dark ? siteDark : siteLight}
           className={ROOT_CLASS}

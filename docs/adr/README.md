@@ -67,3 +67,4 @@ Why Xomoni is built the way it is. Each record captures one decision; see [ADR-0
 | [0061](0061-raters-answer-by-link-pseudonymous-released-at-three.md) | Raters answer by link, pseudonymous, released at three: a hashed token, no account, answers only pooled | Proposed |
 | [0062](0062-results-scored-on-the-server-from-the-takes-own-test.md) | Results scored on the server from the take's own test, reported from the scores alone | Proposed |
 | [0063](0063-the-five-tests-consents-and-the-support-card.md) | The five tests' consents, the support card, and what the super-admin never sees | Accepted |
+| [0064](0064-the-website-opens-light-the-person-chooses.md) | The website opens light; the person chooses Light, Dark or System, kept in this browser and drawn before the first paint | Accepted |

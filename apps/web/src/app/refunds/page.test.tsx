@@ -80,6 +80,9 @@ describe('the refund policy (#420)', () => {
       'href',
       '/terms-of-sale',
     );
-    expect(container.querySelectorAll('form, input, textarea, select')).toHaveLength(0);
+    // The page asks for nothing: no form or field in it. The footer's theme switch (#640) is a choice of look, not data.
+    expect(screen.getByRole('main').querySelectorAll('form, input, textarea, select')).toHaveLength(0);
+    expect(container.querySelectorAll('form, textarea, select')).toHaveLength(0);
+    expect([...container.querySelectorAll('input')].every((input) => input.closest('[data-theme-switch]'))).toBe(true);
   });
 });

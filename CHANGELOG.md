@@ -15,6 +15,10 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Changed
 
+- **The website opens light, and you choose Dark** (#640, [ADR-0064](docs/adr/0064-the-website-opens-light-the-person-chooses.md)). xomoni.com is light by default, even when your computer is in dark mode.
+  - Choose *Light*, *Dark* or *System* (to follow your computer) with *Theme* at the foot of every page, or under *Appearance* on your account page.
+  - Your choice is kept in this browser and holds on every page and open tab. It is drawn from the first moment a page appears, with no flash of the other theme.
+  - It never leaves your browser. The home page's painting looks the same in either theme.
 - **The home page's header stays glass all the way down, and the logo stands out at the top** (#612, [ADR-0053](docs/adr/0053-the-home-hero-is-a-painting.md)).
   - Once you scroll, the header is a bar of smoked glass over the painting, down to the footer. It no longer turns into a black or grey bar past the hero, and *Sign in* is no longer blue.
   - At the top of the page, a deeper sky in the logo's corner and cream letters let the logo's colours stand out from the blue sky and the clouds.

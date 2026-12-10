@@ -5,6 +5,8 @@
 
 One exception since 2026-12-04: the home page's hero, a painting rendered on the server with its own palette and one CSS Module ([ADR-0053](0053-the-home-hero-is-a-painting.md)).
 
+Amended on 2026-12-11 by [ADR-0064](0064-the-website-opens-light-the-person-chooses.md): xomoni.com no longer follows the operating system's theme; it opens light, and the person chooses Light, Dark or System.
+
 ## Context
 
 The extension dashboard and xomoni.com were styled with Tailwind CSS 4: utility classes in the markup, our own small component set (`Badge`, `Button`, `Modal`, …) and `lucide-react` icons. The maintainer wants the interfaces to look more polished, and decided (#123) that no interface uses Tailwind. The options compared were Mantine, Radix Themes, MUI, Fluent UI and Ionic. Ionic was judged a poor fit for a desktop dashboard: it looks like a phone app and brings its own routing. The maintainer chose **Fluent UI** for every interface.

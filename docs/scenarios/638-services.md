@@ -60,8 +60,9 @@ npm run test:e2e -w @xomoni/web -- --grep @task-638
 ## S638-06 · invalid
 
 - Given a visitor
-- When they open /services/unknown, /services/brand-book-2 or an address with encoded dots
+- When they open /services/unknown, /services/brand-book-2 or /services/brand-book%2e
 - Then each answers with the site's not-found page and a 404 status
+- And /services/%2e%2e, a dot segment, resolves to the home page as the URL standard says, never to a service's page
 - Test: apps/web/e2e/services.spec.ts
 
 ## S638-07 · invalid

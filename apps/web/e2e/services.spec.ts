@@ -120,7 +120,12 @@ test.describe('Services (#638)', { tag: ['@task-638'] }, () => {
   });
 
   test('S638-06 an address that names no service answers 404', async ({ page }) => {
-    for (const path of ['/services/unknown', '/services/brand-book-2', '/services/%2e%2e']) await expect404(page, path);
+    for (const path of ['/services/unknown', '/services/brand-book-2', '/services/brand-book%2e'])
+      await expect404(page, path);
+    // Encoded dots alone are a dot segment: the URL standard resolves /services/%2e%2e to /, the home page, never to a
+    // service's page or anything outside the site.
+    await page.goto('/services/%2e%2e');
+    expect(new URL(page.url()).pathname).toBe('/');
   });
 
   test('S638-07 the names the services had before the founder renamed them answer 404, not a stale page', async ({

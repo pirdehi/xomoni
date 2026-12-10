@@ -8,7 +8,7 @@ import { refreshTokenOf } from './support/session';
 import { expect, test } from './support/test';
 
 // xomoni.com on a phone (docs/scenarios/242-phone-menu.md, #242, #345): the header's links folded into one menu below
-// 960 px, How it works, the services under their own heading (Brand book, Footprint, Planning and All services, #638),
+// 960 px, How it works, the services under their own heading (Brand book, Footprint and Planning, #638),
 // Privacy, Install and GitHub, and the full footer under every page that has the site's
 // header. The tests run against the local stack; github.com is played by the test where a scenario follows a link
 // there, so nothing leaves the computer.
@@ -21,7 +21,6 @@ const MENU = [
   ['Brand book', '/services/brand-book'],
   ['Footprint', '/services/footprint'],
   ['Planning', '/services/planning'],
-  ['All services', '/services'],
   ['Privacy', '/#privacy'],
   ['Install', '/install'],
   ['GitHub', REPOSITORY],
@@ -548,16 +547,7 @@ test.describe('xomoni.com on a phone', { tag: ['@task-242'] }, () => {
     await page.keyboard.press('Space');
     const item = (name: string) => menu(page).getByRole('menuitem', { name });
     await expect(item('How it works')).toBeFocused();
-    for (const name of [
-      'Brand book',
-      'Footprint',
-      'Planning',
-      'All services',
-      'Privacy',
-      'Install',
-      'GitHub',
-      'How it works',
-    ]) {
+    for (const name of ['Brand book', 'Footprint', 'Planning', 'Privacy', 'Install', 'GitHub', 'How it works']) {
       await page.keyboard.press('ArrowDown');
       await expect(item(name)).toBeFocused();
     }

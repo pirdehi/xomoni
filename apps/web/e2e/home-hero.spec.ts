@@ -481,7 +481,6 @@ test.describe('the home page’s hero: the threshold scene (#571)', { tag: '@tas
         'Brand book',
         'Footprint',
         'Planning',
-        'All services',
         'Privacy',
         'Install',
         'GitHub',

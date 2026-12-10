@@ -21,7 +21,7 @@ The home page reads `BRAND_BOOK` on the server with `brandBookOn()` (`server/hom
 
 ## The services' pages
 
-Since #638 (the founder's request of 2026-12-11), the header's **Services** menu (`SERVICE_MENU` in `shared/ui/site-chrome.tsx`) leads to what Xomoni does, told as three services in the journey's order: **Brand book** (who you are), **Footprint** (what you've left behind) and **Planning** (how you show up next; the media strategy, the name that replaces _content strategy_), and _All services_. Each has a landing page, all on one template:
+Since #638 (the founder's request of 2026-12-11), the header's **Services** menu (`SERVICE_MENU` in `shared/ui/site-chrome.tsx`) leads to what Xomoni does, told as three services in the journey's order: **Brand book** (who you are), **Footprint** (what you've left behind) and **Planning** (how you show up next; the media strategy, the name that replaces _content strategy_). The menu shows each as its gold emblem and its name only, on the painting's cream glass, and lists only the services there are; the hub, `/services`, is linked from the pages themselves. Each has a landing page, all on one template:
 
 | Address                    | What it is                                                                                                                                                       |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -61,6 +61,21 @@ const HERO_LOOK = {
 } as const;
 
 /**
+ * The Services menu's glass, from the home page's painting: its cream, its ink, the medallions' gold. Literal, as
+ * `HERO_LOOK` is: the painting is the same in light and dark (ADR-0053). Ink on the cream glass reads at over 12:1.
+ */
+const SERVICES_LOOK = {
+  ink: '#10302a',
+  glass: 'rgba(255, 250, 240, 0.9)',
+  glassLine: 'rgba(255, 255, 255, 0.9)',
+  shadow: '0 34px 70px -30px rgba(20, 26, 58, 0.55)',
+  lit: 'rgba(255, 255, 255, 0.92)',
+  litShadow: '0 10px 24px -16px rgba(16, 48, 42, 0.45)',
+  gold: 'radial-gradient(circle at 40% 35%, #fff7e2, #f2cf8c)',
+  goldLine: '#edd29a',
+} as const;
+
+/**
  * A deeper sky behind the logo at the top of the home page: the painting's night, as a zenith over the logo's corner
  * only, so its colours and its cream letters stand out from the blue sky and the clouds. Strongest in the corner,
  * eased out before the hero's first words; its stops follow an ease-out, so it has no edge. `alphas` are the night's
@@ -274,11 +289,45 @@ const useStyles = makeStyles({
   nav: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalXS },
   // The Services button, sized as the links beside it rather than as Fluent's default button.
   servicesButton: { minWidth: 'auto', fontWeight: tokens.fontWeightSemibold },
-  servicesList: { minWidth: '300px' },
-  // Each service in the menu: its name, and its one line under it.
-  serviceItem: { height: 'auto', paddingTop: tokens.spacingVerticalS, paddingBottom: tokens.spacingVerticalS },
-  serviceName: { display: 'block', fontWeight: tokens.fontWeightSemibold },
-  serviceLine: { display: 'block', color: tokens.colorNeutralForeground3, fontSize: tokens.fontSizeBase200 },
+  // The Services menu on the painting's glass (the founder's sketch of 2026-12-11): cream frosted glass with deep round
+  // corners, each service only its gold medallion and its name, in the site's font. The same on every page and in
+  // both themes, as the painting's header is (ADR-0053).
+  servicesPopover: {
+    width: '260px',
+    boxSizing: 'border-box',
+    padding: '8px',
+    border: `${tokens.strokeWidthThin} solid ${SERVICES_LOOK.glassLine}`,
+    borderRadius: '24px',
+    backgroundColor: SERVICES_LOOK.glass,
+    backdropFilter: 'blur(20px) saturate(150%)',
+    boxShadow: SERVICES_LOOK.shadow,
+  },
+  servicesList: { gap: '2px' },
+  serviceItem: {
+    height: 'auto',
+    minHeight: '64px',
+    padding: '10px 12px',
+    borderRadius: '18px',
+    backgroundColor: 'transparent',
+    color: SERVICES_LOOK.ink,
+    fontSize: '15px',
+    fontWeight: tokens.fontWeightMedium,
+    ':hover': { backgroundColor: SERVICES_LOOK.lit, color: SERVICES_LOOK.ink, boxShadow: SERVICES_LOOK.litShadow },
+    ':focus-visible': { backgroundColor: SERVICES_LOOK.lit, color: SERVICES_LOOK.ink },
+    ':hover:active': { backgroundColor: SERVICES_LOOK.lit, color: SERVICES_LOOK.ink },
+  },
+  serviceRow: { display: 'flex', alignItems: 'center', gap: '14px' },
+  medallion: {
+    display: 'grid',
+    placeItems: 'center',
+    flexShrink: 0,
+    width: '44px',
+    height: '44px',
+    borderRadius: '50%',
+    border: `${tokens.strokeWidthThin} solid ${SERVICES_LOOK.goldLine}`,
+    backgroundImage: SERVICES_LOOK.gold,
+    color: SERVICES_LOOK.ink,
+  },
   // Section links only fit next to the logo on wider screens.
   wide: { display: 'none', [`@media ${WIDE_SCREEN}`]: { display: 'inline-flex' } },
   // The menu that holds them below 768 px.
@@ -352,19 +401,55 @@ const SECTIONS = [
 ] as const;
 
 /**
- * The *Services* menu (#638), in the journey's order, each with its one line, then the hub. The addresses and names
- * are `modules/landing/domain/services.ts`' own, which `shared/` may not import: `services-page.test.tsx` holds the
- * two the same.
+ * The *Services* menu (#638), in the journey's order: each service is only its emblem and its name, and the menu
+ * lists only the services there are (the founder, 2026-12-11), so it has no line under each name and no link to the
+ * hub; a new service is a new row. The addresses and names are `modules/landing/domain/services.ts`' own, which
+ * `shared/` may not import: `services-page.test.tsx` holds the two the same.
  */
 export const SERVICE_MENU = {
   label: 'Services',
   items: [
-    { href: '/services/brand-book', label: 'Brand book', line: 'Your brand, written down' },
-    { href: '/services/footprint', label: 'Footprint', line: 'What your online past says today' },
-    { href: '/services/planning', label: 'Planning', line: 'Where, what and how often you show up' },
+    { href: '/services/brand-book', label: 'Brand book', emblem: 'book' },
+    { href: '/services/footprint', label: 'Footprint', emblem: 'footprint' },
+    { href: '/services/planning', label: 'Planning', emblem: 'plan' },
   ],
-  all: { href: '/services', label: 'All services' },
 } as const;
+
+/** Each service's emblem, in ink on a 32-unit square: an open book, two footprints, a calendar with a tick. */
+const SERVICE_EMBLEMS: Readonly<Record<(typeof SERVICE_MENU.items)[number]['emblem'], readonly string[]>> = {
+  book: [
+    'M16 9.5c-2.8-2-6.4-2.6-10-2v15.6c3.6-.6 7.2 0 10 2 2.8-2 6.4-2.6 10-2V7.5c-3.6-.6-7.2 0-10 2z',
+    'M16 9.5v15.6M9.4 12.4c1.6 0 3 .3 4.2.9M9.4 16.2c1.6 0 3 .3 4.2.9',
+  ],
+  footprint: [
+    'M10.5 6.5c2 0 3 2.4 3 5s-1.2 4.4-3 4.4-3-1.8-3-4.4 1-5 3-5zM10.7 19.2a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4z',
+    'M21.5 9.5c2 0 3 2.4 3 5s-1.2 4.4-3 4.4-3-1.8-3-4.4 1-5 3-5zM21.3 22.2a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4z',
+  ],
+  plan: ['M6 9h20v17H6zM6 14h20', 'M11 6v5M21 6v5M11 20l3 3 6-6'],
+};
+
+/** A service's emblem in its gold medallion; decorative, as the name beside it says what the row is. */
+function ServiceEmblem({ emblem, className }: { emblem: keyof typeof SERVICE_EMBLEMS; className: string }) {
+  return (
+    <span className={className} aria-hidden>
+      <svg
+        width="22"
+        height="22"
+        viewBox="0 0 32 32"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        focusable="false"
+      >
+        {SERVICE_EMBLEMS[emblem].map((d) => (
+          <path key={d} d={d} />
+        ))}
+      </svg>
+    </span>
+  );
+}
 
 /** The home page's hero, for the header to take its look over it (#571): the hero's way in, its call to action. */
 export interface HeaderHero {
@@ -500,7 +585,8 @@ export function SiteHeader({ app = false, hero, bare = false }: { app?: boolean;
 }
 
 /**
- * The *Services* menu (#638): a button that opens the three services, each with its one line, then *All services*.
+ * The *Services* menu (#638): a button that opens the three services on the painting's glass, each its emblem and
+ * its name.
  * Fluent's `Menu` opens it with Enter, Space or the down arrow, moves through it with the arrows, and closes it with
  * Escape, giving focus back to the button. `className` gives the button the look of the header's links around it.
  */
@@ -519,15 +605,16 @@ function ServicesMenu({ className }: { className?: string }) {
           {SERVICE_MENU.label}
         </Button>
       </MenuTrigger>
-      <MenuPopover>
+      <MenuPopover className={s.servicesPopover}>
         <MenuList className={s.servicesList}>
           {SERVICE_MENU.items.map((item) => (
             <MenuItemLink key={item.href} href={item.href} className={s.serviceItem}>
-              <span className={s.serviceName}>{item.label}</span> <span className={s.serviceLine}>{item.line}</span>
+              <span className={s.serviceRow}>
+                <ServiceEmblem emblem={item.emblem} className={s.medallion} />
+                {item.label}
+              </span>
             </MenuItemLink>
           ))}
-          <MenuDivider />
-          <MenuItemLink href={SERVICE_MENU.all.href}>{SERVICE_MENU.all.label}</MenuItemLink>
         </MenuList>
       </MenuPopover>
     </Menu>
@@ -566,7 +653,6 @@ function PhoneMenu({ buttonClassName }: { buttonClassName?: string }) {
                 {item.label}
               </MenuItemLink>
             ))}
-            <MenuItemLink href={SERVICE_MENU.all.href}>{SERVICE_MENU.all.label}</MenuItemLink>
           </MenuGroup>
           <MenuDivider />
           <MenuItemLink href={SECTIONS[1].href}>{SECTIONS[1].label}</MenuItemLink>

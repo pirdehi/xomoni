@@ -33,8 +33,8 @@ describe('the header’s Services menu and the services (#638)', () => {
     expect(SERVICE_MENU.items.map((item) => [item.label, item.href])).toEqual(
       SERVICES.map((service) => [service.name, servicePath(service.id)]),
     );
-    expect(SERVICE_MENU.items.map((item) => item.line)).toEqual(SERVICES.map((service) => service.tagline));
-    expect(SERVICE_MENU.all.href).toBe('/services');
+    // The menu lists the services alone, by name: no line under each, and no link to the hub (2026-12-11).
+    expect(Object.keys(SERVICE_MENU)).toEqual(['label', 'items']);
   });
 });
 

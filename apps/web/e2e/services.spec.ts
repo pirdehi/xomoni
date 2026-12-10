@@ -49,12 +49,7 @@ test.describe('Services (#638)', { tag: ['@task-638'] }, () => {
   test('S638-01 the Services menu leads from the home page to a service’s page', async ({ page }) => {
     await page.goto('/');
     const menu = await openServices(page);
-    await expect(menu.getByRole('menuitem')).toHaveText([
-      'Brand book Your brand, written down',
-      'Footprint What your online past says today',
-      'Planning Where, what and how often you show up',
-      'All services',
-    ]);
+    await expect(menu.getByRole('menuitem')).toHaveText(['Brand book', 'Footprint', 'Planning']);
     await menu.getByRole('menuitem', { name: /^Footprint/ }).click();
     await expect(page).toHaveURL(/\/services\/footprint$/);
     await expect(h1(page)).toHaveText(PAGES[2][1]);

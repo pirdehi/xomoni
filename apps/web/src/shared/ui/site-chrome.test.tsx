@@ -51,7 +51,6 @@ const PHONE_MENU = [
   ['Brand book', '/services/brand-book'],
   ['Footprint', '/services/footprint'],
   ['Planning', '/services/planning'],
-  ['All services', '/services'],
   ['Privacy', '/#privacy'],
   ['Install', '/install'],
   ['GitHub', GITHUB_URL],
@@ -137,7 +136,7 @@ describe('SiteHeader', () => {
     expect(button).toHaveFocus();
   });
 
-  it('opens Services with the keyboard: each service with its line, then All services, and Escape gives focus back (#638)', async () => {
+  it('opens Services with the keyboard: only the three services, each its name alone, and Escape gives focus back (#638)', async () => {
     render(<SiteHeader />);
     const button = within(screen.getByRole('banner')).getByRole('button', { name: 'Services' });
     expect(button).not.toHaveAttribute('aria-expanded', 'true');
@@ -150,11 +149,14 @@ describe('SiteHeader', () => {
         .getAllByRole('menuitem')
         .map((item) => [item.textContent, item.getAttribute('href')]),
     ).toEqual([
-      ['Brand book Your brand, written down', '/services/brand-book'],
-      ['Footprint What your online past says today', '/services/footprint'],
-      ['Planning Where, what and how often you show up', '/services/planning'],
-      ['All services', '/services'],
+      ['Brand book', '/services/brand-book'],
+      ['Footprint', '/services/footprint'],
+      ['Planning', '/services/planning'],
     ]);
+    // Each emblem is decorative: the name alone is what a screen reader says.
+    for (const item of within(menu).getAllByRole('menuitem'))
+      expect(item.querySelector('[aria-hidden="true"] svg')).not.toBeNull();
+    expect(within(menu).queryByRole('menuitem', { name: 'All services' })).not.toBeInTheDocument();
     expect(SERVICE_MENU.items.map((item) => item.label)).toEqual(['Brand book', 'Footprint', 'Planning']);
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());

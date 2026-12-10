@@ -6,7 +6,7 @@ feature: services
 
 # Services
 
-The founder asked on 2026-12-11 for a _Services_ item in the header (#638). On a computer it is one button in place of the _Brand book_, _Content_ and _Footprint_ links, opening a menu of the three services, each with its one line: **Brand book** (_Your brand, written down_), **Footprint** (_What your online past says today_) and **Planning** (_Where, what and how often you show up_), then _All services_. On a phone the same four sit under their own heading in the header's _Menu_. Each service has its own page on one template (the hero with where it stands, the problem, what you get, how it works, its levels, your data, questions, the other services and the closing), and `/services` tells the three as one journey: who you are, what you've left behind, and how you show up next. Every page says what works today and what is coming, and names no price.
+The founder asked on 2026-12-11 for a _Services_ item in the header (#638). On a computer it is one button in place of the _Brand book_, _Content_ and _Footprint_ links, opening a menu of the three services on the painting's cream glass, each only its gold emblem and its name: **Brand book**, **Footprint** and **Planning** (the founder's sketch of 2026-12-11: no line under each name, no status, no _All services_; a new service becomes a new row). On a phone the same three sit under their own heading in the header's _Menu_. Each service has its own page on one template (the hero with where it stands, the problem, what you get, how it works, its levels, your data, questions, the other services and the closing), and `/services` tells the three as one journey: who you are, what you've left behind, and how you show up next. Every page says what works today and what is coming, and names no price.
 
 The end-to-end build has the brand book switched on, so the brand book and Planning say _Available now_; with the switch off they say _Opening soon_, which the unit tests prove (`modules/landing/ui/services-page.test.tsx`). Run the scenarios with:
 
@@ -19,7 +19,7 @@ npm run test:e2e -w @xomoni/web -- --grep @task-638
 
 - Given a visitor on the home page, on a computer
 - When they open Services in the header and choose Footprint
-- Then the menu shows Brand book, Footprint and Planning, each with its one line, then All services
+- Then the menu shows Brand book, Footprint and Planning, each only its emblem and its name, and nothing else
 - And Footprint's page opens at /services/footprint, with its heading, and the menu closes
 - Test: apps/web/e2e/services.spec.ts
 

@@ -98,3 +98,8 @@ export async function requireBrandBookPage(deps?: ConsoleDeps): Promise<void> {
 export async function requireSkyMaterialPage(deps?: ConsoleDeps): Promise<void> {
   await requireSuperadmin(CONSOLE_PATHS.skyMaterial, deps);
 }
+
+/** The technical document's page access check (#646): the document is the repository's, so the page holds no data. */
+export async function requireTechnicalDocPage(deps?: ConsoleDeps): Promise<void> {
+  await requireSuperadmin(CONSOLE_PATHS.technicalDoc, deps);
+}

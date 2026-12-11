@@ -39,6 +39,7 @@ describe('ConsoleShell (#516)', () => {
       ['Roadmap', '/product/roadmap'],
       ['Brand book', '/product/brand-book'],
       ['Sky material', '/product/sky-material'],
+      ['Technical doc', '/product/technical-doc'],
       ['Product document', '/product/document'],
       ['Versions', '/product/documents'],
       ['Audit log', '/product/audit'],
@@ -107,6 +108,7 @@ describe('selectedPage', () => {
     expect(selectedPage('/product/brand-book')).toBe('brand-book');
     expect(selectedPage('/product/sky-material')).toBe('sky-material');
     expect(selectedPage('/product/materials')).toBe('');
+    expect(selectedPage('/product/technical-doc')).toBe('technical-doc');
     expect(selectedPage('/product/documents')).toBe('documents');
     expect(selectedPage('/product/document')).toBe('document');
     expect(selectedPage('/product/audit')).toBe('audit');

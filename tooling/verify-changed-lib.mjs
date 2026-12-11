@@ -59,6 +59,7 @@ export const TOOLING_WATCH = Object.freeze({
   'tooling/remote-code.test.mjs': ['apps/extension/public/manifest.json', 'apps/extension/src/', 'packages/'],
   // It also looks for a store key in every tracked file, so any change runs it.
   'tooling/store-api.test.mjs': [''],
+  'tooling/technical-doc.test.mjs': ['apps/web/src/modules/admin/domain/technical-doc-source.ts', 'docs/TECHNICAL.md'],
   'tooling/store-build.test.mjs': ['apps/extension/'],
   'tooling/store-listing.test.mjs': ['apps/extension/public/', 'docs/STORE-LISTING.md', 'docs/store/'],
   'tooling/vercel.test.mjs': ['apps/web/package.json', 'apps/web/tsconfig.json', 'apps/web/vercel.json'],

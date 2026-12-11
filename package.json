@@ -32,6 +32,7 @@
     "docs:check": "node tooling/check-docs.mjs",
     "readme": "node tooling/readme.mjs",
     "readme:check": "node tooling/readme.mjs --check",
+    "technical-doc": "node tooling/technical-doc.mjs",
     "tests:check": "node tooling/check-tests.mjs",
     "scenarios:check": "node tooling/check-scenarios.mjs",
     "test:tooling": "node --test 'tooling/*.test.mjs'",

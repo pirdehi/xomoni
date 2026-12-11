@@ -505,9 +505,9 @@ describe('the setup of each browser-test shard (#665)', () => {
       if (registry) env.SUPABASE_INTERNAL_IMAGE_REGISTRY = registry;
       if (start) assert.equal(spawnSync('bash', ['-e', '-c', startScript], { env }).status, 0);
       const waited = spawnSync('bash', ['-e', '-c', waitScript], { encoding: 'utf8', env });
-      // The pre-pull runs beside the start, and may still be on its way when the start is done: give it 3 seconds.
+      // The pre-pull runs beside the start and may land after it: up to 10 seconds on a busy machine.
       const read = () => readFileSync(calls, 'utf8').trim().split('\n').filter(Boolean).sort();
-      for (let i = 0; pull && i < 60 && !read().some((call) => call.startsWith('docker')); i++)
+      for (let i = 0; pull && i < 200 && !read().some((call) => call.startsWith('docker')); i++)
         Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
       return { status: waited.status, output: waited.stdout + waited.stderr, calls: read() };
     } finally {

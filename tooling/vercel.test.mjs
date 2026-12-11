@@ -1,11 +1,12 @@
 // Checks apps/web/vercel.json (#331): Vercel skips a build only when nothing the website is built from changed, so
 // pushes that touch only the extension, docs or tooling don't spend the plan's daily deployments, and every change the
-// site depends on still deploys. Run by `node --test 'tooling/*.test.mjs'` in `npm run verify`.
+// site depends on still deploys, and `npm run verify:changed` builds the website for the same paths (#656). Run by `node --test 'tooling/*.test.mjs'` in `npm run verify`.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { readFileSync, statSync } from 'node:fs';
+import { dirname, join, posix, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { WEB_BUILD_INPUTS } from './verify-changed-lib.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const config = JSON.parse(readFileSync(join(ROOT, 'apps/web/vercel.json'), 'utf8'));
@@ -37,5 +38,14 @@ describe('Vercel builds the website only when it changed (#331)', () => {
     const extended = /"extends":\s*"([^"]+)"/.exec(tsconfig)?.[1];
     assert.ok(extended, 'apps/web/tsconfig.json extends a base config');
     assert.ok(watched().includes(extended), extended);
+  });
+});
+
+describe('the pre-push hook builds the website for the same changes (#656)', () => {
+  it("watches exactly Vercel's paths, so a push that would deploy builds first and one that wouldn't skips it", () => {
+    const fromRoot = watched().map((path) => posix.join('apps/web', path));
+    // A folder ends in `/` in the hook's list.
+    const expected = fromRoot.map((path) => (statSync(join(ROOT, path)).isDirectory() ? `${path}/` : path));
+    assert.deepEqual([...WEB_BUILD_INPUTS].sort(), expected.sort());
   });
 });

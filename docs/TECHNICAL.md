@@ -140,7 +140,7 @@ Root scripts (run from the repository root):
 
 | Script | What it does |
 | --- | --- |
-| `npm run verify` | The full local gate, the same checks as CI's `verify` job ([§11.2](#112-the-local-gate)) |
+| `npm run verify` | The full local gate, all CI's `verify` job runs, the website's build included ([§11.2](#112-the-local-gate)) |
 | `npm run verify:changed` | The fast gate the pre-push hook runs: only what the changed files can break |
 | `npm run lint` / `format` / `format:check` | ESLint with `--max-warnings=0`; Prettier write / check |
 | `npm run typecheck` / `test` / `build` | Each workspace's script |
@@ -151,6 +151,8 @@ Root scripts (run from the repository root):
 | `npm run scenarios:check` | The user-scenario files and their linked Playwright tests |
 | `npm run test:tooling` | `node --test 'tooling/*.test.mjs'` |
 | `npm run remote-code:check` | Builds the extension and fails on any remotely hosted or string-evaluated code |
+| `npm run release:dry-run` | `release.mjs check` and `package` on the extension's build: versions agree, the changelog has the section, the zips package |
+| `npm run store:dry-run` | Builds the store build, checks it for remote code, packages it beside the zips, then rebuilds the default build into `apps/extension/dist` |
 | `npm run technical-doc` | Writes this document into the console's copy (`apps/web/src/modules/admin/server/technical-doc-source.ts`) |
 
 ### 3.3 Generated files: never edit by hand
@@ -302,7 +304,7 @@ Why the proxy answers 404s itself: under Cache Components, a page's own `notFoun
 - **No raw HTML:** ESLint bans `dangerouslySetInnerHTML` in the website; Markdown and SVG are rendered from typed data.
 - **Origin checks** on state-changing route handlers (`shared/http/same-origin.ts`).
 - **Rate limits** per person, IP or link on the brand routes and actions (answers 120/min, AI requests 12/min, coach 10/min, rater links, exports 5 per 10 minutes, billing *Refresh* 1/min). They are in-memory per server instance; the database's limits (daily AI budget, link caps) are the real backstop.
-- **Secrets never reach the browser:** CI's `check-browser-bundle.mjs` fails when a server secret's name or value appears in `.next/static`.
+- **Secrets never reach the browser:** `check-browser-bundle.mjs`, the last step of `npm run verify` (so of CI), fails when a server secret's name or value appears in `.next/static`.
 
 ### 4.8 Styling, theming and the design system
 
@@ -619,7 +621,7 @@ Locally the website's browser tests run `next dev`; CI runs a production build (
                 │
                 ▼
          pull request on GitHub
-                │   ci.yml: verify + builds · database · changes · e2e (shards) · e2e-edge (gate)
+                │   ci.yml: verify (builds included) · database · changes · e2e (shards) · e2e-edge (gate)
                 │   pr-policy.yml: pr-policy · dependency-review
                 │   Vercel: preview deployment of the branch (when the website changed)
                 ▼
@@ -640,7 +642,7 @@ Everything runs on GitHub-hosted `ubuntu-latest` runners with Node 22. Every act
 
 `npm install` points git at [`.githooks`](../.githooks/pre-push) (`tooling/install-git-hooks.mjs`, skipped on CI and Vercel). The **pre-push hook** clears the `GIT_*` variables (tests that run git in a temporary folder must never reach the real repository), then runs `npm run verify:changed`, or the full suite with `XOMONI_FULL_VERIFY=1 git push`.
 
-`npm run verify` (`tooling/verify.mjs`) is the **full suite**, the same as CI's `verify` job, in order, stopping at the first failure:
+`npm run verify` (`tooling/verify.mjs`) is the **full suite**, all CI's `verify` job runs (the job is `npm ci` and `npm run verify`), in order, stopping at the first failure:
 
 | # | Step | Script |
 | --- | --- | --- |
@@ -654,9 +656,15 @@ Everything runs on GitHub-hosted `ubuntu-latest` runners with Node 22. Every act
 | 8 | User scenarios | `scenarios:check` |
 | 9 | Tooling tests | `test:tooling` |
 | 10 | No remote code in the extension's build | `remote-code:check` |
-| 11 | Unit tests and coverage | `test` |
+| 11 | Release dry run | `release:dry-run` |
+| 12 | Store build dry run | `store:dry-run` |
+| 13 | Unit tests and coverage | `test` |
+| 14 | Website build (`next build`, which type-checks the e2e tests too) | `build -w @xomoni/web` |
+| 15 | No server secret in the browser bundle (#421) | `node tooling/check-browser-bundle.mjs` |
 
-`npm run verify:changed` is the **fast mode**, scoped to the files changed since the merge base with `origin/main` (uncommitted and untracked included, `tooling/verify-changed-lib.mjs`): Prettier and ESLint on the changed files, `tsc` for the workspaces a change reaches, always the architecture, docs, README, test-presence and scenario checks, only the tooling tests that read a changed file, the remote-code check when the extension is reached, and `vitest related` without coverage. A change to `package.json` or the lockfile runs the full suite. A docs-only push takes seconds. What it can miss (a type-aware lint error in an unchanged file, a coverage drop), CI catches. `git push --no-verify` skips the hook; CI still runs everything.
+Steps 14 and 15 run with CI's public placeholders (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`; `WEB_BUILD_ENV` in `tooling/verify-changed-lib.mjs`), which win over `apps/web/.env.local`. `next build` writes `.next`, apart from `next dev`'s `.next/dev`, so a running dev server is not disturbed.
+
+`npm run verify:changed` is the **fast mode**, scoped to the files changed since the merge base with `origin/main` (uncommitted and untracked included, `tooling/verify-changed-lib.mjs`): Prettier and ESLint on the changed files, `tsc` for the workspaces a change reaches, always the architecture, docs, README, test-presence and scenario checks, only the tooling tests that read a changed file, the remote-code check and the release and store build dry runs when the extension is reached (or the release scripts or `CHANGELOG.md` changed), `vitest related` without coverage, and the website's build and bundle check when anything it is built from changed: `apps/web/`, `packages/`, `tsconfig.base.json`, the paths `apps/web/vercel.json` deploys for (`tooling/vercel.test.mjs` keeps the two lists equal), or the check itself. Otherwise those steps are skipped, with the reason in the summary. A change to `package.json` or the lockfile runs the full suite. A docs-only push takes seconds. What it can miss (a type-aware lint error in an unchanged file, a coverage drop), CI catches. `git push --no-verify` skips the hook; CI still runs everything.
 
 ### 11.3 `ci.yml`: the checks on every pull request and on `main`
 
@@ -664,7 +672,7 @@ Triggers: every pull request, every push to `main`, a merge queue (inactive: a u
 
 | Job | What it does |
 | --- | --- |
-| `verify` | `npm ci` → `npm run verify` (the full suite) → the extension's build → `release.mjs check` and `package` (the release dry run) → the store build, its remote-code check and `package-store` → the website's production build → `check-browser-bundle.mjs` (no server secret in the browser bundle). Public placeholders stand in for the environment. |
+| `verify` | `npm ci` → `npm run verify`, nothing else, so a laptop runs the same (§11.2): the checks, the extension's build with the remote-code check, the release dry run (`release.mjs check` and `package`), the store build dry run (its remote-code check and `package-store`), the unit tests, the website's production build and `check-browser-bundle.mjs` (no server secret in the browser bundle). Public placeholders stand in for the environment. `tooling/workflows.test.mjs` keeps the job to those two commands. |
 | `database` | Supabase CLI 2.116.0: `supabase db start` (every migration on a fresh database) → `supabase db lint --level warning --fail-on warning` → `supabase test db` (pgTAP) → regenerate `@xomoni/db`'s types and fail on any diff. |
 | `changes` | `tooling/ci-changes.mjs` decides which browser suites the change can affect (§11.4). |
 | `e2e (<part>)` | The matrix of parts: the website's suite in 8 shards (each with its own `supabase start`, without Studio and the unused services) and the extension's in 3 shards × 4 workers, in Chromium. The HTML report is uploaded on failure (7 days). |

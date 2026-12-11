@@ -55,9 +55,9 @@ The same gate runs in two sizes:
 
 | Where | Command | What it runs |
 | --- | --- | --- |
-| Before every `git push` | `npm run verify:changed`, from `.githooks/pre-push` | The fast mode: formatting and lint on the changed files, types for the workspaces they reach, the quick repository-wide checks (architecture, documentation, README, test presence, scenarios), the tooling tests that read a changed file, the remote-code check when the extension changed, and `vitest related --run` for the changed files, without coverage ([what runs for which change](../CONTRIBUTING.md#before-every-push-the-fast-mode)). |
-| On request | `npm run verify`, or `XOMONI_FULL_VERIFY=1 git push` | The full suite: every check on every file, every unit test with coverage. |
-| Every pull request | CI's `verify` job | The full suite, on a clean runner, and the builds, `database`, `e2e` and `e2e-edge` jobs. |
+| Before every `git push` | `npm run verify:changed`, from `.githooks/pre-push` | The fast mode: formatting and lint on the changed files, types for the workspaces they reach, the quick repository-wide checks (architecture, documentation, README, test presence, scenarios), the tooling tests that read a changed file, the remote-code check and the release and store build dry runs when the extension changed, `vitest related --run` for the changed files, without coverage, and the website's production build and browser-bundle check when anything it is built from changed ([what runs for which change](../CONTRIBUTING.md#before-every-push-the-fast-mode)). |
+| On request | `npm run verify`, or `XOMONI_FULL_VERIFY=1 git push` | The full suite: every check on every file, the extension's build and packaging, every unit test with coverage, the website's production build and its browser-bundle check. |
+| Every pull request | CI's `verify` job | The full suite, `npm run verify` and nothing else, on a clean runner; and the `database`, `e2e` and `e2e-edge` jobs. |
 
 The fast mode exists because a busy laptop took 20 to 48 minutes for the full suite, and its timing tests failed for want of time, not for a fault. It can miss what CI then catches: a test that imports nothing the change touched, a type-aware lint error in an unchanged file, and coverage, which only the full suite measures. A push that changes `package.json` or `package-lock.json`, or a checkout with no `origin/main`, runs the full suite from the hook.
 

@@ -242,7 +242,7 @@ describe("CI's verify job is the local gate (#656)", () => {
 
   it("gives it the website's placeholders, the same verify.mjs sets for the build", () => {
     for (const [name, value] of Object.entries(WEB_BUILD_ENV))
-      assert.match(job, new RegExp(`^ {6}${name}: ${value.replace(/[.]/g, '\\.')}$`, 'm'), name);
+      assert.match(job, new RegExp(`^ {6}${name}: ${value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm'), name);
   });
 });
 

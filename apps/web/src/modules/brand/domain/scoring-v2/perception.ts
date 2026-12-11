@@ -228,19 +228,29 @@ function lower(label: 'early' | 'moderate' | 'firmer'): 'early' | 'moderate' | '
   return label === 'firmer' ? 'moderate' : 'early';
 }
 
-/**
- * The raters' view against the person's own. Under three raters nothing from them is returned. Words count at
- * `wordThreshold(n)` raters (2 for 3–8, 3 for 9–10); a row flags only with three ratings; an inner attribute is never
- * "seen less than you think", but "you feel this more than you show it".
- */
-export function ratersView(key: PerceptionKey, self: SelfView, raters: readonly RaterAnswer[]): RatersResult {
-  const n = raters.length;
-  if (n < RATER_MINIMUM) return { released: false, raters: n, needed: RATER_MINIMUM };
+/** What the raters' view is read from: their answers counted, never one rater's answer. */
+interface RaterTallies {
+  /** How many raters answered. */
+  readonly n: number;
+  /** How many raters picked each word on the list. */
+  readonly words: ReadonlyMap<string, number>;
+  /** The relationship groups of three or more, in order, with how many raters each. */
+  readonly groups: readonly { readonly relationship: string; readonly raters: number }[];
+  /** Each attribute's ratings: how many, their mean, lowest and highest, and each shown group's mean. */
+  readonly ratings: (attribute: string) => {
+    readonly n: number;
+    readonly mean: number | null;
+    readonly spread: { readonly min: number; readonly max: number } | null;
+    readonly groups: ReadonlyMap<string, number | null>;
+  };
+  readonly meanAcquaintance: number | null;
+  readonly lowAcquaintance: boolean;
+}
 
+/** The raters' view from their tallies: the words' panes, the gap table, the groups and the confidence. */
+function viewOf(key: PerceptionKey, self: SelfView, t: RaterTallies): RatersResult {
+  const { n, words: counts } = t;
   const order = new Map(key.adjectives.map((a, i) => [a.key, i]));
-  const counts = new Map<string, number>();
-  for (const rater of raters)
-    for (const word of listed(key, rater.adjectives)) counts.set(word, (counts.get(word) ?? 0) + 1);
   const threshold = wordThreshold(n);
   const counting = (word: string) => (counts.get(word) ?? 0) >= threshold;
   const withCount = (words: readonly string[]): WordCount[] =>
@@ -267,27 +277,20 @@ export function ratersView(key: PerceptionKey, self: SelfView, raters: readonly 
     prediction = { hits, of: predicted.length, reading: hits >= 4 ? 'well' : hits >= 2 ? 'part' : 'differently' };
   }
 
-  const byGroup = new Map<string, RaterAnswer[]>();
-  for (const rater of raters) byGroup.set(rater.relationship, [...(byGroup.get(rater.relationship) ?? []), rater]);
-  const shownGroups = [...byGroup].filter(([, members]) => members.length >= GROUP_MINIMUM);
-
   const rows = key.attributes.map((attribute, index) => {
     const own = self.ratings[attribute.key];
     const nowRating = ratingOf(own?.now, key.scale) ?? null;
     const wantRating = ratingOf(own?.want, key.scale) ?? null;
-    const given = raters.flatMap((r) => {
-      const v = ratingOf(r.ratings[attribute.key], key.scale);
-      return v === undefined ? [] : [v];
-    });
-    const others = mean(given);
-    const enough = given.length >= FLAG_MINIMUM;
+    const given = t.ratings(attribute.key);
+    const others = given.mean;
+    const enough = given.n >= FLAG_MINIMUM;
     const flags: GapFlag[] = [];
     if (enough && others !== null) {
       if (nowRating !== null && atLeast(others - nowRating, FLAG_POINTS)) flags.push('seen-more');
       if (nowRating !== null && atLeast(nowRating - others, FLAG_POINTS))
         flags.push(attribute.type === 'inner' ? 'feel-more-than-show' : 'seen-less');
       if (wantRating !== null && atLeast(wantRating - others, FLAG_POINTS)) flags.push('growth');
-      if (Math.max(...given) - Math.min(...given) >= SPLIT_SPREAD) flags.push('split');
+      if (given.spread && given.spread.max - given.spread.min >= SPLIT_SPREAD) flags.push('split');
     }
     const row: GapRow = {
       attribute: attribute.key,
@@ -296,19 +299,11 @@ export function ratersView(key: PerceptionKey, self: SelfView, raters: readonly 
       now: nowRating,
       want: wantRating,
       others,
-      spread: given.length > 0 ? { min: Math.min(...given), max: Math.max(...given) } : null,
-      n: given.length,
+      spread: given.spread,
+      n: given.n,
       enough,
       flags,
-      groups: shownGroups.map(([relationship, members]) => ({
-        relationship,
-        mean: mean(
-          members.flatMap((r) => {
-            const v = ratingOf(r.ratings[attribute.key], key.scale);
-            return v === undefined ? [] : [v];
-          }),
-        ),
-      })),
+      groups: t.groups.map(({ relationship }) => ({ relationship, mean: given.groups.get(relationship) ?? null })),
     };
     return { row, index, growth: flags.includes('growth') ? tidy((wantRating ?? 0) - (others ?? 0)) : null };
   });
@@ -324,22 +319,16 @@ export function ratersView(key: PerceptionKey, self: SelfView, raters: readonly 
   const highest = rows
     .filter((r) => r.row.enough && r.row.others !== null)
     .sort((a, b) => (b.row.others ?? 0) - (a.row.others ?? 0) || a.index - b.index)[0];
-
-  const acquaintances = raters.flatMap((r) => {
-    const v = ratingOf(r.acquaintance, { min: 1, max: 5 });
-    return v === undefined ? [] : [v];
-  });
-  const lowAcquaintance = acquaintances.filter((v) => v <= 2).length > n / 2;
   const base = n >= 8 ? 'firmer' : n >= 5 ? 'moderate' : 'early';
 
   return {
     released: true,
     raters: n,
-    confidence: lowAcquaintance ? lower(base) : base,
-    lowAcquaintance,
-    meanAcquaintance: mean(acquaintances),
-    groups: shownGroups.map(([relationship, members]) => ({ relationship, raters: members.length })),
-    merged: n - shownGroups.reduce((sum, [, members]) => sum + members.length, 0),
+    confidence: t.lowAcquaintance ? lower(base) : base,
+    lowAcquaintance: t.lowAcquaintance,
+    meanAcquaintance: t.meanAcquaintance,
+    groups: t.groups,
+    merged: n - t.groups.reduce((sum, g) => sum + g.raters, 0),
     wordThreshold: threshold,
     johari,
     topWords: withCount(ratersWords).slice(0, 3),
@@ -356,6 +345,125 @@ export function ratersView(key: PerceptionKey, self: SelfView, raters: readonly 
       ),
     ],
   };
+}
+
+/**
+ * The raters' view against the person's own, from each rater's answers. Under three raters nothing from them is
+ * returned. Words count at `wordThreshold(n)` raters (2 for 3–8, 3 for 9–10); a row flags only with three ratings; an
+ * inner attribute is never "seen less than you think", but "you feel this more than you show it". The website reads
+ * raters pooled by the database instead ({@link ratersFromPool}); this is the scoring's reference.
+ */
+export function ratersView(key: PerceptionKey, self: SelfView, raters: readonly RaterAnswer[]): RatersResult {
+  const n = raters.length;
+  if (n < RATER_MINIMUM) return { released: false, raters: n, needed: RATER_MINIMUM };
+
+  const counts = new Map<string, number>();
+  for (const rater of raters)
+    for (const word of listed(key, rater.adjectives)) counts.set(word, (counts.get(word) ?? 0) + 1);
+  const byGroup = new Map<string, RaterAnswer[]>();
+  for (const rater of raters) byGroup.set(rater.relationship, [...(byGroup.get(rater.relationship) ?? []), rater]);
+  const shownGroups = [...byGroup].filter(([, members]) => members.length >= GROUP_MINIMUM);
+  const ratingsOf = (members: readonly RaterAnswer[], attribute: string) =>
+    members.flatMap((r) => {
+      const v = ratingOf(r.ratings[attribute], key.scale);
+      return v === undefined ? [] : [v];
+    });
+  const acquaintances = raters.flatMap((r) => {
+    const v = ratingOf(r.acquaintance, { min: 1, max: 5 });
+    return v === undefined ? [] : [v];
+  });
+
+  return viewOf(key, self, {
+    n,
+    words: counts,
+    groups: shownGroups.map(([relationship, members]) => ({ relationship, raters: members.length })),
+    ratings: (attribute) => {
+      const given = ratingsOf(raters, attribute);
+      return {
+        n: given.length,
+        mean: mean(given),
+        spread: given.length > 0 ? { min: Math.min(...given), max: Math.max(...given) } : null,
+        groups: new Map(
+          shownGroups.map(([relationship, members]) => [relationship, mean(ratingsOf(members, attribute))]),
+        ),
+      };
+    },
+    meanAcquaintance: mean(acquaintances),
+    lowAcquaintance: acquaintances.filter((v) => v <= 2).length > n / 2,
+  });
+}
+
+/**
+ * The raters' answers as the database pools them (#637, `brand_rater_aggregate`): counts and means, never one rater's
+ * answer. A mean, a range and a group's mean come only from three ratings or more, and a group shows only with three.
+ */
+export interface PooledRaters {
+  /** How many raters answered. */
+  readonly raters: number;
+  /** The relationship groups of three or more, in order, with how many raters each; the rest are merged. */
+  readonly groups: readonly { readonly relationship: string; readonly raters: number }[];
+  /** How many picked each word. */
+  readonly words: Readonly<Record<string, number>>;
+  /** Each rated attribute, by key. */
+  readonly ratings: Readonly<
+    Record<
+      string,
+      | {
+          /** Raters who rated it (not "Can't say"). */
+          readonly rated: number;
+          readonly mean?: number;
+          readonly lowest?: number;
+          readonly highest?: number;
+          /** Each shown group's mean. */
+          readonly groups: readonly { readonly relationship: string; readonly mean: number }[];
+        }
+      | undefined
+    >
+  >;
+  /** The mean of how well they know the work, 1 (Barely) to 5 (Very well), from three answers. */
+  readonly meanAcquaintance: number | null;
+}
+
+/** A pooled mean within `scale`, or `null`: the pool rounds a mean to one decimal, so it needn't be a whole point. */
+function pooledMean(value: number | undefined, scale: Scale): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value >= scale.min && value <= scale.max ? value : null;
+}
+
+/**
+ * The raters' view against the person's own, from the database's pooled view of a closed round (#637). As
+ * {@link ratersView}, with what pooling leaves out: an attribute rated by fewer than three has no mean and no range
+ * (never shown, never flagged), a group's mean needs three of its raters, and the raters know the work little when
+ * their mean is at most 2 ("A little"), since how many answered 1 or 2 isn't pooled.
+ */
+export function ratersFromPool(key: PerceptionKey, self: SelfView, pool: PooledRaters): RatersResult {
+  const n = Math.max(0, Math.floor(pool.raters));
+  if (n < RATER_MINIMUM) return { released: false, raters: n, needed: RATER_MINIMUM };
+  const listedWords = new Set(key.adjectives.map((a) => a.key));
+  const words = new Map(
+    Object.entries(pool.words).filter(([word, count]) => listedWords.has(word) && Number.isInteger(count) && count > 0),
+  );
+  const groups = pool.groups.filter((g) => Number.isInteger(g.raters) && g.raters >= GROUP_MINIMUM);
+  const acquaintance = pooledMean(pool.meanAcquaintance ?? undefined, { min: 1, max: 5 });
+  return viewOf(key, self, {
+    n,
+    words,
+    groups,
+    ratings: (attribute) => {
+      const r = pool.ratings[attribute];
+      const rated = r && Number.isInteger(r.rated) ? Math.max(0, r.rated) : 0;
+      const enough = rated >= FLAG_MINIMUM;
+      const low = enough ? pooledMean(r?.lowest, key.scale) : null;
+      const high = enough ? pooledMean(r?.highest, key.scale) : null;
+      return {
+        n: rated,
+        mean: enough ? pooledMean(r?.mean, key.scale) : null,
+        spread: low !== null && high !== null && low <= high ? { min: low, max: high } : null,
+        groups: new Map((enough ? (r?.groups ?? []) : []).map((g) => [g.relationship, pooledMean(g.mean, key.scale)])),
+      };
+    },
+    meanAcquaintance: acquaintance,
+    lowAcquaintance: acquaintance !== null && acquaintance <= 2,
+  });
 }
 
 // ── Story themes ────────────────────────────────────────────────────────────────────────────────────────────────────

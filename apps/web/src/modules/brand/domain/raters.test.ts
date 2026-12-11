@@ -9,8 +9,10 @@ import {
   isRaterToken,
   lastShownName,
   linkDay,
+  canCloseRound,
   linksLeft,
   needsReminder,
+  parseClosedRound,
   parseMadeLinks,
   parseRaterLink,
   parseRaterOverview,
@@ -34,6 +36,7 @@ const OVERVIEW = {
   minimum: 3,
   live_limit: 10,
   form_ready: true,
+  round: { status: 'open', opened_at: '2026-12-01T09:00:00Z', closed_at: null },
   counts: { waiting: 2, answered: 1, expired: 0, closed: 1 },
   released: false,
   links: [LINK],
@@ -60,6 +63,7 @@ describe('the person’s overview (#619)', () => {
   it('reads the database’s overview into the page’s', () => {
     expect(parseRaterOverview(OVERVIEW)).toEqual({
       formReady: true,
+      round: { status: 'open', openedAt: '2026-12-01T09:00:00Z', closedAt: null },
       counts: OVERVIEW.counts,
       released: false,
       links: [
@@ -79,13 +83,23 @@ describe('the person’s overview (#619)', () => {
     expect(parseRaterOverview(null)).toBeNull();
     expect(parseRaterOverview({ ...OVERVIEW, links: [{ ...LINK, state: 'withdrawn' }] })).toBeNull();
     expect(parseRaterOverview({ ...OVERVIEW, counts: { waiting: 1 } })).toBeNull();
+    expect(
+      parseRaterOverview({ ...OVERVIEW, round: { status: 'paused', opened_at: null, closed_at: null } }),
+    ).toBeNull();
+    const { round: _round, ...noRound } = OVERVIEW;
+    expect(parseRaterOverview(noRound)).toBeNull();
   });
 
   it('counts the links left within ten live, and the last name given', () => {
     const overview = parseRaterOverview(OVERVIEW);
     if (!overview) throw new Error('overview');
     expect(linksLeft(overview)).toBe(7);
-    expect(linksLeft({ counts: { waiting: 8, answered: 4, expired: 0, closed: 0 } })).toBe(0);
+    const full = { waiting: 8, answered: 4, expired: 0, closed: 0 };
+    expect(linksLeft({ counts: full, round: overview.round })).toBe(0);
+    // A closed round's links count for nothing: the next link opens a new round with ten of its own (#637).
+    const closed = { status: 'closed', openedAt: null, closedAt: '2026-12-10T09:00:00Z' } as const;
+    expect(linksLeft({ counts: full, round: closed })).toBe(RATER_LIMITS.live);
+    expect(linksLeft({ counts: full, round: { status: 'none', openedAt: null, closedAt: null } })).toBe(10);
     expect(lastShownName(overview)).toBe('Ada');
     expect(lastShownName({ links: [] })).toBe('');
     // The links come oldest first: the name given last is the last link's.
@@ -93,6 +107,26 @@ describe('the person’s overview (#619)', () => {
     if (!only) throw new Error('link');
     expect(lastShownName({ links: [{ ...only, shownName: 'Ada L.' }, only] })).toBe('Ada');
     expect(lastShownName({ links: [only, { ...only, shownName: 'Ada L.' }] })).toBe('Ada L.');
+  });
+
+  it('lets the person close a round only while one is open (#637)', () => {
+    const at = (status: 'none' | 'open' | 'closed') => ({ round: { status, openedAt: null, closedAt: null } });
+    expect([canCloseRound(at('open')), canCloseRound(at('closed')), canCloseRound(at('none'))]).toEqual([
+      true,
+      false,
+      false,
+    ]);
+  });
+
+  it('reads a round just closed, and nothing else (#637)', () => {
+    expect(parseClosedRound({ closed_at: '2026-12-10T09:00:00Z', answered: 4, released: true })).toEqual({
+      closedAt: '2026-12-10T09:00:00Z',
+      answered: 4,
+      released: true,
+    });
+    expect(parseClosedRound({ closed_at: '2026-12-10T09:00:00Z', answered: -1, released: false })).toBeNull();
+    expect(parseClosedRound({ answered: 1, released: false })).toBeNull();
+    expect(parseClosedRound(null)).toBeNull();
   });
 
   it('reads links just made, with their tokens, and nothing else', () => {
@@ -164,6 +198,7 @@ describe('raterProblemOf (#619)', () => {
       'too_many_links',
       'rate_limited',
       'answered',
+      'no_round',
       'closed',
       'adult_required',
       'own_link',

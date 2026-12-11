@@ -4,21 +4,30 @@ import userEvent from '@testing-library/user-event';
 import { resetNavigation, router } from '@test/fakes/navigation';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RaterLink, RaterOverview } from '../domain/raters';
-import { makeRaterLinks, revokeRaterLink } from '../server/actions';
+import { closeRaterRound, makeRaterLinks, revokeRaterLink } from '../server/actions';
 import { RatersPage } from './raters';
 import {
+  CLOSED_RELEASED,
+  CLOSED_TOO_FEW,
   COPY_NOW,
+  EARLIER_SHOWN,
+  NEW_ROUND,
   NOT_READY,
   NO_LINKS_LEFT,
   NO_LINKS_TITLE,
   NO_LINKS_YET,
-  RELEASED,
+  READY_TO_CLOSE,
   UNDER_MINIMUM,
 } from './raters-content';
 
-vi.mock('../server/actions', () => ({ makeRaterLinks: vi.fn(), revokeRaterLink: vi.fn() }));
+vi.mock('../server/actions', () => ({ makeRaterLinks: vi.fn(), revokeRaterLink: vi.fn(), closeRaterRound: vi.fn() }));
 const make = vi.mocked(makeRaterLinks);
 const revoke = vi.mocked(revokeRaterLink);
+const close = vi.mocked(closeRaterRound);
+
+/** An open round, and a closed one. */
+const OPEN = { status: 'open', openedAt: '2026-12-09T09:00:00Z', closedAt: null } as const;
+const CLOSED = { status: 'closed', openedAt: '2026-12-01T09:00:00Z', closedAt: '2026-12-11T09:00:00Z' } as const;
 
 const NOW = Date.parse('2026-12-10T09:00:00Z');
 const TOKEN = 'T'.repeat(43);
@@ -36,6 +45,7 @@ const link = (n: number, over: Partial<RaterLink> = {}): RaterLink => ({
 function overview(over: Partial<RaterOverview> = {}): RaterOverview {
   return {
     formReady: true,
+    round: OPEN,
     counts: { waiting: 1, answered: 1, expired: 0, closed: 0 },
     released: false,
     links: [link(1), link(2, { state: 'answered' })],
@@ -48,6 +58,7 @@ describe('RatersPage (#619)', () => {
     resetNavigation();
     make.mockReset();
     revoke.mockReset();
+    close.mockReset();
   });
 
   it('says how many answered, out of the three needed, and each state’s count', () => {
@@ -62,18 +73,100 @@ describe('RatersPage (#619)', () => {
     expect(counts).toHaveTextContent('Closed: 0');
   });
 
-  it('says the view is released once three answered, never what anyone said', () => {
+  it('with three answers in an open round, asks the person to close it, never showing what anyone said', () => {
     const links = [1, 2, 3].map((n) => link(n, { state: 'answered' }));
     render(
       <RatersPage
-        overview={overview({ released: true, counts: { waiting: 0, answered: 3, expired: 0, closed: 0 }, links })}
+        overview={overview({ counts: { waiting: 0, answered: 3, expired: 0, closed: 0 }, links })}
         now={NOW}
       />,
     );
     expect(screen.getByRole('heading', { name: '3 people answered' })).toBeInTheDocument();
-    expect(screen.getByText(RELEASED)).toBeInTheDocument();
+    expect(screen.getByText(READY_TO_CLOSE)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Close the round' })).toBeInTheDocument();
     expect(screen.getAllByText('Answered. What they said is pooled with the others.')).toHaveLength(3);
     expect(screen.queryByRole('button', { name: /Revoke/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(EARLIER_SHOWN)).not.toBeInTheDocument();
+  });
+
+  it('says an earlier round’s view stays in the report while a new one is open (#637)', () => {
+    render(<RatersPage overview={overview({ released: true })} now={NOW} />);
+    expect(screen.getByText(UNDER_MINIMUM)).toBeInTheDocument();
+    expect(screen.getByText(EARLIER_SHOWN)).toBeInTheDocument();
+  });
+
+  it('shows a round closed with three answers or more as in the report, with no Close or Revoke (#637)', () => {
+    const links = [link(1, { state: 'answered' }), link(2, { state: 'answered' }), link(3, { state: 'answered' })];
+    render(
+      <RatersPage
+        overview={overview({
+          round: CLOSED,
+          released: true,
+          counts: { waiting: 0, answered: 3, expired: 0, closed: 0 },
+          links: [...links, link(4, { state: 'closed' })],
+        })}
+        now={NOW}
+      />,
+    );
+    expect(screen.getByRole('heading', { name: 'Round closed: 3 people answered' })).toBeInTheDocument();
+    expect(screen.getByText('Closed on 11 December 2026.')).toBeInTheDocument();
+    expect(screen.getByText(CLOSED_RELEASED)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Close the round' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Revoke/ })).not.toBeInTheDocument();
+    expect(screen.getByText('The links of the round you closed, in the order you made them.')).toBeInTheDocument();
+    // The next links start a new round, with ten of their own.
+    expect(screen.getByText(NEW_ROUND)).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: /How many links/ })).toHaveTextContent('10');
+  });
+
+  it('says a round closed with fewer than three shows nothing (#637)', () => {
+    render(
+      <RatersPage
+        overview={overview({
+          round: CLOSED,
+          counts: { waiting: 0, answered: 1, expired: 0, closed: 1 },
+          links: [link(1, { state: 'answered' }), link(2, { state: 'closed' })],
+        })}
+        now={NOW}
+      />,
+    );
+    expect(screen.getByRole('heading', { name: 'Round closed: 1 person answered' })).toBeInTheDocument();
+    expect(screen.getByText(CLOSED_TOO_FEW)).toBeInTheDocument();
+  });
+
+  it('asks before closing the round, says what it will show, and keeps it open when cancelled (#637)', async () => {
+    render(<RatersPage overview={overview()} now={NOW} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Close the round' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Close this round?' });
+    expect(dialog).toHaveTextContent('Every link still waiting stops working at once');
+    expect(dialog).toHaveTextContent('Only 1 person answered: with fewer than three, nothing of what they said');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Keep it open' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it('closes the round once confirmed, or says why not (#637)', async () => {
+    const links = [1, 2, 3, 4].map((n) => link(n, { state: n < 4 ? 'answered' : 'waiting' }));
+    render(
+      <RatersPage
+        overview={overview({ counts: { waiting: 1, answered: 3, expired: 0, closed: 0 }, links })}
+        now={NOW}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Close the round' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Close this round?' });
+    expect(dialog).toHaveTextContent('Their view, pooled from 3 people, then goes into your perception report, once.');
+    close.mockResolvedValueOnce({ error: 'There is no open round to close. Reload the page.' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close the round' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('There is no open round to close.');
+    close.mockRejectedValueOnce(new Error('offline'));
+    await userEvent.click(await within(screen.getByRole('dialog')).findByRole('button', { name: 'Close the round' }));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('The round wasn’t closed'));
+    close.mockResolvedValueOnce({ closed: { closedAt: '2026-12-10T09:00:00Z', answered: 3, released: true } });
+    await userEvent.click(await within(screen.getByRole('dialog')).findByRole('button', { name: 'Close the round' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(close).toHaveBeenCalledTimes(3);
+    expect(router.refresh).toHaveBeenCalled();
   });
 
   it('before any link, says what to do first instead of counting nothing, and offers three to start', () => {

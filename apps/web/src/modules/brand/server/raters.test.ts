@@ -12,6 +12,7 @@ import {
   type RaterDeps,
   type RaterPageDeps,
   clientAddress,
+  closeRaterRoundWork,
   makeRaterLinksWork,
   raterLinkPageData,
   ratersPageData,
@@ -30,6 +31,7 @@ const TOKEN = 'T'.repeat(43);
 const LINK_ID = '00000000-0000-4000-a000-000000000001';
 const OVERVIEW: RaterOverview = {
   formReady: true,
+  round: { status: 'open', openedAt: '2026-12-01T09:00:00Z', closedAt: null },
   counts: { waiting: 1, answered: 0, expired: 0, closed: 0 },
   released: false,
   links: [],
@@ -44,6 +46,9 @@ function raterStore(over: Partial<RaterStore> = {}) {
     overview: vi.fn<RaterStore['overview']>(() => Promise.resolve(OVERVIEW)),
     invite: vi.fn<RaterStore['invite']>(() => Promise.resolve(MADE)),
     revoke: vi.fn<RaterStore['revoke']>(() => Promise.resolve()),
+    closeRound: vi.fn<RaterStore['closeRound']>(() =>
+      Promise.resolve({ closedAt: '2026-12-12T09:00:00Z', answered: 2, released: false }),
+    ),
     ...over,
   };
 }
@@ -136,8 +141,10 @@ describe('making and revoking links (#619)', () => {
     );
     expect(await redirectOf(makeRaterLinksWork(form({}), signedOut))).toBe('/login?next=%2Fbrand%2Fraters');
     expect(await redirectOf(revokeRaterLinkWork(LINK_ID, signedOut))).toBe('/login?next=%2Fbrand%2Fraters');
+    expect(await redirectOf(closeRaterRoundWork(signedOut))).toBe('/login?next=%2Fbrand%2Fraters');
     expect(signedOut.store.invite).not.toHaveBeenCalled();
     expect(signedOut.store.revoke).not.toHaveBeenCalled();
+    expect(signedOut.store.closeRound).not.toHaveBeenCalled();
   });
 
   it('revokes a link, or says why not', async () => {
@@ -147,6 +154,30 @@ describe('making and revoking links (#619)', () => {
     expect(await revokeRaterLinkWork('nope', given)).toEqual({ error: RATER_PROBLEM_MESSAGES.not_found });
     const answered = deps(raterStore({ revoke: () => Promise.reject(new RaterError('answered', 'answered')) }));
     expect(await revokeRaterLinkWork(LINK_ID, answered)).toEqual({ error: RATER_PROBLEM_MESSAGES.answered });
+  });
+
+  it('closes the signed-in person’s round, within their limit (#637)', async () => {
+    const given = deps();
+    const allow = vi.fn(() => ({ ok: true }) as const);
+    expect(await closeRaterRoundWork({ ...given, allow })).toEqual({
+      closed: { closedAt: '2026-12-12T09:00:00Z', answered: 2, released: false },
+    });
+    expect(allow).toHaveBeenCalledWith(ADA_ID);
+    expect(given.store.closeRound).toHaveBeenCalledOnce();
+  });
+
+  it('says why a round wasn’t closed: none open, the limit, or a failure logged (#637)', async () => {
+    const none = deps(raterStore({ closeRound: () => Promise.reject(new RaterError('no_round', 'none')) }));
+    expect(await closeRaterRoundWork(none)).toEqual({ error: RATER_PROBLEM_MESSAGES.no_round });
+    const limited = deps();
+    expect(await closeRaterRoundWork({ ...limited, allow: () => ({ ok: false, retryAfterMs: 1000 }) })).toEqual({
+      error: RATER_PROBLEM_MESSAGES.rate_limited,
+    });
+    expect(limited.store.closeRound).not.toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalled();
+    const broken = deps(raterStore({ closeRound: () => Promise.reject(new Error('down')) }));
+    expect(await closeRaterRoundWork(broken)).toEqual({ error: RATER_PROBLEM_MESSAGES.failed });
+    expect(error).toHaveBeenCalledWith('brand: close rater round failed', 'down');
   });
 });
 

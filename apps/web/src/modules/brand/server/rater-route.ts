@@ -58,6 +58,7 @@ const STATUS: Readonly<Record<RaterProblem, number>> = {
   too_many_links: 409,
   rate_limited: 429,
   answered: 409,
+  no_round: 409,
   not_found: 404,
   signed_out: 401,
 };

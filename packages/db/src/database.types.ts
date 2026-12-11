@@ -534,6 +534,7 @@ export type Database = {
           id: string;
           label: string | null;
           made_seq: number;
+          round_id: string;
           shown_name: string;
           status: string;
           token_hash: string;
@@ -547,6 +548,7 @@ export type Database = {
           id?: string;
           label?: string | null;
           made_seq?: never;
+          round_id: string;
           shown_name: string;
           status?: string;
           token_hash: string;
@@ -560,6 +562,7 @@ export type Database = {
           id?: string;
           label?: string | null;
           made_seq?: never;
+          round_id?: string;
           shown_name?: string;
           status?: string;
           token_hash?: string;
@@ -571,6 +574,13 @@ export type Database = {
             columns: ['form_id'];
             isOneToOne: false;
             referencedRelation: 'brand_rater_forms';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'brand_rater_invites_round_id_fkey';
+            columns: ['round_id'];
+            isOneToOne: false;
+            referencedRelation: 'brand_rater_rounds';
             referencedColumns: ['id'];
           },
         ];
@@ -603,6 +613,27 @@ export type Database = {
             referencedColumns: ['id'];
           },
         ];
+      };
+      brand_rater_rounds: {
+        Row: {
+          closed_at: string | null;
+          id: string;
+          opened_at: string;
+          user_id: string;
+        };
+        Insert: {
+          closed_at?: string | null;
+          id?: string;
+          opened_at?: string;
+          user_id: string;
+        };
+        Update: {
+          closed_at?: string | null;
+          id?: string;
+          opened_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
       };
       brand_test_answers: {
         Row: {
@@ -1299,6 +1330,8 @@ export type Database = {
         Args: { answers: Json; form: Json };
         Returns: string;
       };
+      brand_rater_close_round: { Args: never; Returns: Json };
+      brand_rater_closed_round: { Args: { target: string }; Returns: string };
       brand_rater_int: {
         Args: { high: number; low: number; value: Json };
         Returns: boolean;
@@ -1317,6 +1350,7 @@ export type Database = {
           id: string;
           label: string | null;
           made_seq: number;
+          round_id: string;
           shown_name: string;
           status: string;
           token_hash: string;
@@ -1336,11 +1370,14 @@ export type Database = {
         Returns: boolean;
       };
       brand_rater_open: { Args: { token: string }; Returns: Json };
+      brand_rater_open_round: { Args: { target: string }; Returns: string };
       brand_rater_overview: { Args: never; Returns: Json };
       brand_rater_pool: { Args: { target: string }; Returns: Json[] };
       brand_rater_public_form: { Args: { definition: Json }; Returns: Json };
       brand_rater_results: { Args: never; Returns: Json };
       brand_rater_revoke: { Args: { invite_id: string }; Returns: undefined };
+      brand_rater_round_answers: { Args: { round_id: string }; Returns: number };
+      brand_rater_round_links: { Args: { round_id: string }; Returns: Json };
       brand_rater_state: {
         Args: { expires_at: string; status: string };
         Returns: string;

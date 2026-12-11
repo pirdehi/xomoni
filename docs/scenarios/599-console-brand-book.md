@@ -61,7 +61,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given the brand book's typography
 - When the fonts have loaded
-- Then five typefaces show, Outfit Medium first, each with a line drawn in that typeface, its use and its license
+- Then four typefaces show, Outfit Medium, Gloock, Onest and Vazirmatn, each with a line drawn in that typeface, its use and its license
 - And every font came from xomoni.com
 - Test: apps/web/e2e/console-brand-book.spec.ts
 

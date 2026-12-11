@@ -162,7 +162,7 @@ test.describe('Xomoni’s design material in the console', { tag: ['@task-643'] 
     );
   });
 
-  test('S643-04 the material today: seven colours and three fonts drawn in themselves, all to be replaced', async ({
+  test('S643-04 the material today: seven colours to be replaced, and Sky material’s three fonts drawn in themselves', async ({
     page,
     admin,
     baseURL,
@@ -187,19 +187,24 @@ test.describe('Xomoni’s design material in the console', { tag: ['@task-643'] 
 
     const faces = items(page, 'Fonts');
     await expect(faces).toHaveCount(3);
-    await expect(today).toContainText('Each is on the banned list. Gloock and Onest replace them.');
+    await expect(today).toContainText(
+      'Sky material’s own since #645. Gloock and Onest replaced Fraunces, Inter and Geist, each on the banned list.',
+    );
     await faces.first().scrollIntoViewIfNeeded();
     await page.evaluate(() => document.fonts.ready);
     const families = [
-      ['fraunces', 'Fraunces'],
-      ['inter', 'Inter'],
-      ['geist', 'Geist'],
+      ['gloock', 'Gloock'],
+      ['onest', 'Onest'],
+      ['vazirmatn', 'Vazirmatn'],
     ] as const;
     for (const [i, [id, family]] of families.entries()) {
       const specimen = page.locator(`[data-typeface="${id}"]`);
       await expect(specimen).toHaveText(family);
       expect(await specimen.evaluate((p) => getComputedStyle(p).fontFamily), id).toContain(family);
-      await expect(faces.nth(i)).toContainText('On the banned list; to be replaced');
+      // Gloock is drawn only at display size (ADR-0064).
+      await expect(specimen).toHaveCSS('font-size', '32px');
+      await expect(faces.nth(i)).toContainText('Sky material');
+      await expect(faces.nth(i)).not.toContainText('banned');
     }
     expect(fonts.length).toBeGreaterThan(0);
     expect(new Set(fonts)).toEqual(new Set([new URL(baseURL ?? '').origin]));
@@ -308,9 +313,9 @@ test.describe('Xomoni’s design material in the console', { tag: ['@task-643'] 
     await open(page, admin);
     const faces = items(page, 'Fonts');
     await faces.first().scrollIntoViewIfNeeded();
-    for (const [i, name] of ['Fraunces', 'Inter', 'Geist'].entries()) {
+    for (const [i, name] of ['Gloock', 'Onest', 'Vazirmatn'].entries()) {
       await expect(faces.nth(i).locator('[data-typeface]')).toHaveText(name);
-      await expect(faces.nth(i)).toContainText('On the banned list; to be replaced');
+      await expect(faces.nth(i)).toContainText('Sky material');
     }
     await expect(items(page, 'Colours').filter({ has: page.getByText('Ink, soft', { exact: true }) })).toContainText(
       '#1f3f39',
@@ -535,13 +540,13 @@ test.describe('Xomoni’s design material in the console', { tag: ['@task-643'] 
     await expect.poll(() => broughtUp(second, 'Approved components')).toBe(true);
   });
 
-  test('S643-23 the sky material, being drawn: its colours with their values, its type, corners and icons', async ({
+  test('S643-23 the sky material, its foundations in code: its colours with their values, its type, corners and icons', async ({
     page,
     admin,
   }) => {
     await open(page, admin, `${MATERIALS}#sky`);
     const sky = page.getByRole('region', { name: 'Sky material (the design system)' });
-    await expect(sky.getByText('Being drawn', { exact: true })).toBeVisible();
+    await expect(sky.getByText('Foundations in code', { exact: true })).toBeVisible();
     await expect(sky.getByRole('link', { name: /^Sky material library/ })).toHaveAttribute(
       'href',
       `${CANVAS}#page-library`,

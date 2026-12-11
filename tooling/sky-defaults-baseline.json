@@ -1,0 +1,39 @@
+{
+  "apps/web/src/modules/auth/ui/auth-modal.tsx": {
+    "backdrop-filter": 1
+  },
+  "apps/web/src/modules/auth/ui/auth-window.module.css": {
+    "backdrop-filter": 4,
+    "banned-radius": 1,
+    "pill-radius": 2
+  },
+  "apps/web/src/modules/auth/ui/sky-auth.module.css": {
+    "backdrop-filter": 2,
+    "banned-radius": 1,
+    "pill-radius": 1
+  },
+  "apps/web/src/modules/landing/ui/home-hero.module.css": {
+    "backdrop-filter": 3,
+    "banned-radius": 1,
+    "pill-radius": 1
+  },
+  "apps/web/src/modules/landing/ui/home-steps.module.css": {
+    "backdrop-filter": 4,
+    "banned-radius": 1,
+    "pill-radius": 1
+  },
+  "apps/web/src/modules/landing/ui/home-story.module.css": {
+    "backdrop-filter": 2,
+    "banned-radius": 2,
+    "pill-radius": 5
+  },
+  "apps/web/src/modules/landing/ui/services.module.css": {
+    "backdrop-filter": 2,
+    "banned-radius": 2,
+    "pill-radius": 2
+  },
+  "apps/web/src/shared/ui/site-chrome.tsx": {
+    "backdrop-filter": 5,
+    "banned-radius": 1
+  }
+}

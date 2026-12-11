@@ -54,3 +54,9 @@ export const Space_Grotesk = loader('Space Grotesk');
 export const Oswald = loader('Oswald');
 /** Outfit. */
 export const Outfit = loader('Outfit');
+/** Gloock, Sky material's display font. */
+export const Gloock = loader('Gloock');
+/** Onest, Sky material's interface font. */
+export const Onest = loader('Onest');
+/** Vazirmatn, Sky material's Persian font. */
+export const Vazirmatn = loader('Vazirmatn');

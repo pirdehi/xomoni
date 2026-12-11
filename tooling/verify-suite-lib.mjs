@@ -79,6 +79,7 @@ export function fullSuite(workspaces) {
     script('checks', 'README from the feature registry', 'readme:check'),
     script('checks', 'Test presence', 'tests:check'),
     script('checks', 'User scenarios', 'scenarios:check'),
+    script('checks', 'Sky material: no banned defaults', 'sky:check'),
     script('checks', 'Tooling tests', 'test:tooling'),
     script('checks', 'No remote code (extension build)', 'remote-code:check'),
     ...EXTENSION_PACKAGING.map(inGroup('checks')),

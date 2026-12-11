@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, makeStyles, tokens, typographyStyles } from '@fluentui/react-components';
+import { Badge, makeStyles, mergeClasses, tokens, typographyStyles } from '@fluentui/react-components';
 import { Open12Regular } from '@fluentui/react-icons';
 import Link from 'next/link';
 import { useEffect, type ReactNode } from 'react';
@@ -15,6 +15,7 @@ import {
   MATERIALS_SECTIONS,
   MATERIAL_COLOURS,
   MATERIAL_FONTS,
+  REPLACED_FONTS,
   SKY_CANVAS_PAGE,
   SKY_COLOURS,
   SKY_PROPERTIES,
@@ -22,13 +23,19 @@ import {
   SKY_TYPE,
   TO_DECIDE,
   canvasPageUrl,
-  isBannedFont,
   type ComponentState,
   type DecisionRef,
   type SkyToken,
 } from '../domain/materials';
 import { TYPEFACE_FAMILIES } from './brand-book-fonts';
 import { ConsolePage } from './page-frame';
+
+/**
+ * A paper card in Sky material (ADR-0064), as the overview's tiles: a 1 px soft edge rather than a shadow, and the
+ * class `sky-squircle` from `sky.css` for its corner (the panel's 28 px as a squircle, or the round corner that draws
+ * the same weight where a browser has no `corner-shape`), which a corner set here would outrank.
+ */
+const CARD = { boxShadow: '0 0 0 1px var(--sky-line-soft)', backgroundColor: tokens.colorNeutralBackground1 } as const;
 
 const useStyles = makeStyles({
   contents: {
@@ -74,10 +81,8 @@ const useStyles = makeStyles({
     gap: tokens.spacingVerticalS,
     minWidth: 0,
     margin: 0,
-    padding: tokens.spacingHorizontalL,
-    borderRadius: tokens.borderRadiusLarge,
-    border: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
-    backgroundColor: tokens.colorNeutralBackground1,
+    padding: tokens.spacingHorizontalXL,
+    ...CARD,
     scrollMarginTop: '72px',
   },
   head: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: tokens.spacingHorizontalS },
@@ -110,11 +115,12 @@ const useStyles = makeStyles({
   name: { margin: 0, fontWeight: tokens.fontWeightSemibold, color: tokens.colorNeutralForeground1 },
   note: { margin: 0, color: tokens.colorNeutralForeground2, fontSize: tokens.fontSizeBase200 },
   values: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: tokens.spacingHorizontalS, margin: 0 },
-  code: { fontFamily: 'var(--font-geist-mono), ui-monospace, monospace', color: tokens.colorNeutralForeground1 },
+  code: { fontFamily: "ui-monospace, 'SF Mono', Menlo, Consolas, monospace", color: tokens.colorNeutralForeground1 },
+  // 32 px: Gloock is drawn only at display sizes (ADR-0064).
   specimen: {
     margin: 0,
-    fontSize: '28px',
-    lineHeight: '36px',
+    fontSize: '32px',
+    lineHeight: '40px',
     color: tokens.colorNeutralForeground1,
     overflowWrap: 'anywhere',
   },
@@ -209,7 +215,7 @@ function SkyGroup({ id, title, tokens: group }: { id: string; title: string; tok
       </h3>
       <ul className={s.grid} aria-labelledby={id}>
         {group.map((token) => (
-          <li key={token.name} className={s.card}>
+          <li key={token.name} className={mergeClasses(s.card, 'sky-squircle')}>
             <div className={s.swatch} style={{ backgroundColor: token.hex }} aria-hidden data-sky={token.name}>
               {token.deep && (
                 <span className={s.sample} style={{ color: token.deep }}>
@@ -296,7 +302,7 @@ export function Materials() {
       <Section id="rules" title="Rules decided">
         <ul className={s.stack} aria-label="Rules">
           {DESIGN_RULES.map((rule) => (
-            <li key={rule.id} id={rule.id} className={s.card}>
+            <li key={rule.id} id={rule.id} className={mergeClasses(s.card, 'sky-squircle')}>
               <h3 className={s.h3}>{rule.title}</h3>
               <Decided day={rule.decided} />
               <p className={s.text}>{rule.text}</p>
@@ -354,7 +360,7 @@ export function Materials() {
         </h3>
         <ul className={s.grid} aria-labelledby="sky-type">
           {SKY_TYPE.map((face) => (
-            <li key={face.name} className={s.card}>
+            <li key={face.name} className={mergeClasses(s.card, 'sky-squircle')}>
               <p className={s.name}>{face.name}</p>
               <p className={s.note}>{face.use}</p>
               <p className={s.note}>{face.license}</p>
@@ -366,7 +372,7 @@ export function Materials() {
         </h3>
         <ul className={s.grid} aria-labelledby="sky-properties">
           {SKY_PROPERTIES.map((property) => (
-            <li key={property.title} className={s.card}>
+            <li key={property.title} className={mergeClasses(s.card, 'sky-squircle')}>
               <p className={s.name}>{property.title}</p>
               <p className={s.note}>{property.text}</p>
             </li>
@@ -376,7 +382,9 @@ export function Materials() {
 
       <Section id="today" title="The material today">
         <div className={s.head}>
-          <p className={s.text}>What the home page is painted with now.</p>
+          <p className={s.text}>
+            What the home page is painted with now: its colours, still to be replaced, and its fonts.
+          </p>
           <Badge appearance="tint" color="informative">
             Today, to be replaced by the design system
           </Badge>
@@ -386,7 +394,7 @@ export function Materials() {
         </h3>
         <ul className={s.grid} aria-labelledby="today-colours">
           {MATERIAL_COLOURS.map((colour) => (
-            <li key={colour.name} className={s.card}>
+            <li key={colour.name} className={mergeClasses(s.card, 'sky-squircle')}>
               <div className={s.swatch} style={{ background: colour.paint }} aria-hidden data-swatch={colour.name} />
               <p className={s.name}>{colour.name}</p>
               <p className={s.values}>
@@ -403,21 +411,21 @@ export function Materials() {
         <h3 className={s.h3} id="today-fonts">
           Fonts
         </h3>
-        <p className={s.text}>{`Each is on the banned list. ${FONTS_REPLACED_BY.join(' and ')} replace them.`}</p>
+        <p className={s.text}>
+          {`Sky material’s own since #645. ${FONTS_REPLACED_BY.join(' and ')} replaced ${REPLACED_FONTS.slice(0, -1).join(', ')} and ${REPLACED_FONTS.slice(-1).join('')}, each on the banned list.`}
+        </p>
         <ul className={s.grid} aria-labelledby="today-fonts">
           {MATERIAL_FONTS.map((font) => (
-            <li key={font.id} className={s.card}>
+            <li key={font.id} className={mergeClasses(s.card, 'sky-squircle')}>
               <p className={s.specimen} style={{ fontFamily: TYPEFACE_FAMILIES[font.id] }} data-typeface={font.id}>
                 {font.name}
               </p>
               <p className={s.note}>{font.use}</p>
-              {isBannedFont(font.name) && (
-                <div>
-                  <Badge appearance="tint" color="danger">
-                    On the banned list; to be replaced
-                  </Badge>
-                </div>
-              )}
+              <div>
+                <Badge appearance="tint" color="success">
+                  Sky material
+                </Badge>
+              </div>
             </li>
           ))}
         </ul>
@@ -426,7 +434,7 @@ export function Materials() {
       <Section id="components" title="Approved components">
         <ul className={s.grid} aria-label="Approved components">
           {APPROVED_COMPONENTS.map((component) => (
-            <li key={component.id} id={component.id} className={s.card}>
+            <li key={component.id} id={component.id} className={mergeClasses(s.card, 'sky-squircle')}>
               <h3 className={s.h3}>{component.name}</h3>
               <div>
                 <Badge appearance="tint" color={STATE_COLOURS[component.state]}>

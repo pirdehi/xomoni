@@ -18,7 +18,7 @@ import { ConsolePage } from './page-frame';
 /** Below this width the contents sit above the document instead of beside it. */
 const NARROW = '@media (max-width: 1099px)';
 
-const MONO = 'var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace';
+const MONO = "ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace";
 
 const useStyles = makeStyles({
   layout: {

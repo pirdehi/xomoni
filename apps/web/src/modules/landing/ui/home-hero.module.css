@@ -22,8 +22,8 @@
   --glass: rgb(255 255 255 / 0.3);
   --glass-line: rgb(255 255 255 / 0.55);
   --gutter: clamp(16px, 5.6vw, 80px);
-  --serif: var(--font-hero-serif), Georgia, serif;
-  --sans: var(--font-hero-sans), system-ui, sans-serif;
+  --serif: var(--sky-font-display);
+  --sans: var(--sky-font-ui);
   --arrive: cubic-bezier(0.16, 1, 0.3, 1);
 
   position: relative;
@@ -207,11 +207,8 @@
   margin: 0;
   color: var(--ink);
   font-family: var(--serif);
+  font-synthesis-style: none;
   font-size: clamp(56px, min(6.5vw, 10.4svh), 94px);
-  font-variation-settings:
-    'SOFT' 100,
-    'WONK' 0,
-    'opsz' 144;
   font-weight: 450;
   letter-spacing: -0.02em;
   line-height: 1.02;
@@ -247,7 +244,7 @@
 }
 
 .question em {
-  font-style: italic;
+  font-style: normal;
   font-weight: 400;
 }
 
@@ -410,12 +407,9 @@
   display: block;
   margin-top: 6px;
   color: var(--ink);
-  font-family: var(--serif);
+  font-family: var(--sans);
   font-size: clamp(16px, 1.32vw, 19px);
-  font-variation-settings:
-    'SOFT' 100,
-    'opsz' 48;
-  font-weight: 480;
+  font-weight: 600;
   line-height: 1.2;
   /* Fainter than the current one, still at 4.5:1 on the sky. */
   opacity: 0.8;

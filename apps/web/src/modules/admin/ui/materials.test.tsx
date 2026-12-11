@@ -35,13 +35,13 @@ const externalLinks = () =>
 
 beforeEach(() => {
   resetNavigation();
-  setLocation('/product/materials');
+  setLocation('/product/sky-material');
 });
 
 describe('Materials (#643)', () => {
   it('names the page and links each of its sections, in order', () => {
     render(<Materials />);
-    expect(screen.getByRole('heading', { level: 1, name: 'Materials' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Sky material' })).toBeInTheDocument();
     const contents = within(screen.getByRole('navigation', { name: 'On this page' })).getAllByRole('link');
     expect(contents.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['Status', '#status'],
@@ -269,24 +269,24 @@ describe('Materials opened at a section', () => {
   });
   afterEach(() => {
     vi.restoreAllMocks();
-    window.history.replaceState(null, '', '/product/materials');
+    window.history.replaceState(null, '', '/product/sky-material');
   });
 
   it('brings the section the address names into view once the page is drawn', () => {
-    window.history.replaceState(null, '', '/product/materials#sky');
+    window.history.replaceState(null, '', '/product/sky-material#sky');
     render(<Materials />);
     expect(scrolled.map((element) => element.id)).toEqual(['sky']);
   });
 
   it('brings a rule into view by its own anchor', () => {
-    window.history.replaceState(null, '', '/product/materials#rule-light-by-default');
+    window.history.replaceState(null, '', '/product/sky-material#rule-light-by-default');
     render(<Materials />);
     expect(scrolled.map((element) => element.id)).toEqual(['rule-light-by-default']);
   });
 
   it('moves nowhere for no anchor, an anchor the page lacks, markup, or an anchor that can’t be decoded', () => {
     for (const hash of ['', '#', '#nowhere', '#%3Cimg%20src%3Dx%3E', '#%E0%A4%A', '#status,#rules']) {
-      window.history.replaceState(null, '', `/product/materials${hash}`);
+      window.history.replaceState(null, '', `/product/sky-material${hash}`);
       const { unmount } = render(<Materials />);
       unmount();
     }

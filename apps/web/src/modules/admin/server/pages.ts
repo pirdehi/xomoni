@@ -94,7 +94,7 @@ export async function requireBrandBookPage(deps?: ConsoleDeps): Promise<void> {
   await requireSuperadmin(CONSOLE_PATHS.brandBook, deps);
 }
 
-/** The materials page's access check (#643): the page holds no data of its own, only who may see it. */
-export async function requireMaterialsPage(deps?: ConsoleDeps): Promise<void> {
-  await requireSuperadmin(CONSOLE_PATHS.materials, deps);
+/** The Sky material page's access check (#643): the page holds no data of its own, only who may see it. */
+export async function requireSkyMaterialPage(deps?: ConsoleDeps): Promise<void> {
+  await requireSuperadmin(CONSOLE_PATHS.skyMaterial, deps);
 }

@@ -261,8 +261,8 @@ export function Materials() {
   }, []);
   return (
     <ConsolePage
-      title="Materials"
-      description="Xomoni’s design material and design system in one place: what is decided, what is in use today, and what is still open."
+      title="Sky material"
+      description="Xomoni’s design system and design material in one place: what is decided, what is in use today, and what is still open."
     >
       <nav aria-label="On this page">
         <ul className={s.contents}>

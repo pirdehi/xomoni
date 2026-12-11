@@ -12,7 +12,7 @@ import {
   loadUsersPage,
   requireBrandBookPage,
   requireDocumentsPage,
-  requireMaterialsPage,
+  requireSkyMaterialPage,
 } from './pages';
 
 vi.mock('@/shared/supabase/server', () => ({ createServerSupabase: vi.fn() }));
@@ -128,7 +128,7 @@ describe('console page data (#516)', () => {
       loadRoadmapPage(d),
       requireDocumentsPage(d),
       requireBrandBookPage(d),
-      requireMaterialsPage(d),
+      requireSkyMaterialPage(d),
     ]) {
       expect(await redirectOf(work)).toBe('not-found');
     }
@@ -145,7 +145,7 @@ describe('console page data (#516)', () => {
     expect(await redirectOf(requireDocumentsPage(d))).toBe('/product/login?next=%2Fproduct%2Fdocuments');
     expect(await redirectOf(loadRoadmapPage(d))).toBe('/product/login?next=%2Fproduct%2Froadmap');
     expect(await redirectOf(requireBrandBookPage(d))).toBe('/product/login?next=%2Fproduct%2Fbrand-book');
-    expect(await redirectOf(requireMaterialsPage(d))).toBe('/product/login?next=%2Fproduct%2Fmaterials');
+    expect(await redirectOf(requireSkyMaterialPage(d))).toBe('/product/login?next=%2Fproduct%2Fsky-material');
   });
 });
 

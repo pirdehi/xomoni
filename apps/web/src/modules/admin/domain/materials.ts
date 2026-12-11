@@ -1,4 +1,4 @@
-// Xomoni's design material, as the console shows it at `/product/materials` (#643): where the design system stands,
+// Xomoni's design material, as the console's Sky material page shows it at `/product/sky-material` (#643): where the design system stands,
 // the rules decided for it, what the home page is painted with today, the components approved so far and what is
 // still open. Everything here is plain data, so a decision changes this file and never the page's layout. The design
 // itself is drawn on the design canvas first, approved, then built: this page records each step once it is taken.

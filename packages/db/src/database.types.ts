@@ -619,18 +619,21 @@ export type Database = {
           closed_at: string | null;
           id: string;
           opened_at: string;
+          seq: number;
           user_id: string;
         };
         Insert: {
           closed_at?: string | null;
           id?: string;
           opened_at?: string;
+          seq?: never;
           user_id: string;
         };
         Update: {
           closed_at?: string | null;
           id?: string;
           opened_at?: string;
+          seq?: never;
           user_id?: string;
         };
         Relationships: [];

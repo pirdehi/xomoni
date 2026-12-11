@@ -6,7 +6,8 @@
 //
 // The durations come from a CI run (`tooling/e2e-durations.mjs`) and live in tooling/e2e-durations.json. A file with
 // no duration yet, a new one, counts as the median, so it is still run, once. The list of files is read from the disk,
-// never from the durations, so no spec file can be left out.
+// never from the durations, so no spec file can be left out. CI's `changes` job balances its parts with `balance`
+// (tooling/ci-changes-lib.mjs), over every file or, on a pull request, the files it can affect (#664).
 import { readdirSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 

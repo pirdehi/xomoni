@@ -1,5 +1,9 @@
-// Prints the spec files one part of a browser-test suite runs in CI, comma-separated (#657): see
-// tooling/e2e-shards-lib.mjs. CI's e2e parts pass them to Playwright as E2E_FILES.
+// Prints the spec files one part of a browser-test suite runs when CI runs every file (#657): see
+// tooling/e2e-shards-lib.mjs. CI's `changes` job puts the same files in each part of its matrix (tooling/ci-changes.mjs,
+// with the same `balance`; a test holds them equal), which the e2e parts pass to Playwright as E2E_FILES; a pull
+// request's parts hold only the files it can affect (#664). This is for a look at the parts, or a part run locally:
+//
+//   E2E_FILES="$(node tooling/e2e-shard.mjs website 2/8)" npx playwright test   (in apps/web)
 //
 //   node tooling/e2e-shard.mjs website 2/8     the website's second part of eight
 //   node tooling/e2e-shard.mjs extension 1/3   the extension's first part of three

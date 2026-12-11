@@ -167,11 +167,13 @@ jobs:
           echo "$NOTE"
           test "$NEEDED" = true && test "$RESULT" = success
 
-  # Which browser tests this run needs (#563, ADR-0055, tooling/ci-changes.mjs). A pull request runs the website's
-  # suite for a change under apps/web, the extension's for one under apps/extension or apps/web/e2e/extension, both for
-  # what they share (packages, supabase, the lockfile, root configs, .github, tooling, the e2e helpers and Playwright's
-  # configs) or a path no rule names, and neither for documentation; and none in Edge. A push to main, a merge queue,
-  # the nightly run and the release run everything, in both browsers. The outputs are the matrices of the parts below.
+  # Which browser tests this run needs (#563, #664, ADR-0055, tooling/ci-changes.mjs). A pull request runs only the
+  # spec files its changes can affect, by the import graph of apps/web and the pages each spec file visits
+  # (tooling/e2e-affected-lib.mjs), in as many parts as their recorded time needs, and none in Edge; what the graph
+  # can't place (packages, supabase, the lockfile, root configs, .github, tooling, the root layout, proxy.ts, shared/,
+  # Playwright's configs) runs its suite whole, and documentation runs nothing. A push to main, a merge queue, the
+  # nightly run and the release run everything, in both browsers. The outputs are the matrices of the parts below, each
+  # part with its files; the job's summary lists the selected files and why each runs.
   changes:
     name: changes
     runs-on: ubuntu-latest
@@ -186,10 +188,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # The whole history, so git can compare the pull request's head with its base.
+          # The whole history, so git can compare the pull request's head with its base; the website and its tests,
+          # for the graph.
           fetch-depth: 0
           persist-credentials: false
-          sparse-checkout: tooling
+          sparse-checkout: |
+            tooling
+            apps/web
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: 22
@@ -259,10 +264,10 @@ jobs:
   # shard with its own Supabase, so its one worker shares an Auth server and an inbox with no other; and the built
   # extension on x.com pages served from synthetic fixtures with no network (ADR-0040), which needs neither the site
   # nor Supabase. Each part fails on a failed flow, a blocked policy or a serious accessibility violation (axe). The
-  # parts are the `changes` job's: the website's tests in eight shards (#423, #548, #563, #619, #622), the extension's in three, each
-  # shard's files chosen by tooling/e2e-shard.mjs so that the shards take about the same time (#657), with
-  # four workers each (playwright.extension.config.ts, ADR-0055). The gate below, `e2e`, is what branch protection
-  # requires.
+  # parts are the `changes` job's: on a push to main, the website's tests in eight shards (#423, #548, #563, #619, #622)
+  # and the extension's in three, with four workers each (playwright.extension.config.ts, ADR-0055); on a pull request,
+  # the files its change can affect, in as many parts as they need (#664). Each part's files are chosen so that the
+  # parts take about the same time (#657). The gate below, `e2e`, is what branch protection requires.
   e2e-parts:
     name: e2e (${{ matrix.part }})
     needs: [changes, build-site]
@@ -370,12 +375,12 @@ jobs:
         env:
           SUITE: ${{ matrix.suite }}
           SHARD: ${{ matrix.shard }}
+          # This part's files, from `changes` (#664): the files the run needs, balanced by each one's recorded duration
+          # (#657), rather than Playwright's own sharding, which cuts by test count in file order. Never empty: an empty
+          # list would mean every file, and apps/web/e2e/support/part-files.ts refuses it.
+          E2E_FILES: ${{ matrix.files }}
           XOMONI_E2E_PREBUILT: '1'
-        # This part's files, balanced by each file's recorded duration (#657, tooling/e2e-shard.mjs), rather than
-        # Playwright's own sharding, which cuts by test count in file order and left one part twice as long as another.
         run: |
-          E2E_FILES="$(node ../../tooling/e2e-shard.mjs "$SUITE" "$SHARD")"
-          export E2E_FILES
           echo "Files in part $SHARD: $E2E_FILES"
           if [ "$SUITE" = website ]; then npx playwright test
           else npx playwright test -c playwright.extension.config.ts; fi
@@ -504,12 +509,12 @@ jobs:
         env:
           SUITE: ${{ matrix.suite }}
           SHARD: ${{ matrix.shard }}
+          # This part's files, from `changes` (#664): the files the run needs, balanced by each one's recorded duration
+          # (#657), rather than Playwright's own sharding, which cuts by test count in file order. Never empty: an empty
+          # list would mean every file, and apps/web/e2e/support/part-files.ts refuses it.
+          E2E_FILES: ${{ matrix.files }}
           XOMONI_E2E_PREBUILT: '1'
-        # This part's files, balanced by each file's recorded duration (#657, tooling/e2e-shard.mjs), rather than
-        # Playwright's own sharding, which cuts by test count in file order and left one part twice as long as another.
         run: |
-          E2E_FILES="$(node ../../tooling/e2e-shard.mjs "$SUITE" "$SHARD")"
-          export E2E_FILES
           echo "Files in part $SHARD: $E2E_FILES"
           if [ "$SUITE" = website ]; then npx playwright test
           else npx playwright test -c playwright.extension.config.ts; fi

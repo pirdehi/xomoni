@@ -10,6 +10,18 @@ import { fileURLToPath } from 'node:url';
 import { DATABASE_PATHS, databaseOutputs, databasePlan, touchesDatabase } from './ci-database-lib.mjs';
 
 const SCRIPT = join(resolve(dirname(fileURLToPath(import.meta.url))), 'ci-changes.mjs');
+/** A small website with spec files of both suites, which the `changes` job needs to plan the browser tests (#664). */
+const SITE = JSON.parse(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'fixtures/e2e-affected/site.json'), 'utf8'),
+).files;
+
+/** Writes the small website into `cwd`. */
+function writeSite(cwd) {
+  for (const [path, text] of Object.entries(SITE)) {
+    mkdirSync(dirname(join(cwd, path)), { recursive: true });
+    writeFileSync(join(cwd, path), text);
+  }
+}
 
 describe('which changes the database checks read', () => {
   it('counts the migrations, tests and config, and the generated types', () => {
@@ -141,6 +153,7 @@ describe('tooling/ci-changes.mjs writes the database plan beside the browser tes
     git('config', 'user.name', 'Test');
     git('config', 'commit.gpgsign', 'false');
     write('README.md');
+    writeSite(cwd);
     git('add', '.');
     git('commit', '-q', '-m', 'base');
     const base = git('rev-parse', 'HEAD');
@@ -153,7 +166,7 @@ describe('tooling/ci-changes.mjs writes the database plan beside the browser tes
   it('runs the checks for a pull request that changes a migration, and not for one that changes the website', () => {
     for (const [files, needed] of [
       [['supabase/migrations/1_a.sql'], 'true'],
-      [['apps/web/src/a.tsx'], 'false'],
+      [['apps/web/src/modules/landing/ui/hero.tsx'], 'false'],
     ]) {
       const { cwd, base, head } = repository(files);
       try {
@@ -171,6 +184,7 @@ describe('tooling/ci-changes.mjs writes the database plan beside the browser tes
 
   it("runs them for a push without reading git, and for a pull request whose files can't be read", () => {
     const cwd = mkdtempSync(join(tmpdir(), 'xomoni-ci-database-nogit-'));
+    writeSite(cwd);
     try {
       assert.equal(run(cwd, 'push', null).values.database, 'true');
       const missing = { base: { sha: 'a'.repeat(40) }, head: { sha: 'b'.repeat(40) } };

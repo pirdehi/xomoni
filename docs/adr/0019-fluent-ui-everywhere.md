@@ -6,6 +6,7 @@
 One exception since 2026-12-04: the home page's hero, a painting rendered on the server with its own palette and one CSS Module ([ADR-0053](0053-the-home-hero-is-a-painting.md)).
 
 _Amended on 2026-12-11 by [ADR-0064](0064-sky-material-xomonis-own-design-system.md):_ Fluent stays the component engine of xomoni.com, restyled as Sky material, Xomoni's own design system. The website's themes are `skyLightTheme` and `skyDarkTheme` (`@xomoni/fluent-theme/sky`): night as the primary action instead of Xomoni's blue (decision 2), Sky's own status colours from its hours (decision 3), Sky's corners, lift and focus, and Onest. The extension keeps the themes below until it is simplified. Fluent's icons are replaced by Sky material's, component by component.
+_Amended on 2026-12-11 by [ADR-0065](0065-the-website-opens-light-the-person-chooses.md):_ xomoni.com no longer follows the operating system's theme; it is light for anyone not signed in, and a signed-in person chooses Light, Dark or System on their account page.
 
 ## Context
 

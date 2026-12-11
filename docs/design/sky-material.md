@@ -58,7 +58,7 @@ Pale matte washes, each with its own deep tone for the text or icon on it:
 
 ### Dark
 
-Dark is only ever a signed-in person's choice.
+Dark is only ever a signed-in person's choice: Light, Dark or System on their account page, light for everyone else ([ADR-0065](../adr/0065-the-website-opens-light-the-person-chooses.md)).
 
 - Ground `#161B3D`; surface `#1F2650`, surface 2 `#283063`; line `#3A4378`.
 - Text `#F3F5F8`, text soft `#B9C0D6`.

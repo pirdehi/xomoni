@@ -48,7 +48,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 - Given the Sky material page at Rules decided
 - When the super-admin reads the rules
 - Then seven rules show, each decided on 2026-12-11, the direction chosen, Time of day, first, with the fourteen banned
-  defaults of the AI look, the logo's five colours by name and value, and the theme rule's link to ADR-0064
+  defaults of the AI look, the logo's five colours by name and value, and the theme rule's link to ADR-0065
 - Test: apps/web/e2e/console-materials.spec.ts
 
 ## S643-04 · happy

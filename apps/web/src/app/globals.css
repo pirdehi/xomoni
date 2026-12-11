@@ -87,10 +87,6 @@
   }
 }
 
-:root {
-  color-scheme: light dark;
-}
-
 html {
   scroll-behavior: smooth;
 }
@@ -106,11 +102,22 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-@media (prefers-color-scheme: dark) {
-  body {
-    background: var(--sky-dark-ground);
-    color: var(--sky-dark-text);
-  }
+/*
+  The site opens light; a signed-in person chooses Dark or System (#640, ADR-0065). The head's script sets
+  `data-theme` on <html> before the first paint, so these follow the choice, never the operating system alone. Dark is
+  Sky material's night ground and text (ADR-0064).
+*/
+:root {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+:root[data-theme='dark'] body {
+  background: var(--sky-dark-ground);
+  color: var(--sky-dark-text);
 }
 
 /*

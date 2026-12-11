@@ -14,6 +14,7 @@ import {
 import { BillingPagesProvider } from '@/shared/ui/billing-pages';
 import { SiteFluentProvider } from '@/shared/ui/fluent-provider';
 import { SKY_FONT_CLASSES } from '@/shared/ui/sky-fonts';
+import { ThemeSession } from '@/shared/ui/theme-session';
 import '@xomoni/sky-material/sky.css';
 import './globals.css';
 
@@ -33,12 +34,11 @@ export const metadata: Metadata = {
   twitter: { card: 'summary_large_image' },
 };
 
-export const viewport: Viewport = {
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: SKY_PAGE_BACKGROUND.light },
-    { media: '(prefers-color-scheme: dark)', color: SKY_PAGE_BACKGROUND.dark },
-  ],
-};
+/**
+ * The browser bar's colour: Sky material's light page (mist), as the site opens light whatever the system prefers
+ * (#640); a signed-in person's Dark changes it in the page (`applyThemePreference`).
+ */
+export const viewport: Viewport = { themeColor: SKY_PAGE_BACKGROUND.light };
 
 /**
  * Root layout: Sky material's fonts and tokens (`sky.css`, ADR-0064), theme color, Fluent UI with server-rendered styles (ADR-0019) and the page shell, and one sign-in
@@ -47,13 +47,17 @@ export const viewport: Viewport = {
  * (`BILLING_PAGES`, #420). The `auth` slot holds the sign-in window over whatever page a visitor is on, when the client
  * router goes to one of the window's addresses: `/login`, `/signup`, `/forgot-password` or the code page (#605, #606,
  * #608, ADR-0059); otherwise it is empty. `data-scroll-behavior="smooth"` tells Next.js that the page scrolls smoothly
- * (`globals.css`), so a move to another page jumps to its top at once rather than gliding up (#617).
+ * (`globals.css`), so a move to another page jumps to its top at once rather than gliding up (#617). The site is light
+ * for anyone not signed in (#640, ADR-0065): `ThemeSession` puts a script in the page's head that draws the page,
+ * before the first paint, in the theme a signed-in person chose on their account page, and keeps the signed-in mark it
+ * reads. The script changes `<html>`'s attributes before React hydrates, hence `suppressHydrationWarning` there.
  */
 export default function RootLayout({ children, auth }: LayoutProps<'/'>) {
   return (
-    <html lang="en" data-scroll-behavior="smooth" className={SKY_FONT_CLASSES}>
+    <html lang="en" data-scroll-behavior="smooth" className={SKY_FONT_CLASSES} suppressHydrationWarning>
       <body>
         <ExtensionSessionSync />
+        <ThemeSession />
         <BillingPagesProvider on={billingPagesOn()}>
           <SiteFluentProvider>
             {children}

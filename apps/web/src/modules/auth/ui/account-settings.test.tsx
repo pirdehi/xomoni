@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetNavigation, setLocation } from '@test/fakes/navigation';
@@ -8,6 +8,7 @@ import { browserAuth } from '../client/auth';
 import { AUTH_ERROR_MESSAGES } from '../domain/auth-error';
 import { PASSWORD_REQUIREMENTS } from '../domain/credentials';
 import type { AccountDetails } from '../domain/viewer';
+import { setThemeAccount } from '@/shared/ui/theme';
 import { AccountSettings } from './account-settings';
 
 vi.mock('../client/auth', () => ({
@@ -89,8 +90,32 @@ describe('AccountSettings', () => {
       render(<AccountSettings account={WITH_APP} />);
 
       const names = screen.getAllByRole('region').map((r) => r.getAttribute('aria-labelledby'));
-      expect(names).toEqual(['sign-in-email', 'password', 'two-step-verification', 'sessions']);
+      expect(names).toEqual(['sign-in-email', 'password', 'two-step-verification', 'appearance', 'sessions']);
       expect(screen.getByRole('list', { name: 'Your authenticator apps' })).toHaveTextContent('Phone');
+    });
+
+    it('lets the signed-in person choose the site’s theme, Light until they do (#640)', async () => {
+      const account = '4b7c1f3e-0000-4000-8000-000000000001';
+      window.localStorage.clear();
+      document.documentElement.removeAttribute('data-theme');
+      document.cookie = 'sb-test-auth-token=base64-session; Path=/';
+      setThemeAccount(account);
+      render(<AccountSettings account={ACCOUNT} />);
+
+      const appearance = screen.getByRole('region', { name: 'Appearance' });
+      expect(appearance).toHaveTextContent('Xomoni is light unless you choose otherwise.');
+      expect(appearance).toHaveTextContent('signed out, the site is light');
+      const theme = within(appearance).getByRole('radiogroup', { name: 'Theme' });
+      expect(within(theme).getByRole('radio', { name: 'Light' })).toBeChecked();
+      await userEvent.click(within(theme).getByRole('radio', { name: 'Dark' }));
+      expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+      expect(window.localStorage.getItem(`xomoni-theme:${account}`)).toBe('dark');
+
+      document.cookie = 'sb-test-auth-token=; Path=/; Max-Age=0';
+      act(() => setThemeAccount(null));
+      expect(document.documentElement).toHaveAttribute('data-theme', 'light');
+      window.localStorage.clear();
+      document.documentElement.removeAttribute('data-theme');
     });
 
     it('signs out every session of the account from the Sessions section', () => {

@@ -110,7 +110,8 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a signed-in person
 - When they go through Activity, Audience, Reports and Browsers
-- Then the pages talk only to xomoni.com and its database, and the only cookies are the session's
+- Then the pages talk only to xomoni.com and its database, and the only cookies are the session's and the theme's
+  signed-in marker, which holds the account's id and nothing else (#640)
 - Test: apps/web/e2e/private-by-design.spec.ts
 
 ## S143-13 · happy

@@ -107,9 +107,9 @@ describe('the rules decided (#643)', () => {
   it('records the theme rule with its issue, pull request and ADR', () => {
     const rule = DESIGN_RULES.find((each) => each.id === 'rule-light-by-default')!;
     expect(rule.text).toContain('Account → Appearance');
-    expect(rule.refs?.map((ref) => ref.label)).toEqual(['Issue #640', 'PR #641', 'ADR-0064']);
+    expect(rule.refs?.map((ref) => ref.label)).toEqual(['Issue #640', 'PR #641', 'ADR-0065']);
     expect(rule.refs?.[2]?.href).toBe(
-      'https://github.com/pirdehi/xomoni/blob/main/docs/adr/0064-the-website-opens-light-the-person-chooses.md',
+      'https://github.com/pirdehi/xomoni/blob/main/docs/adr/0065-the-website-opens-light-the-person-chooses.md',
     );
   });
 

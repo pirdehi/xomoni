@@ -149,7 +149,7 @@ export const DESIGN_RULES: readonly DesignRule[] = [
     title: 'Light by default',
     text: 'The site is light for everyone signed out. Only a signed-in person chooses Light, Dark or System, in Account → Appearance. There is no theme control in the header or the footer.',
     decided: DECIDED_2026_12_11,
-    refs: [issueRef(640), pullRef(641), adrRef('0064', 'the-website-opens-light-the-person-chooses')],
+    refs: [issueRef(640), pullRef(641), adrRef('0065', 'the-website-opens-light-the-person-chooses')],
   },
   {
     id: 'rule-one-by-one',

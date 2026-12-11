@@ -8,6 +8,7 @@ import { browserAuth } from '../client/auth';
 import { AUTH_ERROR_MESSAGES, type AuthFailure } from '../domain/auth-error';
 import { ROUTES } from '../domain/routes';
 import type { AccountDetails } from '../domain/viewer';
+import { ThemeSwitch } from '@/shared/ui/theme-switch';
 import { AccountSection } from './account-layout';
 import { CaptchaStatus, useCaptcha } from './captcha';
 import { PasswordField, SubmitButton, TextField } from './fields';
@@ -40,8 +41,8 @@ const NOTICES: Record<string, string> = {
 };
 
 /**
- * The account page: sign-in email, password, two-step verification (#173), sign-out here or everywhere. Account
- * deletion is a separate section.
+ * The account page: sign-in email, password, two-step verification (#173), the site's theme (#640), sign-out here or
+ * everywhere. Account deletion is a separate section.
  */
 export function AccountSettings({ account }: { account: AccountDetails }) {
   const s = useStyles();
@@ -71,8 +72,24 @@ export function AccountSettings({ account }: { account: AccountDetails }) {
       <ChangeEmail account={account} />
       <ChangePassword account={account} />
       <TwoFactorSection email={account.email} factors={account.secondFactors} />
+      <Appearance />
       <Sessions />
     </div>
+  );
+}
+
+/**
+ * The site's theme for the signed-in person in this browser (#640, ADR-0065): Light unless they choose Dark or System.
+ * The only place the choice is made: signed out, the site is light.
+ */
+function Appearance() {
+  return (
+    <AccountSection
+      title="Appearance"
+      description="Xomoni is light unless you choose otherwise. Choose Dark, or System to follow your computer's setting. Your choice applies while you're signed in on this browser; signed out, the site is light."
+    >
+      <ThemeSwitch />
+    </AccountSection>
   );
 }
 

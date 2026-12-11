@@ -156,9 +156,9 @@ test.describe('Xomoni’s design material in the console', { tag: ['@task-643'] 
       'Blue#2E90FA',
       'Ink#121514',
     ]);
-    await expect(rules.nth(4).getByRole('link', { name: /^ADR-0064/ })).toHaveAttribute(
+    await expect(rules.nth(4).getByRole('link', { name: /^ADR-0065/ })).toHaveAttribute(
       'href',
-      'https://github.com/pirdehi/xomoni/blob/main/docs/adr/0064-the-website-opens-light-the-person-chooses.md',
+      'https://github.com/pirdehi/xomoni/blob/main/docs/adr/0065-the-website-opens-light-the-person-chooses.md',
     );
   });
 

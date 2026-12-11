@@ -21,6 +21,12 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Changed
 
+- **The website is light, and once signed in you can choose Dark** (#640, [ADR-0065](docs/adr/0065-the-website-opens-light-the-person-chooses.md)). xomoni.com is light, even when your computer is in dark mode.
+  - Signed in, choose *Light*, *Dark* or *System* (to follow your computer) under *Appearance* on your account page. There is no theme control in the footer.
+  - Your choice holds on every page and open tab while you are signed in, drawn from the first moment a page appears, with no flash of the other theme. When you sign out, or your session ends, the site is light again; your choice comes back when you sign in.
+  - It is kept in this browser, for your account only, and never leaves it. The home page's painting looks the same in either theme.
+  - *Dark* is Sky material's night: a deep night-blue page with light text.
+  - While you are signed in, one small cookie holds only your account's id, so each page opens in your theme; the privacy policy now names it.
 - **Xomoni's own look, Sky material** (#645, [ADR-0064](docs/adr/0064-sky-material-xomonis-own-design-system.md)). xomoni.com moves to Xomoni's own design system, so it no longer looks like the defaults AI tools pick.
   - Main buttons are night blue with light words, pages stand on a soft mist with white cards, and text is a deep ink.
   - Buttons, fields and menus have small, near-square corners, and nothing has a blurred shadow.

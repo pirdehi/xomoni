@@ -136,7 +136,7 @@ describe('Materials (#643)', () => {
     ).toEqual([
       'https://github.com/pirdehi/xomoni/issues/640',
       'https://github.com/pirdehi/xomoni/pull/641',
-      'https://github.com/pirdehi/xomoni/blob/main/docs/adr/0064-the-website-opens-light-the-person-chooses.md',
+      'https://github.com/pirdehi/xomoni/blob/main/docs/adr/0065-the-website-opens-light-the-person-chooses.md',
     ]);
   });
 

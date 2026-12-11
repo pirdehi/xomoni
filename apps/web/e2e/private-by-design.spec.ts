@@ -154,7 +154,7 @@ test.describe('private by design: xomoni.com', { tag: '@task-143' }, () => {
     context,
   }) => {
     const email = uniqueEmail('private');
-    await createConfirmedUser(email, PASSWORD);
+    const userId = await createConfirmedUser(email, PASSWORD);
     const seen = origins(context);
     await page.goto('/login');
     // The sign-in form's bot check comes from Cloudflare: the one other site, and only on the forms.
@@ -165,9 +165,14 @@ test.describe('private by design: xomoni.com', { tag: '@task-143' }, () => {
       await expect(liveStatus(page, 'Live')).toBeVisible();
     }
     expect([...seen].filter((origin) => !OWN_ORIGINS().has(origin))).toEqual([]);
-    const cookies = (await context.cookies()).map((c) => c.name);
-    expect(cookies.length).toBeGreaterThan(0);
-    for (const name of cookies) expect(name).toMatch(/^sb-[\w-]+-auth-token(\.\d+)?$/);
+    const cookies = await context.cookies();
+    const session = cookies.filter((c) => /^sb-[\w-]+-auth-token(\.\d+)?$/.test(c.name));
+    expect(session.length).toBeGreaterThan(0);
+    // Besides the session, only the theme's signed-in marker (#640, ADR-0065): it holds the account's id, which the
+    // session cookie already carries, and nothing else.
+    expect(cookies.filter((c) => !session.includes(c)).map((c) => [c.name, c.value])).toEqual([
+      ['xomoni-signed-in', userId],
+    ]);
   });
 
   test('S143-13 the privacy page says what stays on the computer and what xomoni.com keeps', async ({ page }) => {

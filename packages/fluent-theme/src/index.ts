@@ -93,8 +93,8 @@ export function xomoniDarkTheme(fontFamily = XOMONI_FONT): Theme {
 
 /**
  * A theme's tokens as CSS custom property declarations (`--colorNeutralBackground1: #fcfcfb; …`), the same variables
- * Fluent's provider sets. Server-rendered pages put the dark theme's under `@media (prefers-color-scheme: dark)`, so
- * the first paint already matches the visitor's system, with no flash before the browser knows it.
+ * Fluent's provider sets. xomoni.com puts the dark theme's under `html[data-theme="dark"]`, which its head script sets
+ * before the first paint when the person chose Dark (ADR-0065), so a server-rendered page never flashes the wrong theme.
  */
 export function themeVariables(theme: Theme): string {
   return Object.entries(theme)

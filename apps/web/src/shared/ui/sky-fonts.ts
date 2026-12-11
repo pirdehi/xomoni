@@ -6,7 +6,10 @@
 // them. Vazirmatn isn't: its Arabic files load only when a page shows Persian.
 import { Gloock, Onest, Vazirmatn } from 'next/font/google';
 
-// `next/font` needs each call at the module's top level, with its options written out.
+// `next/font` needs each call at the module's top level, with its options written out. Onest and Vazirmatn name no
+// fallback and no metric-matched fallback face, so each variable is the family alone: a system font listed there would
+// come before Vazirmatn in the interface's stack and, on Windows and Linux, whose system fonts have Arabic, draw Persian
+// in place of it. The stacks below and in `sky.css` put the system fonts after Vazirmatn instead.
 const gloock = Gloock({
   weight: '400',
   subsets: ['latin'],
@@ -18,14 +21,14 @@ const onest = Onest({
   subsets: ['latin'],
   display: 'swap',
   variable: '--font-sky-ui',
-  fallback: ['system-ui', 'sans-serif'],
+  adjustFontFallback: false,
 });
 const vazirmatn = Vazirmatn({
   subsets: ['arabic', 'latin'],
   display: 'swap',
   preload: false,
   variable: '--font-sky-fa',
-  fallback: ['system-ui', 'sans-serif'],
+  adjustFontFallback: false,
 });
 
 /**

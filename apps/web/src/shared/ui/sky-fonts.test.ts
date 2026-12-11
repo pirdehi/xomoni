@@ -30,4 +30,15 @@ describe('Sky material’s fonts on xomoni.com (ADR-0064)', () => {
     expect(source).toMatch(/Vazirmatn\(\{[^}]*preload: false/);
     expect(source).toMatch(/variable: '--font-sky-display'/);
   });
+
+  it('names no system font inside Onest’s or Vazirmatn’s variable, so Persian reaches Vazirmatn first', () => {
+    // A fallback there would sit before Vazirmatn in the interface's stack; on Windows and Linux it has Arabic glyphs.
+    const source = readFileSync(path.join(import.meta.dirname, 'sky-fonts.ts'), 'utf8').replace(/^\/\/.*$/gm, '');
+    for (const family of ['Onest', 'Vazirmatn']) {
+      const call = new RegExp(`${family}\\(\\{([^}]*)\\}\\)`).exec(source)?.[1] ?? '';
+      expect(call, family).toMatch(/adjustFontFallback: false/);
+      expect(call, family).not.toMatch(/fallback:/);
+    }
+    expect(SKY_UI_FONT.indexOf('var(--font-sky-fa)')).toBeLessThan(SKY_UI_FONT.indexOf('system-ui'));
+  });
 });

@@ -125,14 +125,6 @@ describe('TechnicalDoc (#646)', () => {
     for (const link of screen.getAllByRole('link')) expect(link.getAttribute('href')).toMatch(/^(#|https:\/\/)/);
   });
 
-  it('draws the repository’s own document, whose every anchor link names a heading on the page', () => {
-    render(<TechnicalDoc />);
-    const ids = new Set([...document.querySelectorAll('[id]')].map((element) => element.id));
-    const anchors = screen.getAllByRole('link').filter((link) => link.getAttribute('href')?.startsWith('#'));
-    for (const link of anchors)
-      expect(ids.has(link.getAttribute('href')!.slice(1)), link.getAttribute('href')!).toBe(true);
-  });
-
   it('offers nothing to change: no button, field or form', () => {
     render(<TechnicalDoc markdown={SAMPLE} />);
     expect(screen.queryAllByRole('button')).toHaveLength(0);

@@ -11,6 +11,6 @@ package-lock.json
 supabase/.temp/
 supabase/.branches/
 # The technical document's Markdown as a string, written by `npm run technical-doc` (#646).
-apps/web/src/modules/admin/domain/technical-doc-source.ts
+apps/web/src/modules/admin/server/technical-doc-source.ts
 # Email templates are hand-tuned HTML for mail clients.
 supabase/templates/

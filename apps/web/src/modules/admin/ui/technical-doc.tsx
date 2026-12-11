@@ -12,7 +12,7 @@ import {
   type Inline,
   type ListBlock,
 } from '../domain/markdown';
-import { TECHNICAL_DOC_MARKDOWN, TECHNICAL_DOC_PATH } from '../domain/technical-doc-source';
+import { TECHNICAL_DOC_PATH } from '../domain/technical-doc';
 import { ConsolePage } from './page-frame';
 
 /** Below this width the contents sit above the document instead of beside it. */
@@ -329,7 +329,7 @@ function Blocks({ blocks }: { blocks: readonly Block[] }) {
  * GitHub, drawn as the console's own blocks, never as HTML. Its contents sit beside it (above it on a narrow screen),
  * its anchors are GitHub's, and its relative links open the repository's files on GitHub in a new tab.
  */
-export function TechnicalDoc({ markdown = TECHNICAL_DOC_MARKDOWN }: { markdown?: string }) {
+export function TechnicalDoc({ markdown }: { markdown: string }) {
   const s = useStyles();
   const { body, toc } = useMemo(() => {
     const blocks = parseMarkdown(markdown, TECHNICAL_DOC_PATH);

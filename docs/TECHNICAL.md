@@ -151,7 +151,7 @@ Root scripts (run from the repository root):
 | `npm run scenarios:check` | The user-scenario files and their linked Playwright tests |
 | `npm run test:tooling` | `node --test 'tooling/*.test.mjs'` |
 | `npm run remote-code:check` | Builds the extension and fails on any remotely hosted or string-evaluated code |
-| `npm run technical-doc` | Writes this document into the console's copy (`apps/web/src/modules/admin/domain/technical-doc-source.ts`) |
+| `npm run technical-doc` | Writes this document into the console's copy (`apps/web/src/modules/admin/server/technical-doc-source.ts`) |
 
 ### 3.3 Generated files: never edit by hand
 
@@ -161,7 +161,7 @@ Root scripts (run from the repository root):
 | The blocks between `BEGIN GENERATED` / `END GENERATED` in `README.md` and `README.fa.md` | `npm run readme` from `docs/features.json` and `CHANGELOG.md` | `npm run readme:check` |
 | `apps/web/src/modules/landing/domain/hero-traveller-art.ts` | `node tooling/hero-traveller.mjs` | `tooling/hero-traveller.test.mjs` |
 | Icons, `apps/web/public/omoni.svg`, `apps/web/public/brand-kit/*` | `npm run icons -w @xomoni/extension` (`apps/extension/scripts/icon.mjs`) | `tooling/brand.test.mjs` |
-| `apps/web/src/modules/admin/domain/technical-doc-source.ts` | `npm run technical-doc` from this file | `tooling/technical-doc.test.mjs` and a unit test |
+| `apps/web/src/modules/admin/server/technical-doc-source.ts` | `npm run technical-doc` from this file | `tooling/technical-doc.test.mjs` and a unit test |
 | `apps/web/src/modules/algorithm/data/*` (drafts) | The monthly `algorithm-digest.yml` workflow | Strict parse at build time |
 
 ## 4. Frontend: the website (`apps/web`)

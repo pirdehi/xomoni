@@ -19,6 +19,6 @@ export default function ConsoleTechnicalDocPage() {
 }
 
 async function Page() {
-  await requireTechnicalDocPage();
-  return <TechnicalDoc />;
+  const markdown = await requireTechnicalDocPage();
+  return <TechnicalDoc markdown={markdown} />;
 }

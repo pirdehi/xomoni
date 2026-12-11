@@ -8,7 +8,7 @@ crud: none (view-only: the page shows the repository's technical documentation a
 
 The super-admin console has a page for the project's technical documentation, _Technical doc_ in its sidebar right after _Sky material_, at `/product/technical-doc` (#646). It holds the technical handbook for developers, `docs/TECHNICAL.md`: the stack, the website, the extension, the backend, the shared packages, the external services, security, testing, CI/CD, releases, deployment, local development and the conventions of a change.
 
-- **One source:** the page draws the same Markdown a developer reads on GitHub. `npm run technical-doc` writes it into `apps/web/src/modules/admin/domain/technical-doc-source.ts`, and a test fails while the two differ.
+- **One source:** the page draws the same Markdown a developer reads on GitHub. `npm run technical-doc` writes it into `apps/web/src/modules/admin/server/technical-doc-source.ts`, and a test fails while the two differ. That copy is server-only: the browser gets the text only after the super-admin check, never in a static file anyone can download.
 - **Drawn, never injected:** a small reader (`domain/markdown.ts`) turns the Markdown into headings, paragraphs, lists, tables, code, quotes and rules drawn as React elements; HTML in the text stays text.
 - **Contents:** the sixteen sections, with their subsections, beside the text on a computer and above it on a phone; each heading's anchor is GitHub's, so a link to a section works in both places.
 - **Links:** a link to another section stays on the page; a link to a file of the repository opens it on GitHub, and any other link opens its page, each in a new tab with no way back; a link to anything else is drawn as text.

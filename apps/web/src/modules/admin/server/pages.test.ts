@@ -15,6 +15,7 @@ import {
   requireSkyMaterialPage,
   requireTechnicalDocPage,
 } from './pages';
+import { TECHNICAL_DOC_MARKDOWN } from './technical-doc-source';
 
 vi.mock('@/shared/supabase/server', () => ({ createServerSupabase: vi.fn() }));
 vi.mock('@/modules/auth/server/session', () => ({
@@ -149,6 +150,16 @@ describe('console page data (#516)', () => {
     expect(await redirectOf(requireBrandBookPage(d))).toBe('/product/login?next=%2Fproduct%2Fbrand-book');
     expect(await redirectOf(requireSkyMaterialPage(d))).toBe('/product/login?next=%2Fproduct%2Fsky-material');
     expect(await redirectOf(requireTechnicalDocPage(d))).toBe('/product/login?next=%2Fproduct%2Ftechnical-doc');
+  });
+});
+
+describe('the technical document’s page (#646)', () => {
+  it('hands a super-admin the document’s Markdown, read from nothing else', async () => {
+    const store = fakeConsoleStore();
+    const d = deps(store);
+    expect(await requireTechnicalDocPage(d)).toBe(TECHNICAL_DOC_MARKDOWN);
+    expect(d.requireViewer).toHaveBeenCalledWith('/product/technical-doc');
+    expect(store.overview).not.toHaveBeenCalled();
   });
 });
 

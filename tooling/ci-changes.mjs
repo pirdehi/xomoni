@@ -1,5 +1,6 @@
 // The `changes` job of .github/workflows/ci.yml (#563, ADR-0055): decides which browser tests the run needs, and
-// writes the matrices of `e2e-parts` and `e2e-edge-parts` to $GITHUB_OUTPUT. For a pull request it reads the base and
+// writes the matrices of `e2e-parts` and `e2e-edge-parts` to $GITHUB_OUTPUT, with whether `database-checks` runs
+// (#665, tooling/ci-database-lib.mjs). For a pull request it reads the base and
 // head from the event file GitHub writes ($GITHUB_EVENT_PATH), never from an expression, and the changed files from
 // git; any other event runs everything. The rules are in tooling/ci-changes-lib.mjs. Node's built-ins only, so the job
 // needs no `npm ci`.
@@ -11,6 +12,7 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { PULL_REQUEST, outputs, plan, pullRequestCommits, summary } from './ci-changes-lib.mjs';
+import { databaseOutputs, databasePlan } from './ci-database-lib.mjs';
 
 const event = process.env.GITHUB_EVENT_NAME ?? '';
 if (!event) {
@@ -38,11 +40,13 @@ function changedFiles() {
 
 const files = event === PULL_REQUEST ? changedFiles() : null;
 const decided = plan(event, files);
-const report = summary(decided, files);
+// Whether `database-checks` runs (#665): its own rules, written beside the browser tests' outputs.
+const database = databasePlan(event, files);
+const report = `${summary(decided, files)}\n### Database checks in this run\n\n${database.reason}\n`;
 console.log(report);
 if (files) console.log(`Changed files:\n${files.map((file) => `  ${file}`).join('\n')}`);
 
 const output = process.env.GITHUB_OUTPUT;
-if (output) appendFileSync(output, `${outputs(decided)}\n`);
-else console.log(outputs(decided));
+if (output) appendFileSync(output, `${outputs(decided)}\n${databaseOutputs(database)}\n`);
+else console.log(`${outputs(decided)}\n${databaseOutputs(database)}`);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, report);

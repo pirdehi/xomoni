@@ -1,4 +1,4 @@
-// Checks on the GitHub workflows (#142, #303, #340, #343, #656), run by `node --test 'tooling/*.test.mjs'` in `npm run verify`.
+// Checks on the GitHub workflows (#142, #303, #340, #343, #656, #665), run by `node --test 'tooling/*.test.mjs'` in `npm run verify`.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { generateKeyPairSync, verify, webcrypto } from 'node:crypto';
@@ -157,7 +157,7 @@ describe('the browser tests, in parts behind the e2e and e2e-edge gates (#412, #
     assert.deepEqual(runScripts(job), ['node tooling/ci-changes.mjs']);
     assert.match(job, /^ {10}fetch-depth: 0$/m);
     assert.doesNotMatch(job, /npm |cache:|needs:|if:/);
-    for (const output of ['parts', 'edge-parts', 'note', 'edge-note'])
+    for (const output of ['parts', 'edge-parts', 'note', 'edge-note', 'database', 'database-note'])
       assert.match(job, new RegExp(`^ {6}${output}: \\$\\{\\{ steps\\.plan\\.outputs\\.${output} \\}\\}$`, 'm'));
   });
 
@@ -192,7 +192,9 @@ describe('the browser tests, in parts behind the e2e and e2e-edge gates (#412, #
         /SUITE: \$\{\{ matrix\.suite \}\}\n\s+SHARD: \$\{\{ matrix\.shard \}\}\n\s+XOMONI_E2E_PREBUILT: '1'/,
       );
       // Each website shard starts a Supabase of its own and the site build-site built; the extension's need neither.
-      assert.equal((job.match(/^ {8}if: matrix\.suite == 'website'$/gm) ?? []).length, 4);
+      // The CLI, its images from the cache, its start in the background and the wait for it (#665), the build's
+      // download and unpacking.
+      assert.equal((job.match(/^ {8}if: matrix\.suite == 'website'$/gm) ?? []).length, 6);
       assert.match(job, /^ {10}name: site-build$/m);
       assert.match(job, /run: tar -C apps\/web -xzf "\$RUNNER_TEMP\/site\/site\.tar\.gz"/);
       assert.match(job, /name: playwright-report-(edge-)?\$\{\{ matrix\.part \}\}/);
@@ -332,6 +334,254 @@ describe('the browser tests, in parts behind the e2e and e2e-edge gates (#412, #
     for (const gate of Object.keys(gates))
       for (const env of failing) assert.notEqual(runGate(gate, env).status, 0, `${gate}: ${JSON.stringify(env)}`);
     assert.match(runGate('e2e', failing[6]).output, /::error::changes ended failure/);
+  });
+});
+
+describe('the database checks behind the database gate (#665)', () => {
+  const ci = workflows.find((w) => w.name === 'ci.yml').text;
+
+  /** Runs the gate's script with bash, as its job does, and returns its exit status and what it printed. */
+  function runGate(env) {
+    const [script] = runScripts(block(ci, '  database:'));
+    const result = spawnSync('bash', ['-e', '-c', script], {
+      encoding: 'utf8',
+      env: { PATH: process.env.PATH, NOTE: 'the plan', ...env },
+    });
+    return { status: result.status, output: result.stdout + result.stderr };
+  }
+
+  it('runs the checks only when `changes` says this run needs them', () => {
+    const job = block(ci, '  database-checks:');
+    assert.match(job, /^ {4}name: database-checks$/m);
+    assert.match(job, /^ {4}needs: changes$/m);
+    assert.match(job, /^ {4}if: \$\{\{ needs\.changes\.outputs\.database == 'true' \}\}$/m);
+    // The checks themselves are unchanged: every migration, the lint, pgTAP, and the generated types.
+    for (const step of [
+      'supabase db start',
+      'supabase db lint --local --level warning --fail-on warning',
+      'supabase test db',
+    ])
+      assert.ok(runScripts(job).includes(step), step);
+    assert.match(job, /npm run gen -w @xomoni\/db\n\s+git diff --exit-code -- packages\/db\/src\/database\.types\.ts/);
+  });
+
+  it('keeps the check branch protection requires, never skipped, with the plan and the checks’ result', () => {
+    const job = block(ci, '  database:');
+    assert.match(job, /^ {4}name: database$/m);
+    assert.match(job, /^ {4}needs: \[changes, database-checks\]$/m);
+    assert.match(job, /^ {4}if: \$\{\{ always\(\) \}\}$/m);
+    assert.match(job, /CHANGES: \$\{\{ needs\.changes\.result \}\}/);
+    assert.match(job, /RESULT: \$\{\{ needs\.database-checks\.result \}\}/);
+    assert.match(job, /NEEDED: \$\{\{ needs\.changes\.outputs\.database \}\}/);
+    assert.match(job, /NOTE: \$\{\{ needs\.changes\.outputs\.database-note \}\}/);
+  });
+
+  it('passes when the checks ran and passed, or when this run didn’t need them, with a note', () => {
+    assert.equal(runGate({ CHANGES: 'success', NEEDED: 'true', RESULT: 'success' }).status, 0);
+    const skipped = runGate({ CHANGES: 'success', NEEDED: 'false', RESULT: 'skipped' });
+    assert.equal(skipped.status, 0);
+    assert.match(skipped.output, /::notice::the plan/);
+  });
+
+  it('fails on failed or cancelled checks, checks skipped that were needed, or no plan', () => {
+    const failing = [
+      { CHANGES: 'success', NEEDED: 'true', RESULT: 'failure' },
+      { CHANGES: 'success', NEEDED: 'true', RESULT: 'cancelled' },
+      { CHANGES: 'success', NEEDED: 'true', RESULT: 'skipped' },
+      { CHANGES: 'success', NEEDED: 'false', RESULT: 'failure' },
+      { CHANGES: 'success', NEEDED: 'false', RESULT: 'cancelled' },
+      { CHANGES: 'success', NEEDED: '', RESULT: 'skipped' },
+      { CHANGES: 'failure', NEEDED: '', RESULT: 'skipped' },
+      { CHANGES: 'cancelled', NEEDED: '', RESULT: 'skipped' },
+      { CHANGES: 'skipped', NEEDED: '', RESULT: 'skipped' },
+    ];
+    for (const env of failing) assert.notEqual(runGate(env).status, 0, JSON.stringify(env));
+    assert.match(runGate(failing[6]).output, /::error::changes ended failure: no plan of the database checks/);
+  });
+});
+
+describe('the setup of each browser-test shard (#665)', () => {
+  const ci = workflows.find((w) => w.name === 'ci.yml').text;
+  const SHARDS = ['  e2e-parts:', '  e2e-edge-parts:'];
+  const NODE_MODULES_KEY =
+    "key: node-modules-${{ runner.os }}-node-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}";
+  const IMAGES_KEY = "key: supabase-images-${{ runner.os }}-cli-2.116.0-${{ hashFiles('supabase/config.toml') }}";
+
+  /** The lines of the step whose first line contains `marker`, up to the next step. */
+  function step(job, marker) {
+    const lines = job.split('\n');
+    const from = lines.findIndex((line) => line.includes(marker));
+    assert.ok(from >= 0, `no step with "${marker}"`);
+    const start = lines.slice(0, from + 1).findLastIndex((line) => /^ {6}- /.test(line));
+    const end = lines.findIndex((line, i) => i > start && /^ {6}- /.test(line));
+    return lines.slice(start, end < 0 ? undefined : end).join('\n');
+  }
+
+  it('starts Supabase in the background before anything else, and waits for it only before the tests', () => {
+    for (const shard of SHARDS) {
+      const job = block(ci, shard);
+      const order = [
+        'supabase/setup-cli@',
+        'id: supabase-images',
+        'Start Supabase in the background',
+        'actions/setup-node@',
+        'id: node-modules',
+        'run: npm ci',
+        'actions/download-artifact@',
+        shard === '  e2e-parts:' ? 'name: Install Chromium' : 'name: Microsoft Edge',
+        'name: Wait for Supabase',
+        'name: Browser tests',
+      ].map((marker) => job.indexOf(marker));
+      assert.ok(
+        order.every((at) => at > 0),
+        `${shard}: ${JSON.stringify(order)}`,
+      );
+      assert.deepEqual(
+        [...order].sort((a, b) => a - b),
+        order,
+        `${shard}: steps out of order`,
+      );
+      // The start is the old one, unchanged, in the background, its output in a file the wait prints.
+      const start = runScripts(step(job, 'Start Supabase in the background'))[0];
+      assert.match(
+        start,
+        /supabase start -x studio,imgproxy,storage-api,edge-runtime,logflare,vector,supavisor,postgres-meta/,
+      );
+      assert.match(start, /\) > "\$RUNNER_TEMP\/supabase\.log" 2>&1 < \/dev\/null &$/);
+    }
+    // Edge starts and waits as Chromium does, so the tests below cover both.
+    for (const marker of ['Start Supabase in the background', 'name: Wait for Supabase'])
+      assert.deepEqual(
+        runScripts(step(block(ci, '  e2e-edge-parts:'), marker)),
+        runScripts(step(block(ci, '  e2e-parts:'), marker)),
+        marker,
+      );
+  });
+
+  /** Runs a shard's start script, then its wait script, with fake docker, supabase and sleep; returns what happened. */
+  function startAndWait({ start = true, images = false, starts = true, loads = true } = {}) {
+    const job = block(ci, '  e2e-parts:');
+    const [startScript] = runScripts(step(job, 'Start Supabase in the background'));
+    const [waitScript] = runScripts(step(job, 'name: Wait for Supabase'));
+    const dir = mkdtempSync(join(tmpdir(), 'xomoni-supabase-'));
+    try {
+      const bin = join(dir, 'bin');
+      const temp = join(dir, 'temp');
+      mkdirSync(bin);
+      mkdirSync(temp);
+      const calls = join(dir, 'calls');
+      writeFileSync(calls, '');
+      if (images) writeFileSync(join(temp, 'supabase-images.tar'), 'images');
+      writeFileSync(
+        join(bin, 'docker'),
+        `#!/bin/sh\necho "docker $*" >> ${calls}\n${loads ? 'echo "Loaded image: supabase/postgres"' : 'exit 1'}\n`,
+        { mode: 0o755 },
+      );
+      writeFileSync(
+        join(bin, 'supabase'),
+        `#!/bin/sh\necho "supabase $1" >> ${calls}\necho "Started supabase local development setup."\n${starts ? 'exit 0' : 'exit 1'}\n`,
+        { mode: 0o755 },
+      );
+      // Waits a little for real while the start runs. When nothing was started, the five minutes are three quick turns.
+      writeFileSync(join(bin, 'sleep'), start ? '#!/bin/sh\n/bin/sleep 0.05\n' : '#!/bin/sh\nexit 0\n', {
+        mode: 0o755,
+      });
+      if (!start) writeFileSync(join(bin, 'seq'), '#!/bin/sh\necho 1; echo 2; echo 3\n', { mode: 0o755 });
+      const env = { PATH: `${bin}:${process.env.PATH}`, RUNNER_TEMP: temp };
+      if (start) assert.equal(spawnSync('bash', ['-e', '-c', startScript], { env }).status, 0);
+      const waited = spawnSync('bash', ['-e', '-c', waitScript], { encoding: 'utf8', env });
+      return {
+        status: waited.status,
+        output: waited.stdout + waited.stderr,
+        calls: readFileSync(calls, 'utf8').trim().split('\n').filter(Boolean),
+        tarLeft: readdirSync(temp).includes('supabase-images.tar'),
+      };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  it('pulls the images itself when the cache had none, and goes on once Supabase is up', () => {
+    const { status, output, calls } = startAndWait();
+    assert.equal(status, 0, output);
+    assert.deepEqual(calls, ['supabase start']);
+    assert.match(output, /Started supabase local development setup\.\n.*supabase start ok/);
+  });
+
+  it('loads the cached images before the start, then frees their disk', () => {
+    const { status, output, calls, tarLeft } = startAndWait({ images: true });
+    assert.equal(status, 0, output);
+    assert.equal(calls.length, 2);
+    assert.match(calls[0], /^docker load -q -i .*\/supabase-images\.tar$/);
+    assert.equal(calls[1], 'supabase start');
+    assert.match(output, /images loaded/);
+    assert.equal(tarLeft, false);
+  });
+
+  it('still starts, pulling, when the cached images don’t load', () => {
+    const { status, output, calls } = startAndWait({ images: true, loads: false });
+    assert.equal(status, 0, output);
+    assert.equal(calls.at(-1), 'supabase start');
+    assert.match(output, /::warning::docker load failed: Supabase pulls its images/);
+  });
+
+  it('fails the shard, with the output of the start, when Supabase didn’t start or never finished', () => {
+    const failed = startAndWait({ starts: false });
+    assert.notEqual(failed.status, 0);
+    assert.match(failed.output, /Started supabase local development setup\./);
+    assert.match(failed.output, /::error::supabase start failed: its output is above/);
+    const never = startAndWait({ start: false });
+    assert.notEqual(never.status, 0);
+    assert.match(never.output, /::error::Supabase didn't start in 5 minutes/);
+  });
+
+  it('caches the images by the CLI version and the config, and only one shard saves them, after its tests', () => {
+    for (const shard of SHARDS) {
+      const job = block(ci, shard);
+      const restore = step(job, 'id: supabase-images');
+      assert.match(restore, /uses: actions\/cache\/restore@/);
+      assert.ok(restore.includes(IMAGES_KEY), shard);
+      assert.match(restore, /path: \$\{\{ runner\.temp \}\}\/supabase-images\.tar/);
+    }
+    // The CLI the key names is the one the shards install.
+    assert.equal((block(ci, '  e2e-parts:').match(/^ {10}version: 2\.116\.0$/gm) ?? []).length, 1);
+    const job = block(ci, '  e2e-parts:');
+    const keep = step(job, "name: Keep Supabase's images for the next runs");
+    assert.match(
+      keep,
+      /if: \$\{\{ !cancelled\(\) && matrix\.part == 'website-1' && steps\.supabase-images\.outputs\.cache-hit != 'true' \}\}/,
+    );
+    assert.match(keep, /continue-on-error: true/);
+    assert.match(keep, /docker save -o "\$RUNNER_TEMP\/supabase-images\.tar"/);
+    assert.ok(job.indexOf('Keep Supabase') > job.indexOf('name: Browser tests'), 'saved after the tests');
+    const save = step(job, 'actions/cache/save@');
+    assert.match(save, /if: \$\{\{ !cancelled\(\) && steps\.images-saved\.outcome == 'success' \}\}/);
+    assert.match(save, /key: \$\{\{ steps\.supabase-images\.outputs\.cache-primary-key \}\}/);
+    // Edge reads the cache and writes nothing.
+    assert.doesNotMatch(block(ci, '  e2e-edge-parts:'), /cache\/save@|docker save/);
+  });
+
+  it('restores node_modules by the lockfile and Node, and runs npm ci only without them', () => {
+    for (const name of ['  database-checks:', '  build-site:', ...SHARDS]) {
+      const job = block(ci, name);
+      assert.match(step(job, 'actions/setup-node@'), /id: node\n/);
+      const restore = step(job, 'id: node-modules');
+      assert.match(restore, /uses: actions\/cache\/restore@/);
+      assert.ok(restore.includes(NODE_MODULES_KEY), name);
+      assert.match(restore, /path: \|\n\s+node_modules\n\s+apps\/\*\/node_modules\n\s+packages\/\*\/node_modules\n/);
+      assert.match(step(job, 'run: npm ci'), /if: steps\.node-modules\.outputs\.cache-hit != 'true'/);
+    }
+  });
+
+  it('saves node_modules in build-site only, right after npm ci, before the build can add to it', () => {
+    const job = block(ci, '  build-site:');
+    const save = step(job, 'actions/cache/save@');
+    assert.match(save, /if: steps\.node-modules\.outputs\.cache-hit != 'true'/);
+    assert.match(save, /key: \$\{\{ steps\.node-modules\.outputs\.cache-primary-key \}\}/);
+    assert.ok(job.indexOf('actions/cache/save@') > job.indexOf('run: npm ci'));
+    assert.ok(job.indexOf('actions/cache/save@') < job.indexOf('playwright.build.config.ts'));
+    for (const name of ['  database-checks:', ...SHARDS])
+      assert.doesNotMatch(block(ci, name), /node_modules\n[\s\S]*cache\/save@[\s\S]*node-modules/, name);
   });
 });
 

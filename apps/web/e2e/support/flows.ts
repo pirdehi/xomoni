@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { confirmLink, waitForEmail } from './mailpit';
 
 /** A password that meets the policy. */
@@ -87,14 +87,19 @@ export async function expectDashboard(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/dashboard$/);
   // The header's account corner names whoever is signed in (#180).
   await expect(page.getByRole('button', { name: /^Account menu for / })).toBeVisible();
-  // The connection's status. Two can show at once while they settle (one *Live*, one still *Connecting…*), so any
-  // one visible is enough: this waits for the dashboard to have rendered, not for a connection.
-  await expect(
-    page
-      .getByText(/Live|Connecting…/)
-      .filter({ visible: true })
-      .first(),
-  ).toBeVisible();
+  // The connection's status, either one: this waits for the dashboard to have rendered, not for a connection.
+  await expect(liveStatus(page)).toBeVisible();
+}
+
+/**
+ * The dashboard's connection status, *Live* or *Connecting…*, on the page on show. Next.js keeps up to three earlier
+ * pages mounted and hidden (cacheComponents' `<Activity>`, #593), each dashboard frame with its own status: a role
+ * query skips the hidden ones, a text query finds them all and fails strict mode.
+ */
+export function liveStatus(page: Page, text?: 'Live' | 'Connecting…'): Locator {
+  return page
+    .getByRole('status')
+    .filter({ hasText: text === undefined ? /^(Live|Connecting…)$/ : new RegExp(`^${text}$`) });
 }
 
 /** Submits the sign-in form. */

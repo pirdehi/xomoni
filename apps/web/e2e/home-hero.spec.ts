@@ -167,9 +167,6 @@ test.describe('the home page’s hero: the threshold scene (#571)', { tag: '@tas
     for (const [name, href] of [
       ['Xomoni', '/'],
       ['How it works', '/#how'],
-      ['Brand book', '/#brand-book'],
-      ['Content', '/#strategy'],
-      ['Footprint', '/#footprint'],
       ['Privacy', '/#privacy'],
       ['GitHub', 'https://github.com/pirdehi/xomoni'],
       ['Install', '/install'],
@@ -180,6 +177,8 @@ test.describe('the home page’s hero: the threshold scene (#571)', { tag: '@tas
       await expect(link).toBeVisible();
       await expect(link).toHaveAttribute('href', href);
     }
+    // The services sit behind one button in the pill since #638.
+    await expect(banner(page).getByRole('button', { name: 'Services' })).toBeVisible();
     await page.mouse.wheel(0, 120);
     await expect(banner(page)).toHaveAttribute('data-look', 'smoke');
     await expect.poll(() => banner(page).evaluate((b) => b.getBoundingClientRect().top)).toBe(0);
@@ -480,8 +479,8 @@ test.describe('the home page’s hero: the threshold scene (#571)', { tag: '@tas
       await expect(page.getByRole('menu', { name: 'Menu' }).getByRole('menuitem')).toHaveText([
         'How it works',
         'Brand book',
-        'Content',
         'Footprint',
+        'Planning',
         'Privacy',
         'Install',
         'GitHub',

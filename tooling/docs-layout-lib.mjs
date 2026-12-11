@@ -21,6 +21,7 @@ export const REPORTS_DIR = `${DOCS_DIR}/reports`;
  */
 export const LIVING_DOCS = Object.freeze([
   'ARCHITECTURE.md',
+  'DELIVERY.md',
   'PLAYBOOK.fa.md',
   'PLAYBOOK.md',
   'QUALITY-GATES.md',
@@ -28,6 +29,7 @@ export const LIVING_DOCS = Object.freeze([
   'RESEARCH.md',
   'ROADMAP.md',
   'STORE-LISTING.md',
+  'TECHNICAL.md',
   'TESTING.md',
   'features.json',
 ]);

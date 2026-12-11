@@ -1,12 +1,22 @@
 'use client';
 
-import { makeStyles, tokens, typographyStyles } from '@fluentui/react-components';
+import { makeStyles, mergeClasses, tokens, typographyStyles } from '@fluentui/react-components';
 import { ColumnChart } from '@/modules/dashboard/ui/charts';
 import { formatNumber } from '../domain/format';
 import type { BrandFunnel } from '../domain/brand-journey';
 import { signupSeries, tierLabel, type Overview } from '../domain/overview';
 import { BrandFunnelCard } from './brand-funnel';
 import { ConsolePage, LoadFailed } from './page-frame';
+
+/**
+ * A paper card in Sky material (ADR-0064), with a 1 px soft edge rather than a shadow. Its corner is the class
+ * `sky-squircle` from `sky.css`: the panel's 28 px as a squircle, or the round corner that draws the same weight where a
+ * browser has no `corner-shape`, which a corner set here would outrank.
+ */
+const CARD = {
+  boxShadow: '0 0 0 1px var(--sky-line-soft)',
+  backgroundColor: tokens.colorNeutralBackground1,
+} as const;
 
 const useStyles = makeStyles({
   tiles: {
@@ -19,16 +29,18 @@ const useStyles = makeStyles({
     display: 'flex',
     flexDirection: 'column',
     gap: tokens.spacingVerticalXXS,
-    padding: tokens.spacingHorizontalL,
-    borderRadius: tokens.borderRadiusLarge,
-    border: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
-    backgroundColor: tokens.colorNeutralBackground1,
+    padding: `${tokens.spacingVerticalL} ${tokens.spacingHorizontalXL}`,
+    ...CARD,
   },
   tileLabel: { ...typographyStyles.caption1Strong, color: tokens.colorNeutralForeground2 },
+  // Gloock, Sky material's display face: only ever at 32 px or more, and at its one weight.
   tileValue: {
-    ...typographyStyles.title2,
     margin: 0,
     color: tokens.colorNeutralForeground1,
+    fontFamily: 'var(--sky-font-display)',
+    fontSize: '40px',
+    fontWeight: 400,
+    lineHeight: 1.1,
     fontVariantNumeric: 'tabular-nums',
   },
   tileNote: { ...typographyStyles.caption1, margin: 0, color: tokens.colorNeutralForeground3 },
@@ -36,10 +48,8 @@ const useStyles = makeStyles({
     display: 'flex',
     flexDirection: 'column',
     gap: tokens.spacingVerticalM,
-    padding: tokens.spacingHorizontalL,
-    borderRadius: tokens.borderRadiusLarge,
-    border: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
-    backgroundColor: tokens.colorNeutralBackground1,
+    padding: tokens.spacingHorizontalXL,
+    ...CARD,
     minWidth: 0,
   },
   heading: { ...typographyStyles.subtitle2, margin: 0, color: tokens.colorNeutralForeground1 },
@@ -66,9 +76,11 @@ const useStyles = makeStyles({
 function Tile({ label, value, note }: { label: string; value: number; note?: string }) {
   const s = useStyles();
   return (
-    <div className={s.tile} role="group" aria-label={label}>
+    <div className={mergeClasses(s.tile, 'sky-squircle')} role="group" aria-label={label}>
       <span className={s.tileLabel}>{label}</span>
-      <p className={s.tileValue}>{formatNumber(value)}</p>
+      <p className={s.tileValue} data-tile-value="">
+        {formatNumber(value)}
+      </p>
       {note && <p className={s.tileNote}>{note}</p>}
     </div>
   );
@@ -88,7 +100,7 @@ function CountTable({
 }) {
   const s = useStyles();
   return (
-    <section className={s.section} aria-label={title}>
+    <section className={mergeClasses(s.section, 'sky-squircle')} aria-label={title}>
       <h2 className={s.heading}>{title}</h2>
       {rows.length === 0 ? (
         <p className={s.muted}>{empty}</p>
@@ -161,7 +173,7 @@ export function ConsoleOverview({
         />
       </div>
       <BrandFunnelCard funnel={funnel} />
-      <section className={s.section} aria-label="Sign-ups per day">
+      <section className={mergeClasses(s.section, 'sky-squircle')} aria-label="Sign-ups per day">
         <h2 className={s.heading}>Sign-ups per day, last 30 days</h2>
         <ColumnChart points={signupSeries(overview.signups, today)} label="Sign-ups" today={today} />
       </section>

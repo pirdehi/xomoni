@@ -1,9 +1,10 @@
 'use client';
-// The signed-in person's choice of theme in the browser (#640, ADR-0064): read from and written to `localStorage` under
+// The signed-in person's choice of theme in the browser (#640, ADR-0065): read from and written to `localStorage` under
 // their account's key, applied to `<html data-theme>`, and followed by every component that draws in a theme. Anyone
 // not signed in gets light, whatever is stored. The page's head script (`THEME_SCRIPT`, `shared/config/theme.ts`)
 // applies the choice before the first paint; this module keeps it applied as the choice, the sign-in, the operating
 // system's mode or another tab changes it, and keeps the signed-in marker cookie the head script reads.
+import { SKY_PAGE_BACKGROUND } from '@xomoni/fluent-theme/sky';
 import { useSyncExternalStore } from 'react';
 import {
   DARK_SYSTEM_QUERY,
@@ -20,8 +21,11 @@ import {
   themeStorageKey,
 } from '../config/theme';
 
-/** The browser bar's colour in each theme (`<meta name="theme-color">`): each theme's page background. */
-export const THEME_COLOR: Readonly<Record<Theme, string>> = { light: '#f4f4f1', dark: '#0d0d0d' };
+/**
+ * The browser bar's colour in each theme (`<meta name="theme-color">`): each Sky material theme's page background,
+ * mist and the night ground (ADR-0064), as the root layout's `viewport` and `globals.css` paint them.
+ */
+export const THEME_COLOR: Readonly<Record<Theme, string>> = SKY_PAGE_BACKGROUND;
 
 const listeners = new Set<() => void>();
 

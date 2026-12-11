@@ -6,7 +6,7 @@ crud: none (a choice of look kept only in this browser's storage, read only whil
 
 # The website is light; a signed-in person chooses dark
 
-xomoni.com is light for anyone not signed in, always, whatever this browser stored and whatever the operating system prefers. Only a signed-in person chooses Light, Dark or System, under Appearance on their account page; the footer has no theme control. The choice holds while they are signed in; when they sign out, or the session ends, the site is light again ([ADR-0064](../adr/0064-the-website-opens-light-the-person-chooses.md)). The choice is kept in this browser's `localStorage`, one key per account, and a script in the page's head draws it before the first paint only while the signed-in marker cookie and Supabase's session cookie are both there. Every scenario runs in a browser whose system is in dark mode, unless it says otherwise.
+xomoni.com is light for anyone not signed in, always, whatever this browser stored and whatever the operating system prefers. Only a signed-in person chooses Light, Dark or System, under Appearance on their account page; the footer has no theme control. The choice holds while they are signed in; when they sign out, or the session ends, the site is light again ([ADR-0065](../adr/0065-the-website-opens-light-the-person-chooses.md)). The choice is kept in this browser's `localStorage`, one key per account, and a script in the page's head draws it before the first paint only while the signed-in marker cookie and Supabase's session cookie are both there. Every scenario runs in a browser whose system is in dark mode, unless it says otherwise.
 
 ## S640-01 · happy
 

@@ -140,8 +140,8 @@ describe('BrandBook (#599)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Copy #F04438, Red' }));
     expect(writeText).toHaveBeenCalledWith('#F04438');
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Copied #F04438.'));
-    await userEvent.click(screen.getByRole('button', { name: 'Copy #2A78D6, Xomoni blue' }));
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Copied #2A78D6.'));
+    await userEvent.click(screen.getByRole('button', { name: 'Copy #161B3D, Night' }));
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Copied #161B3D.'));
     expect(screen.getByRole('status')).not.toHaveTextContent('#F04438');
   });
 
@@ -186,10 +186,15 @@ describe('BrandBook (#599)', () => {
       expect(card).toHaveTextContent('SIL Open Font License 1.1');
     });
     expect(TYPEFACE_FAMILIES.outfit).toContain("'Outfit'");
-    expect(TYPEFACE_FAMILIES.fraunces).toContain("'Fraunces'");
-    expect(TYPEFACE_FAMILIES.inter).toContain("'Inter'");
-    expect(TYPEFACE_FAMILIES.geist).toContain('var(--font-geist-sans)');
-    expect(TYPEFACE_FAMILIES['geist-mono']).toContain('var(--font-geist-mono)');
+    // Sky material's three, as the root layout declares them (ADR-0064).
+    expect(TYPEFACE_FAMILIES.gloock).toMatch(/^var\(--font-sky-display\)/);
+    expect(TYPEFACE_FAMILIES.onest).toMatch(/^var\(--font-sky-ui\)/);
+    expect(TYPEFACE_FAMILIES.vazirmatn).toMatch(/^var\(--font-sky-fa\)/);
+    // The Persian line is marked as Persian, right to left; the others are the page's English.
+    const persian = faces[3]!.querySelector('[data-typeface="vazirmatn"]');
+    expect(persian).toHaveAttribute('lang', 'fa');
+    expect(persian).toHaveAttribute('dir', 'rtl');
+    expect(faces[1]!.querySelector('[data-typeface="gloock"]')).not.toHaveAttribute('lang');
   });
 
   it('lists the rules, what is open, and each part not written yet with its label', () => {
@@ -197,7 +202,7 @@ describe('BrandBook (#599)', () => {
     const rules = within(screen.getByRole('region', { name: 'Rules' })).getAllByRole('listitem');
     expect(rules.map((rule) => rule.textContent)).toEqual([...LOGO_RULES]);
     expect(within(screen.getByRole('region', { name: 'To decide' })).getAllByRole('listitem')[0]).toHaveTextContent(
-      'One blue or two',
+      'Whether and when the extension takes Sky material',
     );
     const upcoming = within(screen.getByRole('region', { name: 'Not written yet' })).getAllByRole('listitem');
     expect(upcoming).toHaveLength(UPCOMING_PARTS.length);

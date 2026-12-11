@@ -421,7 +421,7 @@ describe('HomePage', () => {
 
       for (const name of [
         'How Xomoni works, step by step',
-        'In your content strategy',
+        'In your plan',
         'An example week: posts on Tuesday, Thursday and Friday',
         'Tools',
         'Stays on your computer',

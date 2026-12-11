@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { act, renderHook } from '@testing-library/react';
+import { SKY_DARK, SKY_GROUND } from '@xomoni/sky-material';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SIGNED_IN_COOKIE, themeStorageKey } from '../config/theme';
 import {
@@ -63,7 +64,7 @@ beforeEach(() => {
   clearCookies();
   root().removeAttribute('data-theme');
   root().removeAttribute('data-theme-preference');
-  document.head.innerHTML = '<meta name="theme-color" content="#f4f4f1">';
+  document.head.innerHTML = `<meta name="theme-color" content="${THEME_COLOR.light}">`;
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -157,6 +158,10 @@ describe('the signed-in marker', () => {
 });
 
 describe('choosing a theme', () => {
+  it('colours the browser bar with Sky material’s page in each theme: mist, and the night ground (ADR-0064)', () => {
+    expect(THEME_COLOR).toEqual({ light: SKY_GROUND.mist, dark: SKY_DARK.ground });
+  });
+
   it('stores the signed-in person’s choice and draws the page in it at once, the browser bar too', () => {
     stubSystem(false);
     signIn();

@@ -5,7 +5,7 @@ import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GITHUB_URL, ISSUES_URL, RELEASES_URL, SECURITY_URL } from '@/shared/config/site';
 import { BillingPagesProvider } from './billing-pages';
-import { GithubMark, Logo, SiteFooter, SiteHeader } from './site-chrome';
+import { GithubMark, Logo, SERVICE_MENU, SiteFooter, SiteHeader } from './site-chrome';
 
 // A visitor: the session cookie names no one.
 vi.mock('@/shared/supabase/browser-session', () => ({
@@ -44,6 +44,17 @@ function stubScreen(wide: boolean) {
 afterEach(() => {
   vi.unstubAllGlobals();
 });
+
+/** The phone's menu, in order: How it works, the services (#638), privacy, Install and GitHub. */
+const PHONE_MENU = [
+  ['How it works', '/#how'],
+  ['Brand book', '/services/brand-book'],
+  ['Footprint', '/services/footprint'],
+  ['Planning', '/services/planning'],
+  ['Privacy', '/#privacy'],
+  ['Install', '/install'],
+  ['GitHub', GITHUB_URL],
+];
 
 describe('Logo', () => {
   it('links home with the name as its text, the image being decorative', () => {
@@ -86,9 +97,11 @@ describe('SiteHeader', () => {
     const banner = screen.getByRole('banner');
     expect(within(banner).getByRole('link', { name: 'Xomoni' })).toHaveAttribute('href', '/');
     expect(within(banner).getByRole('link', { name: 'How it works' })).toHaveAttribute('href', '/#how');
-    expect(within(banner).getByRole('link', { name: 'Brand book' })).toHaveAttribute('href', '/#brand-book');
-    expect(within(banner).getByRole('link', { name: 'Content' })).toHaveAttribute('href', '/#strategy');
-    expect(within(banner).getByRole('link', { name: 'Footprint' })).toHaveAttribute('href', '/#footprint');
+    // The brand book, the strategy and the footprint are the services' pages since #638, under one menu.
+    expect(within(banner).queryByRole('link', { name: 'Brand book' })).not.toBeInTheDocument();
+    expect(within(banner).queryByRole('link', { name: 'Content' })).not.toBeInTheDocument();
+    expect(within(banner).queryByRole('link', { name: 'Footprint' })).not.toBeInTheDocument();
+    expect(within(banner).getByRole('button', { name: 'Services' })).toHaveAttribute('aria-haspopup', 'menu');
     expect(within(banner).getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/#privacy');
     // The home page's chapters since the redesign of 2026-12-05: Safety on X is folded in the footprint's chapter.
     expect(within(banner).queryByRole('link', { name: 'Safety' })).not.toBeInTheDocument();
@@ -96,7 +109,7 @@ describe('SiteHeader', () => {
     expect(within(banner).getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
     // Sign-in is the one call to action; the section links are quiet.
     expect(within(banner).getByRole('link', { name: 'Sign in' })).toHaveAttribute('data-appearance', 'primary');
-    expect(within(banner).getByRole('link', { name: 'Brand book' })).toHaveAttribute('data-appearance', 'subtle');
+    expect(within(banner).getByRole('link', { name: 'How it works' })).toHaveAttribute('data-appearance', 'subtle');
     expect(within(banner).getByRole('navigation', { name: 'Main' })).toBeInTheDocument();
     // Install is always one click away, without outshining Sign in (#242).
     expect(within(banner).getByRole('link', { name: 'Install' })).toHaveAttribute('href', '/install');
@@ -113,20 +126,56 @@ describe('SiteHeader', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((item) => [item.textContent, item.getAttribute('href')]),
-    ).toEqual([
-      ['How it works', '/#how'],
-      ['Brand book', '/#brand-book'],
-      ['Content', '/#strategy'],
-      ['Footprint', '/#footprint'],
-      ['Privacy', '/#privacy'],
-      ['Install', '/install'],
-      ['GitHub', GITHUB_URL],
-    ]);
+    ).toEqual(PHONE_MENU);
+    // The services sit under their own heading.
+    expect(within(menu).getByText('Services')).toBeInTheDocument();
     // It closes with Escape and gives focus back to the button; that focus moves into it is checked in a real
     // browser (e2e/install.spec.ts), as happy-dom doesn't run Fluent's focus management.
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
     expect(button).toHaveFocus();
+  });
+
+  it('opens Services with the keyboard: only the three services, each its name alone, and Escape gives focus back (#638)', async () => {
+    render(<SiteHeader />);
+    const button = within(screen.getByRole('banner')).getByRole('button', { name: 'Services' });
+    expect(button).not.toHaveAttribute('aria-expanded', 'true');
+    button.focus();
+    await userEvent.keyboard('{Enter}');
+    const menu = await screen.findByRole('menu');
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((item) => [item.textContent, item.getAttribute('href')]),
+    ).toEqual([
+      ['Brand book', '/services/brand-book'],
+      ['Footprint', '/services/footprint'],
+      ['Planning', '/services/planning'],
+    ]);
+    // Each emblem is decorative: the name alone is what a screen reader says.
+    for (const item of within(menu).getAllByRole('menuitem'))
+      expect(item.querySelector('[aria-hidden="true"] svg')).not.toBeNull();
+    expect(within(menu).queryByRole('menuitem', { name: 'All services' })).not.toBeInTheDocument();
+    expect(SERVICE_MENU.items.map((item) => item.label)).toEqual(['Brand book', 'Footprint', 'Planning']);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
+    expect(button).toHaveFocus();
+    // Space and the down arrow open it too, as a menu button does.
+    await userEvent.keyboard(' ');
+    expect(await screen.findByRole('menu')).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
+    await userEvent.keyboard('{ArrowDown}');
+    expect(await screen.findByRole('menu')).toBeInTheDocument();
+  });
+
+  it('keeps Services off the pages of the signed-in app and the bare pages', () => {
+    const { unmount } = render(<SiteHeader app />);
+    expect(screen.queryByRole('button', { name: 'Services' })).not.toBeInTheDocument();
+    unmount();
+    render(<SiteHeader bare />);
+    expect(screen.queryByRole('button', { name: 'Services' })).not.toBeInTheDocument();
   });
 
   it('closes the menu once the screen is wide enough for the links, and only then (#345)', async () => {
@@ -177,12 +226,10 @@ describe('SiteHeader', () => {
       await screen.findByRole('link', { name: 'Sign in' });
 
       const banner = screen.getByRole('banner');
+      expect(within(banner).getByRole('button', { name: 'Services' })).toBeInTheDocument();
       for (const [name, href] of [
         ['Xomoni', '/'],
         ['How it works', '/#how'],
-        ['Brand book', '/#brand-book'],
-        ['Content', '/#strategy'],
-        ['Footprint', '/#footprint'],
         ['Privacy', '/#privacy'],
         ['GitHub', GITHUB_URL],
         ['Install', '/install'],
@@ -250,15 +297,7 @@ describe('SiteHeader', () => {
         within(menu)
           .getAllByRole('menuitem')
           .map((item) => [item.textContent, item.getAttribute('href')]),
-      ).toEqual([
-        ['How it works', '/#how'],
-        ['Brand book', '/#brand-book'],
-        ['Content', '/#strategy'],
-        ['Footprint', '/#footprint'],
-        ['Privacy', '/#privacy'],
-        ['Install', '/install'],
-        ['GitHub', GITHUB_URL],
-      ]);
+      ).toEqual(PHONE_MENU);
     });
 
     it('stays as on every other page without a hero: no look of its own and no extra call to action', () => {

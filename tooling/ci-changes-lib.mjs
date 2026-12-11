@@ -1,20 +1,43 @@
-// Which browser tests a CI run must run (#563, ADR-0055): the rules the `changes` job of .github/workflows/ci.yml
-// follows. A pull request runs the website's suite, the extension's, both or neither, from the files it changes, and no
-// test in Edge; a push to main, the nightly run, the release (and a merge queue) run everything, in both browsers. When
-// a file fits no rule, both suites run. Kept apart from the command line in tooling/ci-changes.mjs, with no I/O, so
-// tooling/ci-changes.test.mjs can test it.
+// Which browser tests a CI run must run (#563, #664, ADR-0055): the rules the `changes` job of .github/workflows/ci.yml
+// follows. A pull request runs only the spec files its changes can affect (tooling/e2e-affected-lib.mjs's graph), in
+// as many parts as their recorded time needs, and no test in Edge; a push to main, the nightly run, the release (and a
+// merge queue) run every file, in both browsers, in each suite's `SHARDS`. What the graph can't place runs its suite
+// whole. Kept apart from the command line in tooling/ci-changes.mjs, with no I/O, so tooling/ci-changes.test.mjs can
+// test it.
+import { affected } from './e2e-affected-lib.mjs';
+import { balance, median } from './e2e-shards-lib.mjs';
 
 /** The two browser-test suites: `apps/web/playwright.config.ts` and `apps/web/playwright.extension.config.ts`. */
 export const SUITES = ['website', 'extension'];
 
 /**
- * How many runners each suite is split over, with Playwright's `--shard`. The website's run one worker each (a shard
- * shares one Auth server and one inbox, #412); its eight keep the slowest shard under 30 minutes (five since #563, six
- * since the five tests' pages and other people's view, #617 and #619, eight since their results and consents, #621 and
- * #622, took a shard of six to 228 tests and past the limit). The
- * extension's run four workers each (`playwright.extension.config.ts`), so three shards do what five did with two.
+ * How many runners each suite is split over when it runs whole, and the most a pull request's parts may take; each
+ * part's files are chosen by `balance` (tooling/e2e-shards-lib.mjs), by duration (#657), not by Playwright's
+ * `--shard`. The website's thirteen, of `WEBSITE_WORKERS` workers each (#651), put a part's "Browser tests" step near
+ * five minutes (about 63 minutes of tests at three workers, measured in run 48748629340), and with the extension's
+ * three fill a pull request's sixteen runners at once. Before: five since #563, six since the five tests' pages and
+ * other people's view (#617, #619), eight since their results and consents (#621, #622), on one worker. The
+ * extension's three run four workers each (`WORKERS`).
  */
-export const SHARDS = { website: 8, extension: 3 };
+export const SHARDS = { website: 13, extension: 3 };
+
+/**
+ * How many workers run the website's browser tests on each CI part (#651): the one number for both
+ * `apps/web/playwright.config.ts` (through `apps/web/e2e/support/parallel.ts`, whenever `CI` is set) and the shards'
+ * balance (`tooling/e2e-shard.mjs`), which weighs a test that runs alone by the workers it keeps idle. Four-core runners
+ * run the site, Supabase and the browsers; `XOMONI_E2E_WORKERS` overrides it for one run.
+ */
+export const WEBSITE_WORKERS = 3;
+
+/**
+ * How many Playwright workers one CI part of each suite runs at once: `WEBSITE_WORKERS`, and the four of
+ * `apps/web/playwright.extension.config.ts` on CI. A pull request's number of parts divides the selected files' time
+ * by it (`partCount`), and the parts' balance weighs a test that runs alone by it; a test holds it equal to the configs.
+ */
+export const WORKERS = { website: WEBSITE_WORKERS, extension: 4 };
+
+/** About how long, in seconds of the clock, each part of a pull request should test: 4 to 5 minutes (#664). */
+export const PART_SECONDS = 270;
 
 /** The only event whose run is cut down to what it changes. Every other one runs everything. */
 export const PULL_REQUEST = 'pull_request';
@@ -44,9 +67,10 @@ export function isDocumentation(path) {
 }
 
 /**
- * The suites a change to `path` can affect, as a list of {@link SUITES}: none for documentation, the extension's for
- * its code and its specs, the website's for the rest of `apps/web/`, and both for anything else, such as `packages/`,
- * `supabase/`, the lockfile, the root's configs, `.github/` and `tooling/`, or a path no rule names.
+ * The suites a change to `path` runs whole when the graph can't place it, as a list of {@link SUITES}: none for
+ * documentation, the extension's for its code and its specs, the website's for the rest of `apps/web/`, and both for
+ * anything else, such as `packages/`, `supabase/`, the lockfile, the root's configs, `.github/` and `tooling/`, or a
+ * path no rule names.
  */
 export function suitesFor(path) {
   if (isDocumentation(path)) return [];
@@ -58,45 +82,113 @@ export function suitesFor(path) {
 }
 
 /**
- * What a run must test. `event` is GitHub's event name (a workflow called by the release or the nightly sees its
- * caller's: `push`, `schedule`, `workflow_dispatch`). `files` are the paths a pull request changes since its base, or
- * null when they couldn't be read. Returns the suites to run in Chromium and in Edge, and why, in a sentence.
+ * The options `balance` (tooling/e2e-shards-lib.mjs) takes for `suite`: its `WORKERS`, and the seconds of its tests
+ * that run alone (`<suite>-alone` in tooling/e2e-durations.json, #651), which hold every worker.
  */
-export function plan(event, files) {
-  if (event !== PULL_REQUEST)
-    return {
-      chromium: [...SUITES],
-      edge: [...SUITES],
-      reason: `A ${event} run tests everything, in Chromium and Edge.`,
-    };
-  if (files === null)
-    return {
-      chromium: [...SUITES],
-      edge: [],
-      reason: "The pull request's changed files couldn't be read, so both suites run.",
-    };
-  const needed = new Set(files.flatMap(suitesFor));
-  const chromium = SUITES.filter((suite) => needed.has(suite));
-  const why = {
-    0: 'This pull request changes only documentation: no browser test runs.',
-    1: `This pull request can affect only the ${chromium[0]}: its browser tests run.`,
-    2: 'This pull request can affect both the website and the extension: both suites run.',
-  };
-  return { chromium, edge: [], reason: why[chromium.length] };
+export function balanceOptions(suite, durations) {
+  return { alone: durations[`${suite}-alone`] ?? {}, workers: WORKERS[suite] };
 }
 
 /**
- * The matrix rows for `suites`: one per shard, `{ part, suite, shard }`, such as
- * `{ part: 'website-1', suite: 'website', shard: '1/5' }`, the website's first.
+ * The seconds of work `files` of `suite` took in CI, from `durations` (tooling/e2e-durations.json): each unrecorded
+ * file counted as the median, and a test that runs alone once for each worker it keeps idle, as `balance` counts them.
+ * Divided by the suite's `WORKERS`, about how long they take on one part.
  */
-export function parts(suites) {
-  return SUITES.filter((suite) => suites.includes(suite)).flatMap((suite) =>
-    Array.from({ length: SHARDS[suite] }, (_, i) => ({
-      part: `${suite}-${String(i + 1)}`,
-      suite,
-      shard: `${String(i + 1)}/${String(SHARDS[suite])}`,
-    })),
+export function secondsOf(suite, files, durations) {
+  const own = durations[suite] ?? {};
+  const { alone, workers } = balanceOptions(suite, durations);
+  const fallback = median(own);
+  const positive = (value) => Number.isFinite(value) && value > 0;
+  return files.reduce((sum, file) => {
+    const extra = positive(alone[file]) ? alone[file] * (workers - 1) : 0;
+    return sum + (positive(own[file]) ? own[file] : fallback) + extra;
+  }, 0);
+}
+
+/**
+ * How many parts a pull request runs `seconds` of a suite's tests in: enough for each to take about `PART_SECONDS`
+ * with the suite's `WORKERS`, at least one and at most the suite's `SHARDS`.
+ */
+export function partCount(suite, seconds) {
+  const wanted = Math.ceil(seconds / (WORKERS[suite] * PART_SECONDS));
+  return Math.min(SHARDS[suite], Math.max(1, wanted));
+}
+
+/**
+ * What a run must test. `event` is GitHub's event name (a workflow called by the release or the nightly sees its
+ * caller's: `push`, `schedule`, `workflow_dispatch`). `files` are the paths a pull request changes since its base, or
+ * null when they couldn't be read. `context` holds `specs`, each suite's spec files (relative to its folder),
+ * `durations` (tooling/e2e-durations.json) and `graph` (tooling/e2e-affected-lib.mjs's `buildGraph`, for a pull
+ * request). Returns, per browser, the suites to run, each `{ suite, files, parts, whole, why }` (`why` a Map of each
+ * selected file to its reason, or the reason the suite runs whole), and why, in a sentence.
+ */
+export function plan(event, files, { specs, durations, graph }) {
+  const all = (suite, why) => ({ suite, files: [...specs[suite]], whole: true, why });
+  if (event !== PULL_REQUEST) {
+    const runs = SUITES.map((suite) => ({
+      ...all(suite, `A ${event} run tests everything.`),
+      parts: Math.min(SHARDS[suite], specs[suite].length),
+    }));
+    return { chromium: runs, edge: runs, reason: `A ${event} run tests everything, in Chromium and Edge.` };
+  }
+  const sized = (run) => ({
+    ...run,
+    parts: Math.min(run.files.length, partCount(run.suite, secondsOf(run.suite, run.files, durations))),
+  });
+  if (files === null) {
+    const why = "The pull request's changed files couldn't be read.";
+    return { chromium: SUITES.map((suite) => sized(all(suite, why))), edge: [], reason: `${why} Both suites run.` };
+  }
+  const code = files.filter((path) => !isDocumentation(path));
+  const found = affected(graph, code, suitesFor);
+  const chromium = [];
+  for (const suite of SUITES) {
+    const { whole, specs: selected } = found[suite];
+    if (whole) chromium.push(sized(all(suite, whole)));
+    else {
+      const chosen = specs[suite].filter((file) => selected.has(file));
+      if (chosen.length) chromium.push(sized({ suite, files: chosen, whole: false, why: selected }));
+    }
+  }
+  return { chromium, edge: [], reason: pullRequestReason(files, code, chromium, specs) };
+}
+
+/** The sentence a pull request's plan gives, for the `e2e` gate and the summary. */
+function pullRequestReason(files, code, runs, specs) {
+  if (runs.length === 0)
+    return files.length > 0 && code.length === 0
+      ? 'This pull request changes only documentation: no browser test runs.'
+      : 'This pull request changes nothing a browser test reaches: no browser test runs.';
+  const parts = runs.map(({ suite, files: chosen, whole }) =>
+    whole
+      ? `the whole ${suite} suite`
+      : `${String(chosen.length)} of the ${suite}'s ${String(specs[suite].length)} spec files`,
   );
+  const cut = runs.some((run) => !run.whole) || runs.length < SUITES.length;
+  return `This pull request runs ${parts.join(' and ')} in Chromium${cut ? '; the rest run on main after the merge' : ''}.`;
+}
+
+/**
+ * The matrix rows for `runs` (from `plan`): one per part, `{ part, suite, shard, files }`, such as
+ * `{ part: 'website-1', suite: 'website', shard: '1/2', files: 'a.spec.ts,b.spec.ts' }`, the website first. Each
+ * part's files are `balance`d by `durations`; the e2e parts pass them to Playwright as `E2E_FILES`. Throws for a
+ * suite to run that has no spec file.
+ */
+export function rows(runs, durations) {
+  return SUITES.flatMap((suite) => {
+    const run = runs.find((r) => r.suite === suite);
+    if (!run) return [];
+    // A part with no file would run every file (apps/web/e2e/support/part-files.ts refuses it): never plan one.
+    if (run.files.length === 0) throw new Error(`The ${suite} suite is to run, but it has no spec file.`);
+    return balance(run.files, durations[suite] ?? {}, run.parts, balanceOptions(suite, durations))
+      .filter((part) => part.files.length > 0)
+      .map((part, i, used) => ({
+        part: `${suite}-${String(i + 1)}`,
+        suite,
+        shard: `${String(i + 1)}/${String(used.length)}`,
+        files: part.files.join(','),
+      }));
+  });
 }
 
 /** Why a pull request runs nothing in Edge, as the `e2e-edge` gate says it. */
@@ -104,22 +196,30 @@ export const EDGE_ON_MAIN =
   'Edge runs on every push to main after the merge, every night and for a release (ADR-0055); not on a pull request.';
 
 /**
- * The `changes` job's outputs for `plan`, one `name=value` line each, as `$GITHUB_OUTPUT` takes them: `parts` and
- * `edge-parts`, the matrices as JSON (`[]` for none), and `note` and `edge-note`, what each gate says.
+ * The `changes` job's outputs for `decided` (from `plan`), one `name=value` line each, as `$GITHUB_OUTPUT` takes
+ * them: `parts` and `edge-parts`, the matrices as JSON (`[]` for none), and `note` and `edge-note`, what each gate says.
  */
-export function outputs({ chromium, edge, reason }) {
+export function outputs({ chromium, edge, reason }, durations) {
   return [
-    `parts=${JSON.stringify(parts(chromium))}`,
-    `edge-parts=${JSON.stringify(parts(edge))}`,
+    `parts=${JSON.stringify(rows(chromium, durations))}`,
+    `edge-parts=${JSON.stringify(rows(edge, durations))}`,
     `note=${reason}`,
     `edge-note=${edge.length ? reason : EDGE_ON_MAIN}`,
   ].join('\n');
 }
 
-/** A Markdown summary of `plan` for the job's page: why, and which parts run in each browser. */
-export function summary({ chromium, edge, reason }, files) {
-  const list = (suites) =>
-    parts(suites)
+/** Minutes, rounded, for the summary. */
+const minutes = (seconds) => `${String(Math.max(1, Math.round(seconds / 60)))} min`;
+
+/**
+ * A Markdown summary of `decided` (from `plan`) for the job's page: why; which parts run in each browser; for a pull
+ * request, each suite's selected files and why each runs (which changed file reached it), or why the suite runs whole,
+ * and that the rest run on main after the merge.
+ */
+export function summary(decided, files, { specs, durations }) {
+  const { chromium, edge, reason } = decided;
+  const list = (runs) =>
+    rows(runs, durations)
       .map(({ part }) => `\`${part}\``)
       .join(', ') || 'none';
   const lines = [
@@ -130,7 +230,27 @@ export function summary({ chromium, edge, reason }, files) {
     `- Chromium (\`e2e\`): ${list(chromium)}`,
     `- Edge (\`e2e-edge\`): ${edge.length ? list(edge) : `none. ${EDGE_ON_MAIN}`}`,
   ];
-  if (files) lines.push('', `From ${String(files.length)} changed file${files.length === 1 ? '' : 's'}.`);
+  if (files) {
+    for (const run of chromium) {
+      const seconds = secondsOf(run.suite, run.files, durations) / WORKERS[run.suite];
+      const total = specs[run.suite].length;
+      lines.push(
+        '',
+        `#### The ${run.suite} suite: ${String(run.files.length)} of ${String(total)} spec files, in ${String(run.parts)} part${run.parts === 1 ? '' : 's'} of about ${minutes(seconds / run.parts)} of tests`,
+        '',
+      );
+      if (run.whole) lines.push(`Every file runs: ${String(run.why)}.`);
+      else {
+        lines.push('| Spec file | Why it runs |', '| --- | --- |');
+        for (const file of run.files) lines.push(`| \`${file}\` | ${String(run.why.get(file))} |`);
+        lines.push('', `The other ${String(total - run.files.length)} run on main after the merge, and every night.`);
+      }
+    }
+    for (const suite of SUITES)
+      if (!chromium.some((run) => run.suite === suite))
+        lines.push('', `The ${suite} suite doesn't run: nothing here reaches it. It runs on main after the merge.`);
+    lines.push('', `From ${String(files.length)} changed file${files.length === 1 ? '' : 's'}.`);
+  }
   return `${lines.join('\n')}\n`;
 }
 

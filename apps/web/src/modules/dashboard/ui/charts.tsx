@@ -530,7 +530,7 @@ export const SERIES_COLORS = [
   { light: '#eda100', dark: '#c98500' },
 ] as const;
 
-/** The page drawn dark: the person chose Dark, or System on a dark system (#640, ADR-0064); the site opens light. */
+/** The page drawn dark: the person chose Dark, or System on a dark system (#640, ADR-0065); the site opens light. */
 const DARK = ':global(html[data-theme="dark"]) &';
 
 const useSeriesStyles = makeStyles({

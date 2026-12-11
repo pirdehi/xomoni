@@ -25,7 +25,7 @@ describe('the home page’s product (#548, the redesign of 2026-12-05)', () => {
     expect(SERVICE_STEPS.map((s) => s.id)).toEqual(['brand-book', 'strategy', 'rhythm', 'footprint']);
     expect(SERVICE_STEPS.map((s) => s.title)).toEqual([
       'Your brand book',
-      'Your content strategy',
+      'Your plan',
       'Your publishing rhythm',
       'Your digital footprint',
     ]);

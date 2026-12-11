@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { createConfirmedUser } from './support/admin';
-import { PASSWORD, uniqueEmail, signInToDashboard } from './support/flows';
+import { PASSWORD, uniqueEmail, signInToDashboard, liveStatus } from './support/flows';
 import { expect, test } from './support/test';
 
 // Your jobs, live on xomoni.com (docs/scenarios/39-live-job-status.md, #39, #40, #345), as the website shows them:
@@ -108,7 +108,7 @@ async function connected(page: Page, browser = 'Chrome on macOS'): Promise<{ ema
 async function connectBrowser(page: Page, name: string): Promise<string> {
   await page.goto('/dashboard/browsers');
   // Once the page has come alive: a press before then does nothing.
-  await expect(page.getByText('Live', { exact: true })).toBeVisible();
+  await expect(liveStatus(page, 'Live')).toBeVisible();
   await page.getByRole('button', { name: 'Get a code to connect a browser' }).click();
   const code = (await page.getByLabel('Pairing code').textContent()) ?? '';
   const paired = await asExtension('pair_device', { code, name, version: '0.5.2' });
@@ -142,7 +142,7 @@ test.describe('your jobs, live on xomoni.com: what the website shows', { tag: '@
     const { token } = await connected(page);
     await report(token, [CLEANUP]);
     await openPlace(page, 'Activity');
-    await expect(page.getByText('Live', { exact: true })).toBeVisible();
+    await expect(liveStatus(page, 'Live')).toBeVisible();
     const row = jobRow(page, CLEANUP.title);
     await expect(row).toContainText(/Removed\s*3/);
     await page.evaluate(() => {
@@ -317,13 +317,13 @@ test.describe('your jobs, live on xomoni.com: what the website shows', { tag: '@
       else void ws.close();
     });
     await page.goto('/dashboard/activity');
-    await expect(page.getByText('Connecting…')).toBeVisible();
+    await expect(liveStatus(page, 'Connecting…')).toBeVisible();
     await expect(jobRow(page, CLEANUP.title)).toContainText(/Removed\s*3/);
 
     await report(token, [{ ...CLEANUP, done: 6 }, READ]);
     feedUp = true;
     // The client tries again by itself; once live, the page reads everything again.
-    await expect(page.getByText('Live', { exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(liveStatus(page, 'Live')).toBeVisible({ timeout: 30_000 });
     await expect(jobRow(page, CLEANUP.title)).toContainText(/Removed\s*6/);
     await expect(jobRow(page, READ.title)).toBeVisible();
   });
@@ -447,7 +447,7 @@ test.describe('your jobs, live on xomoni.com: what the website shows', { tag: '@
 
     const second = await context.newPage();
     await second.goto('/dashboard/activity');
-    await expect(second.getByText('Live', { exact: true })).toBeVisible();
+    await expect(liveStatus(second, 'Live')).toBeVisible();
     await report(token, [{ ...CLEANUP, done: 5 }]);
     await expect(jobRow(second, CLEANUP.title)).toContainText(/Removed\s*5/);
     await expect(jobRow(page, CLEANUP.title)).toContainText(/Removed\s*5/);

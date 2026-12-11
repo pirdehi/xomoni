@@ -10,7 +10,7 @@ import { expect, test } from './support/test';
 // (`modules/landing/ui/home-steps.test.tsx`, `home-story.test.tsx`, `home-page.test.tsx`).
 
 const TITLE = 'From who you are to what the world sees.';
-const STEPS = ['Your brand book', 'Your content strategy', 'Your publishing rhythm', 'Your digital footprint'];
+const STEPS = ['Your brand book', 'Your plan', 'Your publishing rhythm', 'Your digital footprint'];
 const GOAL = 'Your values, in the world';
 const COACH = 'The brand coach is available now: it answers questions about your brand, and nothing else.';
 const SIGN_UP = '/signup?next=%2Fbrand%2Fstart';
@@ -148,7 +148,7 @@ test.describe('the home page redesign: the story in one sky, on desktop and phon
   }) => {
     for (const [name, id] of [
       ['Your brand book', 'brand-book'],
-      ['Your content strategy', 'strategy'],
+      ['Your plan', 'strategy'],
       ['Your publishing rhythm', 'rhythm'],
       ['Your digital footprint', 'footprint'],
       [GOAL, 'values'],

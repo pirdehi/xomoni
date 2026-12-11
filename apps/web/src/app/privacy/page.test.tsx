@@ -168,6 +168,15 @@ describe('the privacy policy and the brand book (#547, ADR-0050)', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('main')).toHaveTextContent('No content from your X or LinkedIn accounts is ever sent.');
   });
+
+  it('names every cookie it sets: the sign-in’s, and the theme’s marker while signed in (#640)', () => {
+    render(<PrivacyPage />);
+    const cookies = screen.getByRole('heading', { name: 'Cookies' }).nextElementSibling;
+    expect(cookies).toHaveTextContent(
+      'only the cookies it needs to keep you signed in, and, while you are, one more that holds only your account’s id, so each page opens in the theme you chose.',
+    );
+    expect(cookies).toHaveTextContent('There are no advertising, analytics or third-party tracking cookies.');
+  });
 });
 
 describe('the privacy policy and paid plans (#420)', () => {

@@ -50,7 +50,7 @@ function runScript(cookie: string | Error, stored: Record<string, string> | Erro
 
 const LIGHT = { preference: 'light', theme: 'light' };
 
-describe('the theme choice (#640, ADR-0064)', () => {
+describe('the theme choice (#640, ADR-0065)', () => {
   it('opens light: the default choice is Light', () => {
     expect(DEFAULT_THEME_PREFERENCE).toBe('light');
     expect(THEME_PREFERENCES).toEqual(['light', 'dark', 'system']);

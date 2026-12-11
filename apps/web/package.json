@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "node ../../tooling/heavy-run.mjs next build",
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run --coverage",
@@ -26,6 +26,7 @@
     "@xomoni/db": "*",
     "@xomoni/entitlements": "*",
     "@xomoni/fluent-theme": "*",
+    "@xomoni/sky-material": "*",
     "next": "16.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

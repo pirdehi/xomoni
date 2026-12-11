@@ -20,18 +20,22 @@ describe('BrandFunnelCard (#545)', () => {
     expect(rows[7]).toHaveTextContent('Brand book edited or exported5 reached (4%) · 5 here now');
   });
 
-  it('draws each bar to scale, the widest the stage everyone reached', () => {
+  it('draws each bar to scale on its track, the widest the stage everyone reached', () => {
     render(<BrandFunnelCard funnel={funnel} />);
-    const bars = [...region().querySelectorAll<HTMLElement>('li [aria-hidden]')];
-    expect(bars.map((b) => b.style.width)).toEqual([
-      '70%',
-      `${(80 / 120) * 70}%`,
-      '35%',
-      `${(35 / 120) * 70}%`,
-      `${(25 / 120) * 70}%`,
-      `${(20 / 120) * 70}%`,
-      '7%',
-      `${(5 / 120) * 70}%`,
+    const tracks = [...region().querySelectorAll<HTMLElement>('li [data-funnel-track]')];
+    expect(tracks).toHaveLength(8);
+    // The track is a picture of the number beside it: hidden from screen readers, as the bar inside it is.
+    for (const track of tracks) expect(track).toHaveAttribute('aria-hidden', 'true');
+    const bars = tracks.map((track) => track.querySelector<HTMLElement>('[data-funnel-bar]'));
+    expect(bars.map((b) => b?.style.width)).toEqual([
+      '100%',
+      `${(80 / 120) * 100}%`,
+      '50%',
+      `${(35 / 120) * 100}%`,
+      `${(25 / 120) * 100}%`,
+      `${(20 / 120) * 100}%`,
+      '10%',
+      `${(5 / 120) * 100}%`,
     ]);
   });
 

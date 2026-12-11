@@ -1,4 +1,4 @@
-# ADR-0064: The website is light; a signed-in person chooses Light, Dark or System
+# ADR-0065: The website is light; a signed-in person chooses Light, Dark or System
 
 - Status: Accepted
 - Date: 2026-12-11
@@ -29,6 +29,7 @@ The constraints:
 
 1. **Light is the default, and the only theme for anyone not signed in.** With no one signed in, no choice, or a stored value that isn't exactly `light`, `dark` or `system`, the site is light, on any system (`parseThemePreference` and `signedInAccount`, `shared/config/theme.ts`).
 2. **Three choices**, for a signed-in person: Light, Dark, and System, which follows the operating system live.
+   Light and Dark are Sky material's two themes ([ADR-0064](0064-sky-material-xomonis-own-design-system.md)): `skyLightTheme` on the mist page and `skyDarkTheme` on the night ground (`@xomoni/fluent-theme/sky`). Sky material's own rule, that dark is only a signed-in person's choice, is this one.
 3. **The switch is on the account page only.** `ThemeSwitch` (`shared/ui/theme-switch.tsx`) is one Fluent radio group, labelled *Theme*, with *Light*, *Dark* and *System*, under *Appearance* on /account. The footer has none. A choice applies at once, to this tab and, through the `storage` event, to the site's other open tabs.
 4. **Kept in this browser's `localStorage`, one key per account:** `xomoni-theme:<account id>`. Another person signing in on the same browser starts light, and the choice waits, unread, for its person's next sign-in. No request carries it.
 5. **The signal that someone is signed in: a marker cookie, together with Supabase's own session cookie.**
@@ -49,7 +50,7 @@ The constraints:
    - The provider then draws in `useTheme()`, the theme on `<html>`, followed through `useSyncExternalStore`: Light while rendering on the server and hydrating, as the server's HTML is.
    - `globals.css` sets the body's background and `color-scheme` from `:root[data-theme]`.
    - The dashboard's chart colours use the same selector.
-   - The browser bar's colour (`theme-color`) is the light page's, and changes with a chosen theme once the page runs.
+   - The browser bar's colour (`theme-color`) is the light page's, mist, and changes to the night ground with a chosen Dark once the page runs (`SKY_PAGE_BACKGROUND`).
 8. **The home page's painting doesn't change.** Its three CSS Modules keep their own colours in either theme (ADR-0053, ADR-0056). The dashboard's screenshot on it (`dashboard-shot.tsx`) still follows the system: it is a picture of the extension, which follows the system itself.
 
 The extension keeps ADR-0019 as it is: it follows its own Settings, or the system.

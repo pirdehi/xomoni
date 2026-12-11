@@ -27,7 +27,7 @@ export async function handleOAuthCallback(request: NextRequest): Promise<NextRes
  * `POST /auth/signout`: ends the session and returns home, or to a same-site `?next=` path. With
  * `?scope=everywhere` it ends every session of the account (#83). POST only, so links can't sign people out,
  * and only from the site's own pages (#147): a form on another site gets 403 and the session stays. It also removes
- * the theme's signed-in marker (#640, ADR-0064), so the page it lands on is light from its first paint.
+ * the theme's signed-in marker (#640, ADR-0065), so the page it lands on is light from its first paint.
  */
 export async function handleSignOut(request: NextRequest): Promise<Response> {
   if (!isSameOriginRequest(request, request.nextUrl.origin)) return crossSiteRefused();

@@ -38,7 +38,7 @@ afterEach(() => {
   session.stop.mockReset();
 });
 
-describe('ThemeSession (#640, ADR-0064)', () => {
+describe('ThemeSession (#640, ADR-0065)', () => {
   it('renders nothing', () => {
     const { container } = render(<ThemeSession />);
     expect(container).toBeEmptyDOMElement();

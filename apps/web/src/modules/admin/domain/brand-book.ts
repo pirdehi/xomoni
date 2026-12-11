@@ -142,16 +142,26 @@ export const LOGO_COLOURS: readonly BrandColour[] = [
 ];
 
 /**
- * The interface's colours, on xomoni.com and in the extension (`@xomoni/fluent-theme`, ADR-0019);
- * `brand-book.test.ts` pins them to that package.
+ * The interface's colours on xomoni.com, Sky material (ADR-0064, `@xomoni/sky-material`); the extension keeps its
+ * earlier look. `brand-book.test.ts` pins them to that package.
  */
 export const INTERFACE_COLOURS: readonly BrandColour[] = [
-  { name: 'Xomoni blue', hex: '#2A78D6', role: 'The interface’s brand colour: what is selected, and charts.' },
-  { name: 'Button blue', hex: '#2975D1', role: 'Primary buttons in the light theme, under white text.' },
-  { name: 'Text blue', hex: '#266BBF', role: 'Links and blue text on light surfaces.' },
-  { name: 'Text', hex: '#0B0B0B', role: 'Body text in the light theme.' },
-  { name: 'Page, light', hex: '#F4F4F1', role: 'The page behind every surface in the light theme.' },
-  { name: 'Page, dark', hex: '#0D0D0D', role: 'The page behind every surface in the dark theme.' },
+  { name: 'Night', hex: '#161B3D', role: 'The primary action, tooltips, and the dark ground.' },
+  { name: 'Mist', hex: '#F3F5F8', role: 'The page.' },
+  { name: 'Paper', hex: '#FFFFFF', role: 'Cards, fields and menus.' },
+  { name: 'Text ink', hex: '#121514', role: 'Text, in the logo’s ink.' },
+  { name: 'Soft ink', hex: '#4A5260', role: 'Second text: notes, captions and labels’ hints.' },
+  { name: 'Link', hex: '#1D5FC0', role: 'Links, underlined.' },
+  {
+    name: 'Sun',
+    hex: '#FDB022',
+    role: 'The half-sun on the one main action, the focus ring’s outside, and “you are here”.',
+  },
+  { name: 'Danger', hex: '#B42318', role: 'Delete and remove, under white text.' },
+  { name: 'Morning', hex: '#CFE2FB', role: 'The brand book, and information.' },
+  { name: 'Noon', hex: '#FFE6A8', role: 'Planning, the coach, and warnings.' },
+  { name: 'Dusk', hex: '#F9D3CB', role: 'The footprint, and errors.' },
+  { name: 'Meadow', hex: '#CDEDD9', role: 'Success, and saved.' },
 ];
 
 /** A `#RRGGBB` colour's red, green and blue, each 0 to 255; null for anything else. */
@@ -213,7 +223,7 @@ export function contrastNote(colour: string, ground: string): string {
 }
 
 /** A typeface of the identity, by the name the page's fonts are keyed with. */
-export type TypefaceId = 'outfit' | 'geist' | 'geist-mono' | 'fraunces' | 'inter';
+export type TypefaceId = 'outfit' | 'gloock' | 'onest' | 'vazirmatn';
 
 /** One typeface in use today. */
 export interface Typeface {
@@ -226,11 +236,16 @@ export interface Typeface {
   readonly weight: number;
   /** A line drawn in it. */
   readonly sample: string;
+  /** The language of its line, when it isn't English: `fa` is Persian, written right to left. */
+  readonly lang?: 'fa';
   /** Its license, in a few words. */
   readonly license: string;
 }
 
-/** The typefaces in use today, the logotype's first. xomoni.com serves each itself; no browser asks a font service. */
+/**
+ * The typefaces in use today, the logotype's first, then Sky material's three (ADR-0064). xomoni.com serves each
+ * itself; no browser asks a font service.
+ */
 export const TYPEFACES: readonly Typeface[] = [
   {
     id: 'outfit',
@@ -241,35 +256,28 @@ export const TYPEFACES: readonly Typeface[] = [
     license: 'SIL Open Font License 1.1',
   },
   {
-    id: 'geist',
-    name: 'Geist',
+    id: 'gloock',
+    name: 'Gloock',
     weight: 400,
-    use: 'The website’s text and interface. The extension uses the system’s font, with Vazirmatn for Persian.',
-    sample: 'Your personal brand, designed with you',
-    license: 'SIL Open Font License 1.1',
-  },
-  {
-    id: 'geist-mono',
-    name: 'Geist Mono',
-    weight: 400,
-    use: 'Code and values on the website.',
-    sample: '#F04438 · 0123456789',
-    license: 'SIL Open Font License 1.1',
-  },
-  {
-    id: 'fraunces',
-    name: 'Fraunces',
-    weight: 400,
-    use: 'The questions in the home page’s hero.',
+    use: 'Display words of 32 px and up: the home page’s question and the big titles.',
     sample: 'Who am I?',
     license: 'SIL Open Font License 1.1',
   },
   {
-    id: 'inter',
-    name: 'Inter',
+    id: 'onest',
+    name: 'Onest',
     weight: 400,
-    use: 'The words beside the questions in the home page’s hero.',
-    sample: 'Every personal brand begins with four questions',
+    use: 'Everything else on the website: text, headings at 600, labels and buttons.',
+    sample: 'Your personal brand, designed with you',
+    license: 'SIL Open Font License 1.1',
+  },
+  {
+    id: 'vazirmatn',
+    name: 'Vazirmatn',
+    weight: 400,
+    use: 'Persian text.',
+    sample: 'من کیستم؟ برندت، در نور خودش.',
+    lang: 'fa',
     license: 'SIL Open Font License 1.1',
   },
 ];
@@ -288,8 +296,7 @@ export const LOGO_RULES: readonly string[] = [
 
 /** Questions the identity leaves open today, for the founder to decide. */
 export const OPEN_DECISIONS: readonly string[] = [
-  'One blue or two: the logo’s blue is #2E90FA, and the interface’s is #2A78D6.',
-  'One type system: the logotype is in Outfit, the website in Geist, and the home page’s hero in Fraunces and Inter.',
+  'Whether and when the extension takes Sky material: it keeps its earlier look for now.',
   'The smallest size of the logotype, and its clear space in numbers.',
 ];
 

@@ -1,6 +1,7 @@
 import type { Page, Request } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { applyBillingEvent, createConfirmedUser, setBillingLive } from './support/admin';
+import { ALONE } from './support/parallel';
 import { PASSWORD, uniqueEmail, signInToDashboard } from './support/flows';
 import { expect, test } from './support/test';
 
@@ -516,7 +517,7 @@ test.describe('Reach on xomoni.com', { tag: '@task-431' }, () => {
     await expect(page.getByText(SECRET)).toHaveCount(0);
     expect(reachReads(fake.received).length).toBeGreaterThan(before);
   });
-  test.describe('behind its plan (#423, CB.4.4)', () => {
+  test.describe('behind its plan (#423, CB.4.4)', ALONE, () => {
     test.afterEach(async () => {
       await setBillingLive(false);
     });

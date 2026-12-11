@@ -1,5 +1,5 @@
 'use client';
-// Who the theme belongs to (#640, ADR-0064): the signed-in person's choice applies while they are signed in, and the
+// Who the theme belongs to (#640, ADR-0065): the signed-in person's choice applies while they are signed in, and the
 // site is light for everyone else.
 import { useServerInsertedHTML } from 'next/navigation';
 import { useEffect, useRef } from 'react';

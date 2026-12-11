@@ -26,6 +26,21 @@ describe('ConsoleOverview (#516)', () => {
     expect(tile('Weekly email')).toHaveTextContent('13 with X warnings');
   });
 
+  it('sets each tile’s number apart from its label and note, as Sky material’s display number (#645)', () => {
+    render(<ConsoleOverview overview={overview} funnel={funnel} today="2026-11-28" />);
+    const tiles = screen.getAllByRole('group');
+    expect(tiles).toHaveLength(9);
+    for (const tile of tiles) {
+      // One number per tile, in its own element, and nothing else in it.
+      const numbers = tile.querySelectorAll('[data-tile-value]');
+      expect(numbers).toHaveLength(1);
+      expect(numbers[0]?.textContent).toMatch(/^[\d,]+$/);
+    }
+    expect(screen.getByRole('group', { name: 'Accounts' }).querySelector('[data-tile-value]')).toHaveTextContent(
+      /^120$/,
+    );
+  });
+
   it('charts sign-ups per day for 30 days, with every value in a table too', async () => {
     render(<ConsoleOverview overview={overview} funnel={funnel} today="2026-11-28" />);
     const chart = screen.getByRole('region', { name: 'Sign-ups per day' });

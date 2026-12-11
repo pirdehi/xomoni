@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-06
+- Amended: 2026-12-11 by [ADR-0064](0064-sky-material-xomonis-own-design-system.md): the painted frame's words are in Sky material's fonts (Gloock for the title, which stands upright, Onest for the rest), and `PaintedTheme` builds on Sky material's light theme. Its orange call to action and glass fields move to Sky material in a follow-up
 
 ## Context
 

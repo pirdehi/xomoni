@@ -2,8 +2,9 @@
 // The email when X warns an account (#407, ADR-0047), in Settings: one switch, off until the person turns it on, and
 // what each state means. It is the account's own choice, kept on xomoni.com, so it shows whether or not Xomoni is in
 // this browser. On Fluent UI (ADR-0019).
-import { MessageBar, MessageBarBody, Switch, makeStyles, tokens, typographyStyles } from '@fluentui/react-components';
+import { MessageBar, Switch, makeStyles, tokens, typographyStyles } from '@fluentui/react-components';
 import { useState } from 'react';
+import { NoteBody } from '@/shared/ui/note-body';
 import { type HealthAlertStatus, healthAlertNote, healthAlertState } from '../domain/health-alert';
 
 const useStyles = makeStyles({
@@ -61,9 +62,10 @@ export function HealthAlertCard({
         }}
       />
       {state === 'not-set-up' ? (
-        // Multiline: a single line would widen the whole column on a phone.
+        // Multiline, and the body wraps whatever the bar's own styles say: a single line would widen the whole column
+        // on a phone.
         <MessageBar intent="warning" layout="multiline">
-          <MessageBarBody>{healthAlertNote(state)}</MessageBarBody>
+          <NoteBody>{healthAlertNote(state)}</NoteBody>
         </MessageBar>
       ) : (
         <p className={s.meta} role={state === 'error' ? 'alert' : undefined}>

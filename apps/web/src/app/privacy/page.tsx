@@ -195,9 +195,10 @@ export default function PrivacyPage() {
       </p>
       <h2>Cookies</h2>
       <p>
-        This website sets only the cookies it needs to keep you signed in. There are no advertising, analytics or
-        third-party tracking cookies. The sign-in, sign-up and password forms use Cloudflare Turnstile to block
-        automated abuse; it checks your browser without tracking you across sites.
+        This website sets only the cookies it needs to keep you signed in, and, while you are, one more that holds only
+        your account’s id, so each page opens in the theme you chose. There are no advertising, analytics or third-party
+        tracking cookies. The sign-in, sign-up and password forms use Cloudflare Turnstile to block automated abuse; it
+        checks your browser without tracking you across sites.
       </p>
 
       <h2>Service providers</h2>

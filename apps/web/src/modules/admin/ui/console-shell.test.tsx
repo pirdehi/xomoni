@@ -20,7 +20,10 @@ describe('ConsoleShell (#516)', () => {
   it('names the console and the signed-in super-admin, with a way to sign out back to the console’s sign-in', () => {
     setLocation('/product');
     shell();
-    expect(screen.getByText('Xomoni console')).toBeInTheDocument();
+    // The name as the logotype, linking home, then the word (ADR-0054, decision 3; Sky material, #645).
+    const title = screen.getByText('console').closest('p');
+    expect(title).toHaveTextContent('Xomoni console');
+    expect(within(title as HTMLElement).getByRole('link', { name: 'Xomoni' })).toHaveAttribute('href', '/');
     expect(screen.getByText('maintainer@example.com')).toBeInTheDocument();
     const signOut = screen.getByRole('button', { name: 'Sign out' });
     const form = signOut.closest('form');
@@ -38,6 +41,8 @@ describe('ConsoleShell (#516)', () => {
       ['Users', '/product/users'],
       ['Roadmap', '/product/roadmap'],
       ['Brand book', '/product/brand-book'],
+      ['Sky material', '/product/sky-material'],
+      ['Technical doc', '/product/technical-doc'],
       ['Product document', '/product/document'],
       ['Versions', '/product/documents'],
       ['Audit log', '/product/audit'],
@@ -104,6 +109,9 @@ describe('selectedPage', () => {
     expect(selectedPage('/product/users')).toBe('users');
     expect(selectedPage('/product/users/abc')).toBe('users');
     expect(selectedPage('/product/brand-book')).toBe('brand-book');
+    expect(selectedPage('/product/sky-material')).toBe('sky-material');
+    expect(selectedPage('/product/materials')).toBe('');
+    expect(selectedPage('/product/technical-doc')).toBe('technical-doc');
     expect(selectedPage('/product/documents')).toBe('documents');
     expect(selectedPage('/product/document')).toBe('document');
     expect(selectedPage('/product/audit')).toBe('audit');

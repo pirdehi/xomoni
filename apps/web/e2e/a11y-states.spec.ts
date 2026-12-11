@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { addDailyNumbers, addDevice, addJobs, createConfirmedUser, setBillingLive } from './support/admin';
+import { ALONE } from './support/parallel';
 import { PASSWORD, passwordInput, signIn, submit, uniqueEmail, signInToDashboard } from './support/flows';
 import { expect, test } from './support/test';
 
@@ -171,22 +172,26 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await check(page);
     });
 
-    test('Reach behind its plan: the preview before sales open, and Part of Plus after (#423)', async ({ page }) => {
-      const email = uniqueEmail(`a11y-plan-${colorScheme}`);
-      await createConfirmedUser(email, PASSWORD);
-      await signInToDashboard(page, email, PASSWORD);
-      await page.goto('/dashboard/reach');
-      await expect(page.getByRole('main').getByText('Plus · preview')).toBeVisible();
-      await check(page);
-      // Sales open for this test only, as the maintainer opens them; other tests see them closed.
-      await setBillingLive(true);
-      try {
+    test(
+      'Reach behind its plan: the preview before sales open, and Part of Plus after (#423)',
+      ALONE,
+      async ({ page }) => {
+        const email = uniqueEmail(`a11y-plan-${colorScheme}`);
+        await createConfirmedUser(email, PASSWORD);
+        await signInToDashboard(page, email, PASSWORD);
         await page.goto('/dashboard/reach');
-        await expect(page.getByRole('region', { name: 'Part of Plus', exact: true })).toBeVisible();
+        await expect(page.getByRole('main').getByText('Plus · preview')).toBeVisible();
         await check(page);
-      } finally {
-        await setBillingLive(false);
-      }
-    });
+        // Sales open for this test only, as the maintainer opens them; other tests see them closed.
+        await setBillingLive(true);
+        try {
+          await page.goto('/dashboard/reach');
+          await expect(page.getByRole('region', { name: 'Part of Plus', exact: true })).toBeVisible();
+          await check(page);
+        } finally {
+          await setBillingLive(false);
+        }
+      },
+    );
   });
 }

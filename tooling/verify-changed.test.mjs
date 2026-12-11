@@ -1,6 +1,7 @@
 // Tests for tooling/verify-changed-lib.mjs, the fast mode of verify that the pre-push hook runs, run by
 // `node --test 'tooling/*.test.mjs'` in `npm run verify`: which steps run for which changed paths, and how the changed
-// paths are read from git (deleted and renamed files, untracked ones, a branch with no upstream, no origin/main).
+// paths are read from git (deleted and renamed files, untracked ones, a branch with no upstream, no origin/main), and
+// when the extension's packaging and the website's build run (#656).
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -9,7 +10,10 @@ import { dirname, join, resolve } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
+  EXTENSION_PACKAGING,
   TOOLING_WATCH,
+  WEBSITE_BUILD,
+  WEB_BUILD_ENV,
   WORKSPACE_CONFIG,
   affectedWorkspaces,
   changedFiles,
@@ -52,6 +56,7 @@ const ALWAYS = [
   'README from the feature registry',
   'Test presence',
   'User scenarios',
+  'Sky material: no banned defaults',
 ];
 
 describe('which steps run for which changes', () => {
@@ -69,6 +74,9 @@ describe('which steps run for which changes', () => {
     assert.equal(s['Tooling tests'], 'node --test tooling/store-api.test.mjs');
     assert.equal(s['No remote code (extension build)'], 'skipped: the extension did not change');
     assert.equal(s['Unit tests: apps/web'], 'skipped: no file its tests can import changed');
+    for (const { label } of EXTENSION_PACKAGING) assert.equal(s[label], 'skipped: the extension did not change');
+    assert.equal(s['Website build'], 'skipped: nothing the website is built from changed');
+    assert.equal(s['No server secret in the browser bundle'], 'skipped: nothing the website is built from changed');
   });
 
   it("checks one website file: its lint, the website's types and the tests that import it, without coverage", () => {
@@ -217,6 +225,105 @@ describe('which steps run for which changes', () => {
     assert.equal(s['Unit tests: apps/web'], 'skipped: no file its tests can import changed');
     assert.equal(s.Types, 'npm run --silent typecheck -w apps/web');
     assert.equal(s['Lint and code documentation'], 'skipped: no changed script');
+  });
+});
+
+describe("the website's build and its bundle check (#656)", () => {
+  const WEBSITE = ['Website build', 'No server secret in the browser bundle'];
+  /** The plan's website steps, each as `{ label, command, env }` or `{ label, skipped }`. */
+  const websiteSteps = (result) => result.steps.filter(({ label }) => WEBSITE.includes(label));
+
+  it('skips both, and says why, when nothing the website is built from changed', () => {
+    for (const paths of [
+      ['docs/ROADMAP.md'],
+      ['apps/extension/src/engine/runner.ts'],
+      ['tooling/verify.mjs', '.github/workflows/ci.yml'],
+      ['supabase/migrations/20261211000000_a.sql'],
+      ['apps/website/x.ts', 'packages.md'],
+    ])
+      assert.deepEqual(
+        websiteSteps(plan(paths)),
+        WEBSITE.map((label) => ({ label, skipped: 'nothing the website is built from changed' })),
+        paths.join(', '),
+      );
+  });
+
+  it("builds the website, then checks its bundle, with CI's placeholders, when a package changed", () => {
+    const result = plan(['packages/bridge/src/reach.ts']);
+    assert.deepEqual(websiteSteps(result), WEBSITE_BUILD);
+    const s = steps(result);
+    assert.equal(s['Website build'], 'npm run --silent build -w @xomoni/web');
+    assert.equal(s['No server secret in the browser bundle'], 'node tooling/check-browser-bundle.mjs');
+    for (const step of websiteSteps(result)) assert.equal(step.env, WEB_BUILD_ENV);
+    assert.deepEqual(Object.keys(WEB_BUILD_ENV).sort(), [
+      'NEXT_PUBLIC_SITE_URL',
+      'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY',
+      'NEXT_PUBLIC_SUPABASE_URL',
+      'NEXT_PUBLIC_TURNSTILE_SITE_KEY',
+    ]);
+    // Last, after the unit tests: the slowest steps run once everything quicker passed.
+    assert.deepEqual(
+      result.steps.slice(-2).map(({ label }) => label),
+      WEBSITE,
+    );
+  });
+
+  it('builds it for any change to the website, the base tsconfig, or the check itself, deleted files included', () => {
+    for (const [present, deleted] of [
+      [['apps/web/src/app/page.tsx'], []],
+      [['apps/web/e2e/auth.spec.ts'], []],
+      [['apps/web/README.md'], []],
+      [[], ['apps/web/src/shared/ui/old.tsx']],
+      [['packages/db/src/index.ts'], []],
+      [['tsconfig.base.json'], []],
+      [['tooling/check-browser-bundle.mjs'], []],
+      [['tooling/browser-bundle-lib.mjs'], []],
+    ])
+      assert.deepEqual(websiteSteps(plan(present, deleted)), WEBSITE_BUILD, [...present, ...deleted].join(', '));
+  });
+});
+
+describe("the extension's packaging (#656)", () => {
+  const LABELS = EXTENSION_PACKAGING.map(({ label }) => label);
+  /** The plan's extension steps after its remote-code check. */
+  const packaging = (result) => result.steps.filter(({ label }) => LABELS.includes(label));
+
+  it('runs the release and store build dry runs right after the remote-code check, when the extension changed', () => {
+    const result = plan(['apps/extension/src/engine/runner.ts']);
+    assert.deepEqual(packaging(result), EXTENSION_PACKAGING);
+    const s = steps(result);
+    assert.equal(s[LABELS[0]], 'npm run --silent release:dry-run');
+    assert.equal(s[LABELS[1]], 'npm run --silent store:dry-run');
+    const labels = result.steps.map(({ label }) => label);
+    const check = labels.indexOf('No remote code (extension build)');
+    assert.deepEqual(labels.slice(check + 1, check + 3), LABELS);
+  });
+
+  it('runs them, with the build they need, when the release scripts or the changelog changed', () => {
+    for (const path of ['CHANGELOG.md', 'tooling/release.mjs', 'tooling/release-lib.mjs', 'tooling/readme-lib.mjs']) {
+      const s = steps(plan([path]));
+      assert.equal(s['No remote code (extension build)'], 'npm run --silent remote-code:check', path);
+      assert.equal(s[LABELS[1]], 'npm run --silent store:dry-run', path);
+    }
+  });
+
+  it('skips them when the extension did not change', () => {
+    assert.deepEqual(
+      packaging(plan(['apps/web/src/a.ts'])),
+      LABELS.map((label) => ({ label, skipped: 'the extension did not change' })),
+    );
+  });
+
+  it('are root scripts that package the default build, then put it back after the store build', () => {
+    const { scripts } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+    assert.equal(scripts['release:dry-run'], 'node tooling/release.mjs check && node tooling/release.mjs package');
+    const store = scripts['store:dry-run'].split(' && ');
+    assert.deepEqual(store, [
+      'npm run --silent build:store -w @xomoni/extension',
+      'node tooling/check-remote-code.mjs',
+      'node tooling/release.mjs package-store',
+      'npm run --silent build -w @xomoni/extension',
+    ]);
   });
 });
 

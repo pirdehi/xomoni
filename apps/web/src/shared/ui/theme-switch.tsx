@@ -1,5 +1,5 @@
 'use client';
-// The signed-in person's choice of theme, Light, Dark or System (#640, ADR-0064), as one radio group: under Appearance
+// The signed-in person's choice of theme, Light, Dark or System (#640, ADR-0065), as one radio group: under Appearance
 // on the account page, the only place the choice is made. Signed out, the site is light, and a choice changes nothing.
 // Fluent's RadioGroup gives the keyboard behaviour of a radio group: Tab reaches the chosen
 // option, the arrow keys move and choose.

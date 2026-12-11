@@ -79,7 +79,7 @@ export function AccountSettings({ account }: { account: AccountDetails }) {
 }
 
 /**
- * The site's theme for the signed-in person in this browser (#640, ADR-0064): Light unless they choose Dark or System.
+ * The site's theme for the signed-in person in this browser (#640, ADR-0065): Light unless they choose Dark or System.
  * The only place the choice is made: signed out, the site is light.
  */
 function Appearance() {

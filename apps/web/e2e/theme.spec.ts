@@ -7,15 +7,15 @@ import { expect, test } from './support/test';
 
 // The site is light for anyone not signed in; a signed-in person chooses Light, Dark or System under Appearance on
 // their account page, and the choice holds while they are signed in (docs/scenarios/640-light-by-default.md, #640,
-// ADR-0064). The choice is kept in this browser's localStorage under `xomoni-theme:<account id>`; the head script draws
+// ADR-0065). The choice is kept in this browser's localStorage under `xomoni-theme:<account id>`; the head script draws
 // it before the first paint only while the `xomoni-signed-in` marker and Supabase's session cookie are both there.
-// Pages are checked by what a person sees: the body's background (light #f4f4f1, dark #0d0d0d), with
-// `<html data-theme>` as the page's own word for the theme drawn.
+// Pages are checked by what a person sees: the body's background (Sky material's mist #F3F5F8 in light, its night
+// ground #161B3D in dark, ADR-0064), with `<html data-theme>` as the page's own word for the theme drawn.
 
 const KEY = 'xomoni-theme';
 const MARKER = 'xomoni-signed-in';
-const LIGHT_BODY = 'rgb(244, 244, 241)';
-const DARK_BODY = 'rgb(13, 13, 13)';
+const LIGHT_BODY = 'rgb(243, 245, 248)';
+const DARK_BODY = 'rgb(22, 27, 61)';
 const PHONE = { width: 390, height: 844 };
 /** An account id of no one here: what a leftover or forged marker would hold. */
 const SOMEONE = '4b7c1f3e-0000-4000-8000-000000000640';

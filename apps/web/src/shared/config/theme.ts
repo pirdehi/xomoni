@@ -1,5 +1,5 @@
 /**
- * The site's light and dark themes (#640, ADR-0064). xomoni.com is light for everyone who isn't signed in, always,
+ * The site's light and dark themes (#640, ADR-0065). xomoni.com is light for everyone who isn't signed in, always,
  * whatever this browser stored and whatever the operating system prefers. A signed-in person can choose Dark, or System
  * to follow the operating system, on their account page; the choice holds while they are signed in, and the site is
  * light again once they sign out or the session ends.

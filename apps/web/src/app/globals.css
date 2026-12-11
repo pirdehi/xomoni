@@ -1,7 +1,8 @@
 /*
-  xomoni.com's only global CSS (ADR-0019): components are styled by Fluent UI (Griffel). This sets the page itself:
-  the background and text colors before Fluent's styles arrive (equal to the themes' `colorNeutralBackground3` and
-  `colorNeutralForeground1`, `@xomoni/fluent-theme`), and a small base reset.
+  xomoni.com's global CSS (ADR-0019), beside Sky material's tokens (`@xomoni/sky-material/sky.css`, ADR-0064, imported
+  by the root layout): components are styled by Fluent UI (Griffel). This sets the page itself: Sky's mist and ink
+  before Fluent's styles arrive (equal to the themes' `colorNeutralBackground3` and `colorNeutralForeground1`,
+  `@xomoni/fluent-theme/sky`), Onest, and a small base reset.
 */
 
 /*
@@ -48,7 +49,7 @@
   code,
   kbd,
   pre {
-    font-family: var(--font-geist-mono), ui-monospace, monospace;
+    font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
     font-size: 1em;
   }
 
@@ -94,23 +95,17 @@ body {
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
-  background: #f4f4f1;
-  color: #0b0b0b;
-  font-family:
-    var(--font-geist-sans),
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    Roboto,
-    Arial,
-    sans-serif;
+  background: var(--sky-mist);
+  color: var(--sky-ink);
+  font-family: var(--sky-font-ui);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 /*
-  The site opens light; the person chooses Dark or System (#640, ADR-0064). The head's script sets `data-theme` on
-  <html> before the first paint, so these follow the choice, never the operating system alone.
+  The site opens light; a signed-in person chooses Dark or System (#640, ADR-0065). The head's script sets
+  `data-theme` on <html> before the first paint, so these follow the choice, never the operating system alone. Dark is
+  Sky material's night ground and text (ADR-0064).
 */
 :root {
   color-scheme: light;
@@ -121,8 +116,8 @@ body {
 }
 
 :root[data-theme='dark'] body {
-  background: #0d0d0d;
-  color: #f0efec;
+  background: var(--sky-dark-ground);
+  color: var(--sky-dark-text);
 }
 
 /*
@@ -137,7 +132,7 @@ body {
 
   body,
   body *:not([data-print='book'], [data-print='book'] *) {
-    color: #0b0b0b !important;
+    color: var(--sky-ink) !important;
     background: transparent !important;
     box-shadow: none !important;
   }

@@ -65,7 +65,7 @@ export const SERVICE_STEPS: readonly ServiceStep[] = [
   },
   {
     id: 'strategy',
-    title: 'Your content strategy',
+    title: 'Your plan',
     body: 'What you stand for, turned into what you say: content pillars, key messages, bios and a 90-day starter plan.',
     opens: 'with-brand-book',
   },

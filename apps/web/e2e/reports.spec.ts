@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import type { Download, Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { type SeedJob, addDailyNumbers, addDevice, addJobs, createConfirmedUser, weeklyEmailOf } from './support/admin';
-import { PASSWORD, uniqueEmail, signInToDashboard } from './support/flows';
+import { PASSWORD, uniqueEmail, signInToDashboard, liveStatus } from './support/flows';
 import { expect, test } from './support/test';
 
 // Reports and a weekly email (docs/scenarios/257-reports.md, #257, ADR-0031, #345): weekly, monthly and the year in
@@ -27,7 +27,7 @@ async function onReports(page: Page, days: Parameters<typeof addDailyNumbers>[1]
 /** Waits for Reports to come alive: its report shown, and the live feed up, so a press reaches the page. */
 async function hydrated(page: Page) {
   await expect(page.getByRole('heading', { level: 2, name: /report · / })).toBeVisible();
-  await expect(page.getByText('Live', { exact: true })).toBeVisible();
+  await expect(liveStatus(page, 'Live')).toBeVisible();
 }
 
 /** Two weeks of @ada_x: 100 followers and 1 post ten days ago, 120 and 4 posts two days ago. */

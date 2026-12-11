@@ -90,9 +90,15 @@ jobs:
           echo "::error::A part of npm run verify ended ${RESULT:-without a result}: see the verify (<group>) jobs."
           exit 1
 
-  database:
-    name: database
+  # The database's own checks. A pull request runs them only when it changes something they read (`supabase/`,
+  # `packages/db/`, this workflow, the root package files or Prettier's config: tooling/ci-database-lib.mjs, #665);
+  # every other run always does. The gate below, `database`, is what branch protection requires.
+  database-checks:
+    name: database-checks
+    needs: changes
+    if: ${{ needs.changes.outputs.database == 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       # config.toml reads these with env(); the local stack never talks to Google, Resend or Turnstile.
       SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID: ci-placeholder
@@ -106,10 +112,22 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        id: node
         with:
           node-version: 22
           cache: npm
+      # The installed dependencies, kept by build-site for this lockfile and Node (#665): restored in a few seconds where
+      # `npm ci` takes about 25.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: node-modules
+        with:
+          path: |
+            node_modules
+            apps/*/node_modules
+            packages/*/node_modules
+          key: node-modules-${{ runner.os }}-node-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
       - run: npm ci
+        if: steps.node-modules.outputs.cache-hit != 'true'
       - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1
         with:
           # Keep in step with the CLI used to generate packages/db (see CONTRIBUTING.md).
@@ -125,6 +143,29 @@ jobs:
           npm run gen -w @xomoni/db
           git diff --exit-code -- packages/db/src/database.types.ts \
             || (echo "::error::packages/db is out of date: run 'npm run gen -w @xomoni/db' and commit." && exit 1)
+
+  # The merge gate of the database checks, as `e2e` is of the browser tests: it runs even when they failed, were
+  # cancelled or weren't needed, so the check is never skipped, which branch protection would count as passed. It
+  # passes when `changes` decided and the checks passed, or when they weren't needed (a pull request that changes
+  # nothing they read), with a note; it fails on anything else.
+  database:
+    name: database
+    needs: [changes, database-checks]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: The database checks passed, or this run didn't need them
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          RESULT: ${{ needs.database-checks.result }}
+          NEEDED: ${{ needs.changes.outputs.database }}
+          NOTE: ${{ needs.changes.outputs.database-note }}
+        run: |
+          if [ "$CHANGES" != success ]; then echo "::error::changes ended $CHANGES: no plan of the database checks"; exit 1; fi
+          if [ "$NEEDED" = false ] && [ "$RESULT" = skipped ]; then echo "::notice::$NOTE"; exit 0; fi
+          echo "$NOTE"
+          test "$NEEDED" = true && test "$RESULT" = success
 
   # Which browser tests this run needs (#563, #664, ADR-0055, tooling/ci-changes.mjs). A pull request runs only the
   # spec files its changes can affect, by the import graph of apps/web and the pages each spec file visits
@@ -142,6 +183,8 @@ jobs:
       edge-parts: ${{ steps.plan.outputs.edge-parts }}
       note: ${{ steps.plan.outputs.note }}
       edge-note: ${{ steps.plan.outputs.edge-note }}
+      database: ${{ steps.plan.outputs.database }}
+      database-note: ${{ steps.plan.outputs.database-note }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -175,10 +218,31 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        id: node
         with:
           node-version: 22
           cache: npm
+      # The installed dependencies, kept by build-site for this lockfile and Node (#665): restored in a few seconds where
+      # `npm ci` takes about 25.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: node-modules
+        with:
+          path: |
+            node_modules
+            apps/*/node_modules
+            packages/*/node_modules
+          key: node-modules-${{ runner.os }}-node-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
       - run: npm ci
+        if: steps.node-modules.outputs.cache-hit != 'true'
+      # Kept for every later job of this lockfile and Node, here only: the shards start after this job, so they find it.
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.node-modules.outputs.cache-hit != 'true'
+        with:
+          path: |
+            node_modules
+            apps/*/node_modules
+            packages/*/node_modules
+          key: ${{ steps.node-modules.outputs.cache-primary-key }}
       - name: Build the website for the browser tests
         working-directory: apps/web
         run: npx playwright test -c playwright.build.config.ts
@@ -231,18 +295,47 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
+      # Supabase first (#665): its start, the longest step of the setup, runs in the background beside the install, the
+      # build's download and Chromium's, and "Wait for Supabase" holds the tests until it is up.
       - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1
         if: matrix.suite == 'website'
         with:
           version: 2.116.0
-      - name: Start Supabase (Auth, Postgres, Realtime, Mailpit)
+      - name: Start Supabase in the background (Auth, Postgres, Realtime, Mailpit)
         if: matrix.suite == 'website'
-        run: supabase start -x studio,imgproxy,storage-api,edge-runtime,logflare,vector,supavisor,postgres-meta
+        run: |
+          # Supabase's ports (54320-54329, supabase/config.toml) lie in the range Linux gives outgoing connections'
+          # local ports: with the downloads beside the start, one took Mailpit's before Supabase bound it (run
+          # 48775074383). Reserved, no connection gets them.
+          sudo sysctl -q -w net.ipv4.ip_local_reserved_ports=54320-54329 || echo "::warning::Supabase's ports couldn't be reserved"
+          (
+            date -u +"%T starting"
+            # storage-api runs only for its migrations, and the CLI pulls it alone once Postgres is up: pull it now,
+            # beside the other images. When its name can't be read, the CLI pulls it as before.
+            storage="$(supabase services --output-format json 2>/dev/null | jq -r '.services[] | select(.name == "supabase/storage-api") | "\(.name):\(.local)"' 2>/dev/null || true)"
+            if [ -n "$storage" ]; then
+              { docker pull -q "${SUPABASE_INTERNAL_IMAGE_REGISTRY:-public.ecr.aws}/$storage" > /dev/null 2>&1 && date -u +"%T $storage pulled"; } &
+            fi
+            if supabase start -x studio,imgproxy,storage-api,edge-runtime,logflare,vector,supavisor,postgres-meta; then result=ok; else result=failed; fi
+            date -u +"%T supabase start $result"
+            echo "$result" > "$RUNNER_TEMP/supabase.done"
+          ) > "$RUNNER_TEMP/supabase.log" 2>&1 < /dev/null &
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        id: node
+        with:
+          node-version: 22
+          cache: npm
+      # The installed dependencies, kept by build-site for this lockfile and Node (#665).
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: node-modules
+        with:
+          path: |
+            node_modules
+            apps/*/node_modules
+            packages/*/node_modules
+          key: node-modules-${{ runner.os }}-node-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
+      - run: npm ci
+        if: steps.node-modules.outputs.cache-hit != 'true'
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: matrix.suite == 'website'
         with:
@@ -270,6 +363,19 @@ jobs:
           done
           echo "::error::Chromium's system packages couldn't be installed in three attempts"
           exit 1
+      - name: Wait for Supabase
+        if: matrix.suite == 'website'
+        run: |
+          for _ in $(seq 1 300); do
+            if [ -f "$RUNNER_TEMP/supabase.done" ]; then break; fi
+            sleep 1
+          done
+          if [ -f "$RUNNER_TEMP/supabase.log" ]; then cat "$RUNNER_TEMP/supabase.log"; fi
+          case "$(cat "$RUNNER_TEMP/supabase.done" 2>/dev/null)" in
+            ok) ;;
+            failed) echo "::error::supabase start failed: its output is above"; exit 1 ;;
+            *) echo "::error::Supabase didn't start in 5 minutes: its output so far is above"; exit 1 ;;
+          esac
       - name: Browser tests (${{ matrix.part }})
         working-directory: apps/web
         env:
@@ -341,18 +447,47 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
+      # Supabase first (#665): its start, the longest step of the setup, runs in the background beside the install, the
+      # build's download and Chromium's, and "Wait for Supabase" holds the tests until it is up.
       - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1
         if: matrix.suite == 'website'
         with:
           version: 2.116.0
-      - name: Start Supabase (Auth, Postgres, Realtime, Mailpit)
+      - name: Start Supabase in the background (Auth, Postgres, Realtime, Mailpit)
         if: matrix.suite == 'website'
-        run: supabase start -x studio,imgproxy,storage-api,edge-runtime,logflare,vector,supavisor,postgres-meta
+        run: |
+          # Supabase's ports (54320-54329, supabase/config.toml) lie in the range Linux gives outgoing connections'
+          # local ports: with the downloads beside the start, one took Mailpit's before Supabase bound it (run
+          # 48775074383). Reserved, no connection gets them.
+          sudo sysctl -q -w net.ipv4.ip_local_reserved_ports=54320-54329 || echo "::warning::Supabase's ports couldn't be reserved"
+          (
+            date -u +"%T starting"
+            # storage-api runs only for its migrations, and the CLI pulls it alone once Postgres is up: pull it now,
+            # beside the other images. When its name can't be read, the CLI pulls it as before.
+            storage="$(supabase services --output-format json 2>/dev/null | jq -r '.services[] | select(.name == "supabase/storage-api") | "\(.name):\(.local)"' 2>/dev/null || true)"
+            if [ -n "$storage" ]; then
+              { docker pull -q "${SUPABASE_INTERNAL_IMAGE_REGISTRY:-public.ecr.aws}/$storage" > /dev/null 2>&1 && date -u +"%T $storage pulled"; } &
+            fi
+            if supabase start -x studio,imgproxy,storage-api,edge-runtime,logflare,vector,supavisor,postgres-meta; then result=ok; else result=failed; fi
+            date -u +"%T supabase start $result"
+            echo "$result" > "$RUNNER_TEMP/supabase.done"
+          ) > "$RUNNER_TEMP/supabase.log" 2>&1 < /dev/null &
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        id: node
+        with:
+          node-version: 22
+          cache: npm
+      # The installed dependencies, kept by build-site for this lockfile and Node (#665).
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: node-modules
+        with:
+          path: |
+            node_modules
+            apps/*/node_modules
+            packages/*/node_modules
+          key: node-modules-${{ runner.os }}-node-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
+      - run: npm ci
+        if: steps.node-modules.outputs.cache-hit != 'true'
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: matrix.suite == 'website'
         with:
@@ -366,6 +501,19 @@ jobs:
         run: |
           if [ ! -x /opt/microsoft/msedge/msedge ]; then npx playwright install --with-deps msedge; fi
           /opt/microsoft/msedge/msedge --version
+      - name: Wait for Supabase
+        if: matrix.suite == 'website'
+        run: |
+          for _ in $(seq 1 300); do
+            if [ -f "$RUNNER_TEMP/supabase.done" ]; then break; fi
+            sleep 1
+          done
+          if [ -f "$RUNNER_TEMP/supabase.log" ]; then cat "$RUNNER_TEMP/supabase.log"; fi
+          case "$(cat "$RUNNER_TEMP/supabase.done" 2>/dev/null)" in
+            ok) ;;
+            failed) echo "::error::supabase start failed: its output is above"; exit 1 ;;
+            *) echo "::error::Supabase didn't start in 5 minutes: its output so far is above"; exit 1 ;;
+          esac
       - name: Browser tests in Edge (${{ matrix.part }})
         working-directory: apps/web
         env:

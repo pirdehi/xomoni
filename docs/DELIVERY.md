@@ -34,11 +34,25 @@ Measured on 2026-12-11 (runs 48716720701, 48718835949, 48719995660, 48724939264)
 | Waiting for a runner | 0 | 21 min per job | The account runs **20 jobs at once**, across every workflow and pull request. |
 | `verify` | ~4 min (target under 5) | 9.5 min before #662 | The full local gate in four parts side by side (#662): `checks` (formatting, types, the quick checks, tooling tests, the extension and its packaging, the website's build), `lint`, `unit` (the extension's and the packages' unit tests) and `web-unit` (the website's, 3–3.5 min, the slowest part), behind the gate `verify`, which needs a runner of its own for a few seconds. Runs beside the browser tests, never in front of them. |
 | `build-site` | ~1.5 min | — | The website's production build, once for every website shard (#590). |
-| One browser-test shard | ~7 min (website), 12–15 min (extension) | 25 min | Setup ~2 min (npm ci, Supabase, the build's download, Chromium from cache), then the tests: a website shard's about 5 minutes on three workers since #651 (12.5–15.3 minutes on one before). |
+| `database` | ~2 min, or a few seconds | — | Its checks run only when the pull request changes what they read (#665); the gate otherwise passes at once. |
+| One browser-test shard | ~7 min (website), 12–15 min (extension) | 25 min | Setup 72–85 s (website) or 30–50 s (extension) since #665, about 2 min before: see below. Then the tests: a website shard's about 5 minutes on three workers since #651 (12.5–15.3 minutes on one before). |
 | Vercel preview | 1–2 min | — | Only when the website changed. |
 | Vercel production | 0.5–2 min | — | After the merge. |
 
 A website pull request asks for `verify`'s four parts and its gate, `database`, `changes`, `build-site`, the browser-test parts its change needs, and the gates. `pr-policy`, `dependency-review` and CodeQL add a few short ones. Since #664 the parts are sized to the change: a pull request runs only the spec files its change can affect (the `changes` job's summary lists them and why), in as many parts as their recorded time needs at about 4.5 minutes each, up to the suite's thirteen (website, three workers each since #651) or three (extension). A change to one page's module typically runs 1 to 4 parts; a change to what every page goes through (the root layout, `src/shared/`, `proxy.ts`, a package, the lockfile) still runs the whole suite. Before #664, every website change ran all eight website shards.
+
+### A shard's setup (#665)
+
+From the job's start to its first test: before #665, website shards 103–161 s, extension shards 42–66 s (run 48731538378); since, website 72–85 s (one at 104 s), extension 31–49 s (run 48762109327).
+
+| Step | Before | Since #665 |
+| --- | --- | --- |
+| `npm ci` | 16–28 s | 5–12 s: `node_modules` restored from the cache `build-site` keeps per lockfile and Node; `npm ci` only without it |
+| `supabase start` | 60–85 s: 17 s pulling six images from Docker Hub, 20 s starting Postgres, 15 s pulling `storage-api` alone for its migrations, 12 s starting the containers | About 70 s, started in the background right after the checkout, beside the install, the build's download and Chromium's, with `storage-api` pulled beside the other images; the tests wait for it 7–26 s after the rest is ready. Caching the images was slower than pulling them: 105–117 s per shard instead of 82–94 s (ADR-0055, decision 22) |
+| Chromium | 14–30 s (cached since #649, `install-deps` from apt) | Unchanged, beside Supabase's start |
+| The build's download | 1–2 s | Unchanged |
+
+`build-site` and `database-checks` restore `node_modules` too, and reach their first step in 10–17 s instead of 37–39 s. The `database` job runs only when the pull request changes what it reads.
 
 ### Why pull requests used to wait
 

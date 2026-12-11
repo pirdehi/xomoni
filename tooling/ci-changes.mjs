@@ -3,7 +3,8 @@
 // with its files. For a pull request it reads the base and head from the event file GitHub writes
 // ($GITHUB_EVENT_PATH), never from an expression, the changed files from git, and the graph of apps/web from the
 // checkout in the current folder; any other event runs everything. The rules are in tooling/ci-changes-lib.mjs and
-// tooling/e2e-affected-lib.mjs. Node's built-ins only, so the job needs no `npm ci`.
+// tooling/e2e-affected-lib.mjs. It also writes whether `database-checks` runs (#665, tooling/ci-database-lib.mjs).
+// Node's built-ins only, so the job needs no `npm ci`.
 //
 //   GITHUB_EVENT_NAME=pull_request GITHUB_EVENT_PATH=event.json node tooling/ci-changes.mjs
 //   GITHUB_EVENT_NAME=pull_request node tooling/ci-changes.mjs --files a.tsx,b.ts   (a plan for these files, locally)
@@ -14,6 +15,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PULL_REQUEST, outputs, plan, pullRequestCommits, summary } from './ci-changes-lib.mjs';
+import { databaseOutputs, databasePlan } from './ci-database-lib.mjs';
 import { SPEC_DIRS, buildGraph, readWebTree } from './e2e-affected-lib.mjs';
 
 const event = process.env.GITHUB_EVENT_NAME ?? '';
@@ -65,11 +67,13 @@ const specs = Object.fromEntries(
 );
 const context = { specs, durations: durations(), graph };
 const decided = plan(event, files, context);
-const report = summary(decided, files, context);
+// Whether `database-checks` runs (#665): its own rules, written beside the browser tests' outputs.
+const database = databasePlan(event, files);
+const report = `${summary(decided, files, context)}\n### Database checks in this run\n\n${database.reason}\n`;
 console.log(report);
 if (files) console.log(`Changed files:\n${files.map((file) => `  ${file}`).join('\n')}`);
 
-const lines = outputs(decided, context.durations);
+const lines = `${outputs(decided, context.durations)}\n${databaseOutputs(database)}`;
 const output = process.env.GITHUB_OUTPUT;
 if (output) appendFileSync(output, `${lines}\n`);
 else console.log(lines);

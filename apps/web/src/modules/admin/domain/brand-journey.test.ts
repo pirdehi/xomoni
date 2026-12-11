@@ -12,6 +12,7 @@ import {
   answerText,
   hasBrandActivity,
   jobCounts,
+  consentLabel,
   parseBrandJourney,
   parseFunnel,
   parseScores,
@@ -177,6 +178,7 @@ describe('parseTestAnswers', () => {
         dimension: 'sage',
         reverse: false,
         value: 5,
+        withheld: null,
         answeredAt: '2026-11-21T10:01:00+00:00',
       },
       {
@@ -185,6 +187,7 @@ describe('parseTestAnswers', () => {
         dimension: 'sage',
         reverse: true,
         value: 2,
+        withheld: null,
         answeredAt: '2026-11-21T10:02:00+00:00',
       },
     ]);
@@ -198,9 +201,77 @@ describe('parseTestAnswers', () => {
       answers: [{}, { item_key: 'q', reverse: 'no', value: [1] }],
     })!;
     expect(odd.answers).toEqual([
-      { itemKey: '1', text: null, dimension: null, reverse: null, value: null, answeredAt: null },
-      { itemKey: 'q', text: null, dimension: null, reverse: null, value: [1], answeredAt: null },
+      { itemKey: '1', text: null, dimension: null, reverse: null, value: null, withheld: null, answeredAt: null },
+      { itemKey: 'q', text: null, dimension: null, reverse: null, value: [1], withheld: null, answeredAt: null },
     ]);
+  });
+
+  it('reads a take of the five tests: its level, a block’s statements, and each withheld answer with why (#622)', () => {
+    const v2 = parseTestAnswers({
+      session: { id: 's', user_id: 'u', status: 'in_progress', level: 'advanced' },
+      instrument: { key: 'archetype-shadow', kind: 'parts', title: 'Shadow' },
+      answers: [
+        { item_key: 'fc1', text: ['Most of me', 'Least of me'], value: { most: 'a', least: 'b' } },
+        { item_key: 'mb', text: 'How are you?', withheld: 'mood' },
+        { item_key: 'w1', text: 'Private.', withheld: 'private' },
+        { item_key: 'gw1', text: 'Inside.', withheld: 'section' },
+        { item_key: 'x', withheld: 'everything', value: 3 },
+      ],
+    })!;
+    expect(v2.level).toBe('advanced');
+    expect(v2.answers.map((a) => [a.itemKey, a.text, a.withheld, a.value])).toEqual([
+      ['fc1', 'Most of me / Least of me', null, { most: 'a', least: 'b' }],
+      ['mb', 'How are you?', 'mood', null],
+      ['w1', 'Private.', 'private', null],
+      ['gw1', 'Inside.', 'section', null],
+      ['x', null, null, 3],
+    ]);
+    expect(parseTestAnswers(ANSWERS_JSON)?.level).toBeNull();
+  });
+});
+
+describe('consents in a journey (#622)', () => {
+  it('reads each consent and names its scope', () => {
+    const journey = parseBrandJourney({
+      id: 'u',
+      email: 'a@b.c',
+      consents: [
+        {
+          scope: 'section:values-why:unlived',
+          version: 'v1',
+          adult: true,
+          given_at: '2026-12-08T10:00:00Z',
+          ended_at: '2026-12-08T11:00:00Z',
+          end_reason: 'withdrawn',
+        },
+        {
+          scope: 'tests',
+          version: 'v1',
+          adult: true,
+          given_at: '2026-12-08T09:00:00Z',
+          ended_at: null,
+          end_reason: null,
+        },
+      ],
+      tests: [{ id: 't', instrument: { key: 'values-why', kind: 'parts' }, level: 'basic', status: 'in_progress' }],
+    })!;
+    expect(journey.consents).toEqual([
+      {
+        scope: 'section:values-why:unlived',
+        version: 'v1',
+        adult: true,
+        givenAt: '2026-12-08T10:00:00Z',
+        endedAt: '2026-12-08T11:00:00Z',
+        endReason: 'withdrawn',
+      },
+      { scope: 'tests', version: 'v1', adult: true, givenAt: '2026-12-08T09:00:00Z', endedAt: null, endReason: null },
+    ]);
+    expect(journey.tests[0]?.level).toBe('basic');
+    expect(parseBrandJourney({ id: 'u', email: 'a@b.c' })?.consents).toEqual([]);
+    expect(consentLabel('tests')).toBe('The five tests');
+    expect(consentLabel('mood')).toBe('The mood checks');
+    expect(consentLabel('section:values-why:unlived')).toBe('Opt-in section: values-why / unlived');
+    expect(consentLabel('odd')).toBe('odd');
   });
 });
 

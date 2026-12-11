@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetNavigation, setLocation } from '@test/fakes/navigation';
 import { resetTurnstile } from '@test/fakes/turnstile';
 import { browserAuth } from '../client/auth';
-import { ForgotPasswordWindow, SignInWindow, SignUpWindow } from './auth-windows';
+import { ForgotPasswordWindow, SignInWindow, SignUpWindow, TwoFactorWindow } from './auth-windows';
 
 vi.mock('../client/auth', () => ({
   browserAuth: {
@@ -194,6 +194,46 @@ describe('the sign-in windows (#605, ADR-0059)', () => {
       expect(container.querySelector('h1')).toBeNull();
       expect(container.querySelector('[data-auth-window]')).toHaveAttribute('data-auth-window', 'dialog');
       expect(w.getByRole('link', { name: 'Sign in' })).toHaveAttribute('data-nav', 'replace');
+    });
+  });
+
+  describe('TwoFactorWindow (#608)', () => {
+    it('asks for the code: one more step, what to do, then the form the route gives it', () => {
+      const { container } = render(
+        <TwoFactorWindow>
+          <button type="submit">Verify</button>
+        </TwoFactorWindow>,
+      );
+      const w = win(container);
+
+      expect(w.getByText('One more step')).toBeInTheDocument();
+      expect(w.getByText('Enter the code from your authenticator app to finish signing in.')).toBeInTheDocument();
+      expect(w.getByRole('button', { name: 'Verify' })).toBeInTheDocument();
+      expect(container.querySelector('[data-door-vignette]')).not.toBeNull();
+    });
+
+    it('opened directly, stands over the painting: the page’s h1, with a note for a browser with JavaScript off', () => {
+      const { container } = render(
+        <TwoFactorWindow>
+          <span>Form</span>
+        </TwoFactorWindow>,
+      );
+
+      expect(container.querySelector('[data-auth-window]')).toHaveAttribute('data-auth-window', 'painting');
+      expect(win(container).getByRole('heading', { level: 1, name: 'Two-step verification' })).toBeInTheDocument();
+      expect(container.querySelector('noscript')).not.toBeNull();
+    });
+
+    it('in the dialog over a page, takes the sign-in window’s place: an h2, and no note, as the script is running', () => {
+      const { container } = render(
+        <TwoFactorWindow place="dialog">
+          <span>Form</span>
+        </TwoFactorWindow>,
+      );
+
+      expect(win(container).getByRole('heading', { level: 2, name: 'Two-step verification' })).toBeInTheDocument();
+      expect(container.querySelector('h1')).toBeNull();
+      expect(container.querySelector('noscript')).toBeNull();
     });
   });
 });

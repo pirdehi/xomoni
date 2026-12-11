@@ -14,13 +14,12 @@ import {
 } from './support/flows';
 import { confirmLink, emailsTo, waitForEmail } from './support/mailpit';
 import { expect, test } from './support/test';
-import { totp } from './support/totp';
-import { apiEnroll, apiSignIn } from './support/two-factor';
 
 // Forgot password and the other pages around signing in, painted as the sign-in window is (#606, ADR-0059). *Forgot
 // password?* in the sign-in window over a page changes that window in place; opened directly, and for every page that
-// stood on the old card (the new password, the code, an emailed link, /welcome, /connect, the emails' stop pages), the
-// window stands on a page of its own. What each page does is unchanged and keeps its own tests (e2e/auth.spec.ts,
+// stood on the old card (the new password, /welcome, /connect, the emails' stop pages), the window stands on a page of
+// its own. An emailed link's page and the code's stand in a dialog over the painting since #608
+// (e2e/confirm-code-window.spec.ts). What each page does is unchanged and keeps its own tests (e2e/auth.spec.ts,
 // e2e/two-factor.spec.ts, e2e/welcome.spec.ts, e2e/connect.spec.ts); these scenarios prove the window, and that the
 // pages still do it there.
 // Scenarios: docs/scenarios/606-auth-pages-window.md.
@@ -34,10 +33,12 @@ const PHONE = { width: 390, height: 844 };
 const RESET_SUBJECT = 'Reset your Xomoni password';
 const WRONG = 'That email and password don’t match an account.';
 
-/** The pages that are the window on a page of its own, each with its title and the small line over it. */
+/**
+ * The pages that are the window on a page of its own, each with its title and the small line over it. An emailed
+ * link's page and the code's stand in a dialog over the painting instead (#608, e2e/confirm-code-window.spec.ts).
+ */
 const PAGES = [
   ['/forgot-password', 'Reset your password', 'Lost the key?'],
-  ['/auth/confirm?token_hash=abc&type=signup', 'Confirm your email address', 'Almost there'],
   ['/welcome', 'Welcome to Xomoni', 'Thanks for installing'],
   ['/connect', 'Connect this browser', 'One click'],
   ['/weekly-email/stop', 'Weekly email', 'Your emails'],
@@ -50,6 +51,9 @@ const signInWindow = (page: Page) => page.getByRole('dialog', { name: 'Sign in t
 const forgotWindow = (page: Page) => page.getByRole('dialog', { name: 'Reset your password' });
 /** The window on a page of its own. */
 const pageWindow = (page: Page) => page.locator('[data-auth-window="page"]');
+/** The window in the dialog over the hero's painting, where an emailed link opens (#608). */
+const paintingWindow = (page: Page) => page.locator('[data-auth-dialog-page] [data-auth-window="painting"]');
+const paintingDialog = (page: Page) => page.locator('[data-auth-dialog-page]').getByRole('dialog');
 const email = (scope: Page | Locator) => scope.getByRole('textbox', { name: 'Email', exact: true });
 const send = (scope: Page | Locator) => scope.getByRole('button', { name: 'Send reset link' });
 /** The header's *Sign in*. */
@@ -180,12 +184,12 @@ test.describe('the pages around signing in, in the sign-in window (#606)', { tag
     const address = await account('pages-reset');
     await openResetLink(page, address);
 
-    // The link's own page: the window, worded for a reset. Opening it used nothing up.
-    const confirm = pageWindow(page);
+    // The link's page: the window in a dialog over the painting (#608), worded for a reset. Opening it used nothing up.
+    const confirm = paintingWindow(page);
     await expect(confirm.getByText('A new key')).toBeVisible();
     await expect(confirm.getByRole('heading', { level: 1, name: 'Reset your password' })).toBeVisible();
     await expect(part(confirm, 'door')).toBeVisible();
-    await expect(dialog(page)).toHaveCount(0);
+    await expect(paintingDialog(page)).toHaveAccessibleName('Reset your password');
     await confirm.getByRole('button', { name: 'Continue' }).click();
 
     await expect(page).toHaveURL(/\/reset-password$/);
@@ -261,7 +265,7 @@ test.describe('the pages around signing in, in the sign-in window (#606)', { tag
     const link = confirmLink((await waitForEmail(address, 'Confirm your Xomoni account')).html);
     await page.goto(link);
 
-    const win = pageWindow(page);
+    const win = paintingWindow(page);
     await expect(win.getByText('Almost there')).toBeVisible();
     await expect(win.getByRole('heading', { level: 1, name: 'Confirm your email address' })).toBeVisible();
     await expect(win.getByText('One more click and your Xomoni account is ready.')).toBeVisible();
@@ -270,33 +274,10 @@ test.describe('the pages around signing in, in the sign-in window (#606)', { tag
     await expectRoadmap(page);
   });
 
-  test('S606-07 an account with an authenticator app, signing in from the window: the code page is the window on a page of its own', async ({
-    page,
-  }) => {
-    const address = await account('pages-code');
-    const { secret } = await apiEnroll(await apiSignIn(address, PASSWORD));
-    const win = await openSignIn(page);
-    await email(win).fill(address);
-    await passwordInput(page).fill(PASSWORD);
-    await submit(page, 'Sign in');
-
-    await expect(page).toHaveURL(/\/login\/two-factor$/);
-    await expect(dialog(page)).toHaveCount(0);
-    const code = pageWindow(page);
-    await expect(code.getByText('One more step')).toBeVisible();
-    await expect(code.getByRole('heading', { level: 1, name: 'Two-step verification' })).toBeVisible();
-    await expect(part(code, 'door')).toBeVisible();
-    await expect(code.getByText(`Signing in as ${address}.`)).toBeVisible();
-
-    await code.getByLabel('6-digit code').fill(totp(secret));
-    await code.getByRole('button', { name: 'Verify' }).click();
-    await expect(page).toHaveURL(/\/(brand|dashboard)$/, { timeout: 45_000 });
-  });
-
   test('S606-08 /welcome, /connect and the two emails’ stop pages are each the window on a page of its own', async ({
     page,
   }) => {
-    for (const [path, title, eyebrow] of PAGES.slice(2)) {
+    for (const [path, title, eyebrow] of PAGES.slice(1)) {
       await page.goto(path);
       const win = pageWindow(page);
       await expect(win.getByRole('heading', { level: 1, name: title }), path).toBeVisible();
@@ -327,7 +308,7 @@ test.describe('the pages around signing in, in the sign-in window (#606)', { tag
   }) => {
     const address = await account('pages-short');
     await openResetLink(page, address);
-    await pageWindow(page).getByRole('button', { name: 'Continue' }).click();
+    await paintingWindow(page).getByRole('button', { name: 'Continue' }).click();
     await expect(page).toHaveURL(/\/reset-password$/);
 
     await passwordInput(page, 'New password').fill('short');
@@ -347,7 +328,7 @@ test.describe('the pages around signing in, in the sign-in window (#606)', { tag
     page,
   }) => {
     await page.goto('/auth/confirm?token_hash=abc&type=recovery');
-    const win = pageWindow(page);
+    const win = paintingWindow(page);
     await expect(win.getByRole('heading', { level: 1, name: 'Reset your password' })).toBeVisible();
     await win.getByRole('button', { name: 'Continue' }).click();
     await expect(win.getByRole('alert')).toContainText('That link is invalid, already used or expired.');
@@ -355,8 +336,10 @@ test.describe('the pages around signing in, in the sign-in window (#606)', { tag
     await expect(page).toHaveURL(/\/auth\/confirm\?/);
 
     await page.goto('/auth/confirm?token_hash=abc&type=__proto__');
-    await expect(pageWindow(page).getByRole('heading', { level: 1, name: 'Confirm your email address' })).toBeVisible();
-    await expect(pageWindow(page).getByRole('button', { name: 'Confirm and continue' })).toBeVisible();
+    await expect(
+      paintingWindow(page).getByRole('heading', { level: 1, name: 'Confirm your email address' }),
+    ).toBeVisible();
+    await expect(paintingWindow(page).getByRole('button', { name: 'Confirm and continue' })).toBeVisible();
   });
 
   test('S606-12 a stop link that isn’t complete says so in its window, and offers nothing to stop', async ({
@@ -381,7 +364,7 @@ test.describe('the pages around signing in, in the sign-in window (#606)', { tag
     await signUp(page, address);
     const link = confirmLink((await waitForEmail(address, 'Confirm your Xomoni account')).html);
     await page.goto(link);
-    const win = pageWindow(page);
+    const win = paintingWindow(page);
     await page.route('**/auth/v1/verify**', (route) => route.abort());
     await win.getByRole('button', { name: 'Confirm and continue' }).click();
     await expect(win.getByRole('alert')).toHaveText('Something went wrong on our side. Try again in a moment.');
@@ -389,7 +372,7 @@ test.describe('the pages around signing in, in the sign-in window (#606)', { tag
 
     await page.unroute('**/auth/v1/verify**');
     await page.reload();
-    await pageWindow(page).getByRole('button', { name: 'Confirm and continue' }).click();
+    await paintingWindow(page).getByRole('button', { name: 'Confirm and continue' }).click();
     await expectRoadmap(page);
   });
 

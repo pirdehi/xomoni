@@ -20,7 +20,7 @@ import { BRAND_ROUTES } from '../domain/routes';
 import { type BrandProfile, CAREER_STAGES, GOAL_MAX, ROLE_MAX, type StartField, readStart } from '../domain/start';
 import { type StartFormState, startBrand } from '../server/actions';
 import { useBrandStyles } from './brand-page';
-import { ALREADY_STARTED, CONSENT_POINTS, START_LEAD } from './content';
+import { ALREADY_STARTED, CONSENT_POINTS, START_LEAD, START_LEAD_V2 } from './content';
 
 /** The fields' messages, by field, for Fluent's `Field`. */
 const validation = (message: string | undefined) =>
@@ -28,9 +28,18 @@ const validation = (message: string | undefined) =>
 
 /**
  * The start form, filled in with what `profile` already holds. `started` says the person already agreed to the consent
- * shown now: they may change their answers, or go on to their tests.
+ * shown now: they may change their answers, or go on to their tests. `fiveTests` says the five tests are on (#617), so
+ * the lead announces them rather than the four.
  */
-export function StartForm({ profile, started }: { profile: BrandProfile | null; started: boolean }) {
+export function StartForm({
+  profile,
+  started,
+  fiveTests = false,
+}: {
+  profile: BrandProfile | null;
+  started: boolean;
+  fiveTests?: boolean;
+}) {
   const s = useBrandStyles();
   const [state, setState] = useState<StartFormState>({});
   const [pending, startTransition] = useTransition();
@@ -54,7 +63,7 @@ export function StartForm({ profile, started }: { profile: BrandProfile | null; 
   return (
     <>
       <h1 className={s.title}>Start your brand book</h1>
-      <p className={s.lead}>{START_LEAD}</p>
+      <p className={s.lead}>{fiveTests ? START_LEAD_V2 : START_LEAD}</p>
       {started && (
         // Multiline from the server on: an automatic layout wraps only once the page runs, widening a phone's page (#575).
         <MessageBar intent="info" layout="multiline">

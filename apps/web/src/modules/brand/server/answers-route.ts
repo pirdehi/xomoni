@@ -25,7 +25,8 @@ export interface AnswersRouteDeps extends Pick<BrandDeps, 'active' | 'currentVie
   readonly allow: RateLimiter;
 }
 
-const answerLimiter = slidingWindowLimiter({ limit: ANSWER_WRITES_PER_MINUTE, windowMs: 60_000 });
+/** The per-person limit on answer writes, shared by the five tests' route (#617), so a person has one budget. */
+export const answerLimiter = slidingWindowLimiter({ limit: ANSWER_WRITES_PER_MINUTE, windowMs: 60_000 });
 
 /** The HTTP status for each problem. */
 const STATUS: Readonly<Record<BrandProblem, number>> = {

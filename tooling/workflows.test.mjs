@@ -1,4 +1,4 @@
-// Checks on the GitHub workflows (#142, #303, #340, #343), run by `node --test 'tooling/*.test.mjs'` in `npm run verify`.
+// Checks on the GitHub workflows (#142, #303, #340, #343, #656, #662, #665), run by `node --test 'tooling/*.test.mjs'` in `npm run verify`.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { generateKeyPairSync, verify, webcrypto } from 'node:crypto';
@@ -8,6 +8,8 @@ import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { STORE_SECRETS } from './store-api.mjs';
+import { WEB_BUILD_ENV } from './verify-changed-lib.mjs';
+import { GROUPS } from './verify-suite-lib.mjs';
 
 const DIR = join(resolve(dirname(fileURLToPath(import.meta.url)), '..'), '.github/workflows');
 const workflows = readdirSync(DIR)
@@ -155,33 +157,144 @@ describe('the browser tests, in parts behind the e2e and e2e-edge gates (#412, #
     assert.match(job, /^ {4}name: changes$/m);
     assert.deepEqual(runScripts(job), ['node tooling/ci-changes.mjs']);
     assert.match(job, /^ {10}fetch-depth: 0$/m);
+    // The tooling, and the website and its tests for the graph of #664: nothing else, and nothing to install.
+    assert.match(job, /^ {10}sparse-checkout: \|\n {12}tooling\n {12}apps\/web\n/m);
     assert.doesNotMatch(job, /npm |cache:|needs:|if:/);
-    for (const output of ['parts', 'edge-parts', 'note', 'edge-note'])
+    for (const output of ['parts', 'edge-parts', 'note', 'edge-note', 'database', 'database-note'])
       assert.match(job, new RegExp(`^ {6}${output}: \\$\\{\\{ steps\\.plan\\.outputs\\.${output} \\}\\}$`, 'm'));
   });
 
   it('runs the parts `changes` asks for, each in a runner of its own, none when it asks for none', () => {
     for (const { parts, matrix } of Object.values(gates)) {
       const job = block(ci, `  ${parts}:`);
-      assert.match(job, /^ {4}needs: changes$/m);
+      assert.match(job, /^ {4}needs: \[changes, build-site\]$/m);
+      // Not when `changes` failed or asked for none, nor when the site's build failed; build-site skipped (no website
+      // shard) lets the extension's go ahead.
       assert.match(
         job,
-        new RegExp(`^ {4}if: \\$\\{\\{ needs\\.changes\\.outputs\\.${matrix} != '\\[\\]' \\}\\}$`, 'm'),
+        new RegExp(
+          `^ {4}if: \\$\\{\\{ !cancelled\\(\\) && needs\\.changes\\.result == 'success' && needs\\.changes\\.outputs\\.${matrix} != '\\[\\]' && \\(needs\\.build-site\\.result == 'success' \\|\\| needs\\.build-site\\.result == 'skipped'\\) \\}\\}$`,
+          'm',
+        ),
       );
       assert.match(job, /^ {6}fail-fast: false$/m, `${parts}: one failing part doesn't cancel the others`);
       assert.match(
         job,
         new RegExp(`^ {8}include: \\$\\{\\{ fromJSON\\(needs\\.changes\\.outputs\\.${matrix}\\) \\}\\}$`, 'm'),
       );
-      assert.match(job, /if \[ "\$SUITE" = website \]; then npx playwright test --shard="\$SHARD"/);
-      assert.match(job, /else npx playwright test -c playwright\.extension\.config\.ts --shard="\$SHARD"; fi/);
-      assert.match(job, /SUITE: \$\{\{ matrix\.suite \}\}\n\s+SHARD: \$\{\{ matrix\.shard \}\}/);
-      // Each website shard starts a Supabase of its own; the extension's need none.
-      assert.equal((job.match(/^ {8}if: matrix\.suite == 'website'$/gm) ?? []).length, 2);
+      // Each part's files come from the `changes` matrix (#664), balanced by duration (#657), never Playwright's
+      // --shard; read from the environment, never pasted into the script.
+      assert.match(job, /^ {10}E2E_FILES: \$\{\{ matrix\.files \}\}$/m);
+      assert.doesNotMatch(job, /e2e-shard\.mjs/);
+      for (const script of runScripts(job)) assert.doesNotMatch(script, /matrix\.files/);
+      assert.match(job, /if \[ "\$SUITE" = website \]; then npx playwright test\n/);
+      assert.match(job, /else npx playwright test -c playwright\.extension\.config\.ts; fi/);
+      assert.doesNotMatch(job, /--shard/);
+      assert.match(job, /SUITE: \$\{\{ matrix\.suite \}\}\n\s+SHARD: \$\{\{ matrix\.shard \}\}\n/);
+      assert.match(job, /^ {10}XOMONI_E2E_PREBUILT: '1'$/m);
+      // Each website shard starts a Supabase of its own and the site build-site built; the extension's need neither.
+      // The CLI, its start in the background and the wait for it (#665), the build's download and unpacking.
+      assert.equal((job.match(/^ {8}if: matrix\.suite == 'website'$/gm) ?? []).length, 5);
+      assert.match(job, /^ {10}name: site-build$/m);
+      assert.match(job, /run: tar -C apps\/web -xzf "\$RUNNER_TEMP\/site\/site\.tar\.gz"/);
       assert.match(job, /name: playwright-report-(edge-)?\$\{\{ matrix\.part \}\}/);
     }
     assert.match(block(ci, '  e2e-edge-parts:'), /XOMONI_E2E_BROWSERS: msedge/);
     assert.doesNotMatch(block(ci, '  e2e-parts:'), /XOMONI_E2E_BROWSERS/);
+  });
+
+  it('builds the website once, for the shards of both browsers, and checks its browser bundle there (#590)', () => {
+    const job = block(ci, '  build-site:');
+    assert.match(job, /^ {4}name: build-site$/m);
+    assert.match(job, /^ {4}needs: changes$/m);
+    assert.match(
+      job,
+      /^ {4}if: \$\{\{ contains\(needs\.changes\.outputs\.parts, '"website"'\) \|\| contains\(needs\.changes\.outputs\.edge-parts, '"website"'\) \}\}$/m,
+    );
+    assert.deepEqual(runScripts(job), [
+      'npm ci',
+      'npx playwright test -c playwright.build.config.ts',
+      'node tooling/check-browser-bundle.mjs',
+      'tar -C apps/web --exclude=.next/cache -czf "$RUNNER_TEMP/site.tar.gz" .next',
+    ]);
+    assert.match(job, /^ {10}name: site-build$/m);
+    assert.match(job, /^ {10}if-no-files-found: error$/m);
+    // The website is built for the browser tests here only, not in a shard; verify's own build is verify.mjs's.
+    for (const job of ['  verify-parts:', '  verify:'])
+      assert.doesNotMatch(block(ci, job), /-w @xomoni\/web|check-browser-bundle/);
+  });
+
+  it("caches Chromium by Playwright's version, and installs its system packages with retries (#649)", () => {
+    const job = block(ci, '  e2e-parts:');
+    assert.match(
+      job,
+      /path: ~\/\.cache\/ms-playwright\n\s+key: playwright-\$\{\{ runner\.os \}\}-\$\{\{ steps\.playwright\.outputs\.version \}\}-chromium/,
+    );
+    assert.match(job, /require\('@playwright\/test\/package\.json'\)\.version/);
+    const [install] = runScripts(job).filter((script) => script.includes('install-deps'));
+    assert.match(install, /npx playwright install chromium\n/);
+    assert.match(install, /for attempt in 1 2 3; do\n\s+if npx playwright install-deps chromium; then exit 0; fi/);
+    assert.match(install, /exit 1$/);
+    assert.doesNotMatch(job, /--with-deps chromium/);
+
+    // Run as the step runs it, with an npx whose apt fails `fails` times, and no real wait.
+    const run = (fails) => {
+      const bin = mkdtempSync(join(tmpdir(), 'xomoni-apt-'));
+      try {
+        const count = join(bin, 'count');
+        writeFileSync(count, '0');
+        writeFileSync(
+          join(bin, 'npx'),
+          `#!/bin/sh\n[ "$2" = install-deps ] || exit 0\nn=$(($(cat ${count}) + 1)); echo $n > ${count}\n[ $n -gt ${String(fails)} ]\n`,
+          { mode: 0o755 },
+        );
+        writeFileSync(join(bin, 'sleep'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+        const result = spawnSync('bash', ['-e', '-c', install], {
+          encoding: 'utf8',
+          env: { PATH: `${bin}:${process.env.PATH}` },
+        });
+        return {
+          status: result.status,
+          output: result.stdout + result.stderr,
+          tries: Number(readFileSync(count, 'utf8')),
+        };
+      } finally {
+        rmSync(bin, { recursive: true, force: true });
+      }
+    };
+    assert.deepEqual([run(0).status, run(0).tries], [0, 1]);
+    const flaky = run(2);
+    assert.deepEqual([flaky.status, flaky.tries], [0, 3]);
+    assert.match(flaky.output, /::warning::apt couldn't install Chromium's system packages \(attempt 2 of 3\)/);
+    const broken = run(3);
+    assert.deepEqual([broken.status, broken.tries], [1, 3]);
+    assert.match(broken.output, /::error::Chromium's system packages couldn't be installed in three attempts/);
+  });
+
+  it('says plainly when Edge fails on main after a merge, and what to do (#649)', () => {
+    const failed = runGate('e2e-edge', { CHANGES: 'success', PARTS: SOME, RESULT: 'failure', EVENT: 'push' });
+    assert.notEqual(failed.status, 0);
+    assert.match(failed.output, /::error title=Edge failed on main after the merge::/);
+    assert.match(
+      failed.output,
+      /if they fail again, fix main before anything else merges; if they pass, the test is flaky/,
+    );
+    for (const env of [
+      { CHANGES: 'success', PARTS: SOME, RESULT: 'failure', EVENT: 'schedule' },
+      { CHANGES: 'success', PARTS: SOME, RESULT: 'success', EVENT: 'push' },
+    ])
+      assert.doesNotMatch(runGate('e2e-edge', env).output, /Edge failed on main/, JSON.stringify(env));
+  });
+
+  it("keeps most of the account's runners for pull requests while main's run checks a merge (#660)", () => {
+    // Twenty jobs at once for the whole account: main's run after a merge, which gates nothing, takes at most nine.
+    const onMain = "(github.event_name == 'push' && github.ref == 'refs/heads/main')";
+    const lines = (start) => block(ci, start).split('\n');
+    assert.ok(lines('  e2e-parts:').includes(`      max-parallel: \${{ ${onMain} && 6 || 16 }}`));
+    assert.ok(lines('  e2e-edge-parts:').includes(`      max-parallel: \${{ ${onMain} && 3 || 16 }}`));
+    // A new push to main waits for the run in progress instead of cancelling it; every other run still cancels its
+    // older self.
+    assert.ok(lines('concurrency:').includes(`  cancel-in-progress: \${{ !${onMain} }}`));
   });
 
   it('never skips a gate, and gives it the plan and the parts’ result', () => {
@@ -222,6 +335,329 @@ describe('the browser tests, in parts behind the e2e and e2e-edge gates (#412, #
     for (const gate of Object.keys(gates))
       for (const env of failing) assert.notEqual(runGate(gate, env).status, 0, `${gate}: ${JSON.stringify(env)}`);
     assert.match(runGate('e2e', failing[6]).output, /::error::changes ended failure/);
+  });
+});
+
+describe('the database checks behind the database gate (#665)', () => {
+  const ci = workflows.find((w) => w.name === 'ci.yml').text;
+
+  /** Runs the gate's script with bash, as its job does, and returns its exit status and what it printed. */
+  function runGate(env) {
+    const [script] = runScripts(block(ci, '  database:'));
+    const result = spawnSync('bash', ['-e', '-c', script], {
+      encoding: 'utf8',
+      env: { PATH: process.env.PATH, NOTE: 'the plan', ...env },
+    });
+    return { status: result.status, output: result.stdout + result.stderr };
+  }
+
+  it('runs the checks only when `changes` says this run needs them', () => {
+    const job = block(ci, '  database-checks:');
+    assert.match(job, /^ {4}name: database-checks$/m);
+    assert.match(job, /^ {4}needs: changes$/m);
+    assert.match(job, /^ {4}if: \$\{\{ needs\.changes\.outputs\.database == 'true' \}\}$/m);
+    // The checks themselves are unchanged: every migration, the lint, pgTAP, and the generated types.
+    for (const step of [
+      'supabase db start',
+      'supabase db lint --local --level warning --fail-on warning',
+      'supabase test db',
+    ])
+      assert.ok(runScripts(job).includes(step), step);
+    assert.match(job, /npm run gen -w @xomoni\/db\n\s+git diff --exit-code -- packages\/db\/src\/database\.types\.ts/);
+  });
+
+  it('keeps the check branch protection requires, never skipped, with the plan and the checks’ result', () => {
+    const job = block(ci, '  database:');
+    assert.match(job, /^ {4}name: database$/m);
+    assert.match(job, /^ {4}needs: \[changes, database-checks\]$/m);
+    assert.match(job, /^ {4}if: \$\{\{ always\(\) \}\}$/m);
+    assert.match(job, /CHANGES: \$\{\{ needs\.changes\.result \}\}/);
+    assert.match(job, /RESULT: \$\{\{ needs\.database-checks\.result \}\}/);
+    assert.match(job, /NEEDED: \$\{\{ needs\.changes\.outputs\.database \}\}/);
+    assert.match(job, /NOTE: \$\{\{ needs\.changes\.outputs\.database-note \}\}/);
+  });
+
+  it('passes when the checks ran and passed, or when this run didn’t need them, with a note', () => {
+    assert.equal(runGate({ CHANGES: 'success', NEEDED: 'true', RESULT: 'success' }).status, 0);
+    const skipped = runGate({ CHANGES: 'success', NEEDED: 'false', RESULT: 'skipped' });
+    assert.equal(skipped.status, 0);
+    assert.match(skipped.output, /::notice::the plan/);
+  });
+
+  it('fails on failed or cancelled checks, checks skipped that were needed, or no plan', () => {
+    const failing = [
+      { CHANGES: 'success', NEEDED: 'true', RESULT: 'failure' },
+      { CHANGES: 'success', NEEDED: 'true', RESULT: 'cancelled' },
+      { CHANGES: 'success', NEEDED: 'true', RESULT: 'skipped' },
+      { CHANGES: 'success', NEEDED: 'false', RESULT: 'failure' },
+      { CHANGES: 'success', NEEDED: 'false', RESULT: 'cancelled' },
+      { CHANGES: 'success', NEEDED: '', RESULT: 'skipped' },
+      { CHANGES: 'failure', NEEDED: '', RESULT: 'skipped' },
+      { CHANGES: 'cancelled', NEEDED: '', RESULT: 'skipped' },
+      { CHANGES: 'skipped', NEEDED: '', RESULT: 'skipped' },
+    ];
+    for (const env of failing) assert.notEqual(runGate(env).status, 0, JSON.stringify(env));
+    assert.match(runGate(failing[6]).output, /::error::changes ended failure: no plan of the database checks/);
+  });
+});
+
+describe('the setup of each browser-test shard (#665)', () => {
+  const ci = workflows.find((w) => w.name === 'ci.yml').text;
+  const SHARDS = ['  e2e-parts:', '  e2e-edge-parts:'];
+  const NODE_MODULES_KEY =
+    "key: node-modules-${{ runner.os }}-node-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}";
+
+  /** The lines of the step whose first line contains `marker`, up to the next step. */
+  function step(job, marker) {
+    const lines = job.split('\n');
+    const from = lines.findIndex((line) => line.includes(marker));
+    assert.ok(from >= 0, `no step with "${marker}"`);
+    const start = lines.slice(0, from + 1).findLastIndex((line) => /^ {6}- /.test(line));
+    const end = lines.findIndex((line, i) => i > start && /^ {6}- /.test(line));
+    return lines.slice(start, end < 0 ? undefined : end).join('\n');
+  }
+
+  it('starts Supabase in the background before anything else, and waits for it only before the tests', () => {
+    for (const shard of SHARDS) {
+      const job = block(ci, shard);
+      const order = [
+        'supabase/setup-cli@',
+        'Start Supabase in the background',
+        'actions/setup-node@',
+        'id: node-modules',
+        'run: npm ci',
+        'actions/download-artifact@',
+        shard === '  e2e-parts:' ? 'name: Install Chromium' : 'name: Microsoft Edge',
+        'name: Wait for Supabase',
+        'name: Browser tests',
+      ].map((marker) => job.indexOf(marker));
+      assert.ok(
+        order.every((at) => at > 0),
+        `${shard}: ${JSON.stringify(order)}`,
+      );
+      assert.deepEqual(
+        [...order].sort((a, b) => a - b),
+        order,
+        `${shard}: steps out of order`,
+      );
+      // The start is the old one, unchanged, in the background, its output in a file the wait prints.
+      const start = runScripts(step(job, 'Start Supabase in the background'))[0];
+      assert.match(
+        start,
+        /supabase start -x studio,imgproxy,storage-api,edge-runtime,logflare,vector,supavisor,postgres-meta/,
+      );
+      assert.match(start, /\) > "\$RUNNER_TEMP\/supabase\.log" 2>&1 < \/dev\/null &$/);
+    }
+    // Edge starts and waits as Chromium does, so the tests below cover both.
+    for (const marker of ['Start Supabase in the background', 'name: Wait for Supabase'])
+      assert.deepEqual(
+        runScripts(step(block(ci, '  e2e-edge-parts:'), marker)),
+        runScripts(step(block(ci, '  e2e-parts:'), marker)),
+        marker,
+      );
+  });
+
+  /** `supabase services` as CLI 2.116.0 prints it, cut to two services. */
+  const SERVICES = JSON.stringify({
+    services: [
+      { name: 'supabase/postgres', local: '17.6.1.165', remote: '' },
+      { name: 'supabase/storage-api', local: 'v1.70.3', remote: '' },
+    ],
+    message: '',
+  });
+
+  /** Runs a shard's start script, then its wait script, with fake docker, supabase and sleep; returns what happened. */
+  function startAndWait({
+    start = true,
+    starts = true,
+    services = SERVICES,
+    registry = 'docker.io',
+    pull = false,
+    reserves = true,
+  } = {}) {
+    const job = block(ci, '  e2e-parts:');
+    const [startScript] = runScripts(step(job, 'Start Supabase in the background'));
+    const [waitScript] = runScripts(step(job, 'name: Wait for Supabase'));
+    const dir = mkdtempSync(join(tmpdir(), 'xomoni-supabase-'));
+    try {
+      const bin = join(dir, 'bin');
+      const temp = join(dir, 'temp');
+      mkdirSync(bin);
+      mkdirSync(temp);
+      const calls = join(dir, 'calls');
+      writeFileSync(calls, '');
+      writeFileSync(join(dir, 'services'), services);
+      writeFileSync(join(bin, 'docker'), `#!/bin/sh\necho "docker $*" >> ${calls}\n`, { mode: 0o755 });
+      writeFileSync(join(bin, 'sudo'), `#!/bin/sh\necho "sudo $*" >> ${calls}\n${reserves ? 'exit 0' : 'exit 1'}\n`, {
+        mode: 0o755,
+      });
+      writeFileSync(
+        join(bin, 'supabase'),
+        // As the CLI does without a login: JSON only when asked for it, a table otherwise.
+        `#!/bin/sh\necho "supabase $1" >> ${calls}\nif [ "$1" = services ]; then\n` +
+          `  if [ "$2 $3" = "--output-format json" ]; then cat ${join(dir, 'services')}; else echo 'SERVICE IMAGE | LOCAL'; fi\n` +
+          `  exit 0\nfi\n` +
+          `echo "Started supabase local development setup."\n${starts ? 'exit 0' : 'exit 1'}\n`,
+        { mode: 0o755 },
+      );
+      // Waits a little for real while the start runs. When nothing was started, the five minutes are three quick turns.
+      writeFileSync(join(bin, 'sleep'), start ? '#!/bin/sh\n/bin/sleep 0.05\n' : '#!/bin/sh\nexit 0\n', {
+        mode: 0o755,
+      });
+      if (!start) writeFileSync(join(bin, 'seq'), '#!/bin/sh\necho 1; echo 2; echo 3\n', { mode: 0o755 });
+      const env = { PATH: `${bin}:${process.env.PATH}`, RUNNER_TEMP: temp };
+      if (registry) env.SUPABASE_INTERNAL_IMAGE_REGISTRY = registry;
+      if (start) assert.equal(spawnSync('bash', ['-e', '-c', startScript], { env }).status, 0);
+      const waited = spawnSync('bash', ['-e', '-c', waitScript], { encoding: 'utf8', env });
+      // The pre-pull runs beside the start and may land after it: up to 10 seconds on a busy machine.
+      const read = () => readFileSync(calls, 'utf8').trim().split('\n').filter(Boolean).sort();
+      for (let i = 0; pull && i < 200 && !read().some((call) => call.startsWith('docker')); i++)
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+      return { status: waited.status, output: waited.stdout + waited.stderr, calls: read() };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  it('pulls storage-api beside the start, from the registry the CLI uses, and goes on once Supabase is up', () => {
+    const { status, output, calls } = startAndWait({ pull: true });
+    assert.equal(status, 0, output);
+    assert.deepEqual(calls, [
+      'docker pull -q docker.io/supabase/storage-api:v1.70.3',
+      'sudo sysctl -q -w net.ipv4.ip_local_reserved_ports=54320-54329',
+      'supabase services',
+      'supabase start',
+    ]);
+    // The pre-pull's own line may land anywhere in between: it runs beside the start.
+    assert.match(output, /Started supabase local development setup\.\n/);
+    assert.match(output, /\d\d:\d\d:\d\d supabase start ok\n/);
+    assert.ok(output.indexOf('Started supabase') < output.indexOf('supabase start ok'));
+    // Without the variable, the CLI's own default registry.
+    assert.ok(
+      startAndWait({ registry: '', pull: true }).calls.includes(
+        'docker pull -q public.ecr.aws/supabase/storage-api:v1.70.3',
+      ),
+    );
+  });
+
+  it('starts as before, letting the CLI pull storage-api, when the services can’t be read', () => {
+    for (const services of ['', 'not json', JSON.stringify({ services: [] })]) {
+      const { status, output, calls } = startAndWait({ services });
+      assert.equal(status, 0, output);
+      assert.deepEqual(
+        calls,
+        ['sudo sysctl -q -w net.ipv4.ip_local_reserved_ports=54320-54329', 'supabase services', 'supabase start'],
+        services,
+      );
+    }
+  });
+
+  it("reserves every port of Supabase's config first, so no download beside the start takes one (run 48775074383)", () => {
+    const [script] = runScripts(step(block(ci, '  e2e-parts:'), 'Start Supabase in the background'));
+    assert.ok(script.indexOf('ip_local_reserved_ports') < script.search(/^\s*\($/m), 'before the background start');
+    const [, from, to] = /ip_local_reserved_ports=(\d+)-(\d+)/.exec(script).map(Number);
+    const config = readFileSync(join(DIR, '../../supabase/config.toml'), 'utf8');
+    const ports = [...config.matchAll(/^\s*(?:shadow_)?port = (\d+)$/gm)].map(([, port]) => Number(port));
+    for (const port of ports.filter((port) => port >= 32768)) assert.ok(port >= from && port <= to, String(port));
+    // Without sudo, it warns and starts all the same.
+    const { status, output } = startAndWait({ reserves: false });
+    assert.equal(status, 0, output);
+    assert.match(output, /supabase start ok/);
+  });
+
+  it('fails the shard, with the output of the start, when Supabase didn’t start or never finished', () => {
+    const failed = startAndWait({ starts: false });
+    assert.notEqual(failed.status, 0);
+    assert.match(failed.output, /Started supabase local development setup\./);
+    assert.match(failed.output, /::error::supabase start failed: its output is above/);
+    const never = startAndWait({ start: false });
+    assert.notEqual(never.status, 0);
+    assert.match(never.output, /::error::Supabase didn't start in 5 minutes/);
+  });
+
+  it('caches no Docker image: a cache restore and docker load were slower than the pull (#665)', () => {
+    for (const shard of SHARDS) assert.doesNotMatch(block(ci, shard), /docker (save|load)|supabase-images/, shard);
+  });
+
+  it('restores node_modules by the lockfile and Node, and runs npm ci only without them', () => {
+    for (const name of ['  database-checks:', '  build-site:', ...SHARDS]) {
+      const job = block(ci, name);
+      assert.match(step(job, 'actions/setup-node@'), /id: node\n/);
+      const restore = step(job, 'id: node-modules');
+      assert.match(restore, /uses: actions\/cache\/restore@/);
+      assert.ok(restore.includes(NODE_MODULES_KEY), name);
+      assert.match(restore, /path: \|\n\s+node_modules\n\s+apps\/\*\/node_modules\n\s+packages\/\*\/node_modules\n/);
+      assert.match(step(job, 'run: npm ci'), /if: steps\.node-modules\.outputs\.cache-hit != 'true'/);
+    }
+  });
+
+  it('saves node_modules in build-site only, right after npm ci, before the build can add to it', () => {
+    const job = block(ci, '  build-site:');
+    const save = step(job, 'actions/cache/save@');
+    assert.match(save, /if: steps\.node-modules\.outputs\.cache-hit != 'true'/);
+    assert.match(save, /key: \$\{\{ steps\.node-modules\.outputs\.cache-primary-key \}\}/);
+    assert.ok(job.indexOf('actions/cache/save@') > job.indexOf('run: npm ci'));
+    assert.ok(job.indexOf('actions/cache/save@') < job.indexOf('playwright.build.config.ts'));
+    for (const name of ['  database-checks:', ...SHARDS])
+      assert.doesNotMatch(block(ci, name), /node_modules\n[\s\S]*cache\/save@[\s\S]*node-modules/, name);
+  });
+});
+
+describe("CI's verify is the local gate, in parts side by side (#656, #662)", () => {
+  const ci = workflows.find((w) => w.name === 'ci.yml').text;
+  const parts = block(ci, '  verify-parts:');
+  const gate = block(ci, '  verify:');
+
+  /** Runs the gate's script with bash, as its job does, for the parts' result, and returns its exit status and output. */
+  function runGate(result) {
+    const [script] = runScripts(gate);
+    const run = spawnSync('bash', ['-e', '-c', script], {
+      encoding: 'utf8',
+      env: { PATH: process.env.PATH, RESULT: result },
+    });
+    return { status: run.status, output: run.stdout + run.stderr };
+  }
+
+  it('runs one group of npm run verify in each part, after npm ci and nothing else, so a laptop runs all of it', () => {
+    assert.deepEqual(runScripts(parts), ['npm ci', 'npm run verify -- --group "$GROUP"']);
+    assert.match(parts, /^ {10}GROUP: \$\{\{ matrix\.group \}\}$/m);
+    assert.match(parts, /^ {4}name: verify \(\$\{\{ matrix\.group \}\}\)$/m);
+  });
+
+  it('runs every group verify.mjs has, each once, so the parts together are the full suite', () => {
+    const [, list] = /^ {8}group: \[(.*)\]$/m.exec(parts) ?? [];
+    assert.ok(list, 'the matrix lists its groups');
+    assert.deepEqual(
+      list.split(',').map((group) => group.trim()),
+      Object.keys(GROUPS),
+    );
+    // A failing part leaves the others running, so one run shows every failure.
+    assert.match(parts, /^ {6}fail-fast: false$/m);
+    assert.doesNotMatch(parts, /needs:|if:/);
+  });
+
+  it("gives the parts the website's placeholders, the same verify.mjs sets for the build", () => {
+    for (const [name, value] of Object.entries(WEB_BUILD_ENV))
+      assert.match(parts, new RegExp(`^ {6}${name}: ${value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm'), name);
+  });
+
+  it('keeps a gate named verify, for branch protection, that is never skipped', () => {
+    assert.match(gate, /^ {4}name: verify$/m);
+    assert.match(gate, /^ {4}needs: verify-parts$/m);
+    assert.match(gate, /^ {4}if: \$\{\{ always\(\) \}\}$/m);
+    assert.match(gate, /RESULT: \$\{\{ needs\.verify-parts\.result \}\}/);
+    // It only reads the parts' result: no checkout, no install, one short script.
+    assert.doesNotMatch(gate, /uses:/);
+    assert.equal(runScripts(gate).length, 1);
+  });
+
+  it('passes the gate only when every part passed', () => {
+    assert.equal(runGate('success').status, 0);
+    for (const result of ['failure', 'cancelled', 'skipped', '']) {
+      const run = runGate(result);
+      assert.notEqual(run.status, 0, result);
+      assert.match(run.output, /::error::A part of npm run verify ended /, result);
+    }
   });
 });
 

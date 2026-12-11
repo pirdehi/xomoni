@@ -1,7 +1,14 @@
 // @vitest-environment happy-dom
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { AuthWindow, AuthWindowNote, AuthWindowPage, authWindowTitleId } from './auth-window';
+import {
+  AuthDialogPage,
+  AuthWindow,
+  AuthWindowNote,
+  AuthWindowPage,
+  type AuthWindowPlace,
+  authWindowTitleId,
+} from './auth-window';
 import css from './auth-window.module.css';
 
 const win = (container: HTMLElement) => container.querySelector<HTMLElement>('[data-auth-window]')!;
@@ -19,7 +26,9 @@ describe('AuthWindow, the sign-in window (#605, ADR-0059)', () => {
     expect(w.getAllByRole('heading')).toHaveLength(1);
     const title = w.getByRole('heading', { level: 1, name: 'Sign in to Xomoni' });
     expect(title).toHaveAttribute('id', authWindowTitleId('page'));
-    expect(title.querySelector('em')).toHaveTextContent(/^Xomoni$/);
+    // The name is the logotype, never the italic word (#613).
+    expect(title.querySelector('[data-logotype]')).not.toBeNull();
+    expect(title.querySelector('em')).toBeNull();
     expect(w.getByText('Follow your cleanups.')).toBeInTheDocument();
     expect(w.getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
   });
@@ -39,6 +48,21 @@ describe('AuthWindow, the sign-in window (#605, ADR-0059)', () => {
     expect(win(container)).toHaveAttribute('data-auth-window', 'dialog');
   });
 
+  it('over the painting, where it is the page’s whole content, titles itself with the h1 again and fits the screen', () => {
+    const { container } = render(
+      <AuthWindow eyebrow="One more step" title="Two-step verification" place="painting">
+        <span>Form</span>
+      </AuthWindow>,
+    );
+
+    expect(within(win(container)).getByRole('heading', { level: 1, name: 'Two-step verification' })).toHaveAttribute(
+      'id',
+      authWindowTitleId('painting'),
+    );
+    expect(win(container)).toHaveClass(css.fit!);
+    expect(win(container)).toHaveAttribute('data-auth-window', 'painting');
+  });
+
   it('on a page of its own, is as tall as its form: the page scrolls', () => {
     const { container } = render(
       <AuthWindow eyebrow="E" title="T">
@@ -50,8 +74,8 @@ describe('AuthWindow, the sign-in window (#605, ADR-0059)', () => {
     expect(win(container)).toHaveAttribute('data-auth-window', 'page');
   });
 
-  it('shares no id between a page’s window and the dialog’s, which can be in one document at once', () => {
-    const ids = (place: 'page' | 'dialog') => {
+  it('shares no id between the windows of its three places, which can be in one document at once', () => {
+    const ids = (place: AuthWindowPlace) => {
       const { container, unmount } = render(
         <AuthWindow eyebrow="E" title="Sign in to Xomoni" place={place}>
           <span>Form</span>
@@ -62,11 +86,12 @@ describe('AuthWindow, the sign-in window (#605, ADR-0059)', () => {
       return found;
     };
     const page = ids('page');
-    const dialog = new Set(ids('dialog'));
+    const dialog = ids('dialog');
+    const painting = ids('painting');
 
     expect(page.length).toBeGreaterThan(10);
-    expect(page.filter((id) => dialog.has(id))).toEqual([]);
-    expect(authWindowTitleId('page')).not.toBe(authWindowTitleId('dialog'));
+    expect(new Set([...page, ...dialog, ...painting]).size).toBe(page.length + dialog.length + painting.length);
+    expect(new Set((['page', 'dialog', 'painting'] as const).map(authWindowTitleId)).size).toBe(3);
   });
 
   it('paints the hero’s door beside the title, as decoration', () => {
@@ -133,5 +158,47 @@ describe('AuthWindowPage, the page a window stands on when its address is opened
     expect(within(main).getByRole('link', { name: 'Xomoni' })).toHaveAttribute('href', '/');
     expect(within(main).getByRole('heading', { level: 1, name: 'Sign in to Xomoni' })).toBeInTheDocument();
     expect(main.querySelector('[data-auth-window]')).not.toBeNull();
+  });
+});
+
+describe('AuthDialogPage, a window opened directly over the hero’s painting (#608)', () => {
+  function renderOverPainting() {
+    return render(
+      <AuthDialogPage>
+        <AuthWindow eyebrow="One more step" title="Two-step verification" place="painting">
+          <button type="submit">Verify</button>
+        </AuthWindow>
+      </AuthDialogPage>,
+    );
+  }
+
+  it('is the page’s main: a modal dialog named by the window’s title, with the window and its close button', () => {
+    renderOverPainting();
+
+    const main = screen.getByRole('main');
+    expect(main).toHaveAttribute('data-auth-dialog-page');
+    const dialog = within(main).getByRole('dialog', { name: 'Two-step verification' });
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    expect(within(dialog).getByRole('heading', { level: 1, name: 'Two-step verification' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Verify' })).toBeInTheDocument();
+    // The close button comes after the window, so the first thing in the dialog is the window's own.
+    const close = within(dialog).getByRole('link', { name: 'Close' });
+    expect(close).toHaveAttribute('href', '/');
+    const verify = within(dialog).getByRole('button', { name: 'Verify' });
+    expect(verify.compareDocumentPosition(close) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('paints the hero’s scene behind the dialog, as decoration, under ids of its own', () => {
+    const { container } = renderOverPainting();
+
+    const painting = container.querySelector(`.${css.painting!}`)!;
+    expect(painting).toHaveAttribute('aria-hidden', 'true');
+    for (const part of ['door', 'door-light', 'stairs', 'traveller']) {
+      expect(painting.querySelector(`[data-part="${part}"]`), part).not.toBeNull();
+    }
+    expect(painting.contains(screen.getByRole('dialog'))).toBe(false);
+    const ids = [...painting.querySelectorAll('[id]')].map((element) => element.id);
+    expect(ids.length).toBeGreaterThan(20);
+    for (const id of ids) expect(id.startsWith('painting-'), id).toBe(true);
   });
 });

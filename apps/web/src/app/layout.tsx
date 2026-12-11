@@ -45,12 +45,14 @@ export const viewport: Viewport = {
  * Root layout: fonts, theme color, Fluent UI with server-rendered styles (ADR-0019) and the page shell, and one sign-in
  * with the Xomoni extension in this browser on every page (#232, ADR-0025). The sync comes first, so it keeps an
  * `#ext=` fragment before a page clears it. The footer learns from here whether the pages for paid plans are shown
- * (`BILLING_PAGES`, #420). The `auth` slot holds the sign-in window over whatever page a visitor is on, when a link on
- * the site leads to `/login` or `/signup` (#605, ADR-0059); otherwise it is empty.
+ * (`BILLING_PAGES`, #420). The `auth` slot holds the sign-in window over whatever page a visitor is on, when the client
+ * router goes to one of the window's addresses: `/login`, `/signup`, `/forgot-password` or the code page (#605, #606,
+ * #608, ADR-0059); otherwise it is empty. `data-scroll-behavior="smooth"` tells Next.js that the page scrolls smoothly
+ * (`globals.css`), so a move to another page jumps to its top at once rather than gliding up (#617).
  */
 export default function RootLayout({ children, auth }: LayoutProps<'/'>) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
+    <html lang="en" data-scroll-behavior="smooth" className={`${geistSans.variable} ${geistMono.variable}`}>
       <body>
         <ExtensionSessionSync />
         <BillingPagesProvider on={billingPagesOn()}>

@@ -187,7 +187,10 @@ function FieldNote({ id, error, hint }: { id: string; error?: string; hint?: Rea
   return null;
 }
 
-/** The form's main button; shows a spinner and blocks double submits while pending. */
+/**
+ * The form's main button; shows a spinner and blocks double submits while pending. `data-main` marks it, so a painted
+ * window gives it the hero's pill and glow and leaves a form's other buttons quiet (#608).
+ */
 export function SubmitButton({
   pending,
   disabled,
@@ -205,6 +208,7 @@ export function SubmitButton({
       size="large"
       className={s.submit}
       disabled={pending || disabled}
+      data-main=""
       icon={pending ? <Spinner size="tiny" aria-hidden /> : undefined}
     >
       {children}

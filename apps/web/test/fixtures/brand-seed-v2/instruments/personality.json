@@ -1,0 +1,533 @@
+{
+  "schema": 2,
+  "key": "personality",
+  "version": 1,
+  "title": "Fixture personality test",
+  "intro": "Synthetic test data. Not Xomoni's personality test.",
+  "minutes": {
+    "basic": 2,
+    "advanced": 4
+  },
+  "attribution": {
+    "text": "Synthetic credit: a made-up public item pool, used for tests.",
+    "urls": ["https://example.com/fixture-item-pool"]
+  },
+  "references": [
+    {
+      "cite": "Synthetic, A. (2026). A made-up item pool for tests. Nowhere Press.",
+      "url": "https://example.com/fixture-item-pool"
+    },
+    {
+      "cite": "Synthetic norm sample (2026). Made-up norms for tests.",
+      "url": "https://example.com/fixture-norms"
+    }
+  ],
+  "domains": [
+    {
+      "key": "fixture-sky",
+      "name": "Fixture Sky",
+      "description": "A made-up domain for tests."
+    },
+    {
+      "key": "fixture-sea",
+      "name": "Fixture Sea",
+      "description": "A made-up domain for tests."
+    }
+  ],
+  "dimensions": [
+    {
+      "key": "fixture-cloud",
+      "name": "Fixture Cloud",
+      "description": "A made-up dimension for tests.",
+      "domain": "fixture-sky"
+    },
+    {
+      "key": "fixture-wind",
+      "name": "Fixture Wind",
+      "description": "A made-up dimension for tests.",
+      "domain": "fixture-sky"
+    },
+    {
+      "key": "fixture-wave",
+      "name": "Fixture Wave",
+      "description": "A made-up dimension for tests.",
+      "domain": "fixture-sea"
+    },
+    {
+      "key": "fixture-tide",
+      "name": "Fixture Tide",
+      "description": "A made-up dimension for tests.",
+      "domain": "fixture-sea"
+    }
+  ],
+  "norms": {
+    "sample": {
+      "name": "Synthetic norm sample",
+      "size": 1000,
+      "source": "Made up for tests.",
+      "licence": "Synthetic, no licence needed.",
+      "url": "https://example.com/fixture-norms"
+    },
+    "groups": [
+      {
+        "key": "f-18-34",
+        "label": "Synthetic group A"
+      },
+      {
+        "key": "m-18-34",
+        "label": "Synthetic group B"
+      }
+    ],
+    "scales": [
+      {
+        "scale": "fixture-sky",
+        "tables": [
+          {
+            "points": [
+              {
+                "mean": 1,
+                "percentile": 0
+              },
+              {
+                "mean": 2.5,
+                "percentile": 20
+              },
+              {
+                "mean": 3.5,
+                "percentile": 60
+              },
+              {
+                "mean": 5,
+                "percentile": 100
+              }
+            ]
+          },
+          {
+            "group": "f-18-34",
+            "points": [
+              {
+                "mean": 1,
+                "percentile": 0
+              },
+              {
+                "mean": 2.5,
+                "percentile": 25
+              },
+              {
+                "mean": 3.5,
+                "percentile": 65
+              },
+              {
+                "mean": 5,
+                "percentile": 100
+              }
+            ]
+          },
+          {
+            "group": "m-18-34",
+            "points": [
+              {
+                "mean": 1,
+                "percentile": 0
+              },
+              {
+                "mean": 2.5,
+                "percentile": 15
+              },
+              {
+                "mean": 3.5,
+                "percentile": 55
+              },
+              {
+                "mean": 5,
+                "percentile": 100
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "scale": "fixture-cloud",
+        "tables": [
+          {
+            "points": [
+              {
+                "mean": 1,
+                "percentile": 0
+              },
+              {
+                "mean": 2.5,
+                "percentile": 20
+              },
+              {
+                "mean": 3.5,
+                "percentile": 60
+              },
+              {
+                "mean": 5,
+                "percentile": 100
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "report": {
+    "stability": "fixture-sea",
+    "lens": {
+      "sources": {
+        "EI": {
+          "domain": "fixture-sky"
+        },
+        "NS": {
+          "domain": "fixture-sea"
+        },
+        "FT": {
+          "facets": [
+            {
+              "facet": "fixture-cloud",
+              "weight": 2
+            },
+            {
+              "facet": "fixture-wave",
+              "weight": 1
+            }
+          ]
+        },
+        "JP": {
+          "facets": [
+            {
+              "facet": "fixture-tide",
+              "weight": 1
+            }
+          ]
+        },
+        "AT": {
+          "domain": "fixture-sea"
+        }
+      },
+      "anchors": {
+        "Se": [
+          {
+            "facet": "fixture-wind"
+          }
+        ],
+        "Si": [
+          {
+            "facet": "fixture-tide"
+          }
+        ],
+        "Ne": [
+          {
+            "facet": "fixture-cloud"
+          }
+        ],
+        "Ni": [
+          {
+            "facet": "fixture-wave"
+          }
+        ],
+        "Te": [
+          {
+            "facet": "fixture-tide"
+          }
+        ],
+        "Ti": [
+          {
+            "facet": "fixture-wave",
+            "reverse": true
+          }
+        ],
+        "Fe": [
+          {
+            "facet": "fixture-cloud"
+          }
+        ],
+        "Fi": [
+          {
+            "facet": "fixture-wind",
+            "reverse": true
+          }
+        ]
+      }
+    },
+    "lines": [
+      {
+        "key": "domain:fixture-sky:higher",
+        "text": "Synthetic line for a higher sky score."
+      }
+    ],
+    "echoes": [
+      {
+        "match": "code:ENFJ",
+        "kind": "figure",
+        "name": "Synthetic figure",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ENFJ",
+        "kind": "character",
+        "name": "Synthetic character",
+        "from": "A synthetic film",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ENFP",
+        "kind": "figure",
+        "name": "Synthetic figure",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ENFP",
+        "kind": "character",
+        "name": "Synthetic character",
+        "from": "A synthetic film",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ENTJ",
+        "kind": "figure",
+        "name": "Synthetic figure",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ENTJ",
+        "kind": "character",
+        "name": "Synthetic character",
+        "from": "A synthetic film",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ENTP",
+        "kind": "figure",
+        "name": "Synthetic figure",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ENTP",
+        "kind": "character",
+        "name": "Synthetic character",
+        "from": "A synthetic film",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ESFJ",
+        "kind": "figure",
+        "name": "Synthetic figure",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ESFJ",
+        "kind": "character",
+        "name": "Synthetic character",
+        "from": "A synthetic film",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ESFP",
+        "kind": "figure",
+        "name": "Synthetic figure",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ESFP",
+        "kind": "character",
+        "name": "Synthetic character",
+        "from": "A synthetic film",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ESTJ",
+        "kind": "figure",
+        "name": "Synthetic figure",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ESTJ",
+        "kind": "character",
+        "name": "Synthetic character",
+        "from": "A synthetic film",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ESTP",
+        "kind": "figure",
+        "name": "Synthetic figure",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ESTP",
+        "kind": "character",
+        "name": "Synthetic character",
+        "from": "A synthetic film",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:INFJ",
+        "kind": "figure",
+        "name": "Synthetic figure",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:INFJ",
+        "kind": "character",
+        "name": "Synthetic character",
+        "from": "A synthetic film",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:INFP",
+        "kind": "figure",
+        "name": "Synthetic figure",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:INFP",
+        "kind": "character",
+        "name": "Synthetic character",
+        "from": "A synthetic film",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:INTJ",
+        "kind": "figure",
+        "name": "Synthetic figure",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:INTJ",
+        "kind": "character",
+        "name": "Synthetic character",
+        "from": "A synthetic film",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:INTP",
+        "kind": "figure",
+        "name": "Synthetic figure",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:INTP",
+        "kind": "character",
+        "name": "Synthetic character",
+        "from": "A synthetic film",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ISFJ",
+        "kind": "figure",
+        "name": "Synthetic figure",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ISFJ",
+        "kind": "character",
+        "name": "Synthetic character",
+        "from": "A synthetic film",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ISFP",
+        "kind": "figure",
+        "name": "Synthetic figure",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ISFP",
+        "kind": "character",
+        "name": "Synthetic character",
+        "from": "A synthetic film",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ISTJ",
+        "kind": "figure",
+        "name": "Synthetic figure",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ISTJ",
+        "kind": "character",
+        "name": "Synthetic character",
+        "from": "A synthetic film",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ISTP",
+        "kind": "figure",
+        "name": "Synthetic figure",
+        "reason": "a synthetic reason."
+      },
+      {
+        "match": "code:ISTP",
+        "kind": "character",
+        "name": "Synthetic character",
+        "from": "A synthetic film",
+        "reason": "a synthetic reason."
+      }
+    ]
+  },
+  "parts": [
+    {
+      "key": "traits",
+      "kind": "likert",
+      "level": "basic",
+      "scale": {
+        "min": 1,
+        "max": 5,
+        "labels": ["Strongly disagree", "Disagree", "Neutral", "Agree", "Strongly agree"]
+      },
+      "items": [
+        {
+          "key": "p01",
+          "text": "Synthetic statement 1.",
+          "dimension": "fixture-cloud"
+        },
+        {
+          "key": "p02",
+          "text": "Synthetic statement 2.",
+          "dimension": "fixture-wind",
+          "reverse": true
+        },
+        {
+          "key": "p03",
+          "text": "Synthetic statement 3.",
+          "dimension": "fixture-wave"
+        },
+        {
+          "key": "p04",
+          "text": "Synthetic statement 4.",
+          "dimension": "fixture-tide"
+        },
+        {
+          "key": "p05",
+          "text": "Synthetic statement 5.",
+          "dimension": "fixture-cloud",
+          "reverse": true,
+          "level": "advanced"
+        },
+        {
+          "key": "p06",
+          "text": "Synthetic statement 6.",
+          "dimension": "fixture-wind",
+          "level": "advanced"
+        },
+        {
+          "key": "p07",
+          "text": "Synthetic statement 7.",
+          "dimension": "fixture-wave",
+          "reverse": true,
+          "level": "advanced"
+        },
+        {
+          "key": "p08",
+          "text": "Synthetic statement 8.",
+          "dimension": "fixture-tide",
+          "level": "advanced"
+        }
+      ]
+    }
+  ]
+}

@@ -1,10 +1,13 @@
 // The brand AI's private content as the seed directory holds it (#539, ADR-0051): knowledge-base notes and
-// prompts, each a Markdown file with a YAML frontmatter, beside the instruments (`instrument.ts`). The content itself
+// prompts, each a Markdown file with a YAML frontmatter, beside the instruments (`instrument.ts`) and the form raters
+// answer (`rater-form.ts`, #619). The content itself
 // lives in a private repository and in the database, never here; this is only the shape each file must have, which
 // the seed tool checks before it writes anything. Pure.
 import { z } from 'zod';
 import { BOOK_SECTION_KEYS, isBookSectionKey } from './book';
-import { INSTRUMENT_KEYS, INSTRUMENT_KINDS, type Instrument } from './instrument';
+import { INSTRUMENT_KEYS, INSTRUMENT_KINDS } from './instrument';
+import { type AnyInstrument, TEST_KEYS, isInstrumentV2, isTestKey } from './instrument-v2';
+import { RATER_FORM_KEY, type RaterForm } from './rater-form';
 import { plainText } from './text';
 
 /** Every prompt the brand AI has, one per task: the analyses, the interview, the coach, the guardrail and each section. */
@@ -96,28 +99,43 @@ export interface Prompt {
   readonly body: string;
 }
 
-/** Everything a seed directory holds, checked. */
+/** Everything a seed directory holds, checked: the instruments in either contract (v2 since #616), and since #619 the form raters answer. */
 export interface Seed {
-  readonly instruments: readonly Instrument[];
+  readonly instruments: readonly AnyInstrument[];
   readonly kb: readonly KbEntry[];
   readonly prompts: readonly Prompt[];
+  /** The rater forms (`rater-forms/<key>.json`): only {@link RATER_FORM_KEY}, the one links are made for. */
+  readonly raterForms: readonly RaterForm[];
 }
 
 const KINDS: Readonly<Record<string, string | undefined>> = INSTRUMENT_KINDS;
 
 /**
- * What is wrong with a seed as a whole: an instrument that isn't one of the four or has the wrong kind, and, unless
- * `partial`, any of the four tests or the prompts missing, or no note at all. Each file was checked on its own first.
+ * What is wrong with a seed as a whole: an instrument that isn't one of the four tests of the first brand book or of
+ * the five tests (#616), one written in the other's contract, or one of the four with the wrong kind; a rater form
+ * that isn't {@link RATER_FORM_KEY}; and, unless `partial`, any of the four tests or the prompts missing, or no note at
+ * all. The five tests and the rater form may be seeded before they are switched on (#617, #619), so none of them is
+ * required yet. Each file was checked on its own first.
  */
 export function seedProblems(seed: Seed, options: { partial?: boolean } = {}): string[] {
   const problems: string[] = [];
   for (const instrument of seed.instruments) {
+    const file = `instruments/${instrument.key}.json`;
     const expected = KINDS[instrument.key];
-    if (expected === undefined)
-      problems.push(`instruments/${instrument.key}.json: not one of the four tests (${INSTRUMENT_KEYS.join(', ')}).`);
-    else if (expected !== instrument.kind)
-      problems.push(`instruments/${instrument.key}.json: "${instrument.key}" is a ${expected} test.`);
+    if (isInstrumentV2(instrument)) {
+      if (expected !== undefined)
+        problems.push(`${file}: "${instrument.key}" is one of the four first tests; write it without "schema".`);
+      else if (!isTestKey(instrument.key))
+        problems.push(`${file}: not one of the five tests (${TEST_KEYS.join(', ')}).`);
+    } else if (isTestKey(instrument.key))
+      problems.push(`${file}: "${instrument.key}" is one of the five tests; write it in contract v2 ("schema": 2).`);
+    else if (expected === undefined)
+      problems.push(`${file}: not one of the four tests (${INSTRUMENT_KEYS.join(', ')}).`);
+    else if (expected !== instrument.kind) problems.push(`${file}: "${instrument.key}" is a ${expected} test.`);
   }
+  for (const form of seed.raterForms)
+    if (form.key !== RATER_FORM_KEY)
+      problems.push(`rater-forms/${form.key}.json: not the raters' form; links are made for "${RATER_FORM_KEY}" only.`);
   if (options.partial) return problems;
   const instruments = new Set(seed.instruments.map((instrument) => instrument.key));
   for (const key of INSTRUMENT_KEYS)

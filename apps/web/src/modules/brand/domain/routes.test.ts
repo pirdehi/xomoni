@@ -7,6 +7,8 @@ import {
   isBrandPath,
   resultsPath,
   testPath,
+  testV2Path,
+  testV2ResultsPath,
 } from './routes';
 
 describe('the brand book’s addresses (#541)', () => {
@@ -14,6 +16,13 @@ describe('the brand book’s addresses (#541)', () => {
     expect(testPath('abc')).toBe('/brand/tests/abc');
     expect(resultsPath('abc')).toBe('/brand/tests/abc/results');
     expect(testPath('a/b?c')).toBe('/brand/tests/a%2Fb%3Fc');
+  });
+
+  it('builds one of the five tests’ results pages from its key, encoded, and the sample’s (#621)', () => {
+    expect(testV2ResultsPath('personality')).toBe('/brand/tests/v2/personality/results');
+    expect(testV2ResultsPath('a/b?c')).toBe('/brand/tests/v2/a%2Fb%3Fc/results');
+    expect(BRAND_ROUTES.testsV2SampleResults).toBe('/brand/tests/v2/sample/results');
+    expect(isBrandPath(testV2ResultsPath('values-why'))).toBe(true);
   });
 
   it('builds an analysis’s page from its id, encoded (#542)', () => {
@@ -57,6 +66,12 @@ describe('the brand book’s addresses (#541)', () => {
       expect(isBrandPath(path), path).toBe(true);
   });
 
+  it('keeps the person’s raters among the brand pages, and a rater’s link outside them (#619)', () => {
+    expect(BRAND_ROUTES.raters).toBe('/brand/raters');
+    expect(isBrandPath(BRAND_ROUTES.raters)).toBe(true);
+    expect(isBrandPath('/rate/abc')).toBe(false);
+  });
+
   it('points to the privacy policy’s section on the brand book', () => {
     expect(BRAND_ROUTES.privacy).toBe('/privacy#brand-book');
   });
@@ -72,5 +87,14 @@ describe('the brand book’s addresses (#543)', () => {
     expect(bookVersionPath('a/b?c')).toBe('/brand/book/versions/a%2Fb%3Fc');
     for (const path of [BRAND_ROUTES.book, BRAND_ROUTES.bookEdit, BRAND_ROUTES.bookPrint, bookVersionPath('x')])
       expect(isBrandPath(path), path).toBe(true);
+  });
+});
+
+describe('the five tests’ addresses (#617)', () => {
+  it('has the overview, the sample, and one test by its key, under the four tests’ place', () => {
+    expect(BRAND_ROUTES.testsV2).toBe('/brand/tests/v2');
+    expect(BRAND_ROUTES.testsV2Sample).toBe('/brand/tests/v2/sample');
+    expect(testV2Path('values-why')).toBe('/brand/tests/v2/values-why');
+    expect(testV2Path('a/b')).toBe('/brand/tests/v2/a%2Fb');
   });
 });

@@ -6,7 +6,7 @@ import { PROFILE } from '@test/fakes/brand';
 import { BRAND_PROBLEM_MESSAGES } from '../domain/problems';
 import { START_PROBLEMS } from '../domain/start';
 import { startBrand } from '../server/actions';
-import { CONSENT_POINTS } from './content';
+import { CONSENT_POINTS, START_LEAD, START_LEAD_V2 } from './content';
 import { StartForm } from './start-form';
 
 vi.mock('../server/actions', () => ({ startBrand: vi.fn() }));
@@ -54,6 +54,18 @@ describe('StartForm (#541)', () => {
       'href',
       '/privacy#brand-book',
     );
+  });
+
+  it('announces the four tests, or the five with their basic and advanced times while they are on (#617)', () => {
+    const { rerender } = render(<StartForm profile={null} started={false} />);
+    expect(screen.getByText(START_LEAD)).toBeInTheDocument();
+    rerender(<StartForm profile={null} started={false} fiveTests />);
+    expect(screen.queryByText(START_LEAD)).toBeNull();
+    const lead = screen.getByText(START_LEAD_V2);
+    expect(lead).toHaveTextContent('Five tests follow');
+    expect(lead).toHaveTextContent('about 35 minutes for all five');
+    expect(lead).toHaveTextContent('about two hours for all five');
+    expect(lead.textContent).not.toMatch(/Four|25 minutes/);
   });
 
   it('starts empty, and says what each field needs without sending anything', async () => {

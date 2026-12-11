@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { FormSkeleton } from '@/modules/auth/ui/auth-parts';
-import { AuthWindow, AuthWindowPage } from '@/modules/auth/ui/auth-window';
+import { AuthDialogPage, AuthWindow } from '@/modules/auth/ui/auth-window';
 import { ConfirmEmailWindow } from '@/modules/auth/ui/confirm-email-window';
 
 export const metadata: Metadata = { title: 'Confirm', robots: { index: false } };
@@ -10,22 +10,22 @@ export const metadata: Metadata = { title: 'Confirm', robots: { index: false } }
 type Props = { searchParams: Promise<{ type?: string | string[] }> };
 
 /**
- * `/auth/confirm`: where every emailed link (confirmation, reset, email change) lands, in the sign-in window on a page
- * of its own (#606). Opening it verifies nothing: only the person's click does (`ConfirmEmailLink`).
+ * `/auth/confirm`: where every emailed link (confirmation, reset, email change) lands, in a dialog over the hero's
+ * painting (#606, #608). Opening it verifies nothing: only the person's click does (`ConfirmEmailLink`).
  */
 export default function ConfirmPage({ searchParams }: Props) {
   return (
-    <AuthWindowPage>
+    <AuthDialogPage>
       <Suspense
         fallback={
-          <AuthWindow eyebrow="One moment" title="Checking your link">
+          <AuthWindow eyebrow="One moment" title="Checking your link" place="painting">
             <FormSkeleton />
           </AuthWindow>
         }
       >
         <Confirm searchParams={searchParams} />
       </Suspense>
-    </AuthWindowPage>
+    </AuthDialogPage>
   );
 }
 

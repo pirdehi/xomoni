@@ -43,7 +43,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a visitor on the home page
 - When they read How it works
-- Then four steps follow in order, Your brand book, Your content strategy, Your publishing rhythm and Your digital
+- Then four steps follow in order, Your brand book, Your plan, Your publishing rhythm and Your digital
   footprint, then where they lead
 - And the brand book and the strategy say Available now, while the publishing rhythm says Coming next, with the brand
   coach available now, and the footprint is Available on X today

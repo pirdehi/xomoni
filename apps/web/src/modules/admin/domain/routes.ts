@@ -7,6 +7,8 @@ export const CONSOLE_PATHS = {
   users: '/product/users',
   roadmap: '/product/roadmap',
   brandBook: '/product/brand-book',
+  skyMaterial: '/product/sky-material',
+  technicalDoc: '/product/technical-doc',
   document: '/product/document',
   documents: '/product/documents',
   audit: '/product/audit',

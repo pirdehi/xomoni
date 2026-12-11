@@ -31,6 +31,7 @@ import { beginTest, finishTest as finishTestCase, startBrand as startBrandCase }
 import type { AnalysisSummary } from '../domain/analyses';
 import { isSessionId } from '../domain/answer-write';
 import { coachProblemMessage } from '../domain/coach';
+import type { TestsConsentState, WithdrawState } from '../domain/consent-v2';
 import type { InterviewView } from '../domain/interview';
 import { DELETE_MESSAGES } from '../domain/my-data';
 import { BRAND_PROBLEM_MESSAGES, type BrandProblem, isAiProblem } from '../domain/problems';
@@ -47,7 +48,18 @@ import {
   saveBrandBookWork,
 } from './book-actions';
 import { brandDataStore } from './brand-data';
+import { type RaterLinksState, type RevokeState, makeRaterLinksWork, revokeRaterLinkWork } from './raters';
 import { aiLimiter, brandOnce, coachLimiter, interviewLimiter } from './limits';
+import { withdrawConsentWork } from './consents-v2';
+import {
+  type TestV2ActionState,
+  agreeToTestsV2Work,
+  continueAdvancedWork,
+  finishTestV2Work,
+  openSectionV2Work,
+  startTestV2Work,
+  testsV2Results,
+} from './tests-v2';
 
 /** What the start form gets back when it didn't go on: each wrong field's message, or a message for the whole form. */
 export interface StartFormState {
@@ -211,7 +223,7 @@ export interface CoachActionState extends BrandActionState {
  */
 export async function askCoach(question: unknown): Promise<CoachActionState> {
   const { viewer, store } = await requireBrandSession(BRAND_ROUTES.coach);
-  const deps = { store, ai: brandAi, allow: coachLimiter, once: brandOnce };
+  const deps = { store, ai: brandAi, allow: coachLimiter, once: brandOnce, results: await testsV2Results() };
   const result = await askCoachCase(deps, viewer.id, question);
   if (result.ok) return { exchange: result.value };
   if (result.problem === 'consent_required') redirect(BRAND_ROUTES.start);
@@ -233,6 +245,23 @@ export async function deleteMyBrandData(form: FormData): Promise<BrandDataAction
   await requireViewer('/account');
   const outcome = await deleteBrandData(await brandDataStore(), form.get('confirm'));
   return outcome.ok ? { deleted: true } : { error: DELETE_MESSAGES[outcome.problem] };
+}
+
+// ── Other people's view (#619) ───────────────────────────────────────────────────────────────
+
+export type { RaterLinksState, RevokeState } from './raters';
+
+/**
+ * *Make links*: makes the person's links for raters from the form (`count`, `shownName`, `label-N`), each valid for 14
+ * days, and hands back their tokens, the only time they leave the database. Before consent, the start page.
+ */
+export async function makeRaterLinks(form: FormData): Promise<RaterLinksState> {
+  return makeRaterLinksWork(form);
+}
+
+/** *Revoke*: closes one of the person's links not answered (`linkId`), so it never takes an answer. */
+export async function revokeRaterLink(linkId: unknown): Promise<RevokeState> {
+  return revokeRaterLinkWork(linkId);
 }
 
 // ── The brand book (#543) ────────────────────────────────────────────────────────────────────
@@ -279,4 +308,48 @@ export async function restoreBookVersion(versionId: unknown): ReturnType<typeof 
 /** Records that the person printed or saved their book as a PDF, which moves them to `book_edited`. */
 export async function recordBookExport(bookId: unknown): ReturnType<typeof recordBookExportWork> {
   return recordBookExportWork(bookId);
+}
+
+// ── The five tests (#617) ─────────────────────────────────────────────────────────────────────────
+// Their work is in `tests-v2.ts`, behind their own switch (`BRAND_TESTS_V2`) as well as the brand book's.
+
+/** Starts one of the five tests (`key`) at basic, or picks up its take; then its page. */
+export async function startTestV2(key: unknown): ReturnType<typeof startTestV2Work> {
+  return startTestV2Work(key);
+}
+
+/** Finishes the level the take is at, once every question of it is answered; then the test's page, done. */
+export async function finishTestV2(key: unknown, sessionId: unknown): ReturnType<typeof finishTestV2Work> {
+  return finishTestV2Work(key, sessionId);
+}
+
+/** Continues a finished basic take to advanced, only with the paid level (#620); then the test's page. */
+export async function continueTestV2Advanced(
+  key: unknown,
+  sessionId: unknown,
+): ReturnType<typeof continueAdvancedWork> {
+  return continueAdvancedWork(key, sessionId);
+}
+
+// ── The five tests' consents (#622) ──────────────────────────────────────────────────────────
+// Agreeing to the five tests and opening an opt-in section are behind the five tests' switch; withdrawing, from the
+// account page, needs only the session, so a consent can always be withdrawn.
+
+/** Agrees to the five tests from their consent form (18 or over, and the consent), then their overview. */
+export async function agreeToTestsV2(_state: TestsConsentState, form: FormData): Promise<TestsConsentState> {
+  return agreeToTestsV2Work({ adult: form.get('adult'), agree: form.get('agree') });
+}
+
+/** Gives the mood checks' consent (when `moodAgreed`) and the opt-in section's, before the page opens it. */
+export async function openSectionV2(
+  testKey: unknown,
+  sectionKey: unknown,
+  moodAgreed: unknown,
+): Promise<TestV2ActionState> {
+  return openSectionV2Work(testKey, sectionKey, moodAgreed);
+}
+
+/** Withdraws one consent of the five tests, deleting what it covered. */
+export async function withdrawConsent(scope: unknown): Promise<WithdrawState> {
+  return withdrawConsentWork(scope);
 }

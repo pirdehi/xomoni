@@ -418,6 +418,22 @@
       }
     },
     {
+      "id": "services",
+      "area": "website",
+      "status": "shipped",
+      "since": "unreleased",
+      "issues": [638],
+      "scenarios": "docs/scenarios/638-services.md",
+      "en": {
+        "title": "Services",
+        "summary": "one *Services* menu in the header for **Brand book**, **Footprint** and **Planning**, and a page for each that says what works today and what is coming."
+      },
+      "fa": {
+        "title": "خدمات",
+        "summary": "یک منوی *Services* در سربرگ برای **Brand book**، **Footprint** و **Planning**، و یک صفحه برای هر کدام که می‌گوید چه چیزی امروز کار می‌کند و چه چیزی در راه است."
+      }
+    },
+    {
       "id": "website-vault",
       "area": "website",
       "status": "shipped",
@@ -840,8 +856,20 @@
       "reason": "The super-admin console's view of each person's brand journey: for Xomoni's administrators only, nothing people use on xomoni.com. The brand book becomes a feature when it ships (#548)."
     },
     {
+      "issue": 621,
+      "reason": "The five new brand tests' results pages, their reports and the brand book reading them, behind the BRAND_BOOK and BRAND_TESTS_V2 switches, which stay off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
+    },
+    {
       "issue": 599,
       "reason": "Xomoni's own brand book in the super-admin console: for Xomoni's administrators only, nothing people use on xomoni.com."
+    },
+    {
+      "issue": 643,
+      "reason": "Sky material, Xomoni's design system and design material, documented in the super-admin console: for Xomoni's administrators only, nothing people use on xomoni.com."
+    },
+    {
+      "issue": 646,
+      "reason": "The project's technical documentation in the super-admin console: for Xomoni's administrators and developers only, nothing people use on xomoni.com."
     },
     {
       "issue": 543,
@@ -854,6 +882,14 @@
     {
       "issue": 566,
       "reason": "The brand book's visual identity (its two named fonts, the palette's contrast check and the brand at a glance), behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
+    },
+    {
+      "issue": 619,
+      "reason": "Other people's view for the brand perception test: personal links for 3 to 10 raters who answer with no account, their answers released to the person only pooled from three, behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
+    },
+    {
+      "issue": 622,
+      "reason": "The five tests' consents (the tests, the mood checks and each opt-in section, versioned and withdrawable), the support card after a low mood, the super-admin's view that withholds moods and private writing, and export and delete covering them, behind the BRAND_BOOK and BRAND_TESTS_V2 switches, which stay off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
     }
   ]
 }

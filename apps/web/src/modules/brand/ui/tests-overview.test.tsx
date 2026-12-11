@@ -68,6 +68,15 @@ describe('TestsOverview (#541)', () => {
     expect(start).toHaveBeenCalledWith('values');
   });
 
+  it('leads on to other people’s view of the person, whatever the tests’ state (#619)', () => {
+    render(<TestsOverview cards={[]} allDone={false} />);
+    const raters = screen.getByRole('region', { name: 'Other people’s view' });
+    expect(within(raters).getByRole('link', { name: 'Invite people to share their view' })).toHaveAttribute(
+      'href',
+      '/brand/raters',
+    );
+  });
+
   it('before any test: every test not started, and a note to begin', () => {
     render(<TestsOverview cards={testCards(ACTIVE, [])} allDone={false} />);
     expect(screen.getByText(NO_TEST_BEGUN)).toBeInTheDocument();
@@ -78,7 +87,9 @@ describe('TestsOverview (#541)', () => {
   it('with no test available, says so', () => {
     render(<TestsOverview cards={[]} allDone={false} />);
     expect(screen.getByText(NO_TESTS)).toBeInTheDocument();
-    expect(screen.queryByRole('region')).not.toBeInTheDocument();
+    // No test's card; only the way on to other people's view (#619).
+    expect(screen.queryByRole('region', { name: /^\d\. / })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('region')).toHaveLength(1);
   });
 
   it('once all four are done, says so and leads on to the interview (#542)', () => {

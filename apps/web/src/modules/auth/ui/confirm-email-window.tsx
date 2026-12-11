@@ -1,9 +1,9 @@
-// The window behind every link Xomoni emails (#606): the sign-in window, worded for what the link does, around the one
-// button that verifies it (`confirm-email-link.tsx`). A server component: only the button and the links run in the
-// browser.
+// The window behind every link Xomoni emails (#606, #608): the sign-in window, worded for what the link does, around
+// the one button that verifies it (`confirm-email-link.tsx`), in a dialog over the hero's painting (`AuthDialogPage`).
+// A server component: only the button and the links run in the browser.
 import { ROUTES } from '../domain/routes';
 import { AuthLink } from './auth-parts';
-import { AuthWindow, AuthWindowNote } from './auth-window';
+import { AuthWindow, AuthWindowNote, type AuthWindowPlace } from './auth-window';
 import { ConfirmEmailLink } from './confirm-email-link';
 
 /** What the window says for a kind of email link. */
@@ -53,11 +53,12 @@ export function confirmCopy(type: string | null): ConfirmCopy {
  * The sign-in window for an emailed link of the kind `type` (the address's `?type=`): its title and description say
  * what the link does, its button does it, and under it are the ways on when the link doesn't work. The sign-in is
  * loaded anew, and so is *Forgot password?*: followed by the client router, each would open as a window over this page.
+ * `place` is where it stands: over the hero's painting, the only place an emailed link opens.
  */
-export function ConfirmEmailWindow({ type }: { type: string | null }) {
+export function ConfirmEmailWindow({ type, place = 'painting' }: { type: string | null; place?: AuthWindowPlace }) {
   const copy = confirmCopy(type);
   return (
-    <AuthWindow eyebrow={copy.eyebrow} title={copy.title} description={copy.description}>
+    <AuthWindow eyebrow={copy.eyebrow} title={copy.title} description={copy.description} place={place}>
       <ConfirmEmailLink action={copy.action} />
       <AuthWindowNote>
         Link not working?{' '}

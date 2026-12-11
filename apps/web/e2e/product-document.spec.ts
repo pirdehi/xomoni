@@ -14,6 +14,10 @@ import { expect, test } from './support/test';
 // own Content-Security-Policy, so its scripts can't reach the site's cookies. Versions are seeded with the local
 // stack's service-role key, as the maintainer would with SQL.
 
+// One test at a time, in order (#651): each reads "the newest version" of the one public document, which the others
+// change by adding versions, and one takes the English one off the page for a moment.
+test.describe.configure({ mode: 'default' });
+
 /**
  * A page in one language, with the links a real document carries to switch language (relative, so they stay in the
  * sandboxed tab), and a script that records whether it can read the site's cookies.

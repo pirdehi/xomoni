@@ -161,8 +161,8 @@ insert into exports select 'cal', public.brand_export_my_data();
 reset role;
 
 select is((select array_agg(k order by k) from exports e, jsonb_object_keys(e.body) k where e.name = 'ana'),
-  array['ai_usage', 'analyses', 'books', 'coach', 'events', 'exported_at', 'format', 'interview', 'profile', 'tests',
-    'version'],
+  array['ai_usage', 'analyses', 'books', 'coach', 'consents', 'events', 'exported_at', 'format', 'interview', 'profile',
+    'raters', 'tests', 'version'],
   'an export has every part of the brand data');
 select is((select jsonb_build_array(body -> 'format', body -> 'version') from exports where name = 'ana'),
   '["xomoni-brand-export", 1]'::jsonb, 'with its format and version');
@@ -212,7 +212,8 @@ select ok(
   'as Bo''s holds nothing of Ana''s');
 select is((select body - 'exported_at' from exports where name = 'cal'),
   '{"format": "xomoni-brand-export", "version": 1, "profile": null, "tests": [], "interview": [], "analyses": [],
-    "books": [], "coach": [], "events": [], "ai_usage": []}'::jsonb,
+    "books": [], "coach": [], "events": [], "ai_usage": [], "consents": [],
+    "raters": {"links": [], "results": {"released": false, "responses": 0, "minimum": 3}}}'::jsonb,
   'someone with no brand data gets an empty export');
 
 -- ── Deleting ────────────────────────────────────────────────────────────────────────────────────
@@ -221,7 +222,8 @@ select pg_temp.session('00000000-0000-4000-b000-0000000000d1', 'aal1');
 select lives_ok($$ select public.brand_delete_my_data() $$, 'Ana deletes her brand data');
 select is(public.brand_export_my_data() - 'exported_at',
   '{"format": "xomoni-brand-export", "version": 1, "profile": null, "tests": [], "interview": [], "analyses": [],
-    "books": [], "coach": [], "events": [], "ai_usage": []}'::jsonb,
+    "books": [], "coach": [], "events": [], "ai_usage": [], "consents": [],
+    "raters": {"links": [], "results": {"released": false, "responses": 0, "minimum": 3}}}'::jsonb,
   'and her export is empty');
 select is((select count(*)::integer from public.brand_profiles), 0, 'she reads no profile');
 select lives_ok($$ select public.brand_delete_my_data() $$, 'deleting again, with nothing left, is fine');

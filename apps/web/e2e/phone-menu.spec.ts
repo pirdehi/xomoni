@@ -8,8 +8,8 @@ import { refreshTokenOf } from './support/session';
 import { expect, test } from './support/test';
 
 // xomoni.com on a phone (docs/scenarios/242-phone-menu.md, #242, #345): the header's links folded into one menu below
-// 960 px, How it works, Brand book, Content, Footprint and Privacy (the home page's sections since its redesign, #577),
-// Install and GitHub, and the full footer under every page that has the site's
+// 960 px, How it works, the services under their own heading (Brand book, Footprint and Planning, #638),
+// Privacy, Install and GitHub, and the full footer under every page that has the site's
 // header. The tests run against the local stack; github.com is played by the test where a scenario follows a link
 // there, so nothing leaves the computer.
 
@@ -18,12 +18,20 @@ const REPOSITORY = 'https://github.com/pirdehi/xomoni';
 /** The phone menu's items, in order, with where each leads. */
 const MENU = [
   ['How it works', '/#how'],
-  ['Brand book', '/#brand-book'],
-  ['Content', '/#strategy'],
-  ['Footprint', '/#footprint'],
+  ['Brand book', '/services/brand-book'],
+  ['Footprint', '/services/footprint'],
+  ['Planning', '/services/planning'],
   ['Privacy', '/#privacy'],
   ['Install', '/install'],
   ['GitHub', REPOSITORY],
+] as const;
+
+/** The header's own links from 960 px, where the services sit behind the *Services* button instead (#638). */
+const LINKS = [
+  ['How it works', '/#how'],
+  ['Privacy', '/#privacy'],
+  ['GitHub', REPOSITORY],
+  ['Install', '/install'],
 ] as const;
 
 /**
@@ -59,8 +67,11 @@ const PUBLIC_PAGES = [
   ['/terms', 'Terms of Use'],
 ] as const;
 
-/** The heading of the home page's footprint chapter (#577), where the tools for X and Safety on X are. */
-const FOOTPRINT = 'Your past, in line with who you are now.';
+/** The h1 of Footprint's page (#638), where the menu's *Footprint* leads. */
+const FOOTPRINT = 'See what your past says, and bring it in line.';
+
+/** The heading of the home page's privacy section, where the menu's *Privacy* leads. */
+const PRIVACY = 'Yours, and kept that way.';
 
 /** A phone held upright, an iPhone's 390 × 844. */
 const PHONE = { width: 390, height: 844 };
@@ -144,16 +155,13 @@ async function newAccount(page: Page) {
 test.describe('xomoni.com on a phone', { tag: ['@task-242'] }, () => {
   test.use({ viewport: PHONE });
 
-  test('S242-01 Footprint from the menu brings the home page’s footprint chapter under the header, and the menu closes', async ({
-    page,
-  }) => {
+  test('S242-01 Footprint from the menu opens the Footprint service’s page, and the menu closes', async ({ page }) => {
     await page.goto('/');
-    await expect(header(page).getByRole('link', { name: 'Footprint' })).toBeHidden();
+    await expect(header(page).getByRole('button', { name: 'Services' })).toBeHidden();
     await (await openMenu(page)).getByRole('menuitem', { name: 'Footprint' }).click();
-    await expect(page).toHaveURL(/\/#footprint$/);
+    await expect(page).toHaveURL(/\/services\/footprint$/);
     await expect(menu(page)).toBeHidden();
-    await expectSectionAtTop(page, 'footprint');
-    await expect(page.getByRole('heading', { level: 2, name: FOOTPRINT })).toBeInViewport();
+    await expect(page.getByRole('heading', { level: 1, name: FOOTPRINT })).toBeInViewport();
   });
 
   test('S242-02 GitHub from the menu opens the project’s repository', async ({ page, context }) => {
@@ -288,9 +296,8 @@ test.describe('xomoni.com on a phone', { tag: ['@task-242'] }, () => {
     await page.setViewportSize({ width: 1024, height: 600 });
     await expect(menu(page)).toBeHidden();
     await expect(menuButton(page)).toBeHidden();
-    for (const name of ['How it works', 'Brand book', 'Content', 'Footprint', 'Privacy', 'GitHub', 'Install']) {
-      await expect(header(page).getByRole('link', { name, exact: true })).toBeVisible();
-    }
+    for (const [name] of LINKS) await expect(header(page).getByRole('link', { name, exact: true })).toBeVisible();
+    await expect(header(page).getByRole('button', { name: 'Services' })).toBeVisible();
     // Upright again: the menu stays closed until it is opened.
     await page.setViewportSize(PHONE);
     await expect(menuButton(page)).toBeVisible();
@@ -413,7 +420,7 @@ test.describe('xomoni.com on a phone', { tag: ['@task-242'] }, () => {
     for (const href of links) {
       // /terms also covers /terms-of-sale, which the footer lists with /refunds and /pricing while those are shown (#420).
       expect(href).toMatch(
-        /^(\/(#how|#brand-book|#strategy|#footprint|#privacy|install|algorithm|risks|privacy|terms|refunds|pricing)|https:\/\/github\.com\/pirdehi\/)/,
+        /^(\/(#how|#privacy|services(\/(brand-book|footprint|planning))?$|install|algorithm|risks|privacy|terms|refunds|pricing)|https:\/\/github\.com\/pirdehi\/)/,
       );
     }
     for (const name of ['Dashboard', 'Account', 'Sign out']) {
@@ -540,7 +547,7 @@ test.describe('xomoni.com on a phone', { tag: ['@task-242'] }, () => {
     await page.keyboard.press('Space');
     const item = (name: string) => menu(page).getByRole('menuitem', { name });
     await expect(item('How it works')).toBeFocused();
-    for (const name of ['Brand book', 'Content', 'Footprint', 'Privacy', 'Install', 'GitHub', 'How it works']) {
+    for (const name of ['Brand book', 'Footprint', 'Planning', 'Privacy', 'Install', 'GitHub', 'How it works']) {
       await page.keyboard.press('ArrowDown');
       await expect(item(name)).toBeFocused();
     }
@@ -592,16 +599,16 @@ test.describe('xomoni.com on a phone', { tag: ['@task-242'] }, () => {
   test.describe('on an iPhone, by touch', () => {
     test.use({ userAgent: AGENTS.phone, hasTouch: true, isMobile: true });
 
-    test('S242-28 a tap on Menu and one on Footprint reach the chapter, with nothing wider than the screen', async ({
+    test('S242-28 a tap on Menu and one on Footprint reach its page, with nothing wider than the screen', async ({
       page,
     }) => {
       await page.goto('/');
       await (await hydrated(menuButton(page))).tap();
       await expect(menu(page)).toBeVisible();
       await menu(page).getByRole('menuitem', { name: 'Footprint' }).tap();
-      await expect(page).toHaveURL(/\/#footprint$/);
+      await expect(page).toHaveURL(/\/services\/footprint$/);
       await expect(menu(page)).toBeHidden();
-      await expectSectionAtTop(page, 'footprint');
+      await expect(page.getByRole('heading', { level: 1, name: FOOTPRINT })).toBeVisible();
       expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
   });
@@ -612,24 +619,26 @@ test.describe('xomoni.com on a phone', { tag: ['@task-242'] }, () => {
     await page.setViewportSize({ width: 959, height: 900 });
     await page.goto('/');
     await expect(menuButton(page)).toBeVisible();
-    for (const [name] of MENU) await expect(header(page).getByRole('link', { name, exact: true })).toBeHidden();
+    for (const [name] of LINKS) await expect(header(page).getByRole('link', { name, exact: true })).toBeHidden();
+    await expect(header(page).getByRole('button', { name: 'Services' })).toBeHidden();
     await page.setViewportSize({ width: 960, height: 900 });
     await expect(menuButton(page)).toBeHidden();
-    for (const [name, href] of MENU) {
+    for (const [name, href] of LINKS) {
       await expect(header(page).getByRole('link', { name, exact: true })).toBeVisible();
       await expect(header(page).getByRole('link', { name, exact: true })).toHaveAttribute('href', href);
     }
+    await expect(header(page).getByRole('button', { name: 'Services' })).toBeVisible();
   });
 
   test('S242-30 a reload with the menu open keeps the section and closes the menu', async ({ page }) => {
     await page.goto('/');
-    await (await openMenu(page)).getByRole('menuitem', { name: 'Footprint' }).click();
-    await expectSectionAtTop(page, 'footprint');
+    await (await openMenu(page)).getByRole('menuitem', { name: 'Privacy' }).click();
+    await expectSectionAtTop(page, 'privacy');
     await openMenu(page);
     await page.reload();
-    await expect(page).toHaveURL(/\/#footprint$/);
+    await expect(page).toHaveURL(/\/#privacy$/);
     await expect(menu(page)).toBeHidden();
-    await expect(page.getByRole('heading', { level: 2, name: FOOTPRINT })).toBeInViewport();
+    await expect(page.getByRole('heading', { level: 2, name: PRIVACY })).toBeInViewport();
     await openMenu(page);
     await expect(menu(page).getByRole('menuitem')).toHaveCount(MENU.length);
   });

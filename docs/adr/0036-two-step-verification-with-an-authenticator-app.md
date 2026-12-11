@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-11-21
+- Amended: 2026-12-06 (#610): what pages show waits for the code too; the header shows Sign in until it is entered ([below](#amendment-610-the-header-waits-for-the-code))
 
 ## Context
 
@@ -69,3 +70,29 @@ What Supabase Auth gives (GoTrue v2.198, `@supabase/supabase-js` 2.118, checked 
 - **A *recent sign-in* before enrolling, in the page.** A stolen session calls the API directly, so a page check adds friction and no protection.
 - **Phone codes.** They need a paid add-on and an SMS provider, and are weaker against SIM swaps.
 - **Passkeys as the second factor.** Supabase's WebAuthn factors would fit next. TOTP works in every browser and with apps people already have.
+
+## Amendment (#610): the header waits for the code
+
+The founder decided on 2026-12-06, after #608, that the header shows Sign in until the code is entered. Once the password was right, the browser's Supabase client reported a session, and the header showed the account menu and Dashboard. Every account page still asked for the code, so someone who closed the code window saw themselves signed in when they were not.
+
+### Decision
+
+1. **What pages show waits for the code, as the extension's sync does (decision 7).** `watchSessionEmail` (`shared/supabase/browser-session.ts`) reports no one signed in for a session that still owes a code. The header (`HeaderAccount`) and the getting-started checklist follow it.
+2. **Read from the session the event carries, without asking Supabase.**
+   - The level is the access token's `aal` claim. The token is decoded but its signature isn't checked, and a token that can't be read counts as `aal1`, as `assuranceOf` does.
+   - The apps are the session user's verified factors.
+   - This is the same reading as Supabase's `mfa.getAuthenticatorAssuranceLevel()`. That method goes through `getSession()`, which waits for the client's lock, and listeners may run while the client holds it. It would also answer for whatever session is current by then, not the one the event carries.
+   - The rule is the server's (`secondFactorNeeded`), written again in `shared/`, which imports no module.
+3. **Sign in leads to the code.** The header's *Sign in* opens `/login`. For a session that owes a code, the proxy already sends `/login` to `/login/two-factor`: the code window over the page, or the code page over the painting.
+4. **The code shows the account at once.** A verified code raises the session to `aal2` in the browser (`MFA_CHALLENGE_VERIFIED`). Supabase passes the event to the browser's other tabs, whose headers follow without a reload.
+
+### Consequences
+
+- The header and the pages agree. The person is shown signed in only once the server would let them in.
+- The header still decides nothing. A cookie edited to claim `aal2` can change what this browser's header shows, never what the pages, the actions or the database allow (decision 3); the tests prove the edited token is refused.
+- A session that another browser saved before the account's first app was added doesn't list the app. Until that session is renewed with it, that browser's header may still show the person signed in, as every header did before #610, while the pages ask for the code.
+
+### Alternatives considered
+
+- **Ask Supabase (`getUser`, `listFactors`) whenever the session changes.** That is a request on every page and every token refresh, for a display, and the header would wait on the network. The session already carries both facts.
+- **Show the person with a "finish signing in" badge.** That shows an account the person can't use yet. Sign in, leading to the code, says what to do next.

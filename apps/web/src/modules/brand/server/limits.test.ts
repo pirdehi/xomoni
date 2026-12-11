@@ -3,10 +3,12 @@ import {
   AI_REQUESTS_PER_MINUTE,
   COACH_QUESTIONS_PER_MINUTE,
   INTERVIEW_WRITES_PER_MINUTE,
+  RATER_LINK_WRITES_PER_MINUTE,
   aiLimiter,
   brandOnce,
   coachLimiter,
   interviewLimiter,
+  raterLinkLimiter,
 } from './limits';
 
 describe('the interview’s and the analyses’ limits (#542)', () => {
@@ -33,6 +35,14 @@ describe('the interview’s and the analyses’ limits (#542)', () => {
     for (let i = 0; i < COACH_QUESTIONS_PER_MINUTE; i++) expect(coachLimiter(person)).toEqual({ ok: true });
     expect(coachLimiter(person)).toMatchObject({ ok: false });
     expect(coachLimiter('someone-else')).toEqual({ ok: true });
+  });
+
+  it('lets a person make or revoke rater links 20 times a minute, then asks them to wait (#619)', () => {
+    expect(RATER_LINK_WRITES_PER_MINUTE).toBe(20);
+    const person = 'limits-raters';
+    for (let i = 0; i < RATER_LINK_WRITES_PER_MINUTE; i++) expect(raterLinkLimiter(person)).toEqual({ ok: true });
+    expect(raterLinkLimiter(person)).toMatchObject({ ok: false });
+    expect(raterLinkLimiter('someone-else')).toEqual({ ok: true });
   });
 
   it('runs one piece of work per key at a time', async () => {

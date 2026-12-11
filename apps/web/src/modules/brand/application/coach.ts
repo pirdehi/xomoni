@@ -20,9 +20,12 @@ import {
 } from '../domain/coach';
 import { latestFinished } from '../domain/interview';
 import { aiProblemOf } from '../domain/problems';
+import { testsV2Input } from '../domain/results-ai-v2';
 import { type BrandProfile, hasCurrentConsent } from '../domain/start';
 import { readJourney } from './journey';
 import type { BrandAi, BrandStore, CoachReply, OneAtATime, RateLimiter } from './ports';
+import { finishedTestsV2 } from './results-v2';
+import type { TestsV2Store } from './tests-v2';
 import { type BrandResult, guard, ok, refused } from './use-cases';
 
 /** What asking the coach needs: the store and the brand AI as the person, their rate limit, and one at a time. */
@@ -32,6 +35,8 @@ export interface CoachDeps {
   /** The person's limit on coach questions. */
   readonly allow: RateLimiter;
   readonly once: OneAtATime;
+  /** The five tests' finished takes (#621), whose readings the coach reads beside the four tests' scores. */
+  readonly results?: Pick<TestsV2Store, 'resultInput'>;
 }
 
 /** What the coach's page shows. */
@@ -124,15 +129,17 @@ export async function askCoach(
   return guard(async () => {
     const run = await deps.once(coachKey(userId), async (): Promise<BrandResult<CoachExchange>> => {
       const { store, ai } = deps;
-      const [journey, messages, analyses, book] = await Promise.all([
+      const [journey, messages, analyses, book, finished] = await Promise.all([
         readJourney(store),
         store.coachMessages(HISTORY_SCAN),
         analysesContent(store),
         store.currentBook(),
+        deps.results ? finishedTestsV2(deps.results) : Promise.resolve([]),
       ]);
       const { profile, takes } = journey;
       if (!hasCurrentConsent(profile) || profile === null) return refused('consent_required');
 
+      const testsV2 = testsV2Input(finished);
       const input = coachInput({
         profile,
         takes,
@@ -140,6 +147,7 @@ export async function askCoach(
         interview: latestFinished(journey.interviews, journey.finished),
         analyses,
         book,
+        ...(testsV2 ? { testsV2 } : {}),
       });
       const fitted = fitCoachRequest(input, coachHistory(messages, ai.safeFallback), text);
       const outcome = await ai.coach(text, fitted.history, fitted.data);

@@ -1,0 +1,393 @@
+{
+  "schema": 2,
+  "key": "values-why",
+  "version": 1,
+  "title": "Fixture values and why test",
+  "intro": "Synthetic test data. Not Xomoni's values test.",
+  "references": [
+    {
+      "cite": "Synthetic, B. (2026). A made-up source with no link.",
+      "url": ""
+    }
+  ],
+  "domains": [
+    {
+      "key": "fixture-near",
+      "name": "Fixture Near",
+      "description": "A made-up group of values for tests."
+    },
+    {
+      "key": "fixture-far",
+      "name": "Fixture Far",
+      "description": "A made-up group of values for tests."
+    }
+  ],
+  "dimensions": [
+    {
+      "key": "fixture-amber",
+      "name": "Fixture Amber",
+      "description": "A made-up dimension for tests.",
+      "domain": "fixture-near"
+    },
+    {
+      "key": "fixture-basil",
+      "name": "Fixture Basil",
+      "description": "A made-up dimension for tests.",
+      "domain": "fixture-near"
+    },
+    {
+      "key": "fixture-cedar",
+      "name": "Fixture Cedar",
+      "description": "A made-up dimension for tests.",
+      "domain": "fixture-far"
+    },
+    {
+      "key": "fixture-dune",
+      "name": "Fixture Dune",
+      "description": "A made-up dimension for tests.",
+      "domain": "fixture-far"
+    },
+    {
+      "key": "fixture-found",
+      "name": "Fixture Found",
+      "description": "A made-up dimension for tests."
+    },
+    {
+      "key": "fixture-seek",
+      "name": "Fixture Seek",
+      "description": "A made-up dimension for tests."
+    }
+  ],
+  "parts": [
+    {
+      "key": "values",
+      "kind": "likert",
+      "level": "basic",
+      "scale": {
+        "min": 1,
+        "max": 6,
+        "labels": [
+          "Not like me at all",
+          "Not like me",
+          "A little like me",
+          "Somewhat like me",
+          "Like me",
+          "Very much like me"
+        ]
+      },
+      "score": "centred",
+      "items": [
+        {
+          "key": "v01",
+          "text": "Synthetic statement 1.",
+          "dimension": "fixture-amber"
+        },
+        {
+          "key": "v02",
+          "text": "Synthetic statement 2.",
+          "dimension": "fixture-basil"
+        },
+        {
+          "key": "v03",
+          "text": "Synthetic statement 3.",
+          "dimension": "fixture-cedar"
+        },
+        {
+          "key": "v04",
+          "text": "Synthetic statement 4.",
+          "dimension": "fixture-dune"
+        },
+        {
+          "key": "v05",
+          "text": "Synthetic statement 5.",
+          "dimension": "fixture-amber",
+          "level": "advanced"
+        },
+        {
+          "key": "v06",
+          "text": "Synthetic statement 6.",
+          "dimension": "fixture-dune",
+          "level": "advanced"
+        }
+      ]
+    },
+    {
+      "key": "value-cards",
+      "kind": "cards",
+      "level": "basic",
+      "piles": [
+        {
+          "key": "very",
+          "label": "Synthetic pile: very",
+          "points": 3,
+          "maxShare": 0.5
+        },
+        {
+          "key": "some",
+          "label": "Synthetic pile: some",
+          "points": 2
+        },
+        {
+          "key": "less",
+          "label": "Synthetic pile: less",
+          "points": 1
+        }
+      ],
+      "cards": [
+        {
+          "key": "c-amber",
+          "name": "Synthetic card 1",
+          "meaning": "A made-up card.",
+          "dimension": "fixture-amber"
+        },
+        {
+          "key": "c-basil",
+          "name": "Synthetic card 2",
+          "dimension": "fixture-basil"
+        },
+        {
+          "key": "c-cedar",
+          "name": "Synthetic card 3",
+          "dimension": "fixture-cedar"
+        },
+        {
+          "key": "c-dune",
+          "name": "Synthetic card 4",
+          "dimension": "fixture-dune",
+          "level": "advanced"
+        },
+        {
+          "key": "c-amber-2",
+          "name": "Synthetic card 5",
+          "dimension": "fixture-amber",
+          "level": "advanced"
+        }
+      ],
+      "rank": {
+        "from": ["very", "some"],
+        "basic": 2,
+        "advanced": 3
+      },
+      "note": {
+        "level": "advanced",
+        "prompt": "Synthetic: a moment this card mattered.",
+        "maxLength": 240
+      }
+    },
+    {
+      "key": "why",
+      "kind": "written",
+      "level": "basic",
+      "items": [
+        {
+          "key": "why-basic",
+          "text": "Synthetic written prompt 1.",
+          "maxLength": 1200
+        },
+        {
+          "key": "why-more",
+          "text": "Synthetic written prompt 2.",
+          "level": "advanced"
+        }
+      ]
+    },
+    {
+      "key": "lifestyle",
+      "kind": "sliders",
+      "level": "advanced",
+      "scale": {
+        "min": -3,
+        "max": 3,
+        "anchors": [
+          {
+            "point": -3,
+            "label": "Synthetic: the left"
+          },
+          {
+            "point": 0,
+            "label": "Synthetic: both"
+          },
+          {
+            "point": 3,
+            "label": "Synthetic: the right"
+          }
+        ]
+      },
+      "importance": {
+        "max": 5,
+        "label": "Synthetic: this matters to me"
+      },
+      "items": [
+        {
+          "key": "l-one",
+          "left": {
+            "label": "Synthetic left 1"
+          },
+          "right": {
+            "label": "Synthetic right 1"
+          }
+        },
+        {
+          "key": "l-two",
+          "left": {
+            "label": "Synthetic left 2",
+            "meaning": "A made-up pole."
+          },
+          "right": {
+            "label": "Synthetic right 2",
+            "dimension": "fixture-cedar"
+          }
+        }
+      ]
+    },
+    {
+      "key": "meaning",
+      "kind": "likert",
+      "level": "advanced",
+      "scale": {
+        "min": 1,
+        "max": 6,
+        "labels": [
+          "Not like me at all",
+          "Not like me",
+          "A little like me",
+          "Somewhat like me",
+          "Like me",
+          "Very much like me"
+        ]
+      },
+      "items": [
+        {
+          "key": "m01",
+          "text": "Synthetic statement 11.",
+          "dimension": "fixture-found"
+        },
+        {
+          "key": "m02",
+          "text": "Synthetic statement 12.",
+          "dimension": "fixture-seek"
+        }
+      ]
+    },
+    {
+      "key": "unlived",
+      "kind": "gated",
+      "level": "advanced",
+      "title": "Fixture reflection",
+      "intro": "Synthetic intro to an optional reflection.",
+      "gate": {
+        "text": "Synthetic gate text. This section is optional.",
+        "confirm": [
+          {
+            "key": "opt-in",
+            "text": "Synthetic: I choose to go on."
+          }
+        ],
+        "decline": "Synthetic: skip this section."
+      },
+      "minAge": 18,
+      "mood": {
+        "scale": {
+          "min": 1,
+          "max": 5,
+          "labels": ["Very low", "Low", "Okay", "Good", "Very good"]
+        },
+        "before": {
+          "key": "mood-before",
+          "text": "Synthetic mood question before."
+        },
+        "after": {
+          "key": "mood-after",
+          "text": "Synthetic mood question after."
+        },
+        "lowAt": 2
+      },
+      "parts": [
+        {
+          "key": "life-domains",
+          "kind": "likert",
+          "score": "none",
+          "scale": {
+            "min": 0,
+            "max": 10,
+            "anchors": [
+              {
+                "point": 0,
+                "label": "Synthetic: none"
+              },
+              {
+                "point": 10,
+                "label": "Synthetic: all"
+              }
+            ]
+          },
+          "columns": [
+            {
+              "key": "now",
+              "label": "Synthetic column: now"
+            },
+            {
+              "key": "wish",
+              "label": "Synthetic column: wished for",
+              "anchors": [
+                {
+                  "point": 0,
+                  "label": "Synthetic: none wished"
+                },
+                {
+                  "point": 10,
+                  "label": "Synthetic: all wished"
+                }
+              ]
+            }
+          ],
+          "items": [
+            {
+              "key": "d-one",
+              "label": "Synthetic domain 1",
+              "text": "A made-up life domain."
+            },
+            {
+              "key": "d-two",
+              "label": "Synthetic domain 2",
+              "text": "Another made-up life domain."
+            }
+          ]
+        },
+        {
+          "key": "roads",
+          "kind": "written",
+          "items": [
+            {
+              "key": "road",
+              "text": "Synthetic reflective prompt.",
+              "maxLength": 1200,
+              "timerMinutes": 5
+            }
+          ]
+        },
+        {
+          "key": "step",
+          "kind": "choice",
+          "items": [
+            {
+              "key": "step-domain",
+              "text": "Synthetic: which domain first?",
+              "options": [
+                {
+                  "key": "d-one",
+                  "text": "Synthetic domain 1"
+                },
+                {
+                  "key": "d-two",
+                  "text": "Synthetic domain 2"
+                }
+              ],
+              "required": false
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

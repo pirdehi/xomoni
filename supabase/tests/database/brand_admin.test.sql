@@ -62,8 +62,8 @@ select is(
      and p.prosecdef and p.proconfig = array['search_path=""']
      and has_function_privilege('authenticated', p.oid, 'execute')
      and not has_function_privilege('anon', p.oid, 'execute')),
-  'admin_brand_answers, admin_brand_funnel, admin_brand_user, admin_brand_users',
-  'the four brand views run as their owner with an empty search path, for signed-in people only');
+  'admin_brand_answers, admin_brand_funnel, admin_brand_raters, admin_brand_user, admin_brand_users',
+  'the five brand views (with the raters'' view, #619) run as their owner with an empty search path, for signed-in people only');
 select throws_ok(
   $$ insert into public.admin_audit (action) values ('view_brand_secrets') $$, '23514', null,
   'the log takes only the actions it knows');
@@ -293,7 +293,7 @@ select is(
 
 -- ── One account ──────────────────────────────────────────────────────────────────────────────────
 select is((select array_agg(k order by k) from jsonb_object_keys(pg_temp.view('ben')) k),
-  array['ai_usage', 'analyses', 'books', 'coach', 'created_at', 'email', 'events', 'id', 'interview', 'profile', 'stage',
+  array['ai_usage', 'analyses', 'books', 'coach', 'consents', 'created_at', 'email', 'events', 'id', 'interview', 'profile', 'stage',
     'tests'],
   'one account''s brand has its parts');
 select is((pg_temp.view('ben') -> 'profile') - 'consent_at' - 'updated_at',
@@ -358,7 +358,7 @@ select is(
 
 select is(pg_temp.view('dee') - 'id' - 'created_at',
   '{"email": "dee@brand-admin.test.xomoni.com", "stage": "signed_up", "profile": null, "events": [], "tests": [],
-    "interview": [], "analyses": [], "coach": [], "books": [],
+    "interview": [], "analyses": [], "coach": [], "books": [], "consents": [],
     "ai_usage": {"calls": 0, "failed": 0, "today": 0, "tokens_in": 0, "tokens_out": 0, "last_at": null}}'::jsonb,
   'an account that never started: signed_up, and nothing else');
 select is(pg_temp.view('nobody'), null, 'no such account: null');

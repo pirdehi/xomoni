@@ -77,7 +77,7 @@ describe('BrandPrivacySection (#547)', () => {
   it('says the results aren’t clinical, the age, how long it is kept, and the person’s controls', () => {
     render(<BrandPrivacySection />);
     expect(item('Not a clinical assessment:')).toHaveTextContent(
-      'never a psychological or medical assessment or a diagnosis. The brand book is for people 18 or over.',
+      'never a psychological or medical assessment or a diagnosis, and never for hiring or any decision about you by someone else. The brand book is for people 18 or over.',
     );
     expect(item('How long it is kept:')).toHaveTextContent(
       'until you delete it, or delete your Xomoni account. Either removes your brand data from our database at once',
@@ -86,6 +86,20 @@ describe('BrandPrivacySection (#547)', () => {
     expect(controls).toHaveTextContent('Download my brand data saves all of it as one JSON file');
     expect(controls).toHaveTextContent('Delete my brand data deletes all of it and keeps your account');
     expect(within(controls!).getByRole('link', { name: 'account page' })).toHaveAttribute('href', '/account');
+  });
+});
+
+describe('BrandPrivacySection: the five tests (#622)', () => {
+  it('says what each consent covers, that moods only offer a helpline, and that withdrawing deletes', () => {
+    render(<BrandPrivacySection />);
+    const consents = item('The five brand tests’ consents:');
+    expect(consents).toHaveTextContent('confirm you are 18 or over and agree');
+    expect(consents).toHaveTextContent('each ask for their own consent, with a separate one for two short questions');
+    expect(consents).toHaveTextContent('used only to offer you a helpline if you feel worse; nothing is inferred');
+    expect(consents).toHaveTextContent('what it covered is deleted at once');
+    expect(item('Who can see it:')).toHaveTextContent(
+      'they never see how you said you feel, what you wrote privately, or anything you answered in an optional section',
+    );
   });
 });
 

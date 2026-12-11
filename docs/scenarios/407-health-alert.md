@@ -178,6 +178,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 - Given a phone's screen
 - When the person turns the alert on, then opens the stop page
 - Then both fit, with nothing to scroll sideways (and CI's e2e-edge runs every scenario in Microsoft Edge)
+- And the not-set-up note still wraps when Fluent's one-line rule for its bar comes last among the page's styles (#650)
 - Test: apps/web/e2e/health-alert.spec.ts
 
 ## S407-23 · persistence

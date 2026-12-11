@@ -128,6 +128,21 @@ export function embeddableHeaders(): Header[] {
 }
 
 /**
+ * Where a rater's personal link leads (#619, ADR-0061): `/rate/<token>`, whose address is the only key to one person's
+ * form. Their headers are added to the site's: no `Referer` ever carries the token to another site (not even its
+ * origin), and no search engine indexes or follows it.
+ */
+export const RATER_LINK_PATHS = ['/rate/:token'] as const;
+
+/** The headers added to `securityHeaders`' for `RATER_LINK_PATHS`. */
+export function raterLinkHeaders(): Header[] {
+  return [
+    { key: 'Referrer-Policy', value: 'no-referrer' },
+    { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' },
+  ];
+}
+
+/**
  * Where xomoni.com serves a document kept in its database as a whole HTML page with its own inline scripts and styles
  * (ADR-0048): the product document, public by link since ADR-0049 and linked from the super-admin console (#516). The
  * console's own pages around it keep the site's policy. The page's routes are in the product-docs module.

@@ -73,6 +73,23 @@ export interface BrandTest {
   readonly answers: number;
   /** Its scores once finished; a questionnaire's are empty. Null before. */
   readonly scores: TestScores | null;
+  /** For one of the five tests (#617), the level the take is at; null for one of the four first tests. */
+  readonly level: 'basic' | 'advanced' | null;
+}
+
+/** One consent the person gave to the five tests (#622), active or ended, as the super-admin sees it. */
+export interface JourneyConsent {
+  /** `tests`, `mood` or `section:<test>:<section>`. */
+  readonly scope: string;
+  /** The version of the words agreed to. */
+  readonly version: string;
+  /** Whether they confirmed they are 18 or over. */
+  readonly adult: boolean;
+  readonly givenAt: string;
+  /** When it ended, or null while active. */
+  readonly endedAt: string | null;
+  /** `withdrawn` or `renewed`, or null while active. */
+  readonly endReason: string | null;
 }
 
 /** One message of the interview or the coach: who wrote it, what, and when. */
@@ -175,6 +192,8 @@ export interface BrandJourney {
   readonly stage: string;
   /** What they gave when they started, or null before. */
   readonly profile: BrandProfile | null;
+  /** Every consent to the five tests, newest first (#622). */
+  readonly consents: readonly JourneyConsent[];
   /** The timeline, newest first (the newest 500). */
   readonly events: readonly BrandEvent[];
   /** Every test taken, newest first. */
@@ -263,6 +282,17 @@ export function parseBrandJourney(json: unknown): BrandJourney | null {
           updatedAt: asNullableString(profile.updated_at),
         }
       : null,
+    consents: asArray(root.consents).map((raw) => {
+      const c = asObject(raw);
+      return {
+        scope: asString(c.scope),
+        version: asString(c.version),
+        adult: c.adult === true,
+        givenAt: asString(c.given_at),
+        endedAt: asNullableString(c.ended_at),
+        endReason: asNullableString(c.end_reason),
+      };
+    }),
     events: asArray(root.events).map((raw, index) => {
       const e = asObject(raw);
       return {
@@ -286,6 +316,7 @@ export function parseBrandJourney(json: unknown): BrandJourney | null {
         completedAt: asNullableString(t.completed_at),
         answers: asNumber(t.answers),
         scores: parseScores(t.scores),
+        level: t.level === 'basic' || t.level === 'advanced' ? t.level : null,
       };
     }),
     interview: asArray(root.interview).map(parseMessage),
@@ -359,11 +390,26 @@ export interface TestAnswer {
   readonly dimension: string | null;
   /** Whether it is scored in reverse (Likert), or null. */
   readonly reverse: boolean | null;
-  /** The answer, as stored: a point of the scale, text, a choice or several, or a number. */
+  /** The answer, as stored: a point of the scale, text, a choice or several, or a number; null when withheld. */
   readonly value: unknown;
+  /**
+   * Why the database didn't show it (one of the five tests, #622): a mood check, anything inside an opt-in section, or
+   * a private written answer; null when shown.
+   */
+  readonly withheld: Withheld | null;
   /** When it was answered. */
   readonly answeredAt: string | null;
 }
+
+/** Why an answer of the five tests isn't shown to the super-admin (ADR-0063). */
+export type Withheld = 'mood' | 'section' | 'private';
+
+/** What the console says in place of a withheld answer. */
+export const WITHHELD_WORDS: Readonly<Record<Withheld, string>> = {
+  mood: 'Withheld: a mood check',
+  section: 'Withheld: inside an opt-in section',
+  private: 'Withheld: private writing',
+};
 
 /** One test's answers, as `admin_brand_answers` gives them: the test, its instrument and each answer in order. */
 export interface TestAnswers {
@@ -373,6 +419,8 @@ export interface TestAnswers {
   readonly userId: string | null;
   /** `in_progress` or `completed`. */
   readonly status: string;
+  /** For one of the five tests, the level the take is at; null otherwise. */
+  readonly level: 'basic' | 'advanced' | null;
   /** The instrument's key. */
   readonly instrumentKey: string;
   /** The instrument's own title, or null. */
@@ -381,6 +429,13 @@ export interface TestAnswers {
   readonly kind: string;
   /** The answers, in the instrument's order. */
   readonly answers: readonly TestAnswer[];
+}
+
+/** A question's words: its text, or a block's statements joined (the five tests), else null. */
+function wordsOf(value: unknown): string | null {
+  if (typeof value === 'string') return value;
+  if (Array.isArray(value) && value.every((v) => typeof v === 'string')) return value.join(' / ') || null;
+  return null;
 }
 
 /** Reads `admin_brand_answers()`'s JSON; null when there is no such test. */
@@ -394,6 +449,7 @@ export function parseTestAnswers(json: unknown): TestAnswers | null {
     sessionId,
     userId: asNullableString(session.user_id),
     status: asString(session.status),
+    level: session.level === 'basic' || session.level === 'advanced' ? session.level : null,
     instrumentKey: asString(instrument.key),
     title: asNullableString(instrument.title),
     kind: asString(instrument.kind),
@@ -401,10 +457,11 @@ export function parseTestAnswers(json: unknown): TestAnswers | null {
       const a = asObject(raw);
       return {
         itemKey: asString(a.item_key, String(index + 1)),
-        text: asNullableString(a.text),
+        text: wordsOf(a.text),
         dimension: asNullableString(a.dimension),
         reverse: typeof a.reverse === 'boolean' ? a.reverse : null,
         value: a.value ?? null,
+        withheld: a.withheld === 'mood' || a.withheld === 'section' || a.withheld === 'private' ? a.withheld : null,
         answeredAt: asNullableString(a.answered_at),
       };
     }),
@@ -460,4 +517,12 @@ export function parseFunnel(json: unknown): BrandFunnel {
 /** `part` as a whole percentage of `whole`: "42%"; "0%" of nothing. */
 export function percentOf(part: number, whole: number): string {
   return whole > 0 ? `${Math.round((part / whole) * 100)}%` : '0%';
+}
+
+/** A consent's scope in words: the five tests, the mood checks, or `Opt-in section: <test> / <section>`. */
+export function consentLabel(scope: string): string {
+  if (scope === 'tests') return 'The five tests';
+  if (scope === 'mood') return 'The mood checks';
+  const [kind, test, section] = scope.split(':');
+  return kind === 'section' && test && section ? `Opt-in section: ${test} / ${section}` : scope;
 }

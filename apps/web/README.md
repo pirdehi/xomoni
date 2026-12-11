@@ -28,7 +28,8 @@ Local emails (confirmation, password reset) land in Mailpit at http://127.0.0.1:
 src/
   app/            routes only: pages, layouts, route handlers (thin)
                   `@auth/` is the root layout's slot for the sign-in window over a page (ADR-0059): `(.)login`,
-                  `(.)signup` and `(.)forgot-password` intercept those addresses when a link on the site leads there
+                  `(.)signup`, `(.)forgot-password` and `(.)login/two-factor` intercept those addresses when the
+                  client router goes there
   modules/
     algorithm/    the digest of X's open ranking code at /algorithm and /algorithm/<yyyy-mm>, from digest files in the repository (ADR-0046)
     billing/      payments with Polar (ADR-0042): POST /api/billing/webhook, Polar's signed events, the only writer of plans; a person's plan for the pages
@@ -84,7 +85,7 @@ All variables are listed with explanations in [`.env.example`](.env.example). In
 
 ## Deployment
 
-Vercel builds this app with Root Directory `apps/web` on every push that changes what it is built from (`vercel.json`'s `ignoreCommand`: this app, `packages/`, the root `package.json`, lockfile and `tsconfig.base.json`; `tooling/vercel.test.mjs` keeps the list complete), so pushes that touch only the extension, docs or tooling don't use up the plan's daily deployments; `main` deploys to https://xomoni.com. The Vercel Toolbar stays off in the project's settings: its loader breaks the site under Trusted Types ([ADR-0014](../../docs/adr/0014-security-headers-and-a-static-csp.md)). Database and auth settings are deployed separately from [`supabase/`](../../supabase/README.md).
+Vercel builds this app with Root Directory `apps/web` on every push that changes what it is built from since the branch's last deployment (`vercel.json`'s `ignoreCommand` diffs from `VERCEL_GIT_PREVIOUS_SHA`, not just the last commit: this app, `packages/`, the root `package.json`, lockfile and `tsconfig.base.json`; `tooling/vercel.test.mjs` keeps the list complete), so pushes that touch only the extension, docs or tooling don't use up the plan's daily deployments; `main` deploys to https://xomoni.com. The Vercel Toolbar stays off in the project's settings: its loader breaks the site under Trusted Types ([ADR-0014](../../docs/adr/0014-security-headers-and-a-static-csp.md)). Database and auth settings are deployed separately from [`supabase/`](../../supabase/README.md).
 
 ## Depends on
 

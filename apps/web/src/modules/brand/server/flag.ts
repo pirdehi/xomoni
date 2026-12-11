@@ -80,6 +80,17 @@ export async function brandBookActive(
 }
 
 /**
+ * Whether rater links work (#619, ADR-0061): the rater page and its route, which a person opens with no account. On
+ * while the brand book is on for everyone, and in preview too, since only a super-admin can make a link then, so only
+ * the people they invite reach one. Off, both answer the site's 404 (the end-to-end tests' cookie turns them off as it
+ * does the brand book).
+ */
+export async function raterLinksOpen(env: Env = process.env): Promise<boolean> {
+  if (brandBookOnFor((await cookies()).get(E2E_BRAND_BOOK_COOKIE)?.value, env)) return true;
+  return brandBookMode(env) === 'preview';
+}
+
+/**
  * The proxy's check, before the session's: a brand page while the brand book is off gets the site's 404 with a real
  * 404 status (a page's own `notFound()` streams inside a 200 under Cache Components), whoever asks, signed in or not.
  * Null lets the request go on: on, or in preview, where {@link brandBookForSuperadminsOnly} has the session's check

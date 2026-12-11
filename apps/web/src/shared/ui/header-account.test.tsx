@@ -75,6 +75,23 @@ describe('HeaderAccount', () => {
     expect(within(menu).getByRole('menuitem', { name: 'Sign out' })).toBeInTheDocument();
   });
 
+  it('gives Sign in and Dashboard the look it is passed, never the account menu (the home page’s painting, #612)', () => {
+    render(<HeaderAccount buttonClassName="painted" />);
+    act(() => session.emit(null));
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveClass('painted');
+
+    signedIn('ada@example.com');
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveClass('painted');
+    expect(screen.getByRole('button', { name: /Account menu/ })).not.toHaveClass('painted');
+  });
+
+  it('keeps Fluent’s own look without one, as on every page but the home page', () => {
+    render(<HeaderAccount />);
+    signedIn('ada@example.com');
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('data-appearance', 'primary');
+    expect(screen.getByRole('link', { name: 'Dashboard' })).not.toHaveClass('painted');
+  });
+
   it('leaves the Dashboard button out on the dashboard itself', () => {
     setLocation('/dashboard');
     render(<HeaderAccount />);

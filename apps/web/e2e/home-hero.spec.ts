@@ -25,6 +25,51 @@ const part = (page: Page, name: string) => page.locator(`[data-part="${name}"]`)
 const row = (page: Page) => hero(page).locator('ol');
 const accounts = () => new URL(process.env.SUPABASE_URL ?? 'http://127.0.0.1:54321');
 
+/** The painting's cream, the colour of the header's words on its smoked glass (#612). */
+const CREAM = 'rgb(255, 248, 238)';
+
+/** The header's look as the browser paints it: its bar, the zenith behind the logo, and its words and their grounds. */
+const headerLook = (page: Page) =>
+  banner(page).evaluate((header) => {
+    const css = (element: Element | null) => (element ? getComputedStyle(element) : undefined);
+    const link = [...header.querySelectorAll('a')].find((a) => a.textContent === 'How it works');
+    const signIn = [...header.querySelectorAll('a')].find((a) => a.textContent === 'Sign in');
+    const menu = header.querySelector('button[aria-label="Menu"]');
+    const shown = (element: Element | undefined | null) =>
+      Boolean(element && css(element)!.display !== 'none' && element.getClientRects().length);
+    return {
+      look: header.dataset.look,
+      bar: css(header)!.backgroundColor,
+      zenith: getComputedStyle(header, '::before').opacity,
+      zenithImage: getComputedStyle(header, '::before').backgroundImage,
+      letters: css(header.querySelector('[data-logo-letters]'))!.backgroundColor,
+      link: shown(link) ? { color: css(link!)!.color, ground: css(link!.parentElement)!.backgroundColor } : undefined,
+      signIn: signIn && { color: css(signIn)!.color, ground: css(signIn)!.backgroundColor },
+      menu: shown(menu) ? { color: css(menu)!.color, ground: css(menu)!.backgroundColor } : undefined,
+    };
+  });
+
+/**
+ * The contrast of `text` over its translucent grounds laid on white, the palest the painting can put behind the header:
+ * so a word that reads here reads over every part of the page.
+ */
+function contrastOnWhite(text: string, ...grounds: string[]): number {
+  const rgba = (value: string) => {
+    const [r = 0, g = 0, b = 0, a = 1] = (value.match(/[\d.]+/g) ?? []).map(Number);
+    return { r, g, b, a: value.startsWith('rgba') ? a : 1 };
+  };
+  let under = { r: 255, g: 255, b: 255 };
+  for (const ground of grounds) {
+    const { r, g, b, a } = rgba(ground);
+    under = { r: r * a + under.r * (1 - a), g: g * a + under.g * (1 - a), b: b * a + under.b * (1 - a) };
+  }
+  const channel = (c: number) => ((c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const luminance = ({ r, g, b }: { r: number; g: number; b: number }) =>
+    0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+  const [light, dark] = [luminance(rgba(text)), luminance(under)].sort((a, b) => b - a) as [number, number];
+  return (light + 0.05) / (dark + 0.05);
+}
+
 /** A computed style of an element. */
 const style = (locator: Locator, property: 'animationPlayState' | 'animationName' | 'opacity' | 'filter' | 'display') =>
   locator.evaluate((element, name) => getComputedStyle(element)[name], property);
@@ -100,7 +145,7 @@ test.describe('the home page’s hero: the threshold scene (#571)', { tag: '@tas
     await expect(page.getByRole('heading', { name: 'Create your Xomoni account' })).toBeVisible();
   });
 
-  test('S571-04 See how it works scrolls to the steps, clear of the header, which is the usual bar past the hero', async ({
+  test('S571-04 See how it works scrolls to the steps, clear of the header, which is smoked glass past the hero', async ({
     page,
   }) => {
     await page.goto('/');
@@ -111,7 +156,7 @@ test.describe('the home page’s hero: the threshold scene (#571)', { tag: '@tas
     await expect(heading).toBeInViewport();
     const bar = (await banner(page).boundingBox())!;
     await expect.poll(async () => (await heading.boundingBox())!.y).toBeGreaterThanOrEqual(bar.y + bar.height);
-    await expect(banner(page)).toHaveAttribute('data-look', 'bar');
+    await expect(banner(page)).toHaveAttribute('data-look', 'smoke');
   });
 
   test('S571-05 the header over the hero: no bar, its links in a glass pill, Sign in and the orange way in', async ({
@@ -122,9 +167,6 @@ test.describe('the home page’s hero: the threshold scene (#571)', { tag: '@tas
     for (const [name, href] of [
       ['Xomoni', '/'],
       ['How it works', '/#how'],
-      ['Brand book', '/#brand-book'],
-      ['Content', '/#strategy'],
-      ['Footprint', '/#footprint'],
       ['Privacy', '/#privacy'],
       ['GitHub', 'https://github.com/pirdehi/xomoni'],
       ['Install', '/install'],
@@ -135,8 +177,10 @@ test.describe('the home page’s hero: the threshold scene (#571)', { tag: '@tas
       await expect(link).toBeVisible();
       await expect(link).toHaveAttribute('href', href);
     }
+    // The services sit behind one button in the pill since #638.
+    await expect(banner(page).getByRole('button', { name: 'Services' })).toBeVisible();
     await page.mouse.wheel(0, 120);
-    await expect(banner(page)).toHaveAttribute('data-look', 'glass');
+    await expect(banner(page)).toHaveAttribute('data-look', 'smoke');
     await expect.poll(() => banner(page).evaluate((b) => b.getBoundingClientRect().top)).toBe(0);
   });
 
@@ -435,8 +479,8 @@ test.describe('the home page’s hero: the threshold scene (#571)', { tag: '@tas
       await expect(page.getByRole('menu', { name: 'Menu' }).getByRole('menuitem')).toHaveText([
         'How it works',
         'Brand book',
-        'Content',
         'Footprint',
+        'Planning',
         'Privacy',
         'Install',
         'GitHub',
@@ -478,5 +522,60 @@ test.describe('the home page’s hero: the threshold scene (#571)', { tag: '@tas
     await expect(shown(page)).toHaveAttribute('data-question', 'self');
     await pause(page).click();
     await expect(hero(page)).toHaveAttribute('data-motion', 'running');
+  });
+
+  test.describe('the header all the way down (#612)', () => {
+    test('S571-26 on a computer and a phone, in light and dark alike: the logo on its zenith at the top, then smoked glass to the footer, never the theme’s bar', async ({
+      page,
+    }) => {
+      for (const viewport of [
+        { width: 1440, height: 900 },
+        { width: 390, height: 844 },
+      ]) {
+        await page.setViewportSize(viewport);
+        for (const colorScheme of ['light', 'dark'] as const) {
+          await page.emulateMedia({ colorScheme });
+          await page.goto('/');
+          await expect(banner(page).getByRole('link', { name: 'Sign in' })).toBeVisible();
+          await expect(banner(page)).toHaveAttribute('data-look', 'clear');
+          // At the top: no bar, a deeper sky behind the logo, and its letters cream on it.
+          await expect.poll(async () => (await headerLook(page)).zenith).toBe('1');
+          const top = await headerLook(page);
+          expect(top.bar).toBe('rgba(0, 0, 0, 0)');
+          expect(top.letters).toBe(CREAM);
+          // Deeper on a computer, where the logo is small against a wide sky, than on a phone.
+          expect(top.zenithImage).toContain(`rgba(20, 26, 58, ${viewport.width >= 960 ? '0.74' : '0.56'}) 0%`);
+
+          const bottom = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+          for (const y of [300, 1600, Math.round(bottom / 2), bottom]) {
+            await page.evaluate((to) => window.scrollTo(0, to), y);
+            await expect(banner(page)).toHaveAttribute('data-look', 'smoke');
+            await expect.poll(async () => (await headerLook(page)).zenith).toBe('0');
+            const look = await headerLook(page);
+            expect(look.bar).toBe('rgba(20, 26, 58, 0.66)');
+            expect(look.letters).toBe(CREAM);
+            // Sign in and the menu button outlined in cream on the glass, never Fluent's blue; the pill's links too.
+            const parts = [look.signIn, look.menu, look.link].filter(Boolean);
+            expect(parts.length).toBe(2);
+            for (const part of parts) {
+              expect(part!.color).toBe(CREAM);
+              expect(contrastOnWhite(part!.color, look.bar, part!.ground)).toBeGreaterThanOrEqual(4.5);
+            }
+          }
+          await expect(page.locator('footer')).toBeInViewport();
+        }
+      }
+    });
+
+    test('S571-27 opened at a section, the header is smoked glass at once, and back at the top it is clear again', async ({
+      page,
+    }) => {
+      await page.goto('/#privacy');
+      await expect(page.locator('#privacy')).toBeInViewport();
+      await expect(banner(page)).toHaveAttribute('data-look', 'smoke');
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await expect(banner(page)).toHaveAttribute('data-look', 'clear');
+      await expect.poll(async () => (await headerLook(page)).zenith).toBe('1');
+    });
   });
 });

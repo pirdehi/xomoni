@@ -1,5 +1,6 @@
 // The brand seed tool (#539, ADR-0051): reads a seed directory (instruments/<key>.json,
-// kb/<slug>.md, prompts/<key>.md), checks every file with the brand module's own schemas, and prints the SQL that
+// kb/<slug>.md, prompts/<key>.md, and since #619 rater-forms/<key>.json, the form raters answer), checks every file
+// with the brand module's own schemas, and prints the SQL that
 // upserts it, or applies that SQL with psql. The checks and the SQL are the website's TypeScript
 // (apps/web/src/modules/brand/infrastructure/seed.ts), bundled here with esbuild, so the tool and the module can't
 // disagree. tooling/brand-seed.mjs is the command; tooling/brand-seed.test.mjs tests both.
@@ -15,7 +16,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const SEED_MODULE = join(ROOT, 'apps/web/src/modules/brand/infrastructure/seed.ts');
 
 /** The folders of a seed directory. Files elsewhere in it (a README, say) are not part of the seed. */
-export const SEED_FOLDERS = ['instruments', 'kb', 'prompts'];
+export const SEED_FOLDERS = ['instruments', 'kb', 'prompts', 'rater-forms'];
 
 /** The environment variable that may hold the database's URL instead of `--db-url`, which shows in a process list. */
 export const DB_URL_ENV = 'BRAND_SEED_DB_URL';
@@ -23,9 +24,9 @@ export const DB_URL_ENV = 'BRAND_SEED_DB_URL';
 /** How to run the tool. */
 export const USAGE = `Usage: node tooling/brand-seed.mjs <seed-dir> [--partial] [--db-url <postgres-url>]
 
-Checks the seed directory (instruments/<key>.json, kb/<slug>.md, prompts/<key>.md) and prints the SQL that
-upserts it. With --db-url, or ${DB_URL_ENV} set, applies that SQL with psql instead. --partial lets the seed
-leave out tests, prompts or notes.`;
+Checks the seed directory (instruments/<key>.json, kb/<slug>.md, prompts/<key>.md, rater-forms/<key>.json) and
+prints the SQL that upserts it. With --db-url, or ${DB_URL_ENV} set, applies that SQL with psql instead. --partial
+lets the seed leave out tests, prompts or notes.`;
 
 let seedModule;
 
@@ -62,8 +63,8 @@ function walk(base, dir, out) {
 }
 
 /**
- * The seed's files under `dir`: everything in its three folders, as `{ path, text }`. Throws when `dir` holds none of
- * the three, which is a wrong directory rather than an empty seed.
+ * The seed's files under `dir`: everything in its folders, as `{ path, text }`. Throws when `dir` holds none of them,
+ * which is a wrong directory rather than an empty seed.
  */
 export function collectSeedFiles(dir) {
   const folders = SEED_FOLDERS.filter((folder) => existsSync(join(dir, folder)));
@@ -143,9 +144,10 @@ export async function run(argv, io = { stdout: process.stdout, stderr: process.s
     io.stderr.write(`psql failed, and nothing was written:\n${psql.stderr}`);
     return 1;
   }
-  const { instruments, kb, prompts } = result.seed;
+  const { instruments, kb, prompts, raterForms } = result.seed;
   io.stdout.write(
-    `Seeded ${instruments.length} instruments, ${kb.length} knowledge-base notes and ${prompts.length} prompts.\n`,
+    `Seeded ${instruments.length} instruments, ${kb.length} knowledge-base notes, ${prompts.length} prompts and ` +
+      `${raterForms.length} rater forms.\n`,
   );
   return 0;
 }

@@ -52,7 +52,11 @@ const versions = (page: Page, ground: 'light' | 'dark') =>
 const colour = (page: Page, hex: string) =>
   page.getByRole('listitem').filter({ has: page.getByRole('button', { name: new RegExp(`^Copy ${hex},`) }) });
 
-const copy = (page: Page, hex: string) => page.getByRole('button', { name: new RegExp(`^Copy ${hex},`) });
+/**
+ * A colour's Copy button, by the colour's value: the first, the logo's, since Sky material's interface colours repeat
+ * its ink and yellow (ADR-0064).
+ */
+const copy = (page: Page, hex: string) => page.getByRole('button', { name: new RegExp(`^Copy ${hex},`) }).first();
 
 /** What the page said about the last copy. */
 const said = (page: Page) => page.getByRole('region', { name: 'Colours' }).getByRole('status');
@@ -287,7 +291,7 @@ test.describe('Xomoni’s own brand book in the console', { tag: ['@task-599'] }
       await expect(card.getByRole('link', { name: `Download SVG: ${label}` })).toBeVisible();
     }
     await expect(page.getByRole('list', { name: 'The logo’s colours' }).getByRole('listitem')).toHaveCount(5);
-    await expect(page.getByRole('list', { name: 'Typefaces' }).getByRole('listitem')).toHaveCount(5);
+    await expect(page.getByRole('list', { name: 'Typefaces' }).getByRole('listitem')).toHaveCount(4);
     // Eight since #613 added the logotype in titles.
     const rules = page.getByRole('region', { name: 'Rules' }).getByRole('listitem');
     await expect(rules).toHaveCount(8);

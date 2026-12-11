@@ -1,10 +1,10 @@
 // Renders every copy of the logo from the drawing in icon.mjs and the letters in logotype.mjs
-// (`npm run icons -w @xomoni/extension`): the extension's icons, the website's favicon, Apple touch icon and header
+// (`npm run icons -w @xomoni/extension`): the extension's icons, the website's favicons, Apple touch icon and header
 // logo, the letters "omoni" that follow the mark in both, and the brand's master files in docs/brand.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { iconPng, markSvg } from './icon.mjs';
+import { iconIco, iconPng, markSvg } from './icon.mjs';
 import { lettersSvg, logotypeSvg } from './logotype.mjs';
 
 const EXT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -14,8 +14,10 @@ mkdirSync(BRAND, { recursive: true });
 
 for (const size of [16, 32, 48, 128]) writeFileSync(resolve(EXT, `public/icons/icon${size}.png`), iconPng(size));
 
-// The favicon and the logo in the site's header and in Supabase's emails: the figure alone, on no tile.
+// The favicons and the logo in the site's header and in Supabase's emails: the figure alone, on no tile.
+// `favicon.ico` is for what asks for it by name, such as link previews and older browsers (#513).
 writeFileSync(resolve(WEB, 'src/app/icon.png'), iconPng(128));
+writeFileSync(resolve(WEB, 'src/app/favicon.ico'), iconIco([16, 32, 48]));
 writeFileSync(resolve(WEB, 'public/logo.png'), iconPng(128));
 // Apple shows a touch icon's transparent pixels as black, so this one stands on white.
 writeFileSync(resolve(WEB, 'src/app/apple-icon.png'), iconPng(180, { backdrop: true }));

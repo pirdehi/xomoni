@@ -122,6 +122,8 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Added
 
+- **Links that look like Xomoni when shared** (#513). A link to xomoni.com on LinkedIn, Facebook, X, WhatsApp, Telegram, Slack, Discord, iMessage, Bluesky or Mastodon now shows the page it leads to, with its own title, description and address, instead of the home page's. The home page, /install, /risks, /privacy, /terms, the Services page and each service's page (Brand book, Footprint and Planning) each have a card of their own, 1200 × 630 in Xomoni's new brand: the logotype, the page's headline and its message in the middle, so a square thumbnail keeps them, and the logo's four colours in the corners. The home page's card asks its four questions. The other pages show the home page's card. The site also has a favicon.ico of the new mark. Signed-in pages, the brand book's among them, stay out of search engines.
+
 - **The five tests ask for your consent, offer support when a section weighs on you, and your answers stay yours, behind the switch** (#622, [ADR-0063](docs/adr/0063-the-five-tests-consents-and-the-support-card.md)).
   - Before the five tests, a short page says what they are and are not: for people 18 or over, a description of how you see yourself and not a health or clinical assessment, and never for hiring. You confirm your age and agree; when these words change, you are asked again.
   - The two optional sections, the shadow and the unlived life, each ask for their own consent, and the first one also asks you to agree to the mood checks, in a box of its own.

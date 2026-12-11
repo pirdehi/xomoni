@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
+import { getPathMatch } from 'next/dist/shared/lib/router/utils/path-match';
 import { describe, expect, it } from 'vitest';
 import { AVATAR_HOST } from '@/modules/auth/domain/viewer';
 import {
@@ -130,6 +131,53 @@ describe('Trusted Types, reports, images and resource policy (#147)', () => {
     const headers = new Map(securityHeaders(PRODUCTION).map(({ key, value }) => [key, value]));
     expect(headers.get('Cross-Origin-Resource-Policy')).toBe('same-origin');
     expect(embeddableHeaders()).toEqual([{ key: 'Cross-Origin-Resource-Policy', value: 'cross-origin' }]);
+  });
+
+  /** Whether Next.js gives `pathname` the embeddable headers: a `headers()` source in `EMBEDDABLE_PATHS` matches it. */
+  const embeddable = (pathname: string) =>
+    EMBEDDABLE_PATHS.some((source) => getPathMatch(source, { strict: true, removeUnnamedParams: true })(pathname));
+
+  /** Every share card route in `src/app` (`opengraph-image.tsx` at any depth), as the path it is served at. */
+  function shareCardRoutes(dir = path.join(__dirname, '..', '..', 'app'), route = ''): string[] {
+    return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      if (entry.isDirectory())
+        return shareCardRoutes(
+          path.join(dir, entry.name),
+          /^\(.*\)$/.test(entry.name) ? route : `${route}/${entry.name}`,
+        );
+      return /^opengraph-image\.tsx?$/.test(entry.name) ? [`${route}/opengraph-image`] : [];
+    });
+  }
+
+  it('lets link previews load every share card and icon from their own pages (#513)', () => {
+    const cards = shareCardRoutes();
+    expect(cards).toEqual(
+      expect.arrayContaining([
+        '/opengraph-image',
+        '/install/opengraph-image',
+        '/risks/opengraph-image',
+        '/privacy/opengraph-image',
+        '/terms/opengraph-image',
+      ]),
+    );
+    for (const route of [...cards, '/favicon.ico', '/icon.png', '/apple-icon.png', '/logo.png'])
+      expect(embeddable(route), route).toBe(true);
+  });
+
+  it('keeps every page, the dashboard’s screenshots and the API to the site itself (#513)', () => {
+    for (const route of [
+      '/',
+      '/install',
+      '/privacy',
+      '/dashboard',
+      '/screens/overview.png',
+      '/api/csp-report',
+      '/product/document',
+      '/opengraph-image/extra',
+      '/opengraph-images',
+      '/install/opengraph-image.png',
+    ])
+      expect(embeddable(route), route).toBe(false);
   });
 
   it('marks as embeddable every site file the auth emails load', () => {

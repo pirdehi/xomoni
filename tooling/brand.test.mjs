@@ -8,7 +8,7 @@ import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
-import { BOX, COLORS, LEAN, WHITE, iconPng, markColor, markSvg } from '../apps/extension/scripts/icon.mjs';
+import { BOX, COLORS, LEAN, WHITE, iconIco, iconPng, markColor, markSvg } from '../apps/extension/scripts/icon.mjs';
 import { LETTERS, OMONI, lettersSvg, logotypeSvg } from '../apps/extension/scripts/logotype.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -48,25 +48,55 @@ const ICONS = [
   { file: 'docs/store/edge-logo-300.png', size: 300, options: { padding: 38 } },
 ];
 
+/** The PNG images of an ICO file, each with the size its directory entry gives (0 meaning 256). */
+function icoImages(bytes) {
+  assert.deepEqual([bytes.readUInt16LE(0), bytes.readUInt16LE(2)], [0, 1], 'an icon file');
+  return Array.from({ length: bytes.readUInt16LE(4) }, (_, i) => {
+    const at = 6 + 16 * i;
+    const length = bytes.readUInt32LE(at + 8);
+    const offset = bytes.readUInt32LE(at + 12);
+    return { size: bytes[at] || 256, png: bytes.subarray(offset, offset + length) };
+  });
+}
+
+/** Fails unless the committed PNG `committedBytes` is `size` × `size` and matches the drawn one, pixel by pixel. */
+function assertMatches(file, committedBytes, drawnBytes, size) {
+  const committed = decode(committedBytes);
+  const drawn = decode(drawnBytes);
+  assert.deepEqual([committed.width, committed.height], [size, size]);
+  // A channel may differ by one or two where another Node rounds a sine differently; a stale icon differs by far more.
+  let worst = 0;
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const a = committed.pixel(x, y);
+      const b = drawn.pixel(x, y);
+      for (let c = 0; c < 4; c++) worst = Math.max(worst, Math.abs(a[c] - b[c]));
+    }
+  assert.ok(
+    worst <= 2,
+    `${file} differs from icon.mjs by up to ${worst}: run npm run icons and npm run store:images -w @xomoni/extension`,
+  );
+}
+
 describe('the icons are drawn by icon.mjs (#579)', () => {
   for (const { file, size, options } of ICONS)
     it(`${file} matches the drawing`, () => {
-      const committed = decode(readFileSync(join(ROOT, file)));
-      const drawn = decode(iconPng(size, options));
-      assert.deepEqual([committed.width, committed.height], [size, size]);
-      // A channel may differ by one or two where another Node rounds a sine differently; a stale icon differs by far more.
-      let worst = 0;
-      for (let y = 0; y < size; y++)
-        for (let x = 0; x < size; x++) {
-          const a = committed.pixel(x, y);
-          const b = drawn.pixel(x, y);
-          for (let c = 0; c < 4; c++) worst = Math.max(worst, Math.abs(a[c] - b[c]));
-        }
-      assert.ok(
-        worst <= 2,
-        `${file} differs from icon.mjs by up to ${worst}: run npm run icons and npm run store:images -w @xomoni/extension`,
-      );
+      assertMatches(file, readFileSync(join(ROOT, file)), iconPng(size, options), size);
     });
+
+  it('gives xomoni.com a favicon.ico of the mark at 16, 32 and 48 pixels (#513)', () => {
+    const file = 'apps/web/src/app/favicon.ico';
+    const images = icoImages(readFileSync(join(ROOT, file)));
+    assert.deepEqual(
+      images.map((image) => image.size),
+      [16, 32, 48],
+    );
+    for (const { size, png } of images) assertMatches(`${file} at ${size}`, png, iconPng(size), size);
+    assert.deepEqual(
+      icoImages(iconIco([16, 32, 48])).map(({ size, png }) => [size, png.length]),
+      [16, 32, 48].map((size) => [size, iconPng(size).length]),
+    );
+  });
 
   it('gives the manifest an icon of each size it names, for the toolbar and the extensions page', () => {
     const named = { ...MANIFEST.icons, ...MANIFEST.action.default_icon };

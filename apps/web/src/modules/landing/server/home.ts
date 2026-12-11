@@ -5,6 +5,7 @@ import 'server-only';
 // home page with the next deployment.
 import type { Metadata } from 'next';
 import { brandBookOn } from '@/modules/brand/server/flag';
+import { publicPage } from '@/shared/config/page-metadata';
 import { homeDescription } from '../domain/home';
 
 /** What the home page takes from the server: whether the brand book is on. */
@@ -18,9 +19,10 @@ export function homePageProps(env: Readonly<Record<string, string | undefined>> 
 }
 
 /**
- * The home page's own metadata: its description, brand first and true for the switch. Its title is the site's default
- * (`app/layout.tsx`), and Open Graph and Twitter take both from the page, as for every page.
+ * The home page's own metadata: its canonical address and `og:url` (`https://xomoni.com`), its description, brand first
+ * and true for the switch, and its own share card (`app/opengraph-image.tsx`, #513). Its title is the site's default
+ * (`app/layout.tsx`); Open Graph and Twitter repeat the title and the description, as on every public page.
  */
 export function homeMetadata({ brandBook }: HomePageProps): Metadata {
-  return { description: homeDescription(brandBook) };
+  return publicPage({ path: '/', description: homeDescription(brandBook), ownCard: true });
 }

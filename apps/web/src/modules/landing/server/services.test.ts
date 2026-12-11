@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { SHARE_CARDS } from '@/shared/config/share-cards';
 
 // The site's 404, as Next.js throws it.
 vi.mock('next/navigation', () => ({
@@ -26,6 +27,40 @@ describe('the services’ pages on the server (#638)', () => {
     expect(serviceMetadata('brand-book')).toMatchObject({ title: 'Brand book' });
     expect(serviceMetadata('planning').description).toMatch(/LinkedIn and X/);
     expect(serviceMetadata('footprint').title).toMatch(/^Footprint/);
+  });
+
+  it('name the hub’s address and its own card, which its card file fills in (#513)', () => {
+    const hub = servicesHubMetadata();
+    expect(hub.alternates?.canonical).toBe('https://xomoni.com/services');
+    expect(hub.openGraph).toMatchObject({
+      url: 'https://xomoni.com/services',
+      title: 'Services · Xomoni',
+      description: hub.description,
+      siteName: 'Xomoni',
+      type: 'website',
+    });
+    expect(hub.openGraph).not.toHaveProperty('images');
+    expect(hub).not.toHaveProperty('robots');
+  });
+
+  it('name each service’s address and its own card, with that card’s text alternative (#513)', () => {
+    for (const id of ['brand-book', 'footprint', 'planning'] as const) {
+      const page = serviceMetadata(id);
+      expect(page.alternates?.canonical, id).toBe(`https://xomoni.com/services/${id}`);
+      expect(page.openGraph, id).toMatchObject({
+        url: `https://xomoni.com/services/${id}`,
+        description: page.description,
+      });
+      expect((page.openGraph as { images?: unknown }).images, id).toEqual([
+        expect.objectContaining({
+          url: `/services/${id}/opengraph-image`,
+          width: 1200,
+          height: 630,
+          alt: SHARE_CARDS[id].alt,
+        }),
+      ]);
+      expect(page, id).not.toHaveProperty('robots');
+    }
   });
 
   it('answer an address that names no service with the site’s 404, and no metadata of a service', () => {

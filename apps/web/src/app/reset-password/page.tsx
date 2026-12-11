@@ -4,8 +4,10 @@ import { requireViewer } from '@/modules/auth/server/session';
 import { FormSkeleton } from '@/modules/auth/ui/auth-parts';
 import { AuthWindow, AuthWindowPage } from '@/modules/auth/ui/auth-window';
 import { ResetPasswordForm } from '@/modules/auth/ui/reset-password-form';
+import { privatePage } from '@/shared/config/page-metadata';
 
-export const metadata: Metadata = { title: 'Choose a new password' };
+/** Reached only from a reset email's link, so out of search engines (#513). */
+export const metadata: Metadata = privatePage('Choose a new password');
 
 /**
  * `/reset-password`: choose a new password; reached through the link in a reset email, which signs the person in. In

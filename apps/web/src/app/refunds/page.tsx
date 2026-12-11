@@ -2,10 +2,16 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { billingPagesOn } from '@/shared/config/billing-pages';
+import { publicPage } from '@/shared/config/page-metadata';
 import { CONTACT_EMAIL } from '@/shared/config/site';
 import { LegalPage } from '@/shared/ui/legal-page';
 
-export const metadata: Metadata = { title: 'Refund Policy' };
+export const metadata: Metadata = publicPage({
+  path: '/refunds',
+  title: 'Refund Policy',
+  description:
+    'How to get a payment for a Xomoni plan back: all of it within 14 days of your first payment, paid back by Polar to the card or account you paid with.',
+});
 
 /**
  * `/refunds`: how to get a payment for a paid plan back (#420, ADR-0042). A draft until the maintainer approves it:

@@ -848,6 +848,10 @@
       "reason": "Xomoni's own brand book in the super-admin console: for Xomoni's administrators only, nothing people use on xomoni.com."
     },
     {
+      "issue": 643,
+      "reason": "Sky material, Xomoni's design system and design material, documented in the super-admin console: for Xomoni's administrators only, nothing people use on xomoni.com."
+    },
+    {
       "issue": 543,
       "reason": "The brand book itself: made section by section, edited block by block, with versions and a print view, behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
     },

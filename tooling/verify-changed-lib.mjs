@@ -1,8 +1,9 @@
 // The fast mode of verify, `node tooling/verify.mjs --changed` (`npm run verify:changed`), which the pre-push hook runs:
 // the checks a push can break, scoped to the files changed since the merge base with origin/main. The full suite stays
-// `npm run verify`, and CI's `verify` job runs it on every pull request. The steps both modes share past the npm scripts
-// (the extension's packaging, the website's build) are defined here. tooling/verify.mjs runs the plan made here;
-// tooling/verify-changed.test.mjs tests it. Pure but for `gitChanges`, which asks git through the runner it is given.
+// `npm run verify` (tooling/verify-suite-lib.mjs), and CI's `verify` runs it on every pull request, in parallel parts.
+// The steps both modes share past the npm scripts (the extension's packaging, the website's build) are defined here.
+// tooling/verify.mjs runs the plan made here; tooling/verify-changed.test.mjs tests it. Pure but for `gitChanges`,
+// which asks git through the runner it is given.
 import { posix } from 'node:path';
 
 /** The branch a push is compared with: its merge base with this ref decides what changed. */
@@ -64,6 +65,14 @@ export const TOOLING_WATCH = Object.freeze({
   'tooling/store-build.test.mjs': ['apps/extension/'],
   'tooling/store-listing.test.mjs': ['apps/extension/public/', 'docs/STORE-LISTING.md', 'docs/store/'],
   'tooling/vercel.test.mjs': ['apps/web/package.json', 'apps/web/tsconfig.json', 'apps/web/vercel.json'],
+  // The workspaces' test scripts and coverage thresholds, and a package's tests run with a coverage drop.
+  'tooling/verify-suite.test.mjs': [
+    'apps/extension/package.json',
+    'apps/extension/vite.config.ts',
+    'apps/web/package.json',
+    'apps/web/vitest.config.mts',
+    'packages/',
+  ],
   'tooling/workflows.test.mjs': ['docs/QUALITY-GATES.md', 'docs/RELEASING.md'],
 });
 
@@ -99,7 +108,7 @@ export const WEB_BUILD_INPUTS = Object.freeze([
 const BROWSER_BUNDLE_TOOLING = ['tooling/check-browser-bundle.mjs', 'tooling/browser-bundle-lib.mjs'];
 
 /**
- * The environment of the website's build and bundle check, the public placeholders CI's `verify` job sets: a build only
+ * The environment of the website's build and bundle check, the public placeholders CI's `verify` parts set: a build only
  * needs them to exist and never calls Supabase. They override the caller's own values, and a local `apps/web/.env.local`
  * (process variables win over Next.js's env files), so the build is CI's.
  */
@@ -116,7 +125,7 @@ const npmRun = (script, ...args) => ['npm', 'run', '--silent', script, ...args];
 /**
  * The extension's packaging, after the remote-code check has built it: the release dry run (versions agree, the zips
  * package) and the store build's (built, checked for remote code, packaged beside the zips, then the default build put
- * back in `apps/extension/dist`). A few seconds; CI's `verify` job runs them through `npm run verify`.
+ * back in `apps/extension/dist`). A few seconds; CI's `verify` runs them in its `checks` part.
  */
 export const EXTENSION_PACKAGING = Object.freeze([
   Object.freeze({ label: 'Release dry run (versions agree, the zip packages)', command: npmRun('release:dry-run') }),

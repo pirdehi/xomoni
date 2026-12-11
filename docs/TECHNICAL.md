@@ -161,6 +161,7 @@ Root scripts (run from the repository root):
 | --- | --- | --- |
 | `packages/db/src/database.types.ts` | `npm run gen -w @xomoni/db` (Supabase CLI against the local database) | CI's `database` job fails on drift |
 | The blocks between `BEGIN GENERATED` / `END GENERATED` in `README.md` and `README.fa.md` | `npm run readme` from `docs/features.json` and `CHANGELOG.md` | `npm run readme:check` |
+| `tooling/e2e-durations.json` | `gh run view <run id> --log \| node tooling/e2e-durations.mjs`, from a run on `main` that ran every part, when the shards drift apart | `tooling/e2e-shards.test.mjs` (most spec files have a duration; every part has a file) |
 | `apps/web/src/modules/landing/domain/hero-traveller-art.ts` | `node tooling/hero-traveller.mjs` | `tooling/hero-traveller.test.mjs` |
 | Icons, `apps/web/public/omoni.svg`, `apps/web/public/brand-kit/*` | `npm run icons -w @xomoni/extension` (`apps/extension/scripts/icon.mjs`) | `tooling/brand.test.mjs` |
 | `apps/web/src/modules/admin/server/technical-doc-source.ts` | `npm run technical-doc` from this file | `tooling/technical-doc.test.mjs` and a unit test |
@@ -675,7 +676,7 @@ Triggers: every pull request, every push to `main`, a merge queue (inactive: a u
 | `verify` | `npm ci` → `npm run verify`, nothing else, so a laptop runs the same (§11.2): the checks, the extension's build with the remote-code check, the release dry run (`release.mjs check` and `package`), the store build dry run (its remote-code check and `package-store`), the unit tests, the website's production build and `check-browser-bundle.mjs` (no server secret in the browser bundle). Public placeholders stand in for the environment. `tooling/workflows.test.mjs` keeps the job to those two commands. |
 | `database` | Supabase CLI 2.116.0: `supabase db start` (every migration on a fresh database) → `supabase db lint --level warning --fail-on warning` → `supabase test db` (pgTAP) → regenerate `@xomoni/db`'s types and fail on any diff. |
 | `changes` | `tooling/ci-changes.mjs` decides which browser suites the change can affect (§11.4). |
-| `e2e (<part>)` | The matrix of parts: the website's suite in 8 shards (each with its own `supabase start`, without Studio and the unused services) and the extension's in 3 shards × 4 workers, in Chromium. The HTML report is uploaded on failure (7 days). |
+| `e2e (<part>)` | The matrix of parts: the website's suite in 8 shards (each with its own `supabase start`, without Studio and the unused services) and the extension's in 3 shards × 4 workers, in Chromium. Each shard runs the files `tooling/e2e-shard.mjs` picks for it (passed as `E2E_FILES`), balanced by each file's duration in `tooling/e2e-durations.json`, so the shards end together rather than one taking twice another (#657). The HTML report is uploaded on failure (7 days). |
 | `e2e` | A gate that passes only when every part passed, or when no part was needed. It exists because a skipped required check would count as passed. |
 | `e2e-edge (<part>)`, `e2e-edge` | The same in Microsoft Edge, and its gate. On a pull request it plans no parts and passes; on `main`, nightly and releases it runs everything ([ADR-0055](adr/0055-faster-ci-changed-areas-edge-on-main-merge-queue.md)). |
 
@@ -751,7 +752,7 @@ Visual changes are approved on the branch's Vercel preview before they merge.
 ### 12.2 The website: Vercel
 
 - Vercel's **Git integration** deploys; no workflow does. Root Directory `apps/web`; Vercel installs from the monorepo root.
-- `apps/web/vercel.json`'s `ignoreCommand` skips the build unless the push changed the website, `packages/`, the root `package.json`, the lockfile or `tsconfig.base.json` (`tooling/vercel.test.mjs` keeps the list complete), so extension-only or docs-only pushes don't use up deployments.
+- `apps/web/vercel.json`'s `ignoreCommand` skips the build unless something changed since the branch's last deployment (`VERCEL_GIT_PREVIOUS_SHA`, falling back to the last commit) in the website, `packages/`, the root `package.json`, the lockfile or `tsconfig.base.json` (`tooling/vercel.test.mjs` keeps the list complete), so extension-only or docs-only pushes don't use up deployments.
 - Environment variables are set in the Vercel project, separately for Production and Preview (§4.9). Switches read only from the environment (`BRAND_BOOK`, `BILLING_PAGES`) take effect with the next deployment.
 - Keep the **Vercel Toolbar off** for Production and Preview (it breaks Trusted Types).
 - Logs: Vercel's runtime logs (CSP violations appear as `csp violation` lines). There is no log drain or alerting on the current plan.

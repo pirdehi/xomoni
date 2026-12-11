@@ -1,11 +1,12 @@
 # Xomoni docs
 
-The map of `docs/`: what each document is for and when to read it, sorted by kind ([ADR-0041](adr/0041-docs-sorted-by-kind-with-one-map.md)). New here? Read the [architecture](ARCHITECTURE.md), then the [quality gates](QUALITY-GATES.md). AI agents also follow [`AGENTS.md`](../AGENTS.md); people set up with [`CONTRIBUTING.md`](../CONTRIBUTING.md).
+The map of `docs/`: what each document is for and when to read it, sorted by kind ([ADR-0041](adr/0041-docs-sorted-by-kind-with-one-map.md)). New here? Read the [technical documentation](TECHNICAL.md), then the [architecture](ARCHITECTURE.md) and the [quality gates](QUALITY-GATES.md). AI agents also follow [`AGENTS.md`](../AGENTS.md); people set up with [`CONTRIBUTING.md`](../CONTRIBUTING.md).
 
 ## Reference: how things are, kept current
 
 | Document | What it is | Read it |
 | --- | --- | --- |
+| [TECHNICAL.md](TECHNICAL.md) | The technical handbook for developers: the stack and every layer (website, extension, backend), testing, CI/CD, releases, deployment, local development and conventions; also shown in the super-admin console at `/product/technical-doc` | First, when you join or touch a part you don't know |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | The units, layers and patterns, and the rules `npm run arch` and `npm run docs:check` enforce | Before changing code |
 | [QUALITY-GATES.md](QUALITY-GATES.md) | The definition of done, the four gates, and every rule with what enforces it | Before a pull request or a release |
 | [TESTING.md](TESTING.md) | The tests each change needs, layer by layer | When writing tests |

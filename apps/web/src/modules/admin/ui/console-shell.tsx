@@ -14,6 +14,7 @@ import {
 import {
   Board20Regular,
   ClipboardTaskListLtr20Regular,
+  Code20Regular,
   Color20Regular,
   DesignIdeas20Regular,
   DocumentText20Regular,
@@ -92,6 +93,7 @@ const PAGES = [
   { value: 'roadmap', href: CONSOLE_PATHS.roadmap, label: 'Roadmap', icon: <Map20Regular /> },
   { value: 'brand-book', href: CONSOLE_PATHS.brandBook, label: 'Brand book', icon: <Color20Regular /> },
   { value: 'sky-material', href: CONSOLE_PATHS.skyMaterial, label: 'Sky material', icon: <DesignIdeas20Regular /> },
+  { value: 'technical-doc', href: CONSOLE_PATHS.technicalDoc, label: 'Technical doc', icon: <Code20Regular /> },
   { value: 'document', href: CONSOLE_PATHS.document, label: 'Product document', icon: <DocumentText20Regular /> },
   { value: 'documents', href: CONSOLE_PATHS.documents, label: 'Versions', icon: <History20Regular /> },
   { value: 'audit', href: CONSOLE_PATHS.audit, label: 'Audit log', icon: <ClipboardTaskListLtr20Regular /> },

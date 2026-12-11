@@ -374,6 +374,7 @@ The website is the product, and later the mobile app. After sign-in, a person's 
 | ✅ | The home page's header keeps the painting's look all the way down: a deeper sky behind the logo at the top (deeper on a computer), then smoked glass to the footer, never the theme's black or grey bar, on desktop and phone, in light and dark | [#612](https://github.com/pirdehi/xomoni/issues/612) | [#614](https://github.com/pirdehi/xomoni/pull/614) |
 | 🔄 | Services in the header: one menu for Brand book, Footprint and Planning, and a landing page for each on one template, with what is live and what is coming | [#638](https://github.com/pirdehi/xomoni/issues/638) | [#639](https://github.com/pirdehi/xomoni/pull/639) |
 | ✅ | Sky material in the console: Xomoni's design system and design material in one place, with the design canvas, the rules decided, the sky material being drawn, the material in use today, the approved components and what is still open | [#643](https://github.com/pirdehi/xomoni/issues/643) | [#644](https://github.com/pirdehi/xomoni/pull/644) |
+| 🔄 | Technical doc in the console: the project's technical documentation for developers (stack, website, extension, backend, testing, CI/CD, releases, deployment, conventions), `docs/TECHNICAL.md` drawn in the sidebar's *Technical doc* | [#646](https://github.com/pirdehi/xomoni/issues/646) | [#647](https://github.com/pirdehi/xomoni/pull/647) |
 
 ## Phase 23 · Five tests, basic and advanced 🔄
 

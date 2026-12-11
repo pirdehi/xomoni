@@ -8,6 +8,7 @@ describe('console routes (#516)', () => {
     expect(CONSOLE_PATHS.signIn).toBe('/product/login');
     expect(CONSOLE_PATHS.brandBook).toBe('/product/brand-book');
     expect(CONSOLE_PATHS.skyMaterial).toBe('/product/sky-material');
+    expect(CONSOLE_PATHS.technicalDoc).toBe('/product/technical-doc');
   });
 
   it('encodes an account id into its page', () => {
@@ -22,6 +23,7 @@ describe('console routes (#516)', () => {
     expect(consoleNext('/product')).toBe('/product');
     expect(consoleNext('/product/brand-book?ground=dark')).toBe('/product/brand-book?ground=dark');
     expect(consoleNext('/product/sky-material#rules')).toBe('/product/sky-material#rules');
+    expect(consoleNext('/product/technical-doc#ci-cd')).toBe('/product/technical-doc#ci-cd');
     expect(consoleNext('/product/document?v=2')).toBe('/product/document?v=2');
     for (const elsewhere of [
       '/dashboard',

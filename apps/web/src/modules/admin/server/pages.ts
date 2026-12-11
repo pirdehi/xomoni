@@ -16,6 +16,7 @@ import {
   type UserQuery,
 } from '../domain/users';
 import { requireSuperadmin, type ConsoleAdmin, type ConsoleDeps } from './access';
+import { TECHNICAL_DOC_MARKDOWN } from './technical-doc-source';
 
 /** A page's data, or `ok: false` when the database couldn't give it (the page then says so). */
 export type Loaded<T> = { readonly ok: true; readonly value: T } | { readonly ok: false };
@@ -97,4 +98,13 @@ export async function requireBrandBookPage(deps?: ConsoleDeps): Promise<void> {
 /** The Sky material page's access check (#643): the page holds no data of its own, only who may see it. */
 export async function requireSkyMaterialPage(deps?: ConsoleDeps): Promise<void> {
   await requireSuperadmin(CONSOLE_PATHS.skyMaterial, deps);
+}
+
+/**
+ * The technical document's page (#646): its Markdown, handed over only once the super-admin check has passed, so the
+ * text reaches no one else and sits in no static chunk.
+ */
+export async function requireTechnicalDocPage(deps?: ConsoleDeps): Promise<string> {
+  await requireSuperadmin(CONSOLE_PATHS.technicalDoc, deps);
+  return TECHNICAL_DOC_MARKDOWN;
 }

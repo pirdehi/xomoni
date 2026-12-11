@@ -28,6 +28,7 @@ export const LIVING_DOCS = Object.freeze([
   'RESEARCH.md',
   'ROADMAP.md',
   'STORE-LISTING.md',
+  'TECHNICAL.md',
   'TESTING.md',
   'features.json',
 ]);

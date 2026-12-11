@@ -4,6 +4,7 @@ import { expectNoSeriousA11yViolations } from './support/a11y';
 import { brandBookOff, brandEventsOf, brandStageOf, existingAccount } from './support/brand';
 import { analysedPerson } from './support/brand-book';
 import { freshAccount, midwayPerson } from './support/brand-roadmap';
+import { giveV2Consent } from './support/brand-v2';
 import { PASSWORD, expectBrandStart, expectRoadmap, passwordInput, signIn, signOut, submit } from './support/flows';
 import { hydrated } from './support/hydration';
 import { expect, test } from './support/test';
@@ -12,7 +13,9 @@ import { expect, test } from './support/test';
 // coach, then My brand in the founder's order (My Brand Book, My Tests, My Analyses, My Calendar and My Content, the
 // last two Coming, each with an honest page that holds nothing), then Tools for X and Account. Mobile first: the phone's
 // bar and More, and My brand's tabs. The current page is marked, every link answers its page, and the keyboard and a
-// screen reader reach it all. playwright.config.ts turns the brand book and the five tests (BRAND_TESTS_V2=on) on.
+// screen reader reach it all. playwright.config.ts turns the brand book and the five tests (BRAND_TESTS_V2=on) on. Where
+// a test opens My Tests for the five tests themselves, the person agreed to them already (#622), whose consent form
+// stands in their place otherwise: that form is brand-tests-v2-consent.spec.ts's subject.
 
 /** The dashboard's sidebar (exact: the phone's bar is "Dashboard, on a phone"). */
 const sidebar = (page: Page) => page.getByRole('navigation', { name: 'Dashboard', exact: true });
@@ -89,7 +92,8 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
   });
 
   test('S630-02 each place opens its page and is the one marked current', async ({ page }) => {
-    await analysedPerson(page, 'menu-places');
+    const { id } = await analysedPerson(page, 'menu-places');
+    await giveV2Consent(id, 'tests');
     await page.goto('/dashboard');
     const places: [string, RegExp, string][] = [
       ['Roadmap', /\/brand$/, 'Your brand roadmap'],
@@ -158,7 +162,8 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
   });
 
   test('S630-24 other people’s view sits under My Tests, reached from the five tests', async ({ page }) => {
-    await midwayPerson(page, 'menu-raters');
+    const { id } = await midwayPerson(page, 'menu-raters');
+    await giveV2Consent(id, 'tests');
     await expectRoadmap(page);
     await place(page, 'My Tests').click();
     await expect(page).toHaveURL(/\/brand\/tests\/v2$/);

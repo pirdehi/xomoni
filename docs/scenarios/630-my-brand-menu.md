@@ -49,7 +49,7 @@ npm run test:e2e -w @xomoni/web -- --grep @task-630
 
 ## S630-02 · happy
 
-- Given a person whose three analyses are made
+- Given a person whose three analyses are made, who agreed to the five tests (#622)
 - When they follow each place of the menu in turn: Roadmap, Brand coach, My Brand Book, My Tests and My Analyses
 - Then each opens its page (the roadmap, the coach, the brand book, the five tests and the analyses), and that place,
   and only it, is marked as the current page
@@ -82,7 +82,7 @@ npm run test:e2e -w @xomoni/web -- --grep @task-630
 
 ## S630-24 · happy
 
-- Given a person on My Tests, the five tests
+- Given a person on My Tests, the five tests, which they agreed to (#622)
 - When they follow Invite people to share their view, under Other people's view
 - Then other people's view opens under My Tests: My Tests is marked as the current place, not as the page
 - Test: apps/web/e2e/my-brand-menu.spec.ts

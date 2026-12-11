@@ -5,7 +5,7 @@ import { useState, useTransition, type SubmitEvent } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { browserAuth } from '../client/auth';
 import { AUTH_ERROR_MESSAGES, type AuthFailure } from '../domain/auth-error';
-import { ROUTES, isLandingPath, isTwoFactorPath } from '../domain/routes';
+import { ROUTES, isTwoFactorPath } from '../domain/routes';
 import { AuthLink } from './auth-parts';
 import { CaptchaStatus, useCaptcha } from './captcha';
 import { PasswordField, SubmitButton, TextField } from './fields';
@@ -25,7 +25,8 @@ const useStyles = makeStyles({
  * `inPlace`, in the window over a page (#606): *Forgot password?* changes the window in place, as the way to the
  * sign-up does, and so does the code page after the password, for an account with an authenticator app (#608).
  * Otherwise, on a page of its own, each loads its page: followed by the client router, it would open as a window over
- * this one.
+ * this one. Signed in, the page the person was headed for (or the landing) always loads anew, in the window too
+ * (#630): what the client router kept from before is a signed-out visitor's.
  */
 export function SignInForm({ inPlace = false }: { inPlace?: boolean }) {
   const s = useStyles();
@@ -46,11 +47,13 @@ export function SignInForm({ inPlace = false }: { inPlace?: boolean }) {
     startTransition(async () => {
       const result = await browserAuth.signIn(input);
       captcha.reset();
-      // A sign-in that asked for no page goes through the landing, a route handler, which decides home (#565). From a
-      // page of its own, the code page loads anew too (#608).
-      if (result.ok && (isLandingPath(result.next) || (!inPlace && isTwoFactorPath(result.next))))
-        replacePage(result.next);
-      else if (result.ok) navigate(result.next);
+      // A sign-in that asked for no page goes through the landing, a route handler, which decides home (#565). One
+      // that asked for a page loads it anew too (#630): while signed out, the client router kept what that page's
+      // links prefetched, a redirect to this sign-in, and following it the proxy would send the now signed-in person
+      // from /login to the dashboard. Only the code page, in the window over a page, goes through the client router,
+      // its window taking this one's place (#608).
+      if (result.ok && inPlace && isTwoFactorPath(result.next)) navigate(result.next);
+      else if (result.ok) replacePage(result.next);
       else setFailure(result);
     });
   }

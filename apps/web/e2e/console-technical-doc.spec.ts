@@ -120,7 +120,7 @@ test.describe('The technical documentation in the console', { tag: ['@task-646']
       ['Component library', 'Fluent UI React v9'],
       ['Database', 'PostgreSQL (Supabase)'],
       ['CI/CD', 'GitHub Actions, Vercel Git integration, Supabase CLI'],
-    ]) {
+    ] as const) {
       await expect(stack.getByRole('row').filter({ hasText: area }).first()).toContainText(technology);
     }
     for (const name of ['4.1 Framework and runtime', '5.4 The engine', '6.4 The API: functions by caller']) {

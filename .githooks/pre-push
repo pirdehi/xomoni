@@ -3,7 +3,7 @@
 # formatting and lint on the changed files, types for the workspaces they reach, the repository-wide checks, the unit
 # tests that import a changed file, without coverage, the extension's build and packaging when it changed, and the
 # website's build and browser-bundle check when anything it is built from changed (tooling/verify-changed-lib.mjs).
-# CI's `verify` job runs the full suite on every pull request. `XOMONI_FULL_VERIFY=1 git push` runs the full suite here too.
+# CI's `verify` runs the full suite on every pull request, in parallel parts. `XOMONI_FULL_VERIFY=1 git push` runs the full suite here too.
 # Installed by `npm install` (tooling/install-git-hooks.mjs). See CONTRIBUTING.md.
 
 # git passes one line per ref: <local ref> <local sha> <remote ref> <remote sha>.

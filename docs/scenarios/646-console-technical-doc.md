@@ -38,7 +38,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 - Given the Technical doc page at the technology stack
 - When the super-admin reads it
 - Then the stack's table names Next.js, Fluent UI React v9, PostgreSQL on Supabase and GitHub Actions with Vercel and
-  the Supabase CLI, the website, extension and backend have their sections, and CI/CD's table lists its seven jobs
+  the Supabase CLI, the website, extension and backend have their sections, and CI/CD's table has a row for each job branch protection requires (verify, database, changes, e2e)
 - And the system's diagram is drawn as code
 - Test: apps/web/e2e/console-technical-doc.spec.ts
 

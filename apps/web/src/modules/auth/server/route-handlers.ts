@@ -1,5 +1,6 @@
 import 'server-only';
 import { NextResponse, type NextRequest } from 'next/server';
+import { SIGNED_IN_COOKIE } from '@/shared/config/theme';
 import { crossSiteRefused, isSameOriginRequest } from '@/shared/http/same-origin';
 import { completeOAuthSignIn, signOut } from '../application/use-cases';
 import { AUTH_ERROR_MESSAGES } from '../domain/auth-error';
@@ -25,7 +26,8 @@ export async function handleOAuthCallback(request: NextRequest): Promise<NextRes
 /**
  * `POST /auth/signout`: ends the session and returns home, or to a same-site `?next=` path. With
  * `?scope=everywhere` it ends every session of the account (#83). POST only, so links can't sign people out,
- * and only from the site's own pages (#147): a form on another site gets 403 and the session stays.
+ * and only from the site's own pages (#147): a form on another site gets 403 and the session stays. It also removes
+ * the theme's signed-in marker (#640, ADR-0064), so the page it lands on is light from its first paint.
  */
 export async function handleSignOut(request: NextRequest): Promise<Response> {
   if (!isSameOriginRequest(request, request.nextUrl.origin)) return crossSiteRefused();
@@ -33,5 +35,7 @@ export async function handleSignOut(request: NextRequest): Promise<Response> {
   await signOut(await authDeps(), { everywhere });
   // `?next=` lets "Sign in again" end on the sign-in page; only same-site paths are followed.
   const next = safeNextPath(request.nextUrl.searchParams.get('next'), ROUTES.home);
-  return NextResponse.redirect(new URL(next, request.url), 303);
+  const response = NextResponse.redirect(new URL(next, request.url), 303);
+  response.cookies.set(SIGNED_IN_COOKIE, '', { path: '/', maxAge: 0, sameSite: 'lax' });
+  return response;
 }

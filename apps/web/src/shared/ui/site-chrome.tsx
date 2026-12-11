@@ -21,7 +21,6 @@ import { GITHUB_URL, INSTALL_URL, ISSUES_URL, RELEASES_URL, SECURITY_URL } from 
 import { useBillingPages } from './billing-pages';
 import { HeaderAccount } from './header-account';
 import { ButtonLink } from './links';
-import { ThemeSwitch } from './theme-switch';
 
 /**
  * From this width the header's links fit beside the logo; below it they fold into the phone's menu (#242). 960 px since
@@ -297,8 +296,6 @@ const useStyles = makeStyles({
       padding: `${tokens.spacingVerticalXXL} ${tokens.spacingHorizontalXXL}`,
     },
   },
-  // The credits, with the theme switch under them (#640).
-  footerStart: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS },
   credits: { margin: 0 },
   footerNav: { display: 'flex', flexWrap: 'wrap', gap: tokens.spacingHorizontalXL },
   footerLink: {
@@ -514,9 +511,8 @@ function PhoneMenu({ buttonClassName }: { buttonClassName?: string }) {
 }
 
 /**
- * Site footer: credits, the theme switch (#640: the site opens light, the person chooses), and every page a visitor
- * may look for (#242). The plans, the terms of sale and the refund policy are listed only while the server shows them
- * (`BILLING_PAGES`, #420, #422).
+ * Site footer: credits, and every page a visitor may look for (#242). The plans, the terms of sale and the refund
+ * policy are listed only while the server shows them (`BILLING_PAGES`, #420, #422).
  */
 export function SiteFooter() {
   const s = useStyles();
@@ -534,12 +530,9 @@ export function SiteFooter() {
   return (
     <footer className={s.footer} data-print="hide">
       <div className={s.footerBar}>
-        <div className={s.footerStart}>
-          <p className={s.credits}>
-            © 2026 {link('https://github.com/pirdehi', 'Omid Pirdehi')} · MIT license · Not affiliated with X Corp.
-          </p>
-          <ThemeSwitch />
-        </div>
+        <p className={s.credits}>
+          © 2026 {link('https://github.com/pirdehi', 'Omid Pirdehi')} · MIT license · Not affiliated with X Corp.
+        </p>
         <nav className={s.footerNav} aria-label="Site">
           {link(INSTALL_URL, 'Install')}
           {billing && link('/pricing', 'Plans')}

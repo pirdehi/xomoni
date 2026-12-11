@@ -78,12 +78,15 @@ export function AccountSettings({ account }: { account: AccountDetails }) {
   );
 }
 
-/** The site's theme in this browser (#640): Light unless the person chooses Dark or System. */
+/**
+ * The site's theme for the signed-in person in this browser (#640, ADR-0064): Light unless they choose Dark or System.
+ * The only place the choice is made: signed out, the site is light.
+ */
 function Appearance() {
   return (
     <AccountSection
       title="Appearance"
-      description="Xomoni opens light. Choose Dark, or System to follow your computer's setting. The choice is kept in this browser."
+      description="Xomoni is light unless you choose otherwise. Choose Dark, or System to follow your computer's setting. Your choice applies while you're signed in on this browser; signed out, the site is light."
     >
       <ThemeSwitch />
     </AccountSection>

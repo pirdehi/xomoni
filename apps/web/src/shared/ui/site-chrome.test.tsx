@@ -332,23 +332,14 @@ describe('SiteFooter', () => {
     ]);
   });
 
-  it('holds the theme switch, with Light chosen until the visitor chooses, whatever the system prefers (#640)', async () => {
-    window.localStorage.clear();
-    document.documentElement.removeAttribute('data-theme');
+  it('has no theme control: the site is light for visitors, and the choice is the signed-in person’s, on their account page (#640)', () => {
     render(<SiteFooter />);
 
     const footer = screen.getByRole('contentinfo');
-    const theme = within(footer).getByRole('radiogroup', { name: 'Theme' });
-    expect(
-      within(theme)
-        .getAllByRole('radio')
-        .map((radio) => radio.getAttribute('value')),
-    ).toEqual(['light', 'dark', 'system']);
-    expect(within(theme).getByRole('radio', { name: 'Light' })).toBeChecked();
-    await userEvent.click(within(theme).getByRole('radio', { name: 'Dark' }));
-    expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
-    window.localStorage.clear();
-    document.documentElement.removeAttribute('data-theme');
+    expect(within(footer).queryByRole('radiogroup')).toBeNull();
+    expect(within(footer).queryByRole('radio')).toBeNull();
+    expect(within(footer).queryByText(/theme|dark/i)).toBeNull();
+    expect(footer.querySelector('[data-theme-switch]')).toBeNull();
   });
 
   it('lists the plans, the terms of sale and the refund policy only while the server shows them (#420, #422)', () => {

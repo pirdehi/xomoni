@@ -5,7 +5,7 @@ type Listener = (
   event: string,
   session: {
     access_token?: string;
-    user: { email?: string; user_metadata?: Record<string, unknown>; factors?: Factor[] | null };
+    user: { id?: string; email?: string; user_metadata?: Record<string, unknown>; factors?: Factor[] | null };
   } | null,
 ) => void;
 const auth = vi.hoisted(() => ({
@@ -116,5 +116,25 @@ describe('watchSessionEmail', () => {
     send('SIGNED_IN', { access_token, user: { email: 'z@example.com', user_metadata: { name }, factors: [verified] } });
 
     expect(seen).toEqual([['z@example.com', name]]);
+  });
+
+  it('passes on the account id with the email, and none once signed out or while a code is owed (#640)', () => {
+    const unsubscribe = vi.fn();
+    let listener: Listener = () => undefined;
+    auth.onAuthStateChange.mockImplementation((l) => {
+      listener = l;
+      return { data: { subscription: { unsubscribe } } };
+    });
+    const accounts: string[] = [];
+    watchSessionEmail((_email, _name, account) => accounts.push(account ?? 'missing'));
+    const id = '4b7c1f3e-0000-4000-8000-000000000001';
+    const user = { id, email: 'ada@example.com' };
+
+    listener('SIGNED_IN', { user });
+    listener('SIGNED_IN', { access_token: token({ aal: 'aal1' }), user: { ...user, factors: [verified] } });
+    listener('SIGNED_IN', { user: { email: 'no-id@example.com' } });
+    listener('SIGNED_OUT', null);
+
+    expect(accounts).toEqual([id, '', '', '']);
   });
 });

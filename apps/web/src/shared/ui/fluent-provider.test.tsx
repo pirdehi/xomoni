@@ -15,7 +15,7 @@ import { createElement, isValidElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetNavigation, serverInsertedHTML } from '@test/fakes/navigation';
 import { DARK_THEME_CSS, SiteFluentProvider, siteDark, siteLight } from './fluent-provider';
-import { setThemePreference } from './theme';
+import { setThemeAccount, setThemePreference } from './theme';
 
 /** Every theme the site's provider gives Fluent's, in order: Fluent's own provider, recording its `theme`. */
 const providedThemes = vi.hoisted(() => [] as unknown[]);
@@ -154,6 +154,8 @@ describe('dialogs (#315)', () => {
 });
 
 describe('the theme (#640, ADR-0064)', () => {
+  const ADA = '4b7c1f3e-0000-4000-8000-000000000001';
+
   function Background() {
     return <span>page</span>;
   }
@@ -171,16 +173,41 @@ describe('the theme (#640, ADR-0064)', () => {
     expect(drawn()).toBe(siteLight);
   });
 
-  it('draws dark once the person chooses Dark, and light again when they choose Light', () => {
-    stubSystem(false);
+  it('draws light for a visitor whose browser holds a signed-in person’s Dark', () => {
+    stubSystem(true);
+    window.localStorage.setItem(`xomoni-theme:${ADA}`, 'dark');
     render(
       <SiteFluentProvider>
         <Background />
       </SiteFluentProvider>,
     );
-    act(() => setThemePreference('dark'));
+    act(() => setThemeAccount(null));
+    expect(drawn()).toBe(siteLight);
+  });
+
+  it('draws dark once the signed-in person chooses Dark, and light when they choose Light or sign out', () => {
+    stubSystem(false);
+    document.cookie = 'sb-test-auth-token=base64-session; Path=/';
+    act(() => setThemeAccount(ADA));
+    render(
+      <SiteFluentProvider>
+        <Background />
+      </SiteFluentProvider>,
+    );
+    act(() => {
+      setThemePreference('dark');
+    });
     expect(drawn()).toBe(siteDark);
-    act(() => setThemePreference('light'));
+    act(() => {
+      setThemePreference('light');
+    });
+    expect(drawn()).toBe(siteLight);
+    act(() => {
+      setThemePreference('dark');
+    });
+    expect(drawn()).toBe(siteDark);
+    document.cookie = 'sb-test-auth-token=; Path=/; Max-Age=0';
+    act(() => setThemeAccount(null));
     expect(drawn()).toBe(siteLight);
   });
 

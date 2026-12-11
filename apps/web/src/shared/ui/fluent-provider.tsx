@@ -1,6 +1,6 @@
 'use client';
 // Fluent UI on xomoni.com (ADR-0019): Xomoni's shared themes, with Griffel's styles rendered on the server so pages
-// arrive styled. The site opens light, and the person chooses Dark or System (#640, ADR-0064): the head script sets
+// arrive styled. The site is light; a signed-in person may choose Dark or System (#640, ADR-0064): the head script sets
 // `<html data-theme>` before the first paint, the dark theme's variables in the page itself follow that attribute, so
 // a chosen dark theme shows from the first paint too, and the provider then follows the choice as it changes.
 import {
@@ -52,7 +52,7 @@ function ModalHost({ children }: { children: ReactNode }) {
 /**
  * Wraps the site in Fluent's provider. On the server it collects Griffel's styles and inserts them into the page
  * (`useServerInsertedHTML`), so nothing flashes unstyled; the provider's element takes no part in the layout
- * (`display: contents`). It draws in the theme the person chose, Light unless they chose otherwise (#640). It holds
+ * (`display: contents`). It draws in the theme a signed-in person chose, Light otherwise (#640). It holds
  * Fluent's focus manager while the site is open, so the page behind a dialog never stays hidden from assistive
  * technology once the dialog is gone (#315).
  */

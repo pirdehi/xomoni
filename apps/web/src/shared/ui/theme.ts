@@ -1,17 +1,23 @@
 'use client';
-// The person's choice of theme in the browser (#640, ADR-0064): read from and written to `localStorage`, applied to
-// `<html data-theme>`, and followed by every component that draws in a theme. The page's head script
-// (`THEME_SCRIPT`, `shared/config/theme.ts`) applies the stored choice before the first paint; this module keeps it
-// applied as the choice, the operating system's mode or another tab changes it.
+// The signed-in person's choice of theme in the browser (#640, ADR-0064): read from and written to `localStorage` under
+// their account's key, applied to `<html data-theme>`, and followed by every component that draws in a theme. Anyone
+// not signed in gets light, whatever is stored. The page's head script (`THEME_SCRIPT`, `shared/config/theme.ts`)
+// applies the choice before the first paint; this module keeps it applied as the choice, the sign-in, the operating
+// system's mode or another tab changes it, and keeps the signed-in marker cookie the head script reads.
 import { useSyncExternalStore } from 'react';
 import {
   DARK_SYSTEM_QUERY,
   DEFAULT_THEME_PREFERENCE,
+  SIGNED_IN_COOKIE,
+  SIGNED_IN_COOKIE_MAX_AGE,
   THEME_STORAGE_KEY,
   type Theme,
   type ThemePreference,
+  isAccountId,
   parseThemePreference,
   resolveTheme,
+  signedInAccount,
+  themeStorageKey,
 } from '../config/theme';
 
 /** The browser bar's colour in each theme (`<meta name="theme-color">`): each theme's page background. */
@@ -19,20 +25,36 @@ export const THEME_COLOR: Readonly<Record<Theme, string>> = { light: '#f4f4f1', 
 
 const listeners = new Set<() => void>();
 
-/** The choice made on this page, and whether storage took it: a refused choice still holds until the page is left. */
-let chosenHere: ThemePreference | null = null;
+/**
+ * The choice made on this page and the account it was made for, and whether storage took it: a refused choice still
+ * holds for that account until the page is left.
+ */
+let chosenHere: { account: string; preference: ThemePreference } | null = null;
 let savedHere = true;
 
+/** The account signed in on this browser, as the marker and Supabase's session cookie say together; null for no one. */
+function currentAccount(): string | null {
+  try {
+    return signedInAccount(document.cookie);
+  } catch {
+    return null;
+  }
+}
+
 /**
- * The choice: the stored one; Light when there is none or it is unknown. A choice made on this page that storage
- * refused, or storage that can't be read, gives this page's own choice, else Light.
+ * The choice: Light for anyone not signed in; for a signed-in person, their stored choice, Light when there is none or
+ * it is unknown. A choice made on this page that storage refused, or storage that can't be read, gives this page's own
+ * choice for that account, else Light.
  */
 export function readThemePreference(): ThemePreference {
-  if (chosenHere && !savedHere) return chosenHere;
+  const account = currentAccount();
+  if (account === null) return DEFAULT_THEME_PREFERENCE;
+  const here = chosenHere?.account === account ? chosenHere.preference : null;
+  if (here && !savedHere) return here;
   try {
-    return parseThemePreference(window.localStorage.getItem(THEME_STORAGE_KEY));
+    return parseThemePreference(window.localStorage.getItem(themeStorageKey(account)));
   } catch {
-    return chosenHere ?? DEFAULT_THEME_PREFERENCE;
+    return here ?? DEFAULT_THEME_PREFERENCE;
   }
 }
 
@@ -62,36 +84,57 @@ function notify() {
   for (const listener of listeners) listener();
 }
 
+function reapply() {
+  applyThemePreference(readThemePreference());
+  notify();
+}
+
 /**
- * Saves `preference` in this browser and draws the page in it at once. A browser that refuses storage still changes
- * the page; the choice then lasts until the page is left.
+ * Saves the signed-in person's `preference` in this browser and draws the page in it at once. A browser that refuses
+ * storage still changes the page; the choice then lasts until the page is left. With no one signed in nothing is
+ * saved and the page stays light: false.
  */
-export function setThemePreference(preference: ThemePreference): void {
-  chosenHere = preference;
+export function setThemePreference(preference: ThemePreference): boolean {
+  const account = currentAccount();
+  if (account === null) {
+    reapply();
+    return false;
+  }
+  chosenHere = { account, preference };
   try {
-    window.localStorage.setItem(THEME_STORAGE_KEY, preference);
+    window.localStorage.setItem(themeStorageKey(account), preference);
     savedHere = true;
   } catch {
     // Storage refused (a private window, a full quota): the page still changes, and keeps the choice while it is open.
     savedHere = false;
   }
-  applyThemePreference(preference);
-  notify();
+  reapply();
+  return true;
 }
 
 /**
- * Subscribes `listener` to changes of the theme: a choice made here, one made in another tab (`storage`), and the
- * operating system's mode, which matters while the choice is System. While anyone listens, those changes are applied
+ * Tells the theme who is signed in on this browser, as Supabase's session names them: `account` is their id, null when
+ * no one is (signed out, the session ended, or a code from the authenticator app is still owed). It writes or removes
+ * the marker cookie the head script reads, then draws the page in that person's choice, or light. An id that isn't a
+ * UUID's characters counts as no one.
+ */
+export function setThemeAccount(account: string | null): void {
+  const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+  document.cookie = isAccountId(account)
+    ? `${SIGNED_IN_COOKIE}=${account}; Path=/; Max-Age=${SIGNED_IN_COOKIE_MAX_AGE}; SameSite=Lax${secure}`
+    : `${SIGNED_IN_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax${secure}`;
+  reapply();
+}
+
+/**
+ * Subscribes `listener` to changes of the theme: a choice or a sign-in or sign-out here, a choice made in another tab
+ * (`storage`), and the operating system's mode, which matters while the choice is System. While anyone listens, those changes are applied
  * to the page.
  */
 export function subscribeTheme(listener: () => void): () => void {
   listeners.add(listener);
-  const reapply = () => {
-    applyThemePreference(readThemePreference());
-    notify();
-  };
   const onStorage = (event: StorageEvent) => {
-    if (event.key === null || event.key === THEME_STORAGE_KEY) reapply();
+    if (event.key === null || event.key.startsWith(`${THEME_STORAGE_KEY}:`)) reapply();
   };
   const onSystem = () => {
     if (readThemePreference() === 'system') reapply();

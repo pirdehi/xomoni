@@ -1,6 +1,7 @@
 'use client';
-// The person's choice of theme, Light, Dark or System (#640, ADR-0064), as one radio group: in the site's footer and
-// on the account page. Fluent's RadioGroup gives the keyboard behaviour of a radio group: Tab reaches the chosen
+// The signed-in person's choice of theme, Light, Dark or System (#640, ADR-0064), as one radio group: under Appearance
+// on the account page, the only place the choice is made. Signed out, the site is light, and a choice changes nothing.
+// Fluent's RadioGroup gives the keyboard behaviour of a radio group: Tab reaches the chosen
 // option, the arrow keys move and choose.
 import { Radio, RadioGroup, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import { useId } from 'react';
@@ -26,9 +27,9 @@ const useStyles = makeStyles({
 });
 
 /**
- * The theme switch: a visible label and three radios, the stored choice checked (Light until the person chooses). A
- * choice applies at once, to this page and to every page after it in this browser. `label` names the group; it is
- * "Theme" unless a page says otherwise.
+ * The theme switch: a visible label and three radios, the signed-in person's stored choice checked (Light until they
+ * choose). A choice applies at once, to this page and to every page after it in this browser while they are signed in.
+ * `label` names the group; it is "Theme" unless a page says otherwise.
  */
 export function ThemeSwitch({ label = 'Theme', className }: { label?: string; className?: string }) {
   const s = useStyles();

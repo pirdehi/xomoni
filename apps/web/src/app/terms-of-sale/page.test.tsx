@@ -80,9 +80,6 @@ describe('the terms of sale (#420)', () => {
     expect(main.getAllByRole('link', { name: 'Terms of Use' })[0]).toHaveAttribute('href', '/terms');
     expect(main.getByRole('link', { name: 'Refund Policy' })).toHaveAttribute('href', '/refunds');
     expect(main.getByRole('link', { name: 'risks page' })).toHaveAttribute('href', '/risks');
-    // The page asks for nothing: no form or field in it. The footer's theme switch (#640) is a choice of look, not data.
-    expect(screen.getByRole('main').querySelectorAll('form, input, textarea, select')).toHaveLength(0);
-    expect(container.querySelectorAll('form, textarea, select')).toHaveLength(0);
-    expect([...container.querySelectorAll('input')].every((input) => input.closest('[data-theme-switch]'))).toBe(true);
+    expect(container.querySelectorAll('form, input, textarea, select')).toHaveLength(0);
   });
 });

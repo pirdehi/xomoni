@@ -157,6 +157,22 @@ describe('POST /auth/signout', () => {
     expect(location(response).href).toBe(`${SITE}/`);
   });
 
+  it('removes the theme’s signed-in marker, so the page it lands on is light (#640)', async () => {
+    const response = await signOut('scope=everywhere');
+
+    const marker = response.headers.getSetCookie().find((cookie) => cookie.startsWith('xomoni-signed-in='));
+    expect(marker).toMatch(/^xomoni-signed-in=;/);
+    expect(marker).toMatch(/Max-Age=0/i);
+    expect(marker).toMatch(/Path=\//i);
+  });
+
+  it('leaves the marker alone when it refuses a sign-out from another site (#640)', async () => {
+    const response = await signOut('', { origin: 'https://evil.example' });
+
+    expect(response.status).toBe(403);
+    expect(response.headers.getSetCookie().some((cookie) => cookie.startsWith('xomoni-signed-in='))).toBe(false);
+  });
+
   it('ends every session of the account with ?scope=everywhere (#83)', async () => {
     await signOut('scope=everywhere');
     expect(gateway.signOut).toHaveBeenCalledWith(true);

@@ -5,7 +5,7 @@
 
 One exception since 2026-12-04: the home page's hero, a painting rendered on the server with its own palette and one CSS Module ([ADR-0053](0053-the-home-hero-is-a-painting.md)).
 
-Amended on 2026-12-11 by [ADR-0064](0064-the-website-opens-light-the-person-chooses.md): xomoni.com no longer follows the operating system's theme; it opens light, and the person chooses Light, Dark or System.
+Amended on 2026-12-11 by [ADR-0064](0064-the-website-opens-light-the-person-chooses.md): xomoni.com no longer follows the operating system's theme; it is light for anyone not signed in, and a signed-in person chooses Light, Dark or System on their account page.
 
 ## Context
 

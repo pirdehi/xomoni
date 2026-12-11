@@ -1,177 +1,185 @@
 ---
 task: 640
-title: The website opens light; the person chooses dark
-crud: none (a choice of look kept only in this browser's storage: nothing is sent or saved on a server)
+title: The website is light; a signed-in person chooses dark
+crud: none (a choice of look kept only in this browser's storage, read only while its person is signed in: nothing is sent or saved on a server)
 ---
 
-# The website opens light; the person chooses dark
+# The website is light; a signed-in person chooses dark
 
-xomoni.com opens in the light theme whatever the operating system prefers, and the person chooses Light, Dark or System with the theme switch in the footer or under Appearance on the account page ([ADR-0064](../adr/0064-the-website-opens-light-the-person-chooses.md)). The choice is kept in this browser's `localStorage`, and a script in the page's head draws it before the first paint. Every scenario runs in a browser whose system is in dark mode, unless it says otherwise.
+xomoni.com is light for anyone not signed in, always, whatever this browser stored and whatever the operating system prefers. Only a signed-in person chooses Light, Dark or System, under Appearance on their account page; the footer has no theme control. The choice holds while they are signed in; when they sign out, or the session ends, the site is light again ([ADR-0064](../adr/0064-the-website-opens-light-the-person-chooses.md)). The choice is kept in this browser's `localStorage`, one key per account, and a script in the page's head draws it before the first paint only while the signed-in marker cookie and Supabase's session cookie are both there. Every scenario runs in a browser whose system is in dark mode, unless it says otherwise.
 
 ## S640-01 · happy
 
-- Given a visitor whose computer is in dark mode, who has never chosen a theme
-- When they open /privacy
-- Then the page is light
-- And Light is chosen in the footer's theme switch
+- Given a visitor whose computer is in dark mode, who isn't signed in
+- When they open /privacy, then the home page
+- Then each page is light
+- And the footer has no theme control
 - Test: apps/web/e2e/theme.spec.ts
 
 ## S640-02 · happy
 
-- Given a visitor on /privacy
-- When they choose Dark in the footer's theme switch
-- Then the page turns dark at once, and the choice is kept in this browser
+- Given a signed-in person on their account page
+- When they choose Dark under Appearance
+- Then the page turns dark at once, the choice is kept in this browser under their account
+- And the next page they open is dark, with no theme control in its footer
 - Test: apps/web/e2e/theme.spec.ts
 
 ## S640-03 · happy
 
-- Given a visitor on /terms
+- Given a signed-in person on their account page
 - When they choose System
 - Then the page is dark, as the system is
 - And when the system turns light, the page turns light with it
 - Test: apps/web/e2e/theme.spec.ts
 
-## S640-04 · invalid
+## S640-04 · security
 
-- Given this browser holds an unknown value for the theme ("neon")
-- When the visitor opens /privacy
+- Given a browser that holds a stored Dark, for an account and in the old unkeyed form, and even a leftover signed-in marker, but no session
+- When a visitor opens /privacy, and /terms before any of the site's scripts run
+- Then both pages are light
+- Test: apps/web/e2e/theme.spec.ts
+
+## S640-05 · persistence
+
+- Given a signed-in person who chose Dark
+- When they reload the page, and open /risks in a second tab whose scripts never load
+- Then both are dark from the first paint
+- Test: apps/web/e2e/theme.spec.ts
+
+## S640-06 · cancel
+
+- Given a signed-in person who chose Dark
+- When they sign out
+- Then the page they land on is light, the signed-in marker is gone, and /privacy is light
+- And their choice stays stored in this browser, unread while they are out
+- And when they sign in again, /privacy is dark again
+- Test: apps/web/e2e/theme.spec.ts
+
+## S640-07 · security
+
+- Given a browser with a signed-in marker that names an account with a stored Dark, but no Supabase session
+- When /privacy is drawn before any of the site's scripts run
+- Then it is light: the marker alone signs no one in
+- Test: apps/web/e2e/theme.spec.ts
+
+## S640-08 · security
+
+- Given one person chose Dark on this browser and signed out
+- When another person signs in on the same browser
+- Then the site is light for them, and Light is chosen under their Appearance
+- Test: apps/web/e2e/theme.spec.ts
+
+## S640-09 · invalid
+
+- Given a signed-in person whose stored choice is an unknown value ("neon")
+- When they open /privacy, then their account page
 - Then the page is light, and Light is chosen in the switch
 - Test: apps/web/e2e/theme.spec.ts
 
-## S640-05 · invalid
+## S640-10 · invalid
 
-- Given this browser holds "DARK", in capitals
-- When the visitor opens /privacy
+- Given a signed-in person whose stored choice is "DARK", in capitals, or "dark" written as JSON, in quotes
+- When they open /privacy
 - Then the page is light: only the exact choices count
 - Test: apps/web/e2e/theme.spec.ts
 
-## S640-23 · invalid
+## S640-11 · invalid
 
-- Given this browser holds the choice written as JSON, "dark" in quotes
-- When the visitor opens /privacy
-- Then the page is light, and Light is chosen in the switch
+- Given a signed-in person whose marker cookie is changed to something that isn't an account id ("../../x")
+- When /privacy is drawn before any of the site's scripts run
+- Then it is light, and no stored value is read under that marker
 - Test: apps/web/e2e/theme.spec.ts
 
-## S640-06 · error
+## S640-12 · error
 
-- Given a browser whose storage refuses to give back the theme's value
-- When the visitor opens /privacy
+- Given a signed-in person whose browser storage refuses to give back the theme's value
+- When they open their account page
 - Then the page is light, with no error
 - And choosing Dark still turns the page dark
 - Test: apps/web/e2e/theme.spec.ts
 
-## S640-07 · error
+## S640-13 · error
 
-- Given a visitor who chose Dark
-- When they open /privacy and the site's scripts fail to load
-- Then the page is still dark: the head script drew it before any bundle
+- Given a signed-in person whose browser refuses to save the choice, as a full or private storage may
+- When they choose Dark
+- Then the page still turns dark, and Dark stays chosen in the switch
+- And after a reload the page is light again
 - Test: apps/web/e2e/theme.spec.ts
 
-## S640-08 · error
+## S640-14 · error
 
-- Given a browser whose storage refuses to save the theme, as a full quota does
-- When the visitor chooses Dark on /privacy
-- Then the page turns dark, and the switch shows Dark while the page is open
-- And after a reload it opens light again, as nothing could be kept
-- Test: apps/web/e2e/theme.spec.ts
-
-## S640-09 · error
-
-- Given a visitor who chose System, in a browser that can't say whether its system is dark
+- Given a signed-in person who chose System, in a browser that can't say whether the system is dark
 - When they open /privacy
-- Then the page is light
+- Then the page is light, with no error
 - Test: apps/web/e2e/theme.spec.ts
 
-## S640-10 · security
+## S640-15 · security
 
-- Given a visitor who chose Dark
-- When they open /privacy and reload it
-- Then the page is dark each time, and the Content-Security-Policy and Trusted Types blocked nothing on the page
+- Given the site's Content-Security-Policy and Trusted Types
+- When a signed-in person who chose Dark opens /privacy, and reloads it
+- Then the head script draws the page dark, and nothing on the page is blocked or reported
 - Test: apps/web/e2e/theme.spec.ts
 
-## S640-11 · security
+## S640-16 · security
 
-- Given a visitor on /privacy
-- When they choose Dark and go on to /terms
-- Then no request the browser sends carries the choice, and no cookie holds it
+- Given a signed-in person who chooses Dark
+- When they go on to /terms
+- Then no request carries the choice, and no cookie holds it: it stays in this browser
 - Test: apps/web/e2e/theme.spec.ts
 
-## S640-12 · security
+## S640-17 · empty
 
-- Given a visitor who chose Dark in their browser
-- When another person, in a browser of their own on a dark system, opens /privacy
-- Then that person sees the page light: one browser's choice never reaches another
+- Given a first visit to the home page
+- When it has loaded
+- Then nothing about the theme is stored and no signed-in marker is written, and the page says its choice is Light
 - Test: apps/web/e2e/theme.spec.ts
 
-## S640-13 · empty
+## S640-18 · empty
 
-- Given a first visit, with nothing chosen
-- When the visitor opens the home page
-- Then nothing is written to the browser's storage until they choose
-- And the page says its choice is Light
+- Given a person who just signed in and has never chosen a theme
+- When they open their account page
+- Then the page is light, Light is chosen under Appearance, and nothing is stored
 - Test: apps/web/e2e/theme.spec.ts
 
-## S640-14 · empty
+## S640-19 · cancel
 
-- Given a first visit on a dark system
-- When /terms opens and none of the site's scripts have run
-- Then the first paint is already light
-- Test: apps/web/e2e/theme.spec.ts
-
-## S640-15 · cancel
-
-- Given a visitor who chose Dark on /privacy
+- Given a signed-in person who chose Dark
 - When they choose Light again
 - Then the page turns light, and stays light after a reload
 - Test: apps/web/e2e/theme.spec.ts
 
-## S640-16 · cancel
+## S640-20 · cancel
 
-- Given a visitor who chose System on a dark system
-- When they choose Light, and the system then changes its mode
-- Then the page stays light: it no longer follows the system
+- Given a signed-in person who chose System
+- When they choose Light
+- Then the page is light, and no longer follows the system's changes
 - Test: apps/web/e2e/theme.spec.ts
 
-## S640-17 · a11y
+## S640-21 · a11y
 
-- Given a visitor using only the keyboard on /privacy
-- When they reach the switch and press the right arrow twice
-- Then the focus and the choice move Light, Dark, System, in one radio group named Theme
-- And the page turns dark at Dark
+- Given a signed-in person who uses only the keyboard, on their account page
+- When they move to the switch named Theme and press the right arrow
+- Then Dark is focused and chosen, and the page turns dark
+- And the next arrow chooses System
 - Test: apps/web/e2e/theme.spec.ts
 
-## S640-18 · a11y
+## S640-22 · a11y
 
-- Given /privacy, light and then dark
-- When axe checks the page in each theme
-- Then it finds no serious or critical violation in either
+- Given the account page with the Appearance section
+- When it is checked in light and then in dark
+- Then it has no serious accessibility violation in either theme
 - Test: apps/web/e2e/theme.spec.ts
 
-## S640-19 · browser
+## S640-23 · browser
 
-- Given a visitor on a phone, 390 pixels wide
-- When they scroll to the footer of /privacy and choose Dark
-- Then the switch is on screen and the page turns dark
+- Given a signed-in person on a phone, 390 px wide
+- When they scroll to Appearance on their account page and choose Dark
+- Then the choice is in reach, and the page turns dark
 - Test: apps/web/e2e/theme.spec.ts
 
-## S640-20 · persistence
+## S640-24 · happy
 
-- Given a visitor who chose Dark on /privacy
-- When they reload, follow the footer to /terms, and open /risks in a second tab
-- Then every page is dark, and the second tab's switch shows Dark
-- Test: apps/web/e2e/theme.spec.ts
-
-## S640-21 · persistence
-
-- Given a signed-in person who never chose a theme
-- When they open their account page
-- Then Appearance shows Light chosen, and the page is light
-- And when they choose Dark there, the site's other pages are dark too
-- Test: apps/web/e2e/theme.spec.ts
-
-## S640-22 · happy
-
-- Given the home page, whose sky is a painting
-- When the visitor chooses Dark
-- Then the page's theme is dark, and the painting is exactly as it was in light
+- Given the home page, light for a visitor
+- When a person signs in, chooses Dark and opens the home page
+- Then the page is dark, and the home page's painting looks the same as it did in light
 - Test: apps/web/e2e/theme.spec.ts

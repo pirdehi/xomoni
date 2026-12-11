@@ -64,7 +64,7 @@ describe('the share cards’ words (#513)', () => {
     expect(hub.label).toBe(SERVICES_HUB.eyebrow);
     expect(`${hub.headline} ${hub.accent}`).toBe(`${SERVICES_HUB.headline.lead} ${SERVICES_HUB.headline.em}`);
     // The hub's subline names the three parts of the journey: the card keeps them, word for word.
-    const parts = hub.subline.replace('\n', ' ');
+    const parts = hub.subline.split('\n').join(' ');
     expect(SERVICES_HUB.subline.toLowerCase()).toContain(parts.toLowerCase().replace(/\.$/, ''));
     expect(hub.facts).toEqual(SERVICES.map((service) => service.name));
   });

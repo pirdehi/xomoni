@@ -35,7 +35,7 @@ Measured on 2026-12-11 (runs 48716720701, 48718835949, 48719995660, 48724939264)
 | `verify` | ~10 min | 13 min | Lint, types, every unit test with coverage. Runs beside the browser tests, never in front of them. |
 | `build-site` | ~1.5 min | — | The website's production build, once for every website shard (#590). |
 | `database` | ~2 min, or a few seconds | — | Its checks run only when the pull request changes what they read (#665); the gate otherwise passes at once. |
-| One browser-test shard | 12–20 min | 25 min | Setup ~2 min before #665 (npm ci 20–25 s, `supabase start` 77–85 s, Chromium from cache 15–30 s, the build's download), then the tests: one worker per website shard (#651). Since #665 Supabase starts in the background beside the rest, its images and `node_modules` come from the cache: see below. |
+| One browser-test shard | 12–20 min | 25 min | Setup about 1.5 min (website) or 30–45 s (extension) since #665, about 2 min before: see below. Then the tests: one worker per website shard (#651). |
 | Vercel preview | 1–2 min | — | Only when the website changed. |
 | Vercel production | 0.5–2 min | — | After the merge. |
 
@@ -43,16 +43,16 @@ A website pull request asks for about 15 jobs: `verify`, `database`, `changes`, 
 
 ### A shard's setup (#665)
 
-Measured on run 48731538378, `e2e (website-1)`, before #665: two minutes from the job's start to its first test.
+From the job's start to its first test: before #665, website shards 103–161 s, extension shards 42–66 s (run 48731538378); since, website 82–94 s, extension 27–45 s (runs 48749830578 and 48753786370).
 
 | Step | Before | Since #665 |
 | --- | --- | --- |
-| `npm ci` | 20–28 s | `node_modules` restored from the cache `build-site` keeps per lockfile and Node; `npm ci` only without it |
-| `supabase start` | 77 s: 17 s pulling six images from Docker Hub, 20 s starting Postgres, 15 s pulling `storage-api` for its migrations, 12 s starting the containers | Started in the background first, beside the install, the build's download and Chromium's; its images loaded from the cache `e2e (website-1)` keeps per CLI version and `supabase/config.toml`, pulled without it |
+| `npm ci` | 16–28 s | 5–12 s: `node_modules` restored from the cache `build-site` keeps per lockfile and Node; `npm ci` only without it |
+| `supabase start` | 60–85 s: 17 s pulling six images from Docker Hub, 20 s starting Postgres, 15 s pulling `storage-api` alone for its migrations, 12 s starting the containers | About 85 s, started in the background right after the checkout, beside the install, the build's download and Chromium's, with `storage-api` pulled beside the other images. It is now the whole setup. Caching the images was slower than pulling them: 105–117 s per shard instead of 82–94 s (ADR-0055, decision 15) |
 | Chromium | 14–30 s (cached since #649, `install-deps` from apt) | Unchanged, beside Supabase's start |
 | The build's download | 1–2 s | Unchanged |
 
-The `database` job runs only when the pull request changes what it reads.
+`build-site` and `database-checks` restore `node_modules` too, and reach their first step in 12–13 s instead of 37–39 s. The `database` job runs only when the pull request changes what it reads.
 
 ### Why pull requests used to wait
 

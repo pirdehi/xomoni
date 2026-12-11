@@ -192,9 +192,8 @@ describe('the browser tests, in parts behind the e2e and e2e-edge gates (#412, #
         /SUITE: \$\{\{ matrix\.suite \}\}\n\s+SHARD: \$\{\{ matrix\.shard \}\}\n\s+XOMONI_E2E_PREBUILT: '1'/,
       );
       // Each website shard starts a Supabase of its own and the site build-site built; the extension's need neither.
-      // The CLI, its images from the cache, its start in the background and the wait for it (#665), the build's
-      // download and unpacking.
-      assert.equal((job.match(/^ {8}if: matrix\.suite == 'website'$/gm) ?? []).length, 6);
+      // The CLI, its start in the background and the wait for it (#665), the build's download and unpacking.
+      assert.equal((job.match(/^ {8}if: matrix\.suite == 'website'$/gm) ?? []).length, 5);
       assert.match(job, /^ {10}name: site-build$/m);
       assert.match(job, /run: tar -C apps\/web -xzf "\$RUNNER_TEMP\/site\/site\.tar\.gz"/);
       assert.match(job, /name: playwright-report-(edge-)?\$\{\{ matrix\.part \}\}/);
@@ -405,7 +404,6 @@ describe('the setup of each browser-test shard (#665)', () => {
   const SHARDS = ['  e2e-parts:', '  e2e-edge-parts:'];
   const NODE_MODULES_KEY =
     "key: node-modules-${{ runner.os }}-node-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}";
-  const IMAGES_KEY = "key: supabase-images-${{ runner.os }}-cli-2.116.0-${{ hashFiles('supabase/config.toml') }}";
 
   /** The lines of the step whose first line contains `marker`, up to the next step. */
   function step(job, marker) {
@@ -422,7 +420,6 @@ describe('the setup of each browser-test shard (#665)', () => {
       const job = block(ci, shard);
       const order = [
         'supabase/setup-cli@',
-        'id: supabase-images',
         'Start Supabase in the background',
         'actions/setup-node@',
         'id: node-modules',
@@ -458,8 +455,23 @@ describe('the setup of each browser-test shard (#665)', () => {
       );
   });
 
+  /** `supabase services` as CLI 2.116.0 prints it, cut to two services. */
+  const SERVICES = JSON.stringify({
+    services: [
+      { name: 'supabase/postgres', local: '17.6.1.165', remote: '' },
+      { name: 'supabase/storage-api', local: 'v1.70.3', remote: '' },
+    ],
+    message: '',
+  });
+
   /** Runs a shard's start script, then its wait script, with fake docker, supabase and sleep; returns what happened. */
-  function startAndWait({ start = true, images = false, starts = true, loads = true } = {}) {
+  function startAndWait({
+    start = true,
+    starts = true,
+    services = SERVICES,
+    registry = 'docker.io',
+    pull = false,
+  } = {}) {
     const job = block(ci, '  e2e-parts:');
     const [startScript] = runScripts(step(job, 'Start Supabase in the background'));
     const [waitScript] = runScripts(step(job, 'name: Wait for Supabase'));
@@ -471,15 +483,12 @@ describe('the setup of each browser-test shard (#665)', () => {
       mkdirSync(temp);
       const calls = join(dir, 'calls');
       writeFileSync(calls, '');
-      if (images) writeFileSync(join(temp, 'supabase-images.tar'), 'images');
-      writeFileSync(
-        join(bin, 'docker'),
-        `#!/bin/sh\necho "docker $*" >> ${calls}\n${loads ? 'echo "Loaded image: supabase/postgres"' : 'exit 1'}\n`,
-        { mode: 0o755 },
-      );
+      writeFileSync(join(dir, 'services'), services);
+      writeFileSync(join(bin, 'docker'), `#!/bin/sh\necho "docker $*" >> ${calls}\n`, { mode: 0o755 });
       writeFileSync(
         join(bin, 'supabase'),
-        `#!/bin/sh\necho "supabase $1" >> ${calls}\necho "Started supabase local development setup."\n${starts ? 'exit 0' : 'exit 1'}\n`,
+        `#!/bin/sh\necho "supabase $1" >> ${calls}\nif [ "$1" = services ]; then cat ${join(dir, 'services')}; exit 0; fi\n` +
+          `echo "Started supabase local development setup."\n${starts ? 'exit 0' : 'exit 1'}\n`,
         { mode: 0o755 },
       );
       // Waits a little for real while the start runs. When nothing was started, the five minutes are three quick turns.
@@ -488,41 +497,42 @@ describe('the setup of each browser-test shard (#665)', () => {
       });
       if (!start) writeFileSync(join(bin, 'seq'), '#!/bin/sh\necho 1; echo 2; echo 3\n', { mode: 0o755 });
       const env = { PATH: `${bin}:${process.env.PATH}`, RUNNER_TEMP: temp };
+      if (registry) env.SUPABASE_INTERNAL_IMAGE_REGISTRY = registry;
       if (start) assert.equal(spawnSync('bash', ['-e', '-c', startScript], { env }).status, 0);
       const waited = spawnSync('bash', ['-e', '-c', waitScript], { encoding: 'utf8', env });
-      return {
-        status: waited.status,
-        output: waited.stdout + waited.stderr,
-        calls: readFileSync(calls, 'utf8').trim().split('\n').filter(Boolean),
-        tarLeft: readdirSync(temp).includes('supabase-images.tar'),
-      };
+      // The pre-pull runs beside the start, and may still be on its way when the start is done: give it 3 seconds.
+      const read = () => readFileSync(calls, 'utf8').trim().split('\n').filter(Boolean).sort();
+      for (let i = 0; pull && i < 60 && !read().some((call) => call.startsWith('docker')); i++)
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+      return { status: waited.status, output: waited.stdout + waited.stderr, calls: read() };
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   }
 
-  it('pulls the images itself when the cache had none, and goes on once Supabase is up', () => {
-    const { status, output, calls } = startAndWait();
+  it('pulls storage-api beside the start, from the registry the CLI uses, and goes on once Supabase is up', () => {
+    const { status, output, calls } = startAndWait({ pull: true });
     assert.equal(status, 0, output);
-    assert.deepEqual(calls, ['supabase start']);
+    assert.deepEqual(calls, [
+      'docker pull -q docker.io/supabase/storage-api:v1.70.3',
+      'supabase services',
+      'supabase start',
+    ]);
     assert.match(output, /Started supabase local development setup\.\n.*supabase start ok/);
+    // Without the variable, the CLI's own default registry.
+    assert.ok(
+      startAndWait({ registry: '', pull: true }).calls.includes(
+        'docker pull -q public.ecr.aws/supabase/storage-api:v1.70.3',
+      ),
+    );
   });
 
-  it('loads the cached images before the start, then frees their disk', () => {
-    const { status, output, calls, tarLeft } = startAndWait({ images: true });
-    assert.equal(status, 0, output);
-    assert.equal(calls.length, 2);
-    assert.match(calls[0], /^docker load -q -i .*\/supabase-images\.tar$/);
-    assert.equal(calls[1], 'supabase start');
-    assert.match(output, /images loaded/);
-    assert.equal(tarLeft, false);
-  });
-
-  it('still starts, pulling, when the cached images don’t load', () => {
-    const { status, output, calls } = startAndWait({ images: true, loads: false });
-    assert.equal(status, 0, output);
-    assert.equal(calls.at(-1), 'supabase start');
-    assert.match(output, /::warning::docker load failed: Supabase pulls its images/);
+  it('starts as before, letting the CLI pull storage-api, when the services can’t be read', () => {
+    for (const services of ['', 'not json', JSON.stringify({ services: [] })]) {
+      const { status, output, calls } = startAndWait({ services });
+      assert.equal(status, 0, output);
+      assert.deepEqual(calls, ['supabase services', 'supabase start'], services);
+    }
   });
 
   it('fails the shard, with the output of the start, when Supabase didn’t start or never finished', () => {
@@ -535,30 +545,8 @@ describe('the setup of each browser-test shard (#665)', () => {
     assert.match(never.output, /::error::Supabase didn't start in 5 minutes/);
   });
 
-  it('caches the images by the CLI version and the config, and only one shard saves them, after its tests', () => {
-    for (const shard of SHARDS) {
-      const job = block(ci, shard);
-      const restore = step(job, 'id: supabase-images');
-      assert.match(restore, /uses: actions\/cache\/restore@/);
-      assert.ok(restore.includes(IMAGES_KEY), shard);
-      assert.match(restore, /path: \$\{\{ runner\.temp \}\}\/supabase-images\.tar/);
-    }
-    // The CLI the key names is the one the shards install.
-    assert.equal((block(ci, '  e2e-parts:').match(/^ {10}version: 2\.116\.0$/gm) ?? []).length, 1);
-    const job = block(ci, '  e2e-parts:');
-    const keep = step(job, "name: Keep Supabase's images for the next runs");
-    assert.match(
-      keep,
-      /if: \$\{\{ !cancelled\(\) && matrix\.part == 'website-1' && steps\.supabase-images\.outputs\.cache-hit != 'true' \}\}/,
-    );
-    assert.match(keep, /continue-on-error: true/);
-    assert.match(keep, /docker save -o "\$RUNNER_TEMP\/supabase-images\.tar"/);
-    assert.ok(job.indexOf('Keep Supabase') > job.indexOf('name: Browser tests'), 'saved after the tests');
-    const save = step(job, 'actions/cache/save@');
-    assert.match(save, /if: \$\{\{ !cancelled\(\) && steps\.images-saved\.outcome == 'success' \}\}/);
-    assert.match(save, /key: \$\{\{ steps\.supabase-images\.outputs\.cache-primary-key \}\}/);
-    // Edge reads the cache and writes nothing.
-    assert.doesNotMatch(block(ci, '  e2e-edge-parts:'), /cache\/save@|docker save/);
+  it('caches no Docker image: a cache restore and docker load were slower than the pull (#665)', () => {
+    for (const shard of SHARDS) assert.doesNotMatch(block(ci, shard), /docker (save|load)|supabase-images/, shard);
   });
 
   it('restores node_modules by the lockfile and Node, and runs npm ci only without them', () => {

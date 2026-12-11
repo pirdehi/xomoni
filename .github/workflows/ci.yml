@@ -265,22 +265,16 @@ jobs:
         if: matrix.suite == 'website'
         with:
           version: 2.116.0
-      # Its images, saved by a shard of an earlier run (below) for this CLI and config; without them it pulls them.
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        id: supabase-images
-        if: matrix.suite == 'website'
-        with:
-          path: ${{ runner.temp }}/supabase-images.tar
-          key: supabase-images-${{ runner.os }}-cli-2.116.0-${{ hashFiles('supabase/config.toml') }}
       - name: Start Supabase in the background (Auth, Postgres, Realtime, Mailpit)
         if: matrix.suite == 'website'
         run: |
           (
             date -u +"%T starting"
-            if [ -f "$RUNNER_TEMP/supabase-images.tar" ]; then
-              docker load -q -i "$RUNNER_TEMP/supabase-images.tar" || echo "::warning::docker load failed: Supabase pulls its images"
-              rm -f "$RUNNER_TEMP/supabase-images.tar"
-              date -u +"%T images loaded"
+            # storage-api runs only for its migrations, and the CLI pulls it alone once Postgres is up: pull it now,
+            # beside the other images. When its name can't be read, the CLI pulls it as before.
+            storage="$(supabase services 2>/dev/null | jq -r '.services[] | select(.name == "supabase/storage-api") | "\(.name):\(.local)"' 2>/dev/null || true)"
+            if [ -n "$storage" ]; then
+              { docker pull -q "${SUPABASE_INTERNAL_IMAGE_REGISTRY:-public.ecr.aws}/$storage" > /dev/null 2>&1 && date -u +"%T $storage pulled"; } &
             fi
             if supabase start -x studio,imgproxy,storage-api,edge-runtime,logflare,vector,supavisor,postgres-meta; then result=ok; else result=failed; fi
             date -u +"%T supabase start $result"
@@ -362,21 +356,6 @@ jobs:
           name: playwright-report-${{ matrix.part }}
           path: apps/web/playwright-report
           retention-days: 7
-      # When the cache had no images, one shard keeps them for the next runs, after its tests so they don't wait.
-      - name: Keep Supabase's images for the next runs
-        id: images-saved
-        if: ${{ !cancelled() && matrix.part == 'website-1' && steps.supabase-images.outputs.cache-hit != 'true' }}
-        continue-on-error: true
-        run: |
-          docker image ls
-          docker save -o "$RUNNER_TEMP/supabase-images.tar" $(docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -v '<none>')
-          ls -l "$RUNNER_TEMP/supabase-images.tar"
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: ${{ !cancelled() && steps.images-saved.outcome == 'success' }}
-        continue-on-error: true
-        with:
-          path: ${{ runner.temp }}/supabase-images.tar
-          key: ${{ steps.supabase-images.outputs.cache-primary-key }}
 
   # The merge gate of the browser tests. It runs even when a part failed or was cancelled, so the check is never
   # skipped, which branch protection would count as passed. It passes when `changes` decided and every part it asked for
@@ -434,22 +413,16 @@ jobs:
         if: matrix.suite == 'website'
         with:
           version: 2.116.0
-      # Its images, saved by a shard of an earlier run (below) for this CLI and config; without them it pulls them.
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        id: supabase-images
-        if: matrix.suite == 'website'
-        with:
-          path: ${{ runner.temp }}/supabase-images.tar
-          key: supabase-images-${{ runner.os }}-cli-2.116.0-${{ hashFiles('supabase/config.toml') }}
       - name: Start Supabase in the background (Auth, Postgres, Realtime, Mailpit)
         if: matrix.suite == 'website'
         run: |
           (
             date -u +"%T starting"
-            if [ -f "$RUNNER_TEMP/supabase-images.tar" ]; then
-              docker load -q -i "$RUNNER_TEMP/supabase-images.tar" || echo "::warning::docker load failed: Supabase pulls its images"
-              rm -f "$RUNNER_TEMP/supabase-images.tar"
-              date -u +"%T images loaded"
+            # storage-api runs only for its migrations, and the CLI pulls it alone once Postgres is up: pull it now,
+            # beside the other images. When its name can't be read, the CLI pulls it as before.
+            storage="$(supabase services 2>/dev/null | jq -r '.services[] | select(.name == "supabase/storage-api") | "\(.name):\(.local)"' 2>/dev/null || true)"
+            if [ -n "$storage" ]; then
+              { docker pull -q "${SUPABASE_INTERNAL_IMAGE_REGISTRY:-public.ecr.aws}/$storage" > /dev/null 2>&1 && date -u +"%T $storage pulled"; } &
             fi
             if supabase start -x studio,imgproxy,storage-api,edge-runtime,logflare,vector,supavisor,postgres-meta; then result=ok; else result=failed; fi
             date -u +"%T supabase start $result"

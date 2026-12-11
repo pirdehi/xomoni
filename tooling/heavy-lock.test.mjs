@@ -8,7 +8,7 @@ import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { setTimeout as wait } from 'node:timers/promises';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { HELD_ENV, acquire, describeHolder, holder, isAlive, lockDir, skipReason } from './heavy-lock.mjs';
 
 const TOOLING = resolve(dirname(fileURLToPath(import.meta.url)));
@@ -32,15 +32,25 @@ function options(lines = [], extra = {}) {
  * `holdMs`, then gives it back and exits; with `holdMs` null it holds it until it is killed.
  */
 function otherRun(label, holdMs) {
+  // A fixed script: its inputs come from the environment, so nothing is pasted into the code it runs.
   const script = `
     import { writeFileSync } from 'node:fs';
-    import { acquire } from ${JSON.stringify(LIB)};
-    const handle = acquire(${JSON.stringify(label)}, { dir: ${JSON.stringify(dir)}, poll: 50, log: () => {} });
-    writeFileSync(${JSON.stringify(join(dir, `${label}.got`))}, String(Date.now()));
-    if (${JSON.stringify(holdMs)} !== null) setTimeout(() => { handle.release(); process.exit(0); }, ${JSON.stringify(holdMs ?? 0)});
+    const { XOMONI_TEST_LIB: lib, XOMONI_TEST_LABEL: label, XOMONI_TEST_DIR: dir, XOMONI_TEST_GOT: got, XOMONI_TEST_HOLD: hold } = process.env;
+    const { acquire } = await import(lib);
+    const handle = acquire(label, { dir, poll: 50, log: () => {} });
+    writeFileSync(got, String(Date.now()));
+    if (hold) setTimeout(() => { handle.release(); process.exit(0); }, Number(hold));
     else setInterval(() => {}, 1000);
   `;
-  return spawn(process.execPath, ['--input-type=module', '-e', script], { env: LOCAL, stdio: 'ignore' });
+  const env = {
+    ...LOCAL,
+    XOMONI_TEST_LIB: pathToFileURL(LIB).href,
+    XOMONI_TEST_LABEL: label,
+    XOMONI_TEST_DIR: dir,
+    XOMONI_TEST_GOT: join(dir, `${label}.got`),
+    XOMONI_TEST_HOLD: holdMs === null ? '' : String(holdMs ?? 0),
+  };
+  return spawn(process.execPath, ['--input-type=module', '-e', script], { env, stdio: 'ignore' });
 }
 
 /** Waits until `path` exists, or fails after 10 seconds. */

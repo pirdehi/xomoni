@@ -2,7 +2,7 @@
 // The page of a place of My brand that is coming (#630): My Calendar and My Content. Short and honest: what the place
 // will hold, that it isn't open yet and holds nothing, and what there is today instead. No sample, no made-up data, and
 // no date. On Fluent UI (ADR-0019).
-import { Badge, makeStyles } from '@fluentui/react-components';
+import { Badge, makeStyles, mergeClasses } from '@fluentui/react-components';
 import { ButtonLink } from '@/shared/ui/links';
 import type { ComingPlaceId } from '../domain/menu';
 import { BRAND_ROUTES } from '../domain/routes';
@@ -20,6 +20,9 @@ export interface ComingPage {
 const useStyles = makeStyles({
   // Touch targets of at least 44 px where the phone's menus are (#565).
   touch: { '@media (max-width: 1023.98px)': { minHeight: '44px' } },
+  // A button's words stay on one line, and the longest here is wider than the card on a 360 px phone: they wrap
+  // inside the card instead of widening the page.
+  wrap: { maxWidth: '100%', whiteSpace: 'normal', textAlign: 'center' },
 });
 
 /** Where a person's posts on X are today: Tools for X's Content (`modules/dashboard`'s `/dashboard/content`). */
@@ -95,7 +98,7 @@ export function ComingPlace({ place }: { place: ComingPlaceId }) {
               key={link.href}
               href={link.href}
               appearance={index === 0 ? 'primary' : 'secondary'}
-              className={own.touch}
+              className={mergeClasses(own.touch, own.wrap)}
             >
               {link.label}
             </ButtonLink>

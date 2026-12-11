@@ -383,6 +383,7 @@ The website is the product, and later the mobile app. After sign-in, a person's 
 | ✅ | Sky material in the console: Xomoni's design system and design material in one place, with the design canvas, the rules decided, the sky material being drawn, the material in use today, the approved components and what is still open | [#643](https://github.com/pirdehi/xomoni/issues/643) | [#644](https://github.com/pirdehi/xomoni/pull/644) |
 | 🔄 | Technical doc in the console: the project's technical documentation for developers (stack, website, extension, backend, testing, CI/CD, releases, deployment, conventions), `docs/TECHNICAL.md` drawn in the sidebar's *Technical doc* | [#646](https://github.com/pirdehi/xomoni/issues/646) | [#647](https://github.com/pirdehi/xomoni/pull/647) |
 | ✅ | Sky material, Xomoni's own design system, in code: its tokens, Fluent restyled on them (night, mist, ink, 4/28/44 corners, the lift, the focus ring), Gloock, Onest and Vazirmatn in place of Geist, Fraunces and Inter, its 46 icons, and a check that refuses the AI-default look; the painting unchanged, the extension untouched | [#645](https://github.com/pirdehi/xomoni/issues/645) | [#648](https://github.com/pirdehi/xomoni/pull/648) |
+| ✅ | Sidebar: My Channels replaces Tools for X: Report across all channels, X as a disclosure that holds its places, and LinkedIn and Instagram marked Soon with pages that hold nothing yet | [#676](https://github.com/pirdehi/xomoni/issues/676) | [#678](https://github.com/pirdehi/xomoni/pull/678) |
 
 ## Phase 23 · Five tests, basic and advanced 🔄
 

@@ -487,7 +487,10 @@ describe('the setup of each browser-test shard (#665)', () => {
       writeFileSync(join(bin, 'docker'), `#!/bin/sh\necho "docker $*" >> ${calls}\n`, { mode: 0o755 });
       writeFileSync(
         join(bin, 'supabase'),
-        `#!/bin/sh\necho "supabase $1" >> ${calls}\nif [ "$1" = services ]; then cat ${join(dir, 'services')}; exit 0; fi\n` +
+        // As the CLI does without a login: JSON only when asked for it, a table otherwise.
+        `#!/bin/sh\necho "supabase $1" >> ${calls}\nif [ "$1" = services ]; then\n` +
+          `  if [ "$2 $3" = "--output-format json" ]; then cat ${join(dir, 'services')}; else echo 'SERVICE IMAGE | LOCAL'; fi\n` +
+          `  exit 0\nfi\n` +
           `echo "Started supabase local development setup."\n${starts ? 'exit 0' : 'exit 1'}\n`,
         { mode: 0o755 },
       );

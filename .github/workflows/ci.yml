@@ -272,7 +272,7 @@ jobs:
             date -u +"%T starting"
             # storage-api runs only for its migrations, and the CLI pulls it alone once Postgres is up: pull it now,
             # beside the other images. When its name can't be read, the CLI pulls it as before.
-            storage="$(supabase services 2>/dev/null | jq -r '.services[] | select(.name == "supabase/storage-api") | "\(.name):\(.local)"' 2>/dev/null || true)"
+            storage="$(supabase services --output-format json 2>/dev/null | jq -r '.services[] | select(.name == "supabase/storage-api") | "\(.name):\(.local)"' 2>/dev/null || true)"
             if [ -n "$storage" ]; then
               { docker pull -q "${SUPABASE_INTERNAL_IMAGE_REGISTRY:-public.ecr.aws}/$storage" > /dev/null 2>&1 && date -u +"%T $storage pulled"; } &
             fi
@@ -420,7 +420,7 @@ jobs:
             date -u +"%T starting"
             # storage-api runs only for its migrations, and the CLI pulls it alone once Postgres is up: pull it now,
             # beside the other images. When its name can't be read, the CLI pulls it as before.
-            storage="$(supabase services 2>/dev/null | jq -r '.services[] | select(.name == "supabase/storage-api") | "\(.name):\(.local)"' 2>/dev/null || true)"
+            storage="$(supabase services --output-format json 2>/dev/null | jq -r '.services[] | select(.name == "supabase/storage-api") | "\(.name):\(.local)"' 2>/dev/null || true)"
             if [ -n "$storage" ]; then
               { docker pull -q "${SUPABASE_INTERNAL_IMAGE_REGISTRY:-public.ecr.aws}/$storage" > /dev/null 2>&1 && date -u +"%T $storage pulled"; } &
             fi

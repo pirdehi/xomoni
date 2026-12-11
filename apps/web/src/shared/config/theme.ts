@@ -84,6 +84,7 @@ export function resolveTheme(preference: ThemePreference, systemDark: boolean): 
  * `parseThemePreference` and `resolveTheme` in plain ES5, as it runs before any bundle; the tests run it against them.
  * Not signed in, or storage that can't be read, as in some private windows, draws light. It is parser-inserted inline
  * script, which the Content-Security-Policy allows (`script-src 'unsafe-inline'`, ADR-0014) and Trusted Types don't
- * cover.
+ * cover. It is one literal, with the cookie names, the storage key and the media query written out rather than built
+ * from the constants above, so no value is ever turned into code; its tests hold it to them.
  */
-export const THEME_SCRIPT = `(function(){var p=null,c='';try{c=document.cookie;}catch(e){}var m=new RegExp(${JSON.stringify(MARKER_PATTERN)}).exec(c);if(m&&new RegExp(${JSON.stringify(SESSION_PATTERN)}).test(c)){try{p=window.localStorage.getItem(${JSON.stringify(`${THEME_STORAGE_KEY}:`)}+m[1]);}catch(e){}}if(p!=='dark'&&p!=='system'){p='light';}var d=p==='dark';if(p==='system'){try{d=window.matchMedia(${JSON.stringify(DARK_SYSTEM_QUERY)}).matches;}catch(e){}}var r=document.documentElement;r.setAttribute('data-theme',d?'dark':'light');r.setAttribute('data-theme-preference',p);})();`;
+export const THEME_SCRIPT = String.raw`(function(){var p=null,c='';try{c=document.cookie;}catch(e){}var m=/(?:^|;\s*)xomoni-signed-in=([0-9a-f-]{1,64})(?:;|$)/.exec(c);if(m&&/(?:^|;\s*)sb-[^=;]+-auth-token(?:\.0)?=[^;]/.test(c)){try{p=window.localStorage.getItem("xomoni-theme:"+m[1]);}catch(e){}}if(p!=='dark'&&p!=='system'){p='light';}var d=p==='dark';if(p==='system'){try{d=window.matchMedia("(prefers-color-scheme: dark)").matches;}catch(e){}}var r=document.documentElement;r.setAttribute('data-theme',d?'dark':'light');r.setAttribute('data-theme-preference',p);})();`;

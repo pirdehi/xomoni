@@ -1,10 +1,12 @@
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import {
+  DARK_SYSTEM_QUERY,
   DEFAULT_THEME_PREFERENCE,
   SIGNED_IN_COOKIE,
   THEME_PREFERENCES,
   THEME_SCRIPT,
+  THEME_STORAGE_KEY,
   isAccountId,
   parseThemePreference,
   resolveTheme,
@@ -173,5 +175,13 @@ describe('the head script', () => {
 
   it('can be written as a script element’s text as it is: nothing in it ends the element or opens a comment', () => {
     expect(THEME_SCRIPT).not.toMatch(/<\/script|<!--/i);
+  });
+
+  it('is one literal that names the same cookie, storage key and media query as the constants', () => {
+    // Written out rather than built from them, so no value becomes code; these hold the two to each other.
+    expect(THEME_SCRIPT).toContain(`${SIGNED_IN_COOKIE}=([0-9a-f-]{1,64})`);
+    expect(THEME_SCRIPT).toContain('-auth-token(?:\\.0)?=');
+    expect(THEME_SCRIPT).toContain(JSON.stringify(`${THEME_STORAGE_KEY}:`));
+    expect(THEME_SCRIPT).toContain(JSON.stringify(DARK_SYSTEM_QUERY));
   });
 });

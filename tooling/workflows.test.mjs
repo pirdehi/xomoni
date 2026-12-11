@@ -523,7 +523,10 @@ describe('the setup of each browser-test shard (#665)', () => {
       'supabase services',
       'supabase start',
     ]);
-    assert.match(output, /Started supabase local development setup\.\n.*supabase start ok/);
+    // The pre-pull's own line may land anywhere in between: it runs beside the start.
+    assert.match(output, /Started supabase local development setup\.\n/);
+    assert.match(output, /\d\d:\d\d:\d\d supabase start ok\n/);
+    assert.ok(output.indexOf('Started supabase') < output.indexOf('supabase start ok'));
     // Without the variable, the CLI's own default registry.
     assert.ok(
       startAndWait({ registry: '', pull: true }).calls.includes(

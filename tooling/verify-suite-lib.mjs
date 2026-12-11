@@ -8,14 +8,14 @@ import { join } from 'node:path';
 import { EXTENSION_PACKAGING, WEBSITE_BUILD } from './verify-changed-lib.mjs';
 
 /**
- * The groups, in the order CI lists them, each with what it holds. Their run times decide the split: in run
- * 48737305817, lint took 109 s, the website's unit tests 192 s, and everything else about as long as those, so three
- * runners end together. A fourth would end no sooner than the website's tests.
+ * The groups, in the order CI lists them, each with what it holds. Their run times decide the split. On one runner each
+ * (run 48746629636): lint 164 s, the website's unit tests 201 s, the extension's and the packages' 155 s, the rest
+ * 156 s. None of the first three can be cut, and two of them in one part would take about 5 minutes, so four parts.
  */
 export const GROUPS = Object.freeze({
-  checks:
-    'the rest: formatting, types, quick checks, tooling tests, the extension, the other unit tests, the site build',
+  checks: 'formatting, types, the quick checks, tooling tests, the extension and its packaging, the website build',
   lint: 'lint and code documentation, type-aware, on every file',
+  unit: "the extension's and the packages' unit tests, each with its coverage thresholds",
   'web-unit': "the website's unit and component tests, with its coverage thresholds",
 });
 
@@ -47,7 +47,7 @@ export function readWorkspaces(root) {
 /**
  * The unit tests with coverage, one step per workspace that has a `test` script: `npm run test -w <folder>`, the
  * workspace's own script, which carries its coverage thresholds, as the root's `npm test` runs it for every workspace.
- * The website's go to the `web-unit` group, the others to `checks`.
+ * The website's go to the `web-unit` group, the others to `unit`.
  */
 export function unitSteps(workspaces) {
   return workspaces
@@ -56,7 +56,7 @@ export function unitSteps(workspaces) {
       Object.freeze({
         label: `Unit tests and coverage: ${dir}`,
         command: npmRun('test', '-w', dir),
-        group: dir === WEB_WORKSPACE ? 'web-unit' : 'checks',
+        group: dir === WEB_WORKSPACE ? 'web-unit' : 'unit',
       }),
     );
 }

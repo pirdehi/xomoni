@@ -143,14 +143,19 @@ describe("the groups CI's verify runs side by side (#662)", () => {
     }
   });
 
-  it("split the slow steps apart: lint alone, the website's unit tests alone, everything else together", () => {
-    assert.deepEqual(Object.keys(GROUPS), ['checks', 'lint', 'web-unit']);
+  it("split the slow steps apart: lint, the website's unit tests, the other unit tests, and the rest", () => {
+    assert.deepEqual(Object.keys(GROUPS), ['checks', 'lint', 'unit', 'web-unit']);
     assert.deepEqual(labels(stepsOf(SUITE, 'lint')), ['Lint and code documentation']);
     assert.deepEqual(labels(stepsOf(SUITE, 'web-unit')), [`Unit tests and coverage: ${WEB_WORKSPACE}`]);
-    assert.ok(labels(stepsOf(SUITE, 'checks')).includes('Unit tests and coverage: apps/extension'));
+    assert.deepEqual(
+      labels(stepsOf(SUITE, 'unit')),
+      TESTED.filter(({ dir }) => dir !== WEB_WORKSPACE).map(({ dir }) => `Unit tests and coverage: ${dir}`),
+    );
+    assert.ok(labels(stepsOf(SUITE, 'unit')).includes('Unit tests and coverage: apps/extension'));
+    assert.ok(stepsOf(SUITE, 'checks').every(({ label }) => !label.startsWith('Unit tests')));
   });
 
-  it("send a new workspace's tests to checks, and none for a workspace without tests", () => {
+  it("send a new workspace's tests to unit, and none for a workspace without tests", () => {
     const steps = unitSteps([
       { dir: 'apps/web', scripts: ['test'] },
       { dir: 'packages/new', scripts: ['typecheck', 'test'] },
@@ -160,13 +165,13 @@ describe("the groups CI's verify runs side by side (#662)", () => {
       steps.map(({ label, group }) => [label, group]),
       [
         ['Unit tests and coverage: apps/web', 'web-unit'],
-        ['Unit tests and coverage: packages/new', 'checks'],
+        ['Unit tests and coverage: packages/new', 'unit'],
       ],
     );
   });
 
   it('refuse a group that does not exist', () => {
-    assert.throws(() => stepsOf(SUITE, 'unit'), /no group "unit"; the groups are checks, lint, web-unit/);
+    assert.throws(() => stepsOf(SUITE, 'units'), /no group "units"; the groups are checks, lint, unit, web-unit/);
     assert.throws(() => stepsOf(SUITE, 'toString'), /no group "toString"/);
   });
 });
@@ -199,7 +204,7 @@ describe("verify's arguments (#662)", () => {
       encoding: 'utf8',
     });
     assert.equal(run.status, 2);
-    assert.match(run.stderr, /verify: no group "nope"; the groups are checks, lint, web-unit\./);
+    assert.match(run.stderr, /verify: no group "nope"; the groups are checks, lint, unit, web-unit\./);
     assert.doesNotMatch(run.stdout, /━━/);
   });
 });

@@ -622,7 +622,7 @@ Locally the website's browser tests run `next dev`; CI builds the site for produ
                 │
                 ▼
          pull request on GitHub
-                │   ci.yml: verify (3 parts, builds included) · database · changes · build-site · e2e (shards) · e2e-edge (gate)
+                │   ci.yml: verify (4 parts, builds included) · database · changes · build-site · e2e (shards) · e2e-edge (gate)
                 │   pr-policy.yml: pr-policy · dependency-review
                 │   Vercel: preview deployment of the branch (when the website changed)
                 ▼
@@ -645,7 +645,7 @@ The account runs at most **20 jobs at once** across every workflow, and a pull r
 
 `npm install` points git at [`.githooks`](../.githooks/pre-push) (`tooling/install-git-hooks.mjs`, skipped on CI and Vercel). The **pre-push hook** clears the `GIT_*` variables (tests that run git in a temporary folder must never reach the real repository), then runs `npm run verify:changed`, or the full suite with `XOMONI_FULL_VERIFY=1 git push`.
 
-`npm run verify` (`tooling/verify.mjs`, steps and groups in `tooling/verify-suite-lib.mjs`) is the **full suite**, all CI's `verify` runs, in order, stopping at the first failure. CI runs it in three parts side by side, one per group (`npm run verify -- --group <part>`, #662); each step is in exactly one group:
+`npm run verify` (`tooling/verify.mjs`, steps and groups in `tooling/verify-suite-lib.mjs`) is the **full suite**, all CI's `verify` runs, in order, stopping at the first failure. CI runs it in four parts side by side, one per group (`npm run verify -- --group <part>`, #662); each step is in exactly one group:
 
 | # | Step | Script | CI part |
 | --- | --- | --- | --- |
@@ -661,7 +661,7 @@ The account runs at most **20 jobs at once** across every workflow, and a pull r
 | 10 | No remote code in the extension's build | `remote-code:check` | `checks` |
 | 11 | Release dry run | `release:dry-run` | `checks` |
 | 12 | Store build dry run | `store:dry-run` | `checks` |
-| 13 | Unit tests and coverage, one step per workspace with tests | `test -w <workspace>` | `web-unit` for `apps/web`, `checks` for the others |
+| 13 | Unit tests and coverage, one step per workspace with tests | `test -w <workspace>` | `web-unit` for `apps/web`, `unit` for the others |
 | 14 | Website build (`next build`, which type-checks the e2e tests too) | `build -w @xomoni/web` | `checks` |
 | 15 | No server secret in the browser bundle (#421) | `node tooling/check-browser-bundle.mjs` | `checks` |
 
@@ -675,7 +675,7 @@ Triggers: every pull request, every push to `main`, a merge queue (inactive: a u
 
 | Job | What it does |
 | --- | --- |
-| `verify (<part>)` | Three parts side by side, `checks`, `lint` and `web-unit`, each `npm ci` → `npm run verify -- --group <part>` and nothing else, so together they run exactly what a laptop's `npm run verify` runs (§11.2): the checks, the extension's build with the remote-code check, the release dry run (`release.mjs check` and `package`), the store build dry run (its remote-code check and `package-store`), the unit tests per workspace with their coverage thresholds, the website's production build and `check-browser-bundle.mjs` (no server secret in the browser bundle). `lint` (~2 min) and the website's unit tests (~3–4 min) have a part each, everything else shares `checks` (~3 min); about 4 minutes in all, from 9.5 as one job (#662). Public placeholders stand in for the environment. `tooling/workflows.test.mjs` keeps each part to those two commands and the matrix equal to the groups; `tooling/verify-suite.test.mjs` proves every step is in exactly one group. |
+| `verify (<part>)` | Four parts side by side, `checks`, `lint`, `unit` and `web-unit`, each `npm ci` → `npm run verify -- --group <part>` and nothing else, so together they run exactly what a laptop's `npm run verify` runs (§11.2): the checks, the extension's build with the remote-code check, the release dry run (`release.mjs check` and `package`), the store build dry run (its remote-code check and `package-store`), the unit tests per workspace with their coverage thresholds, the website's production build and `check-browser-bundle.mjs` (no server secret in the browser bundle). `lint` (2–3 min), the extension's and the packages' unit tests (`unit`, 2–2.5 min) and the website's (`web-unit`, 3–3.5 min, the slowest) have a part each, everything else shares `checks` (2–2.5 min); about 4 minutes in all, from 9.5 as one job (#662). Public placeholders stand in for the environment. `tooling/workflows.test.mjs` keeps each part to those two commands and the matrix equal to the groups; `tooling/verify-suite.test.mjs` proves every step is in exactly one group. |
 | `verify` | The gate branch protection requires: it runs even when a part failed or was cancelled (`if: always()`), and passes only when every part passed. |
 | `database` | Supabase CLI 2.116.0: `supabase db start` (every migration on a fresh database) → `supabase db lint --level warning --fail-on warning` → `supabase test db` (pgTAP) → regenerate `@xomoni/db`'s types and fail on any diff. |
 | `changes` | `tooling/ci-changes.mjs` decides which browser suites the change can affect (§11.4). |

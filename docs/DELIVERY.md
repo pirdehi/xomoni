@@ -32,13 +32,13 @@ Measured on 2026-12-11 (runs 48716720701, 48718835949, 48719995660, 48724939264)
 | --- | --- | --- | --- |
 | Pre-push hook | 6 s (docs) to ~1 min (website file) | 48 min | `verify:changed` on the changed files; the full suite only for `package.json` or the lockfile. Slow only when the laptop is overloaded. |
 | Waiting for a runner | 0 | 21 min per job | The account runs **20 jobs at once**, across every workflow and pull request. |
-| `verify` | ~4 min (target under 5) | 9.5 min before #662 | The full local gate in three parts side by side (#662): `checks` (formatting, types, the quick checks, tooling tests, the extension and its packaging, the other unit tests, the website's build), `lint`, and `web-unit` (the website's unit tests with coverage, ~3–4 min, the slowest part), behind the gate `verify`. Runs beside the browser tests, never in front of them. |
+| `verify` | ~4 min (target under 5) | 9.5 min before #662 | The full local gate in four parts side by side (#662): `checks` (formatting, types, the quick checks, tooling tests, the extension and its packaging, the website's build), `lint`, `unit` (the extension's and the packages' unit tests) and `web-unit` (the website's, 3–3.5 min, the slowest part), behind the gate `verify`, which needs a runner of its own for a few seconds. Runs beside the browser tests, never in front of them. |
 | `build-site` | ~1.5 min | — | The website's production build, once for every website shard (#590). |
 | One browser-test shard | 12–20 min | 25 min | Setup ~2 min (npm ci, Supabase, the build's download, Chromium from cache), then the tests: one worker per website shard (#651). |
 | Vercel preview | 1–2 min | — | Only when the website changed. |
 | Vercel production | 0.5–2 min | — | After the merge. |
 
-A website pull request asks for about 17 jobs: `verify`'s three parts and its gate, `database`, `changes`, `build-site`, eight website shards, three extension shards when shared code changed, and the gates. `pr-policy`, `dependency-review` and CodeQL add a few short ones.
+A website pull request asks for about 18 jobs: `verify`'s four parts and its gate, `database`, `changes`, `build-site`, eight website shards, three extension shards when shared code changed, and the gates. `pr-policy`, `dependency-review` and CodeQL add a few short ones.
 
 ### Why pull requests used to wait
 

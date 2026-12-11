@@ -26,8 +26,20 @@ export interface ShareCardText {
   alt: string;
 }
 
-/** The cards with words of their own: the home page's (also the site's) and the four pages people share most. */
-export type ShareCardName = 'home' | 'install' | 'risks' | 'privacy' | 'terms';
+/**
+ * The cards with words of their own: the home page's (also the site's), the four pages people share most, and the
+ * services' hub and its three services (#638), each named by its page's id under `/services/`.
+ */
+export type ShareCardName =
+  'home' | 'install' | 'risks' | 'privacy' | 'terms' | 'services' | 'brand-book' | 'footprint' | 'planning';
+
+/** The cards of the three services' pages, by the id in their address (`/services/<id>`). */
+export const SERVICE_CARD_NAMES = ['brand-book', 'footprint', 'planning'] as const satisfies readonly ShareCardName[];
+
+/** The card of `/services/<id>`, or `undefined` for an id that names no service. */
+export function serviceCard(id: string): ShareCardText | undefined {
+  return (SERVICE_CARD_NAMES as readonly string[]).includes(id) ? SHARE_CARDS[id as ShareCardName] : undefined;
+}
 
 /** The alt text of a card that has a label: the page and what the card says, with the site's name. */
 const altOf = (label: string, words: string) => `Xomoni · ${label}: ${words}`;
@@ -83,6 +95,52 @@ export const SHARE_CARDS: Readonly<Record<ShareCardName, ShareCardText>> = {
     alt: altOf(
       'Terms of Use',
       'use it on your own account. You decide what to delete and when, and Xomoni comes with no warranty. Free and open source, MIT license.',
+    ),
+  },
+  // The services' cards (#638): each page's own headline and its three parts, or its closing heading where the
+  // headline is too wide for the middle square (Footprint), and facts its page says with the brand book on or off.
+  services: {
+    label: 'Services',
+    headline: 'Three services,',
+    accent: 'one brand.',
+    subline: 'Who you are, what you’ve left behind,\nand how you show up next.',
+    facts: ['Brand book', 'Footprint', 'Planning'],
+    alt: altOf(
+      'Services',
+      'three services, one brand. Who you are, what you’ve left behind, and how you show up next. Brand book, Footprint, Planning.',
+    ),
+  },
+  'brand-book': {
+    label: 'Brand book',
+    headline: 'Know who you are,',
+    accent: 'in words you can use.',
+    subline: 'Short tests and an interview become\na brand book in 20 sections.',
+    facts: ['20 sections', 'Yours to edit'],
+    alt: altOf(
+      'Brand book',
+      'know who you are, in words you can use. Short tests and an interview become a brand book in 20 sections, yours to edit.',
+    ),
+  },
+  footprint: {
+    label: 'Footprint',
+    headline: 'Make your past say',
+    accent: 'who you are now.',
+    subline: 'Review years of posts and likes on X\nand tidy what no longer fits.',
+    facts: ['Available on X today', 'All in your own browser'],
+    alt: altOf(
+      'Footprint',
+      'make your past say who you are now. Review years of posts and likes on X and tidy what no longer fits. Available on X today, all in your own browser.',
+    ),
+  },
+  planning: {
+    label: 'Planning',
+    headline: 'Show up on purpose,',
+    accent: 'not by accident.',
+    subline: 'Your brand book turned into a plan:\nchannels, pillars and key messages.',
+    facts: ['From your brand book', 'Nothing is posted for you'],
+    alt: altOf(
+      'Planning',
+      'show up on purpose, not by accident. Your brand book turned into a plan: channels, pillars and key messages. From your brand book, and nothing is posted for you.',
     ),
   },
 };

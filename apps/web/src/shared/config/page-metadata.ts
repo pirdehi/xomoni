@@ -72,8 +72,13 @@ export interface PublicPage {
   title?: string;
   /** What the page says, in a sentence or two: `description`, `og:description` and `twitter:description`. */
   description: string;
-  /** Whether the route has its own `opengraph-image`; if not, the page shares the site's card. */
-  ownCard?: boolean;
+  /**
+   * Whether the route has its own `opengraph-image`; if not, the page shares the site's card. `true` lets the route's
+   * card file fill in the image with its own `alt`. A card file in a dynamic segment (`/services/<id>`) exports one
+   * `alt` for every page it draws, so such a page passes its own card's text alternative instead (`{ alt }`) and names
+   * the card itself, at `<path>/opengraph-image`.
+   */
+  ownCard?: boolean | { alt: string };
 }
 
 /** `path` as an absolute address on xomoni.com, with no trailing slash (`https://xomoni.com` for the home page). */
@@ -84,6 +89,16 @@ export function canonicalUrl(path: string): string {
   return `${SITE_ORIGIN}${trimmed}`;
 }
 
+/**
+ * The card a page names itself (`ownCard: { alt }`): its route's `opengraph-image`, at the page's own path, 1200 × 630,
+ * with the page's text alternative. Relative, like `SITE_CARD`, so the root layout's `metadataBase` makes it absolute.
+ */
+export function ownCardAt(path: string, alt: string) {
+  canonicalUrl(path);
+  const base = path.replace(/\/+$/, '');
+  return { url: `${base}/opengraph-image`, ...SHARE_CARD_SIZE, type: SHARE_CARD_TYPE, alt } as const;
+}
+
 /** A page's full title, as the tab, `og:title` and `twitter:title` show it. */
 export function fullTitle(title: string | undefined): string {
   return title === undefined ? SITE_TITLE : TITLE_TEMPLATE.replace('%s', title);
@@ -91,7 +106,8 @@ export function fullTitle(title: string | undefined): string {
 
 /**
  * The metadata of a public, indexable page: its title and description, its own canonical address and `og:url`, and a
- * complete `openGraph` with the site's name, type and locale and the page's card (the site's card unless `ownCard`).
+ * complete `openGraph` with the site's name, type and locale and the page's card (the site's card unless `ownCard`;
+ * the route's own card, named here, for `ownCard: { alt }`).
  * `twitter:card` comes from the root layout; Next.js copies the title, description and image to `twitter:*`.
  */
 export function publicPage({ path, title, description, ownCard = false }: PublicPage): Metadata {
@@ -105,7 +121,7 @@ export function publicPage({ path, title, description, ownCard = false }: Public
       url,
       title: fullTitle(title),
       description,
-      ...(ownCard ? {} : { images: [SITE_CARD] }),
+      ...(ownCard === true ? {} : { images: [ownCard === false ? SITE_CARD : ownCardAt(path, ownCard.alt)] }),
     },
   };
 }

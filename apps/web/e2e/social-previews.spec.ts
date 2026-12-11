@@ -34,6 +34,19 @@ const PUBLIC_PAGES = [
   { path: '/risks', title: 'Risks · Xomoni', card: '/risks/opengraph-image' },
   { path: '/privacy', title: 'Privacy Policy · Xomoni', card: '/privacy/opengraph-image' },
   { path: '/terms', title: 'Terms of Use · Xomoni', card: '/terms/opengraph-image' },
+  // The services' hub and its three services (#638): a card each.
+  { path: '/services', title: 'Services · Xomoni', card: '/services/opengraph-image' },
+  { path: '/services/brand-book', title: 'Brand book · Xomoni', card: '/services/brand-book/opengraph-image' },
+  {
+    path: '/services/footprint',
+    title: 'Footprint: your digital past, in line with who you are · Xomoni',
+    card: '/services/footprint/opengraph-image',
+  },
+  {
+    path: '/services/planning',
+    title: 'Planning: your media strategy for LinkedIn and X · Xomoni',
+    card: '/services/planning/opengraph-image',
+  },
   { path: '/login', title: 'Sign in · Xomoni', card: '/opengraph-image' },
   { path: '/signup', title: 'Create an account · Xomoni', card: '/opengraph-image' },
   { path: '/forgot-password', title: 'Reset your password · Xomoni', card: '/opengraph-image' },
@@ -186,7 +199,7 @@ test.describe('social link previews (#513)', { tag: '@task-513' }, () => {
     for (const card of cards) await expectCard(await fetchCard(request, card), card);
   });
 
-  test('S513-04 the home page, /install, /risks, /privacy and /terms each show a card of their own', async ({
+  test('S513-04 the home page, /install, /risks, /privacy, /terms and the services each show a card of their own', async ({
     request,
   }) => {
     const bodies = new Set<string>();
@@ -195,7 +208,17 @@ test.describe('social link previews (#513)', { tag: '@task-513' }, () => {
       const bytes = await expectCard(await fetchCard(request, preview.meta.get('og:image')!), page.path);
       bodies.add(bytes.toString('base64'));
     }
-    expect(OWN_CARDS.map((page) => page.path)).toEqual(['/', '/install', '/risks', '/privacy', '/terms']);
+    expect(OWN_CARDS.map((page) => page.path)).toEqual([
+      '/',
+      '/install',
+      '/risks',
+      '/privacy',
+      '/terms',
+      '/services',
+      '/services/brand-book',
+      '/services/footprint',
+      '/services/planning',
+    ]);
     expect(bodies.size).toBe(OWN_CARDS.length);
   });
 
@@ -237,6 +260,11 @@ test.describe('social link previews (#513)', { tag: '@task-513' }, () => {
       expect(preview.meta.get('robots'), path).toContain('noindex');
       expect(preview.meta.get('og:url'), path).toBeUndefined();
       expect(preview.canonical, path).toBeUndefined();
+    }
+    for (const card of ['/services/unknown/opengraph-image', '/services/brand-book-2/opengraph-image']) {
+      const response = await request.get(card, { headers: { 'user-agent': CRAWLERS.linkedin } });
+      expect(response.status(), card).toBe(404);
+      expect(response.headers()['content-type'] ?? '', card).not.toContain('image/png');
     }
   });
 
@@ -300,7 +328,12 @@ test.describe('social link previews (#513)', { tag: '@task-513' }, () => {
     const email = uniqueEmail('card');
     await createConfirmedUser(email, PASSWORD);
     await signInToDashboard(page, email, PASSWORD);
-    for (const card of ['/opengraph-image', '/install/opengraph-image', '/privacy/opengraph-image']) {
+    for (const card of [
+      '/opengraph-image',
+      '/install/opengraph-image',
+      '/privacy/opengraph-image',
+      '/services/footprint/opengraph-image',
+    ]) {
       const signedIn = await page.request.get(card);
       const visitor = await request.get(card);
       expect((await signedIn.body()).equals(await visitor.body()), card).toBe(true);

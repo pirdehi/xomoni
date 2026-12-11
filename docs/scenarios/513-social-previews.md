@@ -6,7 +6,7 @@ feature: link-previews
 
 # Social link previews
 
-A link to xomoni.com shared on LinkedIn, Facebook, X, WhatsApp, Telegram, Slack, Discord, iMessage, Bluesky or Mastodon shows the page it leads to (#513). Each public page names its own address (`og:url` and `<link rel="canonical">`), its own title and description, and a 1200 × 630 share card in Xomoni's brand, with its logotype, the page's headline and its message in the middle square, so a square crop keeps them, and the logo's four colours in the corners. The home page, /install, /risks, /privacy and /terms have cards of their own; the other public pages share the home page's. The cards are drawn once when the site is built, from the repository's files, so they hold nobody's data, and other sites may load them and the icons. Signed-in pages stay out of search engines and never claim an address.
+A link to xomoni.com shared on LinkedIn, Facebook, X, WhatsApp, Telegram, Slack, Discord, iMessage, Bluesky or Mastodon shows the page it leads to (#513). Each public page names its own address (`og:url` and `<link rel="canonical">`), its own title and description, and a 1200 × 630 share card in Xomoni's brand, with its logotype, the page's headline and its message in the middle square, so a square crop keeps them, and the logo's four colours in the corners. The home page, /install, /risks, /privacy, /terms, the services' hub (/services) and each service's page (/services/brand-book, /services/footprint, /services/planning) have cards of their own; the other public pages share the home page's. The cards are drawn once when the site is built, from the repository's files, so they hold nobody's data, and other sites may load them and the icons. Signed-in pages stay out of search engines and never claim an address.
 
 The apps read the server's HTML without running JavaScript, so most tests fetch it the same way, with each app's user agent. Run them with:
 
@@ -19,8 +19,9 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 ## S513-01 · happy
 
-- Given LinkedIn fetching a link to any public page: the home page, /install, /risks, /privacy, /terms, sign-in,
-  sign-up, the password reset, the algorithm digest and a month of it, the plans, the terms of sale and the refunds
+- Given LinkedIn fetching a link to any public page: the home page, /install, /risks, /privacy, /terms, the services'
+  hub and its three services, sign-in, sign-up, the password reset, the algorithm digest and a month of it, the plans,
+  the terms of sale and the refunds
 - When it reads the page's HTML as LinkedInBot/1.0
 - Then og:url and the canonical address are that page's own address on https://xomoni.com
 - And the page has its own title and description, og:site_name Xomoni, og:type website and og:locale en_US
@@ -47,9 +48,10 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 ## S513-04 · happy
 
-- Given the home page, /install, /risks, /privacy and /terms
+- Given the home page, /install, /risks, /privacy, /terms, /services, /services/brand-book, /services/footprint and
+  /services/planning
 - When an app fetches each one's card
-- Then each is a card of its own, with its own headline: five different pictures
+- Then each is a card of its own, with its own headline: nine different pictures
 - Test: apps/web/e2e/social-previews.spec.ts
 
 ## S513-05 · invalid
@@ -79,6 +81,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 - When LinkedIn fetches it
 - Then it answers 404, with noindex
 - And it names no og:url and no canonical address, so the link never shows as the home page
+- And a card's address for a service that doesn't exist answers 404 too, with no picture
 - Test: apps/web/e2e/social-previews.spec.ts
 
 ## S513-09 · error
@@ -116,7 +119,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 ## S513-13 · security
 
 - Given a person signed in, and a visitor with no cookie
-- When each fetches the home page's, /install's and /privacy's cards
+- When each fetches the home page's, /install's, /privacy's and /services/footprint's cards
 - Then both get the same bytes: a card is drawn once when the site is built and holds nobody's data
 - And the card sets no cookie and doesn't vary by cookie
 - Test: apps/web/e2e/social-previews.spec.ts

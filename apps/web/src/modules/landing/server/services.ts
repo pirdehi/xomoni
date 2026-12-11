@@ -1,10 +1,12 @@
 import 'server-only';
 // The services' pages' server side (#638): the brand book's switch, read from the server's environment as the home
 // page reads it (`home.ts`), so the pages are prerendered and stay static; each page's metadata; and the service an
-// address names, or the site's 404.
+// address names, or the site's 404. Each page names its own address and share card (#513).
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { SERVICE_IDS, SERVICES_HUB, type Service, serviceById } from '../domain/services';
+import { publicPage } from '@/shared/config/page-metadata';
+import { serviceCard } from '@/shared/config/share-cards';
+import { SERVICE_IDS, SERVICES_HUB, SERVICES_PATH, type Service, serviceById, servicePath } from '../domain/services';
 import { homePageProps } from './home';
 
 /** What a services page takes from the server: whether the brand book is on. */
@@ -29,20 +31,32 @@ export function serviceOr404(id: string): Service {
   return service;
 }
 
-/** The hub's metadata: its title and description. Public and indexable. */
+/**
+ * The hub's metadata: its title and description, its canonical address and `og:url`, and its own share card
+ * (`app/services/opengraph-image.tsx`, #513). Public and indexable.
+ */
 export function servicesHubMetadata(): Metadata {
-  return {
+  return publicPage({
+    path: SERVICES_PATH,
     title: SERVICES_HUB.title,
     description: SERVICES_HUB.description,
-  };
+    ownCard: true,
+  });
 }
 
-/** A service page's metadata, or none for an address that names no service (its 404 has the site's own). */
+/**
+ * A service page's metadata: its title and description, its address and its own share card
+ * (`app/services/[service]/opengraph-image.tsx`, #513), named here with the card's text alternative, which the one
+ * card file can't give per service. None for an address that names no service (its 404 has the site's own).
+ */
 export function serviceMetadata(id: string): Metadata {
   const service = serviceById(id);
-  if (!service) return {};
-  return {
+  const card = serviceCard(id);
+  if (!service || !card) return {};
+  return publicPage({
+    path: servicePath(service.id),
     title: service.title,
     description: service.description,
-  };
+    ownCard: { alt: card.alt },
+  });
 }

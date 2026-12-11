@@ -1,16 +1,19 @@
 import { CONSENT_SECTIONS, CONSENT_TITLE } from '@xomoni/consent';
 import { describe, expect, it } from 'vitest';
 import { HERO_EYEBROW, HERO_QUESTIONS } from '@/modules/landing/domain/hero';
-import { PRODUCT_TITLE } from '@/modules/landing/domain/home';
+import { PRODUCT_TITLE, SERVICE_STATUS_LABEL, statusOf } from '@/modules/landing/domain/home';
+import { SERVICE_IDS, SERVICES, SERVICES_HUB } from '@/modules/landing/domain/services';
 import { faqFor } from '@/modules/landing/ui/content';
 import { SITE_CARD_ALT } from './page-metadata';
-import { SHARE_CARDS, type ShareCardName } from './share-cards';
+import { SERVICE_CARD_NAMES, SHARE_CARDS, type ShareCardName, serviceCard } from './share-cards';
 
 const NAMES = Object.keys(SHARE_CARDS) as ShareCardName[];
 
 describe('the share cards’ words (#513)', () => {
-  it('has a card for the home page and the four pages people share most', () => {
-    expect(NAMES.sort()).toEqual(['home', 'install', 'privacy', 'risks', 'terms']);
+  it('has a card for the home page, the four pages people share most, and the services’ pages', () => {
+    expect([...NAMES].sort()).toEqual(
+      ['brand-book', 'footprint', 'home', 'install', 'planning', 'privacy', 'risks', 'services', 'terms'].sort(),
+    );
   });
 
   it('tells the home page’s product in its headline, and is the site’s card', () => {
@@ -47,6 +50,51 @@ describe('the share cards’ words (#513)', () => {
         titles.some((title) => title.includes(fact.toLowerCase())),
         fact,
       ).toBe(true);
+  });
+
+  it('has a card for each service, by the id in its address, and none for any other id (#638)', () => {
+    expect([...SERVICE_CARD_NAMES]).toEqual([...SERVICE_IDS]);
+    for (const id of SERVICE_IDS) expect(serviceCard(id), id).toBe(SHARE_CARDS[id]);
+    for (const bad of ['home', 'install', 'services', 'unknown', '', 'brand-book/', '__proto__', 'toString'])
+      expect(serviceCard(bad), bad).toBeUndefined();
+  });
+
+  it('says on the services’ hub card its headline, its three parts and the three services’ names (#638)', () => {
+    const hub = SHARE_CARDS.services;
+    expect(hub.label).toBe(SERVICES_HUB.eyebrow);
+    expect(`${hub.headline} ${hub.accent}`).toBe(`${SERVICES_HUB.headline.lead} ${SERVICES_HUB.headline.em}`);
+    // The hub's subline names the three parts of the journey: the card keeps them, word for word.
+    const parts = hub.subline.replace('\n', ' ');
+    expect(SERVICES_HUB.subline.toLowerCase()).toContain(parts.toLowerCase().replace(/\.$/, ''));
+    expect(hub.facts).toEqual(SERVICES.map((service) => service.name));
+  });
+
+  it('says on each service’s card its name and one of its page’s headings, and nothing its page doesn’t (#638)', () => {
+    for (const service of SERVICES) {
+      const card = SHARE_CARDS[service.id];
+      const page = JSON.stringify(service).toLowerCase();
+      expect(card.label, service.id).toBe(service.name);
+      const heading = `${card.headline} ${card.accent}`;
+      expect(
+        [service.headline, service.closing].map((h) => `${h.lead} ${h.em}`),
+        service.id,
+      ).toContain(heading);
+      // Each fact is the page's own words: a status it shows whatever the switch, or a phrase from its text.
+      for (const fact of card.facts) {
+        const status = Object.values(SERVICE_STATUS_LABEL).includes(fact);
+        expect(status || page.includes(fact.toLowerCase()), `${service.id}: ${fact}`).toBe(true);
+      }
+    }
+  });
+
+  it('claims a service is available only where its page says so with the brand book on or off (#638)', () => {
+    const labels = Object.values(SERVICE_STATUS_LABEL);
+    for (const service of SERVICES)
+      for (const fact of SHARE_CARDS[service.id].facts.filter((fact) => labels.includes(fact)))
+        for (const brandBookOn of [true, false])
+          expect(SERVICE_STATUS_LABEL[statusOf(service.opens, brandBookOn)], `${service.id}, ${brandBookOn}`).toBe(
+            fact,
+          );
   });
 
   it('labels every other card with its page’s name', () => {

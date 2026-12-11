@@ -13,6 +13,7 @@ import {
   SITE_TITLE,
   canonicalUrl,
   fullTitle,
+  ownCardAt,
   privatePage,
   publicPage,
 } from './page-metadata';
@@ -94,6 +95,31 @@ describe('publicPage (#513)', () => {
     // Next.js fills in a route's own card only when the page's openGraph has no `images` at all.
     const own = publicPage({ path: '/install', title: 'Install', description: 'Install it.', ownCard: true });
     expect(og(own)).not.toHaveProperty('images');
+  });
+
+  it('names a dynamic route’s own card at the page’s path, with the page’s own text alternative', () => {
+    const page = publicPage({
+      path: '/services/footprint',
+      title: 'Footprint',
+      description: 'Your past on X.',
+      ownCard: { alt: 'Xomoni · Footprint: the card.' },
+    });
+    expect(og(page).images).toEqual([
+      {
+        url: '/services/footprint/opengraph-image',
+        width: 1200,
+        height: 630,
+        type: 'image/png',
+        alt: 'Xomoni · Footprint: the card.',
+      },
+    ]);
+    expect(ownCardAt('/services/', 'A card.').url).toBe('/services/opengraph-image');
+    expect(ownCardAt('/', 'A card.').url).toBe('/opengraph-image');
+  });
+
+  it('refuses to name a card at a path with a query, a fragment or another host', () => {
+    for (const path of ['/services/footprint?x=1', '/services#a', '//evil.example/x', 'services'])
+      expect(() => ownCardAt(path, 'A card.'), path).toThrow(/starts with one \//);
   });
 
   it('leaves a public page indexable', () => {

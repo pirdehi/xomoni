@@ -3,8 +3,8 @@
 # anything (#340, ADR-0037), and the nightly workflow calls it on main every night (#343). A pull request runs only the
 # browser tests its changes can affect, in Chromium only; everything else runs them all, in Chromium and Edge (#563,
 # ADR-0055). With no up-to-date rule on main, main's own full run after each merge is the safety net.
-# `verify` is the same command the pre-push hook runs locally (tooling/verify.mjs). Actions are pinned by commit
-# SHA (#142); Dependabot keeps them current.
+# `verify` runs what `npm run verify` runs, the full local gate (tooling/verify.mjs), in parts side by side (#662).
+# Actions are pinned by commit SHA (#142); Dependabot keeps them current.
 name: CI
 
 on:
@@ -35,9 +35,23 @@ concurrency:
   cancel-in-progress: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
 
 jobs:
-  verify:
-    name: verify
+  # The local gate, `npm run verify` (tooling/verify.mjs), in parts that run side by side (#662): each part is one group
+  # of its steps (`--group`, tooling/verify-suite-lib.mjs), and the groups together are the whole suite, each step once,
+  # so a laptop and CI still run the same (#656). `checks`: formatting, types, architecture, docs, test presence and
+  # scenarios, tooling tests, the extension's build with the remote-code check, the release and store build dry runs,
+  # the website's production build, and no server secret in its browser bundle (#421). `lint`: lint + code docs.
+  # `unit`: the extension's and the packages' unit tests with coverage. `web-unit`: the website's. Each workspace's
+  # coverage thresholds stay in its own `test` script or Vitest settings. The gate below, `verify`, is what
+  # branch protection requires.
+  verify-parts:
+    name: verify (${{ matrix.group }})
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      # One failing part doesn't cancel the others, so a run shows every failure at once.
+      fail-fast: false
+      matrix:
+        group: [checks, lint, unit, web-unit]
     env:
       # Placeholders: builds only need the variables to exist; they never call Supabase. verify.mjs sets the same for
       # the website's build (WEB_BUILD_ENV in tooling/verify-changed-lib.mjs); here they reach every step.
@@ -54,12 +68,27 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # All of it is tooling/verify.mjs, so a laptop runs the same (#656): formatting, lint + code docs, types,
-      # architecture, docs, test presence and scenarios, tooling tests, the extension's build with the remote-code check,
-      # the release and store build dry runs, unit tests with coverage, the website's production build, and no server
-      # secret in its browser bundle (#421).
-      - name: The full local gate (npm run verify)
-        run: npm run verify
+      - name: This part of the local gate (npm run verify -- --group)
+        env:
+          GROUP: ${{ matrix.group }}
+        run: npm run verify -- --group "$GROUP"
+
+  # The merge gate of the local gate's parts. It runs even when a part failed or was cancelled, so the check is never
+  # skipped, which branch protection would count as passed; it passes only when every part passed.
+  verify:
+    name: verify
+    needs: verify-parts
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every part of npm run verify passed
+        env:
+          RESULT: ${{ needs.verify-parts.result }}
+        run: |
+          if [ "$RESULT" = success ]; then echo "Every group of npm run verify passed."; exit 0; fi
+          echo "::error::A part of npm run verify ended ${RESULT:-without a result}: see the verify (<group>) jobs."
+          exit 1
 
   # The database's own checks. A pull request runs them only when it changes something they read (`supabase/`,
   # `packages/db/`, this workflow, the root package files or Prettier's config: tooling/ci-database-lib.mjs, #665);

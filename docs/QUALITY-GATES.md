@@ -7,7 +7,7 @@ Every change to Xomoni passes the same four gates, whether a person or an AI age
 A task is done when all of this is true in the pull request that finishes it:
 
 1. The pull request links its task: `Closes #N`, `Fixes #N` or `Part of #N`.
-2. The code is in the right layer, and `npm run verify` passes: in CI's `verify` job, which runs all of it ([architecture](ARCHITECTURE.md)).
+2. The code is in the right layer, and `npm run verify` passes: in CI's `verify`, which runs all of it, in parts side by side ([architecture](ARCHITECTURE.md), [the parts](../CONTRIBUTING.md#the-quality-gate)).
 3. Backend tests and frontend tests cover the behavior, including the failure and security cases ([testing](TESTING.md)).
 4. **For a user-facing change:**
    - A scenarios file has at least 20 scenarios, each with its browser test ([ADR-0038](adr/0038-user-scenarios-for-every-user-facing-task.md)).

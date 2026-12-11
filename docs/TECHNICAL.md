@@ -140,7 +140,7 @@ Root scripts (run from the repository root):
 
 | Script | What it does |
 | --- | --- |
-| `npm run verify` | The full local gate, all CI's `verify` job runs, the website's build included ([§11.2](#112-the-local-gate)) |
+| `npm run verify` | The full local gate, all CI's `verify` runs, the website's build included; `-- --group <part>` runs one of CI's parts ([§11.2](#112-the-local-gate)) |
 | `npm run verify:changed` | The fast gate the pre-push hook runs: only what the changed files can break |
 | `npm run lint` / `format` / `format:check` | ESLint with `--max-warnings=0`; Prettier write / check |
 | `npm run typecheck` / `test` / `build` | Each workspace's script |
@@ -622,7 +622,7 @@ Locally the website's browser tests run `next dev`; CI builds the site for produ
                 │
                 ▼
          pull request on GitHub
-                │   ci.yml: verify (builds included) · database · changes · build-site · e2e (shards) · e2e-edge (gate)
+                │   ci.yml: verify (4 parts, builds included) · database · changes · build-site · e2e (shards) · e2e-edge (gate)
                 │   pr-policy.yml: pr-policy · dependency-review
                 │   Vercel: preview deployment of the branch (when the website changed)
                 ▼
@@ -645,25 +645,25 @@ The account runs at most **20 jobs at once** across every workflow, and a pull r
 
 `npm install` points git at [`.githooks`](../.githooks/pre-push) (`tooling/install-git-hooks.mjs`, skipped on CI and Vercel). The **pre-push hook** clears the `GIT_*` variables (tests that run git in a temporary folder must never reach the real repository), then runs `npm run verify:changed`, or the full suite with `XOMONI_FULL_VERIFY=1 git push`.
 
-`npm run verify` (`tooling/verify.mjs`) is the **full suite**, all CI's `verify` job runs (the job is `npm ci` and `npm run verify`), in order, stopping at the first failure:
+`npm run verify` (`tooling/verify.mjs`, steps and groups in `tooling/verify-suite-lib.mjs`) is the **full suite**, all CI's `verify` runs, in order, stopping at the first failure. CI runs it in four parts side by side, one per group (`npm run verify -- --group <part>`, #662); each step is in exactly one group:
 
-| # | Step | Script |
-| --- | --- | --- |
-| 1 | Formatting | `format:check` |
-| 2 | Lint and code documentation (TSDoc on every export) | `lint` |
-| 3 | Types | `typecheck` |
-| 4 | Architecture rules | `arch` |
-| 5 | Documentation | `docs:check` |
-| 6 | README from the feature registry | `readme:check` |
-| 7 | Test presence | `tests:check` |
-| 8 | User scenarios | `scenarios:check` |
-| 9 | Tooling tests | `test:tooling` |
-| 10 | No remote code in the extension's build | `remote-code:check` |
-| 11 | Release dry run | `release:dry-run` |
-| 12 | Store build dry run | `store:dry-run` |
-| 13 | Unit tests and coverage | `test` |
-| 14 | Website build (`next build`, which type-checks the e2e tests too) | `build -w @xomoni/web` |
-| 15 | No server secret in the browser bundle (#421) | `node tooling/check-browser-bundle.mjs` |
+| # | Step | Script | CI part |
+| --- | --- | --- | --- |
+| 1 | Formatting | `format:check` | `checks` |
+| 2 | Lint and code documentation (TSDoc on every export) | `lint` | `lint` |
+| 3 | Types | `typecheck` | `checks` |
+| 4 | Architecture rules | `arch` | `checks` |
+| 5 | Documentation | `docs:check` | `checks` |
+| 6 | README from the feature registry | `readme:check` | `checks` |
+| 7 | Test presence | `tests:check` | `checks` |
+| 8 | User scenarios | `scenarios:check` | `checks` |
+| 9 | Tooling tests | `test:tooling` | `checks` |
+| 10 | No remote code in the extension's build | `remote-code:check` | `checks` |
+| 11 | Release dry run | `release:dry-run` | `checks` |
+| 12 | Store build dry run | `store:dry-run` | `checks` |
+| 13 | Unit tests and coverage, one step per workspace with tests | `test -w <workspace>` | `web-unit` for `apps/web`, `unit` for the others |
+| 14 | Website build (`next build`, which type-checks the e2e tests too) | `build -w @xomoni/web` | `checks` |
+| 15 | No server secret in the browser bundle (#421) | `node tooling/check-browser-bundle.mjs` | `checks` |
 
 Steps 14 and 15 run with CI's public placeholders (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`; `WEB_BUILD_ENV` in `tooling/verify-changed-lib.mjs`), which win over `apps/web/.env.local`. `next build` writes `.next`, apart from `next dev`'s `.next/dev`, so a running dev server is not disturbed.
 
@@ -675,8 +675,10 @@ Triggers: every pull request, every push to `main`, a merge queue (inactive: a u
 
 | Job | What it does |
 | --- | --- |
-| `verify` | `npm ci` → `npm run verify`, nothing else, so a laptop runs the same (§11.2): the checks, the extension's build with the remote-code check, the release dry run (`release.mjs check` and `package`), the store build dry run (its remote-code check and `package-store`), the unit tests, the website's production build and `check-browser-bundle.mjs` (no server secret in the browser bundle). Public placeholders stand in for the environment. `tooling/workflows.test.mjs` keeps the job to those two commands. |
-| `database-checks`, `database` | Supabase CLI 2.116.0: `supabase db start` (every migration on a fresh database) → `supabase db lint --level warning --fail-on warning` → `supabase test db` (pgTAP) → regenerate `@xomoni/db`'s types and fail on any diff. On a pull request only when it changes `supabase/`, `packages/db/`, `ci.yml`, the root package files or Prettier's config (`tooling/ci-database-lib.mjs`, decided by `changes`); always on `main`, nightly and releases. `database`, the required check, is its gate, as `e2e` is of the shards (#665). |
+| `verify (<part>)` | Four parts side by side, `checks`, `lint`, `unit` and `web-unit`, each `npm ci` → `npm run verify -- --group <part>` and nothing else, so together they run exactly what a laptop's `npm run verify` runs (§11.2): the checks, the extension's build with the remote-code check, the release dry run (`release.mjs check` and `package`), the store build dry run (its remote-code check and `package-store`), the unit tests per workspace with their coverage thresholds, the website's production build and `check-browser-bundle.mjs` (no server secret in the browser bundle). `lint` (2–3 min), the extension's and the packages' unit tests (`unit`, 2–2.5 min) and the website's (`web-unit`, 3–3.5 min, the slowest) have a part each, everything else shares `checks` (2–2.5 min); about 4 minutes in all, from 9.5 as one job (#662). Public placeholders stand in for the environment. `tooling/workflows.test.mjs` keeps each part to those two commands and the matrix equal to the groups; `tooling/verify-suite.test.mjs` proves every step is in exactly one group. |
+| `verify` | The gate branch protection requires: it runs even when a part failed or was cancelled (`if: always()`), and passes only when every part passed. |
+| `database-checks` | Supabase CLI 2.116.0: `supabase db start` (every migration on a fresh database) → `supabase db lint --level warning --fail-on warning` → `supabase test db` (pgTAP) → regenerate `@xomoni/db`'s types and fail on any diff. On a pull request only when it changes `supabase/`, `packages/db/`, `ci.yml`, the root package files or Prettier's config (`tooling/ci-database-lib.mjs`, decided by `changes`); always on `main`, nightly and releases. (#665) |
+| `database` | The gate branch protection requires, as `e2e` is of the shards: it runs even when `database-checks` failed, was cancelled or was skipped (`if: always()`), and passes only when the checks passed, or when `changes` said this run didn't need them. |
 | `changes` | `tooling/ci-changes.mjs` decides which browser suites the change can affect (§11.4), and whether the database checks run. |
 | `build-site` | When a website shard runs: the website's production build, once, with the browser tests' variables (`playwright.build.config.ts`, `e2e/support/site-env.ts`), `check-browser-bundle.mjs` (no server secret in the browser bundle), and `.next` uploaded for the shards (#590). After `npm ci`, and before the build, it keeps `node_modules` in the Actions cache for the lockfile and Node, which `database-checks` and the shards restore instead of running `npm ci` (#665). |
 | `e2e (<part>)` | The matrix of parts: the website's suite in 8 shards (each with its own `supabase start`, without Studio and the unused services) and the extension's in 3 shards × 4 workers, in Chromium. Each shard runs the files `tooling/e2e-shard.mjs` picks for it (passed as `E2E_FILES`), balanced by each file's duration in `tooling/e2e-durations.json`, so the shards end together rather than one taking twice another (#657). The website's shards start the build `build-site` made (`XOMONI_E2E_PREBUILT=1`, refused if it was built for another stack). They start Supabase first, in the background, beside the install, the download and Chromium's, pulling `storage-api` beside the other images, and wait for it before the tests (#665); `node_modules` comes from `build-site`'s cache. Chromium is cached by Playwright's version, its system packages installed with three tries. On a push to `main`, at most six parts at once (#660). The HTML report is uploaded on failure (7 days). |

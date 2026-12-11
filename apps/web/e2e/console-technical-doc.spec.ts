@@ -90,6 +90,8 @@ test.describe('The technical documentation in the console', { tag: ['@task-646']
   }) => {
     await open(page, admin, '/product');
     const sidebar = page.getByRole('navigation', { name: 'Console' });
+    // allTextContents doesn't wait: read the links once the sidebar is drawn.
+    await expect(sidebar.getByRole('link', { name: 'Technical doc', exact: true })).toBeVisible();
     const names = await sidebar.getByRole('link').allTextContents();
     expect(names.indexOf('Technical doc')).toBe(names.indexOf('Sky material') + 1);
     await sidebar.getByRole('link', { name: 'Technical doc', exact: true }).click();

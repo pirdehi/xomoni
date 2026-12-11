@@ -337,9 +337,14 @@ export function TechnicalDoc({ markdown }: { markdown: string }) {
     return { body: rest, toc: tableOfContents(rest) };
   }, [markdown]);
   useEffect(() => {
-    // On load, and on every later change of the anchor (Back and Forward between sections only fire hashchange).
-    const follow = () => anchored(window.location.hash)?.scrollIntoView();
-    follow();
+    // On load, the section the address names. Later, on every change of the anchor (Back and Forward between sections
+    // only fire hashchange): the section, or the top of the page once the address has no anchor left.
+    anchored(window.location.hash)?.scrollIntoView();
+    const follow = () => {
+      const target = anchored(window.location.hash);
+      if (target) target.scrollIntoView();
+      else if (window.location.hash.length < 2) window.scrollTo(0, 0);
+    };
     window.addEventListener('hashchange', follow);
     return () => window.removeEventListener('hashchange', follow);
   }, []);

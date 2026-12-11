@@ -170,6 +170,19 @@ describe('TechnicalDoc opened at a section (#646)', () => {
     expect(scrolled).toHaveLength(1);
   });
 
+  it('goes back to the top once the address has no anchor left, as Back to the page’s own address makes', () => {
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    window.history.replaceState(null, '', '/product/technical-doc');
+    render(<TechnicalDoc markdown={SAMPLE} />);
+    expect(scrollTo).not.toHaveBeenCalled();
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    window.history.replaceState(null, '', '/product/technical-doc#nowhere');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(scrolled).toEqual([]);
+  });
+
   it('moves nowhere for no anchor, an anchor the page lacks, markup, or one that can’t be decoded', () => {
     for (const hash of ['', '#', '#nowhere', '#%3Cimg%20src%3Dx%3E', '#%E0%A4%A']) {
       window.history.replaceState(null, '', `/product/technical-doc${hash}`);

@@ -23,7 +23,7 @@ import { requireBookSession } from './book-access';
 import { bookAi } from './book-ai';
 import { bookAiLimiter, bookWriteLimiter } from './book-limits';
 import { brandOnce } from './limits';
-import { testsV2Results } from './tests-v2';
+import { testsHomePath, testsV2Results } from './tests-v2';
 
 /** What a brand book action gets back when it didn't go on: the problem, and a message safe to show. */
 export interface BookActionState {
@@ -39,7 +39,7 @@ export interface BookActionState {
  */
 function refusal(problem: BrandProblem, action: string, detail?: string): BookActionState {
   if (problem === 'consent_required') redirect(BRAND_ROUTES.start);
-  if (problem === 'tests_needed') redirect(BRAND_ROUTES.tests);
+  if (problem === 'tests_needed') redirect(testsHomePath());
   if (problem === 'interview_needed') redirect(BRAND_ROUTES.interview);
   if (problem === 'analyses_needed') redirect(BRAND_ROUTES.analyses);
   if (problem === 'failed' || isAiProblem(problem)) console.error(`brand: ${action} failed`, detail);

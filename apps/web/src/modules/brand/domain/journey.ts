@@ -51,10 +51,25 @@ export interface NextStep {
   readonly note: string;
 }
 
+/**
+ * Which tests the journey's second step is (#635): the four first tests, or, while `BRAND_TESTS_V2` is on, the five
+ * (#617), with whether each of the five has a finished level.
+ */
+export interface JourneyTests {
+  readonly five: boolean;
+  /** Whether every one of the five has a finished level; false on the four. */
+  readonly fiveDone: boolean;
+}
+
+/** The four first tests: the journey while the five tests are off, or show only their sample. */
+export const FOUR_TESTS: JourneyTests = { five: false, fiveDone: false };
+
 /** A person's journey: their stage, each step, and the next one. */
 export interface Journey {
   /** The stage the database keeps; `signed_up` for a person without a profile. */
   readonly stage: BrandStage;
+  /** Which tests step 2 is: the four first tests, or the five (#635). */
+  readonly testSet: 'four' | 'five';
   /** Whether they gave their goal and consent at least once (stage `started` or later). */
   readonly started: boolean;
   /** Whether their brand book is ready (stage `book_ready` or later): every step is done. */
@@ -73,6 +88,16 @@ interface StepDefinition {
   /** The stage that finishes it, or null for the start, which the current consent finishes. */
   readonly doneAt: BrandStage | null;
 }
+
+/** Step 2 while the five tests are on (#635): done once each has a finished level, or the four were done before. */
+const FIVE_TESTS_STEP: StepDefinition = {
+  id: 'tests',
+  title: 'Five tests',
+  summary: 'Your personality, values, strengths, archetype and how others see you: each with a free basic level.',
+  path: BRAND_ROUTES.testsV2,
+  page: null,
+  doneAt: 'tested',
+};
 
 const STEPS: readonly StepDefinition[] = [
   {
@@ -118,7 +143,12 @@ const STEPS: readonly StepDefinition[] = [
 ];
 
 /** The button and its sentence for the step to do now. */
-function nextFor(id: JourneyStepId, profile: BrandProfile | null, stage: BrandStage): Omit<NextStep, 'href'> {
+function nextFor(
+  id: JourneyStepId,
+  profile: BrandProfile | null,
+  stage: BrandStage,
+  five: boolean,
+): Omit<NextStep, 'href'> {
   switch (id) {
     case 'start':
       return profile?.consentAt
@@ -133,8 +163,18 @@ function nextFor(id: JourneyStepId, profile: BrandProfile | null, stage: BrandSt
             note: 'Tell us what you want from your brand and agree to how your answers are used. The tests come next.',
           };
     case 'tests':
-      return stage === 'testing'
-        ? { step: id, label: 'Continue your tests', note: 'Pick up where you stopped: every answer you gave is saved.' }
+      if (stage === 'testing')
+        return {
+          step: id,
+          label: 'Continue your tests',
+          note: 'Pick up where you stopped: every answer you gave is saved.',
+        };
+      return five
+        ? {
+            step: id,
+            label: 'Take your tests',
+            note: 'Five tests, each with a free basic level. Stop at any time: every answer is saved as you give it.',
+          }
         : { step: id, label: 'Take your tests', note: 'Four short tests, about 25 minutes in all. Stop at any time.' };
     case 'interview':
       return {
@@ -158,20 +198,27 @@ function nextFor(id: JourneyStepId, profile: BrandProfile | null, stage: BrandSt
 }
 
 /**
- * The journey of `profile` (null for a person who never started), with `built` saying which later pages exist. A step
- * is done once the stage reaches the one that finishes it; the start is done only with the current consent, so a person
- * asked to agree again sees it as the step to do now. The first step not done is the current one, and every step after
- * it is upcoming. Once the book is ready, every step is done and the next step opens the book.
+ * The journey of `profile` (null for a person who never started), with `built` saying which later pages exist and
+ * `tests` which tests step 2 is. A step is done once the stage reaches the one that finishes it; the start is done only
+ * with the current consent, so a person asked to agree again sees it as the step to do now. On the five tests (#635),
+ * step 2 is done too once each of the five has a finished level, as the stage the four tests' last one records
+ * (`tested`) never comes from the five. The first step not done is the current one, and every step after it is
+ * upcoming. Once the book is ready, every step is done and the next step opens the book.
  */
 export function journey(
   profile: BrandProfile | null,
   built: Readonly<Record<LaterPage, boolean>> = BUILT_PAGES,
+  tests: JourneyTests = FOUR_TESTS,
 ): Journey {
   const stage: BrandStage = profile && isBrandStage(profile.stage) ? profile.stage : 'signed_up';
-  const done = (step: StepDefinition) =>
-    step.doneAt === null ? hasCurrentConsent(profile) : stageRank(stage) >= stageRank(step.doneAt);
-  const currentIndex = STEPS.findIndex((step) => !done(step));
-  const steps = STEPS.map((step, index): JourneyStep => {
+  const definitions = tests.five ? STEPS.map((step) => (step.id === 'tests' ? FIVE_TESTS_STEP : step)) : STEPS;
+  const done = (step: StepDefinition) => {
+    if (step.doneAt === null) return hasCurrentConsent(profile);
+    if (step.id === 'tests' && tests.five && tests.fiveDone) return true;
+    return stageRank(stage) >= stageRank(step.doneAt);
+  };
+  const currentIndex = definitions.findIndex((step) => !done(step));
+  const steps = definitions.map((step, index): JourneyStep => {
     const status: StepStatus = done(step) ? 'done' : index === currentIndex ? 'current' : 'upcoming';
     const isBuilt = step.page === null || built[step.page];
     return {
@@ -185,7 +232,7 @@ export function journey(
   });
   const current = steps.find((step) => step.status === 'current');
   const next: NextStep = current
-    ? { ...nextFor(current.id, profile, stage), href: current.href }
+    ? { ...nextFor(current.id, profile, stage, tests.five), href: current.href }
     : {
         step: 'book',
         label: 'Open your brand book',
@@ -194,6 +241,7 @@ export function journey(
       };
   return {
     stage,
+    testSet: tests.five ? 'five' : 'four',
     started: stageRank(stage) >= stageRank('started'),
     complete: current === undefined,
     steps,

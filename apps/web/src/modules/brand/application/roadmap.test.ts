@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   ALL_TAKEN,
   ANALYSES,
@@ -9,7 +9,10 @@ import {
   analysisSummary,
   fakeBrandStore,
 } from '@test/fakes/brand';
+import { V2_LISTING, myV2Test, v2Take } from '@test/fakes/brand-v2';
+import { TEST_KEYS } from '../domain/instrument-v2';
 import { BrandError } from '../domain/problems';
+import type { TakeV2 } from '../domain/session-v2';
 import { loadRoadmap } from './roadmap';
 
 const BOOK_READY = { ...PROFILE, stage: 'book_ready' };
@@ -109,5 +112,67 @@ describe('loadRoadmap (#565)', () => {
     await loadRoadmap(store);
     expect(store.session).toHaveBeenCalledTimes(1);
     expect(store.session).toHaveBeenCalledWith(DONE_SESSION.id);
+  });
+});
+
+describe('loadRoadmap on the five tests (#635)', () => {
+  /** The five tests' store: the sample test listed under each key, with `take` for each. */
+  const fiveStore = (take: TakeV2 | null = null) => ({
+    tests: vi.fn(() => Promise.resolve(TEST_KEYS.map((key) => ({ ...V2_LISTING, key })))),
+    myTest: vi.fn((_key: string) => Promise.resolve(myV2Test(take))),
+  });
+
+  it('reads nothing of the five while the switch is off, or only shows their sample', async () => {
+    for (const testsSwitch of ['off', 'sample'] as const) {
+      const five = fiveStore();
+      const read = await loadRoadmap(fakeBrandStore(), { testsSwitch, store: five });
+      expect(five.tests).not.toHaveBeenCalled();
+      expect(five.myTest).not.toHaveBeenCalled();
+      if (!read.ok) throw new Error('loaded');
+      expect(read.value.roadmap.testSet).toBe('four');
+      const step = read.value.roadmap.steps.find((one) => one.id === 'tests');
+      expect(step?.tests).toHaveLength(4);
+      expect(step?.sampleV2 !== null).toBe(testsSwitch === 'sample');
+    }
+  });
+
+  it('reads each of the five with the person’s take while they are on, step 2 the five', async () => {
+    const five = fiveStore(v2Take({ answers: { v01: 5 } }));
+    const read = await loadRoadmap(fakeBrandStore(), { testsSwitch: 'on', store: five });
+    expect(five.myTest.mock.calls.map(([key]) => key)).toEqual([...TEST_KEYS]);
+    if (!read.ok) throw new Error('loaded');
+    expect(read.value.incomplete).toBe(false);
+    const step = read.value.roadmap.steps.find((one) => one.id === 'tests');
+    expect(step?.title).toBe('Five tests');
+    expect(step?.testsV2?.map((test) => test.state)).toEqual(Array(5).fill('in_progress'));
+    // Ada began the archetypes and the questionnaire of the four: kept as her earlier tests.
+    expect(step?.earlierTests?.map((test) => test.key)).toEqual(['archetypes', 'professional']);
+    expect(read.value.roadmap.nowNumber).toBe(2);
+  });
+
+  it('moves on to the interview once each of the five has a finished level', async () => {
+    const read = await loadRoadmap(fakeBrandStore(), {
+      testsSwitch: 'on',
+      store: fiveStore(v2Take({ status: 'completed' })),
+    });
+    if (!read.ok) throw new Error('loaded');
+    expect(read.value.roadmap.nowNumber).toBe(3);
+    expect(read.value.roadmap.now.href).toBe('/brand/interview');
+  });
+
+  it('leaves the five out, and says so, when they can’t be read: the page still loads', async () => {
+    const five = { tests: vi.fn(() => Promise.reject(new Error('down'))), myTest: vi.fn() };
+    const read = await loadRoadmap(fakeBrandStore(), { testsSwitch: 'on', store: five });
+    if (!read.ok) throw new Error('loaded');
+    expect(read.value.incomplete).toBe(true);
+    expect(read.value.failures).toHaveLength(1);
+    const step = read.value.roadmap.steps.find((one) => one.id === 'tests');
+    expect(step?.testsV2).toBeNull();
+    expect(step?.status).toBe('now');
+  });
+
+  it('is on the four when the switch says on but no store of the five is given', async () => {
+    const read = await loadRoadmap(fakeBrandStore(), { testsSwitch: 'on' });
+    expect(read.ok && read.value.roadmap.testSet).toBe('four');
   });
 });

@@ -379,8 +379,9 @@ test.describe('the interview and the three analyses (#542)', { tag: ['@task-542'
     await expect(page).toHaveURL(/\/brand\/tests$/);
     await expect(testCard(page, FIXTURE_TESTS.archetypes)).toBeVisible();
     await expect(page.getByRole('link', { name: 'Go on to your interview' })).toHaveCount(0);
+    // The tests' build has the five tests on, so the interview's address leads to them (#635).
     await page.goto('/brand/interview');
-    await expect(page).toHaveURL(/\/brand\/tests$/);
+    await expect(page).toHaveURL(/\/brand\/tests\/v2$/);
   });
 
   test('S542-19 the first visit writes the questions once; reloading asks for none again', async ({ page }) => {

@@ -3,8 +3,9 @@
 // writes run one at a time and within their rate limit; each checks that the interview is theirs and the latest, and
 // that the page isn't behind what another tab did. The questions are asked once: a reload picks the interview up from
 // its stored turns, never a new call. A retake is a new interview, allowed only after a test was retaken, and every
-// earlier interview is kept.
-import { promptInput, takenAt } from '../domain/ai-input';
+// earlier interview is kept. While the five tests are on (#635), it begins once each of the five has a finished level
+// (or the four first tests are done, for the people who took them), and the brand AI reads the five's results.
+import { promptInput } from '../domain/ai-input';
 import { isSessionId } from '../domain/answer-write';
 import {
   INTERVIEW_LIMITS,
@@ -17,9 +18,11 @@ import {
   splitInterviews,
 } from '../domain/interview';
 import { aiProblemOf } from '../domain/problems';
+import { testsV2Input } from '../domain/results-ai-v2';
 import { type BrandProfile, hasCurrentConsent } from '../domain/start';
-import { type Journey, latestInterview, readJourney, testsDone } from './journey';
+import { type Journey, latestInterview, professionalAnswers, readJourney, testsDone, testsTakenAt } from './journey';
 import type { BrandAi, BrandStore, OneAtATime, RateLimiter } from './ports';
+import type { TestsV2Store } from './tests-v2';
 import { type BrandResult, guard, ok, refused } from './use-cases';
 
 /** What the interview's writes need: the store and the brand AI as the person, their rate limit, and one at a time. */
@@ -29,12 +32,14 @@ export interface InterviewDeps {
   /** The person's limit on interview writes. */
   readonly allow: RateLimiter;
   readonly once: OneAtATime;
+  /** The five tests' finished takes (#621), given only while they are on (#635): what the questions read beside. */
+  readonly results?: Pick<TestsV2Store, 'resultInput'>;
 }
 
 /** What the interview's page shows. */
 export interface InterviewPage {
   readonly profile: BrandProfile | null;
-  /** Whether the four tests are done, so the interview may begin. */
+  /** Whether the tests are done, so the interview may begin: the five while they are on (#635), or the four. */
   readonly testsDone: boolean;
   /** The latest interview, finished or not; null before the first. */
   readonly interview: InterviewView | null;
@@ -53,41 +58,53 @@ function latestView(journey: Journey): InterviewView | null {
   return latest ? interviewView(latest, journey.finished) : null;
 }
 
-/** The interview's page: the latest interview, whether the tests are done, and whether a retake is allowed. */
-export async function loadInterview(store: BrandStore): Promise<BrandResult<InterviewPage>> {
+/**
+ * The interview's page: the latest interview, whether the tests are done, and whether a retake is allowed; `results`
+ * is the five tests' store, given only while they are on (#635).
+ */
+export async function loadInterview(
+  store: BrandStore,
+  results?: Pick<TestsV2Store, 'resultInput'>,
+): Promise<BrandResult<InterviewPage>> {
   return guard(async () => {
-    const journey = await readJourney(store);
+    const journey = await readJourney(store, results);
     const interview = latestView(journey);
     return ok({
       profile: journey.profile,
-      testsDone: testsDone(journey.profile, journey.takes),
+      testsDone: testsDone(journey),
       interview,
       earlier: Math.max(0, journey.interviews.length - 1),
-      canRetake: canRetakeInterview(interview, takenAt(journey.takes)),
+      canRetake: canRetakeInterview(interview, testsTakenAt(journey)),
     });
   });
 }
 
 /**
- * Starts the person's interview: the brand AI's questions from their profile, latest scores and questionnaire,
- * stored one by one as `assistant` turns. An interview already open is returned as it is, with no call; so is a
- * finished one, unless a test was retaken since it began, when this is a retake, a new interview. Needs the consent and
- * the four tests done. The brand AI's failures come back as problems the person can act on.
+ * Starts the person's interview: the brand AI's questions from their profile, latest scores and questionnaire, and the
+ * five tests' readings while they are on (#635), stored one by one as `assistant` turns. An interview already open is
+ * returned as it is, with no call; so is a finished one, unless a test was retaken since it began, when this is a
+ * retake, a new interview. Needs the consent and the tests done (the five, or the four first tests). The brand AI's failures come back as problems the person can act on.
  */
 export async function startInterview(deps: InterviewDeps, userId: string): Promise<BrandResult<InterviewView>> {
   const allowed = deps.allow(userId);
   if (!allowed.ok) return refused('rate_limited', { retryAfterMs: allowed.retryAfterMs });
   return guard(async () => {
     const run = await deps.once(interviewKey(userId), async (): Promise<BrandResult<InterviewView>> => {
-      const journey = await readJourney(deps.store);
+      const journey = await readJourney(deps.store, deps.results);
       const { profile, takes } = journey;
       if (!hasCurrentConsent(profile) || profile === null) return refused('consent_required');
-      if (!testsDone(profile, takes)) return refused('tests_needed');
+      if (!testsDone(journey)) return refused('tests_needed');
       const latest = latestView(journey);
-      if (latest && (latest.status !== 'finished' || !canRetakeInterview(latest, takenAt(takes)))) return ok(latest);
+      if (latest && (latest.status !== 'finished' || !canRetakeInterview(latest, testsTakenAt(journey))))
+        return ok(latest);
 
-      const questionnaire = await deps.store.session(takes.professional.id);
-      const input = promptInput({ profile, takes, professional: questionnaire?.answers ?? {} });
+      const testsV2 = testsV2Input(journey.testsV2);
+      const input = promptInput({
+        profile,
+        takes,
+        professional: await professionalAnswers(deps.store, takes),
+        ...(testsV2 ? { testsV2 } : {}),
+      });
       const outcome = await deps.ai.interview(input);
       if (!outcome.ok) return refused(aiProblemOf(outcome.failure), { detail: `interview: ${outcome.failure}` });
       const questions = questionsToStore(outcome.value);

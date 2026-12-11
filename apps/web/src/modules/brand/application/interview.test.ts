@@ -14,6 +14,8 @@ import {
   testedStore,
   turnId,
 } from '@test/fakes/brand';
+import { fiveResults } from '@test/fakes/brand-v2';
+import { TEST_KEYS } from '../domain/instrument-v2';
 import { INTERVIEW_LIMITS } from '../domain/interview';
 import { BrandError } from '../domain/problems';
 import { answerInterview, finishInterview, loadInterview, startInterview } from './interview';
@@ -321,5 +323,58 @@ describe('finishInterview (#542)', () => {
 
   it('keeps the finish’s event as the store reads it back', () => {
     expect(INTERVIEW_DONE.interviewId).toBe(INTERVIEW_ID);
+  });
+});
+
+describe('the interview on the five tests (#635)', () => {
+  /** Ada agreed and took the five tests, none of the four. */
+  const fiveOnly = (over: Partial<BrandStore> = {}) =>
+    fakeBrandStore({ tests: () => Promise.resolve([]), interviewTurns: () => Promise.resolve([]), ...over });
+
+  it('may begin once each of the five has a finished level, without the four', async () => {
+    expect(await loadInterview(fiveOnly(), fiveResults())).toMatchObject({ ok: true, value: { testsDone: true } });
+    expect(await loadInterview(fiveOnly(), fiveResults('basic', TEST_KEYS.slice(0, 4)))).toMatchObject({
+      ok: true,
+      value: { testsDone: false },
+    });
+    // While the five tests are off, nothing of them is read: the four aren't done.
+    expect(await loadInterview(fiveOnly())).toMatchObject({ ok: true, value: { testsDone: false } });
+  });
+
+  it('asks the brand AI from the five tests’ readings, with no four tests’ scores and no questionnaire', async () => {
+    const store = fiveOnly();
+    const d = { ...deps(store), results: fiveResults('advanced') };
+    expect(await startInterview(d, ADA_ID)).toMatchObject({ ok: true });
+    const input = vi.mocked(d.ai.interview).mock.calls[0]?.[0];
+    expect(Object.keys(input?.tests_v2 ?? {})).toEqual([...TEST_KEYS]);
+    expect(input?.tests_v2?.personality).toMatchObject({ level: 'advanced' });
+    expect(input?.scores).toEqual({});
+    expect(input?.answers).toEqual({ professional: {} });
+    expect(store.session).not.toHaveBeenCalled();
+    expect(JSON.stringify(input)).not.toContain('Sample private words');
+  });
+
+  it('is refused before the five are done, with no call to the brand AI', async () => {
+    const d = { ...deps(fiveOnly()), results: fiveResults('basic', ['personality']) };
+    expect(await startInterview(d, ADA_ID)).toMatchObject({ ok: false, problem: 'tests_needed' });
+    expect(d.ai.interview).not.toHaveBeenCalled();
+  });
+
+  it('keeps the four first tests for the people who took them, and reads the five beside them', async () => {
+    const d = { ...deps(testedStore({ asked: false })), results: fiveResults('basic', ['values-why']) };
+    expect(await startInterview(d, ADA_ID)).toMatchObject({ ok: true });
+    const input = vi.mocked(d.ai.interview).mock.calls[0]?.[0];
+    expect(Object.keys(input?.scores ?? {})).toEqual(['archetypes', 'big-five', 'values']);
+    expect(input?.answers.professional).toEqual(PROFESSIONAL_SESSION.answers);
+    expect(Object.keys(input?.tests_v2 ?? {})).toEqual(['values-why']);
+  });
+
+  it('allows a retake once one of the five was finished after the latest interview began', async () => {
+    const finished = fiveOnly({
+      interviewTurns: () => Promise.resolve(interviewTurns(6)),
+      finishedInterviews: () => Promise.resolve([INTERVIEW_DONE]),
+    });
+    // The sample's takes were finished on 8 December, after Ada's interview of 1 December.
+    expect(await loadInterview(finished, fiveResults())).toMatchObject({ ok: true, value: { canRetake: true } });
   });
 });

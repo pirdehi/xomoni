@@ -3,15 +3,28 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ACTIVE, ALL_TAKEN, ANALYSES, PROFILE, RECORDS, SESSIONS, analysisSummary } from '@test/fakes/brand';
+import { V2_LISTING, myV2Test, v2Take } from '@test/fakes/brand-v2';
+import type { FiveTestRead } from '../domain/five-tests';
 import { testCards } from '../domain/history';
+import { TEST_KEYS } from '../domain/instrument-v2';
+import type { TakeV2 } from '../domain/session-v2';
 import { type LaterPage, journey } from '../domain/journey';
 import { type RoadmapInputs, roadmap } from '../domain/roadmap';
 import { BRAND_ROUTES } from '../domain/routes';
 import type { BrandStage } from '../domain/stages';
 import { startTest } from '../server/actions';
 import { sectionAnchor } from './book-reader';
-import { EXTENSION_OPTIONAL, NON_CLINICAL_NOTE, OVERVIEW_EMPTY, ROADMAP_INCOMPLETE, STEP_SOON } from './content';
-import { BrandRoadmap } from './roadmap';
+import {
+  EARLIER_TESTS_NOTE,
+  EXTENSION_OPTIONAL,
+  NON_CLINICAL_NOTE,
+  OVERVIEW_EMPTY,
+  OVERVIEW_EMPTY_FIVE,
+  ROADMAP_INCOMPLETE,
+  SAMPLE_V2_NOTE,
+  STEP_SOON,
+} from './content';
+import { BrandRoadmap, testV2State } from './roadmap';
 
 vi.mock('../server/actions', () => ({ startTest: vi.fn() }));
 const start = vi.mocked(startTest);
@@ -244,5 +257,124 @@ describe('BrandRoadmap (#565)', () => {
     expect(container.querySelector('img')).toBeNull();
     expect(container.querySelector('b')).toBeNull();
     expect(screen.getByText('<img src=x onerror=alert(1)>')).toBeInTheDocument();
+  });
+});
+
+describe('BrandRoadmap on the five tests (#635)', () => {
+  const FIVE = { five: true, fiveDone: false } as const;
+  const reads = (take: TakeV2 | null): FiveTestRead[] =>
+    TEST_KEYS.map((key) => ({ listing: { ...V2_LISTING, key }, test: myV2Test(take) }));
+  const onRoadmap = (stage: BrandStage, inputs: Partial<RoadmapInputs>, tests = FIVE) =>
+    roadmap(journey({ ...PROFILE, stage }, undefined, tests), { ...NOTHING, testsSwitch: 'on', ...inputs });
+
+  it('lists the five tests with each one’s level and progress, its page and its results', () => {
+    const mixed = reads(null).map((one, index) => ({
+      ...one,
+      test: myV2Test(
+        index === 0
+          ? v2Take({ status: 'completed', completedAt: '2026-12-09T10:00:00Z' })
+          : index === 1
+            ? v2Take({ level: 'advanced' })
+            : index === 2
+              ? v2Take({ answers: { v01: 5 } })
+              : null,
+      ),
+    }));
+    render(<BrandRoadmap roadmap={onRoadmap('testing', { testsV2: mixed })} />);
+    const tests = within(step(/Five tests/)).getByRole('list', { name: 'Your five tests' });
+    const items = within(tests).getAllByRole('listitem');
+    expect(items).toHaveLength(5);
+    expect(items[0]).toHaveTextContent(/^PersonalityBasic done on /);
+    expect(within(items[0]!).getByRole('link', { name: 'Open Personality' })).toHaveAttribute(
+      'href',
+      '/brand/tests/v2/personality',
+    );
+    expect(within(items[0]!).getByRole('link', { name: 'See results of Personality' })).toHaveAttribute(
+      'href',
+      '/brand/tests/v2/personality/results',
+    );
+    expect(items[1]).toHaveTextContent(/Basic done\. Advanced in progress: \d+ of \d+ answered/);
+    expect(within(items[1]!).getByRole('link', { name: 'Continue Values and why' })).toBeInTheDocument();
+    expect(within(items[1]!).getByRole('link', { name: 'See results of Values and why' })).toBeInTheDocument();
+    expect(items[2]).toHaveTextContent(/Basic in progress: \d+ of \d+ answered/);
+    expect(within(items[2]!).queryByRole('link', { name: /See results/ })).not.toBeInTheDocument();
+    expect(items[3]).toHaveTextContent('Not started');
+    expect(within(items[3]!).getByRole('link', { name: 'Start Archetype and shadow' })).toHaveAttribute(
+      'href',
+      '/brand/tests/v2/archetype-shadow',
+    );
+    // No old tests' list, no Retake, and still one primary button: the step to do now.
+    expect(screen.queryByRole('list', { name: 'Your four tests' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Retake/ })).not.toBeInTheDocument();
+    expect(document.querySelectorAll('[data-appearance="primary"]')).toHaveLength(1);
+    expect(screen.getByRole('region', { name: 'Your next step' })).toHaveTextContent('Step 2 of 7: Five tests');
+    expect(screen.getByRole('link', { name: 'Continue your tests' })).toHaveAttribute('href', '/brand/tests/v2');
+  });
+
+  it('keeps the four first tests a person began as their earlier tests, with their results and no retake', () => {
+    render(
+      <BrandRoadmap roadmap={onRoadmap('tested', { testsV2: reads(null), cards: testCards(ACTIVE, ALL_TAKEN) })} />,
+    );
+    const earlier = within(step(/Five tests/)).getByRole('list', { name: 'Your earlier tests' });
+    expect(within(earlier).getAllByRole('listitem')).toHaveLength(4);
+    expect(within(earlier).getByRole('link', { name: 'See results of Archetypes' })).toHaveAttribute(
+      'href',
+      `/brand/tests/${SESSIONS.second}/results`,
+    );
+    expect(within(earlier).queryByRole('button', { name: /^Retake/ })).not.toBeInTheDocument();
+    expect(screen.getByText(EARLIER_TESTS_NOTE)).toBeInTheDocument();
+    // The four done before the switch keep step 2 done: the interview is the step to do now.
+    expect(screen.getByRole('link', { name: 'Start your interview' })).toHaveAttribute('href', '/brand/interview');
+  });
+
+  it('says what the journey begins with to a person who never started', () => {
+    render(<BrandRoadmap roadmap={roadmap(journey(null, undefined, FIVE), { ...NOTHING, testsV2: null })} />);
+    expect(screen.getByRole('region', { name: 'Start here' })).toHaveTextContent(OVERVIEW_EMPTY_FIVE);
+  });
+
+  it('points to the five tests’ sample while the switch is sample, beside the four tests', () => {
+    const map = roadmap(journey({ ...PROFILE, stage: 'testing' }), {
+      ...NOTHING,
+      cards: testCards(ACTIVE, RECORDS),
+      testsSwitch: 'sample',
+    });
+    render(<BrandRoadmap roadmap={map} />);
+    const tests = step(/Four tests/);
+    expect(within(tests).getByRole('list', { name: 'Your four tests' })).toBeInTheDocument();
+    expect(within(tests).getByText(SAMPLE_V2_NOTE)).toBeInTheDocument();
+    expect(within(tests).getByRole('link', { name: 'See the sample of the five tests' })).toHaveAttribute(
+      'href',
+      '/brand/tests/v2/sample',
+    );
+    const samples = within(tests).getByRole('list', { name: 'The five tests’ sample results' });
+    expect(within(samples).getByRole('link', { name: 'Sample results of Brand perception' })).toHaveAttribute(
+      'href',
+      '/brand/tests/v2/sample/results?test=brand-perception&level=basic',
+    );
+  });
+
+  it('shows the four tests alone while the switch is off', () => {
+    const map = roadmap(journey({ ...PROFILE, stage: 'testing' }), {
+      ...NOTHING,
+      cards: testCards(ACTIVE, RECORDS),
+      testsSwitch: 'off',
+    });
+    render(<BrandRoadmap roadmap={map} />);
+    expect(screen.getByRole('list', { name: 'Your four tests' })).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Your five tests' })).not.toBeInTheDocument();
+    expect(screen.queryByText(SAMPLE_V2_NOTE)).not.toBeInTheDocument();
+  });
+
+  it('words a test of the five in each state', () => {
+    const base = { key: 'personality', name: 'Personality', href: '/x', results: null, progress: null } as const;
+    expect(testV2State({ ...base, state: 'not_started', level: 'basic', finished: null, doneAt: null })).toBe(
+      'Not started',
+    );
+    expect(testV2State({ ...base, state: 'in_progress', level: 'basic', finished: null, doneAt: null })).toBe(
+      'Basic in progress',
+    );
+    expect(testV2State({ ...base, state: 'done', level: 'advanced', finished: 'advanced', doneAt: null })).toBe(
+      'Advanced done',
+    );
   });
 });

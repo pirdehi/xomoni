@@ -1,7 +1,25 @@
-import { describe, expect, it } from 'vitest';
-import { ALL_TAKEN, INTERVIEW_ID, PROFILE, TESTED_PROFILE, fakeBrandStore, testedStore } from '@test/fakes/brand';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  ALL_TAKEN,
+  INTERVIEW_ID,
+  PROFESSIONAL_SESSION,
+  PROFILE,
+  TESTED_PROFILE,
+  fakeBrandStore,
+  testedStore,
+} from '@test/fakes/brand';
+import { fiveResults } from '@test/fakes/brand-v2';
 import { latestTakes } from '../domain/ai-input';
-import { latestInterview, readJourney, testsDone } from './journey';
+import { TEST_KEYS } from '../domain/instrument-v2';
+import {
+  fiveTestsFinished,
+  fourTestsDone,
+  latestInterview,
+  professionalAnswers,
+  readJourney,
+  testsDone,
+  testsTakenAt,
+} from './journey';
 
 describe('a person’s journey to their analyses (#542)', () => {
   it('reads the profile, the latest takes, the interviews and their finishes in one go', async () => {
@@ -12,19 +30,75 @@ describe('a person’s journey to their analyses (#542)', () => {
     expect(journey.interviews).toHaveLength(1);
     expect(journey.finished).toEqual([{ interviewId: INTERVIEW_ID, at: '2026-12-01T12:30:00Z' }]);
     expect(latestInterview(journey)?.id).toBe(INTERVIEW_ID);
+    // Without the five tests' store (the switch off), none of the five is read.
+    expect(journey.testsV2).toEqual([]);
   });
 
   it('has no latest interview before the first', async () => {
     expect(latestInterview(await readJourney(fakeBrandStore()))).toBeNull();
   });
 
-  it('counts the tests done only at `tested` or later with all four taken', () => {
+  it('counts the four tests done only at `tested` or later with all four taken', () => {
     const takes = latestTakes(ALL_TAKEN);
-    expect(testsDone(TESTED_PROFILE, takes)).toBe(true);
-    expect(testsDone({ ...TESTED_PROFILE, stage: 'book_edited' }, takes)).toBe(true);
-    expect(testsDone(PROFILE, takes)).toBe(false);
-    expect(testsDone({ ...TESTED_PROFILE, stage: 'unknown' }, takes)).toBe(false);
-    expect(testsDone(null, takes)).toBe(false);
-    expect(testsDone(TESTED_PROFILE, latestTakes(ALL_TAKEN.filter((take) => take.key !== 'values')))).toBe(false);
+    expect(fourTestsDone(TESTED_PROFILE, takes)).toBe(true);
+    expect(fourTestsDone({ ...TESTED_PROFILE, stage: 'book_edited' }, takes)).toBe(true);
+    expect(fourTestsDone(PROFILE, takes)).toBe(false);
+    expect(fourTestsDone({ ...TESTED_PROFILE, stage: 'unknown' }, takes)).toBe(false);
+    expect(fourTestsDone(null, takes)).toBe(false);
+    expect(fourTestsDone(TESTED_PROFILE, latestTakes(ALL_TAKEN.filter((take) => take.key !== 'values')))).toBe(false);
+  });
+});
+
+describe('the journey on the five tests (#635)', () => {
+  it('reads each of the five finished at a level, scored, while the five tests are on', async () => {
+    const results = fiveResults('basic');
+    const journey = await readJourney(fakeBrandStore(), results);
+    expect(results.resultInput).toHaveBeenCalledTimes(5);
+    expect(journey.testsV2.map((finished) => finished.result.test)).toEqual([...TEST_KEYS]);
+    expect(fiveTestsFinished(journey)).toBe(true);
+  });
+
+  it('counts the tests done with the five each finished, at any stage, without the four', async () => {
+    const journey = await readJourney(fakeBrandStore({ tests: vi.fn(() => Promise.resolve([])) }), fiveResults());
+    expect(journey.profile?.stage).toBe('testing');
+    expect(Object.keys(journey.takes)).toEqual([]);
+    expect(testsDone(journey)).toBe(true);
+  });
+
+  it('does not count them done with one of the five not finished, nor with nothing read', async () => {
+    const four = await readJourney(fakeBrandStore(), fiveResults('basic', TEST_KEYS.slice(0, 4)));
+    expect(fiveTestsFinished(four)).toBe(false);
+    expect(testsDone(four)).toBe(false);
+    const none = await readJourney(fakeBrandStore(), { resultInput: vi.fn(() => Promise.resolve(null)) });
+    expect(testsDone(none)).toBe(false);
+  });
+
+  it('leaves out a test of the five that can’t be read, and the four first tests still count', async () => {
+    const results = {
+      resultInput: vi.fn((key: string) =>
+        key === 'personality' ? Promise.reject(new Error('down')) : fiveResults().resultInput(key),
+      ),
+    };
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const journey = await readJourney(testedStore(), results);
+    expect(journey.testsV2).toHaveLength(4);
+    expect(fiveTestsFinished(journey)).toBe(false);
+    // People who took the four first tests before the five go on with them.
+    expect(testsDone(journey)).toBe(true);
+  });
+
+  it('gives when each test was finished, the four’s and the five’s, for a retake’s check', async () => {
+    const journey = await readJourney(testedStore(), fiveResults('advanced', ['values-why']));
+    const at = testsTakenAt(journey);
+    expect(at).toHaveLength(5);
+    expect(at[4]).toBe('2026-12-08T09:00:00Z');
+  });
+
+  it('reads the professional questionnaire’s answers only when it was taken', async () => {
+    const store = testedStore();
+    expect(await professionalAnswers(store, latestTakes(ALL_TAKEN))).toEqual(PROFESSIONAL_SESSION.answers);
+    const none = fakeBrandStore();
+    expect(await professionalAnswers(none, {})).toEqual({});
+    expect(none.session).not.toHaveBeenCalled();
   });
 });

@@ -58,6 +58,7 @@ import {
   finishTestV2Work,
   openSectionV2Work,
   startTestV2Work,
+  testsHomePath,
   testsV2Results,
 } from './tests-v2';
 
@@ -133,10 +134,13 @@ export interface BrandActionState {
   readonly problem?: BrandProblem;
 }
 
-/** The refusal of an action, after the redirects a problem calls for: the start page, the tests, the interview. */
+/**
+ * The refusal of an action, after the redirects a problem calls for: the start page, the tests (the five while they
+ * are on, #635), the interview.
+ */
 function refusal(problem: BrandProblem, action: string, detail?: string): BrandActionState {
   if (problem === 'consent_required') redirect(BRAND_ROUTES.start);
-  if (problem === 'tests_needed') redirect(BRAND_ROUTES.tests);
+  if (problem === 'tests_needed') redirect(testsHomePath());
   if (problem === 'interview_needed') redirect(BRAND_ROUTES.interview);
   return { error: messageFor(problem, action, detail), problem };
 }
@@ -150,13 +154,15 @@ const interviewDeps = (store: Awaited<ReturnType<typeof requireBrandSession>>['s
 });
 
 /**
- * Starts the person's interview once their four tests are done: the brand AI's five to eight questions, stored. The
- * interview already open, or a finished one with no test retaken since, comes back as it is with no call; after a
- * retake it is a new interview, the old one kept. Takes nothing from the page.
+ * Starts the person's interview once their tests are done (the five while they are on, whose results it reads, #635,
+ * or the four): the brand AI's five to eight questions, stored. The interview already open, or a finished one with no
+ * test retaken since, comes back as it is with no call; after a retake it is a new interview, the old one kept. Takes
+ * nothing from the page.
  */
 export async function startInterview(): Promise<BrandActionState & { interview?: InterviewView }> {
   const { viewer, store } = await requireBrandSession(BRAND_ROUTES.interview);
-  const result = await startInterviewCase(interviewDeps(store, true), viewer.id);
+  const deps = { ...interviewDeps(store, true), results: await testsV2Results() };
+  const result = await startInterviewCase(deps, viewer.id);
   if (!result.ok) return refusal(result.problem, 'start interview', result.detail);
   return { interview: result.value };
 }
@@ -188,7 +194,14 @@ async function analysisAction(
   mode: AnalysisMode,
 ): Promise<BrandActionState & { analysis?: AnalysisSummary }> {
   const { viewer, store } = await requireBrandSession(BRAND_ROUTES.analyses);
-  const deps = { store, ai: brandAi, allow: aiLimiter, once: brandOnce, now: () => new Date() };
+  const deps = {
+    store,
+    ai: brandAi,
+    allow: aiLimiter,
+    once: brandOnce,
+    now: () => new Date(),
+    results: await testsV2Results(),
+  };
   const result = await makeAnalysis(deps, viewer.id, kind, mode);
   if (!result.ok) return refusal(result.problem, `${mode === 'first' ? 'make' : 'update'} analysis`, result.detail);
   return { analysis: result.value };

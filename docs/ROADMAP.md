@@ -398,6 +398,7 @@ Xomoni's five tests replace the brand book's four: personality, values and the w
 | ⬜ | Tests v2: the basic and advanced reports from the brand AI, and the brand book | [#621](https://github.com/pirdehi/xomoni/issues/621) | [#632](https://github.com/pirdehi/xomoni/pull/632) (deterministic reports; the AI narrative follows) |
 | ✅ | Tests v2: consent, safety, the super-admin's view, and export and delete | [#622](https://github.com/pirdehi/xomoni/issues/622) | [#633](https://github.com/pirdehi/xomoni/pull/633) |
 | ✅ | My brand menu: My Brand Book, My Tests, My Analyses, My Calendar and My Content, the last two coming | [#630](https://github.com/pirdehi/xomoni/issues/630) | [#634](https://github.com/pirdehi/xomoni/pull/634) |
+| ✅ | Tests v2: the roadmap, the interview and My Analyses read the five tests, with the four earlier tests' results kept | [#635](https://github.com/pirdehi/xomoni/issues/635) | |
 
 ## Dropped
 

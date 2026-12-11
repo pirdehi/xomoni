@@ -11,7 +11,10 @@ at every stage. A page the sign-in asked for still wins. A password sign-in is n
 shows eight steps, each with what it gives, how long it takes and its status (Done, Now, Next, or Not open yet):
 
 1. the goal and consent;
-2. four tests, each a sub-step with its status, its result and Retake;
+2. the tests: while the five tests are on, as `playwright.config.ts` has them, the five, each with its level and
+   progress, and the four first tests a person began under *Your earlier tests*, with their results and no Retake
+   (#635, [635](635-five-tests-journey.md)); with the five off, the four tests, each a sub-step with its status, its
+   result and Retake, which the unit tests prove;
 3. the interview with the brand AI;
 4. the three analyses;
 5. the 20-section brand book;
@@ -51,9 +54,10 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a person who agreed, finished the archetype test and began the Big Five
 - When they sign in
-- Then the roadmap lists the four tests as sub-steps: Archetypes done with See results and Retake, Personality (Big
-  Five) in progress with how many are answered and Continue, Values and Professional not started
-- And Continue your tests, step 2 of 7, opens their tests
+- Then step 2 is Five tests, the five tests being on (#635), and lists the four tests they began as their earlier tests:
+  Archetypes done with See results and no Retake, Personality (Big Five) in progress with how many are answered and
+  Continue
+- And Continue your tests, step 2 of 7, opens the five tests
 - Test: apps/web/e2e/brand-roadmap.spec.ts
 
 ## S565-03 · happy
@@ -104,7 +108,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 - Given a person who finished all four tests under a consent that has since changed
 - When they sign in
 - Then step 1 is Now again, with Review and agree again
-- And their four tests are still listed as done, with no Retake until they agree again
+- And their four tests are still listed as done, as their earlier tests, with no Retake
 - Test: apps/web/e2e/brand-roadmap.spec.ts
 
 ## S565-09 · invalid
@@ -133,7 +137,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a person on their roadmap whose session then ends
 - When they follow Continue your tests
-- Then they are sent to sign in, and once signed in they are back on their tests, the page they asked for
+- Then they are sent to sign in, and once signed in they are back on the five tests, the page they asked for
 - Test: apps/web/e2e/brand-roadmap.spec.ts
 
 ## S565-13 · security
@@ -155,7 +159,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a person who deleted all their brand data
 - When they sign in again with their password
-- Then they land on the roadmap at Start here, their tests not started
+- Then they land on the roadmap at Start here, their tests not started and no earlier tests listed
 - And no brand profile is made for them again
 - Test: apps/web/e2e/brand-roadmap.spec.ts
 
@@ -172,7 +176,8 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a person who never started
 - When they open the roadmap
-- Then 0 of 7 steps are done, the four tests are Not started with nothing to open, and the three analyses Not made yet
+- Then 0 of 7 steps are done, the five tests are Not started with no earlier tests (#635), and the three analyses Not
+  made yet
 - And the visual identity and the 90-day plan say which sections of the book will hold them, and there is no glance
   yet
 - Test: apps/web/e2e/brand-roadmap.spec.ts
@@ -187,9 +192,10 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 ## S565-19 · cancel
 
-- Given a person whose archetype test is done
-- When they press Retake on its sub-step
-- Then a dialog says their earlier result is kept, and Cancel closes it with no new take, the test still done
+- Given a person whose archetype test is done, listed among their earlier tests while the five tests are on (#635)
+- When they follow its See results from the roadmap and press Retake there
+- Then a dialog says their earlier result is kept, and Cancel closes it with no new take, the test still done on the
+  roadmap
 - And Retake the test opens a new take
 - Test: apps/web/e2e/brand-roadmap.spec.ts
 

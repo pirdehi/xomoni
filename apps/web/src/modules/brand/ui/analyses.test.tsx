@@ -8,8 +8,9 @@ import { ANALYSES, BASIS, analysisSummary } from '@test/fakes/brand';
 import { type AnalysisSummary, analysisCards } from '../domain/analyses';
 import { BRAND_PROBLEM_MESSAGES } from '../domain/problems';
 import { generateAnalysis, regenerateAnalysis } from '../server/actions';
-import { AnalysesOverview } from './analyses';
-import { NOT_A_DIAGNOSIS } from './content';
+import type { TestResultLink } from '../domain/results-list';
+import { AnalysesOverview, resultLine } from './analyses';
+import { EARLIER_RESULTS_NOTE, NOT_A_DIAGNOSIS, RESULTS_LEAD } from './content';
 
 vi.mock('../server/actions', () => ({ generateAnalysis: vi.fn(), regenerateAnalysis: vi.fn() }));
 const generate = vi.mocked(generateAnalysis);
@@ -229,5 +230,90 @@ describe('the analyses’ page: the way on (#543)', () => {
     expect(screen.queryByRole('link', { name: 'Go on to your brand book' })).not.toBeInTheDocument();
     finish?.();
     expect(await screen.findByRole('link', { name: 'Go on to your brand book' })).toBeInTheDocument();
+  });
+});
+
+describe('My Analyses: every result (#635)', () => {
+  const RESULTS: TestResultLink[] = [
+    {
+      key: 'personality',
+      name: 'Personality',
+      set: 'five',
+      level: 'advanced',
+      levelName: 'Advanced',
+      finishedAt: '2026-12-09T10:00:00Z',
+      href: '/brand/tests/v2/personality/results',
+    },
+    {
+      key: 'values-why',
+      name: 'Values and why',
+      set: 'five',
+      level: 'basic',
+      levelName: 'Basic',
+      finishedAt: null,
+      href: '/brand/tests/v2/values-why/results',
+    },
+    {
+      key: 'archetypes',
+      name: 'Archetypes',
+      set: 'four',
+      level: null,
+      levelName: null,
+      finishedAt: '2026-11-30T10:00:00Z',
+      href: '/brand/tests/s-1/results',
+    },
+  ];
+
+  it('lists each test’s result after the analyses: the five’s with their level, then the earlier tests’', () => {
+    render(<AnalysesOverview cards={analysisCards(ALL, BASIS)} interviewOutdated={false} results={RESULTS} />);
+    const section = screen.getByRole('region', { name: 'Your test results' });
+    expect(section).toHaveTextContent(RESULTS_LEAD);
+    const five = within(section).getByRole('list', { name: 'Your five tests’ results' });
+    expect(
+      within(five)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      expect.stringMatching(/^Personality: Advanced level, finished on .+See results of Personality$/),
+      'Values and why: Basic levelSee results of Values and why',
+    ]);
+    expect(within(five).getByRole('link', { name: 'See results of Personality' })).toHaveAttribute(
+      'href',
+      '/brand/tests/v2/personality/results',
+    );
+    const four = within(section).getByRole('list', { name: 'Your earlier tests’ results' });
+    expect(within(four).getByRole('link', { name: 'See results of Archetypes' })).toHaveAttribute(
+      'href',
+      '/brand/tests/s-1/results',
+    );
+    expect(within(section).getByText(EARLIER_RESULTS_NOTE)).toBeInTheDocument();
+    expect(within(section).getByRole('link', { name: 'See all your tests' })).toHaveAttribute(
+      'href',
+      '/brand/tests/v2',
+    );
+    // The analyses come first, then the results.
+    const order = [card('Archetype analysis'), section];
+    expect(order[0]!.compareDocumentPosition(order[1]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('leaves out a group with no result, and the whole list while the five tests are off', () => {
+    const { unmount } = render(
+      <AnalysesOverview
+        cards={analysisCards(ALL, BASIS)}
+        interviewOutdated={false}
+        results={RESULTS.filter((r) => r.set === 'four')}
+      />,
+    );
+    expect(screen.queryByRole('list', { name: 'Your five tests’ results' })).not.toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Your earlier tests’ results' })).toBeInTheDocument();
+    unmount();
+    render(<AnalysesOverview cards={analysisCards(ALL, BASIS)} interviewOutdated={false} />);
+    expect(screen.queryByRole('region', { name: 'Your test results' })).not.toBeInTheDocument();
+  });
+
+  it('words a result’s line with what is known', () => {
+    expect(resultLine(RESULTS[1]!)).toBe('Basic level');
+    expect(resultLine(RESULTS[2]!)).toMatch(/^Finished on /);
+    expect(resultLine({ ...RESULTS[2]!, finishedAt: null })).toBe('Finished');
   });
 });

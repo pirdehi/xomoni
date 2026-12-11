@@ -11,6 +11,8 @@ import {
   fakeBrandStore,
   testedStore,
 } from '@test/fakes/brand';
+import { fakeTestsV2Deps, fakeTestsV2Store, fiveResults } from '@test/fakes/brand-v2';
+import type { BrandStore } from '../application/ports';
 import { LOAD_FAILED_MESSAGE } from '../domain/problems';
 import { analysesPageData, analysisPageData, interviewPageData } from './pages';
 
@@ -109,5 +111,53 @@ describe('the interview’s and the analyses’ pages (#542)', () => {
       const broken = fakeBrandDeps({}, fakeBrandStore({ analysis: down }));
       expect(await analysisPageData(ANALYSES.archetype, broken)).toEqual({ ok: false, message: LOAD_FAILED_MESSAGE });
     });
+  });
+});
+
+describe('the interview’s and the analyses’ pages on the five tests (#635)', () => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  /** The five tests on, their results read from `results`. */
+  const on = (results = fiveResults()) =>
+    fakeTestsV2Deps(fakeTestsV2Store({ resultInput: results.resultInput }), { on: () => true });
+  const off = (results = fiveResults()) =>
+    fakeTestsV2Deps(fakeTestsV2Store({ resultInput: results.resultInput }), { on: () => false });
+  /** Ada agreed and took none of the four. */
+  const fiveOnly = (over: Partial<BrandStore> = {}) =>
+    fakeBrandStore({ tests: () => Promise.resolve([]), interviewTurns: () => Promise.resolve([]), ...over });
+
+  it('opens the interview once each of the five has a finished level', async () => {
+    const page = await interviewPageData(fakeBrandDeps({}, fiveOnly()), on());
+    expect(page).toMatchObject({ ok: true, data: { testsDone: true, interview: null } });
+  });
+
+  it('sends a person to the five tests before they are done (#542’s redirect), and to the four while off', async () => {
+    const someDone = on(fiveResults('basic', ['personality']));
+    expect(await redirectOf(interviewPageData(fakeBrandDeps({}, fiveOnly()), someDone))).toBe('/brand/tests/v2');
+    expect(await redirectOf(interviewPageData(fakeBrandDeps({}, fiveOnly()), off()))).toBe('/brand/tests');
+    expect(await redirectOf(analysesPageData(fakeBrandDeps({}, fiveOnly()), someDone))).toBe('/brand/tests/v2');
+  });
+
+  it('keeps sending a person with the five done to the interview before their analyses (#542)', async () => {
+    expect(await redirectOf(analysesPageData(fakeBrandDeps({}, fiveOnly()), on()))).toBe('/brand/interview');
+  });
+
+  it('lists every result on My Analyses once the interview is finished, and none while off', async () => {
+    const store = () =>
+      testedStore({ answered: 6, finished: true }, { analyses: () => Promise.resolve([analysisSummary('archetype')]) });
+    const page = await analysesPageData(fakeBrandDeps({}, store()), on(fiveResults('basic', ['values-why'])));
+    expect(page.ok && page.data.results?.map((link) => link.key)).toEqual([
+      'values-why',
+      'archetypes',
+      'big-five',
+      'values',
+      'professional',
+    ]);
+    const without = await analysesPageData(fakeBrandDeps({}, store()), off());
+    expect(without.ok && without.data.results).toBeNull();
+  });
+
+  it('keeps the four first tests for the people who took them: their interview opens with the five on', async () => {
+    const page = await interviewPageData(fakeBrandDeps({}, testedStore({ answered: 2 })), on(fiveResults('basic', [])));
+    expect(page).toMatchObject({ ok: true, data: { testsDone: true, interview: { id: INTERVIEW_ID } } });
   });
 });

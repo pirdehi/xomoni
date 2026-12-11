@@ -240,6 +240,7 @@ export const BASIS: AnalysisBasis = {
     values: TAKEN.values,
     professional: TAKEN.professional,
   },
+  testsV2: {},
   interview: INTERVIEW_ID,
 };
 

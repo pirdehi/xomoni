@@ -163,7 +163,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 - Given a person who agreed on the start page and hasn't finished the four tests
 - When they look at their tests, then open the interview's address
 - Then there is no Go on to your interview
-- And the interview's address sends them back to their tests
+- And the interview's address sends them back to their tests: the five, while they are on (#635)
 - Test: apps/web/e2e/brand-interview-analyses.spec.ts
 
 ## S542-19 · empty

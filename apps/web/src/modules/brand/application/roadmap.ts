@@ -1,12 +1,25 @@
 // Your brand roadmap's reads (#565), as the signed-in person: their profile, which the roadmap can't do without, then
 // their tests, their analyses and, once the book is ready, the archetype test's latest result for the primary archetype.
 // The roadmap is home after sign-in, so anything but the profile that can't be read is left out and said, never a
-// failed page: a step shows without its sub-steps rather than with wrong ones.
+// failed page: a step shows without its sub-steps rather than with wrong ones. While the five tests are on (#635), it
+// reads them too, each with the person's latest take, through the five tests' store.
+import { type FiveTestRead, type TestsV2Switch, fiveTestsDone } from '../domain/five-tests';
 import { testCards } from '../domain/history';
-import { journey } from '../domain/journey';
+import { BUILT_PAGES, FOUR_TESTS, journey } from '../domain/journey';
 import { type Archetype, type Roadmap, latestArchetypeTake, primaryArchetype, roadmap } from '../domain/roadmap';
 import type { BrandStore } from './ports';
+import type { TestsV2Store } from './tests-v2';
 import { type BrandFailure, type BrandResult, guard, loadProfile, ok } from './use-cases';
+
+/**
+ * The five tests on the roadmap (#635): the switch, and while it is `on`, the store that reads them as the person.
+ * Without it, the switch is off and the roadmap is the four tests'.
+ */
+export interface RoadmapTestsV2 {
+  readonly testsSwitch: TestsV2Switch;
+  /** The five tests' listing and the person's take of each; read only while the switch is `on`. */
+  readonly store?: Pick<TestsV2Store, 'tests' | 'myTest'>;
+}
 
 /** The roadmap, and what couldn't be read for it (each left out of the page). */
 export interface RoadmapRead {
@@ -25,26 +38,43 @@ async function optional<T>(read: () => Promise<T>, failures: BrandFailure[]): Pr
   return null;
 }
 
+/** The five tests, each with the person's latest take of it, in the order they are taken (#635). */
+export async function readFiveTests(store: Pick<TestsV2Store, 'tests' | 'myTest'>): Promise<FiveTestRead[]> {
+  const listings = await store.tests();
+  const tests = await Promise.all(listings.map((listing) => store.myTest(listing.key)));
+  return listings.map((listing, index) => ({ listing, test: tests[index] ?? null }));
+}
+
 /**
  * The person's roadmap. Their profile first: without it there is no roadmap, and the failure is returned. Then, side by
- * side, the active tests with every take, and the analyses; once the book is ready, the latest archetype take, whose
- * result names the primary archetype.
+ * side, the active tests with every take, the analyses and, while the five tests are on (`v2`), the five with the
+ * person's takes; once the book is ready, the latest archetype take, whose result names the primary archetype.
  */
-export async function loadRoadmap(store: BrandStore): Promise<BrandResult<RoadmapRead>> {
+export async function loadRoadmap(
+  store: BrandStore,
+  v2: RoadmapTestsV2 = { testsSwitch: 'off' },
+): Promise<BrandResult<RoadmapRead>> {
   const profile = await loadProfile(store);
   if (!profile.ok) return profile;
-  const of = journey(profile.value);
   const failures: BrandFailure[] = [];
-  const [instruments, records, analyses] = await Promise.all([
+  const five = v2.testsSwitch === 'on' && v2.store !== undefined;
+  const fiveStore = v2.store;
+  const [instruments, records, analyses, testsV2] = await Promise.all([
     optional(() => store.activeInstruments(), failures),
     optional(() => store.tests(), failures),
     optional(() => store.analyses(), failures),
+    five && fiveStore ? optional(() => readFiveTests(fiveStore), failures) : Promise.resolve(null),
   ]);
+  const of = journey(
+    profile.value,
+    BUILT_PAGES,
+    five ? { five: true, fiveDone: testsV2 !== null && fiveTestsDone(testsV2) } : FOUR_TESTS,
+  );
   const cards = instruments && records ? testCards(instruments, records) : null;
   const take = of.complete ? latestArchetypeTake(cards) : null;
   const primary: Archetype | null = take ? primaryArchetype(await optional(() => store.session(take), failures)) : null;
   return ok({
-    roadmap: roadmap(of, { cards, analyses, primary }),
+    roadmap: roadmap(of, { cards, analyses, primary, testsV2, testsSwitch: v2.testsSwitch }),
     incomplete: failures.length > 0,
     failures,
   });

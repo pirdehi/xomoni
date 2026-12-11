@@ -8,8 +8,9 @@ import { SiteFooter, SiteHeader } from '@/shared/ui/site-chrome';
 export const metadata: Metadata = { title: 'Your brand interview', robots: { index: false, follow: false } };
 
 /**
- * `/brand/interview`: the brand AI's follow-up questions once the four tests are done, one at a time, picked up where
- * the person stopped (#542). Before consent, the start page; before the tests are done, the tests.
+ * `/brand/interview`: the brand AI's follow-up questions once the tests are done (the five while they are on, #635, or
+ * the four), one at a time, picked up where the person stopped (#542). Before consent, the start page; before the
+ * tests are done, the tests.
  */
 export default function BrandInterviewPage() {
   return (

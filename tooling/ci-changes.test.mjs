@@ -164,8 +164,8 @@ describe('the matrices', () => {
     assert.deepEqual(Object.keys(rows[0]), ['part', 'suite', 'shard']);
   });
 
-  it("keeps the website's eight shards and splits the extension's in three", () => {
-    assert.deepEqual(SHARDS, { website: 8, extension: 3 });
+  it("splits the website's tests over ten shards and the extension's over four (#649)", () => {
+    assert.deepEqual(SHARDS, { website: 10, extension: 4 });
   });
 
   it('gives no row for a suite that is not run, and the website first whatever the order asked', () => {
@@ -194,7 +194,7 @@ describe('the matrices', () => {
 
   it('summarises the plan for the job page', () => {
     const text = summary(plan('pull_request', ['apps/extension/a.ts']), ['apps/extension/a.ts']);
-    assert.match(text, /Chromium \(`e2e`\): `extension-1`, `extension-2`, `extension-3`/);
+    assert.match(text, /Chromium \(`e2e`\): `extension-1`, `extension-2`, `extension-3`, `extension-4`$/m);
     assert.match(text, /Edge \(`e2e-edge`\): none\. Edge runs on every push to main/);
     assert.match(text, /From 1 changed file\./);
     assert.match(summary(plan('pull_request', []), []), /Chromium \(`e2e`\): none/);

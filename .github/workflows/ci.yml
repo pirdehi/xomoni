@@ -60,10 +60,6 @@ jobs:
           npm run build:store -w @xomoni/extension
           node tooling/check-remote-code.mjs
           node tooling/release.mjs package-store
-      - name: Build the website
-        run: npm run build -w @xomoni/web
-      - name: No server secret in the website's browser bundle (#421)
-        run: node tooling/check-browser-bundle.mjs
 
   database:
     name: database
@@ -129,18 +125,58 @@ jobs:
         id: plan
         run: node tooling/ci-changes.mjs
 
+  # The website, built once for every website shard in both browsers (#590, #649), with the variables the browser tests
+  # need (apps/web/e2e/support/site-env.ts) for the local stack each shard starts; it records them in .next, and each
+  # shard checks them against its own stack before it runs `next start`, the only thing it does with the site. Packed
+  # with tar (Next.js's build may hold symbolic links), without Next.js's cache. Also the check that no server secret
+  # reached the browser bundle (#421), on this build. Runs only when some website shard does.
+  build-site:
+    name: build-site
+    needs: changes
+    if: ${{ contains(needs.changes.outputs.parts, '"website"') || contains(needs.changes.outputs.edge-parts, '"website"') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build the website for the browser tests
+        working-directory: apps/web
+        run: npx playwright test -c playwright.build.config.ts
+      - name: No server secret in the website's browser bundle (#421)
+        run: node tooling/check-browser-bundle.mjs
+      - name: Pack the build
+        run: tar -C apps/web --exclude=.next/cache -czf "$RUNNER_TEMP/site.tar.gz" .next
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: site-build
+          path: ${{ runner.temp }}/site.tar.gz
+          # Gzipped already.
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
   # The browser tests (#342), in shards that each take a runner of their own (#412): the website's flows (sign-up,
   # confirmation, sign-in, reset, account and the rest) against a local Supabase with emails read from Mailpit, each
   # shard with its own Supabase, so its one worker shares an Auth server and an inbox with no other; and the built
   # extension on x.com pages served from synthetic fixtures with no network (ADR-0040), which needs neither the site
   # nor Supabase. Each part fails on a failed flow, a blocked policy or a serious accessibility violation (axe). The
-  # parts are the `changes` job's: the website's tests in eight shards (#423, #548, #563, #619, #622), the extension's in three, with
-  # four workers each (playwright.extension.config.ts, ADR-0055). The gate below, `e2e`, is what branch protection
-  # requires.
+  # parts are the `changes` job's: the website's tests in ten shards (#423, #548, #563, #619, #622, #649), the
+  # extension's in four, with four workers each (playwright.extension.config.ts, ADR-0055). Each shard runs the spec
+  # files tooling/e2e-shards.mjs gives it, split by their recorded durations so the shards end together (#649). The
+  # website's start the site `build-site` built. Chromium is cached by Playwright's version, and its system packages are
+  # installed with retries, as apt on the runners sometimes fails (#649). The gate below, `e2e`, is what branch
+  # protection requires.
   e2e-parts:
     name: e2e (${{ matrix.part }})
-    needs: changes
-    if: ${{ needs.changes.outputs.parts != '[]' }}
+    needs: [changes, build-site]
+    # build-site is skipped when no website shard runs; the extension's shards then go ahead without it.
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.parts != '[]' && (needs.build-site.result == 'success' || needs.build-site.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -170,17 +206,43 @@ jobs:
       - name: Start Supabase (Auth, Postgres, Realtime, Mailpit)
         if: matrix.suite == 'website'
         run: supabase start -x studio,imgproxy,storage-api,edge-runtime,logflare,vector,supavisor,postgres-meta
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: matrix.suite == 'website'
+        with:
+          name: site-build
+          path: ${{ runner.temp }}/site
+      - name: Unpack the website build-site built
+        if: matrix.suite == 'website'
+        run: tar -C apps/web -xzf "$RUNNER_TEMP/site/site.tar.gz"
+      - name: Playwright's version
+        id: playwright
+        working-directory: apps/web
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
       - name: Install Chromium
         working-directory: apps/web
-        run: npx playwright install --with-deps chromium
+        run: |
+          npx playwright install chromium
+          for attempt in 1 2 3; do
+            if npx playwright install-deps chromium; then exit 0; fi
+            echo "::warning::apt couldn't install Chromium's system packages (attempt $attempt of 3)"
+            sleep $((attempt * 20))
+          done
+          echo "::error::Chromium's system packages couldn't be installed in three attempts"
+          exit 1
       - name: Browser tests (${{ matrix.part }})
         working-directory: apps/web
         env:
           SUITE: ${{ matrix.suite }}
           SHARD: ${{ matrix.shard }}
+          XOMONI_E2E_PREBUILT: '1'
         run: |
-          if [ "$SUITE" = website ]; then npx playwright test --shard="$SHARD"
-          else npx playwright test -c playwright.extension.config.ts --shard="$SHARD"; fi
+          files="$(node ../../tooling/e2e-shards.mjs files "$SUITE" "$SHARD")"
+          if [ "$SUITE" = website ]; then XOMONI_E2E_FILES="$files" npx playwright test
+          else XOMONI_E2E_FILES="$files" npx playwright test -c playwright.extension.config.ts; fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: failure()
         with:
@@ -212,11 +274,12 @@ jobs:
 
   # The same tests in Microsoft Edge (#342): the website's, and the extension's, which Edge installs the way its
   # developer tools do. GitHub's Ubuntu runners come with Edge; it is installed only when one doesn't. On a push to
-  # main, every night, for a release and in a merge queue; never on a pull request (ADR-0055).
+  # main, every night, for a release and in a merge queue; never on a pull request (ADR-0055). The website's shards start
+  # the site `build-site` built, and every shard runs the files tooling/e2e-shards.mjs gives it, as in `e2e-parts`.
   e2e-edge-parts:
     name: e2e-edge (${{ matrix.part }})
-    needs: changes
-    if: ${{ needs.changes.outputs.edge-parts != '[]' }}
+    needs: [changes, build-site]
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.edge-parts != '[]' && (needs.build-site.result == 'success' || needs.build-site.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -246,6 +309,14 @@ jobs:
       - name: Start Supabase (Auth, Postgres, Realtime, Mailpit)
         if: matrix.suite == 'website'
         run: supabase start -x studio,imgproxy,storage-api,edge-runtime,logflare,vector,supavisor,postgres-meta
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: matrix.suite == 'website'
+        with:
+          name: site-build
+          path: ${{ runner.temp }}/site
+      - name: Unpack the website build-site built
+        if: matrix.suite == 'website'
+        run: tar -C apps/web -xzf "$RUNNER_TEMP/site/site.tar.gz"
       - name: Microsoft Edge
         working-directory: apps/web
         run: |
@@ -256,9 +327,11 @@ jobs:
         env:
           SUITE: ${{ matrix.suite }}
           SHARD: ${{ matrix.shard }}
+          XOMONI_E2E_PREBUILT: '1'
         run: |
-          if [ "$SUITE" = website ]; then npx playwright test --shard="$SHARD"
-          else npx playwright test -c playwright.extension.config.ts --shard="$SHARD"; fi
+          files="$(node ../../tooling/e2e-shards.mjs files "$SUITE" "$SHARD")"
+          if [ "$SUITE" = website ]; then XOMONI_E2E_FILES="$files" npx playwright test
+          else XOMONI_E2E_FILES="$files" npx playwright test -c playwright.extension.config.ts; fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: failure()
         with:
@@ -266,7 +339,8 @@ jobs:
           path: apps/web/playwright-report
           retention-days: 7
 
-  # As `e2e`, for Edge. On a pull request it asks for no part and passes, saying where Edge runs instead.
+  # As `e2e`, for Edge. On a pull request it asks for no part and passes, saying where Edge runs instead. Edge fails only
+  # after a merge, so on a push to main a failure says so plainly, and what to do (#649): main first, a flake its issue.
   e2e-edge:
     name: e2e-edge
     needs: [changes, e2e-edge-parts]
@@ -280,8 +354,12 @@ jobs:
           RESULT: ${{ needs.e2e-edge-parts.result }}
           PARTS: ${{ needs.changes.outputs.edge-parts }}
           NOTE: ${{ needs.changes.outputs.edge-note }}
+          EVENT: ${{ github.event_name }}
         run: |
           if [ "$CHANGES" != success ]; then echo "::error::changes ended $CHANGES: no plan of the browser tests"; exit 1; fi
           if [ "$PARTS" = '[]' ] && [ "$RESULT" = skipped ]; then echo "::notice::$NOTE"; exit 0; fi
           echo "$NOTE"
+          if [ "$EVENT" = push ] && [ "$RESULT" = failure ]; then
+            echo "::error title=Edge failed on main after the merge::Edge's browser tests failed on main at $GITHUB_SHA, which pull requests don't run in Edge (ADR-0055). Re-run the failed e2e-edge parts: if they fail again, fix main before anything else merges; if they pass, the test is flaky in Edge: open an issue for it, labelled bug, with the test and its error (as #650)."
+          fi
           test "$PARTS" != '[]' && test "$RESULT" = success

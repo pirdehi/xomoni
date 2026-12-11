@@ -1,6 +1,12 @@
+import path from 'node:path';
 import { defineConfig } from '@playwright/test';
+import { holdHeavyLock } from './e2e/support/heavy-run';
 import { browsersToTest } from './e2e/support/projects';
+import { specFilesFromEnv } from './e2e/support/spec-files';
 import { runAtNight } from './e2e/support/time-of-day';
+
+// On a developer's computer, one heavy run at a time (#649): this waits while another holds the machine-wide lock.
+holdHeavyLock('the extension browser tests');
 
 // At night, local time, in every run (#414): a test that starts a job without turning active hours off fails every time,
 // not only in the runs that fall outside them. The workers and the browsers inherit `TZ` from here.
@@ -12,8 +18,12 @@ runAtNight();
  * (`e2e/support/extension.ts`), and the global setup builds the extension once per run. Playwright's Chromium unless
  * `XOMONI_E2E_BROWSERS` names others (`msedge`, `chrome`). The website's tests are in playwright.config.ts.
  */
+/** The spec files of this CI shard (`XOMONI_E2E_FILES`, from tooling/e2e-shards.mjs, #649); unset, all of them. */
+const files = specFilesFromEnv(path.join(__dirname, 'e2e', 'extension'));
+
 export default defineConfig({
   testDir: 'e2e/extension',
+  ...(files ? { testMatch: files } : {}),
   globalSetup: './e2e/support/build-extension.ts',
   // Beside the website's run's (`test-results/website`): CI runs both at once (#404), and each empties its own.
   outputDir: 'test-results/extension',

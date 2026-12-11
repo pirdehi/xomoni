@@ -52,6 +52,12 @@ export const TOOLING_WATCH = Object.freeze({
     'docs/store/',
     'packages/fluent-theme/src/',
   ],
+  // The spec files it splits over CI's shards, and the configs whose testIgnore it mirrors (#649).
+  'tooling/e2e-shards.test.mjs': [
+    'apps/web/e2e/',
+    'apps/web/playwright.config.ts',
+    'apps/web/playwright.extension.config.ts',
+  ],
   'tooling/live-queriers.test.mjs': ['apps/extension/src/'],
   'tooling/pr-policy.test.mjs': ['apps/', 'docs/scenarios/', 'supabase/'],
   'tooling/readme.test.mjs': ['CHANGELOG.md', 'README.fa.md', 'README.md', 'docs/features.json'],

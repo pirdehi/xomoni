@@ -8,13 +8,14 @@
 export const SUITES = ['website', 'extension'];
 
 /**
- * How many runners each suite is split over, with Playwright's `--shard`. The website's run one worker each (a shard
- * shares one Auth server and one inbox, #412); its eight keep the slowest shard under 30 minutes (five since #563, six
- * since the five tests' pages and other people's view, #617 and #619, eight since their results and consents, #621 and
- * #622, took a shard of six to 228 tests and past the limit). The
- * extension's run four workers each (`playwright.extension.config.ts`), so three shards do what five did with two.
+ * How many runners each suite is split over. Each shard runs the spec files tooling/e2e-shards.mjs gives it, split by
+ * their recorded durations so the shards end together (#649), where Playwright's `--shard` split them by test count
+ * and the website's took 6 to 21 minutes. The website's run one worker each (a shard shares one Auth server and one
+ * inbox, #412): ten shards of about 11 minutes of tests, from eight of up to 21 (five since #563, six since #619,
+ * eight since #622). The extension's run four workers each (`playwright.extension.config.ts`): four shards of about
+ * 9 minutes, from three of up to 17.
  */
-export const SHARDS = { website: 8, extension: 3 };
+export const SHARDS = { website: 10, extension: 4 };
 
 /** The only event whose run is cut down to what it changes. Every other one runs everything. */
 export const PULL_REQUEST = 'pull_request';

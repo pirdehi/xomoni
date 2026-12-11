@@ -72,13 +72,15 @@ The browser tests are most of CI's time, so a pull request runs only those its c
 | The pull request changes | Chromium (`e2e`) | Edge (`e2e-edge`) |
 | --- | --- | --- |
 | Only documentation: `docs/`, or Markdown outside a `fixtures/` folder | Nothing | Nothing |
-| `apps/web/`, outside its extension specs and what both suites share | The website's 8 shards | Nothing |
-| `apps/extension/` or `apps/web/e2e/extension/` | The extension's 3 shards | Nothing |
+| `apps/web/`, outside its extension specs and what both suites share | The website's 10 shards | Nothing |
+| `apps/extension/` or `apps/web/e2e/extension/` | The extension's 4 shards | Nothing |
 | `packages/`, `supabase/`, `package-lock.json`, root configs, `.github/`, `tooling/`, `apps/web/e2e/support/` and `fixtures/`, Playwright's configs, or anything else | Both | Nothing |
 
 A push to `main`, the nightly run and the release run both suites in both browsers, whatever changed. `e2e` and `e2e-edge` are always reported: each passes when every part it asked for passed, or when it asked for none, and fails on a failed or cancelled part.
 
-The ruleset no longer requires a branch to be up to date with `main` before merging (since 2026-12-04), so a merge doesn't restart every other pull request's run. `main`'s full run after each merge is the safety net: a failure there, such as one only Edge shows or one two pull requests make together, is fixed first, as a red night is.
+Each shard runs the spec files [`tooling/e2e-shards.mjs`](../tooling/e2e-shards.mjs) gives it, split by their recorded durations so the shards end together, and the website's start the site the `build-site` job built once (#590, #649; [ADR-0055](adr/0055-faster-ci-changed-areas-edge-on-main-merge-queue.md#amendment-2026-12-11-649)). A failed `build-site` leaves the website's shards skipped, which fails the gates.
+
+The ruleset no longer requires a branch to be up to date with `main` before merging (since 2026-12-04), so a merge doesn't restart every other pull request's run. `main`'s full run after each merge is the safety net: a failure there, such as one only Edge shows or one two pull requests make together, is fixed first, as a red night is. An Edge failure on `main` says so in `e2e-edge` (*Edge failed on main after the merge*): re-run the failed parts; if they fail again, fix `main`; if they pass, open an issue for the flaky test (#649).
 
 The workflows also answer a merge queue (`merge_group`: everything runs, and `pr-policy` and `dependency-review` are skipped, which counts as passed). GitHub offers the queue only to repositories an organization owns, so it is off; if Xomoni moves to one, adding the *Require merge queue* rule to the "Protect main" ruleset needs no workflow change.
 

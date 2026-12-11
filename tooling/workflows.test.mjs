@@ -163,25 +163,120 @@ describe('the browser tests, in parts behind the e2e and e2e-edge gates (#412, #
   it('runs the parts `changes` asks for, each in a runner of its own, none when it asks for none', () => {
     for (const { parts, matrix } of Object.values(gates)) {
       const job = block(ci, `  ${parts}:`);
-      assert.match(job, /^ {4}needs: changes$/m);
+      assert.match(job, /^ {4}needs: \[changes, build-site\]$/m);
+      // Not when `changes` failed or asked for none, nor when the site's build failed; build-site skipped (no website
+      // shard) lets the extension's go ahead.
       assert.match(
         job,
-        new RegExp(`^ {4}if: \\$\\{\\{ needs\\.changes\\.outputs\\.${matrix} != '\\[\\]' \\}\\}$`, 'm'),
+        new RegExp(
+          `^ {4}if: \\$\\{\\{ !cancelled\\(\\) && needs\\.changes\\.result == 'success' && needs\\.changes\\.outputs\\.${matrix} != '\\[\\]' && \\(needs\\.build-site\\.result == 'success' \\|\\| needs\\.build-site\\.result == 'skipped'\\) \\}\\}$`,
+          'm',
+        ),
       );
       assert.match(job, /^ {6}fail-fast: false$/m, `${parts}: one failing part doesn't cancel the others`);
       assert.match(
         job,
         new RegExp(`^ {8}include: \\$\\{\\{ fromJSON\\(needs\\.changes\\.outputs\\.${matrix}\\) \\}\\}$`, 'm'),
       );
-      assert.match(job, /if \[ "\$SUITE" = website \]; then npx playwright test --shard="\$SHARD"/);
-      assert.match(job, /else npx playwright test -c playwright\.extension\.config\.ts --shard="\$SHARD"; fi/);
-      assert.match(job, /SUITE: \$\{\{ matrix\.suite \}\}\n\s+SHARD: \$\{\{ matrix\.shard \}\}/);
-      // Each website shard starts a Supabase of its own; the extension's need none.
-      assert.equal((job.match(/^ {8}if: matrix\.suite == 'website'$/gm) ?? []).length, 2);
+      // Each shard runs the spec files of its share of the recorded durations (#649), not Playwright's --shard.
+      assert.match(job, /files="\$\(node \.\.\/\.\.\/tooling\/e2e-shards\.mjs files "\$SUITE" "\$SHARD"\)"/);
+      assert.match(job, /if \[ "\$SUITE" = website \]; then XOMONI_E2E_FILES="\$files" npx playwright test$/m);
+      assert.match(job, /else XOMONI_E2E_FILES="\$files" npx playwright test -c playwright\.extension\.config\.ts; fi/);
+      assert.doesNotMatch(job, /--shard/);
+      assert.match(
+        job,
+        /SUITE: \$\{\{ matrix\.suite \}\}\n\s+SHARD: \$\{\{ matrix\.shard \}\}\n\s+XOMONI_E2E_PREBUILT: '1'/,
+      );
+      // Each website shard starts a Supabase of its own and the site build-site built; the extension's need neither.
+      assert.equal((job.match(/^ {8}if: matrix\.suite == 'website'$/gm) ?? []).length, 4);
+      assert.match(job, /^ {10}name: site-build$/m);
+      assert.match(job, /run: tar -C apps\/web -xzf "\$RUNNER_TEMP\/site\/site\.tar\.gz"/);
       assert.match(job, /name: playwright-report-(edge-)?\$\{\{ matrix\.part \}\}/);
     }
     assert.match(block(ci, '  e2e-edge-parts:'), /XOMONI_E2E_BROWSERS: msedge/);
     assert.doesNotMatch(block(ci, '  e2e-parts:'), /XOMONI_E2E_BROWSERS/);
+  });
+
+  it('builds the website once, for the shards of both browsers, and checks its browser bundle there (#590)', () => {
+    const job = block(ci, '  build-site:');
+    assert.match(job, /^ {4}name: build-site$/m);
+    assert.match(job, /^ {4}needs: changes$/m);
+    assert.match(
+      job,
+      /^ {4}if: \$\{\{ contains\(needs\.changes\.outputs\.parts, '"website"'\) \|\| contains\(needs\.changes\.outputs\.edge-parts, '"website"'\) \}\}$/m,
+    );
+    assert.deepEqual(runScripts(job), [
+      'npm ci',
+      'npx playwright test -c playwright.build.config.ts',
+      'node tooling/check-browser-bundle.mjs',
+      'tar -C apps/web --exclude=.next/cache -czf "$RUNNER_TEMP/site.tar.gz" .next',
+    ]);
+    assert.match(job, /^ {10}name: site-build$/m);
+    assert.match(job, /^ {10}if-no-files-found: error$/m);
+    // The website is built here only: not again in verify, nor in a shard.
+    assert.doesNotMatch(block(ci, '  verify:'), /-w @xomoni\/web|check-browser-bundle/);
+  });
+
+  it("caches Chromium by Playwright's version, and installs its system packages with retries (#649)", () => {
+    const job = block(ci, '  e2e-parts:');
+    assert.match(
+      job,
+      /path: ~\/\.cache\/ms-playwright\n\s+key: playwright-\$\{\{ runner\.os \}\}-\$\{\{ steps\.playwright\.outputs\.version \}\}-chromium/,
+    );
+    assert.match(job, /require\('@playwright\/test\/package\.json'\)\.version/);
+    const [install] = runScripts(job).filter((script) => script.includes('install-deps'));
+    assert.match(install, /npx playwright install chromium\n/);
+    assert.match(install, /for attempt in 1 2 3; do\n\s+if npx playwright install-deps chromium; then exit 0; fi/);
+    assert.match(install, /exit 1$/);
+    assert.doesNotMatch(job, /--with-deps chromium/);
+
+    // Run as the step runs it, with an npx whose apt fails `fails` times, and no real wait.
+    const run = (fails) => {
+      const bin = mkdtempSync(join(tmpdir(), 'xomoni-apt-'));
+      try {
+        const count = join(bin, 'count');
+        writeFileSync(count, '0');
+        writeFileSync(
+          join(bin, 'npx'),
+          `#!/bin/sh\n[ "$2" = install-deps ] || exit 0\nn=$(($(cat ${count}) + 1)); echo $n > ${count}\n[ $n -gt ${String(fails)} ]\n`,
+          { mode: 0o755 },
+        );
+        writeFileSync(join(bin, 'sleep'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+        const result = spawnSync('bash', ['-e', '-c', install], {
+          encoding: 'utf8',
+          env: { PATH: `${bin}:${process.env.PATH}` },
+        });
+        return {
+          status: result.status,
+          output: result.stdout + result.stderr,
+          tries: Number(readFileSync(count, 'utf8')),
+        };
+      } finally {
+        rmSync(bin, { recursive: true, force: true });
+      }
+    };
+    assert.deepEqual([run(0).status, run(0).tries], [0, 1]);
+    const flaky = run(2);
+    assert.deepEqual([flaky.status, flaky.tries], [0, 3]);
+    assert.match(flaky.output, /::warning::apt couldn't install Chromium's system packages \(attempt 2 of 3\)/);
+    const broken = run(3);
+    assert.deepEqual([broken.status, broken.tries], [1, 3]);
+    assert.match(broken.output, /::error::Chromium's system packages couldn't be installed in three attempts/);
+  });
+
+  it('says plainly when Edge fails on main after a merge, and what to do (#649)', () => {
+    const failed = runGate('e2e-edge', { CHANGES: 'success', PARTS: SOME, RESULT: 'failure', EVENT: 'push' });
+    assert.notEqual(failed.status, 0);
+    assert.match(failed.output, /::error title=Edge failed on main after the merge::/);
+    assert.match(
+      failed.output,
+      /if they fail again, fix main before anything else merges; if they pass, the test is flaky/,
+    );
+    for (const env of [
+      { CHANGES: 'success', PARTS: SOME, RESULT: 'failure', EVENT: 'schedule' },
+      { CHANGES: 'success', PARTS: SOME, RESULT: 'success', EVENT: 'push' },
+    ])
+      assert.doesNotMatch(runGate('e2e-edge', env).output, /Edge failed on main/, JSON.stringify(env));
   });
 
   it('never skips a gate, and gives it the plan and the parts’ result', () => {

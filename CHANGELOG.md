@@ -27,7 +27,7 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
   - Headlines are in Gloock and everything else in Onest, with Vazirmatn for Persian. All three are free, open fonts that xomoni.com serves itself.
   - The keyboard's focus ring is night blue.
   - The home page's painting is exactly as it was: only its words' fonts changed.
-  - The console's frame and its brand book follow the same look.
+  - The console's frame, its brand book and its Sky material page follow the same look; that page now shows the fonts in use as Sky material's.
   - The Xomoni extension keeps its look for now.
 - **The home page's header stays glass all the way down, and the logo stands out at the top** (#612, [ADR-0053](docs/adr/0053-the-home-hero-is-a-painting.md)).
   - Once you scroll, the header is a bar of smoked glass over the painting, down to the footer. It no longer turns into a black or grey bar past the hero, and *Sign in* is no longer blue.

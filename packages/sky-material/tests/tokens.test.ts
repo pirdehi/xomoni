@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { SKY_TEXT_PAIRS, WCAG_AA_TEXT, contrastRatio, relativeLuminance } from '../src/contrast';
+import * as sky from '../src/index';
 import {
   SKY_ARMS,
   SKY_DARK,
@@ -12,12 +14,8 @@ import {
   SKY_SPACE,
   SKY_SUN,
   SKY_TEXT,
-  SKY_TEXT_PAIRS,
-  WCAG_AA_TEXT,
-  contrastRatio,
-  relativeLuminance,
   skyCustomProperties,
-} from '../src/index';
+} from '../src/tokens';
 
 const CSS = readFileSync(new URL('../src/sky.css', import.meta.url), 'utf8');
 
@@ -108,5 +106,13 @@ describe('Sky material’s text pairs (WCAG AA)', () => {
   it('refuse a colour that is not #rrggbb, rather than read it as black', () => {
     for (const bad of ['#fff', 'red', '#12345g', '161B3D', 'rgba(0,0,0,1)'])
       expect(() => relativeLuminance(bad)).toThrow(/Not a #rrggbb colour/);
+  });
+});
+
+describe('the package entry', () => {
+  it('re-exports the tokens, the contrast helpers and the icons', () => {
+    expect(sky.SKY_NIGHT).toBe(SKY_NIGHT);
+    expect(sky.contrastRatio).toBe(contrastRatio);
+    expect(sky.SKY_ICON_GRID).toBe(24);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BUILT_PAGES, JOURNEY_STEP_IDS, type LaterPage, brandCard, brandTabs, journey } from './journey';
+import { BUILT_PAGES, JOURNEY_STEP_IDS, type LaterPage, brandCard, journey } from './journey';
 import { BRAND_STAGES, type BrandStage } from './stages';
 import { BRAND_CONSENT_VERSION, type BrandProfile } from './start';
 
@@ -106,26 +106,6 @@ describe('My Brand Book’s journey (#544)', () => {
 
   it('uses this build’s pages by default', () => {
     expect(journey(at('tested')).next.href).toBe(BUILT_PAGES.interview ? '/brand/interview' : null);
-  });
-});
-
-describe('the brand’s places (#544, #565)', () => {
-  it('are the roadmap, the brand book, the tests, the analyses and the coach, linking only what is built', () => {
-    expect(brandTabs(NONE_BUILT)).toEqual([
-      { id: 'roadmap', label: 'Roadmap', href: '/brand' },
-      { id: 'book', label: 'Brand book', href: null },
-      { id: 'tests', label: 'Tests', href: '/brand/tests' },
-      { id: 'analyses', label: 'Analyses', href: null },
-      { id: 'coach', label: 'Coach', href: null },
-    ]);
-    expect(brandTabs(ALL_BUILT).map((tab) => tab.href)).toEqual([
-      '/brand',
-      '/brand/book',
-      '/brand/tests',
-      '/brand/analyses',
-      '/brand/coach',
-    ]);
-    expect(brandTabs().map((tab) => tab.id)).toEqual(['roadmap', 'book', 'tests', 'analyses', 'coach']);
   });
 });
 

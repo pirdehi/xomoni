@@ -18,14 +18,14 @@ type Props = { params: Promise<{ session: string }> };
 
 /**
  * `/brand/tests/<session>/results`: a finished test's result, with the change since the take before it (#541), under
- * the Tests place of *My brand*, in the dashboard's menus (#544, #565). Still in progress, the test; a session that isn't the
- * person's, the not-found page.
+ * *My brand*'s My Analyses, where every result is (#630), in the dashboard's menus (#544, #565). Still in progress, the
+ * test; a session that isn't the person's, the not-found page.
  */
 export default function BrandResultsPage({ params }: Props) {
   return (
     <>
       <SiteHeader app />
-      <MyBrandBookSection tab="tests" within>
+      <MyBrandBookSection tab="analyses" within>
         <Suspense fallback={<BrandSkeleton label="Loading your results" />}>
           <Results session={params.then((p) => p.session)} />
         </Suspense>

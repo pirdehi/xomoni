@@ -11,14 +11,15 @@ import { SiteFooter, SiteHeader } from '@/shared/ui/site-chrome';
 export const metadata: Metadata = { title: 'Your brand tests', robots: { index: false, follow: false } };
 
 /**
- * `/brand/tests`: the four tests, each one's state, date, results and retake (#541), as the Tests place of *My brand* (#565), in
- * the dashboard's menus (#544). Before consent, the start page. While the five tests are on, a link to them (#617).
+ * `/brand/tests`: the four tests, each one's state, date, results and retake (#541), under *My brand*'s My Tests (#565,
+ * #630), in the dashboard's menus (#544). Before consent, the start page. While the five tests are on, a link to them
+ * (#617), and My Tests leads to them, so this page is marked as one under it.
  */
 export default function BrandTestsPage() {
   return (
     <>
       <SiteHeader app />
-      <MyBrandBookSection tab="tests">
+      <MyBrandBookSection tab="tests" within={testsV2On()}>
         <Suspense fallback={<BrandSkeleton label="Loading your tests" />}>
           <Tests />
         </Suspense>

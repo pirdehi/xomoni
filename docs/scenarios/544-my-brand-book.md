@@ -32,8 +32,11 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 The brand-first website (#565) changed what some of these see, and their scenarios say so: every sign-in that asks for
 no page, a new account's included, now lands home on the brand roadmap at `/brand` (the 30-minute rule now decides only
 whether a new account is recorded as signed up), `/brand` is Your brand roadmap, and the menus are brand first (*My
-brand*, *Tools for X*, *Account*), the phone's bar Roadmap, Brand book, Coach and More. The roadmap's own scenarios are
-[565-brand-first-website.md](565-brand-first-website.md).
+brand*, *Tools for X*, *Account*), the phone's bar Roadmap, Brand book, Coach and More. My brand's menu (#630) then named
+and ordered its places (Roadmap and Brand coach, then My Brand Book, My Tests, My Analyses, My Calendar and My
+Content), and the phone's bar became Roadmap, My Brand Book, My Tests, My Analyses and More. The roadmap's own
+scenarios are [565-brand-first-website.md](565-brand-first-website.md), and the menu's
+[630-my-brand-menu.md](630-my-brand-menu.md).
 
 ## S544-01 · happy
 
@@ -56,8 +59,8 @@ brand*, *Tools for X*, *Account*), the phone's bar Roadmap, Brand book, Coach an
 - Given a person who agreed and began their tests
 - When they open the roadmap from the dashboard's sidebar
 - Then the start is Done and the tests are the current step, with Continue your tests
-- And Continue your tests opens their tests inside the dashboard's menus, with Tests current in the sidebar's My brand
-  group (#565)
+- And Continue your tests opens their tests inside the dashboard's menus, with My Tests current in the sidebar's My
+  brand group (#565, #630)
 - Test: apps/web/e2e/my-brand-book.spec.ts
 
 ## S544-04 · happy
@@ -207,7 +210,8 @@ brand*, *Tools for X*, *Account*), the phone's bar Roadmap, Brand book, Coach an
 
 - Given a 390 px phone with a touch screen
 - When a person opens the dashboard
-- Then Roadmap comes first in the bottom bar, and More begins with My brand's other places, Tests first (#565)
+- Then Roadmap comes first in the bottom bar, and More begins with My brand's other places, Brand coach first (#565,
+  #630)
 - And tapping Roadmap opens it, fitting the screen with no sideways scrolling, Roadmap marked current
 - Test: apps/web/e2e/my-brand-book.spec.ts
 

@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
-import { BUILT_PAGES, brandTabs } from '../src/modules/brand/domain/journey';
+import { BUILT_PAGES } from '../src/modules/brand/domain/journey';
+import { brandMenu } from '../src/modules/brand/domain/menu';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { createConfirmedUser } from './support/admin';
 import {
@@ -93,9 +94,10 @@ test.describe('My Brand Book and the sign-up journey (#544)', { tag: ['@task-544
     await next.getByRole('link', { name: 'Continue your tests' }).click();
     await expect(page).toHaveURL(/\/brand\/tests$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Your brand tests' })).toBeVisible();
-    // Inside the dashboard: its sidebar, brand first, with Tests current (on a computer the sidebar lists the places
-    // the phone shows as tabs, #565).
-    await expect(sidebar(page).getByRole('link', { name: 'Tests' })).toHaveAttribute('aria-current', 'page');
+    // Inside the dashboard: its sidebar, brand first, with My Tests current (on a computer the sidebar lists the places
+    // the phone shows as tabs, #565). The tests' build has the five tests on, so My Tests leads to them and the four
+    // are a page under it (#630).
+    await expect(sidebar(page).getByRole('link', { name: 'My Tests' })).toHaveAttribute('aria-current', 'true');
     await expect(sidebar(page).getByRole('link', { name: 'Roadmap' })).not.toHaveAttribute('aria-current');
   });
 
@@ -157,14 +159,13 @@ test.describe('My Brand Book and the sign-up journey (#544)', { tag: ['@task-544
     const response = await page.goto('/brand/nothing-here');
     expect(response?.status()).toBe(404);
     await expect(notFoundText(page)).toBeVisible();
-    // The brand's places are tabs on a phone, and the sidebar's My brand group on a computer (#565).
+    // My brand's places are tabs on a phone, and the sidebar's My brand group on a computer (#565, #630).
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/brand');
     const tabs = page.getByRole('navigation', { name: 'My brand' });
-    await expect(tabs.getByRole('listitem')).toHaveCount(brandTabs().length);
-    if (!BUILT_PAGES.book) await expect(tabs.getByRole('link', { name: /Brand book/ })).toHaveCount(0);
+    await expect(tabs.getByRole('listitem')).toHaveCount(brandMenu().places.length);
+    if (!BUILT_PAGES.book) await expect(tabs.getByRole('link', { name: /Brand Book/ })).toHaveCount(0);
     if (!BUILT_PAGES.analyses) await expect(tabs.getByRole('link', { name: /Analyses/ })).toHaveCount(0);
-    if (!BUILT_PAGES.coach) await expect(tabs.getByRole('link', { name: /Coach/ })).toHaveCount(0);
     for (const href of await tabs.getByRole('link').evaluateAll((links) => links.map((l) => l.getAttribute('href'))))
       expect((await page.request.get(href ?? '/')).status(), href ?? '').toBe(200);
   });
@@ -409,11 +410,13 @@ test.describe('My Brand Book and the sign-up journey (#544)', { tag: ['@task-544
       await expect(bar.getByRole('link').first()).toHaveText('Roadmap');
       await expect(bar.getByRole('link', { name: 'Roadmap' })).toHaveAttribute('href', '/brand');
       await bar.getByRole('button', { name: 'More' }).tap();
+      // The bar holds Roadmap, My Brand Book, My Tests and My Analyses, so More starts with the brand coach (#630).
       const first = page.getByRole('menuitem').first();
-      await expect(first).toHaveText('Tests');
+      await expect(first).toHaveText('Brand coach');
       await page.keyboard.press('Escape');
-      // Tapped towards its right edge: in a local dev build, Next.js's own indicator covers the bar's left corner.
-      await bar.getByRole('link', { name: 'Roadmap' }).tap({ position: { x: 80, y: 28 } });
+      // Tapped towards its right edge (a fifth of the bar, 78 px wide): in a local dev build, Next.js's own indicator
+      // covers the bar's left corner.
+      await bar.getByRole('link', { name: 'Roadmap' }).tap({ position: { x: 66, y: 28 } });
       await expectRoadmap(page);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(overflow).toBeLessThanOrEqual(0);

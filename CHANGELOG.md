@@ -122,6 +122,12 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Added
 
+- **My brand's menu, in the order you use it, behind the switch** (#630). While the brand book is on, the menu opens with *Roadmap*, your home, and *Brand coach*, then *My brand*: *My Brand Book*, *My Tests*, *My Analyses*, *My Calendar* and *My Content*. Then come *Tools for X* and *Account*, as before.
+  - *My Brand Book* holds your book, its versions and its print view. *My Tests* holds your tests, each with its level and progress: the five new tests once they are switched on. *My Analyses* holds every result and your brand book's analyses.
+  - *My Calendar* and *My Content* are marked *Coming*. Each has a short page that says what it will hold, your content calendar, your drafts and published posts, with nothing posted without your approval. Nothing is in them yet: no sample and no made-up data.
+  - The page you are on is marked in the menu, for screen readers too, and the keyboard reaches every place in order.
+  - On a phone, the bar at the bottom holds *Roadmap*, *My Brand Book*, *My Tests*, *My Analyses* and *More*, which marks the page you are on. A brand page shows *My brand*'s five places as tabs above it.
+
 - **Links that look like Xomoni when shared** (#513). A link to xomoni.com on LinkedIn, Facebook, X, WhatsApp, Telegram, Slack, Discord, iMessage, Bluesky or Mastodon now shows the page it leads to, with its own title, description and address, instead of the home page's. The home page, /install, /risks, /privacy, /terms, the Services page and each service's page (Brand book, Footprint and Planning) each have a card of their own, 1200 × 630 in Xomoni's new brand: the logotype, the page's headline and its message in the middle, so a square thumbnail keeps them, and the logo's four colours in the corners. The home page's card asks its four questions. The other pages show the home page's card. The site also has a favicon.ico of the new mark. Signed-in pages, the brand book's among them, stay out of search engines.
 
 - **The five tests ask for your consent, offer support when a section weighs on you, and your answers stay yours, behind the switch** (#622, [ADR-0063](docs/adr/0063-the-five-tests-consents-and-the-support-card.md)).
@@ -211,6 +217,7 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Fixed
 
+- Signing in again after your session ended now always opens the page you were going to. If that page had stayed open while you were signed out, signing in could land you on the dashboard instead (#630).
 - On the dashboard, a page you come back to says *Connecting…* until its live feed is back, instead of *Live* while it isn't yet (#593).
 - On a phone, Settings and *Your brand tests* no longer show wider than the screen, cut off at the right: the note that sending isn't set up yet (under *Email me when X warns my account*), and the tests' notes, now always wrap, where they could stay on one line and widen the page (#650, #651).
 - On a computer, *My brand*'s pages no longer show a second row of their places (*Roadmap*, *Brand book*, *Tests*…) above the page after you follow a link from another page. That row is for phones and small tablets only, where the sidebar isn't shown (#617).

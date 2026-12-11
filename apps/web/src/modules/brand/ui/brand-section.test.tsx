@@ -3,11 +3,12 @@ import { render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { resetNavigation } from '@test/fakes/navigation';
 import { BUILT_PAGES } from '../domain/journey';
+import { BrandMenuProvider } from './brand-menu';
 import { MyBrandBookSection } from './brand-section';
 
 beforeEach(() => resetNavigation());
 
-describe('MyBrandBookSection (#544, #565)', () => {
+describe('MyBrandBookSection (#544, #565, #630)', () => {
   it('sits in the dashboard’s own menus, brand first, with its place current', () => {
     render(
       <MyBrandBookSection tab="roadmap">
@@ -27,7 +28,7 @@ describe('MyBrandBookSection (#544, #565)', () => {
     expect(within(bar).getAllByRole('link')[0]).toHaveTextContent('Roadmap');
   });
 
-  it('shows the places as tabs, links only the pages in this build, and marks the current one', () => {
+  it('shows My brand’s five places as tabs, in order, the coming ones marked, and the current one', () => {
     render(
       <MyBrandBookSection tab="tests">
         <p>Tests</p>
@@ -40,32 +41,72 @@ describe('MyBrandBookSection (#544, #565)', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual([
-      'Roadmap',
-      `Brand book${BUILT_PAGES.book ? '' : 'Soon'}`,
-      'Tests',
-      `Analyses${BUILT_PAGES.analyses ? '' : 'Soon'}`,
-      `Coach${BUILT_PAGES.coach ? '' : 'Soon'}`,
+      `My Brand Book${BUILT_PAGES.book ? '' : 'Soon'}`,
+      'My Tests',
+      `My Analyses${BUILT_PAGES.analyses ? '' : 'Soon'}`,
+      'My CalendarComing',
+      'My ContentComing',
     ]);
-    expect(within(tabs).getByRole('link', { name: 'Roadmap' })).toHaveAttribute('href', '/brand');
-    expect(within(tabs).getByRole('link', { name: 'Tests' })).toHaveAttribute('aria-current', 'page');
-    if (!BUILT_PAGES.book) expect(within(tabs).queryByRole('link', { name: /Brand book/ })).not.toBeInTheDocument();
-    else expect(within(tabs).getByRole('link', { name: 'Brand book' })).toHaveAttribute('href', '/brand/book');
-    if (!BUILT_PAGES.analyses) expect(within(tabs).queryByRole('link', { name: /Analyses/ })).not.toBeInTheDocument();
+    expect(within(tabs).getByRole('link', { name: 'My Tests' })).toHaveAttribute('aria-current', 'page');
+    expect(tabs.querySelectorAll('[aria-current]')).toHaveLength(1);
+    expect(within(tabs).getByRole('link', { name: 'My Calendar Coming' })).toHaveAttribute('href', '/brand/calendar');
+    expect(within(tabs).getByRole('link', { name: 'My Content Coming' })).toHaveAttribute('href', '/brand/content');
+    if (!BUILT_PAGES.book) expect(within(tabs).queryByRole('link', { name: /Brand Book/ })).not.toBeInTheDocument();
+    else expect(within(tabs).getByRole('link', { name: 'My Brand Book' })).toHaveAttribute('href', '/brand/book');
+    // The roadmap and the coach are the bar's and More's, not tabs.
+    expect(within(tabs).queryByRole('link', { name: /Roadmap|coach/ })).not.toBeInTheDocument();
     // The sidebar marks the same place.
     const sidebar = screen.getByRole('navigation', { name: 'Dashboard' });
-    expect(within(sidebar).getByRole('link', { name: 'Tests' })).toHaveAttribute('aria-current', 'page');
+    expect(within(sidebar).getByRole('link', { name: 'My Tests' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('marks the tab and the place of a page under it as current, not as the page', () => {
     render(
-      <MyBrandBookSection tab="tests" within>
+      <MyBrandBookSection tab="analyses" within>
         <p>A result</p>
       </MyBrandBookSection>,
     );
     const tabs = screen.getByRole('navigation', { name: 'My brand' });
-    expect(within(tabs).getByRole('link', { name: 'Tests' })).toHaveAttribute('aria-current', 'true');
-    expect(within(tabs).getByRole('link', { name: 'Roadmap' })).not.toHaveAttribute('aria-current');
+    expect(within(tabs).getByRole('link', { name: 'My Analyses' })).toHaveAttribute('aria-current', 'true');
+    expect(within(tabs).getByRole('link', { name: 'My Tests' })).not.toHaveAttribute('aria-current');
     const sidebar = screen.getByRole('navigation', { name: 'Dashboard' });
-    expect(within(sidebar).getByRole('link', { name: 'Tests' })).toHaveAttribute('aria-current', 'true');
+    expect(within(sidebar).getByRole('link', { name: 'My Analyses' })).toHaveAttribute('aria-current', 'true');
+    expect(within(sidebar).queryByRole('link', { current: 'page' })).not.toBeInTheDocument();
+  });
+
+  it('marks a coming place’s own page as current in the tabs and the sidebar', () => {
+    render(
+      <MyBrandBookSection tab="calendar">
+        <h1>My Calendar</h1>
+      </MyBrandBookSection>,
+    );
+    const tabs = screen.getByRole('navigation', { name: 'My brand' });
+    expect(within(tabs).getByRole('link', { current: 'page' })).toHaveTextContent('My Calendar');
+    const sidebar = screen.getByRole('navigation', { name: 'Dashboard' });
+    expect(within(sidebar).getByRole('link', { current: 'page' })).toHaveTextContent('My Calendar');
+  });
+
+  it('leads My Tests where the server’s switch says, in the tabs, the sidebar and the bar alike', () => {
+    const hrefs = () =>
+      ['My brand', 'Dashboard', 'Dashboard, on a phone'].map((name) =>
+        within(screen.getByRole('navigation', { name })).getByRole('link', { name: 'My Tests' }).getAttribute('href'),
+      );
+    const { unmount } = render(
+      <BrandMenuProvider switches={{ testsV2: true }}>
+        <MyBrandBookSection tab="tests">
+          <p>Five tests</p>
+        </MyBrandBookSection>
+      </BrandMenuProvider>,
+    );
+    expect(hrefs()).toEqual(['/brand/tests/v2', '/brand/tests/v2', '/brand/tests/v2']);
+    unmount();
+    render(
+      <BrandMenuProvider switches={{ testsV2: false }}>
+        <MyBrandBookSection tab="tests">
+          <p>Four tests</p>
+        </MyBrandBookSection>
+      </BrandMenuProvider>,
+    );
+    expect(hrefs()).toEqual(['/brand/tests', '/brand/tests', '/brand/tests']);
   });
 });

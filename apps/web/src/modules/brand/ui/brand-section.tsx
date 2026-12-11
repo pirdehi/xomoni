@@ -1,15 +1,18 @@
 'use client';
-// The person's brand as the first section of the dashboard (#544, #565): its pages sit in the dashboard's own menus,
-// brand first, with the page's place marked current in *My brand*, and, on a phone or a small tablet, where the sidebar
-// isn't shown, its places as tabs above the page (Roadmap, Brand book, Tests, Analyses, Coach), each at least 44 px
-// tall. A place whose page isn't in this build yet is shown, as *Soon*, but is never a link. The start page, a test in
-// progress and the interview keep their own focused page, without the menus. On Fluent UI (ADR-0019).
+// The person's brand as the first section of the dashboard (#544, #565, #630): its pages sit in the dashboard's own
+// menus, brand first, with the page's place marked current, and, on a phone or a small tablet, where the sidebar isn't
+// shown, the *My brand* group's places as tabs above the page (My Brand Book, My Tests, My Analyses, My Calendar and My
+// Content, the last two marked *Coming*), each at least 44 px tall. A place whose page isn't in this build yet is shown,
+// as *Soon*, but is never a link. The start page, a test in progress and the interview keep their own focused page,
+// without the menus. On Fluent UI (ADR-0019).
 import { Badge, makeStyles, mergeClasses, tokens, typographyStyles } from '@fluentui/react-components';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { DashboardLayout } from '@/modules/dashboard/ui/dashboard-frame';
 import { DashboardMain } from '@/modules/dashboard/ui/dashboard-shell';
-import { type BrandTabId, brandTabs } from '../domain/journey';
+import type { BrandTabId } from '../domain/menu';
+import { useBrandPlaces } from './brand-menu';
+import { COMING_LABEL, SOON_LABEL } from './menu-entry';
 
 /** Wide enough for the dashboard's sidebar, which lists the same places: the tabs are only for narrower screens. */
 const WIDE = '@media (min-width: 1024px)';
@@ -66,15 +69,18 @@ const useStyles = makeStyles({
 });
 
 /**
- * The brand's places as tabs, on a phone or a small tablet: links to the pages in this build, *Soon* for the others,
- * the current one marked: as the page itself, or (`within`) as the tab of a page under it.
+ * The *My brand* group's places as tabs, on a phone or a small tablet: links to their pages (a coming place's says what
+ * it will hold, and is marked *Coming*), *Soon* for a page this build lacks, the current one marked: as the page
+ * itself, or (`within`) as the tab of a page under it. The roadmap and the brand coach are in the phone's bar and its
+ * *More*.
  */
 function BrandTabs({ current, within }: { current: BrandTabId; within: boolean }) {
   const s = useStyles();
+  const { places } = useBrandPlaces();
   return (
     <nav aria-label="My brand" data-print="hide">
       <ul className={s.tabs}>
-        {brandTabs().map((tab) =>
+        {places.map((tab) =>
           tab.href ? (
             <li key={tab.id} className={s.item}>
               <Link
@@ -83,6 +89,11 @@ function BrandTabs({ current, within }: { current: BrandTabId; within: boolean }
                 aria-current={tab.id === current ? (within ? 'true' : 'page') : undefined}
               >
                 {tab.label}
+                {tab.status === 'coming' && (
+                  <Badge appearance="tint" color="informative" size="small">
+                    {COMING_LABEL}
+                  </Badge>
+                )}
               </Link>
             </li>
           ) : (
@@ -90,7 +101,7 @@ function BrandTabs({ current, within }: { current: BrandTabId; within: boolean }
               <span className={mergeClasses(s.tab, s.soon)}>
                 {tab.label}
                 <Badge appearance="tint" color="informative" size="small">
-                  Soon
+                  {SOON_LABEL}
                 </Badge>
               </span>
             </li>
@@ -104,7 +115,8 @@ function BrandTabs({ current, within }: { current: BrandTabId; within: boolean }
 /**
  * A page of the person's brand inside the dashboard: the dashboard's `<main>` and brand-first menus with `tab`'s place
  * current, the tabs on a phone with `tab` current, and the page, which brings its own heading. `within` is for a page
- * under a tab, such as a test's result under Tests.
+ * under a place that isn't the place's own page, such as a test's results under My Analyses, or the four tests under
+ * My Tests while it leads to the five. Where each place leads comes from the nearest `BrandMenuProvider`.
  */
 export function MyBrandBookSection({
   tab,

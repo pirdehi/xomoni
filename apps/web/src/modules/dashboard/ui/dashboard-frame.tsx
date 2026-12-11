@@ -1,10 +1,10 @@
 'use client';
 // The dashboard's frame (#245, docs/reports/2026-11/DASHBOARD-PLAN-2026-11-19.md): every place in a sidebar on a
 // computer, a bottom bar on a phone, and the account and period pickers on every page, kept in the address. While the
-// brand book is on, the menus are brand first (#565): *My brand* (the roadmap, the brand book, the tests, the analyses
-// and the coach), then *Tools for X* with every place about X, then *Account*; the phone's bar holds Roadmap, Brand
-// book, Coach and More, and the brand's pages sit in the same menus. While it is off, the menus are as they were. On
-// Fluent UI (ADR-0019).
+// brand book is on, the menus are brand first (#565, #630): the roadmap and the brand coach, then *My brand* (My Brand
+// Book, My Tests, My Analyses, My Calendar and My Content, the last two coming), then *Tools for X* with every place
+// about X, then *Account*; the phone's bar holds Roadmap, My Brand Book, My Tests, My Analyses and More, and the brand's
+// pages sit in the same menus. While it is off, the menus are as they were. On Fluent UI (ADR-0019).
 import {
   Badge,
   Button,
@@ -44,12 +44,13 @@ import {
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { useBrandPlaces } from '@/modules/brand/ui/brand-menu';
 import {
-  BRAND_PHONE_BAR,
-  BRAND_PLACES,
   type BrandPlace,
   type BrandTabId,
+  COMING_LABEL,
   MY_BRAND_GROUP,
+  SOON_LABEL,
 } from '@/modules/brand/ui/menu-entry';
 import { PERIODS, type Period, type Scope, parseScope, scopeQuery } from '../domain/scope';
 import { BRAND_FIRST_GROUPS, GROUPS, SECTIONS, type Section, type SectionId, sectionHref } from '../domain/sections';
@@ -236,6 +237,10 @@ const useStyles = makeStyles({
     cursor: 'pointer',
   },
   phoneCurrent: { color: tokens.colorBrandForeground1, fontWeight: tokens.fontWeightSemibold },
+  // Brand first (#630): five columns, Roadmap, My Brand Book, My Tests, My Analyses and More, whose names may take two
+  // lines on a narrow phone.
+  phoneBarFive: { gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' },
+  phoneItemWrap: { minWidth: 0, textAlign: 'center', paddingInline: '2px', overflowWrap: 'anywhere' },
   // Brand first (#565): a place whose page this build lacks is shown, never a link.
   soonLink: { color: tokens.colorNeutralForeground3, ':hover': { backgroundColor: 'transparent' } },
   // Brand first (#565): touch targets of at least 44 px on a phone, the row of places and More's items.
@@ -312,7 +317,10 @@ function SectionLink({ item, current, query }: { item: Section; current: FramePl
   );
 }
 
-/** One place of the person's brand as a sidebar link, or, while this build lacks its page, its name marked *Soon*. */
+/**
+ * One place of the person's brand as a sidebar link, marked *Coming* when its page says what it will hold (#630), or,
+ * while this build lacks its page, its name marked *Soon*, never a link.
+ */
 function BrandLink({ place, current }: { place: BrandPlace; current: FramePlace }) {
   const s = useStyles();
   const Icon = place.icon;
@@ -323,13 +331,18 @@ function BrandLink({ place, current }: { place: BrandPlace; current: FramePlace 
         <Link href={place.href} className={mergeClasses(s.link, mark && s.current)} aria-current={mark}>
           <Icon aria-hidden />
           <span className={s.linkLabel}>{place.label}</span>
+          {place.status === 'coming' && (
+            <Badge appearance="tint" color="informative" size="small">
+              {COMING_LABEL}
+            </Badge>
+          )}
         </Link>
       ) : (
         <span className={mergeClasses(s.link, s.soonLink)}>
           <Icon aria-hidden />
           <span className={s.linkLabel}>{place.label}</span>
           <Badge appearance="tint" color="informative" size="small">
-            Soon
+            {SOON_LABEL}
           </Badge>
         </span>
       )}
@@ -396,22 +409,31 @@ function DashboardMenus({ current, query }: { current: FramePlace; query: string
 }
 
 /**
- * The brand-first menus (#565): in the sidebar, *My brand* (Roadmap, Brand book, Tests, Analyses, Coach), then *Tools
- * for X* with every place about X, then *Account* (Browsers, Settings and the account page). On a phone, the bar holds
- * Roadmap, Brand book and Coach, and *More* everything else by the same groups, marked as current on a page it holds.
+ * The brand-first menus (#565, #630). In the sidebar: the roadmap and the brand coach; *My brand* (My Brand Book, My
+ * Tests, My Analyses, My Calendar and My Content, the last two marked *Coming*); *Tools for X* with every place about
+ * X; then *Account* (Browsers, Settings and the account page). On a phone, the bar holds Roadmap, My Brand Book, My
+ * Tests and My Analyses, and *More* everything else by the same groups, its current place marked, and *More* itself
+ * marked while the page is one it holds. Where each brand place leads is the server's switches' (`useBrandPlaces`).
  */
 function BrandFirstMenus({ current, query }: { current: FramePlace; query: string }) {
   const s = useStyles();
-  const inBar = BRAND_PHONE_BAR.some((place) => brandCurrent(current, place.id));
+  const { guides, places, phoneBar } = useBrandPlaces();
+  const inBar = phoneBar.some((place) => brandCurrent(current, place.id));
+  const inMore = [...guides, ...places].filter((place) => place.href && !phoneBar.some((bar) => bar.id === place.id));
   const sectionsOf = (ids: readonly SectionId[]) =>
     ids.flatMap((id) => SECTIONS.filter((section) => section.id === id));
   return (
     <>
       <nav className={mergeClasses(s.sidebar, s.sidebarScroll)} aria-label="Dashboard" data-print="hide">
+        <ul className={s.group}>
+          {guides.map((place) => (
+            <BrandLink key={place.id} place={place} current={current} />
+          ))}
+        </ul>
         <div>
           <p className={s.groupLabel}>{MY_BRAND_GROUP}</p>
           <ul className={s.group}>
-            {BRAND_PLACES.map((place) => (
+            {places.map((place) => (
               <BrandLink key={place.id} place={place} current={current} />
             ))}
           </ul>
@@ -435,22 +457,22 @@ function BrandFirstMenus({ current, query }: { current: FramePlace; query: strin
           </div>
         ))}
       </nav>
-      <nav className={s.phoneBar} aria-label="Dashboard, on a phone" data-print="hide">
-        {BRAND_PHONE_BAR.map((place) => {
+      <nav className={mergeClasses(s.phoneBar, s.phoneBarFive)} aria-label="Dashboard, on a phone" data-print="hide">
+        {phoneBar.map((place) => {
           const Icon = place.icon;
           const mark = brandCurrent(current, place.id);
           return place.href ? (
             <Link
               key={place.id}
               href={place.href}
-              className={mergeClasses(s.phoneItem, mark && s.phoneCurrent)}
+              className={mergeClasses(s.phoneItem, s.phoneItemWrap, mark && s.phoneCurrent)}
               aria-current={mark}
             >
               <Icon aria-hidden />
               {place.label}
             </Link>
           ) : (
-            <span key={place.id} className={mergeClasses(s.phoneItem, s.soonLink)}>
+            <span key={place.id} className={mergeClasses(s.phoneItem, s.phoneItemWrap, s.soonLink)}>
               <Icon aria-hidden />
               {place.label}
             </span>
@@ -460,7 +482,7 @@ function BrandFirstMenus({ current, query }: { current: FramePlace; query: strin
           <MenuTrigger disableButtonEnhancement>
             <Button
               appearance="transparent"
-              className={mergeClasses(s.phoneItem, !inBar && s.phoneCurrent)}
+              className={mergeClasses(s.phoneItem, s.phoneItemWrap, !inBar && s.phoneCurrent)}
               icon={<MoreHorizontal20Regular />}
             >
               More
@@ -470,10 +492,17 @@ function BrandFirstMenus({ current, query }: { current: FramePlace; query: strin
             <MenuList>
               <MenuGroup>
                 <MenuGroupHeader>{MY_BRAND_GROUP}</MenuGroupHeader>
-                {BRAND_PLACES.filter((place) => place.href && !BRAND_PHONE_BAR.includes(place)).map((place) => {
+                {inMore.map((place) => {
                   const Icon = place.icon;
                   return (
-                    <MenuItemLink key={place.id} href={place.href ?? ''} icon={<Icon />} className={s.menuTouch}>
+                    <MenuItemLink
+                      key={place.id}
+                      href={place.href ?? ''}
+                      icon={<Icon />}
+                      className={s.menuTouch}
+                      aria-current={brandCurrent(current, place.id)}
+                      secondaryContent={place.status === 'coming' ? COMING_LABEL : undefined}
+                    >
                       {place.label}
                     </MenuItemLink>
                   );
@@ -491,6 +520,7 @@ function BrandFirstMenus({ current, query }: { current: FramePlace; query: strin
                         href={sectionHref(item.id, query)}
                         icon={<Icon />}
                         className={s.menuTouch}
+                        aria-current={item.id === current ? 'page' : undefined}
                       >
                         {item.label}
                       </MenuItemLink>

@@ -1,7 +1,7 @@
 // Tests for tooling/verify-changed-lib.mjs, the fast mode of verify that the pre-push hook runs, run by
 // `node --test 'tooling/*.test.mjs'` in `npm run verify`: which steps run for which changed paths, and how the changed
 // paths are read from git (deleted and renamed files, untracked ones, a branch with no upstream, no origin/main), and
-// when the extension's packaging and the website's build run (#656).
+// when the extension's packaging runs (#656), and that the website's build is left to CI (#672).
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -13,6 +13,7 @@ import {
   EXTENSION_PACKAGING,
   TOOLING_WATCH,
   WEBSITE_BUILD,
+  WEBSITE_BUILD_LEFT_TO_CI,
   WEB_BUILD_ENV,
   WORKSPACE_CONFIG,
   affectedWorkspaces,
@@ -75,8 +76,8 @@ describe('which steps run for which changes', () => {
     assert.equal(s['No remote code (extension build)'], 'skipped: the extension did not change');
     assert.equal(s['Unit tests: apps/web'], 'skipped: no file its tests can import changed');
     for (const { label } of EXTENSION_PACKAGING) assert.equal(s[label], 'skipped: the extension did not change');
-    assert.equal(s['Website build'], 'skipped: nothing the website is built from changed');
-    assert.equal(s['No server secret in the browser bundle'], 'skipped: nothing the website is built from changed');
+    assert.equal(s['Website build'], `skipped: ${WEBSITE_BUILD_LEFT_TO_CI}`);
+    assert.equal(s['No server secret in the browser bundle'], `skipped: ${WEBSITE_BUILD_LEFT_TO_CI}`);
   });
 
   it("checks one website file: its lint, the website's types and the tests that import it, without coverage", () => {
@@ -228,58 +229,47 @@ describe('which steps run for which changes', () => {
   });
 });
 
-describe("the website's build and its bundle check (#656)", () => {
+describe("the website's build and its bundle check, left to CI (#672)", () => {
   const WEBSITE = ['Website build', 'No server secret in the browser bundle'];
   /** The plan's website steps, each as `{ label, command, env }` or `{ label, skipped }`. */
   const websiteSteps = (result) => result.steps.filter(({ label }) => WEBSITE.includes(label));
 
-  it('skips both, and says why, when nothing the website is built from changed', () => {
-    for (const paths of [
-      ['docs/ROADMAP.md'],
-      ['apps/extension/src/engine/runner.ts'],
-      ['tooling/verify.mjs', '.github/workflows/ci.yml'],
-      ['supabase/migrations/20261211000000_a.sql'],
-      ['apps/website/x.ts', 'packages.md'],
+  it('skips both, and says CI runs them, whatever changed: the website, a package, the check, or nothing of it', () => {
+    for (const [present, deleted] of [
+      [['docs/ROADMAP.md'], []],
+      [['apps/extension/src/engine/runner.ts'], []],
+      [['apps/web/src/app/page.tsx'], []],
+      [['apps/web/e2e/auth.spec.ts'], []],
+      [[], ['apps/web/src/shared/ui/old.tsx']],
+      [['packages/bridge/src/reach.ts'], []],
+      [['tsconfig.base.json'], []],
+      [['tooling/check-browser-bundle.mjs'], []],
+      [['tooling/browser-bundle-lib.mjs'], []],
     ])
       assert.deepEqual(
-        websiteSteps(plan(paths)),
-        WEBSITE.map((label) => ({ label, skipped: 'nothing the website is built from changed' })),
-        paths.join(', '),
+        websiteSteps(plan(present, deleted)),
+        WEBSITE.map((label) => ({ label, skipped: WEBSITE_BUILD_LEFT_TO_CI })),
+        [...present, ...deleted].join(', '),
       );
+    assert.match(WEBSITE_BUILD_LEFT_TO_CI, /CI \(build-site\)/);
   });
 
-  it("builds the website, then checks its bundle, with CI's placeholders, when a package changed", () => {
-    const result = plan(['packages/bridge/src/reach.ts']);
-    assert.deepEqual(websiteSteps(result), WEBSITE_BUILD);
-    const s = steps(result);
-    assert.equal(s['Website build'], 'npm run --silent build -w @xomoni/web');
-    assert.equal(s['No server secret in the browser bundle'], 'node tooling/check-browser-bundle.mjs');
-    for (const step of websiteSteps(result)) assert.equal(step.env, WEB_BUILD_ENV);
+  it("still type-checks the website when it changed, so a type error doesn't wait for CI", () => {
+    assert.equal(steps(plan(['apps/web/src/app/page.tsx'])).Types, 'npm run --silent typecheck -w apps/web');
+  });
+
+  it("keeps the full mode's build and bundle check, with CI's placeholders", () => {
+    assert.deepEqual(
+      WEBSITE_BUILD.map(({ label }) => label),
+      WEBSITE,
+    );
+    for (const step of WEBSITE_BUILD) assert.equal(step.env, WEB_BUILD_ENV);
     assert.deepEqual(Object.keys(WEB_BUILD_ENV).sort(), [
       'NEXT_PUBLIC_SITE_URL',
       'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY',
       'NEXT_PUBLIC_SUPABASE_URL',
       'NEXT_PUBLIC_TURNSTILE_SITE_KEY',
     ]);
-    // Last, after the unit tests: the slowest steps run once everything quicker passed.
-    assert.deepEqual(
-      result.steps.slice(-2).map(({ label }) => label),
-      WEBSITE,
-    );
-  });
-
-  it('builds it for any change to the website, the base tsconfig, or the check itself, deleted files included', () => {
-    for (const [present, deleted] of [
-      [['apps/web/src/app/page.tsx'], []],
-      [['apps/web/e2e/auth.spec.ts'], []],
-      [['apps/web/README.md'], []],
-      [[], ['apps/web/src/shared/ui/old.tsx']],
-      [['packages/db/src/index.ts'], []],
-      [['tsconfig.base.json'], []],
-      [['tooling/check-browser-bundle.mjs'], []],
-      [['tooling/browser-bundle-lib.mjs'], []],
-    ])
-      assert.deepEqual(websiteSteps(plan(present, deleted)), WEBSITE_BUILD, [...present, ...deleted].join(', '));
   });
 });
 

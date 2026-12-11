@@ -137,3 +137,7 @@ Not chosen:
 - **Supabase's images from GitHub's registry (ghcr.io):** a copy of every image to keep in step with each CLI upgrade, for a pull no faster than Docker Hub's from GitHub's runners.
 - **Playwright's container image:** decision 9 still holds.
 - **A composite action** for the repeated setup: the repository's rules let a workflow use only GitHub's actions, `supabase/setup-cli` and its own workflows. `tooling/workflows.test.mjs` checks that the Edge shards' setup matches the Chromium shards' instead.
+
+### Amendment (#672, 2026-12-11): the website's build leaves the pre-push hook
+
+24. **`verify:changed` no longer builds the website.** Since #656 the fast mode ran `next build` and the browser-bundle check whenever anything the website is built from changed. On a developer's computer that took about 7 minutes a push, and the heavy-run lock (decision 11) made pushes wait in line: three pull requests pushed together on 2026-12-11 waited about 20 minutes before CI started. CI's `build-site` (decision 8) builds the site once for every pull request and checks its bundle, so the founder chose to leave both to CI. The fast mode still type-checks every workspace a change reaches, the website's end-to-end tests included, so a type error still stops the push. `npm run verify` and `XOMONI_FULL_VERIFY=1 git push` still build it.

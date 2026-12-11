@@ -210,7 +210,7 @@ Set on GitHub, not in code (#142):
 
 ## Checked on every pull request
 
-`npm run verify`, which CI's `verify` job runs, builds the extension and runs `node tooling/check-remote-code.mjs` on the build, which fails on code from a string or from another site, which the stores refuse (#301). It then runs `npm run release:dry-run` (`node tooling/release.mjs check` and `node tooling/release.mjs package`) and `npm run store:dry-run` (the store build, its remote-code check and `node tooling/release.mjs package-store`, then the default build again), so a broken build or packaging step shows up before anyone tags, on your computer as in CI.
+`npm run verify`, which CI's `verify` runs (these steps in its `checks` part), builds the extension and runs `node tooling/check-remote-code.mjs` on the build, which fails on code from a string or from another site, which the stores refuse (#301). It then runs `npm run release:dry-run` (`node tooling/release.mjs check` and `node tooling/release.mjs package`) and `npm run store:dry-run` (the store build, its remote-code check and `node tooling/release.mjs package-store`, then the default build again), so a broken build or packaging step shows up before anyone tags, on your computer as in CI.
 
 The tooling is tested too, with `node --test 'tooling/*.test.mjs'`, part of `npm run verify`:
 

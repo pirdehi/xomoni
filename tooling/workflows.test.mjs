@@ -1,4 +1,4 @@
-// Checks on the GitHub workflows (#142, #303, #340, #343, #656), run by `node --test 'tooling/*.test.mjs'` in `npm run verify`.
+// Checks on the GitHub workflows (#142, #303, #340, #343, #656, #662), run by `node --test 'tooling/*.test.mjs'` in `npm run verify`.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { generateKeyPairSync, verify, webcrypto } from 'node:crypto';
@@ -9,6 +9,7 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { STORE_SECRETS } from './store-api.mjs';
 import { WEB_BUILD_ENV } from './verify-changed-lib.mjs';
+import { GROUPS } from './verify-suite-lib.mjs';
 
 const DIR = join(resolve(dirname(fileURLToPath(import.meta.url)), '..'), '.github/workflows');
 const workflows = readdirSync(DIR)
@@ -217,8 +218,9 @@ describe('the browser tests, in parts behind the e2e and e2e-edge gates (#412, #
     ]);
     assert.match(job, /^ {10}name: site-build$/m);
     assert.match(job, /^ {10}if-no-files-found: error$/m);
-    // The website is built here only: not again in verify, nor in a shard.
-    assert.doesNotMatch(block(ci, '  verify:'), /-w @xomoni\/web|check-browser-bundle/);
+    // The website is built for the browser tests here only, not in a shard; verify's own build is verify.mjs's.
+    for (const job of ['  verify-parts:', '  verify:'])
+      assert.doesNotMatch(block(ci, job), /-w @xomoni\/web|check-browser-bundle/);
   });
 
   it("caches Chromium by Playwright's version, and installs its system packages with retries (#649)", () => {
@@ -335,17 +337,61 @@ describe('the browser tests, in parts behind the e2e and e2e-edge gates (#412, #
   });
 });
 
-describe("CI's verify job is the local gate (#656)", () => {
-  const job = block(workflows.find((w) => w.name === 'ci.yml').text, '  verify:');
-  const scripts = runScripts(job);
+describe("CI's verify is the local gate, in parts side by side (#656, #662)", () => {
+  const ci = workflows.find((w) => w.name === 'ci.yml').text;
+  const parts = block(ci, '  verify-parts:');
+  const gate = block(ci, '  verify:');
 
-  it('installs, then runs npm run verify and nothing besides, so a laptop runs all of it', () => {
-    assert.deepEqual(scripts, ['npm ci', 'npm run verify']);
+  /** Runs the gate's script with bash, as its job does, for the parts' result, and returns its exit status and output. */
+  function runGate(result) {
+    const [script] = runScripts(gate);
+    const run = spawnSync('bash', ['-e', '-c', script], {
+      encoding: 'utf8',
+      env: { PATH: process.env.PATH, RESULT: result },
+    });
+    return { status: run.status, output: run.stdout + run.stderr };
+  }
+
+  it('runs one group of npm run verify in each part, after npm ci and nothing else, so a laptop runs all of it', () => {
+    assert.deepEqual(runScripts(parts), ['npm ci', 'npm run verify -- --group "$GROUP"']);
+    assert.match(parts, /^ {10}GROUP: \$\{\{ matrix\.group \}\}$/m);
+    assert.match(parts, /^ {4}name: verify \(\$\{\{ matrix\.group \}\}\)$/m);
   });
 
-  it("gives it the website's placeholders, the same verify.mjs sets for the build", () => {
+  it('runs every group verify.mjs has, each once, so the parts together are the full suite', () => {
+    const [, list] = /^ {8}group: \[(.*)\]$/m.exec(parts) ?? [];
+    assert.ok(list, 'the matrix lists its groups');
+    assert.deepEqual(
+      list.split(',').map((group) => group.trim()),
+      Object.keys(GROUPS),
+    );
+    // A failing part leaves the others running, so one run shows every failure.
+    assert.match(parts, /^ {6}fail-fast: false$/m);
+    assert.doesNotMatch(parts, /needs:|if:/);
+  });
+
+  it("gives the parts the website's placeholders, the same verify.mjs sets for the build", () => {
     for (const [name, value] of Object.entries(WEB_BUILD_ENV))
-      assert.match(job, new RegExp(`^ {6}${name}: ${value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm'), name);
+      assert.match(parts, new RegExp(`^ {6}${name}: ${value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm'), name);
+  });
+
+  it('keeps a gate named verify, for branch protection, that is never skipped', () => {
+    assert.match(gate, /^ {4}name: verify$/m);
+    assert.match(gate, /^ {4}needs: verify-parts$/m);
+    assert.match(gate, /^ {4}if: \$\{\{ always\(\) \}\}$/m);
+    assert.match(gate, /RESULT: \$\{\{ needs\.verify-parts\.result \}\}/);
+    // It only reads the parts' result: no checkout, no install, one short script.
+    assert.doesNotMatch(gate, /uses:/);
+    assert.equal(runScripts(gate).length, 1);
+  });
+
+  it('passes the gate only when every part passed', () => {
+    assert.equal(runGate('success').status, 0);
+    for (const result of ['failure', 'cancelled', 'skipped', '']) {
+      const run = runGate(result);
+      assert.notEqual(run.status, 0, result);
+      assert.match(run.output, /::error::A part of npm run verify ended /, result);
+    }
   });
 });
 

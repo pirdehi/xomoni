@@ -32,13 +32,13 @@ Measured on 2026-12-11 (runs 48716720701, 48718835949, 48719995660, 48724939264)
 | --- | --- | --- | --- |
 | Pre-push hook | 6 s (docs) to ~1 min (website file) | 48 min | `verify:changed` on the changed files; the full suite only for `package.json` or the lockfile. Slow only when the laptop is overloaded. |
 | Waiting for a runner | 0 | 21 min per job | The account runs **20 jobs at once**, across every workflow and pull request. |
-| `verify` | ~10 min | 13 min | Lint, types, every unit test with coverage. Runs beside the browser tests, never in front of them. |
+| `verify` | ~4 min (target under 5) | 9.5 min before #662 | The full local gate in four parts side by side (#662): `checks` (formatting, types, the quick checks, tooling tests, the extension and its packaging, the website's build), `lint`, `unit` (the extension's and the packages' unit tests) and `web-unit` (the website's, 3–3.5 min, the slowest part), behind the gate `verify`, which needs a runner of its own for a few seconds. Runs beside the browser tests, never in front of them. |
 | `build-site` | ~1.5 min | — | The website's production build, once for every website shard (#590). |
 | One browser-test shard | 12–20 min | 25 min | Setup ~2 min (npm ci, Supabase, the build's download, Chromium from cache), then the tests: one worker per website shard (#651). |
 | Vercel preview | 1–2 min | — | Only when the website changed. |
 | Vercel production | 0.5–2 min | — | After the merge. |
 
-A website pull request asks for `verify`, `database`, `changes`, `build-site`, the browser-test parts its change needs, and the gates. `pr-policy`, `dependency-review` and CodeQL add a few short ones. Since #664 the parts are sized to the change: a pull request runs only the spec files its change can affect (the `changes` job's summary lists them and why), in as many parts as their recorded time needs at about 4.5 minutes each, up to the suite's eight (website) or three (extension). A change to one page's module typically runs 1 to 4 parts; a change to what every page goes through (the root layout, `src/shared/`, `proxy.ts`, a package, the lockfile) still runs the whole suite. Before #664, every website change ran all eight website shards.
+A website pull request asks for `verify`'s four parts and its gate, `database`, `changes`, `build-site`, the browser-test parts its change needs, and the gates. `pr-policy`, `dependency-review` and CodeQL add a few short ones. Since #664 the parts are sized to the change: a pull request runs only the spec files its change can affect (the `changes` job's summary lists them and why), in as many parts as their recorded time needs at about 4.5 minutes each, up to the suite's eight (website) or three (extension). A change to one page's module typically runs 1 to 4 parts; a change to what every page goes through (the root layout, `src/shared/`, `proxy.ts`, a package, the lockfile) still runs the whole suite. Before #664, every website change ran all eight website shards.
 
 ### Why pull requests used to wait
 
@@ -75,7 +75,9 @@ For a website change that is ready, the target is **live in under 10 minutes** w
 | Review of the preview (visual changes) | people's time |
 | Merge to live | 2 min |
 
-A documentation-only pull request runs no browser test and takes about 11 minutes (`verify` decides).
+A documentation-only pull request runs no browser test and takes about 5 minutes (`verify` decides; about 11 before #662).
+
+**Merge the moment it is green.** The repository allows auto-merge since 2026-12-11: `gh pr merge <n> --squash --auto` arms a pull request, and GitHub squash-merges it as soon as its required checks pass, with no one watching for the last check. Approve the preview early, while CI runs, then arm it.
 
 ## Checking where the time went
 

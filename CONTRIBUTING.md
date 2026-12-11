@@ -21,27 +21,27 @@ npm install            # also installs the git hooks (.githooks)
 
 `npm run verify` runs everything CI checks, in this order, and stops at the first failure:
 
-| Step | Command | Fails when |
-| --- | --- | --- |
-| Formatting | `npm run format:check` | Code isn't formatted by Prettier (`npm run format` fixes it) |
-| Lint and code documentation | `npm run lint` | Lint errors, or an exported symbol without a doc comment |
-| Types | `npm run typecheck` | TypeScript errors in any workspace |
-| Architecture | `npm run arch` | An import breaks a rule in `.dependency-cruiser.cjs` |
-| Documentation | `npm run docs:check` | A unit has no README, the architecture doc is out of date, an ADR is malformed, a link is broken, an env var is undocumented, a file at the root of `docs/` isn't a listed living document (reports go in `docs/reports/<yyyy-mm>/`), or [the map](docs/README.md) misses a living document or a folder |
-| README from the feature registry | `npm run readme:check` | `README.md` or `README.fa.md` differs from what [`docs/features.json`](docs/features.json) would write (`npm run readme` fixes it), the registry is invalid, or an issue under *Added* in `CHANGELOG.md` belongs to no feature and to no exemption with a reason ([below](#the-feature-registry)) |
-| Test presence | `npm run tests:check` | A source file is imported by no test and is not listed as exempt with a reason ([docs/TESTING.md](docs/TESTING.md)) |
-| User scenarios | `npm run scenarios:check` | A file in `docs/scenarios/` has fewer than 20 scenarios, a category under its minimum or more than 3 manual ones, or a scenario's Playwright test is missing, skipped or without its `@task-<issue>` tag ([docs/scenarios/README.md](docs/scenarios/README.md)) |
-| Tooling tests | `npm run test:tooling` | A test of the repository's own scripts fails (`node --test 'tooling/*.test.mjs'`), or [docs/STORE-LISTING.md](docs/STORE-LISTING.md) no longer matches the manifest or the stores' limits, or an icon no longer matches its drawing in `apps/extension/scripts/icon.mjs` ([ADR-0035](docs/adr/0035-xomoni-has-its-own-mark.md)) |
-| No remote code | `npm run remote-code:check` | The extension's build runs code from a string (`eval`, `new Function`) or loads it from another site, or its CSP would let it ([docs/STORE-LISTING.md](docs/STORE-LISTING.md#6-no-remote-code)) |
-| Release dry run | `npm run release:dry-run` | The extension's versions disagree, `CHANGELOG.md` has no section for its version, or the zip doesn't package ([docs/RELEASING.md](docs/RELEASING.md)) |
-| Store build dry run | `npm run store:dry-run` | The store build doesn't build, holds remote code, or doesn't package beside the zips; it then rebuilds the default build, so `apps/extension/dist` stays the one you load |
-| Unit tests and coverage | `npm test` | A test fails, or coverage drops below a workspace's threshold |
-| Website build | `npm run build -w @xomoni/web` | `next build` fails: a type error anywhere in the website, its end-to-end tests included, or a page that can't be built |
-| No server secret in the browser bundle | `node tooling/check-browser-bundle.mjs` | The website's browser bundle holds a server secret's name or value (#421) |
+| Step | Command | Fails when | CI part |
+| --- | --- | --- | --- |
+| Formatting | `npm run format:check` | Code isn't formatted by Prettier (`npm run format` fixes it) | `checks` |
+| Lint and code documentation | `npm run lint` | Lint errors, or an exported symbol without a doc comment | `lint` |
+| Types | `npm run typecheck` | TypeScript errors in any workspace | `checks` |
+| Architecture | `npm run arch` | An import breaks a rule in `.dependency-cruiser.cjs` | `checks` |
+| Documentation | `npm run docs:check` | A unit has no README, the architecture doc is out of date, an ADR is malformed, a link is broken, an env var is undocumented, a file at the root of `docs/` isn't a listed living document (reports go in `docs/reports/<yyyy-mm>/`), or [the map](docs/README.md) misses a living document or a folder | `checks` |
+| README from the feature registry | `npm run readme:check` | `README.md` or `README.fa.md` differs from what [`docs/features.json`](docs/features.json) would write (`npm run readme` fixes it), the registry is invalid, or an issue under *Added* in `CHANGELOG.md` belongs to no feature and to no exemption with a reason ([below](#the-feature-registry)) | `checks` |
+| Test presence | `npm run tests:check` | A source file is imported by no test and is not listed as exempt with a reason ([docs/TESTING.md](docs/TESTING.md)) | `checks` |
+| User scenarios | `npm run scenarios:check` | A file in `docs/scenarios/` has fewer than 20 scenarios, a category under its minimum or more than 3 manual ones, or a scenario's Playwright test is missing, skipped or without its `@task-<issue>` tag ([docs/scenarios/README.md](docs/scenarios/README.md)) | `checks` |
+| Tooling tests | `npm run test:tooling` | A test of the repository's own scripts fails (`node --test 'tooling/*.test.mjs'`), or [docs/STORE-LISTING.md](docs/STORE-LISTING.md) no longer matches the manifest or the stores' limits, or an icon no longer matches its drawing in `apps/extension/scripts/icon.mjs` ([ADR-0035](docs/adr/0035-xomoni-has-its-own-mark.md)) | `checks` |
+| No remote code | `npm run remote-code:check` | The extension's build runs code from a string (`eval`, `new Function`) or loads it from another site, or its CSP would let it ([docs/STORE-LISTING.md](docs/STORE-LISTING.md#6-no-remote-code)) | `checks` |
+| Release dry run | `npm run release:dry-run` | The extension's versions disagree, `CHANGELOG.md` has no section for its version, or the zip doesn't package ([docs/RELEASING.md](docs/RELEASING.md)) | `checks` |
+| Store build dry run | `npm run store:dry-run` | The store build doesn't build, holds remote code, or doesn't package beside the zips; it then rebuilds the default build, so `apps/extension/dist` stays the one you load | `checks` |
+| Unit tests and coverage, one step per workspace | `npm run test -w <workspace>`, each workspace's own `test` script, as `npm test` runs them all | A test fails, or coverage drops below the workspace's threshold | `web-unit` for `apps/web`, `unit` for the others |
+| Website build | `npm run build -w @xomoni/web` | `next build` fails: a type error anywhere in the website, its end-to-end tests included, or a page that can't be built | `checks` |
+| No server secret in the browser bundle | `node tooling/check-browser-bundle.mjs` | The website's browser bundle holds a server secret's name or value (#421) | `checks` |
 
 The website's two steps run with the public placeholders CI uses (`NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321` and the rest, `WEB_BUILD_ENV` in [`tooling/verify-changed-lib.mjs`](tooling/verify-changed-lib.mjs)); they override your shell's and `apps/web/.env.local`'s values for those names. The build is the slowest step, a few minutes on a busy laptop.
 
-CI's `verify` job runs exactly `npm run verify` on every pull request; besides it, `build-site` builds the website once for the browser tests (#590), and CI runs the database checks (Row Level Security tests, types drift) and the end-to-end tests, and `main` only accepts pull requests with green CI.
+CI's `verify` runs exactly these steps on every pull request, each once, in four parts side by side (#662): the jobs `verify (checks)`, `verify (lint)`, `verify (unit)` and `verify (web-unit)` each run `npm run verify -- --group <part>`, the group of steps in the last column, and the gate `verify`, which branch protection requires, passes only when all four did. The groups are in [`tooling/verify-suite-lib.mjs`](tooling/verify-suite-lib.mjs); its test fails when a step is in no group or in two, and `tooling/workflows.test.mjs` when CI's parts and the groups differ. `npm run verify -- --group lint` runs one part on your computer. Besides `verify`, `build-site` builds the website once for the browser tests (#590), and CI runs the database checks (Row Level Security tests, types drift) and the end-to-end tests, and `main` only accepts pull requests with green CI.
 
 ### Before every push: the fast mode
 
@@ -77,7 +77,7 @@ Several sessions and agents often share one laptop. Two heavy runs at once (a fu
 
 | Heavy run | Where it takes the lock |
 | --- | --- |
-| `npm run verify`, the full suite (also `XOMONI_FULL_VERIFY=1 git push`, and `verify:changed` when it falls back to the full suite) | `tooling/verify.mjs` |
+| `npm run verify`, the full suite (also `XOMONI_FULL_VERIFY=1 git push`, and `verify:changed` when it falls back to the full suite), or one of its groups (`npm run verify -- --group <part>`) | `tooling/verify.mjs` |
 | The website's and the extension's browser tests, however you start them (`npm run test:e2e`, `npx playwright test`, `-c playwright.extension.config.ts`) | Their Playwright configs, in the runner (not in `--list`, `--ui` or the workers) |
 | `next build` (`npm run build -w @xomoni/web`) | [`tooling/heavy-run.mjs`](tooling/heavy-run.mjs), which runs any command under the lock |
 

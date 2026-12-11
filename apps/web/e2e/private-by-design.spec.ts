@@ -1,7 +1,7 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { createConfirmedUser } from './support/admin';
-import { PASSWORD, uniqueEmail, signInToDashboard } from './support/flows';
+import { PASSWORD, uniqueEmail, signInToDashboard, liveStatus } from './support/flows';
 import { FAKE_POLAR, withFakePolar } from './support/polar';
 import { expect, test } from './support/test';
 
@@ -162,7 +162,7 @@ test.describe('private by design: xomoni.com', { tag: '@task-143' }, () => {
     seen.clear();
     for (const place of ['activity', 'audience', 'reports', 'browsers']) {
       await page.goto(`/dashboard/${place}`);
-      await expect(page.getByText('Live', { exact: true })).toBeVisible();
+      await expect(liveStatus(page, 'Live')).toBeVisible();
     }
     expect([...seen].filter((origin) => !OWN_ORIGINS().has(origin))).toEqual([]);
     const cookies = (await context.cookies()).map((c) => c.name);
@@ -191,7 +191,7 @@ test.describe('private by design: xomoni.com', { tag: '@task-143' }, () => {
     const userId = await createConfirmedUser(email, PASSWORD);
     await signInToDashboard(page, email, PASSWORD);
     await page.goto('/dashboard/browsers');
-    await expect(page.getByText('Live', { exact: true })).toBeVisible();
+    await expect(liveStatus(page, 'Live')).toBeVisible();
     await page.getByRole('button', { name: 'Get a code to connect a browser' }).click();
     const code = (await page.getByLabel('Pairing code').textContent()) ?? '';
     const paired = await asExtension('pair_device', { code, name: 'Chrome on macOS', version: '0.5.2' });
@@ -299,7 +299,7 @@ test.describe('private by design: xomoni.com', { tag: '@task-143' }, () => {
       const userId = await createConfirmedUser(email, PASSWORD);
       await signInToDashboard(page, email, PASSWORD);
       await page.goto('/dashboard/browsers');
-      await expect(page.getByText('Live', { exact: true })).toBeVisible();
+      await expect(liveStatus(page, 'Live')).toBeVisible();
       await page.getByRole('button', { name: 'Get a code to connect a browser' }).click();
       const code = (await page.getByLabel('Pairing code').textContent()) ?? '';
       const paired = await asExtension('pair_device', { code, name: 'Chrome on macOS', version: '0.5.2' });

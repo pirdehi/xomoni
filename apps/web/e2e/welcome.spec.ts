@@ -533,9 +533,16 @@ test.describe('the welcome checklist (#244)', { tag: '@task-244' }, () => {
     await expect(welcome).toHaveURL(/\/welcome$/);
     await expect(steps(welcome)).toHaveText([`${INSTALLED}: done`, ACCOUNT, CONNECTED]);
     const closed = welcome.waitForEvent('close');
+    const button = await hydrated(welcome.getByRole('button', { name: 'Continue without an account' }));
 
-    await (await hydrated(welcome.getByRole('button', { name: 'Continue without an account' }))).click();
-    await closed;
+    // The button closes the tab at once, which can happen before Playwright's click has returned: the click then
+    // reports the page closed. That is what this test waits for; any other failure of the click still fails it.
+    await Promise.all([
+      closed,
+      button.click().catch((error: unknown) => {
+        if (!welcome.isClosed()) throw error;
+      }),
+    ]);
     expect(actions(xomoni)).toEqual([]);
     expect(xomoni.connection).toBeNull();
   });

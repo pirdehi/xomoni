@@ -1,5 +1,6 @@
-// Tests for the `changes` job of CI (#563, ADR-0055): the rules in tooling/ci-changes-lib.mjs, and
-// tooling/ci-changes.mjs run as the job runs it, on a pull request in a throwaway git repository.
+// Tests for the `changes` job of CI (#563, #664, ADR-0055): the rules in tooling/ci-changes-lib.mjs, the parts sized to
+// the selected files, and tooling/ci-changes.mjs run as the job runs it, on a pull request in a throwaway git repository
+// holding the small apps/web of tooling/fixtures/e2e-affected/site.json.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -9,24 +10,34 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
   EDGE_ON_MAIN,
+  PART_SECONDS,
   SHARDS,
   SUITES,
+  WEBSITE_WORKERS,
+  WORKERS,
+  balanceOptions,
   isDocumentation,
   outputs,
-  parts,
+  partCount,
   plan,
   pullRequestCommits,
+  rows,
+  secondsOf,
   suitesFor,
   summary,
 } from './ci-changes-lib.mjs';
+import { SPEC_DIRS, buildGraph } from './e2e-affected-lib.mjs';
+import { filesForShard, specFiles } from './e2e-shards-lib.mjs';
 
 /** The environment without git's GIT_* variables, so a test repository's git never reaches the real one (a hook sets GIT_DIR). */
 const withoutGitVars = () => Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
 
-const SCRIPT = join(resolve(dirname(fileURLToPath(import.meta.url))), 'ci-changes.mjs');
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const WEB = join(ROOT, 'apps/web');
+const SCRIPT = join(ROOT, 'tooling/ci-changes.mjs');
 const BOTH = ['website', 'extension'];
 
-describe('which suites a changed file can affect', () => {
+describe("which suites a file the graph can't place runs whole", () => {
   it('runs neither for documentation: docs/, and Markdown anywhere outside a fixtures folder', () => {
     for (const path of [
       'docs/QUALITY-GATES.md',
@@ -113,91 +124,227 @@ describe('which suites a changed file can affect', () => {
   });
 });
 
+/** The fixture's apps/web (tooling/fixtures/e2e-affected/site.json), its graph and its spec files, as `plan` takes them. */
+const FIXTURE = JSON.parse(readFileSync(join(ROOT, 'tooling/fixtures/e2e-affected/site.json'), 'utf8')).files;
+const GRAPH = buildGraph(new Map(Object.entries(FIXTURE)));
+const SPECS = Object.fromEntries(
+  Object.entries(GRAPH.specs).map(([suite, paths]) => [
+    suite,
+    paths.map((path) => path.slice(SPEC_DIRS[suite].dir.length)),
+  ]),
+);
+const CONTEXT = { specs: SPECS, durations: {}, graph: GRAPH };
+const suitesOf = (runs) => runs.map((run) => run.suite);
+
 describe('the plan of a run', () => {
-  it('runs everything, in both browsers, for every event but a pull request', () => {
+  it("runs every file, in both browsers, in each suite's SHARDS, for every event but a pull request", () => {
     for (const event of ['push', 'merge_group', 'schedule', 'workflow_dispatch', 'workflow_call']) {
       for (const files of [null, [], ['docs/a.md']]) {
-        const decided = plan(event, files);
-        assert.deepEqual(decided.chromium, BOTH, event);
-        assert.deepEqual(decided.edge, BOTH, event);
+        const decided = plan(event, files, CONTEXT);
+        assert.deepEqual(suitesOf(decided.chromium), BOTH, event);
+        assert.deepEqual(suitesOf(decided.edge), BOTH, event);
+        for (const run of decided.chromium) {
+          assert.deepEqual(run.files, SPECS[run.suite], event);
+          assert.equal(run.parts, Math.min(SHARDS[run.suite], SPECS[run.suite].length));
+          assert.equal(run.whole, true);
+        }
       }
     }
   });
 
   it('runs no test in Edge on a pull request, whatever it changes', () => {
-    for (const files of [null, [], ['docs/a.md'], ['apps/web/src/a.ts'], ['package-lock.json']])
-      assert.deepEqual(plan('pull_request', files).edge, []);
+    for (const files of [null, [], ['docs/a.md'], ['apps/web/src/modules/landing/ui/hero.tsx'], ['package-lock.json']])
+      assert.deepEqual(plan('pull_request', files, CONTEXT).edge, []);
   });
 
-  it('runs what the files can affect on a pull request, and both when they are unknown', () => {
-    const chromium = (files) => plan('pull_request', files).chromium;
+  it('runs only the spec files a pull request can affect, and both suites whole when its files are unknown', () => {
+    const chromium = (files) =>
+      plan('pull_request', files, CONTEXT).chromium.map(({ suite, files: chosen, whole }) => [suite, whole, chosen]);
     assert.deepEqual(chromium(['docs/TESTING.md', 'README.md']), []);
     assert.deepEqual(chromium([]), []);
-    assert.deepEqual(chromium(['apps/web/src/a.tsx', 'docs/a.md']), ['website']);
-    assert.deepEqual(chromium(['apps/extension/src/a.ts', 'apps/web/e2e/extension/a.spec.ts']), ['extension']);
-    assert.deepEqual(chromium(['apps/extension/src/a.ts', 'apps/web/src/a.tsx']), BOTH);
-    assert.deepEqual(chromium(['apps/web/src/a.tsx', 'supabase/config.toml']), BOTH);
-    assert.deepEqual(chromium(null), BOTH);
+    assert.deepEqual(chromium(['apps/web/src/modules/landing/ui/home.test.tsx']), []);
+    assert.deepEqual(chromium(['apps/web/src/modules/landing/ui/hero.tsx', 'docs/a.md']), [
+      ['website', false, ['headers.spec.ts', 'home.spec.ts', 'sign-out.spec.ts']],
+    ]);
+    assert.deepEqual(chromium(['apps/web/e2e/extension/watch.spec.ts']), [['extension', false, ['watch.spec.ts']]]);
+    assert.deepEqual(chromium(['apps/extension/src/a.ts', 'apps/web/e2e/console.spec.ts']), [
+      ['website', false, ['console.spec.ts']],
+      ['extension', true, SPECS.extension],
+    ]);
+    assert.deepEqual(chromium(['apps/web/e2e/console.spec.ts', 'supabase/config.toml']), [
+      ['website', true, SPECS.website],
+      ['extension', true, SPECS.extension],
+    ]);
+    assert.deepEqual(chromium(null), [
+      ['website', true, SPECS.website],
+      ['extension', true, SPECS.extension],
+    ]);
   });
 
   it('says why, in a sentence', () => {
-    assert.match(plan('push', null).reason, /push run tests everything/);
-    assert.match(plan('pull_request', ['docs/a.md']).reason, /only documentation/);
-    assert.match(plan('pull_request', ['apps/web/a.ts']).reason, /only the website/);
-    assert.match(plan('pull_request', ['apps/extension/a.ts']).reason, /only the extension/);
-    assert.match(plan('pull_request', ['package.json']).reason, /both/);
-    assert.match(plan('pull_request', null).reason, /couldn't be read/);
+    const reason = (event, files) => plan(event, files, CONTEXT).reason;
+    assert.match(reason('push', null), /push run tests everything/);
+    assert.match(reason('pull_request', ['docs/a.md']), /only documentation/);
+    assert.match(reason('pull_request', ['apps/web/src/app/sitemap.test.ts']), /nothing a browser test reaches/);
+    assert.match(
+      reason('pull_request', ['apps/web/e2e/console.spec.ts']),
+      /runs 1 of the website's 8 spec files in Chromium; the rest run on main after the merge/,
+    );
+    assert.match(
+      reason('pull_request', ['apps/extension/a.ts']),
+      /the whole extension suite in Chromium; the rest run on main/,
+    );
+    assert.match(
+      reason('pull_request', ['package.json']),
+      /the whole website suite and the whole extension suite in Chromium\.$/,
+    );
+    assert.match(reason('pull_request', null), /couldn't be read/);
   });
 });
 
-describe('the matrices', () => {
-  it('gives each suite its shards, 1/N to N/N, each once, named <suite>-<n>', () => {
-    const rows = parts(BOTH);
-    for (const suite of SUITES) {
-      const mine = rows.filter((row) => row.suite === suite);
-      assert.equal(mine.length, SHARDS[suite]);
-      mine.forEach((row, i) => {
-        assert.equal(row.part, `${suite}-${String(i + 1)}`);
-        assert.equal(row.shard, `${String(i + 1)}/${String(SHARDS[suite])}`);
-      });
-    }
-    assert.deepEqual(Object.keys(rows[0]), ['part', 'suite', 'shard']);
+describe('the parts, sized to the files', () => {
+  it("holds WORKERS to the configs' workers, so the parts' size follows them", () => {
+    const config = (name) => readFileSync(join(ROOT, 'apps/web', name), 'utf8');
+    assert.match(
+      config('playwright.extension.config.ts'),
+      new RegExp(`\\bworkers: process\\.env\\.CI \\? ${String(WORKERS.extension)}\\b`),
+    );
+    // The website's config reads WEBSITE_WORKERS from here on CI, through e2e/support/parallel.ts (#651).
+    assert.match(config('playwright.config.ts'), /\bworkers: websiteWorkers\(\),/);
+    assert.match(
+      config('e2e/support/parallel.ts'),
+      /import \{ WEBSITE_WORKERS \} from '\.\.\/\.\.\/\.\.\/\.\.\/tooling\/ci-changes-lib\.mjs';/,
+    );
+    assert.equal(WORKERS.website, WEBSITE_WORKERS);
   });
 
-  it("splits the website's tests in thirteen shards and the extension's in three", () => {
+  it("takes as many parts as the time needs, at least one and at most the suite's SHARDS", () => {
+    assert.equal(PART_SECONDS, 270);
+    assert.equal(partCount('website', 1), 1);
+    assert.equal(partCount('website', WORKERS.website * PART_SECONDS), 1);
+    assert.equal(partCount('website', WORKERS.website * PART_SECONDS + 1), 2);
+    assert.equal(partCount('website', 1e6), SHARDS.website);
+    assert.equal(partCount('extension', 0), 1);
+    assert.equal(partCount('extension', 1e6), SHARDS.extension);
+  });
+
+  it("counts a file with no recorded time as the median, as the parts' balance does", () => {
+    assert.equal(secondsOf('extension', ['a', 'b'], { extension: { a: 10, b: 20 } }), 30);
+    assert.equal(secondsOf('extension', ['a', 'new'], { extension: { a: 10, b: 20, c: 30 } }), 30);
+    assert.equal(secondsOf('extension', ['new'], {}), 60);
+    // A test that runs alone holds every worker (#651): its seconds count once more for each idle one.
+    const alone = { extension: { a: 10 }, 'extension-alone': { a: 4 } };
+    assert.equal(secondsOf('extension', ['a'], alone), 10 + 4 * (WORKERS.extension - 1));
+    assert.deepEqual(balanceOptions('extension', alone), { alone: { a: 4 }, workers: WORKERS.extension });
+  });
+
+  it('never makes more parts than files, nor a part with no file', () => {
+    const durations = { website: { 'console.spec.ts': 5000 } };
+    const decided = plan('pull_request', ['apps/web/e2e/console.spec.ts'], { ...CONTEXT, durations });
+    assert.equal(decided.chromium[0].parts, 1);
+    assert.deepEqual(rows(decided.chromium, durations), [
+      { part: 'website-1', suite: 'website', shard: '1/1', files: 'console.spec.ts' },
+    ]);
+    assert.throws(() => rows([{ suite: 'website', files: [], parts: 1 }], {}), /no spec file/);
+  });
+
+  it('gives each part its files, balanced by duration, every selected file once, the website first', () => {
+    // Seconds of one worker, times the website's workers, so the parts are the same whatever WEBSITE_WORKERS is.
+    const w = WORKERS.website;
+    const durations = {
+      website: {
+        'home.spec.ts': 600 * w,
+        'headers.spec.ts': 500 * w,
+        'sign-out.spec.ts': 40 * w,
+        'pricing.spec.ts': 100 * w,
+      },
+    };
+    const decided = plan(
+      'pull_request',
+      ['apps/web/src/modules/landing/ui/hero.tsx', 'apps/web/e2e/pricing.spec.ts', 'apps/extension/x.ts'],
+      {
+        ...CONTEXT,
+        durations,
+      },
+    );
+    const matrix = rows(decided.chromium, durations);
+    assert.deepEqual(matrix.slice(0, 4), [
+      { part: 'website-1', suite: 'website', shard: '1/4', files: 'home.spec.ts' },
+      { part: 'website-2', suite: 'website', shard: '2/4', files: 'headers.spec.ts' },
+      { part: 'website-3', suite: 'website', shard: '3/4', files: 'pricing.spec.ts' },
+      { part: 'website-4', suite: 'website', shard: '4/4', files: 'sign-out.spec.ts' },
+    ]);
+    assert.deepEqual(
+      matrix.slice(4).map((row) => row.part),
+      ['extension-1'],
+    );
+    assert.deepEqual(Object.keys(matrix[0]), ['part', 'suite', 'shard', 'files']);
+  });
+
+  it("matches tooling/e2e-shard.mjs's parts on a full run of this repository", () => {
+    const durations = JSON.parse(readFileSync(join(ROOT, 'tooling/e2e-durations.json'), 'utf8'));
+    const specs = { website: specFiles('website', WEB), extension: specFiles('extension', WEB) };
+    const matrix = rows(plan('push', null, { specs, durations }).chromium, durations);
+    for (const suite of SUITES) {
+      const mine = matrix.filter((row) => row.suite === suite);
+      assert.equal(mine.length, SHARDS[suite]);
+      for (const row of mine)
+        assert.deepEqual(
+          row.files.split(','),
+          filesForShard(suite, row.shard, WEB, durations, WORKERS[suite]),
+          row.part,
+        );
+    }
+  });
+
+  it("splits the website's tests in thirteen parts at most and the extension's in three", () => {
     assert.deepEqual(SHARDS, { website: 13, extension: 3 });
   });
 
-  it('gives no row for a suite that is not run, and the website first whatever the order asked', () => {
-    assert.deepEqual(parts([]), []);
-    assert.ok(parts(['extension']).every((row) => row.suite === 'extension'));
-    assert.equal(parts(['extension', 'website'])[0].part, 'website-1');
-  });
-
   it('writes the outputs the workflow reads, the matrices as JSON on one line', () => {
-    const lines = outputs(plan('pull_request', ['apps/web/a.ts'])).split('\n');
+    const lines = outputs(plan('pull_request', ['apps/web/e2e/console.spec.ts'], CONTEXT), {}).split('\n');
     assert.deepEqual(
       lines.map((line) => line.slice(0, line.indexOf('='))),
       ['parts', 'edge-parts', 'note', 'edge-note'],
     );
     const value = (name) => lines.find((line) => line.startsWith(`${name}=`)).slice(name.length + 1);
-    assert.deepEqual(JSON.parse(value('parts')), parts(['website']));
+    assert.deepEqual(JSON.parse(value('parts')), [
+      { part: 'website-1', suite: 'website', shard: '1/1', files: 'console.spec.ts' },
+    ]);
     assert.equal(value('edge-parts'), '[]');
     assert.equal(value('edge-note'), EDGE_ON_MAIN);
-    assert.match(value('note'), /only the website/);
+    assert.match(value('note'), /1 of the website's 8 spec files/);
 
-    const all = outputs(plan('merge_group', null)).split('\n');
-    assert.equal(all[0], `parts=${JSON.stringify(parts(BOTH))}`);
-    assert.equal(all[1], `edge-parts=${JSON.stringify(parts(BOTH))}`);
+    const full = plan('merge_group', null, CONTEXT);
+    const all = outputs(full, {}).split('\n');
+    assert.equal(all[0], `parts=${JSON.stringify(rows(full.chromium, {}))}`);
+    assert.equal(all[1], `edge-parts=${JSON.stringify(rows(full.edge, {}))}`);
+    assert.equal(
+      JSON.parse(all[0].slice('parts='.length)).length,
+      SUITES.reduce((sum, suite) => sum + Math.min(SHARDS[suite], SPECS[suite].length), 0),
+    );
     assert.doesNotMatch(all[3], /not on a pull request/);
   });
 
-  it('summarises the plan for the job page', () => {
-    const text = summary(plan('pull_request', ['apps/extension/a.ts']), ['apps/extension/a.ts']);
-    assert.match(text, /Chromium \(`e2e`\): `extension-1`, `extension-2`, `extension-3`/);
+  it('summarises the plan for the job page: each selected file and why, and that the rest run on main', () => {
+    const changed = ['apps/web/src/modules/brand/server/rate.ts', 'apps/web/e2e/extension/watch.spec.ts'];
+    const text = summary(plan('pull_request', changed, CONTEXT), changed, CONTEXT);
+    assert.match(text, /Chromium \(`e2e`\): `website-1`, `extension-1`/);
     assert.match(text, /Edge \(`e2e-edge`\): none\. Edge runs on every push to main/);
-    assert.match(text, /From 1 changed file\./);
-    assert.match(summary(plan('pull_request', []), []), /Chromium \(`e2e`\): none/);
+    assert.match(text, /#### The website suite: 2 of 8 spec files, in 1 part of about \d+ min of tests/);
+    assert.match(
+      text,
+      /\| `rate\.spec\.ts` \| visits `\/rate\/\[…\]`, which calls `\/api\/rate` \(`src\/modules\/brand\/server\/rate\.ts` reaches it\) \|/,
+    );
+    assert.match(text, /\| `headers\.spec\.ts` \| names no page of the site/);
+    assert.match(text, /The other 6 run on main after the merge, and every night\./);
+    assert.match(text, /\| `watch\.spec\.ts` \| changed \|/);
+    assert.match(text, /From 2 changed files\./);
+
+    const whole = summary(plan('pull_request', ['apps/web/src/proxy.ts'], CONTEXT), ['apps/web/src/proxy.ts'], CONTEXT);
+    assert.match(whole, /Every file runs: `src\/proxy\.ts` runs before every request\./);
+    assert.match(whole, /The extension suite doesn't run: nothing here reaches it\. It runs on main after the merge\./);
+    assert.match(summary(plan('pull_request', [], CONTEXT), [], CONTEXT), /Chromium \(`e2e`\): none/);
   });
 });
 
@@ -260,7 +407,10 @@ describe('tooling/ci-changes.mjs, as the changes job runs it', () => {
     }
   }
 
-  /** A repository with a base commit on main and a branch that changes `files` after main moved on. */
+  /**
+   * A repository whose base commit on main holds the fixture's apps/web, and a branch that changes `files` (adds a line
+   * to each, or makes it) after main moved on.
+   */
   function repository(files) {
     const cwd = mkdtempSync(join(tmpdir(), 'xomoni-ci-repo-'));
     const git = (...args) => {
@@ -268,39 +418,62 @@ describe('tooling/ci-changes.mjs, as the changes job runs it', () => {
       assert.equal(result.status, 0, result.stderr);
       return result.stdout.trim();
     };
-    const write = (path) => {
+    const write = (path, text) => {
       mkdirSync(dirname(join(cwd, path)), { recursive: true });
-      writeFileSync(join(cwd, path), `${path} ${String(Math.random())}\n`);
+      writeFileSync(join(cwd, path), text);
     };
+    const touch = (path) => write(path, `${FIXTURE[path] ?? ''}// ${path} ${String(Math.random())}\n`);
     git('init', '-q', '-b', 'main');
     git('config', 'user.email', 'test@example.com');
     git('config', 'user.name', 'Test');
     git('config', 'commit.gpgsign', 'false');
-    write('README.md');
+    write('README.md', 'base\n');
+    for (const [path, text] of Object.entries(FIXTURE)) write(path, text);
     git('add', '.');
     git('commit', '-q', '-m', 'base');
     git('switch', '-q', '-c', 'change');
-    for (const file of files) write(file);
+    for (const file of files) touch(file);
     git('add', '.');
-    git('commit', '-q', '-m', 'change');
+    git('commit', '-q', '--allow-empty', '-m', 'change');
     const head = git('rev-parse', 'HEAD');
     // main moves on with a change the pull request doesn't make: three dots leave it out.
     git('switch', '-q', 'main');
-    write('apps/extension/src/later.ts');
+    write('apps/extension/src/later.ts', 'later\n');
     git('add', '.');
     git('commit', '-q', '-m', 'later on main');
-    return { cwd, base: git('rev-parse', 'HEAD'), head };
+    const base = git('rev-parse', 'HEAD');
+    // The job checks out the pull request's head (GitHub's merge commit, here the branch itself).
+    git('switch', '-q', 'change');
+    return { cwd, base, head };
   }
 
-  it("runs only the website's suite for a pull request that changes the website, and nothing in Edge", () => {
-    const { cwd, base, head } = repository(['apps/web/src/a.tsx', 'docs/a.md']);
+  it('runs only the spec files a pull request can affect, each part with its files, nothing in Edge', () => {
+    const { cwd, base, head } = repository(['apps/web/src/modules/landing/ui/hero.tsx', 'docs/a.md']);
     try {
       const { status, values, summary: page } = run(cwd, 'pull_request', { base: { sha: base }, head: { sha: head } });
       assert.equal(status, 0);
-      assert.deepEqual(JSON.parse(values.parts), parts(['website']));
+      assert.deepEqual(JSON.parse(values.parts), [
+        { part: 'website-1', suite: 'website', shard: '1/1', files: 'headers.spec.ts,home.spec.ts,sign-out.spec.ts' },
+      ]);
       assert.equal(values['edge-parts'], '[]');
       assert.equal(values['edge-note'], EDGE_ON_MAIN);
+      assert.match(page, /\| `home\.spec\.ts` \| visits `\/` \(`src\/modules\/landing\/ui\/hero\.tsx` reaches it\) \|/);
+      assert.match(page, /The other 5 run on main after the merge/);
       assert.match(page, /From 2 changed files\./);
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+
+  it('runs the whole suite for what the graph sends there', () => {
+    const { cwd, base, head } = repository(['apps/web/src/proxy.ts']);
+    try {
+      const { status, values, summary: page } = run(cwd, 'pull_request', { base: { sha: base }, head: { sha: head } });
+      assert.equal(status, 0);
+      const matrix = JSON.parse(values.parts);
+      assert.ok(matrix.every((row) => row.suite === 'website'));
+      assert.deepEqual(matrix.flatMap((row) => row.files.split(',')).sort(), SPECS.website);
+      assert.match(page, /Every file runs: `src\/proxy\.ts` runs before every request\./);
     } finally {
       rmSync(cwd, { recursive: true, force: true });
     }
@@ -319,29 +492,58 @@ describe('tooling/ci-changes.mjs, as the changes job runs it', () => {
     }
   });
 
-  it("runs both, with a warning, when git can't compare the commits", () => {
+  it("runs both suites whole, with a warning, when git can't compare the commits", () => {
     const { cwd } = repository(['docs/a.md']);
     try {
       const missing = { base: { sha: 'a'.repeat(40) }, head: { sha: 'b'.repeat(40) } };
       const { status, stdout, values } = run(cwd, 'pull_request', missing);
       assert.equal(status, 0);
       assert.match(stdout, /::warning title=changes::Can't read the changed files/);
-      assert.deepEqual(JSON.parse(values.parts), parts(BOTH));
+      const matrix = JSON.parse(values.parts);
+      assert.deepEqual([...new Set(matrix.map((row) => row.suite))], BOTH);
+      assert.deepEqual(
+        matrix
+          .filter((r) => r.suite === 'website')
+          .flatMap((r) => r.files.split(','))
+          .sort(),
+        SPECS.website,
+      );
       assert.equal(values['edge-parts'], '[]');
     } finally {
       rmSync(cwd, { recursive: true, force: true });
     }
   });
 
-  it('runs everything in both browsers for a push, the merge queue or a schedule, without reading git', () => {
-    const cwd = mkdtempSync(join(tmpdir(), 'xomoni-ci-nogit-'));
+  it('runs every file in both browsers for a push, the merge queue or a schedule, without reading git', () => {
+    const { cwd } = repository([]);
     try {
       for (const event of ['push', 'merge_group', 'schedule']) {
         const { status, values } = run(cwd, event, null);
         assert.equal(status, 0, event);
-        assert.deepEqual(JSON.parse(values.parts), parts(BOTH), event);
-        assert.deepEqual(JSON.parse(values['edge-parts']), parts(BOTH), event);
+        for (const output of ['parts', 'edge-parts']) {
+          const matrix = JSON.parse(values[output]);
+          for (const suite of SUITES)
+            assert.deepEqual(
+              matrix
+                .filter((row) => row.suite === suite)
+                .flatMap((row) => row.files.split(','))
+                .sort(),
+              SPECS[suite],
+              `${event} ${output} ${suite}`,
+            );
+        }
       }
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+
+  it('fails rather than plan a full run with no spec file: a part with none would run every file', () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'xomoni-ci-empty-'));
+    try {
+      const { status, values } = run(cwd, 'push', null);
+      assert.notEqual(status, 0);
+      assert.equal(values.parts, undefined);
     } finally {
       rmSync(cwd, { recursive: true, force: true });
     }
@@ -351,5 +553,23 @@ describe('tooling/ci-changes.mjs, as the changes job runs it', () => {
     const result = spawnSync(process.execPath, [SCRIPT], { encoding: 'utf8', env: { PATH: process.env.PATH } });
     assert.equal(result.status, 2);
     assert.match(result.stderr, /GITHUB_EVENT_NAME is not set/);
+  });
+
+  it('plans the files given with --files, for a look at a change before it is pushed', () => {
+    const { cwd } = repository([]);
+    try {
+      const result = spawnSync(process.execPath, [SCRIPT, '--files', 'apps/web/e2e/console.spec.ts'], {
+        cwd,
+        encoding: 'utf8',
+        env: { PATH: process.env.PATH, GITHUB_EVENT_NAME: 'pull_request' },
+      });
+      assert.equal(result.status, 0, result.stderr);
+      assert.match(
+        result.stdout,
+        /parts=\[\{"part":"website-1","suite":"website","shard":"1\/1","files":"console\.spec\.ts"\}\]/,
+      );
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
   });
 });

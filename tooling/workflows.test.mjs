@@ -1,4 +1,4 @@
-// Checks on the GitHub workflows (#142, #303, #340, #343), run by `node --test 'tooling/*.test.mjs'` in `npm run verify`.
+// Checks on the GitHub workflows (#142, #303, #340, #343, #656), run by `node --test 'tooling/*.test.mjs'` in `npm run verify`.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { generateKeyPairSync, verify, webcrypto } from 'node:crypto';
@@ -8,6 +8,7 @@ import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { STORE_SECRETS } from './store-api.mjs';
+import { WEB_BUILD_ENV } from './verify-changed-lib.mjs';
 
 const DIR = join(resolve(dirname(fileURLToPath(import.meta.url)), '..'), '.github/workflows');
 const workflows = readdirSync(DIR)
@@ -228,6 +229,20 @@ describe('the browser tests, in parts behind the e2e and e2e-edge gates (#412, #
     for (const gate of Object.keys(gates))
       for (const env of failing) assert.notEqual(runGate(gate, env).status, 0, `${gate}: ${JSON.stringify(env)}`);
     assert.match(runGate('e2e', failing[6]).output, /::error::changes ended failure/);
+  });
+});
+
+describe("CI's verify job is the local gate (#656)", () => {
+  const job = block(workflows.find((w) => w.name === 'ci.yml').text, '  verify:');
+  const scripts = runScripts(job);
+
+  it('installs, then runs npm run verify and nothing besides, so a laptop runs all of it', () => {
+    assert.deepEqual(scripts, ['npm ci', 'npm run verify']);
+  });
+
+  it("gives it the website's placeholders, the same verify.mjs sets for the build", () => {
+    for (const [name, value] of Object.entries(WEB_BUILD_ENV))
+      assert.match(job, new RegExp(`^ {6}${name}: ${value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm'), name);
   });
 });
 

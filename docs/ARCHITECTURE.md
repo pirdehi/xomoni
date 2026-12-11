@@ -356,7 +356,7 @@ The workflows, in [`.github/workflows`](../.github/workflows):
 
 | Workflow | Runs | Jobs |
 | --- | --- | --- |
-| [`ci.yml`](../.github/workflows/ci.yml) | Every pull request and push to `main` (and a merge queue's entries, should one be turned on); called by `release.yml` and `nightly.yml` | `verify` (with both builds and the release dry run), `database`, `changes` (which browser tests run, ADR-0055), `e2e`, and `e2e-edge` (Edge, #342) |
+| [`ci.yml`](../.github/workflows/ci.yml) | Every pull request and push to `main` (and a merge queue's entries, should one be turned on); called by `release.yml` and `nightly.yml` | `verify` (`npm run verify`: the checks, the extension's builds and release dry runs, the website's build), `database`, `changes` (which browser tests run, ADR-0055), `e2e`, and `e2e-edge` (Edge, #342) |
 | [`pr-policy.yml`](../.github/workflows/pr-policy.yml) | Every pull request, again when its description or labels change; a merge queue, where both are skipped | `pr-policy`, `dependency-review` |
 | [`release.yml`](../.github/workflows/release.yml) | A `vX.Y.Z` tag | `ci`, `readiness`, `build`, `publish` (the `release` environment), `after-release` |
 | [`release-check.yml`](../.github/workflows/release-check.yml) | Called by `release.yml`; by hand, with a tag; a release a person publishes | `check` (read-only), `report` (issues only) |

@@ -35,7 +35,8 @@ jobs:
     name: verify
     runs-on: ubuntu-latest
     env:
-      # Placeholders: builds only need the variables to exist; they never call Supabase.
+      # Placeholders: builds only need the variables to exist; they never call Supabase. verify.mjs sets the same for
+      # the website's build (WEB_BUILD_ENV in tooling/verify-changed-lib.mjs); here they reach every step.
       NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci
       NEXT_PUBLIC_SITE_URL: http://localhost:3000
@@ -49,21 +50,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Formatting, lint + code docs, types, architecture, docs, unit tests
+      # All of it is tooling/verify.mjs, so a laptop runs the same (#656): formatting, lint + code docs, types,
+      # architecture, docs, test presence and scenarios, tooling tests, the extension's build with the remote-code check,
+      # the release and store build dry runs, unit tests with coverage, the website's production build, and no server
+      # secret in its browser bundle (#421).
+      - name: The full local gate (npm run verify)
         run: npm run verify
-      - name: Build the extension
-        run: npm run build -w @xomoni/extension
-      - name: Release dry run (versions agree, the zip packages)
-        run: node tooling/release.mjs check && node tooling/release.mjs package
-      - name: Store build dry run (no remote code, it packages beside the zips)
-        run: |
-          npm run build:store -w @xomoni/extension
-          node tooling/check-remote-code.mjs
-          node tooling/release.mjs package-store
-      - name: Build the website
-        run: npm run build -w @xomoni/web
-      - name: No server secret in the website's browser bundle (#421)
-        run: node tooling/check-browser-bundle.mjs
 
   database:
     name: database

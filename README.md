@@ -244,7 +244,7 @@ How the parts fit together, the layer rules and the documentation rules are in [
 | `npm run preview:ui -w @xomoni/extension` | Opens the dashboard with demo data in a normal browser tab, without connecting to X |
 | `npm run dev -w @xomoni/web` | Runs xomoni.com locally (see [apps/web/README.md](apps/web/README.md)) |
 | `npm run readme` | Writes the feature list and status of both READMEs from `docs/features.json` ([CONTRIBUTING.md](CONTRIBUTING.md#the-feature-registry)) |
-| `npm run verify` | Everything CI checks: formatting, lint and code docs, types, architecture rules, documentation, the READMEs against the feature registry, unit tests |
+| `npm run verify` | Everything CI's `verify` job checks: formatting, lint and code docs, types, architecture rules, documentation, the READMEs against the feature registry, the extension's builds and packaging, unit tests, the website's production build and its browser bundle |
 
 `npm run verify:changed`, its fast mode for the files you changed, runs automatically before every `git push`; CI runs the full `npm run verify` ([CONTRIBUTING.md](CONTRIBUTING.md#before-every-push-the-fast-mode)).
 

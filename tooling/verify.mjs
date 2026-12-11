@@ -1,6 +1,7 @@
 // The local quality gate.
 //
-// `npm run verify` (no flag) is the full suite, the same checks CI's `verify` job runs before anything can merge.
+// `npm run verify` (no flag) is the full suite, all CI's `verify` job runs before anything can merge: the checks, the
+// extension's build and packaging, the unit tests, the website's production build and its browser-bundle check.
 // `npm run verify:changed` (`--changed`) is the fast mode the pre-push hook runs: only what a push can break, scoped to
 // the files changed since the merge base with origin/main (tooling/verify-changed-lib.mjs). `XOMONI_FULL_VERIFY=1 git
 // push` makes the hook run the full suite, and `XOMONI_VERIFY_BASE=<ref>` compares with another branch than origin/main,
@@ -9,24 +10,34 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BASE_REF, gitChanges, planChanged } from './verify-changed-lib.mjs';
+import { BASE_REF, EXTENSION_PACKAGING, WEBSITE_BUILD, gitChanges, planChanged } from './verify-changed-lib.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-/** The full suite, in order: each step is a label and its npm script. */
+/** `{ label, command }` for an npm script, run as `npm run --silent <script>`. */
+const script = ([label, name]) => ({ label, command: ['npm', 'run', '--silent', name] });
+
+/**
+ * The full suite, in order: the checks, the extension's build and packaging, the unit tests, then the website's
+ * production build and its bundle check, last as the slowest. All CI's `verify` job runs.
+ */
 const FULL = [
-  ['Formatting', 'format:check'],
-  ['Lint and code documentation', 'lint'],
-  ['Types', 'typecheck'],
-  ['Architecture rules', 'arch'],
-  ['Documentation', 'docs:check'],
-  ['README from the feature registry', 'readme:check'],
-  ['Test presence', 'tests:check'],
-  ['User scenarios', 'scenarios:check'],
-  ['Tooling tests', 'test:tooling'],
-  ['No remote code (extension build)', 'remote-code:check'],
-  ['Unit tests and coverage', 'test'],
-].map(([label, script]) => ({ label, command: ['npm', 'run', '--silent', script] }));
+  ...[
+    ['Formatting', 'format:check'],
+    ['Lint and code documentation', 'lint'],
+    ['Types', 'typecheck'],
+    ['Architecture rules', 'arch'],
+    ['Documentation', 'docs:check'],
+    ['README from the feature registry', 'readme:check'],
+    ['Test presence', 'tests:check'],
+    ['User scenarios', 'scenarios:check'],
+    ['Tooling tests', 'test:tooling'],
+    ['No remote code (extension build)', 'remote-code:check'],
+  ].map(script),
+  ...EXTENSION_PACKAGING,
+  script(['Unit tests and coverage', 'test']),
+  ...WEBSITE_BUILD,
+];
 
 /** The workspaces under apps/ and packages/, each with its folder, name, `@xomoni/…` dependencies and script names. */
 function readWorkspaces() {
@@ -68,16 +79,21 @@ function chooseSteps() {
 
 const results = [];
 const began = Date.now();
-for (const { label, command, skipped } of chooseSteps()) {
+for (const { label, command, env, skipped } of chooseSteps()) {
   if (skipped) {
     results.push({ label, skipped });
     continue;
   }
   const [program, ...args] = command;
   const shown = command.length > 8 ? `${command.slice(0, 8).join(' ')} …` : command.join(' ');
-  console.log(`\n━━ ${label} (${shown})`);
+  console.log(`\n━━ ${label} (${shown}${env ? ", with CI's public placeholders for the environment" : ''})`);
   const started = Date.now();
-  const { status } = spawnSync(program, args, { cwd: ROOT, stdio: 'inherit', shell: process.platform === 'win32' });
+  const { status } = spawnSync(program, args, {
+    cwd: ROOT,
+    stdio: 'inherit',
+    shell: process.platform === 'win32',
+    env: env ? { ...process.env, ...env } : process.env,
+  });
   results.push({ label, ok: status === 0, seconds: ((Date.now() - started) / 1000).toFixed(1) });
   if (status !== 0) break;
 }

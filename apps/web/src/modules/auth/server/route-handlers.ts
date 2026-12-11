@@ -36,6 +36,8 @@ export async function handleSignOut(request: NextRequest): Promise<Response> {
   // `?next=` lets "Sign in again" end on the sign-in page; only same-site paths are followed.
   const next = safeNextPath(request.nextUrl.searchParams.get('next'), ROUTES.home);
   const response = NextResponse.redirect(new URL(next, request.url), 303);
-  response.cookies.set(SIGNED_IN_COOKIE, '', { path: '/', maxAge: 0, sameSite: 'lax' });
+  // Removed by an expiry in the past, not `Max-Age=0`: Next.js re-parses this response's cookies when it adds the ones
+  // Supabase's sign-out changed, and its parser drops a zero `Max-Age`, which would leave an empty marker for the session.
+  response.cookies.set(SIGNED_IN_COOKIE, '', { path: '/', expires: new Date(0), sameSite: 'lax' });
   return response;
 }

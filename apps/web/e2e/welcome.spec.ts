@@ -534,7 +534,12 @@ test.describe('the welcome checklist (#244)', { tag: '@task-244' }, () => {
     await expect(steps(welcome)).toHaveText([`${INSTALLED}: done`, ACCOUNT, CONNECTED]);
     const closed = welcome.waitForEvent('close');
 
-    await (await hydrated(welcome.getByRole('button', { name: 'Continue without an account' }))).click();
+    const button = await hydrated(welcome.getByRole('button', { name: 'Continue without an account' }));
+    // The click closes this very tab, which can end it before Playwright hears the click was done: only that error is
+    // fine, and the tab must then have closed.
+    await button.click().catch((error: unknown) => {
+      if (!/has been closed/.test(String(error))) throw error;
+    });
     await closed;
     expect(actions(xomoni)).toEqual([]);
     expect(xomoni.connection).toBeNull();

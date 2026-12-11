@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { ResponseCookies } from 'next/dist/compiled/@edge-runtime/cookies';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ADA_PHONE, fakeAuthGateway, fakeTwoFactorGateway } from '@test/server-helpers';
 import type { AuthGateway, FactorList } from '../application/ports';
@@ -162,8 +163,17 @@ describe('POST /auth/signout', () => {
 
     const marker = response.headers.getSetCookie().find((cookie) => cookie.startsWith('xomoni-signed-in='));
     expect(marker).toMatch(/^xomoni-signed-in=;/);
-    expect(marker).toMatch(/Max-Age=0/i);
+    expect(marker).toMatch(/Expires=Thu, 01 Jan 1970 00:00:00 GMT/i);
     expect(marker).toMatch(/Path=\//i);
+  });
+
+  it('still removes the marker once Next.js re-reads the response’s cookies, as it does to add Supabase’s (#640)', async () => {
+    // Next.js parses the Set-Cookie headers again and drops a zero Max-Age; an expiry in the past survives it.
+    const response = await signOut('');
+    const reread = new ResponseCookies(new Headers(response.headers.getSetCookie().map((c) => ['set-cookie', c])));
+    const marker = reread.get('xomoni-signed-in');
+    expect(marker?.value ?? '').toBe('');
+    expect(marker?.expires).toEqual(new Date(0));
   });
 
   it('leaves the marker alone when it refuses a sign-out from another site (#640)', async () => {

@@ -473,6 +473,7 @@ describe('the setup of each browser-test shard (#665)', () => {
     services = SERVICES,
     registry = 'docker.io',
     pull = false,
+    reserves = true,
   } = {}) {
     const job = block(ci, '  e2e-parts:');
     const [startScript] = runScripts(step(job, 'Start Supabase in the background'));
@@ -487,6 +488,9 @@ describe('the setup of each browser-test shard (#665)', () => {
       writeFileSync(calls, '');
       writeFileSync(join(dir, 'services'), services);
       writeFileSync(join(bin, 'docker'), `#!/bin/sh\necho "docker $*" >> ${calls}\n`, { mode: 0o755 });
+      writeFileSync(join(bin, 'sudo'), `#!/bin/sh\necho "sudo $*" >> ${calls}\n${reserves ? 'exit 0' : 'exit 1'}\n`, {
+        mode: 0o755,
+      });
       writeFileSync(
         join(bin, 'supabase'),
         // As the CLI does without a login: JSON only when asked for it, a table otherwise.
@@ -520,6 +524,7 @@ describe('the setup of each browser-test shard (#665)', () => {
     assert.equal(status, 0, output);
     assert.deepEqual(calls, [
       'docker pull -q docker.io/supabase/storage-api:v1.70.3',
+      'sudo sysctl -q -w net.ipv4.ip_local_reserved_ports=54320-54329',
       'supabase services',
       'supabase start',
     ]);
@@ -539,8 +544,25 @@ describe('the setup of each browser-test shard (#665)', () => {
     for (const services of ['', 'not json', JSON.stringify({ services: [] })]) {
       const { status, output, calls } = startAndWait({ services });
       assert.equal(status, 0, output);
-      assert.deepEqual(calls, ['supabase services', 'supabase start'], services);
+      assert.deepEqual(
+        calls,
+        ['sudo sysctl -q -w net.ipv4.ip_local_reserved_ports=54320-54329', 'supabase services', 'supabase start'],
+        services,
+      );
     }
+  });
+
+  it("reserves every port of Supabase's config first, so no download beside the start takes one (run 48775074383)", () => {
+    const [script] = runScripts(step(block(ci, '  e2e-parts:'), 'Start Supabase in the background'));
+    assert.ok(script.indexOf('ip_local_reserved_ports') < script.search(/^\s*\($/m), 'before the background start');
+    const [, from, to] = /ip_local_reserved_ports=(\d+)-(\d+)/.exec(script).map(Number);
+    const config = readFileSync(join(DIR, '../../supabase/config.toml'), 'utf8');
+    const ports = [...config.matchAll(/^\s*(?:shadow_)?port = (\d+)$/gm)].map(([, port]) => Number(port));
+    for (const port of ports.filter((port) => port >= 32768)) assert.ok(port >= from && port <= to, String(port));
+    // Without sudo, it warns and starts all the same.
+    const { status, output } = startAndWait({ reserves: false });
+    assert.equal(status, 0, output);
+    assert.match(output, /supabase start ok/);
   });
 
   it('fails the shard, with the output of the start, when Supabase didn’t start or never finished', () => {

@@ -23,6 +23,7 @@ const FULL = [
   ['README from the feature registry', 'readme:check'],
   ['Test presence', 'tests:check'],
   ['User scenarios', 'scenarios:check'],
+  ['Sky material: no banned defaults', 'sky:check'],
   ['Tooling tests', 'test:tooling'],
   ['No remote code (extension build)', 'remote-code:check'],
   ['Unit tests and coverage', 'test'],

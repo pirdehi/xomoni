@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { Dialog, DialogBody, DialogContent, DialogSurface, DialogTitle, useFluent } from '@fluentui/react-components';
 import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
-import { XOMONI_BRAND_AA } from '@xomoni/fluent-theme';
+import { SKY_DARK, SKY_NIGHT } from '@xomoni/sky-material';
 import { isValidElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetNavigation, serverInsertedHTML } from '@test/fakes/navigation';
@@ -40,16 +40,17 @@ afterEach(() => {
 });
 
 describe('Fluent UI on xomoni.com (ADR-0019)', () => {
-  it('uses Xomoni’s shared themes on the site’s font', () => {
-    // Xomoni's blue, a shade deeper for white text at WCAG AA (#342).
-    expect(siteLight.colorBrandBackground).toBe(XOMONI_BRAND_AA.button);
-    expect(siteDark.colorNeutralBackground1).toBe('#1a1a19');
-    expect(siteLight.fontFamilyBase).toMatch(/^var\(--font-geist-sans\)/);
+  it('uses Sky material’s themes on Onest, self-hosted (ADR-0064)', () => {
+    // Since #645 the primary action is night and dark is Sky's night ground; Xomoni's blue and Geist are gone.
+    expect(siteLight.colorBrandBackground).toBe(SKY_NIGHT.base);
+    expect(siteDark.colorNeutralBackground1).toBe(SKY_DARK.surface);
+    expect(siteLight.fontFamilyBase).toMatch(/^var\(--font-sky-ui\)/);
+    expect(siteLight.fontFamilyBase).not.toMatch(/geist/i);
   });
 
   it('puts the dark theme’s variables under the system’s dark mode, outranking the light ones', () => {
     expect(DARK_MEDIA_CSS).toMatch(/^@media \(prefers-color-scheme: dark\) \{ \.xomoni-theme\.xomoni-theme \{/);
-    expect(DARK_MEDIA_CSS).toContain('--colorNeutralBackground1: #1a1a19;');
+    expect(DARK_MEDIA_CSS).toContain(`--colorNeutralBackground1: ${SKY_DARK.surface};`);
   });
 
   it('wraps the page in the provider, out of the layout, with the dark-mode rules in the page', () => {

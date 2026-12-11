@@ -12,8 +12,8 @@
   --ink-soft: #1f3f39;
   --orange: #e8622c;
   --gutter: clamp(16px, 5.6vw, 80px);
-  --serif: var(--font-hero-serif), Georgia, serif;
-  --sans: var(--font-hero-sans), system-ui, sans-serif;
+  --serif: var(--sky-font-display);
+  --sans: var(--sky-font-ui);
   /* How much higher each card stands than the one before it, on wide screens. */
   --climb: clamp(20px, 2.4vw, 36px);
 
@@ -124,11 +124,8 @@
   margin: 0;
   color: var(--ink);
   font-family: var(--serif);
+  font-synthesis-style: none;
   font-size: clamp(38px, 4.6vw, 66px);
-  font-variation-settings:
-    'SOFT' 100,
-    'WONK' 0,
-    'opsz' 144;
   font-weight: 450;
   letter-spacing: -0.02em;
   line-height: 1.06;
@@ -136,7 +133,7 @@
 }
 
 .title em {
-  font-style: italic;
+  font-style: normal;
   font-weight: 400;
 }
 
@@ -299,12 +296,9 @@
 .cardTitle {
   margin: 6px 0 0;
   color: var(--ink);
-  font-family: var(--serif);
+  font-family: var(--sans);
   font-size: clamp(26px, 2.3vw, 32px);
-  font-variation-settings:
-    'SOFT' 100,
-    'opsz' 72;
-  font-weight: 480;
+  font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1.1;
 }

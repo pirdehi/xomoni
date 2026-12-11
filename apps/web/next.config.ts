@@ -20,6 +20,7 @@ const nextConfig: NextConfig = {
     '@xomoni/db',
     '@xomoni/entitlements',
     '@xomoni/fluent-theme',
+    '@xomoni/sky-material',
   ],
   // CSP, HSTS, framing and the rest, on every response (ADR-0014). Later entries override earlier ones.
   headers() {

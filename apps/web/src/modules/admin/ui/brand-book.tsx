@@ -113,12 +113,13 @@ const useStyles = makeStyles({
     border: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke1}`,
   },
   values: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: tokens.spacingHorizontalS, margin: 0 },
-  code: { fontFamily: 'var(--font-geist-mono), ui-monospace, monospace', color: tokens.colorNeutralForeground1 },
+  code: { fontFamily: "ui-monospace, 'SF Mono', Menlo, Consolas, monospace", color: tokens.colorNeutralForeground1 },
   said: { margin: 0, minHeight: '20px', color: tokens.colorNeutralForeground2 },
+  // 32 px: Gloock, Sky material's display face, is never drawn smaller (ADR-0064).
   specimen: {
     margin: 0,
-    fontSize: '28px',
-    lineHeight: '36px',
+    fontSize: '32px',
+    lineHeight: '40px',
     color: tokens.colorNeutralForeground1,
     overflowWrap: 'anywhere',
   },
@@ -328,6 +329,8 @@ export function BrandBook() {
                 className={s.specimen}
                 style={{ fontFamily: TYPEFACE_FAMILIES[typeface.id], fontWeight: typeface.weight }}
                 data-typeface={typeface.id}
+                lang={typeface.lang}
+                dir={typeface.lang === 'fa' ? 'rtl' : undefined}
               >
                 {typeface.sample}
               </p>

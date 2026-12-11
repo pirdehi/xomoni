@@ -28,7 +28,7 @@ Everything else on the site keeps ADR-0019.
 - The hero arrives drawn: its first question, its words and its scene are in the server's HTML, with nothing to run first. With scripts off, it shows and nothing moves.
 - Two ways of styling live in the website: Griffel for every interface, a CSS Module for one painting. The README of `modules/landing` and this ADR say where the line is.
 - The hero's colours are not themeable. A future change of Xomoni's palette must repaint the hero by hand.
-- The hero's fonts, Fraunces with its softness axis and italic, and Inter, are self-hosted with `next/font` as the brand book's are (#566), so the Content-Security-Policy stays `font-src 'self'`.
+- The hero's fonts, Fraunces with its softness axis and italic, and Inter, were self-hosted with `next/font` as the brand book's are (#566), so the Content-Security-Policy stays `font-src 'self'`. _Amended on 2026-12-11 by [ADR-0064](0064-sky-material-xomonis-own-design-system.md):_ its words are now in Sky material's fonts, Gloock for the question and Onest for the rest, the site's own; the painting is unchanged.
 
 ## Alternatives considered
 

@@ -3,6 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-04
 - Amended: 2026-12-05, from the second section to the whole home page
+- Amended: 2026-12-11 by [ADR-0064](0064-sky-material-xomonis-own-design-system.md): the painting stays, its words take Sky material's fonts (Gloock for titles of 32 px and up, Onest for the rest), and its own material (the glass header, the buttons, the glass cards and panels) moves to Sky material in a follow-up; until then, those uses are in the banned-defaults check's baseline
 
 ## Context
 

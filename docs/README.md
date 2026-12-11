@@ -14,6 +14,7 @@ The map of `docs/`: what each document is for and when to read it, sorted by kin
 | [ROADMAP.md](ROADMAP.md) | What is done and what is left, phase by phase, with issues and pull requests | To pick a task, and to tick the one you finish |
 | [STORE-LISTING.md](STORE-LISTING.md) | What the Chrome Web Store and Edge Add-ons ask for, ready to paste; tooling tests hold it to the manifest | When permissions, the name or the listing change |
 | [features.json](features.json) | The feature registry both READMEs are written from ([ADR-0039](adr/0039-the-readme-comes-from-the-feature-registry.md)) | When a user-facing feature changes |
+| [design/](design/) | Sky material, Xomoni's own design system: [its spec](design/sky-material.md), the tokens, type, corners, material, buttons, icons and the banned list ([ADR-0064](adr/0064-sky-material-xomonis-own-design-system.md)) | Before styling anything on xomoni.com |
 | [scenarios/](scenarios/README.md) | Each user-facing task's scenarios, at least 20, each tied to its browser test, and the standard they follow ([ADR-0038](adr/0038-user-scenarios-for-every-user-facing-task.md)) | When building or changing a user-facing task |
 
 ## Guides: how to do a task

@@ -1,0 +1,21 @@
+{
+  "name": "@xomoni/sky-material",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sky material, Xomoni's own design system (ADR-0064): its tokens as typed constants and as --sky-* CSS custom properties, the contrast of its text pairs, and its 46 icons as data.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./sky.css": "./src/sky.css"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --coverage --coverage.include='src/**/*.ts' --coverage.thresholds.100 --coverage.reporter=text-summary"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "^5.1.0",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.0"
+  }
+}

@@ -26,17 +26,22 @@ import {
 } from '@fluentui/react-icons';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState, type MouseEvent, type ReactNode } from 'react';
+import { Logo } from '@/shared/ui/site-chrome';
 import { CONSOLE_PATHS } from '../domain/routes';
 
 /** Below this width the sidebar folds into a menu button (#516). */
 const NARROW = '@media (max-width: 767px)';
+
+/** Sky material's divider (ADR-0064): a 1 px line in the soft line colour, where Fluent would draw a shadow. */
+const DIVIDER = `${tokens.strokeWidthThin} solid var(--sky-line-soft)`;
 
 const useStyles = makeStyles({
   root: {
     display: 'flex',
     flexDirection: 'column',
     minHeight: '100vh',
-    backgroundColor: tokens.colorNeutralBackground2,
+    backgroundColor: tokens.colorNeutralBackground3,
+    color: tokens.colorNeutralForeground1,
   },
   header: {
     position: 'sticky',
@@ -47,11 +52,21 @@ const useStyles = makeStyles({
     gap: tokens.spacingHorizontalM,
     height: '56px',
     padding: `0 ${tokens.spacingHorizontalL}`,
-    borderBottom: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
+    borderBottom: DIVIDER,
     backgroundColor: tokens.colorNeutralBackground1,
   },
   menu: { display: 'none', [NARROW]: { display: 'inline-flex' } },
-  title: { ...typographyStyles.subtitle2, margin: 0, flexShrink: 0, color: tokens.colorNeutralForeground1 },
+  // The name as the logotype (ADR-0054, decision 3), then the word console in the header's ink.
+  title: {
+    ...typographyStyles.subtitle2,
+    display: 'inline-flex',
+    alignItems: 'flex-end',
+    gap: tokens.spacingHorizontalS,
+    margin: 0,
+    flexShrink: 0,
+    color: tokens.colorNeutralForeground1,
+  },
+  titleWord: { lineHeight: '24px' },
   email: {
     flexGrow: 1,
     minWidth: 0,
@@ -66,10 +81,30 @@ const useStyles = makeStyles({
   body: { display: 'flex', flexGrow: 1, minHeight: 0 },
   sidebar: {
     flexShrink: 0,
-    borderRight: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
+    borderRight: DIVIDER,
+    backgroundColor: tokens.colorNeutralBackground1,
     [NARROW]: { display: 'none' },
   },
-  drawer: { height: 'calc(100vh - 56px)', position: 'sticky', top: '56px' },
+  drawer: {
+    height: 'calc(100vh - 56px)',
+    position: 'sticky',
+    top: '56px',
+    backgroundColor: tokens.colorNeutralBackground1,
+  },
+  overlay: { backgroundColor: tokens.colorNeutralBackground1 },
+  // An entry on paper, mist while hovered. The page it opens sits on the morning wash in its deep tone, with Sky's
+  // 4 px corner, instead of Fluent's bar beside it.
+  item: {
+    backgroundColor: tokens.colorNeutralBackground1,
+    color: tokens.colorNeutralForeground2,
+    borderRadius: tokens.borderRadiusMedium,
+    ':hover': { backgroundColor: tokens.colorNeutralBackground1Hover, color: tokens.colorNeutralForeground1 },
+    '&[aria-current="page"]': {
+      backgroundColor: 'var(--sky-morning)',
+      color: 'var(--sky-morning-deep)',
+      '::after': { display: 'none' },
+    },
+  },
   main: {
     flexGrow: 1,
     minWidth: 0,
@@ -125,6 +160,7 @@ function ConsoleNav({ onNavigate }: { onNavigate?: () => void }) {
             value={page.value}
             href={page.href}
             icon={page.icon}
+            className={s.item}
             target="_blank"
             rel="noopener"
             onClick={onNavigate}
@@ -139,6 +175,7 @@ function ConsoleNav({ onNavigate }: { onNavigate?: () => void }) {
             value={page.value}
             href={page.href}
             icon={page.icon}
+            className={s.item}
             onClick={(event: MouseEvent<HTMLAnchorElement>) => {
               if (!plainClick(event)) return;
               event.preventDefault();
@@ -155,8 +192,10 @@ function ConsoleNav({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 /**
- * The super-admin console's frame (#516), on Fluent UI's navigation drawer: a header with the console's name, the
- * signed-in email and *Sign out*, a sidebar of the console's pages, and the page. Below 768 px the sidebar folds into a
+ * The super-admin console's frame (#516), on Fluent UI's navigation drawer: a header with the console's name (the
+ * logotype, linking home, then *console*), the signed-in email and *Sign out*, a sidebar of the console's pages, and
+ * the page. Sky material (ADR-0064): header and sidebar are paper on the mist page with a soft line between, and the
+ * open page's entry sits on the morning wash. Below 768 px the sidebar folds into a
  * menu button that opens it over the page. Only drawn for a signed-in super-admin (the layout checks first).
  */
 export function ConsoleShell({ email, children }: { email: string; children: ReactNode }) {
@@ -173,7 +212,9 @@ export function ConsoleShell({ email, children }: { email: string; children: Rea
           aria-expanded={menuOpen}
           onClick={() => setMenuOpen(true)}
         />
-        <p className={s.title}>Xomoni console</p>
+        <p className={s.title}>
+          <Logo /> <span className={s.titleWord}>console</span>
+        </p>
         <span className={s.email} title={email}>
           {email}
         </span>
@@ -198,6 +239,7 @@ export function ConsoleShell({ email, children }: { email: string; children: Rea
         type="overlay"
         selectedValue={selected}
         onOpenChange={(_, data) => setMenuOpen(data.open)}
+        className={s.overlay}
         aria-label="Console menu"
         tabbable
       >

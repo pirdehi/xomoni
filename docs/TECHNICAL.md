@@ -609,7 +609,7 @@ npm run test:e2e:extension -w @xomoni/web               # the extension in a rea
 XOMONI_E2E_BROWSERS=msedge npm run test:e2e -w @xomoni/web   # the same in Edge
 ```
 
-Locally the website's browser tests run `next dev`; CI runs a production build (`next build && next start`). The extension's browser tests run at a simulated night (`TZ`), so a test that starts a job must turn active hours off.
+Locally the website's browser tests run `next dev`; CI builds the site for production once, in `build-site`, and each website shard runs `next start` on that build (§11.3). The extension's browser tests run at a simulated night (`TZ`), so a test that starts a job must turn active hours off.
 
 ## 11. CI/CD
 
@@ -620,14 +620,14 @@ Locally the website's browser tests run `next dev`; CI runs a production build (
                 │
                 ▼
          pull request on GitHub
-                │   ci.yml: verify + builds · database · changes · e2e (shards) · e2e-edge (gate)
+                │   ci.yml: verify + extension builds · database · changes · build-site · e2e (shards) · e2e-edge (gate)
                 │   pr-policy.yml: pr-policy · dependency-review
                 │   Vercel: preview deployment of the branch (when the website changed)
                 ▼
          all required checks green ──▶ squash merge to main (protected, no bypass)
                 │
-                ├──▶ Vercel builds and deploys xomoni.com (production)
-                ├──▶ ci.yml again on main: everything, Chromium and Edge
+                ├──▶ Vercel builds and deploys xomoni.com (production), live in about a minute
+                ├──▶ ci.yml again on main: everything, Chromium and Edge, at most 9 parts at once, never cancelled
                 ├──▶ by hand: supabase db push / config push (when supabase/ changed)
                 │
                 ├──▶ nightly.yml 02:23 UTC: full CI + npm audit, one issue while red
@@ -636,6 +636,8 @@ Locally the website's browser tests run `next dev`; CI runs a production build (
 ```
 
 Everything runs on GitHub-hosted `ubuntu-latest` runners with Node 22. Every action is **pinned to a full commit SHA** (only `actions/*`, `github/*` and `supabase/setup-cli` are allowed; `tooling/workflows.test.mjs` enforces it), every checkout uses `persist-credentials: false`, workflow inputs reach scripts only through `env:`, and workflows start with no permissions, granting each job only what it needs. Dependabot opens weekly npm (minor and patch grouped) and Actions updates; CodeQL runs as GitHub's default setup.
+
+The account runs at most **20 jobs at once** across every workflow, and a pull request asks for about 15. How long each stage takes, where the time goes and the rules that keep the queue short are in [DELIVERY.md](DELIVERY.md).
 
 ### 11.2 The local gate
 
@@ -661,16 +663,17 @@ Everything runs on GitHub-hosted `ubuntu-latest` runners with Node 22. Every act
 
 ### 11.3 `ci.yml`: the checks on every pull request and on `main`
 
-Triggers: every pull request, every push to `main`, a merge queue (inactive: a user-owned repository can't have one), and calls from `release.yml` and `nightly.yml`. Concurrency cancels a superseded run of the same ref.
+Triggers: every pull request, every push to `main`, a merge queue (inactive: a user-owned repository can't have one), and calls from `release.yml` and `nightly.yml`. Concurrency cancels a superseded run of the same ref, except on `main`, where a newer push waits behind the run in progress (#660).
 
 | Job | What it does |
 | --- | --- |
-| `verify` | `npm ci` → `npm run verify` (the full suite) → the extension's build → `release.mjs check` and `package` (the release dry run) → the store build, its remote-code check and `package-store` → the website's production build → `check-browser-bundle.mjs` (no server secret in the browser bundle). Public placeholders stand in for the environment. |
+| `verify` | `npm ci` → `npm run verify` (the full suite) → the extension's build → `release.mjs check` and `package` (the release dry run) → the store build, its remote-code check and `package-store`. Public placeholders stand in for the environment. |
 | `database` | Supabase CLI 2.116.0: `supabase db start` (every migration on a fresh database) → `supabase db lint --level warning --fail-on warning` → `supabase test db` (pgTAP) → regenerate `@xomoni/db`'s types and fail on any diff. |
 | `changes` | `tooling/ci-changes.mjs` decides which browser suites the change can affect (§11.4). |
-| `e2e (<part>)` | The matrix of parts: the website's suite in 8 shards (each with its own `supabase start`, without Studio and the unused services) and the extension's in 3 shards × 4 workers, in Chromium. Each shard runs the files `tooling/e2e-shard.mjs` picks for it (passed as `E2E_FILES`), balanced by each file's duration in `tooling/e2e-durations.json`, so the shards end together rather than one taking twice another (#657). The HTML report is uploaded on failure (7 days). |
+| `build-site` | When a website shard runs: the website's production build, once, with the browser tests' variables (`playwright.build.config.ts`, `e2e/support/site-env.ts`), `check-browser-bundle.mjs` (no server secret in the browser bundle), and `.next` uploaded for the shards (#590). |
+| `e2e (<part>)` | The matrix of parts: the website's suite in 8 shards (each with its own `supabase start`, without Studio and the unused services) and the extension's in 3 shards × 4 workers, in Chromium. Each shard runs the files `tooling/e2e-shard.mjs` picks for it (passed as `E2E_FILES`), balanced by each file's duration in `tooling/e2e-durations.json`, so the shards end together rather than one taking twice another (#657). The website's shards start the build `build-site` made (`XOMONI_E2E_PREBUILT=1`, refused if it was built for another stack); Chromium is cached by Playwright's version, its system packages installed with three tries. On a push to `main`, at most six parts at once (#660). The HTML report is uploaded on failure (7 days). |
 | `e2e` | A gate that passes only when every part passed, or when no part was needed. It exists because a skipped required check would count as passed. |
-| `e2e-edge (<part>)`, `e2e-edge` | The same in Microsoft Edge, and its gate. On a pull request it plans no parts and passes; on `main`, nightly and releases it runs everything ([ADR-0055](adr/0055-faster-ci-changed-areas-edge-on-main-merge-queue.md)). |
+| `e2e-edge (<part>)`, `e2e-edge` | The same in Microsoft Edge, and its gate. On a pull request it plans no parts and passes; on `main`, nightly and releases it runs everything ([ADR-0055](adr/0055-faster-ci-changed-areas-edge-on-main-merge-queue.md)), on `main` at most three parts at once (#660), and a failure there says *Edge failed on main after the merge*. |
 
 Required checks on `main`: `verify`, `database`, `e2e`, `e2e-edge`, `pr-policy`, `dependency-review`, plus no CodeQL alert at high or above.
 

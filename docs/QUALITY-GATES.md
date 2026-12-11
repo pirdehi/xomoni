@@ -78,7 +78,11 @@ The browser tests are most of CI's time, so a pull request runs only those its c
 
 A push to `main`, the nightly run and the release run both suites in both browsers, whatever changed. `e2e` and `e2e-edge` are always reported: each passes when every part it asked for passed, or when it asked for none, and fails on a failed or cancelled part.
 
-The ruleset no longer requires a branch to be up to date with `main` before merging (since 2026-12-04), so a merge doesn't restart every other pull request's run. `main`'s full run after each merge is the safety net: a failure there, such as one only Edge shows or one two pull requests make together, is fixed first, as a red night is.
+Each shard runs the spec files [`tooling/e2e-shard.mjs`](../tooling/e2e-shard.mjs) gives it, split by their recorded durations so the shards end together (#657), and the website's start the site the `build-site` job built once (#590, #649; [ADR-0055](adr/0055-faster-ci-changed-areas-edge-on-main-merge-queue.md#amendment-2026-12-11-649)). A failed `build-site` leaves the website's shards skipped, which fails the gates.
+
+The ruleset no longer requires a branch to be up to date with `main` before merging (since 2026-12-04), so a merge doesn't restart every other pull request's run. `main`'s full run after each merge is the safety net: a failure there, such as one only Edge shows or one two pull requests make together, is fixed first, as a red night is. An Edge failure on `main` says so in `e2e-edge` (*Edge failed on main after the merge*): re-run the failed parts; if they fail again, fix `main`; if they pass, open an issue for the flaky test (#649).
+
+`main`'s run after a merge gates nothing: Vercel has deployed `main` by then (about a minute after the merge), and branch protection reads the pull request's run. So it takes at most six Chromium parts and three Edge parts at once, and a newer push to `main` waits behind it instead of cancelling it (#660): the account runs twenty jobs at once across every workflow, and the rest stay free for pull requests. The whole path from a commit to xomoni.com, with its time budget, is in [DELIVERY.md](DELIVERY.md).
 
 The workflows also answer a merge queue (`merge_group`: everything runs, and `pr-policy` and `dependency-review` are skipped, which counts as passed). GitHub offers the queue only to repositories an organization owns, so it is off; if Xomoni moves to one, adding the *Require merge queue* rule to the "Protect main" ruleset needs no workflow change.
 

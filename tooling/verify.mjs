@@ -5,10 +5,16 @@
 // the files changed since the merge base with origin/main (tooling/verify-changed-lib.mjs). `XOMONI_FULL_VERIFY=1 git
 // push` makes the hook run the full suite, and `XOMONI_VERIFY_BASE=<ref>` compares with another branch than origin/main,
 // such as the one a stacked branch starts from. See CONTRIBUTING.md and docs/TESTING.md.
+//
+// On a developer's computer (not in CI), the full suite is a heavy run: it waits for the machine-wide lock of
+// tooling/heavy-lock.mjs, so it never runs beside another full verify, browser-test run or `next build` (#649). Both
+// modes give Vitest half the computer's cores (VITEST_MAX_WORKERS), unless it is set already.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { holdUntilExit, skipReason } from './heavy-lock.mjs';
 import { BASE_REF, gitChanges, planChanged } from './verify-changed-lib.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -66,9 +72,14 @@ function chooseSteps() {
   return plan.steps;
 }
 
+const steps = chooseSteps();
+if (steps === FULL) holdUntilExit('npm run verify (the full suite)');
+if (!skipReason() && !process.env.VITEST_MAX_WORKERS)
+  process.env.VITEST_MAX_WORKERS = String(Math.max(1, Math.floor(availableParallelism() / 2)));
+
 const results = [];
 const began = Date.now();
-for (const { label, command, skipped } of chooseSteps()) {
+for (const { label, command, skipped } of steps) {
   if (skipped) {
     results.push({ label, skipped });
     continue;

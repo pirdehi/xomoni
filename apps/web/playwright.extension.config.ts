@@ -1,8 +1,12 @@
-import { defineConfig } from '@playwright/test';
 import path from 'node:path';
+import { defineConfig } from '@playwright/test';
+import { holdHeavyLock } from './e2e/support/heavy-run';
 import { partFiles } from './e2e/support/part-files';
 import { browsersToTest } from './e2e/support/projects';
 import { runAtNight } from './e2e/support/time-of-day';
+
+// On a developer's computer, one heavy run at a time (#649): this waits while another holds the machine-wide lock.
+holdHeavyLock('the extension browser tests');
 
 // At night, local time, in every run (#414): a test that starts a job without turning active hours off fails every time,
 // not only in the runs that fall outside them. The workers and the browsers inherit `TZ` from here.

@@ -35,7 +35,7 @@ npm install            # also installs the git hooks (.githooks)
 | No remote code | `npm run remote-code:check` | The extension's build runs code from a string (`eval`, `new Function`) or loads it from another site, or its CSP would let it ([docs/STORE-LISTING.md](docs/STORE-LISTING.md#6-no-remote-code)) |
 | Unit tests and coverage | `npm test` | A test fails, or coverage drops below a workspace's threshold |
 
-CI's `verify` job runs all of it on every pull request, plus both production builds, the database checks (Row Level Security tests, types drift) and the end-to-end auth tests, and `main` only accepts pull requests with green CI.
+CI's `verify` job runs all of it on every pull request, plus the extension's production build; `build-site` builds the website once for the browser tests and checks its browser bundle for server secrets; and the database checks (Row Level Security tests, types drift) and the end-to-end tests run beside them. `main` only accepts pull requests with green CI.
 
 ### Before every push: the fast mode
 
@@ -63,6 +63,25 @@ npm run test:e2e -w @xomoni/web
 npm run test:e2e -w @xomoni/web -- --grep @task-299   # one task's scenarios
 npm run test:e2e:extension -w @xomoni/web             # the extension in a real browser: no Docker needed
 ```
+
+### One heavy run at a time on your computer
+
+Several sessions and agents often share one laptop. Two heavy runs at once (a full `vitest --coverage` beside a Playwright run) once pushed a 10-core machine's load to about 24: tests timed out that pass alone, and an hour's work took two. So a heavy run first takes a lock that every checkout and worktree on the computer shares ([`tooling/heavy-lock.mjs`](tooling/heavy-lock.mjs), #649):
+
+| Heavy run | Where it takes the lock |
+| --- | --- |
+| `npm run verify`, the full suite (also `XOMONI_FULL_VERIFY=1 git push`, and `verify:changed` when it falls back to the full suite) | `tooling/verify.mjs` |
+| The website's and the extension's browser tests, however you start them (`npm run test:e2e`, `npx playwright test`, `-c playwright.extension.config.ts`) | Their Playwright configs, in the runner (not in `--list`, `--ui` or the workers) |
+| `next build` (`npm run build -w @xomoni/web`) | [`tooling/heavy-run.mjs`](tooling/heavy-run.mjs), which runs any command under the lock |
+
+- **Waiting.** While another run holds it, yours waits in a queue, first come first served, and says who holds it: `heavy-run: npm run verify (the full suite) waits for the website browser tests (pid 4242, in …/xomoni, since 14:02:11).` It looks again every two seconds; Ctrl-C leaves the queue.
+- **A holder that died.** The lock names its holder's process. When that process is gone (a crash, `kill -9`, a closed terminal), the next run frees the lock and goes on. A run that hangs keeps it: stop it, and the queue moves.
+- **Inside a heavy run.** The build Playwright's web server starts, and its workers, inherit the holder's token (`XOMONI_HEAVY_LOCK_HELD`) and go ahead.
+- **Where.** `~/.cache/xomoni/heavy-run` (`$XDG_CACHE_HOME/xomoni/heavy-run`; `XOMONI_HEAVY_LOCK_DIR` for another folder). If it can't be made, the run says so and goes ahead without the lock.
+- **In CI and on Vercel** (`CI` or `VERCEL` set) the lock does nothing: each job has a computer of its own.
+- **Vitest's workers.** `npm run verify` and `verify:changed` give Vitest half the computer's cores (`VITEST_MAX_WORKERS`), unless you set it; the website's and the extension's Vitest configs already ask for half. `verify:changed`, the pre-push hook, is light and takes no lock.
+
+`node tooling/heavy-run.mjs <command>` runs anything else heavy the same way, such as `node tooling/heavy-run.mjs npm test -w @xomoni/web`.
 
 ## Making a change
 
@@ -95,7 +114,9 @@ Commit messages: one imperative summary line under ~72 characters ("Add password
 
 ### Pull request checks
 
-Besides CI's `verify`, `database`, `e2e` and `e2e-edge` (Edge; on a pull request, `e2e` runs only the browser tests your changes can affect and Edge runs on `main` after the merge, [ADR-0055](docs/adr/0055-faster-ci-changed-areas-edge-on-main-merge-queue.md)), every pull request runs [`pr-policy.yml`](.github/workflows/pr-policy.yml). Both of its checks run again when you push, edit the description or change the labels, and `pr-policy` prints how to fix each problem it finds.
+How long a change takes to reach xomoni.com, where the time goes and how to keep it short (push once, keep pull requests small, one CI at a time per change): [docs/DELIVERY.md](docs/DELIVERY.md).
+
+Besides CI's `verify`, `database`, `e2e` and `e2e-edge` (Edge; on a pull request, `e2e` runs only the browser tests your changes can affect and Edge runs on `main` after the merge, [ADR-0055](docs/adr/0055-faster-ci-changed-areas-edge-on-main-merge-queue.md); `build-site`, which the browser tests need, builds the website once for them, #649), every pull request runs [`pr-policy.yml`](.github/workflows/pr-policy.yml). Both of its checks run again when you push, edit the description or change the labels, and `pr-policy` prints how to fix each problem it finds.
 
 | Check | Fails when | Fix |
 | --- | --- | --- |
@@ -108,6 +129,8 @@ Besides CI's `verify`, `database`, `e2e` and `e2e-edge` (Edge; on a pull request
 ### When main is red
 
 Every night, [`nightly.yml`](.github/workflows/nightly.yml) runs the full CI and `npm audit` on `main` (#343). When it fails, it opens one issue, *Nightly run failing*, labelled `nightly`, and closes it after the next green night. While it is open, fix `main` first: every pull request, and the next release, would meet the same failure. To check a fix before the next night, run it by hand from *Actions › Nightly › Run workflow*.
+
+Edge runs on `main` only, so its failures show after a merge: `main`'s `e2e-edge` then says *Edge failed on main after the merge*. Re-run the failed `e2e-edge` parts. If they fail again, fix `main` first; if they pass, the test is flaky in Edge: open an issue for it, labelled `bug`, with the test and its error, as #650.
 
 ## TypeScript
 

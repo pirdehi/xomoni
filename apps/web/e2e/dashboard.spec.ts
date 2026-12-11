@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { addDailyNumbers, addDevice, addJobs, createConfirmedUser, updateJob, weeklyEmailOf } from './support/admin';
-import { PASSWORD, uniqueEmail, signInToDashboard } from './support/flows';
+import { PASSWORD, uniqueEmail, signInToDashboard, liveStatus } from './support/flows';
 import { hydrated } from './support/hydration';
 import { expect, test } from './support/test';
 
@@ -24,7 +24,7 @@ test.describe('dashboard (#41)', () => {
     ]);
 
     await signInToDashboard(page, email, PASSWORD);
-    await expect(page.getByText('Live', { exact: true })).toBeVisible();
+    await expect(liveStatus(page, 'Live')).toBeVisible();
 
     const needsYou = page.getByRole('region', { name: 'Needs you' });
     await expect(needsYou.getByRole('listitem')).toHaveCount(1);

@@ -69,6 +69,10 @@ const emailOf = (userId: string) =>
   asDatabase<{ subject: string; text: string; html: string } | null>('health_alert_content', { owner: userId });
 
 test.describe('the email when X warns an account', { tag: '@task-407' }, () => {
+  // One test at a time, in order (#651): `send_health_alerts` acts on every account's queued alert, and only these tests
+  // queue any, so none of them may run beside another.
+  test.describe.configure({ mode: 'default' });
+
   test('S407-01 Settings offers the alert, off, and turning it on keeps the choice while sending isn’t set up', async ({
     page,
   }) => {
@@ -362,6 +366,10 @@ test.describe('the email when X warns an account', { tag: '@task-407' }, () => {
       await turnOn(page, userId);
       const overflow = () =>
         page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(await overflow()).toBeLessThanOrEqual(0);
+      // Fluent's one-line rule for the note's bar can land after its multiline one, when the style sheets come out in
+      // that order (#650): the note wraps all the same.
+      await page.addStyleTag({ content: '.fui-MessageBar { white-space: nowrap; }' });
       expect(await overflow()).toBeLessThanOrEqual(0);
       await page.goto(`/health-alert/stop?token=${(await healthAlertOf(userId))?.stop_token ?? ''}`);
       await expect(page.getByRole('button', { name: 'Stop the alerts' })).toBeVisible();

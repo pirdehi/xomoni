@@ -2,8 +2,9 @@
 // /brand/tests (#541): the four tests in the order they are taken, each with its state and date, *Start*, *Continue*
 // where it stopped, its results, *Retake*, and every earlier result, which a retake keeps. Once all four are done, the
 // way on to the interview (#542). Then the way to other people's view of the person (#619).
-import { Badge, MessageBar, MessageBarBody, ProgressBar } from '@fluentui/react-components';
+import { Badge, MessageBar, ProgressBar } from '@fluentui/react-components';
 import { ButtonLink, TextLink } from '@/shared/ui/links';
+import { NoteBody } from '@/shared/ui/note-body';
 import { type TestCard, anyTestBegun, formatDay } from '../domain/history';
 import { BRAND_ROUTES, resultsPath, testPath } from '../domain/routes';
 import { useBrandStyles } from './brand-page';
@@ -109,16 +110,16 @@ export function TestsOverview({ cards, allDone }: { cards: readonly TestCard[]; 
           runs, so until then a phone's page would be wider than its screen (#575). */}
       {cards.length === 0 ? (
         <MessageBar intent="info" layout="multiline">
-          <MessageBarBody>{NO_TESTS}</MessageBarBody>
+          <NoteBody>{NO_TESTS}</NoteBody>
         </MessageBar>
       ) : !anyTestBegun(cards) ? (
         <MessageBar intent="info" layout="multiline">
-          <MessageBarBody>{NO_TEST_BEGUN}</MessageBarBody>
+          <NoteBody>{NO_TEST_BEGUN}</NoteBody>
         </MessageBar>
       ) : allDone ? (
         <>
           <MessageBar intent="success" layout="multiline">
-            <MessageBarBody>{ALL_DONE}</MessageBarBody>
+            <NoteBody>{ALL_DONE}</NoteBody>
           </MessageBar>
           <div className={s.row}>
             <ButtonLink href={BRAND_ROUTES.interview} appearance="primary">

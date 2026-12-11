@@ -9,12 +9,14 @@ import { fileURLToPath } from 'node:url';
 import { SHARDS } from './ci-changes-lib.mjs';
 import {
   DEFAULT_SECONDS,
+  aloneKey,
   balance,
   durationsFromLog,
   filesForShard,
   median,
   parseShard,
   specFiles,
+  workersFrom,
 } from './e2e-shards-lib.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -93,8 +95,43 @@ describe('balance (#657)', () => {
     );
   });
 
+  it('counts a file’s alone seconds once per worker, since no other test runs beside them (#651)', () => {
+    const durations = { a: 100, b: 90, c: 60 };
+    // On one worker, alone time is like any other.
+    assert.deepEqual(
+      balance(['a', 'b', 'c'], durations, 2, { alone: { c: 60 }, workers: 1 }),
+      balance(['a', 'b', 'c'], durations, 2),
+    );
+    // On three, c's 60 s alone keep two workers idle: it counts 60 + 2 × 60 and takes a part of its own.
+    const parts = balance(['a', 'b', 'c'], durations, 2, { alone: { c: 60 }, workers: 3 });
+    assert.deepEqual(
+      parts.map((part) => [part.files, part.seconds]),
+      [
+        [['c'], 180],
+        [['a', 'b'], 190],
+      ],
+    );
+    // An alone time that isn't a positive number counts as none.
+    assert.deepEqual(
+      balance(['a'], durations, 1, { alone: { a: -5 }, workers: 3 }).map((part) => part.seconds),
+      [100],
+    );
+  });
+
   it('refuses a number of parts that isn’t a whole number from one up', () => {
     for (const count of [0, -1, 1.5, NaN]) assert.throws(() => balance(['a'], {}, count), /at least one part/);
+  });
+});
+
+describe('workersFrom (#651)', () => {
+  it('reads XOMONI_E2E_WORKERS as a whole number from one, the fallback when unset, and refuses anything else', () => {
+    assert.equal(workersFrom(undefined), 1);
+    assert.equal(workersFrom(''), 1);
+    assert.equal(workersFrom(undefined, 3), 3);
+    assert.equal(workersFrom('2', 3), 2);
+    assert.equal(workersFrom(' 3 '), 3);
+    for (const bad of ['0', '-1', '2.5', 'three', '3; rm -rf /'])
+      assert.throws(() => workersFrom(bad), /XOMONI_E2E_WORKERS/);
   });
 });
 
@@ -121,6 +158,17 @@ describe('parseShard and filesForShard (#657)', () => {
     assert.throws(() => filesForShard('website', '2/2', root, {}), /has no file/);
     assert.throws(() => filesForShard('both', '1/1', root, {}), /Unknown suite/);
   });
+
+  it('weighs the alone seconds the durations record by the workers it is given (#651)', () => {
+    const root = fakeWeb(['e2e/a.spec.ts', 'e2e/b.spec.ts', 'e2e/c.spec.ts']);
+    made.push(root);
+    const durations = {
+      website: { 'a.spec.ts': 100, 'b.spec.ts': 90, 'c.spec.ts': 60 },
+      [aloneKey('website')]: { 'c.spec.ts': 60 },
+    };
+    assert.deepEqual(filesForShard('website', '1/2', root, durations), ['a.spec.ts']);
+    assert.deepEqual(filesForShard('website', '1/2', root, durations, 3), ['c.spec.ts']);
+  });
 });
 
 describe('durationsFromLog (#657)', () => {
@@ -133,7 +181,23 @@ describe('durationsFromLog (#657)', () => {
       'e2e-edge (website-1)\tBrowser tests in Edge\t2026-12-11T04:00:04Z   ✓    5 [msedge] › e2e/auth.spec.ts:10:3 › signs in (99s)',
       'verify\tunit tests\t✓ something.spec.ts (3s)',
     ].join('\n');
-    assert.deepEqual(durationsFromLog(log), { website: { 'auth.spec.ts': 65 }, extension: { 'run.spec.ts': 2 } });
+    assert.deepEqual(durationsFromLog(log), {
+      website: { 'auth.spec.ts': 65 },
+      extension: { 'run.spec.ts': 2 },
+      'website-alone': {},
+      'extension-alone': {},
+    });
+  });
+
+  it('records the tests tagged @alone again under <suite>-alone, and no other tag (#651)', () => {
+    const log = [
+      'e2e (website-2)\tBrowser tests (website-2)\t2026-12-11T04:00:00Z   ✓    1 [chromium] › e2e/pricing.spec.ts:90:3 › before sales open (#422) › S422-01 a visitor sees the plans @alone @task-422 (4.5s)',
+      'e2e (website-2)\tBrowser tests (website-2)\t2026-12-11T04:00:01Z   ✓    2 [chromium] › e2e/pricing.spec.ts:120:3 › S422-02 buys @task-422 @alone (1.5s)',
+      'e2e (website-2)\tBrowser tests (website-2)\t2026-12-11T04:00:02Z   ✓    3 [chromium] › e2e/auth.spec.ts:10:3 › signs in @alone-ish (2s)',
+    ].join('\n');
+    const durations = durationsFromLog(log);
+    assert.deepEqual(durations.website, { 'auth.spec.ts': 2, 'pricing.spec.ts': 6 });
+    assert.deepEqual(durations['website-alone'], { 'pricing.spec.ts': 6 });
   });
 });
 

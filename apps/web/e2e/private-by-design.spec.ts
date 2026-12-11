@@ -2,7 +2,7 @@ import type { BrowserContext, Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { createConfirmedUser } from './support/admin';
 import { PASSWORD, uniqueEmail, signInToDashboard } from './support/flows';
-import { withFakePolar } from './support/polar';
+import { FAKE_POLAR, withFakePolar } from './support/polar';
 import { expect, test } from './support/test';
 
 // Private by design (docs/scenarios/143-private-by-design.md, ADR-0004, ADR-0028, #143, #149, #233, #345), on xomoni.com: no tracking,
@@ -291,39 +291,43 @@ test.describe('private by design: xomoni.com', { tag: '@task-143' }, () => {
     });
   });
 
-  test('S143-23 deleting the account deletes its browsers and job history from xomoni.com', async ({ page }) => {
-    const email = uniqueEmail('private-delete');
-    const userId = await createConfirmedUser(email, PASSWORD);
-    await signInToDashboard(page, email, PASSWORD);
-    await page.goto('/dashboard/browsers');
-    await expect(page.getByText('Live', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Get a code to connect a browser' }).click();
-    const code = (await page.getByLabel('Pairing code').textContent()) ?? '';
-    const paired = await asExtension('pair_device', { code, name: 'Chrome on macOS', version: '0.5.2' });
-    const [{ token }] = paired.json as [{ token: string }];
-    await asExtension('device_report', {
-      token,
-      version: '0.5.2',
-      jobs: [{ local_id: 'job-1', x_handle: 'ada_x', kind: 'scan', title: 'Complete my copy', state: 'running' }],
-    });
-    expect(await rowsOf('jobs', userId)).toHaveLength(1);
+  test(
+    'S143-23 deleting the account deletes its browsers and job history from xomoni.com',
+    FAKE_POLAR,
+    async ({ page }) => {
+      const email = uniqueEmail('private-delete');
+      const userId = await createConfirmedUser(email, PASSWORD);
+      await signInToDashboard(page, email, PASSWORD);
+      await page.goto('/dashboard/browsers');
+      await expect(page.getByText('Live', { exact: true })).toBeVisible();
+      await page.getByRole('button', { name: 'Get a code to connect a browser' }).click();
+      const code = (await page.getByLabel('Pairing code').textContent()) ?? '';
+      const paired = await asExtension('pair_device', { code, name: 'Chrome on macOS', version: '0.5.2' });
+      const [{ token }] = paired.json as [{ token: string }];
+      await asExtension('device_report', {
+        token,
+        version: '0.5.2',
+        jobs: [{ local_id: 'job-1', x_handle: 'ada_x', kind: 'scan', title: 'Complete my copy', state: 'running' }],
+      });
+      expect(await rowsOf('jobs', userId)).toHaveLength(1);
 
-    await page.goto('/account');
-    await page.getByRole('button', { name: 'Delete my Xomoni account' }).click();
-    const confirm = page.getByRole('dialog', { name: 'Delete your Xomoni account?' });
-    await expect(confirm).toContainText('connected browsers and job history on this site. Nothing on X is deleted');
-    await confirm.getByLabel('Type DELETE to confirm').fill('DELETE');
-    // Deleting asks Polar first to end any subscription (#421): the fake answers that there is none.
-    await withFakePolar(async () => {
-      await confirm.getByRole('button', { name: 'Delete account' }).click();
-      await expect(page).toHaveURL(/\/\?account=deleted$/);
-    });
+      await page.goto('/account');
+      await page.getByRole('button', { name: 'Delete my Xomoni account' }).click();
+      const confirm = page.getByRole('dialog', { name: 'Delete your Xomoni account?' });
+      await expect(confirm).toContainText('connected browsers and job history on this site. Nothing on X is deleted');
+      await confirm.getByLabel('Type DELETE to confirm').fill('DELETE');
+      // Deleting asks Polar first to end any subscription (#421): the fake answers that there is none.
+      await withFakePolar(async () => {
+        await confirm.getByRole('button', { name: 'Delete account' }).click();
+        await expect(page).toHaveURL(/\/\?account=deleted$/);
+      });
 
-    expect(await rowsOf('jobs', userId)).toEqual([]);
-    expect(await rowsOf('devices', userId)).toEqual([]);
-    // The browser's token is gone with them.
-    expect((await asExtension('device_report', { token, version: '0.5.2', jobs: [] })).status).toBe(400);
-  });
+      expect(await rowsOf('jobs', userId)).toEqual([]);
+      expect(await rowsOf('devices', userId)).toEqual([]);
+      // The browser's token is gone with them.
+      expect((await asExtension('device_report', { token, version: '0.5.2', jobs: [] })).status).toBe(400);
+    },
+  );
 
   test('S143-24 without Xomoni in this browser, the Library says where it lives, and no server is asked for it', async ({
     page,

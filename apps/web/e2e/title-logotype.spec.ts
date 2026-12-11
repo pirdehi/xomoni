@@ -184,6 +184,10 @@ async function expectLogotypeDrawnRight(title: Locator): Promise<void> {
 }
 
 test.describe('the name in the painted titles is the logotype (#613)', { tag: '@task-613' }, () => {
+  // In order, in one worker (#651): spread over the workers, S613-20 read 0.117 of ink in CI's Chromium, the same at
+  // every attempt, where it passes after the file's earlier tests, as on one worker; why is not yet known.
+  test.describe.configure({ mode: 'default' });
+
   test('S613-01 the sign-in window’s title shows the logotype for the name: the four-colour mark, then omoni in the title’s ink', async ({
     page,
   }) => {

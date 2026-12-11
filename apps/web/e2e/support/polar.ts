@@ -21,7 +21,8 @@ import {
 
 /**
  * Where the website's server finds Polar in the browser tests (`POLAR_API_URL`, set in playwright.config.ts), once a
- * test starts the fake there with `startFakePolar({ port: FAKE_POLAR_PORT })`.
+ * test starts the fake there with `startFakePolar({ port: FAKE_POLAR_PORT })`. One port for every test of a shard: a test
+ * that uses it holds the `FAKE_POLAR` lock (#651).
  */
 export const FAKE_POLAR_PORT = 4010;
 
@@ -192,10 +193,19 @@ export async function startFakePolar({
 export const SITE_WEBHOOK = 'http://localhost:3000/api/billing/webhook';
 
 /**
+ * The details of a test, or a group, that starts the fake Polar on `FAKE_POLAR_PORT` or needs nothing to answer there
+ * (#651). The site's server asks that one port whichever test made the request, so two such tests at once would take
+ * each other's port or answers. Playwright's lock `fake-polar` runs them one at a time, beside every other test, which
+ * never asks Polar while sales are closed; a test that opens sales is `ALONE` (e2e/support/parallel.ts), which runs it
+ * with no other test at all.
+ */
+export const FAKE_POLAR = { lock: 'fake-polar' } as const;
+
+/**
  * Runs `run` while the fake Polar answers where the site's server looks for it (`FAKE_POLAR_PORT`), and stops it
  * after, even when `run` fails. Deleting an account asks Polar first to end any subscription (#421), and stops if
- * Polar can't be asked, so a test that deletes an account through the site needs it. The tests run one at a time
- * (`workers: 1`), so the port is free.
+ * Polar can't be asked, so a test that deletes an account through the site needs it. The port is free because every
+ * test that calls this holds the `FAKE_POLAR` lock, or is `ALONE`.
  */
 export async function withFakePolar<T>(run: (polar: FakePolarServer) => Promise<T>): Promise<T> {
   const polar = await startFakePolar({ webhookUrl: SITE_WEBHOOK, port: FAKE_POLAR_PORT });

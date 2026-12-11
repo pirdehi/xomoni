@@ -30,7 +30,8 @@ export function loadPage(path: string, location: Pick<Location, 'assign'> = wind
 /**
  * Leaves this page for `path` with a full load that takes this page's place in the history, for a route handler the
  * client router can't render, such as the landing after a sign-up (#544): Back then skips the confirmation page, whose
- * link is used up. `path` must already be a same-site path.
+ * link is used up. Also for the page a sign-in was headed for (#630), which the client router may hold as a signed-out
+ * visitor's prefetch, a redirect back to the sign-in. `path` must already be a same-site path.
  */
 export function replacePage(path: string, location: Pick<Location, 'replace'> = window.location): void {
   location.replace(path);

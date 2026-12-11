@@ -95,7 +95,7 @@ export function TestsV2Sample({ view }: { view: SampleView }) {
         </ButtonLink>
       </nav>
       {view === 'overview' ? (
-        <TestsV2Overview cards={cards} hrefOf={() => TEST_ADDRESS} />
+        <TestsV2Overview cards={cards} hrefOf={() => TEST_ADDRESS} raters={false} />
       ) : (
         <>
           <div>

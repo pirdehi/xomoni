@@ -63,11 +63,11 @@ async function editSection(page: Page, key: string): Promise<void> {
 const block = (page: Page, n: number, kind: string) => page.getByRole('group', { name: `Block ${String(n)}: ${kind}` });
 
 /**
- * My brand's Brand book, which the book's pages sit under (#544): on a computer, the sidebar's place, which the phone
- * shows as a tab (#565).
+ * My brand's My Brand Book, which the book's pages sit under (#544, #630): on a computer, the sidebar's place, which the
+ * phone shows as a tab (#565).
  */
 const brandBookTab = (page: Page) =>
-  page.getByRole('navigation', { name: 'Dashboard', exact: true }).getByRole('link', { name: 'Brand book' });
+  page.getByRole('navigation', { name: 'Dashboard', exact: true }).getByRole('link', { name: 'My Brand Book' });
 
 /** Today as the pages show a day. */
 const today = () =>

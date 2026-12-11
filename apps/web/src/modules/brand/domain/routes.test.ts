@@ -72,6 +72,11 @@ describe('the brand book’s addresses (#541)', () => {
     expect(isBrandPath('/rate/abc')).toBe(false);
   });
 
+  it('puts My Calendar and My Content, which are coming, under the brand book’s prefix and its switch (#630)', () => {
+    expect([BRAND_ROUTES.calendar, BRAND_ROUTES.content]).toEqual(['/brand/calendar', '/brand/content']);
+    for (const path of [BRAND_ROUTES.calendar, BRAND_ROUTES.content]) expect(isBrandPath(path), path).toBe(true);
+  });
+
   it('points to the privacy policy’s section on the brand book', () => {
     expect(BRAND_ROUTES.privacy).toBe('/privacy#brand-book');
   });

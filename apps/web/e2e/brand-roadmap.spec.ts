@@ -29,8 +29,9 @@ import { expect, test } from './support/test';
 // stack: a sign-in that asks for no page lands home on the roadmap, for every account and at every stage; the roadmap
 // shows each step with what it gives, how long it takes and its status, the four tests and the three analyses as
 // sub-steps, and one primary button; once the book is ready, the brand at a glance and what comes next. The menu is
-// brand first (My brand, Tools for X, Account), every old address still works, and a phone gets Roadmap, Brand book,
-// Coach and More with touch targets of 44 px. While the brand book is off, the dashboard is as it was.
+// brand first (My brand, Tools for X, Account), every old address still works, and a phone gets its bar and More with
+// touch targets of 44 px (#630 named the places: Roadmap, My Brand Book, My Tests, My Analyses and More). While the
+// brand book is off, the dashboard is as it was.
 // playwright.config.ts turns the brand book on; a test turns it off for its own browser with the tests' cookie.
 
 /** The roadmap's steps, without their sub-steps. */
@@ -151,12 +152,15 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
   }) => {
     await existingAccount(page, 'roadmap-menu');
     await expect(sidebar(page).locator('p')).toHaveText(['My brand', 'Tools for X', 'Account']);
+    // The roadmap and the brand coach, then My brand's five (#630).
     await expect(sidebar(page).getByRole('link')).toHaveText([
       'Roadmap',
-      'Brand book',
-      'Tests',
-      'Analyses',
-      'Coach',
+      'Brand coach',
+      'My Brand Book',
+      'My Tests',
+      'My Analyses',
+      'My CalendarComing',
+      'My ContentComing',
       ...SECTIONS.map((section) => section.label),
       'Your account',
     ]);
@@ -482,12 +486,17 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
   test.describe('on a 360 px phone', () => {
     test.use({ viewport: { width: 360, height: 740 }, hasTouch: true });
 
-    test('S565-23 a phone gets Roadmap, Brand book, Coach and More, 44 px targets, and nothing scrolls sideways', async ({
+    test('S565-23 a phone gets the brand in its bar and More, 44 px targets, and nothing scrolls sideways', async ({
       page,
     }) => {
       const { open } = await midwayPerson(page, 'phone');
       await expectRoadmap(page);
-      await expect(phoneBar(page).getByRole('link')).toHaveText(['Roadmap', 'Brand book', 'Coach']);
+      await expect(phoneBar(page).getByRole('link')).toHaveText([
+        'Roadmap',
+        'My Brand Book',
+        'My Tests',
+        'My Analyses',
+      ]);
       await expect(phoneBar(page).getByRole('link', { name: 'Roadmap' })).toHaveAttribute('aria-current', 'page');
       await expectTouchTargets(phoneBar(page).locator('a, button'));
       await expectTouchTargets(page.getByRole('navigation', { name: 'My brand' }).getByRole('link'));
@@ -499,8 +508,8 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
       const menu = page.getByRole('menu');
       for (const group of ['My brand', 'Tools for X', 'Account']) await expect(menu).toContainText(group);
       await expectTouchTargets(page.getByRole('menuitem'));
-      await page.getByRole('menuitem', { name: 'Tests' }).tap();
-      await expect(page).toHaveURL(/\/brand\/tests$/);
+      await page.getByRole('menuitem', { name: 'Brand coach' }).tap();
+      await expect(page).toHaveURL(/\/brand\/coach$/);
       expect(await overflow(page)).toBeLessThanOrEqual(0);
       for (const path of ['/dashboard', '/dashboard/audience', `/brand/tests/${open}`, '/brand/coach', '/brand']) {
         await page.goto(path);

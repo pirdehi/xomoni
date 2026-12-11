@@ -131,17 +131,28 @@ export function TestsOverview({ cards, allDone }: { cards: readonly TestCard[]; 
       {cards.map((card, index) => (
         <TestCardView key={card.instrument.key} card={card} index={index} />
       ))}
-      <section className={s.card} aria-labelledby="brand-raters-entry">
-        <h2 id="brand-raters-entry" className={s.subtitle}>
-          Other people’s view
-        </h2>
-        <p className={s.text}>{RATERS_ENTRY}</p>
-        <div className={s.row}>
-          <ButtonLink href={BRAND_ROUTES.raters} appearance="secondary">
-            Invite people to share their view
-          </ButtonLink>
-        </div>
-      </section>
+      <RatersEntry />
     </>
+  );
+}
+
+/**
+ * The way to other people's view (#619), under My Tests (#630): on the four tests' page and on the five's, which My
+ * Tests leads to while they are on.
+ */
+export function RatersEntry() {
+  const s = useBrandStyles();
+  return (
+    <section className={s.card} aria-labelledby="brand-raters-entry">
+      <h2 id="brand-raters-entry" className={s.subtitle}>
+        Other people’s view
+      </h2>
+      <p className={s.text}>{RATERS_ENTRY}</p>
+      <div className={s.row}>
+        <ButtonLink href={BRAND_ROUTES.raters} appearance="secondary">
+          Invite people to share their view
+        </ButtonLink>
+      </div>
+    </section>
   );
 }

@@ -49,10 +49,23 @@ describe('SignInForm', () => {
       next: '/account',
       captchaToken: TEST_TOKEN,
     });
-    expect(router.replace).toHaveBeenCalledWith('/account');
-    expect(router.refresh).toHaveBeenCalled();
+    // Loaded anew, not through the client router, which may hold the page as a signed-out visitor's prefetch (#630).
+    expect(replacePage).toHaveBeenCalledWith('/account');
+    expect(router.replace).not.toHaveBeenCalled();
     // Tokens are single-use: the form asks for a new one after every submit.
     expect(turnstile.resets).toBe(1);
+  });
+
+  it('loads the page it was headed for anew in the window over a page too, past what the router kept (#630)', async () => {
+    setLocation('/login', 'next=/brand/calendar');
+    signIn.mockResolvedValue({ ok: true, next: '/brand/calendar' });
+    render(<SignInForm inPlace />);
+
+    await fillAndSubmit();
+
+    expect(replacePage).toHaveBeenCalledWith('/brand/calendar');
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(router.push).not.toHaveBeenCalled();
   });
 
   it('loads the landing anew when the sign-in asked for no page, for the server to decide home (#565)', async () => {
@@ -65,16 +78,6 @@ describe('SignInForm', () => {
     expect(signIn).toHaveBeenCalledWith(expect.objectContaining({ next: null }));
     expect(replacePage).toHaveBeenCalledWith('/auth/landing?from=sign-in');
     expect(router.replace).not.toHaveBeenCalled();
-  });
-
-  it('goes through the client router for a page that only starts like the landing', async () => {
-    signIn.mockResolvedValue({ ok: true, next: '/auth/landingpage' });
-    render(<SignInForm />);
-
-    await fillAndSubmit();
-
-    expect(router.replace).toHaveBeenCalledWith('/auth/landingpage');
-    expect(replacePage).not.toHaveBeenCalled();
   });
 
   it('loads the code page anew from a page of its own, where the client router would open it over this one (#608)', async () => {

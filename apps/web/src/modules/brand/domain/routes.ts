@@ -35,6 +35,10 @@ export const BRAND_ROUTES = {
   raters: '/brand/raters',
   /** The brand coach: questions about the person's own brand, once they agreed (#546). */
   coach: '/brand/coach',
+  /** My Calendar (#630): not built yet, so its page says what it will hold, and holds nothing. */
+  calendar: '/brand/calendar',
+  /** My Content (#630): not built yet, so its page says what it will hold, and holds nothing. */
+  content: '/brand/content',
   /** The privacy policy's section on the brand book. */
   privacy: `/privacy#${BRAND_PRIVACY_SECTION_ID}`,
 } as const;

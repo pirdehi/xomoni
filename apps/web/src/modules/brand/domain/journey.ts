@@ -201,30 +201,6 @@ export function journey(
   };
 }
 
-/** A place of the person's brand (#565): a tab of its pages, and an entry of the menu's *My brand* group. */
-export type BrandTabId = 'roadmap' | 'book' | 'tests' | 'analyses' | 'coach';
-
-/** One place: its words, and its page, or null while the page isn't in this build. */
-export interface BrandTab {
-  readonly id: BrandTabId;
-  readonly label: string;
-  readonly href: string | null;
-}
-
-/**
- * The person's brand's places, in order (#565): the roadmap, home, then the brand book, the tests, the analyses and
- * the brand coach. The menu's *My brand* group lists them, and a brand page shows them as tabs on a phone.
- */
-export function brandTabs(built: Readonly<Record<LaterPage, boolean>> = BUILT_PAGES): readonly BrandTab[] {
-  return [
-    { id: 'roadmap', label: 'Roadmap', href: BRAND_ROUTES.root },
-    { id: 'book', label: 'Brand book', href: built.book ? BRAND_ROUTES.book : null },
-    { id: 'tests', label: 'Tests', href: BRAND_ROUTES.tests },
-    { id: 'analyses', label: 'Analyses', href: built.analyses ? BRAND_ROUTES.analyses : null },
-    { id: 'coach', label: 'Coach', href: built.coach ? BRAND_ROUTES.coach : null },
-  ];
-}
-
 /** What the dashboard's Overview shows of the brand book: whether the person started, and their next step. */
 export interface BrandCard {
   readonly started: boolean;

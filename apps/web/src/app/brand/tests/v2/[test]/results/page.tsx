@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { groupParam, resultsV2PageData } from '@/modules/brand/server/results-v2';
-import { BrandLoadError, BrandMain, BrandSkeleton } from '@/modules/brand/ui/brand-page';
+import { BrandLoadError, BrandSkeleton } from '@/modules/brand/ui/brand-page';
+import { MyBrandBookSection } from '@/modules/brand/ui/brand-section';
 import { NoResultsYet, ResultsV2View } from '@/modules/brand/ui/v2-results';
 import { SiteFooter, SiteHeader } from '@/shared/ui/site-chrome';
 
@@ -19,17 +20,18 @@ type Props = {
 /**
  * `/brand/tests/v2/<test>/results` (#621): the person's latest finished level of one of the five tests, as its basic
  * or advanced report, compared with the norm group picked in the address, and its sources. Before a level is
- * finished, the way to the test. A key that isn't one of the five is the not-found page.
+ * finished, the way to the test. A key that isn't one of the five is the not-found page. Under *My brand*'s My
+ * Analyses, where every result is (#630), in the dashboard's menus.
  */
 export default function BrandTestV2ResultsPage({ params, searchParams }: Props) {
   return (
     <>
       <SiteHeader app />
-      <BrandMain>
+      <MyBrandBookSection tab="analyses" within>
         <Suspense fallback={<BrandSkeleton label="Loading your results" />}>
           <Results params={params} searchParams={searchParams} />
         </Suspense>
-      </BrandMain>
+      </MyBrandBookSection>
       <SiteFooter />
     </>
   );

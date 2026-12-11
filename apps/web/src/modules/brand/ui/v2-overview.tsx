@@ -1,13 +1,14 @@
 'use client';
 // /brand/tests/v2 (#617): the five tests in the order they are taken, each with its state at each level, its progress,
 // how long each level takes, and one way in: *Start*, *Continue* where it stopped, or *Open* once done. The advanced
-// level is open to everyone after basic until the payment task (#620).
+// level is open to everyone after basic until the payment task (#620). Then the way to other people's view (#619, #630).
 import { Badge, MessageBar, ProgressBar } from '@fluentui/react-components';
 import { ButtonLink, TextLink } from '@/shared/ui/links';
 import { NoteBody } from '@/shared/ui/note-body';
 import { BRAND_ROUTES, testV2Path } from '../domain/routes';
 import type { MyTestV2, TakeProgress, TestV2Listing } from '../domain/session-v2';
 import { useBrandStyles } from './brand-page';
+import { RatersEntry } from './tests-overview';
 import { V2_WORDS } from './v2-content';
 
 /** One test on the overview. */
@@ -85,13 +86,18 @@ function Card({ card, index, hrefOf }: { card: V2OverviewCard; index: number; hr
   );
 }
 
-/** The five tests' overview; `hrefOf` gives a test's address (the sample's own in the sample). */
+/**
+ * The five tests' overview; `hrefOf` gives a test's address (the sample's own in the sample). With `raters`, the way to
+ * other people's view follows the tests, as My Tests holds it (#630); the sample, which saves nothing, leaves it out.
+ */
 export function TestsV2Overview({
   cards,
   hrefOf = testV2Path,
+  raters = true,
 }: {
   cards: readonly V2OverviewCard[];
   hrefOf?: (key: string) => string;
+  raters?: boolean;
 }) {
   const s = useBrandStyles();
   return (
@@ -103,6 +109,7 @@ export function TestsV2Overview({
       ) : (
         cards.map((card, index) => <Card key={card.listing.key} card={card} index={index} hrefOf={hrefOf} />)
       )}
+      {raters && <RatersEntry />}
     </>
   );
 }

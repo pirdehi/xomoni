@@ -677,9 +677,9 @@ Triggers: every pull request, every push to `main`, a merge queue (inactive: a u
 | --- | --- |
 | `verify` | `npm ci` → `npm run verify`, nothing else, so a laptop runs the same (§11.2): the checks, the extension's build with the remote-code check, the release dry run (`release.mjs check` and `package`), the store build dry run (its remote-code check and `package-store`), the unit tests, the website's production build and `check-browser-bundle.mjs` (no server secret in the browser bundle). Public placeholders stand in for the environment. `tooling/workflows.test.mjs` keeps the job to those two commands. |
 | `database` | Supabase CLI 2.116.0: `supabase db start` (every migration on a fresh database) → `supabase db lint --level warning --fail-on warning` → `supabase test db` (pgTAP) → regenerate `@xomoni/db`'s types and fail on any diff. |
-| `changes` | `tooling/ci-changes.mjs` decides which browser suites the change can affect (§11.4). |
+| `changes` | `tooling/ci-changes.mjs` decides which browser-test spec files the change can affect, and in how many parts (§11.4). Node's built-ins only, on a sparse checkout of `tooling/` and `apps/web/`. |
 | `build-site` | When a website shard runs: the website's production build, once, with the browser tests' variables (`playwright.build.config.ts`, `e2e/support/site-env.ts`), `check-browser-bundle.mjs` (no server secret in the browser bundle), and `.next` uploaded for the shards (#590). |
-| `e2e (<part>)` | The matrix of parts: the website's suite in 8 shards (each with its own `supabase start`, without Studio and the unused services) and the extension's in 3 shards × 4 workers, in Chromium. Each shard runs the files `tooling/e2e-shard.mjs` picks for it (passed as `E2E_FILES`), balanced by each file's duration in `tooling/e2e-durations.json`, so the shards end together rather than one taking twice another (#657). The website's shards start the build `build-site` made (`XOMONI_E2E_PREBUILT=1`, refused if it was built for another stack); Chromium is cached by Playwright's version, its system packages installed with three tries. On a push to `main`, at most six parts at once (#660). The HTML report is uploaded on failure (7 days). |
+| `e2e (<part>)` | The matrix of parts, in Chromium: on a push to `main`, the website's suite in 8 shards (each with its own `supabase start`, without Studio and the unused services) and the extension's in 3 shards × 4 workers; on a pull request, the files its change can affect, in parts sized to them (§11.4). Each part runs the files of its matrix row (`matrix.files`, passed as `E2E_FILES`), balanced by each file's duration in `tooling/e2e-durations.json`, so the parts end together rather than one taking twice another (#657; `tooling/e2e-shard.mjs` prints the same split of a full run). The website's shards start the build `build-site` made (`XOMONI_E2E_PREBUILT=1`, refused if it was built for another stack); Chromium is cached by Playwright's version, its system packages installed with three tries. On a push to `main`, at most six parts at once (#660). The HTML report is uploaded on failure (7 days). |
 | `e2e` | A gate that passes only when every part passed, or when no part was needed. It exists because a skipped required check would count as passed. |
 | `e2e-edge (<part>)`, `e2e-edge` | The same in Microsoft Edge, and its gate. On a pull request it plans no parts and passes; on `main`, nightly and releases it runs everything ([ADR-0055](adr/0055-faster-ci-changed-areas-edge-on-main-merge-queue.md)), on `main` at most three parts at once (#660), and a failure there says *Edge failed on main after the merge*. |
 
@@ -687,18 +687,30 @@ Required checks on `main`: `verify`, `database`, `e2e`, `e2e-edge`, `pr-policy`,
 
 ### 11.4 Which browser tests a pull request runs
 
-`tooling/ci-changes-lib.mjs`, first match wins for each changed file:
+A pull request runs only the spec files its change can affect (#664, ADR-0055 decision 17); a push to `main`, the nightly run and a release run every file of both suites in both browsers. `tooling/ci-changes.mjs` reads the changed files (`git diff <base>...<head>`) and the graph of `apps/web` (`tooling/e2e-affected-lib.mjs`):
+
+- **The import graph.** Every file under `apps/web/src`, `e2e` and `test` (not `fixtures/`) and the configs at `apps/web`'s top, with their `import`, `export … from`, `import()`, `require()` and CSS `@import`, through the `@/` and `@test/` aliases and relative paths. A changed file reaches every file that imports it, directly or not.
+- **Routes.** From the App Router's files: `page` and `route` (and `sitemap`, `robots`) at their address, route groups and slots left out, an intercepting route (`@auth/(.)login`) at the address it shows. A `layout`, `template`, `loading`, `error`, `not-found`, `default` or icon reaches every page in its folder.
+- **Spec files.** A spec file visits the routes named by the strings, templates and regular expressions in it and in what it uses of the helpers and modules it imports (each file cut into its top-level statements: the ones declaring the names it imports, what those use, and those that run when the file loads) (`page.goto('/brand')`, `` `/brand/tests/${id}` ``, `toHaveURL(/\/welcome$/)`, `?next=%2Fdashboard`). A page calls the handlers (`route.ts`) its own modules name, so a handler's change reaches the spec files that visit those pages. Links between pages are not followed: they would lead every page everywhere.
+- **Selection.** A spec file runs when it changed, when it imports a changed file, or when it visits a route a changed file reaches. The website's spec files that name no route run for every change that reaches a page. A unit test (`*.test.ts(x)`) and documentation run nothing; a deleted spec file runs nothing.
+
+What runs a suite whole:
 
 | Changed path | Suites |
 | --- | --- |
-| `docs/**`, any `*.md` outside a `fixtures/` folder | None |
+| The root layout and what it imports, `@auth/default.tsx` (any slot's non-page file at the root), the root's icons | Website |
+| `src/proxy.ts`, `src/instrumentation*`, `src/shared/**` and what it imports, `next.config.*` | Website |
+| A file under `src/` that reads `process.env` (a flag or a setting) | Website |
+| Any file under `src/` while one there loads a module by a computed name (`import(name)`) | Website |
+| `playwright.config.ts` and what it imports; `playwright.extension.config.ts` and what it imports | Its suite |
+| A file under `apps/web` the graph has no text for (`public/`, fixtures, a deleted module) or that reaches no page and no spec file | By the rules below |
 | `apps/web/e2e/extension/**` | Extension |
 | `apps/web/e2e/support/`, `e2e/fixtures/`, `playwright*`, `apps/web/package.json`, `apps/web/tsconfig.json` | Both |
 | Other `apps/web/**` | Website |
 | `apps/extension/**` | Extension |
 | Anything else (`packages/`, `supabase/`, the lockfile, root configs, `.github/`, `tooling/`) | Both |
 
-A pull request runs the selected suites in Chromium only; a push to `main`, the nightly run and a release run both suites in both browsers. If the diff can't be read, both suites run.
+The number of parts: the selected files' recorded seconds (a new file counts as the median, a test that runs alone once per worker) divided by `WORKERS` (`tooling/ci-changes-lib.mjs`: the website's `WEBSITE_WORKERS`, the extension's 4) and by `PART_SECONDS` (270), rounded up, at least 1 and at most the suite's `SHARDS` (8 and 3). Each part's files are `balance`d by duration and written into the matrix row (`files`), which the part passes to Playwright as `E2E_FILES`; an empty list is refused, as it would mean every file. A pull request runs in Chromium only. If the diff can't be read, both suites run whole. The job's summary lists each selected file and why (which changed file reached it), or why a suite runs whole, and that the rest run on `main` after the merge.
 
 ### 11.5 `pr-policy.yml`: the pull request's own rules
 

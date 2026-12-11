@@ -8,7 +8,7 @@ How a change reaches the live site: each stage, where it runs, how long it takes
  commit ─▶ git push ─▶ pre-push hook (verify:changed)                         seconds to ~1 min
                 │
                 ▼
-          pull request ─▶ CI on GitHub (verify, database, build-site, e2e)     ~17–25 min when runners are free
+          pull request ─▶ CI on GitHub (verify, database, build-site, e2e)     ~7–25 min: the e2e parts its change needs (#664)
                 │       └▶ Vercel preview of the branch (website changes)       ~1–2 min
                 ▼
           review: the code, and for a visual change the preview               people's time
@@ -38,7 +38,7 @@ Measured on 2026-12-11 (runs 48716720701, 48718835949, 48719995660, 48724939264)
 | Vercel preview | 1–2 min | — | Only when the website changed. |
 | Vercel production | 0.5–2 min | — | After the merge. |
 
-A website pull request asks for about 15 jobs: `verify`, `database`, `changes`, `build-site`, eight website shards, three extension shards when shared code changed, and the gates. `pr-policy`, `dependency-review` and CodeQL add a few short ones.
+A website pull request asks for `verify`, `database`, `changes`, `build-site`, the browser-test parts its change needs, and the gates. `pr-policy`, `dependency-review` and CodeQL add a few short ones. Since #664 the parts are sized to the change: a pull request runs only the spec files its change can affect (the `changes` job's summary lists them and why), in as many parts as their recorded time needs at about 4.5 minutes each, up to the suite's eight (website) or three (extension). A change to one page's module typically runs 1 to 4 parts; a change to what every page goes through (the root layout, `src/shared/`, `proxy.ts`, a package, the lockfile) still runs the whole suite. Before #664, every website change ran all eight website shards.
 
 ### Why pull requests used to wait
 
@@ -66,12 +66,12 @@ Seen on the pull requests of 2026-12-04 to 2026-12-11:
 
 ## The budget
 
-For a website change that is ready, the target is **live in under 30 minutes** with free runners:
+For a website change that is ready, the target is **live in under 10 minutes** with free runners (the wider effort since 2026-12-11: #651, #662, #664, #665); until every part of it has landed, under 30:
 
 | Step | Budget |
 | --- | --- |
 | Pre-push hook | 1 min |
-| Pull request CI (the slowest shard decides) | 20 min |
+| Pull request CI (the slowest part decides) | ~7 min for a change that reaches a few pages: ~3 min of setup, then a part of 4 to 5 minutes of tests (#664); up to 20 min for one that runs a whole suite |
 | Review of the preview (visual changes) | people's time |
 | Merge to live | 2 min |
 
@@ -95,6 +95,12 @@ gh api "repos/pirdehi/xomoni/commits/<sha>/statuses" --jq '.[] | select(.context
 ```
 
 No *Vercel* status on a `main` commit means the `ignoreCommand` skipped it: nothing the website is built from changed.
+
+## Levers pulled
+
+| Lever | Gain | Cost |
+| --- | --- | --- |
+| Only the related browser tests on a pull request ([#664](https://github.com/pirdehi/xomoni/issues/664), ADR-0055 decision 17) | A change to one page runs the few spec files that visit it, in parts of about 4.5 minutes, instead of the whole suite's eight shards of 12 to 20: fewer jobs, and the slowest part much shorter | A test that reaches a page only by clicking a link to it, without naming its path, waits for `main`'s full run after the merge. The founder approved the trade-off on 2026-12-11. |
 
 ## Levers not pulled yet
 

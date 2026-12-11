@@ -156,6 +156,8 @@ describe('the browser tests, in parts behind the e2e and e2e-edge gates (#412, #
     assert.match(job, /^ {4}name: changes$/m);
     assert.deepEqual(runScripts(job), ['node tooling/ci-changes.mjs']);
     assert.match(job, /^ {10}fetch-depth: 0$/m);
+    // The tooling, and the website and its tests for the graph of #664: nothing else, and nothing to install.
+    assert.match(job, /^ {10}sparse-checkout: \|\n {12}tooling\n {12}apps\/web\n/m);
     assert.doesNotMatch(job, /npm |cache:|needs:|if:/);
     for (const output of ['parts', 'edge-parts', 'note', 'edge-note'])
       assert.match(job, new RegExp(`^ {6}${output}: \\$\\{\\{ steps\\.plan\\.outputs\\.${output} \\}\\}$`, 'm'));
@@ -179,18 +181,16 @@ describe('the browser tests, in parts behind the e2e and e2e-edge gates (#412, #
         job,
         new RegExp(`^ {8}include: \\$\\{\\{ fromJSON\\(needs\\.changes\\.outputs\\.${matrix}\\) \\}\\}$`, 'm'),
       );
-      // Each part's files come from tooling/e2e-shard.mjs, balanced by duration (#657), never Playwright's --shard.
-      assert.match(
-        job,
-        /E2E_FILES="\$\(node \.\.\/\.\.\/tooling\/e2e-shard\.mjs "\$SUITE" "\$SHARD"\)"\n\s+export E2E_FILES/,
-      );
+      // Each part's files come from the `changes` matrix (#664), balanced by duration (#657), never Playwright's
+      // --shard; read from the environment, never pasted into the script.
+      assert.match(job, /^ {10}E2E_FILES: \$\{\{ matrix\.files \}\}$/m);
+      assert.doesNotMatch(job, /e2e-shard\.mjs/);
+      for (const script of runScripts(job)) assert.doesNotMatch(script, /matrix\.files/);
       assert.match(job, /if \[ "\$SUITE" = website \]; then npx playwright test\n/);
       assert.match(job, /else npx playwright test -c playwright\.extension\.config\.ts; fi/);
       assert.doesNotMatch(job, /--shard/);
-      assert.match(
-        job,
-        /SUITE: \$\{\{ matrix\.suite \}\}\n\s+SHARD: \$\{\{ matrix\.shard \}\}\n\s+XOMONI_E2E_PREBUILT: '1'/,
-      );
+      assert.match(job, /SUITE: \$\{\{ matrix\.suite \}\}\n\s+SHARD: \$\{\{ matrix\.shard \}\}\n/);
+      assert.match(job, /^ {10}XOMONI_E2E_PREBUILT: '1'$/m);
       // Each website shard starts a Supabase of its own and the site build-site built; the extension's need neither.
       assert.equal((job.match(/^ {8}if: matrix\.suite == 'website'$/gm) ?? []).length, 4);
       assert.match(job, /^ {10}name: site-build$/m);

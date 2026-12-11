@@ -78,6 +78,7 @@ Xomoni takes a different approach. It is a Chrome extension that works **inside 
 
 ### On xomoni.com
 
+- **Services:** one *Services* menu in the header for **Brand book**, **Footprint** and **Planning**, and a page for each that says what works today and what is coming.
 - **Your vault, on xomoni.com:** beside the Library, what your vault in Xomoni holds: each of X's files with how fresh it is and what it holds, read in your browser as counts and dates only, and *Open the vault in Xomoni*. Nothing of it reaches our servers.
 - **Reach, on xomoni.com** *(preview)*: *Reach* on the dashboard shows what the Reach page in Xomoni shows, read in your browser: the comparisons in the same five words, your posts 100 at a time with their views and their share of usual, by period and order, X's labels month by month, and the suspected posts, each in a box that says it is a guess. The posts shown can be saved as CSV made in your browser. Nothing of it reaches our servers, and nothing on it leads to a cleanup. Part of Plus, checked on xomoni.com's server: a free preview until sales open; then, on Free, it shows where plans are and asks Xomoni nothing.
 - **Two-step verification:** turn it on in Account with an authenticator app, and every sign-in on xomoni.com asks for its 6-digit code before any private page opens. The website's server and the database both check it, so a password or a copied session alone reads and changes nothing. Changing your email or password, or resetting it by email, asks for a code too, and every app added or removed is emailed to you.
@@ -253,7 +254,7 @@ How the parts fit together, the layer rules and the documentation rules are in [
 
 <!-- BEGIN GENERATED: status (npm run readme) -->
 
-**Latest release: [0.6.0](https://github.com/pirdehi/xomoni/releases/tag/v0.6.0), 2026-11-24.** Xomoni has 49 [features](#features), 9 of them added since 0.6.0. xomoni.com gets a change as soon as it is merged; the extension, with the next release.
+**Latest release: [0.6.0](https://github.com/pirdehi/xomoni/releases/tag/v0.6.0), 2026-11-24.** Xomoni has 50 [features](#features), 10 of them added since 0.6.0. xomoni.com gets a change as soon as it is merged; the extension, with the next release.
 
 <!-- END GENERATED: status -->
 

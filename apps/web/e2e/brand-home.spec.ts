@@ -108,7 +108,7 @@ test.describe('the home page’s way into the brand book (#548)', { tag: '@task-
     const steps = how(page).getByRole('list', { name: 'How Xomoni works, step by step' }).getByRole('listitem');
     await expect(steps.getByRole('heading', { level: 3 })).toHaveText([
       'Your brand book',
-      'Your content strategy',
+      'Your plan',
       'Your publishing rhythm',
       'Your digital footprint',
       'Your values, in the world',

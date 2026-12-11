@@ -117,7 +117,8 @@ xomoni/
 │   ├── consent/              the informed-consent text
 │   ├── db/                   generated database types
 │   ├── entitlements/         plans, paid features, hasPlan()
-│   └── fluent-theme/         Xomoni's Fluent themes
+│   ├── fluent-theme/         Xomoni's Fluent themes (the site's Sky material ones at /sky)
+│   └── sky-material/         Sky material's tokens, CSS and icons
 ├── supabase/                 config.toml, migrations/, templates/, tests/database/
 ├── tooling/                  repository checks, verify, release, store, seeds, generators
 ├── docs/                     this document, architecture, ADRs, playbook, scenarios, reports
@@ -133,7 +134,7 @@ Every app, package, website module, extension area and `supabase/` has a `README
 | --- | --- | --- |
 | `apps/web` | `@xomoni/web` | `dev`, `build`, `start`, `typecheck` (`next typegen && tsc --noEmit`), `test` (Vitest with coverage), `test:e2e`, `test:e2e:extension`, `test:e2e:scale`, `test:e2e:release` |
 | `apps/extension` | `@xomoni/extension` (0.6.0) | `build` (`vite build && node scripts/build-content.mjs`), `build:store`, `watch`, `typecheck`, `test`, `icons`, `preview:ui`, `store:images` |
-| `packages/bridge`, `consent`, `entitlements`, `fluent-theme` | `@xomoni/*` | `typecheck`, `test` with a 100% coverage threshold |
+| `packages/bridge`, `consent`, `entitlements`, `fluent-theme`, `sky-material` | `@xomoni/*` | `typecheck`, `test` with a 100% coverage threshold |
 | `packages/db` | `@xomoni/db` | `gen` (regenerates the types from the local database), `typecheck` |
 
 Root scripts (run from the repository root):
@@ -307,10 +308,10 @@ Why the proxy answers 404s itself: under Cache Components, a page's own `notFoun
 ### 4.8 Styling, theming and the design system
 
 - **Fluent UI everywhere** ([ADR-0019](adr/0019-fluent-ui-everywhere.md)): components from `@fluentui/react-components`, styles with `makeStyles` and `tokens`, no literal colours, no Tailwind. Griffel renders styles on the server through `shared/ui/fluent-provider.tsx` (`useServerInsertedHTML`), and the dark theme's variables are written under `prefers-color-scheme: dark` so there is no flash.
-- **Themes** come from `@xomoni/fluent-theme` (brand blue ramp, light and dark, WCAG AA checked on every surface). The site follows the system's light or dark setting today; making it light by default, with Light, Dark or System chosen in the account, is in review ([#640](https://github.com/pirdehi/xomoni/issues/640)).
+- **Themes** come from `@xomoni/fluent-theme/sky`: Fluent on Sky material ([ADR-0064](adr/0064-sky-material-xomonis-own-design-system.md)), light and dark, WCAG AA checked on every surface. The extension keeps the main entry's brand-blue themes. The site follows the system's light or dark setting today; making it light by default, with Light, Dark or System chosen in the account, is in review ([#640](https://github.com/pirdehi/xomoni/issues/640)).
 - **The painting exception** ([ADR-0053](adr/0053-the-home-hero-is-a-painting.md), [ADR-0056](adr/0056-the-home-page-is-painted-throughout.md), [ADR-0058](adr/0058-a-sign-in-page-on-the-painting.md), [ADR-0059](adr/0059-sign-in-and-sign-up-in-a-window-over-the-page.md)): the home page, the services' pages and the sign-in windows are a server-rendered SVG painting from seeded geometry (`landing/domain/hero-scene.ts`, `day-sky.ts`, `steps-scene.ts`) styled with CSS Modules; only the motion control runs in the browser, with a pause button and `prefers-reduced-motion`.
-- **Fonts:** self-hosted with `next/font` (Geist and Geist Mono site-wide, Fraunces and Inter on the painting, 15 open-licensed families for brand books).
-- **Sky material:** the design system being drawn for the whole site (direction *Time of day*, fonts Gloock, Onest and Vazirmatn). Its rules, including the banned "AI default look", are in the console at `/product/sky-material` (data in `modules/admin/domain/materials.ts`). New UI follows those rules.
+- **Fonts:** self-hosted with `next/font`: Sky material's Gloock (display text, 32 px and up), Onest and Vazirmatn (Persian) site-wide, the painting included, and 15 open-licensed families for brand books. Code uses the system's monospace.
+- **Sky material:** Xomoni's design system ([ADR-0064](adr/0064-sky-material-xomonis-own-design-system.md), [spec](design/sky-material.md)), direction *Time of day*. Its tokens, CSS and icons are `@xomoni/sky-material`; its rules, including the banned "AI default look", are in the console at `/product/sky-material` (data in `modules/admin/domain/materials.ts`), and `npm run sky:check` fails on a new banned font, `backdrop-filter`, pill radius or 8/12/16/24 px radius against a baseline that only shrinks. New UI follows those rules.
 - **Accessibility:** every page is checked by axe in the browser tests (serious or critical violations fail), in light and dark; components use Fluent's accessible primitives, names and roles.
 
 ### 4.9 Configuration, environment variables and feature switches
@@ -532,10 +533,11 @@ The two apps never import each other ([`apps-are-independent`](ARCHITECTURE.md#7
 | [`@xomoni/bridge`](../packages/bridge/README.md) | The messages xomoni.com and the extension exchange in one browser, with strict parsers; `WEBSITE_ORIGIN`; the stores' fixed extension ids | Both |
 | [`@xomoni/consent`](../packages/consent/README.md) | The informed-consent text and phrase shown before an X account's first job | Both (and `/risks`, the README) |
 | [`@xomoni/entitlements`](../packages/entitlements/README.md) | Plans, the paid features, `hasPlan()` and `planAccess`, the 7-day offline grace, the `XOMONI_PAYWALL=off` build | Both |
-| [`@xomoni/fluent-theme`](../packages/fluent-theme/README.md) | Xomoni's Fluent UI themes: the brand ramp, light and dark, AA checked | Both |
+| [`@xomoni/fluent-theme`](../packages/fluent-theme/README.md) | Xomoni's Fluent UI themes: the brand ramp, light and dark, AA checked (the extension); Sky material's, at `/sky` (the website) | Both |
+| [`@xomoni/sky-material`](../packages/sky-material/README.md) | Sky material's tokens as TypeScript and as `sky.css` custom properties, the squircle and grain helpers, the contrast check and the icons | The website |
 | [`@xomoni/db`](../packages/db/README.md) | The generated `Database` type and row aliases | The website's adapters only |
 
-The four hand-written packages are pure and tested at 100% coverage.
+The five hand-written packages are pure and tested at 100% coverage.
 
 ## 8. External services
 

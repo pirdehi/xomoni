@@ -744,7 +744,7 @@ Visual changes are approved on the branch's Vercel preview before they merge.
 ### 12.2 The website: Vercel
 
 - Vercel's **Git integration** deploys; no workflow does. Root Directory `apps/web`; Vercel installs from the monorepo root.
-- `apps/web/vercel.json`'s `ignoreCommand` skips the build unless the push changed the website, `packages/`, the root `package.json`, the lockfile or `tsconfig.base.json` (`tooling/vercel.test.mjs` keeps the list complete), so extension-only or docs-only pushes don't use up deployments.
+- `apps/web/vercel.json`'s `ignoreCommand` skips the build unless something changed since the branch's last deployment (`VERCEL_GIT_PREVIOUS_SHA`, falling back to the last commit) in the website, `packages/`, the root `package.json`, the lockfile or `tsconfig.base.json` (`tooling/vercel.test.mjs` keeps the list complete), so extension-only or docs-only pushes don't use up deployments.
 - Environment variables are set in the Vercel project, separately for Production and Preview (§4.9). Switches read only from the environment (`BRAND_BOOK`, `BILLING_PAGES`) take effect with the next deployment.
 - Keep the **Vercel Toolbar off** for Production and Preview (it breaks Trusted Types).
 - Logs: Vercel's runtime logs (CSP violations appear as `csp violation` lines). There is no log drain or alerting on the current plan.

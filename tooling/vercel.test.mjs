@@ -15,11 +15,23 @@ const tsconfig = readFileSync(join(ROOT, 'apps/web/tsconfig.json'), 'utf8');
 /** The paths after `--` in the ignore command, relative to apps/web (Vercel's Root Directory). */
 function watched() {
   const command = config.ignoreCommand;
-  assert.match(command, /^git diff --quiet HEAD\^ HEAD -- /, 'exit 0 (skip) only when the diff is empty');
+  assert.match(
+    command,
+    /^git diff --quiet \$\{VERCEL_GIT_PREVIOUS_SHA:-HEAD\^\} HEAD -- /,
+    'exit 0 (skip) only when nothing changed since the last deployment of the branch',
+  );
   return command.split(' -- ')[1].trim().split(/\s+/);
 }
 
 describe('Vercel builds the website only when it changed (#331)', () => {
+  it('compares with the last deployment of the branch, not the last commit alone (#654)', () => {
+    // A push of several commits whose last touches only docs once skipped a preview whose website had changed
+    // (#647): HEAD^ sees the last commit alone. Vercel gives the last deployed commit in VERCEL_GIT_PREVIOUS_SHA;
+    // HEAD^ stays the fallback for a branch's first deployment. A commit the shallow clone lacks makes git fail,
+    // which is a non-zero exit: Vercel builds.
+    assert.ok(config.ignoreCommand.startsWith('git diff --quiet ${VERCEL_GIT_PREVIOUS_SHA:-HEAD^} HEAD -- '));
+  });
+
   it('watches the app itself, the shared packages, the lockfile and the base tsconfig', () => {
     const paths = watched();
     for (const path of ['.', '../../packages', '../../package.json', '../../package-lock.json'])

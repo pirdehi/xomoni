@@ -56,7 +56,8 @@ describe('Fluent restyled as Sky material (ADR-0064)', () => {
     expect(light.colorStatusDangerForeground1).toBe(SKY_HOURS.dusk.deep);
     expect(dark.colorStatusSuccessBackground1).toBe(SKY_DARK.hours.meadow);
     expect(dark.colorStatusSuccessForeground1).toBe(SKY_HOURS.meadow.wash);
-    expect(dark.colorStatusDangerBackground3).toBe(SKY_DANGER);
+    expect(dark.colorStatusDangerBackground3).toBe(SKY_HOURS.dusk.wash);
+    expect(light.colorStatusDangerBackground3).toBe(SKY_DANGER);
   });
 
   it.each([
@@ -159,7 +160,17 @@ describe('Fluent restyled as Sky material (ADR-0064)', () => {
             theme[`colorStatus${status}Background1` satisfies keyof Theme],
           ),
         ).toBeGreaterThanOrEqual(WCAG_AA_TEXT);
-      expect(contrastRatio('#FFFFFF', theme.colorStatusDangerBackground3)).toBeGreaterThanOrEqual(WCAG_AA_TEXT);
+      // The words on a filled status, as the site's danger buttons draw them: at rest, hovered (onto the status's own
+      // colour) and pressed (#648 found night on the deep red in dark).
+      for (const ground of [
+        theme.colorStatusDangerBackground3,
+        theme.colorStatusDangerBackground3Hover,
+        theme.colorStatusDangerBackground3Pressed,
+        theme.colorStatusDangerForeground1,
+        theme.colorStatusSuccessBackground3,
+        theme.colorStatusWarningBackground3,
+      ])
+        expect(contrastRatio(theme.colorNeutralForegroundOnBrand, ground), ground).toBeGreaterThanOrEqual(WCAG_AA_TEXT);
     },
   );
 

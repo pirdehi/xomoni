@@ -248,9 +248,13 @@ export function skyLightTheme(fontFamily: string = SKY_FONTS.ui): Theme {
   };
 }
 
-/** A status at night: the hour's night wash behind its light colour (the day's wash), a solid fill of the deep tone. */
-const darkStatus = (name: 'Success' | 'Warning' | 'Danger', hour: SkyHour, night: string, solid = hour.deep) =>
-  status(name, { background: night, text: hour.wash, border: hour.wash, solid });
+/**
+ * A status at night: the hour's night wash behind its light colour (the day's wash), and a solid fill of that light
+ * colour, as the primary action is a mist fill: words on a fill are night in dark (`colorNeutralForegroundOnBrand`), so a
+ * deep fill would lose them.
+ */
+const darkStatus = (name: 'Success' | 'Warning' | 'Danger', hour: SkyHour, night: string) =>
+  status(name, { background: night, text: hour.wash, border: hour.wash, solid: hour.wash });
 
 /**
  * xomoni.com in dark, only ever a signed-in person's choice: a night ground with two surfaces above it and a line,
@@ -372,8 +376,11 @@ export function skyDarkTheme(fontFamily: string = SKY_FONTS.ui): Theme {
 
     ...darkStatus('Success', SKY_HOURS.meadow, hours.meadow),
     ...darkStatus('Warning', SKY_HOURS.noon, hours.noon),
-    ...darkStatus('Danger', SKY_HOURS.dusk, hours.dusk, SKY_DANGER),
-    colorStatusDangerBackground3Hover: SKY_HOURS.dusk.deep,
-    colorStatusDangerBackground3Pressed: SKY_HOURS.dusk.deep,
+    ...darkStatus('Danger', SKY_HOURS.dusk, hours.dusk),
+    colorStatusDangerBackground3Hover: SKY_HOURS.dusk.wash,
+    colorStatusDangerBackground3Pressed: SKY_HOURS.dusk.wash,
+    // Fluent's filled badges put night words on these, as on the status fills.
+    colorPaletteRedBackground3: SKY_HOURS.dusk.wash,
+    colorPaletteGreenBackground3: SKY_HOURS.meadow.wash,
   };
 }

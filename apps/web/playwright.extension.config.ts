@@ -1,4 +1,6 @@
 import { defineConfig } from '@playwright/test';
+import path from 'node:path';
+import { partFiles } from './e2e/support/part-files';
 import { browsersToTest } from './e2e/support/projects';
 import { runAtNight } from './e2e/support/time-of-day';
 
@@ -14,6 +16,8 @@ runAtNight();
  */
 export default defineConfig({
   testDir: 'e2e/extension',
+  // In CI, only this part's files (#657): tooling/e2e-shard.mjs balances the parts by each file's duration.
+  testMatch: partFiles(path.join(__dirname, 'e2e/extension')),
   globalSetup: './e2e/support/build-extension.ts',
   // Beside the website's run's (`test-results/website`): CI runs both at once (#404), and each empties its own.
   outputDir: 'test-results/extension',

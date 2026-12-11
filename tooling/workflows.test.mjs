@@ -173,8 +173,14 @@ describe('the browser tests, in parts behind the e2e and e2e-edge gates (#412, #
         job,
         new RegExp(`^ {8}include: \\$\\{\\{ fromJSON\\(needs\\.changes\\.outputs\\.${matrix}\\) \\}\\}$`, 'm'),
       );
-      assert.match(job, /if \[ "\$SUITE" = website \]; then npx playwright test --shard="\$SHARD"/);
-      assert.match(job, /else npx playwright test -c playwright\.extension\.config\.ts --shard="\$SHARD"; fi/);
+      // Each part's files come from tooling/e2e-shard.mjs, balanced by duration (#657), never Playwright's --shard.
+      assert.match(
+        job,
+        /E2E_FILES="\$\(node \.\.\/\.\.\/tooling\/e2e-shard\.mjs "\$SUITE" "\$SHARD"\)"\n\s+export E2E_FILES/,
+      );
+      assert.match(job, /if \[ "\$SUITE" = website \]; then npx playwright test\n/);
+      assert.match(job, /else npx playwright test -c playwright\.extension\.config\.ts; fi/);
+      assert.doesNotMatch(job, /--shard/);
       assert.match(job, /SUITE: \$\{\{ matrix\.suite \}\}\n\s+SHARD: \$\{\{ matrix\.shard \}\}/);
       // Each website shard starts a Supabase of its own; the extension's need none.
       assert.equal((job.match(/^ {8}if: matrix\.suite == 'website'$/gm) ?? []).length, 2);

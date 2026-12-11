@@ -4,6 +4,7 @@ import { type Project, defineConfig, devices } from '@playwright/test';
 import { TEST_EXTENSION_ID } from './e2e/support/fixed-id';
 import { FAKE_POLAR_PORT, NO_REAL_POLAR } from './e2e/support/polar';
 import { TEST_ACCESS_TOKEN, TEST_FOUNDING_DISCOUNT, TEST_PRODUCTS, TEST_WEBHOOK_SECRET } from './test/fakes/polar';
+import { partFiles } from './e2e/support/part-files';
 import { type BrowserName, browsersToTest } from './e2e/support/projects';
 
 /**
@@ -105,6 +106,8 @@ const PROJECTS: Record<BrowserName, Project> = {
 
 export default defineConfig({
   testDir: 'e2e',
+  // In CI, only this part's files (#657): tooling/e2e-shard.mjs balances the parts by each file's duration.
+  testMatch: partFiles(path.join(__dirname, 'e2e')),
   // A project's own testIgnore replaces this one, so each of Edge and Chrome lists it again.
   testIgnore: [EXTENSION, RELEASE],
   // Folders of its own: CI runs the extension's tests at the same time (#404), and each run empties its own folders.

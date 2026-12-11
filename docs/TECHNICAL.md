@@ -141,7 +141,7 @@ Root scripts (run from the repository root):
 
 | Script | What it does |
 | --- | --- |
-| `npm run verify` | The full local gate, the same checks as CI's `verify` job ([§11.2](#112-the-local-gate)) |
+| `npm run verify` | The full local gate, all CI's `verify` runs, the website's build included; `-- --group <part>` runs one of CI's parts ([§11.2](#112-the-local-gate)) |
 | `npm run verify:changed` | The fast gate the pre-push hook runs: only what the changed files can break |
 | `npm run lint` / `format` / `format:check` | ESLint with `--max-warnings=0`; Prettier write / check |
 | `npm run typecheck` / `test` / `build` | Each workspace's script |
@@ -150,8 +150,11 @@ Root scripts (run from the repository root):
 | `npm run readme` / `readme:check` | Writes / checks both READMEs' generated blocks from `docs/features.json` |
 | `npm run tests:check` | Every source file is imported by at least one test |
 | `npm run scenarios:check` | The user-scenario files and their linked Playwright tests |
+| `npm run sky:check` | Sky material's banned defaults (fonts, glass, pills, stock radii) in the website's styles, against `tooling/sky-defaults-baseline.json` |
 | `npm run test:tooling` | `node --test 'tooling/*.test.mjs'` |
 | `npm run remote-code:check` | Builds the extension and fails on any remotely hosted or string-evaluated code |
+| `npm run release:dry-run` | `release.mjs check` and `package` on the extension's build: versions agree, the changelog has the section, the zips package |
+| `npm run store:dry-run` | Builds the store build, checks it for remote code, packages it beside the zips, then rebuilds the default build into `apps/extension/dist` |
 | `npm run technical-doc` | Writes this document into the console's copy (`apps/web/src/modules/admin/server/technical-doc-source.ts`) |
 
 ### 3.3 Generated files: never edit by hand
@@ -160,6 +163,7 @@ Root scripts (run from the repository root):
 | --- | --- | --- |
 | `packages/db/src/database.types.ts` | `npm run gen -w @xomoni/db` (Supabase CLI against the local database) | CI's `database` job fails on drift |
 | The blocks between `BEGIN GENERATED` / `END GENERATED` in `README.md` and `README.fa.md` | `npm run readme` from `docs/features.json` and `CHANGELOG.md` | `npm run readme:check` |
+| `tooling/e2e-durations.json` | `gh run view <run id> --log \| node tooling/e2e-durations.mjs`, from a run on `main` that ran every part, when the shards drift apart | `tooling/e2e-shards.test.mjs` (most spec files have a duration; every part has a file) |
 | `apps/web/src/modules/landing/domain/hero-traveller-art.ts` | `node tooling/hero-traveller.mjs` | `tooling/hero-traveller.test.mjs` |
 | Icons, `apps/web/public/omoni.svg`, `apps/web/public/brand-kit/*` | `npm run icons -w @xomoni/extension` (`apps/extension/scripts/icon.mjs`) | `tooling/brand.test.mjs` |
 | `apps/web/src/modules/admin/server/technical-doc-source.ts` | `npm run technical-doc` from this file | `tooling/technical-doc.test.mjs` and a unit test |
@@ -303,7 +307,7 @@ Why the proxy answers 404s itself: under Cache Components, a page's own `notFoun
 - **No raw HTML:** ESLint bans `dangerouslySetInnerHTML` in the website; Markdown and SVG are rendered from typed data.
 - **Origin checks** on state-changing route handlers (`shared/http/same-origin.ts`).
 - **Rate limits** per person, IP or link on the brand routes and actions (answers 120/min, AI requests 12/min, coach 10/min, rater links, exports 5 per 10 minutes, billing *Refresh* 1/min). They are in-memory per server instance; the database's limits (daily AI budget, link caps) are the real backstop.
-- **Secrets never reach the browser:** CI's `check-browser-bundle.mjs` fails when a server secret's name or value appears in `.next/static`.
+- **Secrets never reach the browser:** `check-browser-bundle.mjs`, the last step of `npm run verify` (so of CI), fails when a server secret's name or value appears in `.next/static`.
 
 ### 4.8 Styling, theming and the design system
 
@@ -610,7 +614,7 @@ npm run test:e2e:extension -w @xomoni/web               # the extension in a rea
 XOMONI_E2E_BROWSERS=msedge npm run test:e2e -w @xomoni/web   # the same in Edge
 ```
 
-Locally the website's browser tests run `next dev`; CI runs a production build (`next build && next start`). The extension's browser tests run at a simulated night (`TZ`), so a test that starts a job must turn active hours off.
+Locally the website's browser tests run `next dev`; CI builds the site for production once, in `build-site`, and each website shard runs `next start` on that build (§11.3). The extension's browser tests run at a simulated night (`TZ`), so a test that starts a job must turn active hours off.
 
 ## 11. CI/CD
 
@@ -621,14 +625,14 @@ Locally the website's browser tests run `next dev`; CI runs a production build (
                 │
                 ▼
          pull request on GitHub
-                │   ci.yml: verify + builds · database · changes · e2e (shards) · e2e-edge (gate)
+                │   ci.yml: verify (4 parts, builds included) · database · changes · build-site · e2e (shards) · e2e-edge (gate)
                 │   pr-policy.yml: pr-policy · dependency-review
                 │   Vercel: preview deployment of the branch (when the website changed)
                 ▼
          all required checks green ──▶ squash merge to main (protected, no bypass)
                 │
-                ├──▶ Vercel builds and deploys xomoni.com (production)
-                ├──▶ ci.yml again on main: everything, Chromium and Edge
+                ├──▶ Vercel builds and deploys xomoni.com (production), live in about a minute
+                ├──▶ ci.yml again on main: everything, Chromium and Edge, at most 9 parts at once, never cancelled
                 ├──▶ by hand: supabase db push / config push (when supabase/ changed)
                 │
                 ├──▶ nightly.yml 02:23 UTC: full CI + npm audit, one issue while red
@@ -638,57 +642,81 @@ Locally the website's browser tests run `next dev`; CI runs a production build (
 
 Everything runs on GitHub-hosted `ubuntu-latest` runners with Node 22. Every action is **pinned to a full commit SHA** (only `actions/*`, `github/*` and `supabase/setup-cli` are allowed; `tooling/workflows.test.mjs` enforces it), every checkout uses `persist-credentials: false`, workflow inputs reach scripts only through `env:`, and workflows start with no permissions, granting each job only what it needs. Dependabot opens weekly npm (minor and patch grouped) and Actions updates; CodeQL runs as GitHub's default setup.
 
+The account runs at most **20 jobs at once** across every workflow, and a pull request asks for about 15. How long each stage takes, where the time goes and the rules that keep the queue short are in [DELIVERY.md](DELIVERY.md).
+
 ### 11.2 The local gate
 
 `npm install` points git at [`.githooks`](../.githooks/pre-push) (`tooling/install-git-hooks.mjs`, skipped on CI and Vercel). The **pre-push hook** clears the `GIT_*` variables (tests that run git in a temporary folder must never reach the real repository), then runs `npm run verify:changed`, or the full suite with `XOMONI_FULL_VERIFY=1 git push`.
 
-`npm run verify` (`tooling/verify.mjs`) is the **full suite**, the same as CI's `verify` job, in order, stopping at the first failure:
+`npm run verify` (`tooling/verify.mjs`, steps and groups in `tooling/verify-suite-lib.mjs`) is the **full suite**, all CI's `verify` runs, in order, stopping at the first failure. CI runs it in four parts side by side, one per group (`npm run verify -- --group <part>`, #662); each step is in exactly one group:
 
-| # | Step | Script |
-| --- | --- | --- |
-| 1 | Formatting | `format:check` |
-| 2 | Lint and code documentation (TSDoc on every export) | `lint` |
-| 3 | Types | `typecheck` |
-| 4 | Architecture rules | `arch` |
-| 5 | Documentation | `docs:check` |
-| 6 | README from the feature registry | `readme:check` |
-| 7 | Test presence | `tests:check` |
-| 8 | User scenarios | `scenarios:check` |
-| 9 | Tooling tests | `test:tooling` |
-| 10 | No remote code in the extension's build | `remote-code:check` |
-| 11 | Unit tests and coverage | `test` |
+| # | Step | Script | CI part |
+| --- | --- | --- | --- |
+| 1 | Formatting | `format:check` | `checks` |
+| 2 | Lint and code documentation (TSDoc on every export) | `lint` | `lint` |
+| 3 | Types | `typecheck` | `checks` |
+| 4 | Architecture rules | `arch` | `checks` |
+| 5 | Documentation | `docs:check` | `checks` |
+| 6 | README from the feature registry | `readme:check` | `checks` |
+| 7 | Test presence | `tests:check` | `checks` |
+| 8 | User scenarios | `scenarios:check` | `checks` |
+| 9 | Sky material: no banned defaults (ADR-0064) | `sky:check` | `checks` |
+| 10 | Tooling tests | `test:tooling` | `checks` |
+| 11 | No remote code in the extension's build | `remote-code:check` | `checks` |
+| 12 | Release dry run | `release:dry-run` | `checks` |
+| 13 | Store build dry run | `store:dry-run` | `checks` |
+| 14 | Unit tests and coverage, one step per workspace with tests | `test -w <workspace>` | `web-unit` for `apps/web`, `unit` for the others |
+| 15 | Website build (`next build`, which type-checks the e2e tests too) | `build -w @xomoni/web` | `checks` |
+| 16 | No server secret in the browser bundle (#421) | `node tooling/check-browser-bundle.mjs` | `checks` |
 
-`npm run verify:changed` is the **fast mode**, scoped to the files changed since the merge base with `origin/main` (uncommitted and untracked included, `tooling/verify-changed-lib.mjs`): Prettier and ESLint on the changed files, `tsc` for the workspaces a change reaches, always the architecture, docs, README, test-presence and scenario checks, only the tooling tests that read a changed file, the remote-code check when the extension is reached, and `vitest related` without coverage. A change to `package.json` or the lockfile runs the full suite. A docs-only push takes seconds. What it can miss (a type-aware lint error in an unchanged file, a coverage drop), CI catches. `git push --no-verify` skips the hook; CI still runs everything.
+Steps 15 and 16 run with CI's public placeholders (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`; `WEB_BUILD_ENV` in `tooling/verify-changed-lib.mjs`), which win over `apps/web/.env.local`. `next build` writes `.next`, apart from `next dev`'s `.next/dev`, so a running dev server is not disturbed.
+
+`npm run verify:changed` is the **fast mode**, scoped to the files changed since the merge base with `origin/main` (uncommitted and untracked included, `tooling/verify-changed-lib.mjs`): Prettier and ESLint on the changed files, `tsc` for the workspaces a change reaches, always the architecture, docs, README, test-presence, scenario and Sky material checks, only the tooling tests that read a changed file, the remote-code check and the release and store build dry runs when the extension is reached (or the release scripts or `CHANGELOG.md` changed), `vitest related` without coverage, and the website's build and bundle check when anything it is built from changed: `apps/web/`, `packages/`, `tsconfig.base.json`, the paths `apps/web/vercel.json` deploys for (`tooling/vercel.test.mjs` keeps the two lists equal), or the check itself. Otherwise those steps are skipped, with the reason in the summary. A change to `package.json` or the lockfile runs the full suite. A docs-only push takes seconds. What it can miss (a type-aware lint error in an unchanged file, a coverage drop), CI catches. `git push --no-verify` skips the hook; CI still runs everything.
 
 ### 11.3 `ci.yml`: the checks on every pull request and on `main`
 
-Triggers: every pull request, every push to `main`, a merge queue (inactive: a user-owned repository can't have one), and calls from `release.yml` and `nightly.yml`. Concurrency cancels a superseded run of the same ref.
+Triggers: every pull request, every push to `main`, a merge queue (inactive: a user-owned repository can't have one), and calls from `release.yml` and `nightly.yml`. Concurrency cancels a superseded run of the same ref, except on `main`, where a newer push waits behind the run in progress (#660).
 
 | Job | What it does |
 | --- | --- |
-| `verify` | `npm ci` → `npm run verify` (the full suite) → the extension's build → `release.mjs check` and `package` (the release dry run) → the store build, its remote-code check and `package-store` → the website's production build → `check-browser-bundle.mjs` (no server secret in the browser bundle). Public placeholders stand in for the environment. |
-| `database` | Supabase CLI 2.116.0: `supabase db start` (every migration on a fresh database) → `supabase db lint --level warning --fail-on warning` → `supabase test db` (pgTAP) → regenerate `@xomoni/db`'s types and fail on any diff. |
-| `changes` | `tooling/ci-changes.mjs` decides which browser suites the change can affect (§11.4). |
-| `e2e (<part>)` | The matrix of parts: the website's suite in 8 shards (each with its own `supabase start`, without Studio and the unused services) and the extension's in 3 shards × 4 workers, in Chromium. The HTML report is uploaded on failure (7 days). |
+| `verify (<part>)` | Four parts side by side, `checks`, `lint`, `unit` and `web-unit`, each `npm ci` → `npm run verify -- --group <part>` and nothing else, so together they run exactly what a laptop's `npm run verify` runs (§11.2): the checks, the extension's build with the remote-code check, the release dry run (`release.mjs check` and `package`), the store build dry run (its remote-code check and `package-store`), the unit tests per workspace with their coverage thresholds, the website's production build and `check-browser-bundle.mjs` (no server secret in the browser bundle). `lint` (2–3 min), the extension's and the packages' unit tests (`unit`, 2–2.5 min) and the website's (`web-unit`, 3–3.5 min, the slowest) have a part each, everything else shares `checks` (2–2.5 min); about 4 minutes in all, from 9.5 as one job (#662). Public placeholders stand in for the environment. `tooling/workflows.test.mjs` keeps each part to those two commands and the matrix equal to the groups; `tooling/verify-suite.test.mjs` proves every step is in exactly one group. |
+| `verify` | The gate branch protection requires: it runs even when a part failed or was cancelled (`if: always()`), and passes only when every part passed. |
+| `database-checks` | Supabase CLI 2.116.0: `supabase db start` (every migration on a fresh database) → `supabase db lint --level warning --fail-on warning` → `supabase test db` (pgTAP) → regenerate `@xomoni/db`'s types and fail on any diff. On a pull request only when it changes `supabase/`, `packages/db/`, `ci.yml`, the root package files or Prettier's config (`tooling/ci-database-lib.mjs`, decided by `changes`); always on `main`, nightly and releases. (#665) |
+| `database` | The gate branch protection requires, as `e2e` is of the shards: it runs even when `database-checks` failed, was cancelled or was skipped (`if: always()`), and passes only when the checks passed, or when `changes` said this run didn't need them. |
+| `changes` | `tooling/ci-changes.mjs` decides which browser-test spec files the change can affect, and in how many parts (§11.4). Node's built-ins only, on a sparse checkout of `tooling/` and `apps/web/`. It also decides whether the database checks run (`tooling/ci-database-lib.mjs`). |
+| `build-site` | When a website shard runs: the website's production build, once, with the browser tests' variables (`playwright.build.config.ts`, `e2e/support/site-env.ts`), `check-browser-bundle.mjs` (no server secret in the browser bundle), and `.next` uploaded for the shards (#590). After `npm ci`, and before the build, it keeps `node_modules` in the Actions cache for the lockfile and Node, which `database-checks` and the shards restore instead of running `npm ci` (#665). |
+| `e2e (<part>)` | The matrix of parts, in Chromium: on a push to `main`, the website's suite in 8 shards (each with its own `supabase start`, without Studio and the unused services) and the extension's in 3 shards × 4 workers; on a pull request, the files its change can affect, in parts sized to them (§11.4). Each part runs the files of its matrix row (`matrix.files`, passed as `E2E_FILES`), balanced by each file's duration in `tooling/e2e-durations.json`, so the parts end together rather than one taking twice another (#657; `tooling/e2e-shard.mjs` prints the same split of a full run). The website's shards start the build `build-site` made (`XOMONI_E2E_PREBUILT=1`, refused if it was built for another stack). They start Supabase first, in the background, beside the install, the download and Chromium's, with its ports reserved from outgoing connections and `storage-api` pulled beside the other images, and wait for it before the tests (#665); `node_modules` comes from `build-site`'s cache. Chromium is cached by Playwright's version, its system packages installed with three tries. On a push to `main`, at most six parts at once (#660). The HTML report is uploaded on failure (7 days). |
 | `e2e` | A gate that passes only when every part passed, or when no part was needed. It exists because a skipped required check would count as passed. |
-| `e2e-edge (<part>)`, `e2e-edge` | The same in Microsoft Edge, and its gate. On a pull request it plans no parts and passes; on `main`, nightly and releases it runs everything ([ADR-0055](adr/0055-faster-ci-changed-areas-edge-on-main-merge-queue.md)). |
+| `e2e-edge (<part>)`, `e2e-edge` | The same in Microsoft Edge, and its gate. On a pull request it plans no parts and passes; on `main`, nightly and releases it runs everything ([ADR-0055](adr/0055-faster-ci-changed-areas-edge-on-main-merge-queue.md)), on `main` at most three parts at once (#660), and a failure there says *Edge failed on main after the merge*. |
 
 Required checks on `main`: `verify`, `database`, `e2e`, `e2e-edge`, `pr-policy`, `dependency-review`, plus no CodeQL alert at high or above.
 
 ### 11.4 Which browser tests a pull request runs
 
-`tooling/ci-changes-lib.mjs`, first match wins for each changed file:
+A pull request runs only the spec files its change can affect (#664, ADR-0055 decision 17); a push to `main`, the nightly run and a release run every file of both suites in both browsers. `tooling/ci-changes.mjs` reads the changed files (`git diff <base>...<head>`) and the graph of `apps/web` (`tooling/e2e-affected-lib.mjs`):
+
+- **The import graph.** Every file under `apps/web/src`, `e2e` and `test` (not `fixtures/`) and the configs at `apps/web`'s top, with their `import`, `export … from`, `import()`, `require()` and CSS `@import`, through the `@/` and `@test/` aliases and relative paths. A changed file reaches every file that imports it, directly or not.
+- **Routes.** From the App Router's files: `page` and `route` (and `sitemap`, `robots`) at their address, route groups and slots left out, an intercepting route (`@auth/(.)login`) at the address it shows. A `layout`, `template`, `loading`, `error`, `not-found`, `default` or icon reaches every page in its folder.
+- **Spec files.** A spec file visits the routes named by the strings, templates and regular expressions in it and in what it uses of the helpers and modules it imports (each file cut into its top-level statements: the ones declaring the names it imports, what those use, and those that run when the file loads) (`page.goto('/brand')`, `` `/brand/tests/${id}` ``, `toHaveURL(/\/welcome$/)`, `?next=%2Fdashboard`). A page calls the handlers (`route.ts`) its own modules name, so a handler's change reaches the spec files that visit those pages. Links between pages are not followed: they would lead every page everywhere.
+- **Selection.** A spec file runs when it changed, when it imports a changed file, or when it visits a route a changed file reaches. The website's spec files that name no route run for every change that reaches a page. A unit test (`*.test.ts(x)`) and documentation run nothing; a deleted spec file runs nothing.
+
+What runs a suite whole:
 
 | Changed path | Suites |
 | --- | --- |
-| `docs/**`, any `*.md` outside a `fixtures/` folder | None |
+| The root layout and what it imports, `@auth/default.tsx` (any slot's non-page file at the root), the root's icons | Website |
+| `src/proxy.ts`, `src/instrumentation*`, `src/shared/**` and what it imports, `next.config.*` | Website |
+| A file under `src/` that reads `process.env` (a flag or a setting) | Website |
+| Any file under `src/` while one there loads a module by a computed name (`import(name)`) | Website |
+| `playwright.config.ts` and what it imports; `playwright.extension.config.ts` and what it imports | Its suite |
+| A file under `apps/web` the graph has no text for (`public/`, fixtures, a deleted module) or that reaches no page and no spec file | By the rules below |
 | `apps/web/e2e/extension/**` | Extension |
 | `apps/web/e2e/support/`, `e2e/fixtures/`, `playwright*`, `apps/web/package.json`, `apps/web/tsconfig.json` | Both |
 | Other `apps/web/**` | Website |
 | `apps/extension/**` | Extension |
 | Anything else (`packages/`, `supabase/`, the lockfile, root configs, `.github/`, `tooling/`) | Both |
 
-A pull request runs the selected suites in Chromium only; a push to `main`, the nightly run and a release run both suites in both browsers. If the diff can't be read, both suites run.
+The number of parts: the selected files' recorded seconds (a new file counts as the median, a test that runs alone once per worker) divided by `WORKERS` (`tooling/ci-changes-lib.mjs`: the website's `WEBSITE_WORKERS`, the extension's 4) and by `PART_SECONDS` (270), rounded up, at least 1 and at most the suite's `SHARDS` (8 and 3). Each part's files are `balance`d by duration and written into the matrix row (`files`), which the part passes to Playwright as `E2E_FILES`; an empty list is refused, as it would mean every file. A pull request runs in Chromium only. If the diff can't be read, both suites run whole. The job's summary lists each selected file and why (which changed file reached it), or why a suite runs whole, and that the rest run on `main` after the merge.
 
 ### 11.5 `pr-policy.yml`: the pull request's own rules
 
@@ -745,7 +773,7 @@ Visual changes are approved on the branch's Vercel preview before they merge.
 ### 12.2 The website: Vercel
 
 - Vercel's **Git integration** deploys; no workflow does. Root Directory `apps/web`; Vercel installs from the monorepo root.
-- `apps/web/vercel.json`'s `ignoreCommand` skips the build unless the push changed the website, `packages/`, the root `package.json`, the lockfile or `tsconfig.base.json` (`tooling/vercel.test.mjs` keeps the list complete), so extension-only or docs-only pushes don't use up deployments.
+- `apps/web/vercel.json`'s `ignoreCommand` skips the build unless something changed since the branch's last deployment (`VERCEL_GIT_PREVIOUS_SHA`, falling back to the last commit) in the website, `packages/`, the root `package.json`, the lockfile or `tsconfig.base.json` (`tooling/vercel.test.mjs` keeps the list complete), so extension-only or docs-only pushes don't use up deployments.
 - Environment variables are set in the Vercel project, separately for Production and Preview (§4.9). Switches read only from the environment (`BRAND_BOOK`, `BILLING_PAGES`) take effect with the next deployment.
 - Keep the **Vercel Toolbar off** for Production and Preview (it breaks Trusted Types).
 - Logs: Vercel's runtime logs (CSP violations appear as `csp violation` lines). There is no log drain or alerting on the current plan.

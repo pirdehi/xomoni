@@ -1,8 +1,9 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { addDevice, createConfirmedUser } from './support/admin';
 import { brandBookOff } from './support/brand';
 import { PASSWORD, signIn, uniqueEmail, signInToDashboard } from './support/flows';
+import { hydrated } from './support/hydration';
 import { expect, test } from './support/test';
 
 // The dashboard on xomoni.com (docs/scenarios/245-website-dashboard.md, #245, #248, #345): every place at its own
@@ -91,6 +92,8 @@ const sidebar = (page: Page) => page.getByRole('navigation', { name: 'Dashboard'
 const phoneBar = (page: Page) => page.getByRole('navigation', { name: 'Dashboard, on a phone' });
 const accountPicker = (page: Page) => page.getByRole('combobox', { name: 'X account' });
 const periodPicker = (page: Page) => page.getByRole('combobox', { name: 'Period' });
+/** Chooses `value` in `picker` once React drives it: chosen before, the page changes nothing (#651). */
+const pick = async (picker: Locator, value: string) => (await hydrated(picker)).selectOption(value);
 const jobs = (page: Page) => page.getByRole('region', { name: 'Jobs' }).getByRole('listitem');
 const title = (page: Page, name: string) => page.getByRole('heading', { level: 1, name, exact: true });
 
@@ -130,7 +133,7 @@ test.describe('the dashboard on xomoni.com', { tag: '@task-245' }, () => {
     await page.goto('/dashboard/activity');
     await expect(accountPicker(page).getByRole('option')).toHaveText(['All accounts', '@ada', '@bob']);
     await expect(jobs(page)).toHaveCount(2);
-    await accountPicker(page).selectOption('ada');
+    await pick(accountPicker(page), 'ada');
     await expect(page).toHaveURL(/\/dashboard\/activity\?account=ada$/);
     await expect(jobs(page)).toHaveCount(1);
     await expect(jobs(page).first()).toContainText('Delete posts before 2024');
@@ -142,7 +145,7 @@ test.describe('the dashboard on xomoni.com', { tag: '@task-245' }, () => {
     await withJobs(page);
     await page.goto('/dashboard/activity?account=ada');
     await expect(jobs(page)).toHaveCount(1);
-    await periodPicker(page).selectOption('90d');
+    await pick(periodPicker(page), '90d');
     await expect(page).toHaveURL(/\/dashboard\/activity\?account=ada&period=90d$/);
     await expect(jobs(page)).toHaveCount(2);
     await expect(jobs(page).nth(1)).toContainText('Unlike before 2022');
@@ -189,7 +192,7 @@ test.describe('the dashboard on xomoni.com', { tag: '@task-245' }, () => {
     await expect(accountPicker(page)).toHaveValue('cy');
     await expect(accountPicker(page).locator('option:checked')).toHaveText('@cy');
     await expect(page.getByText('No jobs in this period.', { exact: false })).toBeVisible();
-    await accountPicker(page).selectOption('');
+    await pick(accountPicker(page), '');
     await expect(jobs(page)).toHaveCount(2);
   });
 
@@ -298,9 +301,9 @@ test.describe('the dashboard on xomoni.com', { tag: '@task-245' }, () => {
   test('S245-17 back to all accounts and the last 30 days, the address is plain again', async ({ page }) => {
     await withJobs(page);
     await page.goto('/dashboard/activity?account=bob&period=12m');
-    await accountPicker(page).selectOption('');
+    await pick(accountPicker(page), '');
     await expect(page).toHaveURL(/\/dashboard\/activity\?period=12m$/);
-    await periodPicker(page).selectOption('30d');
+    await pick(periodPicker(page), '30d');
     await expect(page).toHaveURL(/\/dashboard\/activity$/);
     await expect(jobs(page)).toHaveCount(2);
   });
@@ -309,9 +312,9 @@ test.describe('the dashboard on xomoni.com', { tag: '@task-245' }, () => {
     await fresh(page);
     await sidebar(page).getByRole('link', { name: 'Reports' }).click();
     await expect(title(page, 'Reports')).toBeVisible();
-    await periodPicker(page).selectOption('7d');
+    await pick(periodPicker(page), '7d');
     await expect(page).toHaveURL(/\?period=7d$/);
-    await periodPicker(page).selectOption('90d');
+    await pick(periodPicker(page), '90d');
     await expect(page).toHaveURL(/\?period=90d$/);
     await page.goBack();
     await expect(title(page, 'Overview')).toBeVisible();

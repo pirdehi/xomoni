@@ -38,6 +38,8 @@
     "sky:check": "node tooling/check-sky-defaults.mjs",
     "test:tooling": "node --test 'tooling/*.test.mjs'",
     "remote-code:check": "npm run --silent build -w @xomoni/extension && node tooling/check-remote-code.mjs",
+    "release:dry-run": "node tooling/release.mjs check && node tooling/release.mjs package",
+    "store:dry-run": "npm run --silent build:store -w @xomoni/extension && node tooling/check-remote-code.mjs && node tooling/release.mjs package-store && npm run --silent build -w @xomoni/extension",
     "verify": "node tooling/verify.mjs",
     "verify:changed": "node tooling/verify.mjs --changed",
     "prepare": "node tooling/install-git-hooks.mjs"

@@ -7,7 +7,7 @@ Every change to Xomoni passes the same four gates, whether a person or an AI age
 A task is done when all of this is true in the pull request that finishes it:
 
 1. The pull request links its task: `Closes #N`, `Fixes #N` or `Part of #N`.
-2. The code is in the right layer, and `npm run verify` passes: in CI's `verify` job, which runs all of it ([architecture](ARCHITECTURE.md)).
+2. The code is in the right layer, and `npm run verify` passes: in CI's `verify`, which runs all of it, in parts side by side ([architecture](ARCHITECTURE.md), [the parts](../CONTRIBUTING.md#the-quality-gate)).
 3. Backend tests and frontend tests cover the behavior, including the failure and security cases ([testing](TESTING.md)).
 4. **For a user-facing change:**
    - A scenarios file has at least 20 scenarios, each with its browser test ([ADR-0038](adr/0038-user-scenarios-for-every-user-facing-task.md)).
@@ -51,7 +51,7 @@ flowchart TD
 | R4 | A README for every unit, an up-to-date architecture, valid ADRs, working links, documented environment variables ([ADR-0009](adr/0009-documentation-is-a-merge-gate.md)); docs sorted by kind: only listed living documents at the root of `docs/`, dated reports in `docs/reports/<yyyy-mm>/`, all on [the map](README.md) ([ADR-0041](adr/0041-docs-sorted-by-kind-with-one-map.md)) | `npm run docs:check` | Enforced; the docs by kind since #344 |
 | R5 | Every source file has a test; coverage thresholds only go up ([ADR-0017](adr/0017-test-standard.md)) | `npm run tests:check`, Vitest thresholds | Enforced |
 | R6 | A backend test and a frontend test for every feature, with failure and security cases | Review, the pull request template | Review |
-| R7 | Row Level Security tests; generated types match the migrations | CI `database` | Enforced |
+| R7 | Row Level Security tests; generated types match the migrations | CI `database` (the gate of `database-checks`) | Enforced. A pull request runs the checks when it changes `supabase/`, `packages/db/`, `ci.yml`, the root package files or Prettier's config; a push to `main`, the nightly run and a release always do (#665, [ADR-0055](adr/0055-faster-ci-changed-areas-edge-on-main-merge-queue.md#amendment-2026-12-11-665)) |
 | R8 | Real flows in a real browser, with no serious accessibility violation | CI `e2e`; `e2e-edge` | Enforced for the website and the extension in Chromium, with axe (#342, [ADR-0040](adr/0040-test-the-extension-against-recorded-x-fixtures.md)). Both run in Edge too, in `e2e-edge`, required since 2026-11-21. A pull request runs the suites its changes can affect, in Chromium; a push to `main`, the nightly run and a release run both, in both browsers (#563, [ADR-0055](adr/0055-faster-ci-changed-areas-edge-on-main-merge-queue.md)) |
 | R9 | At least 20 user scenarios per user-facing task, each tied to its browser test | `npm run scenarios:check`, `pr-policy` | Enforced (#350, #356) |
 | R9a | A feature that takes or shows a person's data proves create, read, update and delete (those it offers), each succeeding and each refused, against the real backend ([ADR-0057](adr/0057-data-features-prove-their-whole-lifecycle.md)) | `npm run scenarios:check` (`crud:` and `· <operation>`) | Enforced from #600; older files once they declare `crud:` |
@@ -68,18 +68,28 @@ flowchart TD
 
 ## Which browser tests run when
 
-The browser tests are most of CI's time, so a pull request runs only those its changes can affect, and every push to `main` runs them all, in both browsers, right after the merge ([ADR-0055](adr/0055-faster-ci-changed-areas-edge-on-main-merge-queue.md), #563). The first job of [`ci.yml`](../.github/workflows/ci.yml), `changes`, decides from the pull request's changed files ([`tooling/ci-changes-lib.mjs`](../tooling/ci-changes-lib.mjs)):
+The browser tests are most of CI's time, so a pull request runs only the spec files its changes can affect, and every push to `main` runs them all, in both browsers, right after the merge ([ADR-0055](adr/0055-faster-ci-changed-areas-edge-on-main-merge-queue.md), #563, #664). The first job of [`ci.yml`](../.github/workflows/ci.yml), `changes`, decides from the pull request's changed files ([`tooling/ci-changes-lib.mjs`](../tooling/ci-changes-lib.mjs)) and the graph of `apps/web` ([`tooling/e2e-affected-lib.mjs`](../tooling/e2e-affected-lib.mjs)):
 
 | The pull request changes | Chromium (`e2e`) | Edge (`e2e-edge`) |
 | --- | --- | --- |
-| Only documentation: `docs/`, or Markdown outside a `fixtures/` folder | Nothing | Nothing |
-| `apps/web/`, outside its extension specs and what both suites share | The website's 8 shards | Nothing |
-| `apps/extension/` or `apps/web/e2e/extension/` | The extension's 3 shards | Nothing |
-| `packages/`, `supabase/`, `package-lock.json`, root configs, `.github/`, `tooling/`, `apps/web/e2e/support/` and `fixtures/`, Playwright's configs, or anything else | Both | Nothing |
+| Only documentation: `docs/`, or Markdown outside a `fixtures/` folder; or only unit tests (`*.test.ts(x)`) | Nothing | Nothing |
+| A file under `apps/web/src/` the graph places: a module, a page, a layout under the root, a handler | The website's spec files that visit a page it reaches (or a page calling a handler it reaches), that import it, and those that name no page | Nothing |
+| A spec file, or a helper under `apps/web/e2e/support/` that only spec files import | That file, or the spec files that import the helper, in their own suite | Nothing |
+| The root layout, `@auth`'s slot, `proxy.ts`, `instrumentation*`, `src/shared/`, `next.config`, a file that reads `process.env`, the website's Playwright config and what it imports, `public/`, `apps/web/test/` data, or a file under `apps/web` that reaches no page and no spec file | The website's whole suite | Nothing |
+| `apps/extension/`, the extension's Playwright config and what it imports | The extension's whole suite | Nothing |
+| `packages/`, `supabase/`, `package-lock.json`, root configs, `.github/`, `tooling/`, `apps/web/e2e/fixtures/`, `apps/web/package.json`, `apps/web/tsconfig.json`, or anything else | Both whole | Nothing |
 
-A push to `main`, the nightly run and the release run both suites in both browsers, whatever changed. `e2e` and `e2e-edge` are always reported: each passes when every part it asked for passed, or when it asked for none, and fails on a failed or cancelled part.
+A pull request's parts are sized to what it runs: the selected files' recorded seconds (`tooling/e2e-durations.json`), divided by each part's workers (`WORKERS` in `tooling/ci-changes-lib.mjs`) and about 4.5 minutes per part (`PART_SECONDS`), at least one part and at most the suite's shards. The `changes` job's summary lists each selected file and why it runs (which changed file reached it), or why a suite runs whole, and says the rest run on `main` after the merge. A test that reaches a page only by clicking a link to it, without naming its path, isn't picked for a change to that page alone: `main`'s run after the merge catches it.
 
-The ruleset no longer requires a branch to be up to date with `main` before merging (since 2026-12-04), so a merge doesn't restart every other pull request's run. `main`'s full run after each merge is the safety net: a failure there, such as one only Edge shows or one two pull requests make together, is fixed first, as a red night is.
+A push to `main`, the nightly run and the release run every spec file of both suites in both browsers, in the website's 8 and the extension's 3 shards, whatever changed. `e2e` and `e2e-edge` are always reported: each passes when every part it asked for passed, or when it asked for none, and fails on a failed or cancelled part.
+
+The same `changes` job decides the database checks (#665, [`tooling/ci-database-lib.mjs`](../tooling/ci-database-lib.mjs)): `database-checks` runs on a pull request that changes `supabase/`, `packages/db/`, `.github/workflows/ci.yml`, the root `package.json` or `package-lock.json` (Prettier formats the regenerated types) or Prettier's config, and on every push to `main`, nightly run and release. Its gate, `database`, is the required check: it passes when the checks passed or weren't needed, and fails on anything else, as `e2e` does.
+
+Each part runs the spec files the `changes` job put in its row of the matrix (`E2E_FILES`), split by their recorded durations so the parts end together (#657; [`tooling/e2e-shard.mjs`](../tooling/e2e-shard.mjs) prints the same split of a full run), and the website's start the site the `build-site` job built once (#590, #649; [ADR-0055](adr/0055-faster-ci-changed-areas-edge-on-main-merge-queue.md#amendment-2026-12-11-649)). A failed `build-site` leaves the website's shards skipped, which fails the gates.
+
+The ruleset no longer requires a branch to be up to date with `main` before merging (since 2026-12-04), so a merge doesn't restart every other pull request's run. `main`'s full run after each merge is the safety net: a failure there, such as one only Edge shows or one two pull requests make together, is fixed first, as a red night is. An Edge failure on `main` says so in `e2e-edge` (*Edge failed on main after the merge*): re-run the failed parts; if they fail again, fix `main`; if they pass, open an issue for the flaky test (#649).
+
+`main`'s run after a merge gates nothing: Vercel has deployed `main` by then (about a minute after the merge), and branch protection reads the pull request's run. So it takes at most six Chromium parts and three Edge parts at once, and a newer push to `main` waits behind it instead of cancelling it (#660): the account runs twenty jobs at once across every workflow, and the rest stay free for pull requests. The whole path from a commit to xomoni.com, with its time budget, is in [DELIVERY.md](DELIVERY.md).
 
 The workflows also answer a merge queue (`merge_group`: everything runs, and `pr-policy` and `dependency-review` are skipped, which counts as passed). GitHub offers the queue only to repositories an organization owns, so it is off; if Xomoni moves to one, adding the *Require merge queue* rule to the "Protect main" ruleset needs no workflow change.
 

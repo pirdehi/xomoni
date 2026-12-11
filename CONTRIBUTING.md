@@ -33,9 +33,15 @@ npm install            # also installs the git hooks (.githooks)
 | User scenarios | `npm run scenarios:check` | A file in `docs/scenarios/` has fewer than 20 scenarios, a category under its minimum or more than 3 manual ones, or a scenario's Playwright test is missing, skipped or without its `@task-<issue>` tag ([docs/scenarios/README.md](docs/scenarios/README.md)) |
 | Tooling tests | `npm run test:tooling` | A test of the repository's own scripts fails (`node --test 'tooling/*.test.mjs'`), or [docs/STORE-LISTING.md](docs/STORE-LISTING.md) no longer matches the manifest or the stores' limits, or an icon no longer matches its drawing in `apps/extension/scripts/icon.mjs` ([ADR-0035](docs/adr/0035-xomoni-has-its-own-mark.md)) |
 | No remote code | `npm run remote-code:check` | The extension's build runs code from a string (`eval`, `new Function`) or loads it from another site, or its CSP would let it ([docs/STORE-LISTING.md](docs/STORE-LISTING.md#6-no-remote-code)) |
+| Release dry run | `npm run release:dry-run` | The extension's versions disagree, `CHANGELOG.md` has no section for its version, or the zip doesn't package ([docs/RELEASING.md](docs/RELEASING.md)) |
+| Store build dry run | `npm run store:dry-run` | The store build doesn't build, holds remote code, or doesn't package beside the zips; it then rebuilds the default build, so `apps/extension/dist` stays the one you load |
 | Unit tests and coverage | `npm test` | A test fails, or coverage drops below a workspace's threshold |
+| Website build | `npm run build -w @xomoni/web` | `next build` fails: a type error anywhere in the website, its end-to-end tests included, or a page that can't be built |
+| No server secret in the browser bundle | `node tooling/check-browser-bundle.mjs` | The website's browser bundle holds a server secret's name or value (#421) |
 
-CI's `verify` job runs all of it on every pull request, plus the extension's production build; `build-site` builds the website once for the browser tests and checks its browser bundle for server secrets; and the database checks (Row Level Security tests, types drift) and the end-to-end tests run beside them. `main` only accepts pull requests with green CI.
+The website's two steps run with the public placeholders CI uses (`NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321` and the rest, `WEB_BUILD_ENV` in [`tooling/verify-changed-lib.mjs`](tooling/verify-changed-lib.mjs)); they override your shell's and `apps/web/.env.local`'s values for those names. The build is the slowest step, a few minutes on a busy laptop.
+
+CI's `verify` job runs exactly `npm run verify` on every pull request; besides it, `build-site` builds the website once for the browser tests (#590), and CI runs the database checks (Row Level Security tests, types drift) and the end-to-end tests, and `main` only accepts pull requests with green CI.
 
 ### Before every push: the fast mode
 
@@ -48,8 +54,9 @@ CI's `verify` job runs all of it on every pull request, plus the extension's pro
 | Types | `tsc` for each workspace a change reaches: the one it touches, deleted files included, and the apps that use a changed package; every workspace when `tsconfig.base.json` changed |
 | Architecture, documentation, README, test presence, user scenarios | Always, all of it: they are quick |
 | Tooling tests | All of them when anything under `tooling/` or `.github/` changed; else only those that read a changed file (the table in the lib), such as `store-listing.test.mjs` for `docs/STORE-LISTING.md`. The look for a store key in every tracked file runs on every push |
-| No remote code | When the extension, a package it bundles, or the check changed |
+| No remote code, release and store build dry runs | When the extension, a package it bundles, the checks, the release scripts or `CHANGELOG.md` changed |
 | Unit tests | Per workspace, `vitest related --run` on its changed files and those of the packages it uses, without coverage; its whole suite, still without coverage, when its `package.json`, `tsconfig`, Vite or Vitest settings or its tests' setup file changed |
+| Website build, no server secret in the browser bundle | When anything the website is built from changed: `apps/web/`, `packages/` or `tsconfig.base.json` (the paths `apps/web/vercel.json` deploys for), or the bundle check itself. Else skipped: "nothing the website is built from changed" |
 
 A change to `package.json` or `package-lock.json`, or a checkout with no `origin/main` to compare with, runs the full suite instead. A push of documents only takes seconds. The summary lists each step with its time, and each skipped step with the reason.
 

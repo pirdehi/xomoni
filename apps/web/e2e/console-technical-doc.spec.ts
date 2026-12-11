@@ -136,7 +136,8 @@ test.describe('The technical documentation in the console', { tag: ['@task-646']
     });
     await ci.scrollIntoViewIfNeeded();
     const jobs = page.getByRole('region', { name: 'Table: Job, What it does' });
-    await expect(jobs.getByRole('row')).toHaveCount(7);
+    // The header and seven jobs: verify, database, changes, build-site (#590), the e2e parts and gate, and Edge's.
+    await expect(jobs.getByRole('row')).toHaveCount(8);
     await expect(article(page).locator('pre[aria-label="Code: text"]').first()).toContainText('xomoni.com');
   });
 

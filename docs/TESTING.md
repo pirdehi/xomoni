@@ -46,8 +46,8 @@ The routes in `apps/web/src/app` are thin by design (rule `web-routes-are-thin`)
 | Live queries keep Dexie's zone | `tooling/live-queriers.test.mjs`, in `npm run test:tooling` | An extension live query's querier is a plain function that returns anything but a `db` table call: Dexie follows only async queriers, and such a one broke the dashboard's other live queries (#459). |
 | No updater in the store build | `tooling/store-build.test.mjs`, in `npm run test:tooling` | The store build (`npm run build:store`) holds any of the one-click updater's code, or GitHub's access in its manifest ([ADR-0033](adr/0033-one-click-updates-for-the-zip-install.md)). |
 | Database | CI job `database` | A pgTAP test fails, or the generated types drift from the migrations. |
-| End to end | CI job `e2e` | A flow fails, the browser reports a policy violation, or axe finds a serious or critical accessibility violation: the website's tests and the extension's in a real browser. `e2e` is a gate over its parts, each on a runner of its own (`e2e (website-1)` to `e2e (website-8)`, `e2e (extension-1)` to `e2e (extension-3)`, each suite split with Playwright's `--shard`; the website's eight since its shards outgrew 30 minutes, three in #423, four in #548, five in #563, six in #619 and eight in #622, each with a Supabase of its own and one worker; the extension's three with four workers each, #563). A pull request runs only the parts its changes can affect, decided by the `changes` job ([`tooling/ci-changes-lib.mjs`](../tooling/ci-changes-lib.mjs), [ADR-0055](adr/0055-faster-ci-changed-areas-edge-on-main-merge-queue.md), [quality gates](QUALITY-GATES.md#which-browser-tests-run-when)); a push to `main`, the nightly run and a release run them all. A part that fails or is cancelled fails the gate. |
-| End to end in Edge | CI job `e2e-edge`, a required check since 2026-11-21 | The same, in Microsoft Edge, with its own parts (`e2e-edge (website-1)` and so on), on a push to `main`, every night and for a release. On a pull request it runs no part and passes with a note ([ADR-0055](adr/0055-faster-ci-changed-areas-edge-on-main-merge-queue.md)). |
+| End to end | CI job `e2e` | A flow fails, the browser reports a policy violation, or axe finds a serious or critical accessibility violation: the website's tests and the extension's in a real browser. `e2e` is a gate over its parts, each on a runner of its own (`e2e (website-1)` to `e2e (website-8)`, `e2e (extension-1)` to `e2e (extension-3)`; the website's each with a Supabase of its own and one worker, the extension's with four workers each, #563). Each shard runs the spec files [`tooling/e2e-shard.mjs`](../tooling/e2e-shard.mjs) gives it: the suite's files split by how long each took in a recent run ([`tooling/e2e-durations.json`](../tooling/e2e-durations.json)), so the shards end together, where Playwright's `--shard` split them by test count and the website's took 6 to 21 minutes (#657; eight website shards since #622). The website's shards start the site CI's `build-site` job built once (#590), and fail at once if it is missing or was built for another stack. A pull request runs only the parts its changes can affect, decided by the `changes` job ([`tooling/ci-changes-lib.mjs`](../tooling/ci-changes-lib.mjs), [ADR-0055](adr/0055-faster-ci-changed-areas-edge-on-main-merge-queue.md), [quality gates](QUALITY-GATES.md#which-browser-tests-run-when)); a push to `main`, the nightly run and a release run them all. A part that fails or is cancelled fails the gate. |
+| End to end in Edge | CI job `e2e-edge`, a required check since 2026-11-21 | The same, in Microsoft Edge, with its own parts (`e2e-edge (website-1)` and so on), on a push to `main`, every night and for a release. On a pull request it runs no part and passes with a note ([ADR-0055](adr/0055-faster-ci-changed-areas-edge-on-main-merge-queue.md)). On a push to `main` a failure says *Edge failed on main after the merge*, and what to do: re-run; fix `main` if it fails again, open a flake issue if it passes (#649). |
 
 ## Local and CI checks
 
@@ -57,7 +57,7 @@ The same gate runs in two sizes:
 | --- | --- | --- |
 | Before every `git push` | `npm run verify:changed`, from `.githooks/pre-push` | The fast mode: formatting and lint on the changed files, types for the workspaces they reach, the quick repository-wide checks (architecture, documentation, README, test presence, scenarios), the tooling tests that read a changed file, the remote-code check and the release and store build dry runs when the extension changed, `vitest related --run` for the changed files, without coverage, and the website's production build and browser-bundle check when anything it is built from changed ([what runs for which change](../CONTRIBUTING.md#before-every-push-the-fast-mode)). |
 | On request | `npm run verify`, or `XOMONI_FULL_VERIFY=1 git push` | The full suite: every check on every file, the extension's build and packaging, every unit test with coverage, the website's production build and its browser-bundle check. |
-| Every pull request | CI's `verify` job | The full suite, `npm run verify` and nothing else, on a clean runner; and the `database`, `e2e` and `e2e-edge` jobs. |
+| Every pull request | CI's `verify` job | The full suite, `npm run verify` and nothing else, on a clean runner; and beside it `build-site` (the website built once for the browser tests, #590), `database`, `e2e` and `e2e-edge`. |
 
 The fast mode exists because a busy laptop took 20 to 48 minutes for the full suite, and its timing tests failed for want of time, not for a fault. It can miss what CI then catches: a test that imports nothing the change touched, a type-aware lint error in an unchanged file, and coverage, which only the full suite measures. A push that changes `package.json` or `package-lock.json`, or a checkout with no `origin/main`, runs the full suite from the hook.
 
@@ -163,6 +163,8 @@ Measured on a laptop busy with other work, in Playwright's Chromium: each range 
 
 Hovered, pressed and open controls are where contrast fails first: muted text inside a quiet control takes the muted grey of its state (`colorNeutralForeground3Hover`, `…Pressed`, `…Selected`), which `packages/fluent-theme` checks at 4.5:1 on those states' backgrounds.
 
+On a developer's computer the full suite, the browser-test runs and `next build` are heavy runs: one at a time across every checkout and worktree, the others waiting in a queue that says who holds the lock ([one heavy run at a time](../CONTRIBUTING.md#one-heavy-run-at-a-time-on-your-computer), #649). In CI the lock does nothing.
+
 A user scenario of the `a11y` category ([user scenarios](scenarios/README.md)) uses it for "no serious violation".
 
 ## Running them
@@ -183,8 +185,18 @@ XOMONI_E2E_BROWSERS=msedge npm run test:e2e:extension -w @xomoni/web   # the sam
 XOMONI_E2E_HOUR=14 npm run test:e2e:extension -w @xomoni/web   # by day instead of at night (#414)
 ```
 
-Playwright's Chromium is needed once: `npx playwright install chromium` in `apps/web`.
+Playwright's Chromium is needed once: `npx playwright install chromium` in `apps/web`. CI caches it by Playwright's version and installs its system packages with three tries, as apt on GitHub's runners sometimes fails (#649).
+
+One CI shard's files, and the record of durations they are split by:
+
+```bash
+node tooling/e2e-shard.mjs website 8                     # every part of eight, with its estimated time
+node tooling/e2e-shard.mjs website 3/8                   # the files CI's website-3 runs
+gh run view <run-id> --log | node tooling/e2e-durations.mjs   # refresh the record from a run on main; commit tooling/e2e-durations.json
+```
+
+A new spec file counts at the median until the record has it. Refresh the record when the shards drift apart (a part's *Browser tests* step much longer than the others), or when you change their number in `tooling/ci-changes-lib.mjs`.
 
 Coverage reports are written to `coverage/` in each workspace (`index.html`).
 
-Vitest runs on half the machine's cores (`maxWorkers: '50%'` in each workspace's config). With a worker on every core, component tests ran past their waits whenever other apps were busy; with half, the suite is faster and passes every time.
+Vitest runs on half the machine's cores (`maxWorkers: '50%'` in the website's and the extension's configs, and `VITEST_MAX_WORKERS`, which `npm run verify` sets on a developer's computer, for every workspace). With a worker on every core, component tests ran past their waits whenever other apps were busy; with half, the suite is faster and passes every time.

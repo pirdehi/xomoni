@@ -13,9 +13,9 @@ const useStyles = makeStyles({
     display: 'flex',
     flexDirection: 'column',
     gap: tokens.spacingVerticalM,
-    padding: tokens.spacingHorizontalL,
-    borderRadius: tokens.borderRadiusLarge,
-    border: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
+    padding: tokens.spacingHorizontalXL,
+    // A paper card with a soft 1 px edge; its 28 px squircle corner is the class `sky-squircle` (Sky material, ADR-0064).
+    boxShadow: '0 0 0 1px var(--sky-line-soft)',
     backgroundColor: tokens.colorNeutralBackground1,
     minWidth: 0,
   },
@@ -32,17 +32,21 @@ const useStyles = makeStyles({
   },
   label: { ...typographyStyles.body1, color: tokens.colorNeutralForeground1, overflowWrap: 'anywhere' },
   track: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalS, minWidth: 0 },
-  // One series, the brand's own column colour (the dashboard's charts, checked in both themes), a 4px rounded end
-  // anchored at the baseline.
-  bar: {
+  // Sky material (ADR-0064): night bars on a soft-line track that stands for every account, Sky's 4 px corner on both.
+  rail: {
+    display: 'block',
+    flex: '0 0 60%',
     height: '12px',
-    minWidth: '2px',
-    flexShrink: 0,
-    backgroundColor: tokens.colorBrandStroke1,
-    borderTopRightRadius: tokens.borderRadiusMedium,
-    borderBottomRightRadius: tokens.borderRadiusMedium,
+    overflow: 'hidden',
+    backgroundColor: 'var(--sky-line-soft)',
+    borderRadius: tokens.borderRadiusMedium,
   },
-  empty: { backgroundColor: tokens.colorNeutralStroke2 },
+  bar: {
+    display: 'block',
+    height: '100%',
+    backgroundColor: 'var(--sky-night)',
+    borderRadius: tokens.borderRadiusMedium,
+  },
   value: {
     ...typographyStyles.caption1,
     color: tokens.colorNeutralForeground2,
@@ -82,7 +86,7 @@ export function BrandFunnelCard({ funnel }: { funnel: BrandFunnel | null }) {
   const [table, setTable] = useState(false);
   if (!funnel) {
     return (
-      <section className={s.section} aria-label={TITLE}>
+      <section className={mergeClasses(s.section, 'sky-squircle')} aria-label={TITLE}>
         <h2 className={s.heading}>{TITLE}</h2>
         <LoadFailed what="the brand funnel" />
       </section>
@@ -90,7 +94,7 @@ export function BrandFunnelCard({ funnel }: { funnel: BrandFunnel | null }) {
   }
   const widest = Math.max(1, ...funnel.stages.map((stage) => stage.reached));
   return (
-    <section className={s.section} aria-label={TITLE}>
+    <section className={mergeClasses(s.section, 'sky-squircle')} aria-label={TITLE}>
       <h2 className={s.heading}>{TITLE}</h2>
       <p className={s.note}>
         {`Of ${formatNumber(funnel.total)} ${funnel.total === 1 ? 'account' : 'accounts'}: how many reached each stage, and how many are at it now.`}
@@ -127,11 +131,9 @@ export function BrandFunnelCard({ funnel }: { funnel: BrandFunnel | null }) {
             <li key={stage.stage} className={s.row}>
               <span className={s.label}>{STAGE_LABELS[stage.stage]}</span>
               <span className={s.track}>
-                <span
-                  className={mergeClasses(s.bar, stage.reached === 0 && s.empty)}
-                  style={{ width: `${(stage.reached / widest) * 70}%` }}
-                  aria-hidden
-                />
+                <span className={s.rail} aria-hidden data-funnel-track="">
+                  <span className={s.bar} style={{ width: `${(stage.reached / widest) * 100}%` }} data-funnel-bar="" />
+                </span>
                 <span className={s.value}>
                   {`${formatNumber(stage.reached)} reached (${percentOf(stage.reached, funnel.total)}) · ${formatNumber(stage.accounts)} here now`}
                 </span>

@@ -20,7 +20,10 @@ describe('ConsoleShell (#516)', () => {
   it('names the console and the signed-in super-admin, with a way to sign out back to the console’s sign-in', () => {
     setLocation('/product');
     shell();
-    expect(screen.getByText('Xomoni console')).toBeInTheDocument();
+    // The name as the logotype, linking home, then the word (ADR-0054, decision 3; Sky material, #645).
+    const title = screen.getByText('console').closest('p');
+    expect(title).toHaveTextContent('Xomoni console');
+    expect(within(title as HTMLElement).getByRole('link', { name: 'Xomoni' })).toHaveAttribute('href', '/');
     expect(screen.getByText('maintainer@example.com')).toBeInTheDocument();
     const signOut = screen.getByRole('button', { name: 'Sign out' });
     const form = signOut.closest('form');

@@ -194,7 +194,8 @@ export function IslandsArt() {
             x={island.x}
             y={island.y + 74}
             textAnchor="middle"
-            fontFamily="var(--font-hero-serif), Georgia, serif"
+            fontFamily="var(--sky-font-ui)"
+            fontWeight="600"
             fontSize="21"
             fontStyle="italic"
             fill="#10302a"
@@ -265,7 +266,7 @@ export function SunArc() {
               x={n(x)}
               y={n(y + (sun ? 50 : 38))}
               textAnchor="middle"
-              fontFamily="var(--font-hero-sans), system-ui, sans-serif"
+              fontFamily="var(--sky-font-ui)"
               fontSize="13"
               fontWeight="600"
               letterSpacing="1.6"
@@ -385,7 +386,8 @@ export function Constellation() {
               x={x + (left ? -18 : 18)}
               y={y + (y < 300 ? -22 : 40)}
               textAnchor={left ? 'end' : 'start'}
-              fontFamily="var(--font-hero-serif), Georgia, serif"
+              fontFamily="var(--sky-font-ui)"
+              fontWeight="600"
               fontStyle="italic"
               fontSize="24"
               fill="#fff3e0"
@@ -400,7 +402,7 @@ export function Constellation() {
         x="300"
         y="40"
         textAnchor="middle"
-        fontFamily="var(--font-hero-sans), system-ui, sans-serif"
+        fontFamily="var(--sky-font-ui)"
         fontWeight="600"
         fontSize="12"
         letterSpacing="2.6"

@@ -10,18 +10,17 @@ import {
   renderToStyleElements,
   useModalAttributes,
 } from '@fluentui/react-components';
-import { themeVariables, xomoniDarkTheme, xomoniLightTheme } from '@xomoni/fluent-theme';
+import { themeVariables } from '@xomoni/fluent-theme';
+import { skyDarkTheme, skyLightTheme } from '@xomoni/fluent-theme/sky';
 import { useServerInsertedHTML } from 'next/navigation';
 import { type ReactNode, useRef, useState, useSyncExternalStore } from 'react';
+import { SKY_UI_FONT } from './sky-fonts';
 
-/** The site's font, loaded by `next/font` in the root layout, ahead of Xomoni's system font stack. */
-const SITE_FONT = "var(--font-geist-sans), system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif";
+/** Sky material's light theme (ADR-0064) on Onest, as the root layout self-hosts it. */
+export const siteLight = skyLightTheme(SKY_UI_FONT);
 
-/** Xomoni's light theme on the site's font. */
-export const siteLight = xomoniLightTheme(SITE_FONT);
-
-/** Xomoni's dark theme on the site's font. */
-export const siteDark = xomoniDarkTheme(SITE_FONT);
+/** Sky material's dark theme (ADR-0064) on Onest, as the root layout self-hosts it. */
+export const siteDark = skyDarkTheme(SKY_UI_FONT);
 
 /** The class on the provider's element that the dark-mode variables target. */
 const ROOT_CLASS = 'xomoni-theme';

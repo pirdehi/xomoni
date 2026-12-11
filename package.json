@@ -35,6 +35,7 @@
     "technical-doc": "node tooling/technical-doc.mjs",
     "tests:check": "node tooling/check-tests.mjs",
     "scenarios:check": "node tooling/check-scenarios.mjs",
+    "sky:check": "node tooling/check-sky-defaults.mjs",
     "test:tooling": "node --test 'tooling/*.test.mjs'",
     "remote-code:check": "npm run --silent build -w @xomoni/extension && node tooling/check-remote-code.mjs",
     "release:dry-run": "node tooling/release.mjs check && node tooling/release.mjs package",

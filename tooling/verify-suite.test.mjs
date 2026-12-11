@@ -40,6 +40,7 @@ describe('the full suite of npm run verify (#656, #662)', () => {
       'README from the feature registry',
       'Test presence',
       'User scenarios',
+      'Sky material: no banned defaults',
       'Tooling tests',
       'No remote code (extension build)',
       ...labels(EXTENSION_PACKAGING),

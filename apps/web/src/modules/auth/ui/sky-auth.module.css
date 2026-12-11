@@ -12,8 +12,8 @@
   --ink: #10302a;
   --ink-soft: #1f3f39;
   --gutter: clamp(16px, 5.6vw, 80px);
-  --serif: var(--font-hero-serif), Georgia, serif;
-  --sans: var(--font-hero-sans), system-ui, sans-serif;
+  --serif: var(--sky-font-display);
+  --sans: var(--sky-font-ui);
 
   position: relative;
   isolation: isolate;
@@ -83,11 +83,8 @@
   margin: 0 0 30px;
   color: var(--ink);
   font-family: var(--serif);
+  font-synthesis-style: none;
   font-size: clamp(46px, min(4.8vw, 8.4svh), 68px);
-  font-variation-settings:
-    'SOFT' 100,
-    'WONK' 0,
-    'opsz' 144;
   font-weight: 450;
   letter-spacing: -0.02em;
   line-height: 1.04;

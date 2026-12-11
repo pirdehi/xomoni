@@ -1,13 +1,12 @@
+import { SKY_PAGE_BACKGROUND } from '@xomoni/fluent-theme/sky';
 import type { Metadata, Viewport } from 'next';
-import { Geist, Geist_Mono } from 'next/font/google';
 import { ExtensionSessionSync } from '@/modules/extension/ui/extension-session-sync';
 import { billingPagesOn } from '@/shared/config/billing-pages';
 import { BillingPagesProvider } from '@/shared/ui/billing-pages';
 import { SiteFluentProvider } from '@/shared/ui/fluent-provider';
+import { SKY_FONT_CLASSES } from '@/shared/ui/sky-fonts';
+import '@xomoni/sky-material/sky.css';
 import './globals.css';
-
-const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] });
-const geistMono = Geist_Mono({ variable: '--font-geist-mono', subsets: ['latin'] });
 
 // Xomoni, Your Brand Management System (#548; #528 and a digital footprint manager, #313, before): a service for a
 // person's brand on LinkedIn and X. The site's default description says what Xomoni is for, true whether or not the
@@ -42,13 +41,13 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f4f4f1' },
-    { media: '(prefers-color-scheme: dark)', color: '#0d0d0d' },
+    { media: '(prefers-color-scheme: light)', color: SKY_PAGE_BACKGROUND.light },
+    { media: '(prefers-color-scheme: dark)', color: SKY_PAGE_BACKGROUND.dark },
   ],
 };
 
 /**
- * Root layout: fonts, theme color, Fluent UI with server-rendered styles (ADR-0019) and the page shell, and one sign-in
+ * Root layout: Sky material's fonts and tokens (`sky.css`, ADR-0064), theme color, Fluent UI with server-rendered styles (ADR-0019) and the page shell, and one sign-in
  * with the Xomoni extension in this browser on every page (#232, ADR-0025). The sync comes first, so it keeps an
  * `#ext=` fragment before a page clears it. The footer learns from here whether the pages for paid plans are shown
  * (`BILLING_PAGES`, #420). The `auth` slot holds the sign-in window over whatever page a visitor is on, when the client
@@ -58,7 +57,7 @@ export const viewport: Viewport = {
  */
 export default function RootLayout({ children, auth }: LayoutProps<'/'>) {
   return (
-    <html lang="en" data-scroll-behavior="smooth" className={`${geistSans.variable} ${geistMono.variable}`}>
+    <html lang="en" data-scroll-behavior="smooth" className={SKY_FONT_CLASSES}>
       <body>
         <ExtensionSessionSync />
         <BillingPagesProvider on={billingPagesOn()}>

@@ -16,6 +16,7 @@ import {
   MATERIALS_SECTIONS,
   MATERIAL_COLOURS,
   MATERIAL_FONTS,
+  REPLACED_FONTS,
   SKY_CANVAS_PAGE,
   SKY_COLOURS,
   SKY_PROPERTIES,
@@ -183,9 +184,12 @@ describe('the material today (#643)', () => {
     expect(services).toContain('#fff7e2');
   });
 
-  it('marks every font in use today as banned, so each is to be replaced', () => {
-    expect(MATERIAL_FONTS.map((font) => font.name)).toEqual(['Fraunces', 'Inter', 'Geist']);
-    for (const font of MATERIAL_FONTS) expect(isBannedFont(font.name)).toBe(true);
+  it('uses Sky material’s fonts today, none banned, in place of the banned fonts it replaced (#645)', () => {
+    expect(MATERIAL_FONTS.map((font) => font.name)).toEqual(SKY_TYPE.map((face) => face.name));
+    for (const font of MATERIAL_FONTS) expect(isBannedFont(font.name)).toBe(false);
+    expect(REPLACED_FONTS).toEqual(['Fraunces', 'Inter', 'Geist']);
+    for (const font of REPLACED_FONTS) expect(isBannedFont(font)).toBe(true);
+    expect(MATERIAL_FONTS[0]?.use).toContain('32 px and up');
   });
 });
 
@@ -229,7 +233,7 @@ describe('the approved components and what is open (#643)', () => {
 
 describe('the sky material (#643)', () => {
   it('is being drawn, with its library on the canvas', () => {
-    expect(SKY_STATE).toBe('Being drawn');
+    expect(SKY_STATE).toBe('Foundations in code');
     expect(CANVAS_PAGES.some((page) => page.anchor === SKY_CANVAS_PAGE)).toBe(true);
   });
 

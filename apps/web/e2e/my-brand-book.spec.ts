@@ -266,7 +266,7 @@ test.describe('My Brand Book and the sign-up journey (#544)', { tag: ['@task-544
     await expectDashboard(page);
     await expect(page.getByText(/brand book/i)).toHaveCount(0);
     await expect(sidebar(page).getByRole('link', { name: 'Roadmap' })).toHaveCount(0);
-    await expect(sidebar(page).getByText('Tools for X')).toHaveCount(0);
+    await expect(sidebar(page).getByText('My Channels')).toHaveCount(0);
     await page.setViewportSize({ width: 390, height: 844 });
     const bar = page.getByRole('navigation', { name: 'Dashboard, on a phone' });
     await expect(bar.getByRole('link', { name: 'Roadmap' })).toHaveCount(0);

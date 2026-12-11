@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { createConfirmedUser } from './support/admin';
 import { PASSWORD, uniqueEmail, signInToDashboard, liveStatus } from './support/flows';
+import { sidebarPlace } from './support/channels';
 import { expect, test } from './support/test';
 
 // Your jobs, live on xomoni.com (docs/scenarios/39-live-job-status.md, #39, #40, #345), as the website shows them:
@@ -88,7 +89,7 @@ const jobRow = (page: Page, title: string) =>
 
 /** Opens a place of the dashboard from its menu. */
 async function openPlace(page: Page, name: 'Overview' | 'Activity' | 'Browsers') {
-  await page.getByRole('navigation', { name: 'Dashboard' }).getByRole('link', { name, exact: true }).click();
+  await (await sidebarPlace(page, name)).click();
   await expect(page).toHaveURL(name === 'Overview' ? /\/dashboard$/ : new RegExp(`/dashboard/${name.toLowerCase()}`));
 }
 

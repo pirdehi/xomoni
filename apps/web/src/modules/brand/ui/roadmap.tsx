@@ -52,8 +52,8 @@ import { RetakeTestButton } from './test-actions';
 /** The extension's checklist after it is installed (#244), `modules/extension`'s page: install, sign in, connect. */
 const WELCOME_PATH = '/welcome';
 
-/** The dashboard's Overview, first of *Tools for X* (`modules/dashboard`'s `/dashboard`). */
-const TOOLS_FOR_X_PATH = '/dashboard';
+/** X's Overview, first of X's places in *My Channels* (#676, `modules/dashboard`'s `/dashboard`). */
+const X_CHANNEL_PATH = '/dashboard';
 
 /** A phone or a small tablet, where touch targets grow to 44 px. */
 const NARROW = '@media (max-width: 1023.98px)';
@@ -407,8 +407,8 @@ function WhatComesNext() {
         <ButtonLink href={BRAND_ROUTES.coach} className={s.touch}>
           Ask your brand coach
         </ButtonLink>
-        <ButtonLink href={TOOLS_FOR_X_PATH} appearance="subtle" className={s.touch}>
-          Open Tools for X
+        <ButtonLink href={X_CHANNEL_PATH} appearance="subtle" className={s.touch}>
+          Open X in My Channels
         </ButtonLink>
       </div>
     </section>

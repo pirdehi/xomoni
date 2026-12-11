@@ -29,7 +29,7 @@ import { expect, test } from './support/test';
 // stack: a sign-in that asks for no page lands home on the roadmap, for every account and at every stage; the roadmap
 // shows each step with what it gives, how long it takes and its status, the four tests and the three analyses as
 // sub-steps, and one primary button; once the book is ready, the brand at a glance and what comes next. The menu is
-// brand first (My brand, Tools for X, Account), every old address still works, and a phone gets its bar and More with
+// brand first (My brand, My Channels, Account), every old address still works, and a phone gets its bar and More with
 // touch targets of 44 px (#630 named the places: Roadmap, My Brand Book, My Tests, My Analyses and More). While the
 // brand book is off, the dashboard is as it was.
 // playwright.config.ts turns the brand book on; a test turns it off for its own browser with the tests' cookie.
@@ -147,12 +147,15 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
     await expect(page.locator('#section-visual')).toBeVisible();
   });
 
-  test('S565-04 the menu is brand first: My brand, then Tools for X, then Account, and every old address works', async ({
+  test('S565-04 the menu is brand first: My brand, then My Channels, then Account, and every old address works', async ({
     page,
   }) => {
     await existingAccount(page, 'roadmap-menu');
-    await expect(sidebar(page).locator('p')).toHaveText(['My brand', 'Tools for X', 'Account']);
-    // The roadmap and the brand coach, then My brand's five (#630).
+    await page.goto('/brand');
+    await expectRoadmap(page);
+    await expect(sidebar(page).locator('p')).toHaveText(['My brand', 'My Channels', 'Account']);
+    // The roadmap and the brand coach, then My brand's five (#630), then My Channels with X closed on a brand page
+    // (#676), then Account.
     await expect(sidebar(page).getByRole('link')).toHaveText([
       'Roadmap',
       'Brand coach',
@@ -161,13 +164,19 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
       'My Analyses',
       'My CalendarComing',
       'My ContentComing',
-      ...SECTIONS.map((section) => section.label),
+      'Report All channels',
+      'LinkedInSoon',
+      'InstagramSoon',
+      'Browsers',
+      'Settings',
       'Your account',
     ]);
     for (const section of SECTIONS) {
       const path = section.id === 'overview' ? '/dashboard' : `/dashboard/${section.id}`;
       expect((await page.request.get(path)).status(), path).toBe(200);
     }
+    // Activity is one of X's places, under X (#676).
+    await (await hydrated(sidebar(page).getByRole('button', { name: 'X', exact: true }))).click();
     await sidebar(page).getByRole('link', { name: 'Activity' }).click();
     await expect(page).toHaveURL(/\/dashboard\/activity$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Activity' })).toBeVisible();
@@ -359,7 +368,7 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
     const { email } = await freshAccount('off');
     await signIn(page, email, PASSWORD);
     await expectDashboard(page);
-    await expect(sidebar(page).getByText('Tools for X')).toHaveCount(0);
+    await expect(sidebar(page).getByText('My Channels')).toHaveCount(0);
     await expect(sidebar(page).getByRole('link', { name: 'Roadmap' })).toHaveCount(0);
     for (const group of ['Insights', 'Manage', 'History & account'])
       await expect(sidebar(page).getByText(group, { exact: true })).toBeVisible();
@@ -506,7 +515,7 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
 
       await phoneBar(page).getByRole('button', { name: 'More' }).tap();
       const menu = page.getByRole('menu');
-      for (const group of ['My brand', 'Tools for X', 'Account']) await expect(menu).toContainText(group);
+      for (const group of ['My brand', 'My Channels', 'Account']) await expect(menu).toContainText(group);
       await expectTouchTargets(page.getByRole('menuitem'));
       await page.getByRole('menuitem', { name: 'Brand coach' }).tap();
       await expect(page).toHaveURL(/\/brand\/coach$/);

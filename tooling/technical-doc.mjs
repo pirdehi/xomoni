@@ -2,7 +2,7 @@
 //
 //   node tooling/technical-doc.mjs           `npm run technical-doc`: writes the admin module from docs/TECHNICAL.md
 //   node tooling/technical-doc.mjs --check   fails when the module differs from what `npm run technical-doc` writes
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TECHNICAL_DOC, TECHNICAL_DOC_MODULE, renderTechnicalDocModule } from './technical-doc-lib.mjs';
@@ -10,7 +10,17 @@ import { TECHNICAL_DOC, TECHNICAL_DOC_MODULE, renderTechnicalDocModule } from '.
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const expected = renderTechnicalDocModule(readFileSync(join(ROOT, TECHNICAL_DOC), 'utf8'));
 const target = join(ROOT, TECHNICAL_DOC_MODULE);
-const current = existsSync(target) ? readFileSync(target, 'utf8') : undefined;
+const current = readIfPresent(target);
+
+/** The file's text, or undefined when it does not exist: one read, no separate existence check to race with. */
+function readIfPresent(path) {
+  try {
+    return readFileSync(path, 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') return undefined;
+    throw error;
+  }
+}
 
 if (process.argv.includes('--check')) {
   if (current !== expected) {

@@ -2,7 +2,10 @@ import type { Metadata } from 'next';
 import { homeMetadata, homePageProps } from '@/modules/landing/server/home';
 import { HomePage } from '@/modules/landing/ui/home-page';
 
-/** The home page's description, brand first and true for the brand book's switch; the title is the site's default. */
+/**
+ * The home page's address and description, brand first and true for the brand book's switch, with its own share card
+ * (`opengraph-image.tsx`, #513); the title is the site's default.
+ */
 export function generateMetadata(): Metadata {
   return homeMetadata(homePageProps());
 }

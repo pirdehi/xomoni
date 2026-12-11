@@ -1,12 +1,15 @@
 import { CONSENT_DECISION, CONSENT_INTRO, CONSENT_PHRASE, CONSENT_SECTIONS, CONSENT_TITLE } from '@xomoni/consent';
 import type { Metadata } from 'next';
+import { publicPage } from '@/shared/config/page-metadata';
 import { LegalPage } from '@/shared/ui/legal-page';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = publicPage({
+  path: '/risks',
   title: 'Risks',
   description:
     'What to know before Xomoni acts on your X account: X’s rules, the risk that remains, and what Xomoni never does.',
-};
+  ownCard: true,
+});
 
 /**
  * `/risks`: the informed-consent text (#24) from `@xomoni/consent`, the same words the extension shows before

@@ -28,8 +28,24 @@ describe('the home page’s server side (#548)', () => {
   });
 
   it('describes the page for the switch, and leaves the title to the site’s default', () => {
-    expect(homeMetadata({ brandBook: true })).toEqual({ description: homeDescription(true) });
-    expect(homeMetadata({ brandBook: false })).toEqual({ description: homeDescription(false) });
+    expect(homeMetadata({ brandBook: true }).description).toBe(homeDescription(true));
+    expect(homeMetadata({ brandBook: false }).description).toBe(homeDescription(false));
     expect(homeMetadata({ brandBook: true })).not.toHaveProperty('title');
+  });
+
+  it('names the home page’s own address and its own share card, with the description in Open Graph too (#513)', () => {
+    for (const brandBook of [true, false]) {
+      const metadata = homeMetadata({ brandBook });
+      expect(metadata.alternates?.canonical).toBe('https://xomoni.com');
+      expect(metadata.openGraph).toMatchObject({
+        url: 'https://xomoni.com',
+        title: 'Xomoni — Your Brand Management System',
+        description: homeDescription(brandBook),
+        siteName: 'Xomoni',
+      });
+      // The route's own `opengraph-image.tsx` fills in the card: naming one here would replace it.
+      expect(metadata.openGraph).not.toHaveProperty('images');
+      expect(metadata.robots).toBeUndefined();
+    }
   });
 });

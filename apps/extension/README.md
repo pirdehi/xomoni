@@ -100,7 +100,7 @@ Xomoni's mark is an X drawn as a chromosome, with a dot above it, so it also rea
 - **Drawn in code.** [`scripts/icon.mjs`](scripts/icon.mjs) holds the mark's geometry and colours. It renders PNGs with 8 × 8 samples a pixel and no image library, so every run gives the same pixels, and SVG from the same geometry. [`scripts/logotype.mjs`](scripts/logotype.mjs) holds the letters, as outlines of Outfit Medium.
 - **Every copy comes from there.** `npm run icons` writes:
   - `public/icons/icon{16,32,48,128}.png` and `public/icons/omoni.svg`, the letters the sidebar shows after the mark, as a mask in the text's color;
-  - the website's `src/app/icon.png`, `src/app/apple-icon.png` (on white, since Apple shows transparent pixels as black), `public/logo.png`, `public/omoni.svg` and the seven SVGs of `public/brand-kit` for the console's brand book (#599);
+  - the website's `src/app/icon.png`, `src/app/favicon.ico` (16, 32 and 48 pixels, for what asks for it by name, #513), `src/app/apple-icon.png` (on white, since Apple shows transparent pixels as black), `public/logo.png`, `public/omoni.svg` and the seven SVGs of `public/brand-kit` for the console's brand book (#599);
   - the master files in [`docs/brand`](../../docs/brand): `xomoni-mark.svg`, `xomoni-mark-512.png`, `xomoni-logotype.svg` and `xomoni-logotype-on-dark.svg`.
 
   `npm run store:images` writes the stores' icons, and screenshots that show the sidebar's logo. `npm run brand:files` ([`scripts/brand-files.mjs`](scripts/brand-files.mjs)) writes the files people use outside the code into [`docs/brand/logo`](../../docs/brand/logo): the mark and the logotype in colour, black and white, as SVG, PNG and PDF ([which file to use](../../docs/brand/README.md)).

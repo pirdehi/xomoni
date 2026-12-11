@@ -4,6 +4,7 @@ import { holdHeavyLock } from './e2e/support/heavy-run';
 import { partFiles } from './e2e/support/part-files';
 import { NO_REAL_POLAR } from './e2e/support/polar';
 import { PREBUILT_ENV, prebuiltProblems, webServerCommand } from './e2e/support/prebuilt';
+import { websiteWorkers } from './e2e/support/parallel';
 import { type BrowserName, browsersToTest } from './e2e/support/projects';
 import { buildEnv, readLocalStack, siteEnv } from './e2e/support/site-env';
 
@@ -71,8 +72,12 @@ export default defineConfig({
   testIgnore: [EXTENSION, RELEASE],
   // Folders of its own: CI runs the extension's tests at the same time (#404), and each run empties its own folders.
   outputDir: 'test-results/website',
-  // One worker: the flows share one Auth server and one inbox, and ordering keeps failures readable.
-  workers: 1,
+  // Several workers in CI (#651, `WEBSITE_WORKERS` in tooling/ci-changes-lib.mjs), one on a developer's computer. Tests run side by
+  // side, a file's tests too; the few that touch what a shard's tests share hold a lock (e2e/support/parallel.ts).
+  workers: websiteWorkers(),
+  fullyParallel: true,
+  // The rows every brand test reads, seeded once before the workers start (#651).
+  globalSetup: './e2e/support/global-setup.ts',
   timeout: 60_000,
   expect: { timeout: 15_000 },
   retries: process.env.CI ? 1 : 0,

@@ -197,10 +197,12 @@ jobs:
 
   # The browser tests (#342), in shards that each take a runner of their own (#412): the website's flows (sign-up,
   # confirmation, sign-in, reset, account and the rest) against a local Supabase with emails read from Mailpit, each
-  # shard with its own Supabase, so its one worker shares an Auth server and an inbox with no other; and the built
+  # shard with its own Supabase and three workers (WEBSITE_WORKERS in tooling/ci-changes-lib.mjs, #651), every test
+  # with an account and an inbox of its own, and the few that touch what a shard shares under a lock
+  # (apps/web/e2e/support/parallel.ts); and the built
   # extension on x.com pages served from synthetic fixtures with no network (ADR-0040), which needs neither the site
   # nor Supabase. Each part fails on a failed flow, a blocked policy or a serious accessibility violation (axe). The
-  # parts are the `changes` job's: on a push to main, the website's tests in eight shards (#423, #548, #563, #619, #622)
+  # parts are the `changes` job's: on a push to main, the website's tests in thirteen shards (#423, #548, #563, #619, #622, #651)
   # and the extension's in three, with four workers each (playwright.extension.config.ts, ADR-0055); on a pull request,
   # the files its change can affect, in as many parts as they need (#664). Each part's files are chosen so that the
   # parts take about the same time (#657). The gate below, `e2e`, is what branch protection requires.

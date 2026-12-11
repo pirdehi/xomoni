@@ -13,18 +13,21 @@ export const SUITES = ['website', 'extension'];
 /**
  * How many runners each suite is split over when it runs whole, and the most a pull request's parts may take; each
  * part's files are chosen by `balance` (tooling/e2e-shards-lib.mjs), by duration (#657), not by Playwright's
- * `--shard`. The website's eight keep the slowest shard under 30 minutes (five since #563, six since the five tests'
- * pages and other people's view, #617 and #619, eight since their results and consents, #621 and #622, took a shard of
- * six to 228 tests and past the limit). The extension's three run four workers each (`WORKERS`).
+ * `--shard`. The website's thirteen, of `WEBSITE_WORKERS` workers each (#651), put a part's "Browser tests" step near
+ * five minutes (about 63 minutes of tests at three workers, measured in run 48748629340), and with the extension's
+ * three fill a pull request's sixteen runners at once. Before: five since #563, six since the five tests' pages and
+ * other people's view (#617, #619), eight since their results and consents (#621, #622), on one worker. The
+ * extension's three run four workers each (`WORKERS`).
  */
-export const SHARDS = { website: 8, extension: 3 };
+export const SHARDS = { website: 13, extension: 3 };
 
 /**
- * How many workers run the website's browser tests on each CI part: the `workers` of `apps/web/playwright.config.ts`
- * (one: a shard's flows share one Auth server and one inbox, #412), until #651 makes it several and has that config
- * read it from here.
+ * How many workers run the website's browser tests on each CI part (#651): the one number for both
+ * `apps/web/playwright.config.ts` (through `apps/web/e2e/support/parallel.ts`, whenever `CI` is set) and the shards'
+ * balance (`tooling/e2e-shard.mjs`), which weighs a test that runs alone by the workers it keeps idle. Four-core runners
+ * run the site, Supabase and the browsers; `XOMONI_E2E_WORKERS` overrides it for one run.
  */
-export const WEBSITE_WORKERS = 1;
+export const WEBSITE_WORKERS = 3;
 
 /**
  * How many Playwright workers one CI part of each suite runs at once: `WEBSITE_WORKERS`, and the four of

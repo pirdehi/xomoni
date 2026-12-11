@@ -209,9 +209,12 @@ describe('the parts, sized to the files', () => {
       config('playwright.extension.config.ts'),
       new RegExp(`\\bworkers: process\\.env\\.CI \\? ${String(WORKERS.extension)}\\b`),
     );
-    // The website's: a number in its config, until #651 has the config read WEBSITE_WORKERS from tooling/ci-changes-lib.mjs.
-    const website = /\bworkers:\s*(\d+)\s*,/.exec(config('playwright.config.ts'));
-    if (website) assert.equal(Number(website[1]), WEBSITE_WORKERS);
+    // The website's config reads WEBSITE_WORKERS from here on CI, through e2e/support/parallel.ts (#651).
+    assert.match(config('playwright.config.ts'), /\bworkers: websiteWorkers\(\),/);
+    assert.match(
+      config('e2e/support/parallel.ts'),
+      /import \{ WEBSITE_WORKERS \} from '\.\.\/\.\.\/\.\.\/\.\.\/tooling\/ci-changes-lib\.mjs';/,
+    );
     assert.equal(WORKERS.website, WEBSITE_WORKERS);
   });
 
@@ -246,8 +249,15 @@ describe('the parts, sized to the files', () => {
   });
 
   it('gives each part its files, balanced by duration, every selected file once, the website first', () => {
+    // Seconds of one worker, times the website's workers, so the parts are the same whatever WEBSITE_WORKERS is.
+    const w = WORKERS.website;
     const durations = {
-      website: { 'home.spec.ts': 600, 'headers.spec.ts': 500, 'sign-out.spec.ts': 40, 'pricing.spec.ts': 100 },
+      website: {
+        'home.spec.ts': 600 * w,
+        'headers.spec.ts': 500 * w,
+        'sign-out.spec.ts': 40 * w,
+        'pricing.spec.ts': 100 * w,
+      },
     };
     const decided = plan(
       'pull_request',
@@ -287,6 +297,10 @@ describe('the parts, sized to the files', () => {
     }
   });
 
+  it("splits the website's tests in thirteen parts at most and the extension's in three", () => {
+    assert.deepEqual(SHARDS, { website: 13, extension: 3 });
+  });
+
   it('writes the outputs the workflow reads, the matrices as JSON on one line', () => {
     const lines = outputs(plan('pull_request', ['apps/web/e2e/console.spec.ts'], CONTEXT), {}).split('\n');
     assert.deepEqual(
@@ -317,7 +331,7 @@ describe('the parts, sized to the files', () => {
     const text = summary(plan('pull_request', changed, CONTEXT), changed, CONTEXT);
     assert.match(text, /Chromium \(`e2e`\): `website-1`, `extension-1`/);
     assert.match(text, /Edge \(`e2e-edge`\): none\. Edge runs on every push to main/);
-    assert.match(text, /#### The website suite: 2 of 8 spec files, in 1 part of about 2 min of tests/);
+    assert.match(text, /#### The website suite: 2 of 8 spec files, in 1 part of about \d+ min of tests/);
     assert.match(
       text,
       /\| `rate\.spec\.ts` \| visits `\/rate\/\[…\]`, which calls `\/api\/rate` \(`src\/modules\/brand\/server\/rate\.ts` reaches it\) \|/,

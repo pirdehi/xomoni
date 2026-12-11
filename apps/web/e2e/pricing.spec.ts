@@ -5,6 +5,7 @@ import { applyBillingEvent, createConfirmedUser, entitlementOf, setBillingLive }
 import { PASSWORD, passwordInput, submit, uniqueEmail, signInToDashboard } from './support/flows';
 import { hydrated } from './support/hydration';
 import { FAKE_POLAR_PORT, type FakePolarServer, startFakePolar } from './support/polar';
+import { ALONE } from './support/parallel';
 import { expect, test } from './support/test';
 
 // The plans and buying one, with the fake Polar (docs/scenarios/422-pricing-and-checkout.md, #422, ADR-0042). The
@@ -89,7 +90,7 @@ test.afterEach(async () => {
   await setBillingLive(false);
 });
 
-test.describe('before sales open (#422)', () => {
+test.describe('before sales open (#422)', ALONE, () => {
   test(
     'S422-01 a visitor sees the plans, each paid one a preview, and nothing to buy',
     { tag: ['@task-422'] },
@@ -115,7 +116,7 @@ test.describe('before sales open (#422)', () => {
   });
 });
 
-test.describe('once sales are open (#422)', () => {
+test.describe('once sales are open (#422)', ALONE, () => {
   test.beforeEach(async () => {
     await setBillingLive(true);
   });
@@ -359,7 +360,7 @@ test.describe('once sales are open (#422)', () => {
   });
 });
 
-test.describe('who sees what (#422)', () => {
+test.describe('who sees what (#422)', ALONE, () => {
   test(
     'S422-13 a visitor sent to Billing signs in first, and comes back there',
     { tag: ['@task-422'] },

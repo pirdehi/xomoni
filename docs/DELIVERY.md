@@ -34,11 +34,11 @@ Measured on 2026-12-11 (runs 48716720701, 48718835949, 48719995660, 48724939264)
 | Waiting for a runner | 0 | 21 min per job | The account runs **20 jobs at once**, across every workflow and pull request. |
 | `verify` | ~4 min (target under 5) | 9.5 min before #662 | The full local gate in four parts side by side (#662): `checks` (formatting, types, the quick checks, tooling tests, the extension and its packaging, the website's build), `lint`, `unit` (the extension's and the packages' unit tests) and `web-unit` (the website's, 3–3.5 min, the slowest part), behind the gate `verify`, which needs a runner of its own for a few seconds. Runs beside the browser tests, never in front of them. |
 | `build-site` | ~1.5 min | — | The website's production build, once for every website shard (#590). |
-| One browser-test shard | 12–20 min | 25 min | Setup ~2 min (npm ci, Supabase, the build's download, Chromium from cache), then the tests: one worker per website shard (#651). |
+| One browser-test shard | ~7 min (website), 12–15 min (extension) | 25 min | Setup ~2 min (npm ci, Supabase, the build's download, Chromium from cache), then the tests: a website shard's about 5 minutes on three workers since #651 (12.5–15.3 minutes on one before). |
 | Vercel preview | 1–2 min | — | Only when the website changed. |
 | Vercel production | 0.5–2 min | — | After the merge. |
 
-A website pull request asks for `verify`'s four parts and its gate, `database`, `changes`, `build-site`, the browser-test parts its change needs, and the gates. `pr-policy`, `dependency-review` and CodeQL add a few short ones. Since #664 the parts are sized to the change: a pull request runs only the spec files its change can affect (the `changes` job's summary lists them and why), in as many parts as their recorded time needs at about 4.5 minutes each, up to the suite's eight (website) or three (extension). A change to one page's module typically runs 1 to 4 parts; a change to what every page goes through (the root layout, `src/shared/`, `proxy.ts`, a package, the lockfile) still runs the whole suite. Before #664, every website change ran all eight website shards.
+A website pull request asks for `verify`'s four parts and its gate, `database`, `changes`, `build-site`, the browser-test parts its change needs, and the gates. `pr-policy`, `dependency-review` and CodeQL add a few short ones. Since #664 the parts are sized to the change: a pull request runs only the spec files its change can affect (the `changes` job's summary lists them and why), in as many parts as their recorded time needs at about 4.5 minutes each, up to the suite's thirteen (website, three workers each since #651) or three (extension). A change to one page's module typically runs 1 to 4 parts; a change to what every page goes through (the root layout, `src/shared/`, `proxy.ts`, a package, the lockfile) still runs the whole suite. Before #664, every website change ran all eight website shards.
 
 ### Why pull requests used to wait
 
@@ -108,7 +108,6 @@ No *Vercel* status on a `main` commit means the `ignoreCommand` skipped it: noth
 
 | Lever | Gain | Cost |
 | --- | --- | --- |
-| Several workers per website shard ([#651](https://github.com/pirdehi/xomoni/issues/651)) | The website's eight shards could become three or four, on runners with four cores each: about half the jobs per pull request | Make the account flows independent (one email address per test) |
 | GitHub Pro for the account | 40 jobs at once instead of 20: the queue mostly disappears | A few dollars a month; the maintainer's call |
 | Moving the repository to an organization | GitHub's merge queue (ADR-0055, decision 6) | A new home for the repository, and the maintainer's call |
 | Edge only at night | `main`'s run halves | An Edge failure would wait for the night |

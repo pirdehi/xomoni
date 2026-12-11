@@ -13,6 +13,7 @@ import {
   type SeededJourney,
 } from './support/brand-journey';
 import { PASSWORD, passwordInput, signIn, submit } from './support/flows';
+import { hydrated } from './support/hydration';
 import { expect, test as base } from './support/test';
 
 // The super-admin's view of each person's brand journey (docs/scenarios/545-admin-brand-view.md, #545, ADR-0050): the
@@ -157,7 +158,7 @@ test.describe('the super-admin’s view of the brand journey', { tag: ['@task-54
     const professional = testArticle(page, title);
     await expect(professional).toContainText('This test has no scores: its answers are what it gives.');
     await expect(professional.getByText(PROFESSIONAL_ANSWER)).toHaveCount(0);
-    await professional.getByRole('button', { name: `Show answers to ${title}` }).click();
+    await (await hydrated(professional.getByRole('button', { name: `Show answers to ${title}` }))).click();
     const answers = professional.getByRole('region', { name: `${title}: answers` });
     await expect(answers).toBeVisible();
     await expect(answers.getByRole('row', { name: new RegExp(PROFESSIONAL_ANSWER) })).toBeVisible();
@@ -266,7 +267,7 @@ test.describe('the super-admin’s view of the brand journey', { tag: ['@task-54
     await page.route(`**${personPath(world.grace.id)}`, (route) =>
       route.request().method() === 'POST' ? route.abort('internetdisconnected') : route.fallback(),
     );
-    await professional.getByRole('button', { name: `Show answers to ${title}` }).click();
+    await (await hydrated(professional.getByRole('button', { name: `Show answers to ${title}` }))).click();
     await expect(professional.getByRole('alert')).toContainText(
       'Couldn’t load the answers. Check the connection and try again.',
     );
@@ -287,7 +288,7 @@ test.describe('the super-admin’s view of the brand journey', { tag: ['@task-54
         ? route.fulfill({ status: 500, contentType: 'text/plain', body: 'Internal Server Error' })
         : route.fallback(),
     );
-    await professional.getByRole('button', { name: `Show answers to ${title}` }).click();
+    await (await hydrated(professional.getByRole('button', { name: `Show answers to ${title}` }))).click();
     await expect(professional.getByRole('alert')).toContainText('Couldn’t load the answers.');
     await expect(page.getByText(PROFESSIONAL_ANSWER)).toHaveCount(0);
     await expect(professional.getByRole('button', { name: `Show answers to ${title}` })).toBeEnabled();
@@ -305,9 +306,7 @@ test.describe('the super-admin’s view of the brand journey', { tag: ['@task-54
     await consoleSignIn(page, world.admin.email, personPath(id));
     await expect(card(page, 'Tests').getByRole('article')).toHaveCount(4);
     await person.rpc('brand_delete_my_data');
-    await testArticle(page, title)
-      .getByRole('button', { name: `Show answers to ${title}` })
-      .click();
+    await (await hydrated(testArticle(page, title).getByRole('button', { name: `Show answers to ${title}` }))).click();
     await expect(testArticle(page, title).getByRole('alert')).toContainText(
       'These answers are gone: the test no longer exists.',
     );
@@ -368,9 +367,7 @@ test.describe('the super-admin’s view of the brand journey', { tag: ['@task-54
     await expect(page.getByRole('row', { name: world.grace.email })).toBeVisible();
     await page.goto(personPath(world.grace.id));
     const title = professionalTitle(world);
-    await testArticle(page, title)
-      .getByRole('button', { name: `Show answers to ${title}` })
-      .click();
+    await (await hydrated(testArticle(page, title).getByRole('button', { name: `Show answers to ${title}` }))).click();
     await expect(page.getByRole('region', { name: `${title}: answers` })).toBeVisible();
     await page.goto('/product');
     await expect(page.getByRole('region', { name: 'Brand journey by stage', exact: true })).toBeVisible();
@@ -411,9 +408,7 @@ test.describe('the super-admin’s view of the brand journey', { tag: ['@task-54
     expect((await auditLinesOf(admin.id)).map((l) => l.action)).not.toContain('view_brand_answers');
 
     const title = professionalTitle(world);
-    await testArticle(page, title)
-      .getByRole('button', { name: `Show answers to ${title}` })
-      .click();
+    await (await hydrated(testArticle(page, title).getByRole('button', { name: `Show answers to ${title}` }))).click();
     await expect(page.getByText(PROFESSIONAL_ANSWER)).toBeVisible();
     expect((await auditLinesOf(admin.id)).map((l) => l.action)).toContain('view_brand_answers');
   });
@@ -461,11 +456,11 @@ test.describe('the super-admin’s view of the brand journey', { tag: ['@task-54
     await consoleSignIn(page, admin.email, personPath(world.grace.id));
     const title = professionalTitle(world);
     const professional = testArticle(page, title);
-    await professional.getByRole('button', { name: `Show answers to ${title}` }).click();
+    await (await hydrated(professional.getByRole('button', { name: `Show answers to ${title}` }))).click();
     await expect(professional.getByRole('region', { name: `${title}: answers` })).toBeVisible();
     await professional.getByRole('button', { name: `Hide answers to ${title}` }).click();
     await expect(professional.getByRole('region', { name: `${title}: answers` })).toHaveCount(0);
-    await professional.getByRole('button', { name: `Show answers to ${title}` }).click();
+    await (await hydrated(professional.getByRole('button', { name: `Show answers to ${title}` }))).click();
     await expect(professional.getByRole('region', { name: `${title}: answers` })).toContainText(PROFESSIONAL_ANSWER);
     expect((await auditLinesOf(admin.id)).filter((l) => l.action === 'view_brand_answers')).toHaveLength(1);
   });
@@ -495,9 +490,9 @@ test.describe('the super-admin’s view of the brand journey', { tag: ['@task-54
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme });
       await page.goto(personPath(world.grace.id));
-      await testArticle(page, title)
-        .getByRole('button', { name: `Show answers to ${title}` })
-        .click();
+      await (
+        await hydrated(testArticle(page, title).getByRole('button', { name: `Show answers to ${title}` }))
+      ).click();
       await expect(page.getByRole('region', { name: `${title}: answers` })).toBeVisible();
       await card(page, 'Brand book')
         .getByRole('button', { name: /^Read the current version/ })

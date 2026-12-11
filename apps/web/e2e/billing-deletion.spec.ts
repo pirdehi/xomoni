@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { subscriptionEvent } from '../test/fakes/polar';
 import { applyBillingEvent, createConfirmedUser, entitlementOf } from './support/admin';
 import { PASSWORD, uniqueEmail, signInToDashboard } from './support/flows';
-import { withFakePolar } from './support/polar';
+import { FAKE_POLAR, withFakePolar } from './support/polar';
 import { expect, test } from './support/test';
 
 // Deleting an account that pays (#421, ADR-0042): the site revokes at Polar every subscription that can still charge,
@@ -39,7 +39,7 @@ async function deleteAccount(page: Page) {
   await confirm.getByRole('button', { name: 'Delete account' }).click();
 }
 
-test.describe('deleting an account that pays (#421)', () => {
+test.describe('deleting an account that pays (#421)', FAKE_POLAR, () => {
   test('its subscription is revoked at Polar first, then the account and its plan are deleted', async ({ page }) => {
     const { userId, subscription } = await payingAccount(page, 'delete-paying');
     await withFakePolar(async (polar) => {

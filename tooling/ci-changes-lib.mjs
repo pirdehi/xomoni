@@ -8,7 +8,8 @@
 export const SUITES = ['website', 'extension'];
 
 /**
- * How many runners each suite is split over, with Playwright's `--shard`. The website's run one worker each (a shard
+ * How many runners each suite is split over; each runner's files are picked by `tooling/e2e-shard.mjs`, balanced by
+ * duration (#657), not by Playwright's `--shard`. The website's run one worker each (a shard
  * shares one Auth server and one inbox, #412); its eight keep the slowest shard under 30 minutes (five since #563, six
  * since the five tests' pages and other people's view, #617 and #619, eight since their results and consents, #621 and
  * #622, took a shard of six to 228 tests and past the limit). The

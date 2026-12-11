@@ -10,12 +10,13 @@ export const SUITES = ['website', 'extension'];
 /**
  * How many runners each suite is split over; each runner's files are picked by `tooling/e2e-shard.mjs`, balanced by
  * duration (#657), not by Playwright's `--shard`. The website's run `WEBSITE_WORKERS` workers each (#651; one until
- * then, as a shard shares one Auth server and one inbox, #412); its eight kept the slowest shard under 30 minutes (five since #563, six
- * since the five tests' pages and other people's view, #617 and #619, eight since their results and consents, #621 and
- * #622, took a shard of six to 228 tests and past the limit). The
+ * then, as a shard shares one Auth server and one inbox, #412). Thirteen since #651 put a shard's "Browser tests" step
+ * near five minutes (about 63 minutes of tests at three workers, measured in run 48748629340), and with the
+ * extension's three they fill a pull request's sixteen runners at once. Before: five since #563, six since the five
+ * tests' pages and other people's view (#617, #619), eight since their results and consents (#621, #622). The
  * extension's run four workers each (`playwright.extension.config.ts`), so three shards do what five did with two.
  */
-export const SHARDS = { website: 8, extension: 3 };
+export const SHARDS = { website: 13, extension: 3 };
 
 /**
  * How many workers run the website's browser tests on each CI part (#651): the one number for both

@@ -367,6 +367,10 @@ test.describe('the email when X warns an account', { tag: '@task-407' }, () => {
       const overflow = () =>
         page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(await overflow()).toBeLessThanOrEqual(0);
+      // Fluent's one-line rule for the note's bar can land after its multiline one, when the style sheets come out in
+      // that order (#650): the note wraps all the same.
+      await page.addStyleTag({ content: '.fui-MessageBar { white-space: nowrap; }' });
+      expect(await overflow()).toBeLessThanOrEqual(0);
       await page.goto(`/health-alert/stop?token=${(await healthAlertOf(userId))?.stop_token ?? ''}`);
       await expect(page.getByRole('button', { name: 'Stop the alerts' })).toBeVisible();
       expect(await overflow()).toBeLessThanOrEqual(0);

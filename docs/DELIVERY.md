@@ -34,11 +34,11 @@ Measured on 2026-12-11 (runs 48716720701, 48718835949, 48719995660, 48724939264)
 | Waiting for a runner | 0 | 21 min per job | The account runs **20 jobs at once**, across every workflow and pull request. |
 | `verify` | ~10 min | 13 min | Lint, types, every unit test with coverage. Runs beside the browser tests, never in front of them. |
 | `build-site` | ~1.5 min | — | The website's production build, once for every website shard (#590). |
-| One browser-test shard | 12–20 min | 25 min | Setup ~2 min (npm ci, Supabase, the build's download, Chromium from cache), then the tests: three workers per website shard since #651, one before. |
+| One browser-test shard | ~7 min (website), 12–15 min (extension) | 25 min | Setup ~2 min (npm ci, Supabase, the build's download, Chromium from cache), then the tests: a website shard's about 5 minutes on three workers since #651 (12.5–15.3 minutes on one before). |
 | Vercel preview | 1–2 min | — | Only when the website changed. |
 | Vercel production | 0.5–2 min | — | After the merge. |
 
-A website pull request asks for about 15 jobs: `verify`, `database`, `changes`, `build-site`, eight website shards, three extension shards when shared code changed, and the gates. `pr-policy`, `dependency-review` and CodeQL add a few short ones.
+A website pull request asks for about 15 jobs: `verify`, `database`, `changes`, `build-site`, thirteen website shards (#651), three extension shards when shared code changed, and the gates. `pr-policy`, `dependency-review` and CodeQL add a few short ones.
 
 ### Why pull requests used to wait
 

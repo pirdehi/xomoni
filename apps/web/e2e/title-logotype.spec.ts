@@ -39,12 +39,18 @@ const lettersIn = (scope: Locator) => scope.locator('[data-logotype-letters]');
 const sideways = (page: Page) =>
   page.evaluate(() => Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth));
 
-/** Opens the sign-in window over the home page from the header, and returns its title. */
+/**
+ * Opens the sign-in window over the home page from the header, and returns its title once the window has finished
+ * opening: it grows and fades in, and a picture taken before then finds the title lower and paler than it stays.
+ */
 async function signInTitle(page: Page): Promise<Locator> {
   await page.goto('/');
   await headerSignIn(page).click();
   const title = signInWindow(page).getByRole('heading', { level: 2, name: 'Sign in to Xomoni' });
   await expect(title).toBeVisible();
+  await signInWindow(page).evaluate((window) =>
+    Promise.all(window.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+  );
   return title;
 }
 

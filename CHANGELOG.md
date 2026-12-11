@@ -195,6 +195,7 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Fixed
 
+- On a phone, Settings no longer shows wider than the screen, cut off at the right, after *Email me when X warns my account* reads your choice: the note that sending isn't set up yet now always wraps, where it could stay on one line and widen the page (#650, #651).
 - On a computer, *My brand*'s pages no longer show a second row of their places (*Roadmap*, *Brand book*, *Tests*…) above the page after you follow a link from another page. That row is for phones and small tablets only, where the sidebar isn't shown (#617).
 - A link followed from far down a page opens the next page at its top, rather than part way down with its top under the header (#617).
 - On a phone, the brand book's start page and *Your brand tests* no longer show wider than the screen while they load: their notes are drawn wrapped from the start, instead of on one line until the page had loaded (#575).

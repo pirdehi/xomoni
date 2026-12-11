@@ -1,4 +1,4 @@
-import { PAGE_BACKGROUND, XOMONI_BRAND, XOMONI_BRAND_AA, xomoniLightTheme } from '@xomoni/fluent-theme';
+import { SKY_DANGER, SKY_GROUND, SKY_HOURS, SKY_NIGHT, SKY_SUN, SKY_TEXT } from '@xomoni/sky-material';
 import { describe, expect, it } from 'vitest';
 import {
   BOOK_SECTIONS,
@@ -112,25 +112,37 @@ describe('the colours (#599)', () => {
     ]);
   });
 
-  it('keeps the interface’s colours equal to the shared theme’s', () => {
-    const hexOf = (name: string) => INTERFACE_COLOURS.find((colour) => colour.name === name)?.hex.toLowerCase();
-    expect(hexOf('Xomoni blue')).toBe(XOMONI_BRAND[80]);
-    expect(hexOf('Button blue')).toBe(XOMONI_BRAND_AA.button);
-    expect(hexOf('Text blue')).toBe(XOMONI_BRAND_AA.text);
-    expect(hexOf('Text')).toBe(xomoniLightTheme().colorNeutralForeground1);
-    expect(hexOf('Page, light')).toBe(PAGE_BACKGROUND.light);
-    expect(hexOf('Page, dark')).toBe(PAGE_BACKGROUND.dark);
-    expect(INTERFACE_COLOURS).toHaveLength(6);
+  it('keeps the interface’s colours equal to Sky material’s (ADR-0064)', () => {
+    expect(INTERFACE_COLOURS.map((colour) => [colour.name, colour.hex])).toEqual([
+      ['Night', SKY_NIGHT.base],
+      ['Mist', SKY_GROUND.mist],
+      ['Paper', SKY_GROUND.paper],
+      ['Text ink', SKY_TEXT.ink],
+      ['Soft ink', SKY_TEXT.inkSoft],
+      ['Link', SKY_TEXT.link],
+      ['Sun', SKY_SUN],
+      ['Danger', SKY_DANGER],
+      ['Morning', SKY_HOURS.morning.wash],
+      ['Noon', SKY_HOURS.noon.wash],
+      ['Dusk', SKY_HOURS.dusk.wash],
+      ['Meadow', SKY_HOURS.meadow.wash],
+    ]);
   });
 
-  it('writes every colour as #RRGGBB in capitals, each once, with where it is used', () => {
-    const all = [...LOGO_COLOURS, ...INTERFACE_COLOURS];
-    for (const colour of all) {
-      expect(colour.hex).toMatch(/^#[0-9A-F]{6}$/);
-      expect(colour.role.endsWith('.')).toBe(true);
+  it('writes every colour as #RRGGBB in capitals, each once in its list, with where it is used', () => {
+    for (const list of [LOGO_COLOURS, INTERFACE_COLOURS]) {
+      for (const colour of list) {
+        expect(colour.hex).toMatch(/^#[0-9A-F]{6}$/);
+        expect(colour.role.endsWith('.')).toBe(true);
+      }
+      expect(new Set(list.map((colour) => colour.hex)).size).toBe(list.length);
+      expect(new Set(list.map((colour) => colour.name)).size).toBe(list.length);
     }
-    expect(new Set(all.map((colour) => colour.hex)).size).toBe(all.length);
-    expect(new Set(all.map((colour) => colour.name)).size).toBe(all.length);
+    // Sky material takes two of the logo's colours as they are: its ink, and its yellow arm as the sun.
+    const logo = (name: string) => LOGO_COLOURS.find((colour) => colour.name === name)?.hex;
+    const ui = (name: string) => INTERFACE_COLOURS.find((colour) => colour.name === name)?.hex;
+    expect(ui('Text ink')).toBe(logo('Ink'));
+    expect(ui('Sun')).toBe(logo('Yellow'));
   });
 
   it('reads a colour’s red, green and blue, and nothing from what isn’t a colour', () => {
@@ -170,7 +182,10 @@ describe('the colours (#599)', () => {
 
 describe('the rest of the book (#599)', () => {
   it('lists the typefaces in use, the logotype’s first, each once with a line to draw', () => {
-    expect(TYPEFACES.map((typeface) => typeface.id)).toEqual(['outfit', 'geist', 'geist-mono', 'fraunces', 'inter']);
+    expect(TYPEFACES.map((typeface) => typeface.id)).toEqual(['outfit', 'gloock', 'onest', 'vazirmatn']);
+    // Sky material's banned defaults are no longer in use (ADR-0064).
+    for (const banned of ['Geist', 'Fraunces', 'Inter']) expect(TYPEFACES.map((t) => t.name)).not.toContain(banned);
+    expect(TYPEFACES.find((typeface) => typeface.id === 'vazirmatn')?.lang).toBe('fa');
     for (const typeface of TYPEFACES) {
       expect(typeface.name.length).toBeGreaterThan(3);
       expect(typeface.sample.length).toBeGreaterThan(3);
@@ -196,8 +211,9 @@ describe('the rest of the book (#599)', () => {
 
   it('names what is open and what isn’t written yet, so the page never hides a gap', () => {
     expect(OPEN_DECISIONS.length).toBeGreaterThan(0);
-    expect(OPEN_DECISIONS[0]).toContain('#2E90FA');
-    expect(OPEN_DECISIONS[0]).toContain('#2A78D6');
+    // The blue and the type system were decided by Sky material (ADR-0064); the extension's look is still open.
+    expect(OPEN_DECISIONS.some((decision) => decision.includes('#2A78D6') || decision.includes('Geist'))).toBe(false);
+    expect(OPEN_DECISIONS[0]).toContain('extension takes Sky material');
     expect(UPCOMING_PARTS.map((part) => part.title)).toEqual([
       'Voice and tone',
       'Imagery and illustration',

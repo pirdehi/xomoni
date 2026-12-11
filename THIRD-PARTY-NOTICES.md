@@ -10,8 +10,9 @@ The site's own typefaces, on every page (`apps/web/src/app/layout.tsx`):
 
 | Family | Copyright | License file |
 | --- | --- | --- |
-| Geist | Copyright 2024 The Geist Project Authors | [Geist-OFL.txt](licenses/fonts/Geist-OFL.txt) |
-| Geist Mono | Copyright 2024 The Geist Project Authors | [Geist-Mono-OFL.txt](licenses/fonts/Geist-Mono-OFL.txt) |
+| Gloock | Copyright 2022 The Gloock Project Authors | [Gloock-OFL.txt](licenses/fonts/Gloock-OFL.txt) |
+| Onest | Copyright 2021 The Onest Project Authors | [Onest-OFL.txt](licenses/fonts/Onest-OFL.txt) |
+| Vazirmatn | Copyright 2015 The Vazirmatn Project Authors | [Vazirmatn-OFL.txt](licenses/fonts/Vazirmatn-OFL.txt) |
 
 The brand book's fifteen fonts (#566), a person's heading and body fonts, loaded only on the pages that show a brand book (`apps/web/src/modules/brand/ui/fonts.ts`, the list in `apps/web/src/modules/brand/domain/fonts.ts`):
 
@@ -35,8 +36,8 @@ The brand book's fifteen fonts (#566), a person's heading and body fonts, loaded
 
 The letters of Xomoni's logotype are outlines of Outfit Medium (Copyright 2021 The Outfit Project Authors, [Outfit-OFL.txt](licenses/fonts/Outfit-OFL.txt)), traced once into `apps/extension/scripts/logotype.mjs` (#579); no page loads that font.
 
-Two of them, Fraunces and Inter, are also the home page's hero's fonts (#571, `apps/web/src/modules/landing/ui/hero-fonts.ts`), self-hosted the same way.
+Since #645 the site's own fonts are Sky material's ([ADR-0064](docs/adr/0064-sky-material-xomonis-own-design-system.md), `apps/web/src/shared/ui/sky-fonts.ts`), the home page's painted words included: Fraunces and Inter are only fonts a person may choose for their own brand book.
 
-The share cards under a shared link (#513) are drawn at build time in Geist Regular, SemiBold and Bold, from the TrueType files in `apps/web/src/shared/ui/fonts/`, with their license beside them (`OFL.txt`), so a build needs no network; no browser loads those files, only the cards' pictures.
+The share cards under a shared link (#513) are drawn at build time in Sky material's fonts, Gloock Regular for the headlines and Onest Regular, SemiBold and Bold for the rest, from static TrueType files in `apps/web/src/shared/ui/fonts/` (Google Fonts' static instances of the same families, licenses above), so a build needs no network; no browser loads those files, only the cards' pictures.
 
-The files are the ones Google Fonts publishes for each family's Latin subset, served unmodified, and never sold on their own. Adding a font to the list means adding its license file here, which `apps/web/src/modules/brand/domain/fonts.test.ts` checks.
+The files are the ones Google Fonts publishes for each family's Latin subset (and, for Vazirmatn, its Arabic one), served unmodified, and never sold on their own. Adding a font to the list means adding its license file here, which `apps/web/src/modules/brand/domain/fonts.test.ts` checks.

@@ -1,0 +1,120 @@
+/*
+  Sky material's tokens as CSS custom properties (ADR-0064, docs/design/sky-material.md), the same values as
+  `tokens.ts`, which `tests/tokens.test.ts` checks, and the two helpers every surface uses: `.sky-grain`, the paper grain
+  on hour washes and large surfaces (never on fields or text), and `.sky-squircle`, the squircle corner of panels and
+  surfaces, with a round corner where `corner-shape` is missing.
+
+  A page that self-hosts the fonts sets `--font-sky-display`, `--font-sky-ui` and `--font-sky-fa`; without them the
+  families are asked for by name.
+*/
+:root {
+  --sky-mist: #f3f5f8;
+  --sky-paper: #ffffff;
+  --sky-line: #c9cfda;
+  --sky-line-soft: #e1e5ec;
+  --sky-ink: #121514;
+  --sky-ink-soft: #4a5260;
+  --sky-ink-faint: #8c94a6;
+  --sky-link: #1d5fc0;
+  --sky-night: #161b3d;
+  --sky-night-hover: #222a55;
+  --sky-night-pressed: #0e1230;
+  --sky-sun: #fdb022;
+  --sky-danger: #b42318;
+  --sky-arm-red: #f04438;
+  --sky-arm-yellow: #fdb022;
+  --sky-arm-green: #12b76a;
+  --sky-arm-blue: #2e90fa;
+  --sky-morning: #cfe2fb;
+  --sky-morning-deep: #1d3f78;
+  --sky-noon: #ffe6a8;
+  --sky-noon-deep: #6b4300;
+  --sky-dusk: #f9d3cb;
+  --sky-dusk-deep: #7a2318;
+  --sky-meadow: #cdedd9;
+  --sky-meadow-deep: #0b5c36;
+  --sky-dark-ground: #161b3d;
+  --sky-dark-surface: #1f2650;
+  --sky-dark-surface-2: #283063;
+  --sky-dark-line: #3a4378;
+  --sky-dark-text: #f3f5f8;
+  --sky-dark-text-soft: #b9c0d6;
+  --sky-dark-morning: #2a3d6e;
+  --sky-dark-noon: #4d4426;
+  --sky-dark-dusk: #4f2e3a;
+  --sky-dark-meadow: #24483f;
+  --sky-dark-lift: 0 0 0 1px #3a4378, 0 8px 0 -2px rgba(0, 0, 0, 0.28);
+  --sky-radius-control: 4px;
+  --sky-radius-panel: 28px;
+  --sky-radius-surface: 44px;
+  --sky-squircle-fallback: 0.55;
+  --sky-space-1: 4px;
+  --sky-space-2: 8px;
+  --sky-space-3: 12px;
+  --sky-space-4: 16px;
+  --sky-space-5: 24px;
+  --sky-space-6: 32px;
+  --sky-space-7: 48px;
+  --sky-space-8: 64px;
+  --sky-space-9: 96px;
+  --sky-control-s: 32px;
+  --sky-control-m: 44px;
+  --sky-control-l: 52px;
+  --sky-font-display: var(--font-sky-display, 'Gloock'), Georgia, serif;
+  --sky-font-ui: var(--font-sky-ui, 'Onest'), var(--font-sky-fa, 'Vazirmatn'), system-ui, sans-serif;
+  --sky-font-fa: var(--font-sky-fa, 'Vazirmatn'), var(--font-sky-ui, 'Onest'), system-ui, sans-serif;
+  --sky-lift: 0 0 0 1px #dde2ea, 0 8px 0 -2px rgba(22, 27, 61, 0.1);
+  --sky-scrim: rgba(22, 27, 61, 0.55);
+  --sky-focus: 0 0 0 2px #ffffff, 0 0 0 4px #161b3d, 0 0 0 7px #fdb022;
+  --sky-motion-state: 160ms;
+  --sky-motion-panel: 200ms;
+  --sky-motion-rise: 4px;
+  --sky-ease: ease-out;
+}
+
+/*
+  The squircle: a panel's corner (28) by default, a large surface's (44) with `.sky-squircle-surface`. Where a browser
+  has no `corner-shape`, a round corner of 0.55 times the radius draws the same weight (`SKY_SQUIRCLE_FALLBACK`).
+*/
+.sky-squircle {
+  --sky-corner: var(--sky-radius-panel);
+  border-radius: var(--sky-corner);
+  corner-shape: squircle;
+}
+
+.sky-squircle-surface {
+  --sky-corner: var(--sky-radius-surface);
+}
+
+@supports not (corner-shape: squircle) {
+  .sky-squircle {
+    border-radius: calc(var(--sky-corner) * var(--sky-squircle-fallback));
+  }
+}
+
+/*
+  Paper grain over hour washes and large surfaces, multiplied into the colour beneath. The element's children stay
+  above it, and it takes the element's own corner.
+*/
+.sky-grain {
+  position: relative;
+  isolation: isolate;
+}
+
+.sky-grain::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  corner-shape: inherit;
+  opacity: 0.55;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.4  0 0 0 0 0.35  0 0 0 0 0.3  0 0 0 .16 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+.sky-grain > * {
+  position: relative;
+  z-index: 1;
+}

@@ -1,4 +1,4 @@
-import { expectDashboard, signUpConfirmed, uniqueEmail } from './support/flows';
+import { expectDashboard, signUpConfirmed, uniqueEmail, liveStatus } from './support/flows';
 import { expect, test } from './support/test';
 
 // Every test here also fails on anything the Content-Security-Policy blocks (see `support/test.ts`).
@@ -129,7 +129,7 @@ test.describe('security headers (#8)', () => {
   test('keep sign-up and the live dashboard working', async ({ page }) => {
     await signUpConfirmed(page, uniqueEmail('csp'));
     // "Live" means the Realtime WebSocket to Supabase connected.
-    await expect(page.getByText('Live', { exact: true })).toBeVisible();
+    await expect(liveStatus(page, 'Live')).toBeVisible();
   });
 
   test('stop other sites from framing the site', async ({ page, baseURL }) => {

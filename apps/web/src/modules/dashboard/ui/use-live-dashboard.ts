@@ -116,6 +116,9 @@ export function useLiveDashboard(viewerId: string, initial: DashboardSnapshot): 
     return () => {
       document.removeEventListener('visibilitychange', onVisible);
       stop();
+      // The feed is closed now, so the page no longer says Live. Next.js keeps up to three earlier pages mounted
+      // and hidden (cacheComponents' <Activity>, #593); one shown again says Connecting… until its feed is back.
+      setLive(false);
     };
   }, [services, viewerId]);
 

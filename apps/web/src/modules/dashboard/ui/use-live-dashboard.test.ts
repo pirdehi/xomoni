@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, render, renderHook, waitFor } from '@testing-library/react';
+import { Activity, createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createLiveDashboardServices, type LiveDashboardServices } from '../client/live';
 import {
@@ -9,7 +10,7 @@ import {
   type Device,
   type JobSummary,
 } from '../domain/model';
-import { useLiveDashboard } from './use-live-dashboard';
+import { useLiveDashboard, type LiveDashboard } from './use-live-dashboard';
 
 vi.mock('../client/live', () => ({ createLiveDashboardServices: vi.fn() }));
 
@@ -264,6 +265,30 @@ describe('useLiveDashboard', () => {
 
     expect(fake.stop).toHaveBeenCalledOnce();
     expect(fake.listDevices).not.toHaveBeenCalled();
+  });
+
+  it('closes its feed while its page is hidden, and says Connecting… until it is back when shown again (#593)', () => {
+    fake.listDevices.mockResolvedValue([]);
+    fake.listRecentJobs.mockResolvedValue([]);
+    let current: LiveDashboard | undefined;
+    function Probe() {
+      current = useLiveDashboard('user-1', INITIAL);
+      return null;
+    }
+    const page = (mode: 'visible' | 'hidden') => createElement(Activity, { mode, children: createElement(Probe) });
+    const { rerender } = render(page('visible'));
+    act(() => fake.feed().onStatus(true));
+    expect(current?.live).toBe(true);
+
+    act(() => rerender(page('hidden')));
+    expect(fake.stop).toHaveBeenCalledOnce();
+
+    act(() => rerender(page('visible')));
+    expect(fake.subscribe).toHaveBeenCalledTimes(2);
+    expect(current?.live).toBe(false);
+
+    act(() => fake.feed().onStatus(true));
+    expect(current?.live).toBe(true);
   });
 
   it('subscribes again when the viewer changes', () => {

@@ -52,7 +52,11 @@ const versions = (page: Page, ground: 'light' | 'dark') =>
 const colour = (page: Page, hex: string) =>
   page.getByRole('listitem').filter({ has: page.getByRole('button', { name: new RegExp(`^Copy ${hex},`) }) });
 
-const copy = (page: Page, hex: string) => page.getByRole('button', { name: new RegExp(`^Copy ${hex},`) });
+/**
+ * A colour's Copy button, by the colour's value: the first, the logo's, since Sky material's interface colours repeat
+ * its ink and yellow (ADR-0064).
+ */
+const copy = (page: Page, hex: string) => page.getByRole('button', { name: new RegExp(`^Copy ${hex},`) }).first();
 
 /** What the page said about the last copy. */
 const said = (page: Page) => page.getByRole('region', { name: 'Colours' }).getByRole('status');
@@ -180,7 +184,7 @@ test.describe('Xomoni’s own brand book in the console', { tag: ['@task-599'] }
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('#F04438');
   });
 
-  test('S599-05 five typefaces, each drawn in itself, from fonts xomoni.com serves', async ({
+  test('S599-05 four typefaces, each drawn in itself, from fonts xomoni.com serves', async ({
     page,
     admin,
     baseURL,
@@ -191,28 +195,28 @@ test.describe('Xomoni’s own brand book in the console', { tag: ['@task-599'] }
     });
     await open(page, admin);
     const faces = page.getByRole('list', { name: 'Typefaces' }).getByRole('listitem');
-    await expect(faces).toHaveCount(5);
+    await expect(faces).toHaveCount(4);
     await faces.first().scrollIntoViewIfNeeded();
     await expect(faces.first()).toContainText('Outfit Medium');
     await page.evaluate(() => document.fonts.ready);
     for (const [id, family] of [
       ['outfit', 'Outfit'],
-      ['fraunces', 'Fraunces'],
-      ['inter', 'Inter'],
-      ['geist', 'Geist'],
-      ['geist-mono', 'Geist Mono'],
+      ['gloock', 'Gloock'],
+      ['onest', 'Onest'],
+      ['vazirmatn', 'Vazirmatn'],
     ] as const) {
       const specimen = page.locator(`[data-typeface="${id}"]`);
       await expect(specimen).not.toBeEmpty();
       const drawnIn = await specimen.evaluate((p) => getComputedStyle(p).fontFamily);
       expect(drawnIn, id).toContain(family);
-      // The browser has that face, not only its name: the first family of the stack, at the specimen's weight.
+      // The browser has that face, not only its name: the first family of the stack, at the specimen's weight, for
+      // the specimen's own letters (Vazirmatn's Persian ones are in a file of their own).
       await expect
         .poll(
           () =>
             specimen.evaluate((p) => {
               const style = getComputedStyle(p);
-              return document.fonts.check(`${style.fontWeight} 16px ${style.fontFamily.split(',')[0]}`);
+              return document.fonts.check(`${style.fontWeight} 16px ${style.fontFamily.split(',')[0]}`, p.textContent);
             }),
           id,
         )
@@ -287,7 +291,7 @@ test.describe('Xomoni’s own brand book in the console', { tag: ['@task-599'] }
       await expect(card.getByRole('link', { name: `Download SVG: ${label}` })).toBeVisible();
     }
     await expect(page.getByRole('list', { name: 'The logo’s colours' }).getByRole('listitem')).toHaveCount(5);
-    await expect(page.getByRole('list', { name: 'Typefaces' }).getByRole('listitem')).toHaveCount(5);
+    await expect(page.getByRole('list', { name: 'Typefaces' }).getByRole('listitem')).toHaveCount(4);
     // Eight since #613 added the logotype in titles.
     const rules = page.getByRole('region', { name: 'Rules' }).getByRole('listitem');
     await expect(rules).toHaveCount(8);
@@ -302,7 +306,7 @@ test.describe('Xomoni’s own brand book in the console', { tag: ['@task-599'] }
     await open(page, admin);
     const faces = page.getByRole('list', { name: 'Typefaces' }).getByRole('listitem');
     await faces.first().scrollIntoViewIfNeeded();
-    for (const [i, name] of ['Outfit Medium', 'Geist', 'Geist Mono', 'Fraunces', 'Inter'].entries()) {
+    for (const [i, name] of ['Outfit Medium', 'Gloock', 'Onest', 'Vazirmatn'].entries()) {
       const face = faces.nth(i);
       await expect(face.getByText(name, { exact: true })).toBeVisible();
       await expect(face.locator('[data-typeface]')).toBeVisible();
@@ -399,7 +403,7 @@ test.describe('Xomoni’s own brand book in the console', { tag: ['@task-599'] }
     await expect(upcoming.first()).toContainText('How Xomoni speaks, in English and in Persian');
     const open_ = page.getByRole('region', { name: 'To decide' }).getByRole('listitem');
     await expect(open_.first()).toHaveText(
-      'One blue or two: the logo’s blue is #2E90FA, and the interface’s is #2A78D6.',
+      'Whether and when the extension takes Sky material: it keeps its earlier look for now.',
     );
   });
 

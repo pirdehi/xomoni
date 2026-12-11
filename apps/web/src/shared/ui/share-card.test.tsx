@@ -3,11 +3,13 @@ import { join } from 'node:path';
 import type { ReactElement, ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { LOGO_COLOURS } from '@/modules/admin/domain/brand-book';
+import { REPLACED_FONTS, SKY_TYPE } from '@/modules/admin/domain/materials';
 import { SHARE_CARD_SIZE } from '@/shared/config/page-metadata';
 import { SHARE_CARDS, type ShareCardName } from '@/shared/config/share-cards';
 import {
   ARM_COLORS,
   CARD_COLORS,
+  CARD_FONTS,
   LOGOTYPE_FILE,
   LOGOTYPE_HEIGHT,
   SAFE_ZONE,
@@ -65,6 +67,45 @@ describe('ShareCard (#513)', () => {
         ...card.subline.split('\n'),
         ...card.facts,
       ]);
+    }
+  });
+
+  it('sets its words in Sky material’s fonts: Gloock for the headline only, Onest for the rest', () => {
+    const sky = SKY_TYPE.map((typeface) => typeface.name);
+    expect(sky).toEqual(expect.arrayContaining([CARD_FONTS.display, CARD_FONTS.text]));
+    for (const name of Object.values(CARD_FONTS)) expect(REPLACED_FONTS, name).not.toContain(name);
+    for (const name of NAMES) {
+      const card = SHARE_CARDS[name];
+      const set = elementsOf(<ShareCard card={card} pictures={PICTURES} />).filter(
+        (element) => element.props.style?.fontFamily !== undefined,
+      );
+      expect(
+        set.map((element) => element.props.style?.fontFamily),
+        name,
+      ).toEqual([CARD_FONTS.text, CARD_FONTS.display]);
+      const display = set[1]!;
+      // Gloock is for display words of 32 px and up, in its one weight.
+      expect(display.props.style?.fontSize as number, name).toBeGreaterThanOrEqual(32);
+      expect(display.props.style?.fontWeight, name).toBe(400);
+      expect(textOf(display), name).toEqual([card.headline, card.accent]);
+    }
+  });
+
+  it('reads its fonts as static TrueType files, which the drawing library takes, each with its license', () => {
+    const files = ['Gloock-Regular', 'Onest-Regular', 'Onest-SemiBold', 'Onest-Bold'];
+    for (const file of files) {
+      const bytes = readFileSync(join(process.cwd(), `src/shared/ui/fonts/${file}.ttf`));
+      // TrueType's version tag, then the table directory: no `fvar`, so not a variable font.
+      expect(bytes.readUInt32BE(0), file).toBe(0x00010000);
+      const tables = Array.from({ length: bytes.readUInt16BE(4) }, (_, i) =>
+        bytes.subarray(12 + 16 * i, 16 + 16 * i).toString('latin1'),
+      );
+      expect(tables, file).toEqual(expect.arrayContaining(['cmap', 'glyf', 'name']));
+      expect(tables, file).not.toContain('fvar');
+      const family = file.split('-')[0]!;
+      expect(readFileSync(join(process.cwd(), `../../licenses/fonts/${family}-OFL.txt`), 'utf8'), file).toMatch(
+        /SIL OPEN FONT LICENSE Version 1\.1/i,
+      );
     }
   });
 

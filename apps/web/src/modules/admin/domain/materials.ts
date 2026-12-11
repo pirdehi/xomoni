@@ -221,18 +221,28 @@ export const MATERIAL_COLOURS: readonly MaterialColour[] = [
 /** One font the site uses today. */
 export interface MaterialFont {
   /** The brand book's key for it, so the page draws it in itself. */
-  readonly id: Extract<TypefaceId, 'fraunces' | 'inter' | 'geist'>;
+  readonly id: Extract<TypefaceId, 'gloock' | 'onest' | 'vazirmatn'>;
   readonly name: string;
   /** Where it is used. */
   readonly use: string;
 }
 
-/** The fonts in use today, each to be replaced by {@link SKY_TYPE}: every one is on the banned list. */
+/**
+ * The fonts in use today: {@link SKY_TYPE}'s, self-hosted since #645 (ADR-0064), in place of
+ * {@link REPLACED_FONTS}. None is on the banned list.
+ */
 export const MATERIAL_FONTS: readonly MaterialFont[] = [
-  { id: 'fraunces', name: 'Fraunces', use: 'The home page’s hero: its questions.' },
-  { id: 'inter', name: 'Inter', use: 'The home page’s hero: the words beside the questions.' },
-  { id: 'geist', name: 'Geist', use: 'The rest of the site.' },
+  {
+    id: 'gloock',
+    name: 'Gloock',
+    use: 'Display text, 32 px and up: the home page’s questions and titles, the console’s numbers.',
+  },
+  { id: 'onest', name: 'Onest', use: 'Everything else: the interface and the words beside the questions.' },
+  { id: 'vazirmatn', name: 'Vazirmatn', use: 'Persian.' },
 ];
+
+/** The banned fonts the site used until #645, which {@link MATERIAL_FONTS} replaced. */
+export const REPLACED_FONTS: readonly string[] = ['Fraunces', 'Inter', 'Geist'];
 
 /** How far an approved component has come. */
 export type ComponentState = 'built' | 'chosen';
@@ -406,8 +416,11 @@ export const SKY_PROPERTIES: readonly SkyProperty[] = [
   },
 ];
 
-/** The sky material's state: being drawn on the canvas, not built yet. */
-export const SKY_STATE = 'Being drawn';
+/**
+ * The sky material's state: its foundations are in code since #645 (the tokens, Fluent restyled on them, the fonts and
+ * the icons), while the rest of it is still drawn on the canvas first.
+ */
+export const SKY_STATE = 'Foundations in code';
 
 /** The canvas page that holds the sky material's library. */
 export const SKY_CANVAS_PAGE = 'page-library';

@@ -281,6 +281,7 @@ export function planChanged(changes, workspaces) {
   step('README from the feature registry', npmRun('readme:check'));
   step('Test presence', npmRun('tests:check'));
   step('User scenarios', npmRun('scenarios:check'));
+  step('Sky material: no banned defaults', npmRun('sky:check'));
 
   // Tooling tests: all of them when the tooling or the workflows changed, else those that read a changed file.
   if (all.some((path) => under(path, 'tooling/') || under(path, '.github/')))

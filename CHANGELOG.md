@@ -21,6 +21,14 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Changed
 
+- **Xomoni's own look, Sky material** (#645, [ADR-0064](docs/adr/0064-sky-material-xomonis-own-design-system.md)). xomoni.com moves to Xomoni's own design system, so it no longer looks like the defaults AI tools pick.
+  - Main buttons are night blue with light words, pages stand on a soft mist with white cards, and text is a deep ink.
+  - Buttons, fields and menus have small, near-square corners, and nothing has a blurred shadow.
+  - Headlines are in Gloock and everything else in Onest, with Vazirmatn for Persian. All three are free, open fonts that xomoni.com serves itself.
+  - The keyboard's focus ring is night blue.
+  - The home page's painting is exactly as it was: only its words' fonts changed.
+  - The console's frame, its brand book and its Sky material page follow the same look; that page now shows the fonts in use as Sky material's.
+  - The Xomoni extension keeps its look for now.
 - **The home page's header stays glass all the way down, and the logo stands out at the top** (#612, [ADR-0053](docs/adr/0053-the-home-hero-is-a-painting.md)).
   - Once you scroll, the header is a bar of smoked glass over the painting, down to the footer. It no longer turns into a black or grey bar past the hero, and *Sign in* is no longer blue.
   - At the top of the page, a deeper sky in the logo's corner and cream letters let the logo's colours stand out from the blue sky and the clouds.
@@ -197,6 +205,7 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Fixed
 
+- On the dashboard, a page you come back to says *Connecting…* until its live feed is back, instead of *Live* while it isn't yet (#593).
 - On a phone, Settings and *Your brand tests* no longer show wider than the screen, cut off at the right: the note that sending isn't set up yet (under *Email me when X warns my account*), and the tests' notes, now always wrap, where they could stay on one line and widen the page (#650, #651).
 - On a computer, *My brand*'s pages no longer show a second row of their places (*Roadmap*, *Brand book*, *Tests*…) above the page after you follow a link from another page. That row is for phones and small tablets only, where the sidebar isn't shown (#617).
 - A link followed from far down a page opens the next page at its top, rather than part way down with its top under the header (#617).

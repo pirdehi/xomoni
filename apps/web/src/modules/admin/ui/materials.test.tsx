@@ -156,7 +156,7 @@ describe('Materials (#643)', () => {
     expect(cta.querySelector('[data-swatch]')).toHaveStyle({ background: '#c24a1c' });
   });
 
-  it('draws today’s fonts in themselves, each marked as banned and to be replaced', () => {
+  it('draws today’s fonts in themselves, each marked as Sky material’s', () => {
     render(<Materials />);
     const fonts = items('Fonts');
     expect(fonts).toHaveLength(MATERIAL_FONTS.length);
@@ -165,7 +165,8 @@ describe('Materials (#643)', () => {
       expect(specimen).toHaveTextContent(font.name);
       expect(specimen.style.fontFamily.replaceAll(/['"]/g, '')).toBe(TYPEFACE_FAMILIES[font.id].replaceAll("'", ''));
       expect(fonts[i]).toHaveTextContent(font.use);
-      expect(fonts[i]).toHaveTextContent('On the banned list; to be replaced');
+      expect(fonts[i]).toHaveTextContent('Sky material');
+      expect(fonts[i]).not.toHaveTextContent('banned');
     }
   });
 
@@ -215,7 +216,7 @@ describe('Materials (#643)', () => {
   it('shows the sky material being drawn: its colours with their values, its type and its properties', () => {
     render(<Materials />);
     const sky = region('Sky material (the design system)');
-    expect(within(sky).getByText('Being drawn')).toBeInTheDocument();
+    expect(within(sky).getByText('Foundations in code')).toBeInTheDocument();
     expect(within(sky).getByRole('link', { name: /^Sky material library/ })).toHaveAttribute(
       'href',
       `${CANVAS}#page-library`,
@@ -242,11 +243,18 @@ describe('Materials (#643)', () => {
     for (const [i, property] of SKY_PROPERTIES.entries()) expect(properties[i]).toHaveTextContent(property.text);
   });
 
-  it('says Gloock and Onest replace today’s banned fonts', () => {
+  it('says Gloock and Onest replaced the banned fonts', () => {
     render(<Materials />);
     expect(region('The material today')).toHaveTextContent(
-      'Each is on the banned list. Gloock and Onest replace them.',
+      'Sky material’s own since #645. Gloock and Onest replaced Fraunces, Inter and Geist, each on the banned list.',
     );
+  });
+
+  it('draws every card in Sky material: paper with the panel’s squircle corner and a soft edge', () => {
+    render(<Materials />);
+    const cards = [...items('Rules'), ...items('Colours'), ...items('Fonts'), ...items('Approved components')];
+    expect(cards.length).toBeGreaterThan(0);
+    for (const card of cards) expect(card).toHaveClass('sky-squircle');
   });
 
   it('offers nothing to fill in or change: the page is view-only', () => {

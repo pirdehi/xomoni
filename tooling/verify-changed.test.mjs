@@ -56,6 +56,7 @@ const ALWAYS = [
   'README from the feature registry',
   'Test presence',
   'User scenarios',
+  'Sky material: no banned defaults',
 ];
 
 describe('which steps run for which changes', () => {

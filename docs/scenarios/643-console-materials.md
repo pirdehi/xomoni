@@ -10,8 +10,8 @@ The super-admin console has a page for Xomoni's design system and design materia
 
 - **Status:** the design system is being designed; each element is drawn on the design canvas, approved, then built. A link opens the design canvas in a new tab, with links to its pages: How it works sketches, Services dropdown, Design system directions and Sky material library.
 - **Rules decided:** seven rules, each with the day it was decided (2026-12-11): the direction chosen, Time of day; the painting stays and only the material changes; not the AI default look, with the fourteen banned defaults; free, public fonts; light by default, with its issue, pull request and ADR; each element designed for Xomoni; and the colours from the logo, with a link to the brand book.
-- **Sky material (the design system):** being drawn. Its grounds, text, four hours (each a wash with its deep tone), night, sun and danger with their values and roles; its type (Gloock, Onest and Vazirmatn); and its corners, depth, focus and icons.
-- **The material today:** the seven colours the home page is painted with, each with its values and role, and its three fonts drawn in themselves, all marked as today's and to be replaced, the fonts as on the banned list, replaced by Gloock and Onest.
+- **Sky material (the design system):** its foundations in code since #645. Its grounds, text, four hours (each a wash with its deep tone), night, sun and danger with their values and roles; its type (Gloock, Onest and Vazirmatn); and its corners, depth, focus and icons.
+- **The material today:** the seven colours the home page is painted with, each with its values and role, marked as today's and to be replaced, and its three fonts, Sky material's own since #645, drawn in themselves: Gloock and Onest replaced Fraunces, Inter and Geist, each on the banned list.
 - **Approved components:** the Services menu, built, and How it works, a chosen sketch whose phone version awaits approval.
 - **To decide:** the framework path and the design system's name, each marked _Open_.
 
@@ -57,8 +57,8 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 - When the fonts have loaded
 - Then seven colours show, each with its values and a swatch, the call to action with its hover colour, the sky as a
   gradient, all marked Today, to be replaced by the design system
-- And Fraunces, Inter and Geist are each drawn in themselves, from fonts xomoni.com serves, each marked On the banned
-  list; to be replaced, with Gloock and Onest named as their replacements
+- And Gloock, Onest and Vazirmatn are each drawn in themselves, from fonts xomoni.com serves, each marked Sky material,
+  Gloock at 32 px, with Fraunces, Inter and Geist named as the banned fonts they replaced (#645)
 - Test: apps/web/e2e/console-materials.spec.ts
 
 ## S643-05 · happy
@@ -105,7 +105,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given the font files fail to load
 - When a super-admin opens Sky material
-- Then each font of today still shows its name, its use and On the banned list; to be replaced, in a fallback font
+- Then each font of today still shows its name, its use and Sky material, in a fallback font
 - And every colour's values and both open questions still show
 - Test: apps/web/e2e/console-materials.spec.ts
 
@@ -206,7 +206,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given the Sky material page at its section Sky material (the design system)
 - When the super-admin reads it
-- Then it is marked Being drawn and links the Sky material library on the canvas
+- Then it is marked Foundations in code and links the Sky material library on the canvas
 - And it shows the two grounds and the four hours, Morning with its wash #CFE2FB, its deep tone #1D3F78 drawn on it,
   and its role; night #161B3D and sun #FDB022; Gloock, Onest and Vazirmatn; and the corners, depth, focus and icons,
   with no pills and the coach as a compass

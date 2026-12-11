@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { type SeedDay, type SeedJob, addDailyNumbers, addDevice, addJobs, createConfirmedUser } from './support/admin';
-import { PASSWORD, signOut, uniqueEmail, signInToDashboard } from './support/flows';
+import { PASSWORD, signOut, uniqueEmail, signInToDashboard, liveStatus } from './support/flows';
 import { expect, test } from './support/test';
 
 // Overview, Audience, Content and Engagement on xomoni.com (docs/scenarios/252-website-analytics.md, #252–#255, #345):
@@ -48,7 +48,7 @@ async function signedInWith(page: Page, days: SeedDay[] | null): Promise<{ userI
 /** Opens a place at its address (`audience`, `content`, `engagement`, or `''` for Overview) and waits for the feed. */
 async function open(page: Page, place: string, query = '') {
   await page.goto(`/dashboard${place ? `/${place}` : ''}${query ? `?${query}` : ''}`);
-  await expect(page.getByText('Live', { exact: true })).toBeVisible();
+  await expect(liveStatus(page, 'Live')).toBeVisible();
 }
 
 /** Stores cleanup jobs Xomoni reported, so the account picker lists their accounts and Overview counts what they removed. */
@@ -510,7 +510,7 @@ test.describe('Overview, Audience, Content and Engagement', { tag: '@task-252' }
       else void ws.close();
     });
     await page.goto('/dashboard/engagement');
-    await expect(page.getByText('Connecting…')).toBeVisible();
+    await expect(liveStatus(page, 'Connecting…')).toBeVisible();
     const tiles = page.getByRole('list', { name: 'What your posts received' });
     await expect(tile(tiles, 'Likes received')).toContainText('40+20 (+100%)');
     const views = card(page, 'Views');
@@ -521,7 +521,7 @@ test.describe('Overview, Audience, Content and Engagement', { tag: '@task-252' }
     await addDailyNumbers(userId, [{ x_handle: 'ada_x', day: day(0), received_likes: 5, received_views: 500 }]);
     feedUp = true;
     // The client tries again by itself; once live, the page reads everything again.
-    await expect(page.getByText('Live', { exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(liveStatus(page, 'Live')).toBeVisible({ timeout: 30_000 });
     await expect(tile(tiles, 'Likes received')).toContainText('45+25 (+125%)');
   });
 

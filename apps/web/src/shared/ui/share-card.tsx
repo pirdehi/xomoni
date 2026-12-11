@@ -6,8 +6,9 @@
  *
  * The card is in Xomoni's brand (the console's brand book, #599): the logotype in colour from `public/brand-kit`, which
  * `apps/extension/scripts/make-icons.mjs` writes from the one drawing (ADR-0054), the logo's ink and four colours, and
- * Geist, the website's typeface, from `fonts/` (SIL Open Font License, `fonts/OFL.txt`), read from disk so a build
- * needs no network. The logotype, the headline and the subline sit in the middle 630 × 630, so an app that crops the
+ * Sky material's fonts (ADR-0064): Gloock for the headline, display words well over 32 px, and Onest for the rest.
+ * Satori, which draws the card, reads neither variable fonts nor WOFF2, so the card has static TrueType copies of its
+ * own in `fonts/` (SIL Open Font License, `licenses/fonts/`), read from disk so a build needs no network. The logotype, the headline and the subline sit in the middle 630 × 630, so an app that crops the
  * card to a square (WhatsApp, Telegram, iMessage) keeps them; the headline is 56 px, so it still reads at about 26 px
  * in LinkedIn's 552 px wide feed.
  */
@@ -57,9 +58,10 @@ export const LOGOTYPE_FILE = 'public/brand-kit/xomoni-logotype-colour.svg';
  * synchronously, which Next.js counts as a predictable value, so the card is drawn once, at build time.
  */
 const read = {
-  regular: () => readFileSync(join(process.cwd(), 'src/shared/ui/fonts/Geist-Regular.ttf')),
-  semibold: () => readFileSync(join(process.cwd(), 'src/shared/ui/fonts/Geist-SemiBold.ttf')),
-  bold: () => readFileSync(join(process.cwd(), 'src/shared/ui/fonts/Geist-Bold.ttf')),
+  display: () => readFileSync(join(process.cwd(), 'src/shared/ui/fonts/Gloock-Regular.ttf')),
+  regular: () => readFileSync(join(process.cwd(), 'src/shared/ui/fonts/Onest-Regular.ttf')),
+  semibold: () => readFileSync(join(process.cwd(), 'src/shared/ui/fonts/Onest-SemiBold.ttf')),
+  bold: () => readFileSync(join(process.cwd(), 'src/shared/ui/fonts/Onest-Bold.ttf')),
   logotype: () => readFileSync(join(process.cwd(), 'public/brand-kit/xomoni-logotype-colour.svg')),
 };
 
@@ -82,12 +84,16 @@ export function viewBoxAspect(svg: string): number {
   return width / height;
 }
 
-/** Geist in the three weights a card uses, from the app's own copy. */
+/** The card's two families, as Sky material names them: Gloock for display words, Onest for everything else. */
+export const CARD_FONTS = { display: 'Gloock', text: 'Onest' } as const;
+
+/** Gloock in its one weight and Onest in the three a card uses, from the app's own static copies. */
 function fonts() {
   return [
-    { name: 'Geist', data: read.regular(), weight: 400 as const, style: 'normal' as const },
-    { name: 'Geist', data: read.semibold(), weight: 600 as const, style: 'normal' as const },
-    { name: 'Geist', data: read.bold(), weight: 700 as const, style: 'normal' as const },
+    { name: CARD_FONTS.display, data: read.display(), weight: 400 as const, style: 'normal' as const },
+    { name: CARD_FONTS.text, data: read.regular(), weight: 400 as const, style: 'normal' as const },
+    { name: CARD_FONTS.text, data: read.semibold(), weight: 600 as const, style: 'normal' as const },
+    { name: CARD_FONTS.text, data: read.bold(), weight: 700 as const, style: 'normal' as const },
   ];
 }
 
@@ -129,7 +135,7 @@ export function ShareCard({ card, pictures }: { card: ShareCardText; pictures: C
         height: '100%',
         position: 'relative',
         display: 'flex',
-        fontFamily: 'Geist',
+        fontFamily: CARD_FONTS.text,
         color: CARD_COLORS.ink,
         background: CARD_COLORS.ground,
         backgroundImage: WASHES,
@@ -180,10 +186,11 @@ export function ShareCard({ card, pictures }: { card: ShareCardText; pictures: C
             flexDirection: 'column',
             alignItems: 'center',
             marginTop: card.label === undefined ? 40 : 14,
+            fontFamily: CARD_FONTS.display,
             fontSize: 56,
-            fontWeight: 700,
+            fontWeight: 400,
             lineHeight: 1.08,
-            letterSpacing: '-0.035em',
+            letterSpacing: '-0.01em',
           }}
         >
           <div style={{ display: 'flex' }}>{card.headline}</div>
@@ -196,8 +203,8 @@ export function ShareCard({ card, pictures }: { card: ShareCardText; pictures: C
             flexDirection: 'column',
             alignItems: 'center',
             marginTop: 26,
-            maxWidth: 570,
-            fontSize: 27,
+            maxWidth: SAFE_ZONE.width - 20,
+            fontSize: 26,
             lineHeight: 1.38,
             color: CARD_COLORS.muted,
           }}
@@ -233,7 +240,7 @@ export function ShareCard({ card, pictures }: { card: ShareCardText; pictures: C
 }
 
 /**
- * The card as a 1200 × 630 PNG response, for an `opengraph-image.tsx` route's default export. Reads Geist and the
+ * The card as a 1200 × 630 PNG response, for an `opengraph-image.tsx` route's default export. Reads Gloock, Onest and the
  * logotype (`public/brand-kit/xomoni-logotype-colour.svg`) from the app's files.
  */
 export function shareCardImage(card: ShareCardText): ImageResponse {

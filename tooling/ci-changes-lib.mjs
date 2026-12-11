@@ -9,13 +9,21 @@ export const SUITES = ['website', 'extension'];
 
 /**
  * How many runners each suite is split over; each runner's files are picked by `tooling/e2e-shard.mjs`, balanced by
- * duration (#657), not by Playwright's `--shard`. The website's run one worker each (a shard
- * shares one Auth server and one inbox, #412); its eight keep the slowest shard under 30 minutes (five since #563, six
+ * duration (#657), not by Playwright's `--shard`. The website's run `WEBSITE_WORKERS` workers each (#651; one until
+ * then, as a shard shares one Auth server and one inbox, #412); its eight kept the slowest shard under 30 minutes (five since #563, six
  * since the five tests' pages and other people's view, #617 and #619, eight since their results and consents, #621 and
  * #622, took a shard of six to 228 tests and past the limit). The
  * extension's run four workers each (`playwright.extension.config.ts`), so three shards do what five did with two.
  */
 export const SHARDS = { website: 8, extension: 3 };
+
+/**
+ * How many workers run the website's browser tests on each CI part (#651): the one number for both
+ * `apps/web/playwright.config.ts` (through `apps/web/e2e/support/parallel.ts`, whenever `CI` is set) and the shards'
+ * balance (`tooling/e2e-shard.mjs`), which weighs a test that runs alone by the workers it keeps idle. Four-core runners
+ * run the site, Supabase and the browsers; `XOMONI_E2E_WORKERS` overrides it for one run.
+ */
+export const WEBSITE_WORKERS = 3;
 
 /** The only event whose run is cut down to what it changes. Every other one runs everything. */
 export const PULL_REQUEST = 'pull_request';

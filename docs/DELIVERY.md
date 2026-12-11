@@ -34,7 +34,7 @@ Measured on 2026-12-11 (runs 48716720701, 48718835949, 48719995660, 48724939264)
 | Waiting for a runner | 0 | 21 min per job | The account runs **20 jobs at once**, across every workflow and pull request. |
 | `verify` | ~10 min | 13 min | Lint, types, every unit test with coverage. Runs beside the browser tests, never in front of them. |
 | `build-site` | ~1.5 min | — | The website's production build, once for every website shard (#590). |
-| One browser-test shard | 12–20 min | 25 min | Setup ~2 min (npm ci, Supabase, the build's download, Chromium from cache), then the tests: one worker per website shard (#651). |
+| One browser-test shard | 12–20 min | 25 min | Setup ~2 min (npm ci, Supabase, the build's download, Chromium from cache), then the tests: three workers per website shard since #651, one before. |
 | Vercel preview | 1–2 min | — | Only when the website changed. |
 | Vercel production | 0.5–2 min | — | After the merge. |
 
@@ -100,7 +100,6 @@ No *Vercel* status on a `main` commit means the `ignoreCommand` skipped it: noth
 
 | Lever | Gain | Cost |
 | --- | --- | --- |
-| Several workers per website shard ([#651](https://github.com/pirdehi/xomoni/issues/651)) | The website's eight shards could become three or four, on runners with four cores each: about half the jobs per pull request | Make the account flows independent (one email address per test) |
 | GitHub Pro for the account | 40 jobs at once instead of 20: the queue mostly disappears | A few dollars a month; the maintainer's call |
 | Moving the repository to an organization | GitHub's merge queue (ADR-0055, decision 6) | A new home for the repository, and the maintainer's call |
 | Edge only at night | `main`'s run halves | An Edge failure would wait for the night |

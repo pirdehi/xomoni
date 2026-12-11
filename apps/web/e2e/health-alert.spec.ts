@@ -69,6 +69,10 @@ const emailOf = (userId: string) =>
   asDatabase<{ subject: string; text: string; html: string } | null>('health_alert_content', { owner: userId });
 
 test.describe('the email when X warns an account', { tag: '@task-407' }, () => {
+  // One test at a time, in order (#651): `send_health_alerts` acts on every account's queued alert, and only these tests
+  // queue any, so none of them may run beside another.
+  test.describe.configure({ mode: 'default' });
+
   test('S407-01 Settings offers the alert, off, and turning it on keeps the choice while sending isn’t set up', async ({
     page,
   }) => {

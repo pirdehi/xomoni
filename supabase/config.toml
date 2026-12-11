@@ -208,10 +208,11 @@ anonymous_users = 30
 # Number of sessions that can be refreshed in a 5 minute interval per IP address.
 token_refresh = 150
 # Number of sign up and sign-in requests that can be made in a 5 minute interval per IP address (excludes anonymous users).
-# Local values are high so the end-to-end suite can run from one IP; production uses the defaults.
-sign_in_sign_ups = 300
+# Local values are high so the end-to-end suite can run from one IP, three workers at once on each CI shard (#651).
+# Production never takes these two: [remotes.production.auth.rate_limit] sets its own, lower.
+sign_in_sign_ups = 1000
 # Number of OTP / Magic link verifications that can be made in a 5 minute interval per IP address.
-token_verifications = 300
+token_verifications = 1000
 # Number of Web3 logins that can be made in a 5 minute interval per IP address.
 web3 = 30
 

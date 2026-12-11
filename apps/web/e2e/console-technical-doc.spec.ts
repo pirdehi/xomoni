@@ -121,7 +121,9 @@ test.describe('The technical documentation in the console', { tag: ['@task-646']
       ['Database', 'PostgreSQL (Supabase)'],
       ['CI/CD', 'GitHub Actions, Vercel Git integration, Supabase CLI'],
     ] as const) {
-      await expect(stack.getByRole('row').filter({ hasText: area }).first()).toContainText(technology);
+      // The row whose first cell is the area itself: "Database" also appears inside "IndexedDB database".
+      const row = stack.getByRole('row').filter({ has: page.getByRole('cell', { name: area, exact: true }) });
+      await expect(row).toContainText(technology);
     }
     for (const name of ['4.1 Framework and runtime', '5.4 The engine', '6.4 The API: functions by caller']) {
       await expect(article(page).getByRole('heading', { level: 3, name, exact: true })).toHaveCount(1);
@@ -265,6 +267,8 @@ test.describe('The technical documentation in the console', { tag: ['@task-646']
     await createConfirmedUser(email, PASSWORD);
     await signInToDashboard(page, email, PASSWORD);
     for (const path of [DOC, `${DOC}#11-cicd`]) {
+      // From another page, so the address with an anchor is a load of its own rather than a move on the same page.
+      await page.goto('/dashboard');
       const response = await page.goto(path);
       expect(response?.status(), path).toBe(404);
       await expect(page.getByText('This page could not be found.'), path).toBeVisible();

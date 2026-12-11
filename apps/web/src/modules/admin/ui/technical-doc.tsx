@@ -337,7 +337,11 @@ export function TechnicalDoc({ markdown = TECHNICAL_DOC_MARKDOWN }: { markdown?:
     return { body: rest, toc: tableOfContents(rest) };
   }, [markdown]);
   useEffect(() => {
-    anchored(window.location.hash)?.scrollIntoView();
+    // On load, and on every later change of the anchor (Back and Forward between sections only fire hashchange).
+    const follow = () => anchored(window.location.hash)?.scrollIntoView();
+    follow();
+    window.addEventListener('hashchange', follow);
+    return () => window.removeEventListener('hashchange', follow);
   }, []);
 
   return (

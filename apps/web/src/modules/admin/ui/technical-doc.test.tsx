@@ -167,6 +167,17 @@ describe('TechnicalDoc opened at a section (#646)', () => {
     expect(scrolled.map((element) => element.id)).toEqual(['2-cicd']);
   });
 
+  it('follows a later change of the anchor, as Back and Forward make, and stops once the page is gone', () => {
+    const { unmount } = render(<TechnicalDoc markdown={SAMPLE} />);
+    expect(scrolled).toEqual([]);
+    window.history.replaceState(null, '', '/product/technical-doc#2-cicd');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    expect(scrolled.map((element) => element.id)).toEqual(['2-cicd']);
+    unmount();
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    expect(scrolled).toHaveLength(1);
+  });
+
   it('moves nowhere for no anchor, an anchor the page lacks, markup, or one that can’t be decoded', () => {
     for (const hash of ['', '#', '#nowhere', '#%3Cimg%20src%3Dx%3E', '#%E0%A4%A']) {
       window.history.replaceState(null, '', `/product/technical-doc${hash}`);

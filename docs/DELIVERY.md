@@ -74,7 +74,7 @@ Seen on the pull requests of 2026-12-04 to 2026-12-11:
 | Large pull requests | #628 and #629 (71 and 99 files) were open 41 to 44 hours | One task per pull request. A big feature goes in slices that each pass on their own. |
 | A flaky test fails a run | #650, #593, #642 | Re-run the failed part once. If it passes, open a flake issue the same day, labelled `bug`; never re-run more than once without one. |
 | Several CIs at once | Two pull requests and `main` ask for 40+ jobs | At most two pull requests' CI at a time; don't open proof pull requests in parallel. |
-| A step that only CI runs fails after a 25-minute round | #647: the website's build | Run before the push what CI will run for the change; #656 adds the website's build to `verify:changed`. |
+| A step that only CI runs fails after a 25-minute round | #647: the website's build | Run before the push what CI will run for the change; `verify:changed` type-checks the website; its `next build` is left to CI's `build-site` (#672), as building it locally made every push wait ~7 minutes. |
 | The laptop overloaded by parallel heavy runs | Load 24 on 10 cores; a 77 s suite took 48 min | One heavy run at a time: `tooling/heavy-run.mjs` and the lock in `npm run verify` and Playwright ([CONTRIBUTING.md](../CONTRIBUTING.md#one-heavy-run-at-a-time-on-your-computer)). Agents don't run the full suites locally: `verify:changed`, push, and let CI prove it. |
 | Redesigning after the code is written | 5 redraws of one figure (2026-12-04) | For a visual change, get approval on a sketch or the branch's preview first, then write the tests. |
 

@@ -57,7 +57,7 @@ CI's `verify` runs exactly these steps on every pull request, each once, in four
 | Tooling tests | All of them when anything under `tooling/` or `.github/` changed; else only those that read a changed file (the table in the lib), such as `store-listing.test.mjs` for `docs/STORE-LISTING.md`. The look for a store key in every tracked file runs on every push |
 | No remote code, release and store build dry runs | When the extension, a package it bundles, the checks, the release scripts or `CHANGELOG.md` changed |
 | Unit tests | Per workspace, `vitest related --run` on its changed files and those of the packages it uses, without coverage; its whole suite, still without coverage, when its `package.json`, `tsconfig`, Vite or Vitest settings or its tests' setup file changed |
-| Website build, no server secret in the browser bundle | When anything the website is built from changed: `apps/web/`, `packages/` or `tsconfig.base.json` (the paths `apps/web/vercel.json` deploys for), or the bundle check itself. Else skipped: "nothing the website is built from changed" |
+| Website build, no server secret in the browser bundle | Never in the fast mode (#672): CI's `build-site` builds the site and checks its bundle on every pull request, and `npm run verify` (or `XOMONI_FULL_VERIFY=1 git push`) runs both here. Skipped: "left to CI (build-site)" |
 
 A change to `package.json` or `package-lock.json`, or a checkout with no `origin/main` to compare with, runs the full suite instead. A push of documents only takes seconds. The summary lists each step with its time, and each skipped step with the reason.
 

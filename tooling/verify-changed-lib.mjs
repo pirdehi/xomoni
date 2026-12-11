@@ -94,7 +94,8 @@ const EXTENSION = 'apps/extension';
 
 /**
  * What the website is built from, the paths `apps/web/vercel.json`'s ignoreCommand watches (a folder ends in `/`):
- * a change under one builds the website, as Vercel then would. tooling/vercel.test.mjs keeps the two lists equal.
+ * a change under one makes Vercel build the website. tooling/vercel.test.mjs keeps the two lists equal. The fast mode
+ * no longer builds it for them (#672); CI's `build-site` does.
  */
 export const WEB_BUILD_INPUTS = Object.freeze([
   'apps/web/',
@@ -104,8 +105,11 @@ export const WEB_BUILD_INPUTS = Object.freeze([
   'tsconfig.base.json',
 ]);
 
-/** The browser-bundle check's own files: a change builds the website and runs the check. */
-const BROWSER_BUNDLE_TOOLING = ['tooling/check-browser-bundle.mjs', 'tooling/browser-bundle-lib.mjs'];
+/**
+ * Why the fast mode skips the website's build and bundle check (#672): CI's `build-site` runs both for every pull
+ * request, and the full mode (`npm run verify`, `XOMONI_FULL_VERIFY=1 git push`) runs them here.
+ */
+export const WEBSITE_BUILD_LEFT_TO_CI = 'left to CI (build-site); npm run verify builds it here';
 
 /**
  * The environment of the website's build and bundle check, the public placeholders CI's `verify` parts set: a build only
@@ -336,10 +340,9 @@ export function planChanged(changes, workspaces) {
     ]);
   }
 
-  // The website's production build and its bundle check, the slowest steps, last: when anything it is built from, or
-  // the check, changed; nothing else can break them.
-  if (all.some((path) => WEB_BUILD_INPUTS.some((prefix) => under(path, prefix))) || touches(BROWSER_BUNDLE_TOOLING))
-    steps.push(...WEBSITE_BUILD);
-  else for (const { label } of WEBSITE_BUILD) step(label, null, 'nothing the website is built from changed');
+  // The website's production build and its bundle check are left to CI (#672): `build-site` builds the site once for
+  // every pull request and checks its bundle, so building it here only made each push wait ~7 minutes, one push at a
+  // time behind the heavy-run lock. `XOMONI_FULL_VERIFY=1 git push` and `npm run verify` still build it.
+  for (const { label } of WEBSITE_BUILD) step(label, null, WEBSITE_BUILD_LEFT_TO_CI);
   return { full: null, steps };
 }

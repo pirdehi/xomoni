@@ -43,10 +43,22 @@ export const CSP_REPORT_PATH = '/api/csp-report';
 export const CSP_REPORT_GROUP = 'csp';
 
 /**
- * Files other sites may embed despite `Cross-Origin-Resource-Policy: same-origin`: the logo in Supabase's auth
- * emails (`supabase/templates/`), which mail apps load from their own pages.
+ * Files other sites may embed despite `Cross-Origin-Resource-Policy: same-origin`, each a picture of Xomoni and never
+ * anyone's data:
+ * - the logo in Supabase's auth emails (`supabase/templates/`), which mail apps load from their own pages;
+ * - the icons (`app/favicon.ico`, `app/icon.png`, `app/apple-icon.png`), which link previews and bookmarks show;
+ * - every share card (`opengraph-image` at any depth, #513), which LinkedIn, X, Slack, Discord, Bluesky and Mastodon
+ *   load from their own pages in the person's browser.
+ *
+ * The entries are `headers()` sources (`next.config.ts`): `/:path*` matches any number of segments, none included.
  */
-export const EMBEDDABLE_PATHS = ['/logo.png'] as const;
+export const EMBEDDABLE_PATHS = [
+  '/logo.png',
+  '/favicon.ico',
+  '/icon.png',
+  '/apple-icon.png',
+  '/:path*/opengraph-image',
+] as const;
 
 /**
  * The Content-Security-Policy. Scripts may come only from the site and Turnstile, the browser may talk only

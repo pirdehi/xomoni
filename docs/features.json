@@ -770,6 +770,22 @@
       }
     },
     {
+      "id": "link-previews",
+      "area": "website",
+      "status": "shipped",
+      "since": "unreleased",
+      "issues": [513],
+      "scenarios": "docs/scenarios/513-social-previews.md",
+      "en": {
+        "title": "Links that look like Xomoni when shared",
+        "summary": "a link to xomoni.com shared on LinkedIn, Facebook, X, WhatsApp, Telegram, Slack, Discord, iMessage, Bluesky or Mastodon shows the page it leads to: its own title, description and address, and a card in Xomoni's brand, with its logo, colours and message, that still reads when an app crops it to a square."
+      },
+      "fa": {
+        "title": "لینک‌هایی که هنگام هم‌رسانی شبیه Xomoni‌اند",
+        "summary": "لینکی به xomoni.com که در LinkedIn، Facebook، X، WhatsApp، Telegram، Slack، Discord، iMessage، Bluesky یا Mastodon هم‌رسانی شود، همان صفحه‌ای را نشان می‌دهد که به آن می‌رود: عنوان، توضیح و نشانی خودش، و کارتی به سبک برند Xomoni، با لوگو، رنگ‌ها و پیامش، که حتی وقتی برنامه آن را مربعی می‌بُرد خوانا می‌ماند."
+      }
+    },
+    {
       "id": "paid-plans",
       "area": "website",
       "status": "preview",

@@ -252,3 +252,30 @@ export function iconPng(size, { padding = 0, backdrop = false } = {}) {
     return [Math.round(r / hits), Math.round(g / hits), Math.round(b / hits), Math.round((255 * hits) / (n * n))];
   });
 }
+
+/**
+ * The icon as a Windows icon file (`.ico`) holding one image per size in `sizes`, each the PNG `iconPng` draws: the
+ * website's `favicon.ico`, which browsers and link previews ask for by that name. Every browser since Windows Vista's
+ * reads PNG images in an ICO.
+ */
+export function iconIco(sizes) {
+  const images = sizes.map((size) => iconPng(size));
+  const header = Buffer.alloc(6);
+  header.writeUInt16LE(0, 0);
+  header.writeUInt16LE(1, 2);
+  header.writeUInt16LE(images.length, 4);
+  const directory = Buffer.alloc(16 * images.length);
+  let offset = header.length + directory.length;
+  images.forEach((image, i) => {
+    const at = 16 * i;
+    // A width or height of 256 is written as 0.
+    directory[at] = sizes[i] % 256;
+    directory[at + 1] = sizes[i] % 256;
+    directory.writeUInt16LE(1, at + 4);
+    directory.writeUInt16LE(32, at + 6);
+    directory.writeUInt32LE(image.length, at + 8);
+    directory.writeUInt32LE(offset, at + 12);
+    offset += image.length;
+  });
+  return Buffer.concat([header, directory, ...images]);
+}

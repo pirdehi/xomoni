@@ -17,7 +17,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy Policy"
-      updated="December 4, 2026"
+      updated="December 8, 2026"
       draft={
         billing ? 'The parts about paid plans wait for the maintainer’s approval, and aren’t in force yet.' : undefined
       }

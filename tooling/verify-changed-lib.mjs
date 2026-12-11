@@ -1,7 +1,9 @@
 // The fast mode of verify, `node tooling/verify.mjs --changed` (`npm run verify:changed`), which the pre-push hook runs:
 // the checks a push can break, scoped to the files changed since the merge base with origin/main. The full suite stays
-// `npm run verify`, and CI's `verify` job runs it on every pull request. tooling/verify.mjs runs the plan made here;
-// tooling/verify-changed.test.mjs tests it. Pure but for `gitChanges`, which asks git through the runner it is given.
+// `npm run verify` (tooling/verify-suite-lib.mjs), and CI's `verify` runs it on every pull request, in parallel parts.
+// The steps both modes share past the npm scripts (the extension's packaging, the website's build) are defined here.
+// tooling/verify.mjs runs the plan made here; tooling/verify-changed.test.mjs tests it. Pure but for `gitChanges`,
+// which asks git through the runner it is given.
 import { posix } from 'node:path';
 
 /** The branch a push is compared with: its merge base with this ref decides what changed. */
@@ -59,20 +61,89 @@ export const TOOLING_WATCH = Object.freeze({
   'tooling/remote-code.test.mjs': ['apps/extension/public/manifest.json', 'apps/extension/src/', 'packages/'],
   // It also looks for a store key in every tracked file, so any change runs it.
   'tooling/store-api.test.mjs': [''],
+  'tooling/technical-doc.test.mjs': ['apps/web/src/modules/admin/server/technical-doc-source.ts', 'docs/TECHNICAL.md'],
   'tooling/store-build.test.mjs': ['apps/extension/'],
   'tooling/store-listing.test.mjs': ['apps/extension/public/', 'docs/STORE-LISTING.md', 'docs/store/'],
   'tooling/vercel.test.mjs': ['apps/web/package.json', 'apps/web/tsconfig.json', 'apps/web/vercel.json'],
+  // The workspaces' test scripts and coverage thresholds, and a package's tests run with a coverage drop.
+  'tooling/verify-suite.test.mjs': [
+    'apps/extension/package.json',
+    'apps/extension/vite.config.ts',
+    'apps/web/package.json',
+    'apps/web/vitest.config.mts',
+    'packages/',
+  ],
   'tooling/workflows.test.mjs': ['docs/QUALITY-GATES.md', 'docs/RELEASING.md'],
 });
 
-/** The remote-code check's own files: a change runs the check even when the extension didn't change. */
-const REMOTE_CODE_TOOLING = ['tooling/check-remote-code.mjs', 'tooling/remote-code-lib.mjs'];
+/**
+ * The remote-code check's and the release scripts' own files, and the changelog `release.mjs check` reads: a change runs
+ * the extension's build steps even when the extension didn't change.
+ */
+const EXTENSION_TOOLING = [
+  'tooling/check-remote-code.mjs',
+  'tooling/remote-code-lib.mjs',
+  'tooling/release.mjs',
+  'tooling/release-lib.mjs',
+  'tooling/readme-lib.mjs',
+  'CHANGELOG.md',
+];
 
 /** The extension, whose build the remote-code check reads. */
 const EXTENSION = 'apps/extension';
 
+/**
+ * What the website is built from, the paths `apps/web/vercel.json`'s ignoreCommand watches (a folder ends in `/`):
+ * a change under one builds the website, as Vercel then would. tooling/vercel.test.mjs keeps the two lists equal.
+ */
+export const WEB_BUILD_INPUTS = Object.freeze([
+  'apps/web/',
+  'packages/',
+  'package.json',
+  'package-lock.json',
+  'tsconfig.base.json',
+]);
+
+/** The browser-bundle check's own files: a change builds the website and runs the check. */
+const BROWSER_BUNDLE_TOOLING = ['tooling/check-browser-bundle.mjs', 'tooling/browser-bundle-lib.mjs'];
+
+/**
+ * The environment of the website's build and bundle check, the public placeholders CI's `verify` parts set: a build only
+ * needs them to exist and never calls Supabase. They override the caller's own values, and a local `apps/web/.env.local`
+ * (process variables win over Next.js's env files), so the build is CI's.
+ */
+export const WEB_BUILD_ENV = Object.freeze({
+  NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:54321',
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_ci',
+  NEXT_PUBLIC_SITE_URL: 'http://localhost:3000',
+  NEXT_PUBLIC_TURNSTILE_SITE_KEY: '1x00000000000000000000AA',
+});
+
 /** `npm run --silent <script>`, the way `npm run verify` runs each step. */
 const npmRun = (script, ...args) => ['npm', 'run', '--silent', script, ...args];
+
+/**
+ * The extension's packaging, after the remote-code check has built it: the release dry run (versions agree, the zips
+ * package) and the store build's (built, checked for remote code, packaged beside the zips, then the default build put
+ * back in `apps/extension/dist`). A few seconds; CI's `verify` runs them in its `checks` part.
+ */
+export const EXTENSION_PACKAGING = Object.freeze([
+  Object.freeze({ label: 'Release dry run (versions agree, the zip packages)', command: npmRun('release:dry-run') }),
+  Object.freeze({ label: 'Store build dry run (no remote code, it packages)', command: npmRun('store:dry-run') }),
+]);
+
+/**
+ * The website's production build (`next build`, which also type-checks the end-to-end tests) and the check that no
+ * server secret reached its browser bundle (#421), each with {@link WEB_BUILD_ENV}. Each step is `{ label, command, env }`.
+ */
+export const WEBSITE_BUILD = Object.freeze([
+  Object.freeze({ label: 'Website build', command: npmRun('build', '-w', '@xomoni/web'), env: WEB_BUILD_ENV }),
+  Object.freeze({
+    label: 'No server secret in the browser bundle',
+    command: ['node', 'tooling/check-browser-bundle.mjs'],
+    env: WEB_BUILD_ENV,
+  }),
+]);
 
 /** Whether `path` is `prefix` itself or inside it (a prefix that ends in `/` is a folder; '' matches everything). */
 const under = (path, prefix) => prefix === '' || path === prefix || (prefix.endsWith('/') && path.startsWith(prefix));
@@ -154,8 +225,8 @@ export function affectedWorkspaces(paths, workspaces) {
 
 /**
  * The plan for `verify --changed`: `{ full: reason }` when only the full suite will do, else `{ full: null, steps }`.
- * Each step is `{ label, command }`, `command` the program and its arguments, run from the repository's root, or
- * `{ label, skipped }` with the reason it doesn't run. `changes` is {@link gitChanges}'s result;
+ * Each step is `{ label, command }`, `command` the program and its arguments, run from the repository's root (with
+ * `env`, variables set for it alone, on the website's steps), or `{ label, skipped }` with the reason it doesn't run. `changes` is {@link gitChanges}'s result;
  * `workspaces` are `{ dir, name, deps, scripts }`, `scripts` the names in its package.json.
  */
 export function planChanged(changes, workspaces) {
@@ -222,11 +293,15 @@ export function planChanged(changes, workspaces) {
     else step('Tooling tests', ['node', '--test', ...watching]);
   }
 
-  // The extension's build, read for remote code: when the extension, a package it bundles or the check changed.
+  // The extension's build, read for remote code, then packaged: when the extension, a package it bundles, the checks,
+  // the release scripts or the changelog changed.
   const extensionReached = affectedWorkspaces(all, workspaces).includes(EXTENSION);
-  if (extensionReached || touches(REMOTE_CODE_TOOLING))
-    step('No remote code (extension build)', npmRun('remote-code:check'));
-  else step('No remote code (extension build)', null, 'the extension did not change');
+  const extensionSteps = [
+    { label: 'No remote code (extension build)', command: npmRun('remote-code:check') },
+    ...EXTENSION_PACKAGING,
+  ];
+  if (extensionReached || touches(EXTENSION_TOOLING)) steps.push(...extensionSteps);
+  else for (const { label } of extensionSteps) step(label, null, 'the extension did not change');
 
   // Unit tests, without coverage: per workspace, the tests that import a changed file (its own, or a package it uses);
   // the whole suite when the workspace's settings changed.
@@ -259,5 +334,11 @@ export function planChanged(changes, workspaces) {
       ...relative,
     ]);
   }
+
+  // The website's production build and its bundle check, the slowest steps, last: when anything it is built from, or
+  // the check, changed; nothing else can break them.
+  if (all.some((path) => WEB_BUILD_INPUTS.some((prefix) => under(path, prefix))) || touches(BROWSER_BUNDLE_TOOLING))
+    steps.push(...WEBSITE_BUILD);
+  else for (const { label } of WEBSITE_BUILD) step(label, null, 'nothing the website is built from changed');
   return { full: null, steps };
 }

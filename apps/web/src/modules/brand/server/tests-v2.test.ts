@@ -2,12 +2,23 @@ import { NavigationThrow } from '@test/fakes/navigation';
 import { redirectOf } from '@test/server-helpers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PROFILE } from '@test/fakes/brand';
-import { BASIC_ANSWERS, V2_KEY, V2_TAKE_ID, fakeTestsV2Deps, fakeTestsV2Store, v2Take } from '@test/fakes/brand-v2';
+import {
+  BASIC_ANSWERS,
+  V2_KEY,
+  V2_TAKE_ID,
+  fakeTestsV2Deps,
+  fakeTestsV2Store,
+  v2Consent,
+  v2Take,
+} from '@test/fakes/brand-v2';
+import { CONSENT_V2_PROBLEMS, CONSENT_V2_VERSIONS, CONSENT_V2_WORDS } from '../domain/consent-v2';
 import { TESTS_V2_PROBLEM_MESSAGES } from '../application/tests-v2';
 import { BRAND_PROBLEM_MESSAGES, LOAD_FAILED_MESSAGE } from '../domain/problems';
 import {
+  agreeToTestsV2Work,
   continueAdvancedWork,
   finishTestV2Work,
+  openSectionV2Work,
   requireTestsV2,
   requireTestsV2Sample,
   startTestV2Work,
@@ -126,5 +137,58 @@ describe('the actions’ work', () => {
   it('words each problem', () => {
     expect(testsV2Message('advanced_locked')).toBe(TESTS_V2_PROBLEM_MESSAGES.advanced_locked);
     expect(testsV2Message('failed')).toBe(BRAND_PROBLEM_MESSAGES.failed);
+  });
+});
+
+describe('the five tests’ consents on the server (#622)', () => {
+  it('reads the overview with the consents, so the page can ask for the five tests’ own', async () => {
+    const deps = fakeTestsV2Deps(fakeTestsV2Store({ consents: () => Promise.resolve([]) }));
+    expect(await testsV2PageData(deps)).toMatchObject({ ok: true, data: { consents: [] } });
+  });
+
+  it('sends a person to the overview from a test before they agreed to its current words', async () => {
+    const none = fakeTestsV2Deps(fakeTestsV2Store({ consents: () => Promise.resolve([]) }));
+    expect(await redirectOf(testV2PageData(V2_KEY, none))).toBe('/brand/tests/v2');
+    const old = fakeTestsV2Deps(
+      fakeTestsV2Store({ consents: () => Promise.resolve([v2Consent('tests', { version: 'old' })]) }),
+    );
+    expect(await redirectOf(testV2PageData(V2_KEY, old))).toBe('/brand/tests/v2');
+    expect(await redirectOf(startTestV2Work(V2_KEY, none))).toBe('/brand/tests/v2');
+  });
+
+  it('records the five tests’ consent from the form, then opens the overview', async () => {
+    const store = fakeTestsV2Store({ consents: () => Promise.resolve([]) });
+    expect(await redirectOf(agreeToTestsV2Work({ adult: 'on', agree: 'on' }, fakeTestsV2Deps(store)))).toBe(
+      '/brand/tests/v2',
+    );
+    expect(store.giveConsent).toHaveBeenCalledWith('tests', CONSENT_V2_VERSIONS.tests);
+  });
+
+  it('says which box is empty, and nothing is given', async () => {
+    const store = fakeTestsV2Store();
+    expect(await agreeToTestsV2Work({ adult: 'on' }, fakeTestsV2Deps(store))).toEqual({
+      fields: { agree: CONSENT_V2_WORDS.problems.agree },
+    });
+    expect(store.giveConsent).not.toHaveBeenCalled();
+  });
+
+  it('refuses everything while the five tests are off, and a visitor goes to sign in', async () => {
+    const off = fakeTestsV2Deps(undefined, { on: () => false });
+    expect(await navigated(agreeToTestsV2Work({ adult: 'on', agree: 'on' }, off))).toBe('not-found');
+    expect(await navigated(openSectionV2Work(V2_KEY, 'unlived', true, off))).toBe('not-found');
+  });
+
+  it('opens a section: the consents given, or the reason in words', async () => {
+    const store = fakeTestsV2Store();
+    expect(await openSectionV2Work(V2_KEY, 'unlived', true, fakeTestsV2Deps(store))).toEqual({});
+    expect(store.giveConsent).toHaveBeenCalledTimes(2);
+    expect(await openSectionV2Work(V2_KEY, 'unlived', false, fakeTestsV2Deps(fakeTestsV2Store()))).toEqual({
+      error: CONSENT_V2_PROBLEMS.mood_consent_required,
+      problem: 'mood_consent_required',
+    });
+  });
+
+  it('words the consents’ problems', () => {
+    expect(testsV2Message('section_consent_required')).toBe(CONSENT_V2_PROBLEMS.section_consent_required);
   });
 });

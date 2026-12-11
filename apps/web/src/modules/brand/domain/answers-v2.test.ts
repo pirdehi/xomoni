@@ -12,7 +12,6 @@ import {
   isDoneV2,
   levelKeysV2,
   locateKey,
-  needsSupport,
   onScale,
   partsAt,
   pileCapacity,
@@ -203,15 +202,6 @@ describe('isDoneV2 and progressV2', () => {
     const start = progressV2(TEST, 'basic', {});
     expect(start).toMatchObject({ done: 2, total: 14, complete: false, next: 'v01' });
     expect(progressV2(TEST, 'basic', { v01: 1, v02: 2, v03: 3 }).next).toBe('l-work');
-  });
-});
-
-describe('needsSupport', () => {
-  it('asks for the support card at or below the low mark, or after a fall of two', () => {
-    expect(needsSupport(GATED, { 'mood-before': 4, 'mood-after': 2 })).toBe(true);
-    expect(needsSupport(GATED, { 'mood-before': 5, 'mood-after': 3 })).toBe(true);
-    expect(needsSupport(GATED, { 'mood-before': 4, 'mood-after': 3 })).toBe(false);
-    expect(needsSupport(GATED, { 'mood-before': 1 })).toBe(false);
   });
 });
 

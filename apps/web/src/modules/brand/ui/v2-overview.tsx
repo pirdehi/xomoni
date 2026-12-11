@@ -2,8 +2,9 @@
 // /brand/tests/v2 (#617): the five tests in the order they are taken, each with its state at each level, its progress,
 // how long each level takes, and one way in: *Start*, *Continue* where it stopped, or *Open* once done. The advanced
 // level is open to everyone after basic until the payment task (#620). Then the way to other people's view (#619, #630).
-import { Badge, MessageBar, MessageBarBody, ProgressBar } from '@fluentui/react-components';
+import { Badge, MessageBar, ProgressBar } from '@fluentui/react-components';
 import { ButtonLink, TextLink } from '@/shared/ui/links';
+import { NoteBody } from '@/shared/ui/note-body';
 import { BRAND_ROUTES, testV2Path } from '../domain/routes';
 import type { MyTestV2, TakeProgress, TestV2Listing } from '../domain/session-v2';
 import { useBrandStyles } from './brand-page';
@@ -116,11 +117,12 @@ export function TestsV2Overview({
 /** On the four tests' page while the five are on: the way to them. */
 export function TestsV2Invitation() {
   return (
-    <MessageBar intent="info">
-      <MessageBarBody>
+    // Multiline, its text wrapped from the server on: a bar on one line would widen a phone's page (#575, #651).
+    <MessageBar intent="info" layout="multiline">
+      <NoteBody>
         New: five deeper brand tests, each with a free basic level.{' '}
         <TextLink href={BRAND_ROUTES.testsV2}>See your five tests</TextLink>
-      </MessageBarBody>
+      </NoteBody>
     </MessageBar>
   );
 }

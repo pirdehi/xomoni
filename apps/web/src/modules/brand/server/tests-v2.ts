@@ -2,10 +2,12 @@ import 'server-only';
 // The five tests' server side (#617): the access check every page, action and route of theirs makes, what each page
 // reads, and the work of their Server Actions, which `actions.ts` exposes. The switch first (the brand book's, then
 // `BRAND_TESTS_V2`: off, the site's 404), then the session (to sign in and back, or to the code page first), then the
-// consent (to the start page). A test that isn't there is the site's not-found page. Nothing here takes a score.
+// brand book's consent (to the start page), then the five tests' own (#622: the overview asks for it; a test's page
+// sends the person there). A test that isn't there is the site's not-found page. Nothing here takes a score.
 import { notFound, redirect } from 'next/navigation';
 import { currentViewer, requireViewer } from '@/modules/auth/server/session';
 import { createServerSupabase } from '@/shared/supabase/server';
+import { agreeToTestsV2, openSectionV2 } from '../application/consent-v2';
 import {
   type AdvancedAccessPort,
   type TestV2Page,
@@ -19,8 +21,9 @@ import {
   loadTestV2,
   loadTestsV2,
 } from '../application/tests-v2';
-import { BRAND_PROBLEM_MESSAGES, LOAD_FAILED_MESSAGE } from '../domain/problems';
+import { BRAND_PROBLEM_MESSAGES, type BrandProblem, LOAD_FAILED_MESSAGE } from '../domain/problems';
 import { BRAND_ROUTES, testV2Path } from '../domain/routes';
+import { type TestsConsentState, hasCurrentConsentV2 } from '../domain/consent-v2';
 import { hasCurrentConsent } from '../domain/start';
 import { createSupabaseTestsV2Store } from '../infrastructure/supabase-tests-v2-store';
 import type { BrandViewer } from './access';
@@ -62,7 +65,9 @@ export const testsV2Deps: TestsV2Deps = {
 
 /** The words for a v2 problem. */
 export function testsV2Message(problem: TestsV2Problem): string {
-  return problem === 'advanced_locked' ? TESTS_V2_PROBLEM_MESSAGES.advanced_locked : BRAND_PROBLEM_MESSAGES[problem];
+  return problem in TESTS_V2_PROBLEM_MESSAGES
+    ? TESTS_V2_PROBLEM_MESSAGES[problem as keyof typeof TESTS_V2_PROBLEM_MESSAGES]
+    : BRAND_PROBLEM_MESSAGES[problem as BrandProblem];
 }
 
 /**
@@ -86,7 +91,10 @@ function couldNotLoad(page: string, problem: TestsV2Problem, detail?: string): V
   return { ok: false, message: LOAD_FAILED_MESSAGE };
 }
 
-/** The five tests' overview. Before consent, the start page. */
+/**
+ * The five tests' overview. Before the brand book's consent, the start page; before the five tests' own to the current
+ * words, the overview's data still, which the page draws as their consent form (#622).
+ */
 export async function testsV2PageData(deps: TestsV2Deps = testsV2Deps): Promise<V2PageData<TestsV2Overview>> {
   const { viewer, store } = await requireTestsV2(BRAND_ROUTES.testsV2, deps);
   const result = await loadTestsV2(store, deps.access, viewer.id);
@@ -95,12 +103,16 @@ export async function testsV2PageData(deps: TestsV2Deps = testsV2Deps): Promise<
   return { ok: true, data: result.value };
 }
 
-/** One of the five tests' pages. Before consent, the start page; a test that isn't there, the not-found page. */
+/**
+ * One of the five tests' pages. Before the brand book's consent, the start page; before the five tests' own, the
+ * overview, which asks for it; a test that isn't there, the not-found page.
+ */
 export async function testV2PageData(key: string, deps: TestsV2Deps = testsV2Deps): Promise<V2PageData<TestV2Page>> {
   const { viewer, store } = await requireTestsV2(testV2Path(key), deps);
   const result = await loadTestV2(store, deps.access, viewer.id, key);
   if (!result.ok) return couldNotLoad('test v2', result.problem, result.detail);
   if (!hasCurrentConsent(result.value.profile)) redirect(BRAND_ROUTES.start);
+  if (!hasCurrentConsentV2(result.value.consents, 'tests')) redirect(BRAND_ROUTES.testsV2);
   if (!result.value.test) notFound();
   return { ok: true, data: result.value };
 }
@@ -129,6 +141,7 @@ export interface TestV2ActionState {
 
 function refusal(problem: TestsV2Problem, action: string, detail?: string): TestV2ActionState {
   if (problem === 'consent_required') redirect(BRAND_ROUTES.start);
+  if (problem === 'tests_consent_required') redirect(BRAND_ROUTES.testsV2);
   if (problem === 'failed') console.error(`brand: ${action} failed`, detail);
   return { error: testsV2Message(problem), problem };
 }
@@ -163,4 +176,34 @@ export async function continueAdvancedWork(
   const result = await continueAdvancedV2({ store, access: deps.access }, viewer.id, key, sessionId);
   if (!result.ok) return refusal(result.problem, 'continue to advanced', result.detail);
   redirect(testV2Path(String(key)));
+}
+
+/** Agrees to the five tests from the form (#622), then opens their overview. */
+export async function agreeToTestsV2Work(
+  fields: Readonly<Record<string, unknown>>,
+  deps: TestsV2Deps = testsV2Deps,
+): Promise<TestsConsentState> {
+  const { store } = await requireTestsV2(BRAND_ROUTES.testsV2, deps);
+  const result = await agreeToTestsV2(store, fields);
+  if (!result.ok) {
+    if ('fields' in result && result.fields) return { fields: result.fields };
+    return refusal(result.problem, 'agree to tests v2', result.detail);
+  }
+  redirect(BRAND_ROUTES.testsV2);
+}
+
+/**
+ * Gives the consents an opt-in section needs (#622): the mood checks' when `moodAgreed` and not given yet, then the
+ * section's own. The page saves the section's opt-in once this says nothing went wrong.
+ */
+export async function openSectionV2Work(
+  testKey: unknown,
+  sectionKey: unknown,
+  moodAgreed: unknown,
+  deps: TestsV2Deps = testsV2Deps,
+): Promise<TestV2ActionState> {
+  const { store } = await requireTestsV2(BRAND_ROUTES.testsV2, deps);
+  const result = await openSectionV2(store, testKey, sectionKey, moodAgreed);
+  if (!result.ok) return refusal(result.problem, 'open section v2', result.detail);
+  return {};
 }

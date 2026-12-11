@@ -106,7 +106,7 @@ describe('the privacy policy', () => {
 describe('the privacy policy and the brand book (#547, ADR-0050)', () => {
   it('is dated the day the brand book’s section was added', () => {
     render(<PrivacyPage />);
-    expect(screen.getByText(/^Last updated/)).toHaveTextContent('Last updated December 4, 2026');
+    expect(screen.getByText(/^Last updated/)).toHaveTextContent('Last updated December 8, 2026');
   });
 
   it('has the brand book’s section at the anchor the consent links to, after what an account stores', () => {

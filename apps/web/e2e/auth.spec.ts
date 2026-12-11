@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { emailsTo, waitForEmail } from './support/mailpit';
-import { withFakePolar } from './support/polar';
+import { FAKE_POLAR, withFakePolar } from './support/polar';
 import { canRenew, refreshTokenOf } from './support/session';
 import { expect, test } from './support/test';
 import {
@@ -389,7 +389,7 @@ test.describe('account page', () => {
     await elsewhere.close();
   });
 
-  test('deletes the account and its sign-in', async ({ page }) => {
+  test('deletes the account and its sign-in', FAKE_POLAR, async ({ page }) => {
     const email = uniqueEmail('delete');
     await signUpConfirmed(page, email);
     await page.goto('/account');

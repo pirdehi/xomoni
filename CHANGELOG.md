@@ -6,6 +6,12 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Added
 
+- **Technical doc, the project's technical documentation, in the super-admin console** (#646). A new page, *Technical doc*, right after *Sky material* in the sidebar, holds the technical handbook for developers: what the website, the extension and the backend are built with and how they fit together, the database and its security, the external services, testing, every layer of CI/CD, releases, deployment, local development and the conventions of a change, with its contents beside it and links to the repository's files. It is the same text as `docs/TECHNICAL.md` in the repository. Only a super-admin sees it.
+
+- **Sky material, Xomoni's design system, in the super-admin console** (#643). A new page, *Sky material*, right after *Brand book* in the sidebar, documents the design system and the design material in one place while it is designed: where it stands, with links to the design canvas and its pages; the rules decided, each with its date, starting with the direction chosen, *Time of day*; the sky material being drawn, with its colours, type, corners, depth, focus and icons; the colours and fonts the site uses today, marked as to be replaced; the components approved so far; and what is still to decide. Only a super-admin sees it.
+
+- **Services** (#638). The site's header has one *Services* menu in place of the *Brand book*, *Content* and *Footprint* links: **Brand book** (your brand, written down), **Footprint** (what your online past says today) and **Planning** (where, what and how often you show up), and *All services*. Each has its own page, and `/services` tells the three as one journey. Every page says what works today and what is coming: the review and cleanup of your past on X work today through the extension, while the analysis against your brand book, LinkedIn, the weekly rhythm and publishing with your approval are coming. On the home page, the step *Your content strategy* is now *Your plan*.
+
 - **Other people's view, by link, with no account** (#619, [ADR-0061](docs/adr/0061-raters-answer-by-link-pseudonymous-released-at-three.md)), behind the brand book's switch. For the brand perception test, you can ask 3 to 10 people who know your work how they see you.
   - On *Other people's view* (from your tests page), make personal links, with the name they know you by and a note of whom each is for, and copy each one, or an invitation with it, to send yourself. Xomoni keeps only a fingerprint of each link, so copy it when it is made. Your links are listed in the order you made them, oldest first.
   - Each person answers on their phone in about ten minutes, with no account, on a page that carries only Xomoni's logo, after their own privacy notice and confirming they are 18 or over. On a phone each 1-to-7 rating is one compact row. They can withdraw, or decline, with the same link at any time. Xomoni never asks for their email and sends them nothing.
@@ -108,6 +114,13 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
   - The page you are on is marked in the menu, for screen readers too, and the keyboard reaches every place in order.
   - On a phone, the bar at the bottom holds *Roadmap*, *My Brand Book*, *My Tests*, *My Analyses* and *More*, which marks the page you are on. A brand page shows *My brand*'s five places as tabs above it.
 
+- **The five tests ask for your consent, offer support when a section weighs on you, and your answers stay yours, behind the switch** (#622, [ADR-0063](docs/adr/0063-the-five-tests-consents-and-the-support-card.md)).
+  - Before the five tests, a short page says what they are and are not: for people 18 or over, a description of how you see yourself and not a health or clinical assessment, and never for hiring. You confirm your age and agree; when these words change, you are asked again.
+  - The two optional sections, the shadow and the unlived life, each ask for their own consent, and the first one also asks you to agree to the mood checks, in a box of its own.
+  - When your mood is low before a section, or drops after it, a calm card offers the international helpline directory, findahelpline.com, and says to call your local emergency number if you might be in danger. Nothing about it is stored.
+  - *Your consents to the five tests* on your account page lists each consent with its date and lets you withdraw it. Withdrawing deletes what it covered at once: a section's answers, every answer in the sections, or all your answers to the five tests.
+  - *Download my brand data* now includes your consents and every answer to the five tests with the words you read; *Delete my brand data* deletes them all.
+  - In the console, Xomoni's administrators see your consents and the level of each test, but never your moods, your private writing or anything you wrote in an optional section, and every look is logged.
 - **Your results for the five new brand tests, behind the switch** (#621, [ADR-0062](docs/adr/0062-results-scored-on-the-server-from-the-takes-own-test.md)). Once you finish a level of one of the five tests, *See your results* opens its report.
   - The basic report is short and playful, with a few *echoes*: figures from myth, history and film whose spirit your pattern echoes, by name only. The advanced report goes deeper: every facet, the function stack and the four shadow sides, how strain may show, the unlived life you chose to explore, and ten to twenty career directions with why each fits.
   - Every sentence says what it is based on: one of your scores, or words you chose to share. Written answers you kept private never appear.
@@ -188,6 +201,7 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Fixed
 
+- On a phone, Settings and *Your brand tests* no longer show wider than the screen, cut off at the right: the note that sending isn't set up yet (under *Email me when X warns my account*), and the tests' notes, now always wrap, where they could stay on one line and widen the page (#650, #651).
 - On a computer, *My brand*'s pages no longer show a second row of their places (*Roadmap*, *Brand book*, *Tests*…) above the page after you follow a link from another page. That row is for phones and small tablets only, where the sidebar isn't shown (#617).
 - A link followed from far down a page opens the next page at its top, rather than part way down with its top under the header (#617).
 - On a phone, the brand book's start page and *Your brand tests* no longer show wider than the screen while they load: their notes are drawn wrapped from the start, instead of on one line until the page had loaded (#575).

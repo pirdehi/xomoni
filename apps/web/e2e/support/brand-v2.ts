@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { type Page, expect } from '@playwright/test';
+import { type ConsentScope, currentVersion } from '../../src/modules/brand/domain/consent-v2';
 import { parseInstrumentV2 } from '../../src/modules/brand/domain/instrument-v2';
 import { brandPerson, rest, startBrand } from './brand';
 import { hydrated } from './hydration';
@@ -56,11 +57,44 @@ export async function seedV2Tests(): Promise<void> {
   seeded = true;
 }
 
-/** A new account, signed in on `page`, agreed to the consent, the five tests seeded; its email and id. */
-export async function v2Person(page: Page, label: string): Promise<{ email: string; id: string }> {
+/**
+ * Gives `userId`'s consent of `scope` with the service-role key (#622), to the current words unless `version` says
+ * otherwise, as `brand_give_consent` would store it; for tests whose subject isn't the consent itself.
+ */
+export async function giveV2Consent(
+  userId: string,
+  scope: ConsentScope,
+  version = currentVersion(scope),
+): Promise<void> {
+  await rest('brand_consents', {
+    method: 'POST',
+    body: { user_id: userId, scope, version, adult: true },
+    prefer: 'return=minimal',
+  });
+}
+
+/** `userId`'s consents as `scope version end_reason|active`, oldest first, read with the service-role key. */
+export async function consentsOf(userId: string): Promise<string[]> {
+  const rows = await rest<{ scope: string; version: string; end_reason: string | null }[]>(
+    `brand_consents?user_id=eq.${userId}&select=scope,version,end_reason&order=given_at.asc`,
+    { method: 'GET' },
+  );
+  return rows.map((row) => `${row.scope} ${row.version} ${row.end_reason ?? 'active'}`);
+}
+
+/**
+ * A new account, signed in on `page`, agreed to the brand book's consent and, unless `testsConsent` is false, to the
+ * five tests' own (#622), the five tests seeded; its email and id.
+ */
+export async function v2Person(
+  page: Page,
+  label: string,
+  { testsConsent = true }: { testsConsent?: boolean } = {},
+): Promise<{ email: string; id: string }> {
   await seedV2Tests();
   const person = await brandPerson(page, `v2-${label}`);
   await startBrand(page);
+  if (testsConsent) await giveV2Consent(person.id, 'tests');
   return person;
 }
 

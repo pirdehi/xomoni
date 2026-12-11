@@ -1,7 +1,7 @@
 // The five tests' words on their pages (#617), in one place: the levels, the privacy note under a private prompt, the
-// way on to the advanced level (open to everyone until the payment task, #620: no price, no paywall), the support
-// card after a low mood, the sources' heading, a part's heading when it has no title, and what the page says about
-// answers left or refused.
+// way on to the advanced level (open to everyone until the payment task, #620: no price, no paywall), the sources'
+// heading, a part's heading when it has no title, and what the page says about answers left or refused. The support
+// card's words are the domain's (`domain/support.ts`, #622).
 
 /** The words of the five tests' pages. */
 export const V2_WORDS = {
@@ -18,11 +18,6 @@ export const V2_WORDS = {
   advancedLead:
     'The advanced level goes deeper and continues where basic stopped, so nothing you answered is asked again:',
   sourcesTitle: 'Scientific and research sources',
-  supportTitle: 'Take a moment',
-  supportText:
-    'Thoughts like these can stir things up. That’s normal. If you’re finding things hard, talking to someone can help. You can stop here; everything you’ve written is kept.',
-  supportLink: 'Find a helpline near you',
-  supportUrl: 'https://findahelpline.com',
   sampleNote: 'Sample for review: synthetic questions, and nothing you answer here is saved.',
   /** A part's heading when the test gives it no title, by its kind: never the test's title again. */
   partTitle: {

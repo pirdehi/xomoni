@@ -80,10 +80,10 @@ select is(
    where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relname like 'brand\_%'
      and c.relrowsecurity),
   'brand_ai_usage, brand_analyses, brand_book_sections_jobs, brand_book_versions, brand_books, brand_coach_messages, '
-    || 'brand_events, brand_instruments, brand_interview_turns, brand_kb_entries, brand_profiles, brand_prompts, '
-    || 'brand_rater_forms, brand_rater_invites, brand_rater_responses, '
+    || 'brand_consents, brand_events, brand_instruments, brand_interview_turns, brand_kb_entries, brand_profiles, '
+    || 'brand_prompts, brand_rater_forms, brand_rater_invites, brand_rater_responses, '
     || 'brand_test_answers, brand_test_results, brand_test_sessions',
-  'all eighteen tables (with the raters'', #619) have Row Level Security on');
+  'all nineteen tables (with the raters'', #619, and the consents, #622) have Row Level Security on');
 select is(
   (select string_agg(table_name || '.' || column_name || ' ' || privilege_type, ', '
      order by table_name, privilege_type, column_name)
@@ -103,8 +103,8 @@ select is(
   'anon has no privilege on any brand table');
 select is(
   (select count(*)::integer from pg_policies
-   where tablename like 'brand\_%' and permissive = 'RESTRICTIVE' and qual ~ 'mfa_satisfied'), 12,
-  'each of the twelve tables of a person''s brand adds the two-step rule');
+   where tablename like 'brand\_%' and permissive = 'RESTRICTIVE' and qual ~ 'mfa_satisfied'), 13,
+  'each of the thirteen tables of a person''s brand (its consents too, #622) adds the two-step rule');
 
 -- ── Ada reads her own rows, in every table, and none of Bob's ───────────────────────────────────
 set local role authenticated;

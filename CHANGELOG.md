@@ -202,6 +202,7 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 ### Fixed
 
 - Signing in again after your session ended now always opens the page you were going to. If that page had stayed open while you were signed out, signing in could land you on the dashboard instead (#630).
+- On the dashboard, a page you come back to says *Connecting…* until its live feed is back, instead of *Live* while it isn't yet (#593).
 - On a phone, Settings and *Your brand tests* no longer show wider than the screen, cut off at the right: the note that sending isn't set up yet (under *Email me when X warns my account*), and the tests' notes, now always wrap, where they could stay on one line and widen the page (#650, #651).
 - On a computer, *My brand*'s pages no longer show a second row of their places (*Roadmap*, *Brand book*, *Tests*…) above the page after you follow a link from another page. That row is for phones and small tablets only, where the sidebar isn't shown (#617).
 - A link followed from far down a page opens the next page at its top, rather than part way down with its top under the header (#617).

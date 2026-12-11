@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { createConfirmedUser, releasesOf } from './support/admin';
-import { PASSWORD, uniqueEmail, signInToDashboard } from './support/flows';
+import { PASSWORD, uniqueEmail, signInToDashboard, liveStatus } from './support/flows';
 import { expect, test } from './support/test';
 
 // Hear about new versions (docs/scenarios/151-update-notice.md, #151, #345), on xomoni.com's side: what its database
@@ -38,7 +38,7 @@ async function connected(page: Page): Promise<string> {
   await createConfirmedUser(email, PASSWORD);
   await signInToDashboard(page, email, PASSWORD);
   await page.goto('/dashboard/browsers');
-  await expect(page.getByText('Live', { exact: true })).toBeVisible();
+  await expect(liveStatus(page, 'Live')).toBeVisible();
   await page.getByRole('button', { name: 'Get a code to connect a browser' }).click();
   const code = (await page.getByLabel('Pairing code').textContent()) ?? '';
   const paired = await asExtension('pair_device', { code, name: 'Chrome on macOS', version: '0.5.1' });

@@ -1,5 +1,5 @@
 import { applyBillingEvent, createConfirmedUser } from './support/admin';
-import { PASSWORD, uniqueEmail, signInToDashboard } from './support/flows';
+import { PASSWORD, uniqueEmail, signInToDashboard, liveStatus } from './support/flows';
 import { expect, test } from './support/test';
 
 /** Calls one of the extension's functions the way the extension does: no session, the publishable key only. */
@@ -19,7 +19,7 @@ test.describe('connecting a browser with a one-time code (ADR-0018)', () => {
     const email = uniqueEmail('pair');
     const userId = await createConfirmedUser(email, PASSWORD);
     await signInToDashboard(page, email, PASSWORD);
-    await expect(page.getByText('Live', { exact: true })).toBeVisible();
+    await expect(liveStatus(page, 'Live')).toBeVisible();
 
     // Overview keeps one slim bar to set up (#245); codes are made on Browsers.
     await page.getByRole('link', { name: 'Connect a browser' }).click();

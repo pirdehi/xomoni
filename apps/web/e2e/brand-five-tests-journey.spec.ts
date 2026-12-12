@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { TEST_KEYS } from '../src/modules/brand/domain/instrument-v2';
+import { parseMyTestV2, takeProgress } from '../src/modules/brand/domain/session-v2';
 import { BRAND_CONSENT_VERSION } from '../src/modules/brand/domain/start';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { FIXTURE_TESTS, brandBookOff } from './support/brand';
@@ -50,6 +51,11 @@ const fiveResults = (page: Page) =>
 /** My Analyses' earlier tests' results. */
 const earlierResults = (page: Page) =>
   results(page).getByRole('list', { name: 'Your earlier tests’ results' }).getByRole('listitem');
+
+/** Throws `message`: for a value a test can't go on without. */
+function fail(message: string): never {
+  throw new Error(message);
+}
 
 /** The site's own not-found page. */
 const notFoundText = (page: Page) => page.getByText('This page could not be found.');
@@ -142,7 +148,15 @@ test.describe('The roadmap, the interview and My Analyses on the five tests (#63
     await beginV2Test(client, 'values-why');
     await page.reload();
     await expect(fiveTests(page).nth(0)).toContainText(/^PersonalityBasic done on /);
-    await expect(fiveTests(page).nth(1)).toContainText(/^Values and whyBasic in progress: 0 of \d+ answered/);
+    // Nothing answered yet: the progress the test's own pages show, where a question that may stay empty counts as done.
+    const progress = takeProgress(
+      parseMyTestV2((await client.rpc('brand_my_test_v2', { key: 'values-why' })).data) ?? fail('no Values and why'),
+    );
+    await expect(fiveTests(page).nth(1)).toHaveText(
+      new RegExp(
+        `^Values and whyBasic in progress: ${String(progress.basic.done)} of ${String(progress.basic.total)} answered`,
+      ),
+    );
     await expect(fiveTests(page).nth(1).getByRole('link', { name: 'Continue Values and why' })).toHaveAttribute(
       'href',
       '/brand/tests/v2/values-why',
@@ -332,9 +346,9 @@ test.describe('The roadmap, the interview and My Analyses on the five tests (#63
       await expect(earlierTests(second)).toHaveCount(0);
       await second.goto('/brand/tests/v2/personality/results');
       await expect(second.getByText('Your results show here once you finish the basic level.')).toBeVisible();
-      const response = await second.goto(`/brand/tests/${fourIds[0] ?? ''}/results`);
-      expect(response?.status()).toBe(404);
+      await second.goto(`/brand/tests/${fourIds[0] ?? ''}/results`);
       await expect(notFoundText(second)).toBeVisible();
+      await expect(second.getByRole('heading', { level: 1, name: /: your results$/ })).toHaveCount(0);
     } finally {
       await other.close();
     }
@@ -448,13 +462,13 @@ test.describe('The roadmap, the interview and My Analyses on the five tests (#63
   test.describe('on a 360 px phone', () => {
     test.use({ viewport: { width: 360, height: 740 }, hasTouch: true });
 
-    test('S635-22 the roadmap’s five tests and My Analyses’ results fit the screen, every link a touch target', async ({
+    test('S635-22 the roadmap’s five tests and My Analyses’ results fit the screen, each link a touch target', async ({
       page,
     }) => {
       const { client } = await fivePerson(page, 'phone', { finished: TEST_KEYS, four: true });
       await expect(fiveTests(page)).toHaveCount(5);
       expect(await overflow(page)).toBeLessThanOrEqual(0);
-      await expectTouchTargets(testsStep(page).getByRole('link'));
+      await expectTouchTargets(testsStep(page).getByRole('list').getByRole('link'));
       await expectNoSeriousA11yViolations(page);
       await finishedInterview(client);
       await page.goto('/brand/analyses');

@@ -20,6 +20,7 @@ import {
   MessageBarActions,
   MessageBarBody,
   Spinner,
+  makeStyles,
 } from '@fluentui/react-components';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -62,6 +63,11 @@ type Progress =
   | { readonly state: 'failed'; readonly mode: Mode; readonly message: string; readonly problem?: BrandProblem };
 
 const IDLE: Progress = { state: 'idle' };
+
+/** The results' links grow to a 44 px touch target on a phone or a small tablet (#635). */
+const useResultStyles = makeStyles({
+  touch: { '@media (max-width: 1023.98px)': { minHeight: '44px' } },
+});
 
 /** The kinds to make as the page opens: those the person has none of yet. */
 const missing = (cards: readonly AnalysisCard[]) =>
@@ -190,6 +196,7 @@ export function resultLine(result: TestResultLink): string {
 /** A list of results, each with its line and its report's link. */
 function ResultList({ results, label }: { results: readonly TestResultLink[]; label: string }) {
   const s = useBrandStyles();
+  const r = useResultStyles();
   return (
     <ul className={s.list} aria-label={label}>
       {results.map((result) => (
@@ -197,7 +204,7 @@ function ResultList({ results, label }: { results: readonly TestResultLink[]; la
           <span className={s.text}>
             <strong>{result.name}</strong>: {resultLine(result)}
           </span>
-          <ButtonLink href={result.href} appearance="subtle">
+          <ButtonLink href={result.href} appearance="subtle" className={r.touch}>
             See results<span className={s.visuallyHidden}> of {result.name}</span>
           </ButtonLink>
         </li>

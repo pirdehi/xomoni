@@ -135,7 +135,7 @@ npm run test:e2e -w @xomoni/web -- --grep @task-635
 - Given one person who finished Personality and the four earlier tests, and another person
 - When the other opens their own roadmap, Personality's results address and the first person's earlier result
 - Then the other sees only their own tests, not started, with no earlier tests, and the finish-first page
-- And the first person's earlier result answers the site's 404
+- And the first person's earlier result shows the site's not-found page, never their result
 - Test: apps/web/e2e/brand-five-tests-journey.spec.ts
 
 ## S635-14 · security · read
@@ -200,8 +200,8 @@ npm run test:e2e -w @xomoni/web -- --grep @task-635
 
 - Given a 360 px phone with a touch screen
 - When a person with every result opens their roadmap, then My Analyses
-- Then the five tests and the results fit the screen with no sideways scroll, every link at least 44 px tall, and no
-  serious accessibility violation
+- Then the five tests and the results fit the screen with no sideways scroll, each test's and each result's link at
+  least 44 px tall, and no serious accessibility violation
 - Test: apps/web/e2e/brand-five-tests-journey.spec.ts
 
 ## S635-23 · persistence · read

@@ -1,15 +1,18 @@
-// The services' pages (#638): the hub at `/services`, the three services as one journey, and one landing page per
-// service on one template: the hero, the problem, what you get, how it works, its levels, privacy, questions, the
+// The services' pages (#638): the hub at `/services`, the four services as one journey (Discovery first since #688),
+// and one landing page per service on one template: the hero, the problem, what you get, how it works, its levels, privacy, questions, the
 // other services and the closing call to action. Painted as the home page's How it works is, with its fonts and its
-// glass (`services.module.css`). A server component with no client code but the site's header: every status is worked
-// out on the server from the brand book's switch (`BRAND_BOOK`), so a page never shows as open what isn't.
+// glass (`services.module.css`), each service marked by its emblem in its hour of Sky material's day. A server component
+// with no client code but the site's header: every status is worked out on the server from the brand book's switch
+// (`BRAND_BOOK`) and the five tests' (`BRAND_TESTS_V2`), so a page never shows as open what isn't.
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { SiteFooter, SiteHeader } from '@/shared/ui/site-chrome';
+import { SkyIcon } from '@/shared/ui/sky-icon';
 import { SERVICE_STATUS_LABEL, type ServiceStatus } from '../domain/home';
 import {
   type Headline,
   type Service,
+  type ServiceId,
   SERVICES,
   SERVICES_HUB,
   SERVICES_PATH,
@@ -36,6 +39,26 @@ function Chip({ status }: { status: ServiceStatus }) {
   return (
     <span className={css.chip} data-status={status}>
       {SERVICE_STATUS_LABEL[status]}
+    </span>
+  );
+}
+
+/**
+ * Each service's emblem, one of Sky material's icons. Discovery's is the search glass until Sky material's door icon
+ * arrives with the new header (#687).
+ */
+const SERVICE_EMBLEM = {
+  discovery: 'search',
+  'brand-book': 'book',
+  footprint: 'footprint',
+  planning: 'plan',
+} as const satisfies Record<ServiceId, string>;
+
+/** A service's emblem: its icon in its hour's deep tone on its hour's wash, a decoration beside its name. */
+function Emblem({ service }: { service: Service }) {
+  return (
+    <span className={css.emblem} data-hour={service.hour} aria-hidden>
+      <SkyIcon name={SERVICE_EMBLEM[service.id]} size={20} />
     </span>
   );
 }
@@ -93,13 +116,24 @@ function Section({ id, title, lead, children }: { id: string; title: ReactNode; 
 }
 
 /** A service's card, linking to its page: on the hub, with its place in the journey, and at the end of each page. */
-function ServiceCard({ service, brandBook, step }: { service: Service; brandBook: boolean; step?: number }) {
+function ServiceCard({
+  service,
+  brandBook,
+  fiveTests,
+  step,
+}: {
+  service: Service;
+  brandBook: boolean;
+  fiveTests: boolean;
+  step?: number;
+}) {
   return (
-    <li className={`${css.card} ${css.serviceCard}`}>
+    <li className={`${css.card} ${css.serviceCard}`} data-hour={service.hour}>
       <div className={css.cardTop}>
-        <p className={css.journey}>{step ? `${step} · ${service.journey}` : service.journey}</p>
-        <Chip status={serviceStatus(service, brandBook)} />
+        <Emblem service={service} />
+        <Chip status={serviceStatus(service, brandBook, fiveTests)} />
       </div>
+      <p className={css.journey}>{step ? `${step} · ${service.journey}` : service.journey}</p>
       <h3 className={css.cardTitle}>
         <Link href={servicePath(service.id)} className={css.serviceLink}>
           {service.name}
@@ -128,10 +162,11 @@ function Closing({ headline, primary, secondary }: { headline: Headline; primary
 }
 
 /**
- * `/services`: the three services as one journey (who you are, what you've left behind, how you show up next), each
- * with where it stands and a link to its page. `brandBook` is the brand book's switch, as the server read it.
+ * `/services`: the four services as one journey (what drives you, who you are, what you've left behind, how you show
+ * up next), each with where it stands and a link to its page. `brandBook` is the brand book's switch and `fiveTests` the
+ * five tests' (#688), as the server read them.
  */
-export function ServicesHubPage({ brandBook }: { brandBook: boolean }) {
+export function ServicesHubPage({ brandBook, fiveTests = false }: { brandBook: boolean; fiveTests?: boolean }) {
   const { primary, secondary } = serviceActions(null, brandBook);
   return (
     <>
@@ -147,10 +182,16 @@ export function ServicesHubPage({ brandBook }: { brandBook: boolean }) {
             <Actions primary={primary} secondary={secondary} />
           </div>
         </section>
-        <Section id="journey" title="One journey, three steps">
+        <Section id="journey" title="One journey, four steps">
           <ol className={css.grid} aria-label="Xomoni’s services">
             {SERVICES.map((service, i) => (
-              <ServiceCard key={service.id} service={service} brandBook={brandBook} step={i + 1} />
+              <ServiceCard
+                key={service.id}
+                service={service}
+                brandBook={brandBook}
+                fiveTests={fiveTests}
+                step={i + 1}
+              />
             ))}
           </ol>
         </Section>
@@ -168,6 +209,7 @@ export function ServicesHubPage({ brandBook }: { brandBook: boolean }) {
 /**
  * `/services/<id>`: one service's landing page. Every deliverable and level carries its own chip, so what isn't live
  * says *Coming next*, and what opens with the brand book says *Opening soon* while its switch (`brandBook`) is off.
+ * What opens with the five tests (Discovery, #688) is open only while their switch (`fiveTests`) is on too.
  * Its questions count the brand book's tests as the five tests' switch says (`fiveTests`, #680).
  */
 export function ServicePage({
@@ -192,7 +234,10 @@ export function ServicePage({
               </Link>{' '}
               · {service.name}
             </p>
-            <Chip status={serviceStatus(service, brandBook)} />
+            <div className={css.heroMark}>
+              <Emblem service={service} />
+              <Chip status={serviceStatus(service, brandBook, fiveTests)} />
+            </div>
             <h1 id="service-title" className={css.title}>
               <Words headline={service.headline} />
             </h1>
@@ -218,7 +263,7 @@ export function ServicePage({
         <Section id="what-you-get" title="What you get" lead={service.gets.intro}>
           <ul className={css.grid}>
             {service.gets.items.map((item) => {
-              const status = serviceStatus(item, brandBook);
+              const status = serviceStatus(item, brandBook, fiveTests);
               return (
                 <li key={item.title} className={css.card} data-status={status}>
                   <div className={css.cardTop}>
@@ -246,7 +291,7 @@ export function ServicePage({
         <Section id="levels" title={service.levels.heading} lead={service.levels.intro}>
           <ul className={css.grid}>
             {service.levels.items.map((level) => {
-              const status = serviceStatus(level, brandBook);
+              const status = serviceStatus(level, brandBook, fiveTests);
               return (
                 <li key={level.title} className={css.card} data-status={status}>
                   <div className={css.cardTop}>
@@ -301,7 +346,7 @@ export function ServicePage({
         <Section id="more" title="The other services">
           <ul className={css.grid}>
             {otherServices(service.id).map((other) => (
-              <ServiceCard key={other.id} service={other} brandBook={brandBook} />
+              <ServiceCard key={other.id} service={other} brandBook={brandBook} fiveTests={fiveTests} />
             ))}
           </ul>
         </Section>

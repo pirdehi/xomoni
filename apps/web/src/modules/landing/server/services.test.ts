@@ -13,7 +13,13 @@ const { serviceMetadata, serviceOr404, serviceParams, servicePaths, servicesHubM
 
 describe('the services’ pages on the server (#638)', () => {
   it('lists the services’ addresses for the sitemap: the hub, then each service in the journey’s order', () => {
-    expect(servicePaths()).toEqual(['/services', '/services/brand-book', '/services/footprint', '/services/planning']);
+    expect(servicePaths()).toEqual([
+      '/services',
+      '/services/discovery',
+      '/services/brand-book',
+      '/services/footprint',
+      '/services/planning',
+    ]);
   });
 
   it('read the brand book’s switch as the home page does: on only for exactly `on`', () => {
@@ -29,7 +35,12 @@ describe('the services’ pages on the server (#638)', () => {
   });
 
   it('build every service’s page ahead, and only those', () => {
-    expect(serviceParams()).toEqual([{ service: 'brand-book' }, { service: 'footprint' }, { service: 'planning' }]);
+    expect(serviceParams()).toEqual([
+      { service: 'discovery' },
+      { service: 'brand-book' },
+      { service: 'footprint' },
+      { service: 'planning' },
+    ]);
   });
 
   it('give each page its own title and description, and the hub its own', () => {
@@ -37,6 +48,7 @@ describe('the services’ pages on the server (#638)', () => {
     expect(serviceMetadata('brand-book')).toMatchObject({ title: 'Brand book' });
     expect(serviceMetadata('planning').description).toMatch(/LinkedIn and X/);
     expect(serviceMetadata('footprint').title).toMatch(/^Footprint/);
+    expect(serviceMetadata('discovery').title).toBe('Discovery: five tests to know yourself first');
   });
 
   it('name the hub’s address and its own card, which its card file fills in (#513)', () => {
@@ -54,7 +66,7 @@ describe('the services’ pages on the server (#638)', () => {
   });
 
   it('name each service’s address and its own card, with that card’s text alternative (#513)', () => {
-    for (const id of ['brand-book', 'footprint', 'planning'] as const) {
+    for (const id of ['discovery', 'brand-book', 'footprint', 'planning'] as const) {
       const page = serviceMetadata(id);
       expect(page.alternates?.canonical, id).toBe(`https://xomoni.com/services/${id}`);
       expect(page.openGraph, id).toMatchObject({

@@ -86,11 +86,33 @@ export async function expectBrandStart(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name: 'Start your brand book' })).toBeVisible();
 }
 
+/**
+ * Follows the header's *Sign in*, by `click` or by `tap`: on a computer the main menu's link; below 960 px, where the
+ * header shows only *Create account* and *Menu* (#687), *Menu*, then the drawer's *Sign in*.
+ */
+export async function headerSignInFrom(page: Page, how: 'click' | 'tap' = 'click'): Promise<void> {
+  const menu = page.getByRole('banner').getByRole('button', { name: 'Menu', exact: true });
+  const signIn = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Sign in', exact: true });
+  // Whichever the screen's width shows, once the page (or a window just closed over it) lets it be seen.
+  await expect(menu.or(signIn)).toBeVisible();
+  if (await menu.isVisible()) {
+    await menu[how]();
+    await page.getByRole('dialog', { name: 'Menu' }).getByRole('link', { name: 'Sign in', exact: true })[how]();
+    return;
+  }
+  await signIn[how]();
+}
+
 /** Waits until the dashboard has rendered for a signed-in person (not just until the URL changed). */
 export async function expectDashboard(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/dashboard$/);
-  // The header's account corner names whoever is signed in (#180).
-  await expect(page.getByRole('button', { name: /^Account menu for / })).toBeVisible();
+  // The header's account corner names whoever is signed in (#180): its menu on a computer, the avatar's link to the
+  // account settings on a phone (#687).
+  await expect(
+    page
+      .getByRole('button', { name: /^Account menu for / })
+      .or(page.getByRole('link', { name: /^Account settings for / })),
+  ).toBeVisible();
   // The connection's status, either one: this waits for the dashboard to have rendered, not for a connection.
   await expect(liveStatus(page)).toBeVisible();
 }

@@ -13,6 +13,12 @@ import {
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  experimental: {
+    // Group CSS by what each route uses (#687): with the default merging, Turbopack put the header's CSS module and the
+    // brand book's font specimens (Fraunces, Inter and the rest, `modules/brand/ui/fonts.ts`) in one chunk served on
+    // every page, so the home page declared fonts Sky material bans (e2e/sky-material.spec.ts, S645-06).
+    cssChunking: 'graph',
+  },
   // Workspace packages ship TypeScript source.
   transpilePackages: [
     '@xomoni/bridge',

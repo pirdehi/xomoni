@@ -172,8 +172,8 @@ CI runs every scenario in Chromium (`e2e`) and, on main, again in Microsoft Edge
 
 ## S610-21 · browser
 
-- Given a person on a phone who gave their password but not the code
-- When they press the header's Sign in
+- Given a person on a phone who gave their password but not the code, whose header offers Create account and Menu
+- When they open the Menu and press its Sign in (in the drawer since #687)
 - Then the code opens as a sheet that fits the screen, its field and Verify in view, with nothing sideways
 - And the code from their app signs them in
 - Test: apps/web/e2e/header-until-code.spec.ts

@@ -36,6 +36,17 @@ describe('the home page’s product (#548, the redesign of 2026-12-05)', () => {
     expect(SERVICE_STEPS.map((s) => s.opens)).toEqual(['with-brand-book', 'with-brand-book', 'later', 'x-today']);
   });
 
+  it('opens what comes with the five tests only while the brand book and the five tests are both on (#688)', () => {
+    expect(statusOf('with-five-tests', true, true)).toBe('open');
+    expect(statusOf('with-five-tests', true, false)).toBe('soon');
+    expect(statusOf('with-five-tests', true)).toBe('soon');
+    expect(statusOf('with-five-tests', false, true)).toBe('soon');
+    expect(statusOf('with-five-tests', false, false)).toBe('soon');
+    // The five tests' switch changes nothing else.
+    for (const opens of ['with-brand-book', 'later', 'x-today'] as const)
+      for (const book of [true, false]) expect(statusOf(opens, book, true)).toBe(statusOf(opens, book, false));
+  });
+
   it('marks a step open only while the switch is on, the rhythm next either way, and the footprint on X today', () => {
     expect(statusOf('with-brand-book', true)).toBe('open');
     expect(statusOf('with-brand-book', false)).toBe('soon');

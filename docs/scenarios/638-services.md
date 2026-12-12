@@ -19,7 +19,8 @@ npm run test:e2e -w @xomoni/web -- --grep @task-638
 
 - Given a visitor on the home page, on a computer
 - When they open Services in the header and choose Footprint
-- Then the menu shows Brand book, Footprint and Planning, each only its emblem and its name, and nothing else
+- Then the menu shows Discovery (since #688), Brand book, Footprint and Planning, each only its emblem and its name,
+  and nothing else
 - And Footprint's page opens at /services/footprint, with its heading, and the menu closes
 - Test: apps/web/e2e/services.spec.ts
 
@@ -27,8 +28,8 @@ npm run test:e2e -w @xomoni/web -- --grep @task-638
 
 - Given a visitor on /services
 - When they read the journey and choose Planning
-- Then the three services are listed in order, Brand book, Footprint and Planning, marked Available now, Available on X
-  today and Available now
+- Then the four services are listed in order, Discovery (since #688), Brand book, Footprint and Planning, marked
+  Available now, Available now, Available on X today and Available now
 - And Planning's page opens
 - Test: apps/web/e2e/services.spec.ts
 
@@ -54,7 +55,7 @@ npm run test:e2e -w @xomoni/web -- --grep @task-638
 - Given a visitor on Planning's page
 - When they read what they get and look at the other services
 - Then the weekly publishing rhythm and publishing with their approval are the two parts Coming next
-- And the other services are Brand book and Footprint, never Planning itself
+- And the other services are Discovery, Brand book and Footprint, never Planning itself
 - Test: apps/web/e2e/services.spec.ts
 
 ## S638-06 · invalid
@@ -160,8 +161,8 @@ npm run test:e2e -w @xomoni/web -- --grep @task-638
 ## S638-20 · a11y
 
 - Given a visitor using only the keyboard, on the home page
-- When they focus Services, press Enter, then the down arrow twice, then Enter
-- Then the menu opens on Brand book, moves to Planning, and Planning's page opens
+- When they focus Services, press Enter, then the down arrow three times, then Enter
+- Then the menu opens on Discovery (first since #688), moves through Brand book to Planning, and Planning's page opens
 - Test: apps/web/e2e/services.spec.ts
 
 ## S638-21 · a11y
@@ -175,7 +176,8 @@ npm run test:e2e -w @xomoni/web -- --grep @task-638
 
 - Given a phone, 390 × 844
 - When the visitor opens the hub and each service's page, then the header's Menu
-- Then nothing is wider than the screen, and the Menu holds Planning, leading to its page
+- Then nothing is wider than the screen, and the Menu's drawer (#687) holds Discovery and Planning, each leading to
+  its page
 - Test: apps/web/e2e/services.spec.ts
 
 ## S638-23 · persistence

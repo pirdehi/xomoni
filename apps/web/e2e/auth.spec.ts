@@ -369,7 +369,10 @@ test.describe('account page', () => {
 
     await page.goto('/risks');
     await menu.click();
-    await expect(page.getByRole('menu')).toContainText(`Signed in as ${email}`);
+    // Who is signed in heads the menu's panel, above its items (#687).
+    await expect(page.getByRole('menu', { name: 'Your account' })).toBeVisible();
+    await expect(page.getByRole('banner')).toContainText('Signed in as');
+    await expect(page.getByRole('banner')).toContainText(email);
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
     await expect(page).toHaveURL('http://localhost:3000/');
     await expect(page.getByRole('banner').getByRole('link', { name: 'Sign in' })).toBeVisible();

@@ -29,10 +29,15 @@ const chipsIn = (element: HTMLElement) =>
     .map((el) => el.textContent);
 
 describe('the header’s Services menu and the services (#638)', () => {
-  it('names the same services, in the same order, at the same addresses', () => {
-    expect(SERVICE_MENU.items.map((item) => [item.label, item.href])).toEqual(
-      SERVICES.map((service) => [service.name, servicePath(service.id)]),
-    );
+  it('names only services, each by its name at its address, in the journey’s order', () => {
+    // Every row of the menu is a service, in the journey's order. Discovery (#688) is a service before the header's
+    // menu lists it: the new header (#687) adds its row, so this holds on either branch and once both are merged.
+    const rows = SERVICE_MENU.items.map((item) => [item.label, item.href]);
+    const services = SERVICES.map((service) => [service.name, servicePath(service.id)]);
+    expect(services).toEqual(expect.arrayContaining(rows));
+    const order = rows.map((row) => services.findIndex(([name]) => name === row[0]));
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(rows.length).toBeGreaterThanOrEqual(SERVICES.length - 1);
     // The menu lists the services alone, by name: no line under each, and no link to the hub (2026-12-11).
     expect(Object.keys(SERVICE_MENU)).toEqual(['label', 'items']);
   });
@@ -61,38 +66,49 @@ describe('serviceActions', () => {
 });
 
 describe('ServicesHubPage', () => {
-  it('has one h1, and the three services as one journey, each linking to its page with where it stands', () => {
-    render(<ServicesHubPage brandBook={ON} />);
+  it('has one h1, and the four services as one journey, each linking to its page with where it stands', () => {
+    render(<ServicesHubPage brandBook={ON} fiveTests={ON} />);
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Three services, one brand.');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Four services, one brand.');
     expect(main()).toHaveTextContent(SERVICES_HUB.subline);
-    const journey = within(region('One journey, three steps')).getByRole('list', { name: 'Xomoni’s services' });
+    const journey = within(region('One journey, four steps')).getByRole('list', { name: 'Xomoni’s services' });
     const cards = within(journey).getAllByRole('listitem');
     expect(cards.map((card) => within(card).getByRole('link').getAttribute('href'))).toEqual([
+      '/services/discovery',
       '/services/brand-book',
       '/services/footprint',
       '/services/planning',
     ]);
     expect(cards.map((card) => within(card).getByRole('heading', { level: 3 }).textContent)).toEqual([
+      'Discovery',
       'Brand book',
       'Footprint',
       'Planning',
     ]);
-    expect(chipsIn(journey)).toEqual(['Available now', 'Available on X today', 'Available now']);
+    expect(chipsIn(journey)).toEqual(['Available now', 'Available now', 'Available on X today', 'Available now']);
+    // Each card in its hour, with its emblem hidden from assistive technology beside its name.
+    expect(cards.map((card) => card.getAttribute('data-hour'))).toEqual(['dawn', 'morning', 'dusk', 'noon']);
+    for (const card of cards) expect(card.querySelector('[data-hour] svg')?.closest('[aria-hidden]')).not.toBeNull();
   });
 
   it('never says the brand book or Planning is open while the switch is off', () => {
     render(<ServicesHubPage brandBook={OFF} />);
-    const journey = within(region('One journey, three steps')).getByRole('list');
-    expect(chipsIn(journey)).toEqual(['Opening soon', 'Available on X today', 'Opening soon']);
+    const journey = within(region('One journey, four steps')).getByRole('list');
+    expect(chipsIn(journey)).toEqual(['Opening soon', 'Opening soon', 'Available on X today', 'Opening soon']);
     expect(main()).not.toHaveTextContent('Available now');
   });
 
-  it('puts the header over its sky, with the way in as the header’s call to action', async () => {
+  it('never says Discovery is open while the brand book still runs on the four first tests (#688)', () => {
+    render(<ServicesHubPage brandBook={ON} />);
+    const journey = within(region('One journey, four steps')).getByRole('list');
+    expect(chipsIn(journey)).toEqual(['Opening soon', 'Available now', 'Available on X today', 'Available now']);
+  });
+
+  it('puts the header over its sky, with Create your account leading to the way in’s sign-up (#687)', async () => {
     render(<ServicesHubPage brandBook={ON} />);
     const banner = screen.getByRole('banner');
     expect(banner).toHaveAttribute('data-look', 'clear');
-    expect(await within(banner).findByRole('link', { name: 'Get your brand book' })).toHaveAttribute(
+    expect(await within(banner).findByRole('link', { name: 'Create your account' })).toHaveAttribute(
       'href',
       BRAND_BOOK_LINKS.signUp,
     );
@@ -142,12 +158,12 @@ describe('ServicePage', () => {
     );
   });
 
-  it.each(SERVICES)('$name: links the other two services, never itself', (service) => {
+  it.each(SERVICES)('$name: links the other three services, never itself', (service) => {
     render(<ServicePage service={service} brandBook={ON} />);
     const links = within(region('The other services'))
       .getAllByRole('link')
       .map((link) => link.getAttribute('href'));
-    expect(links).toHaveLength(2);
+    expect(links).toHaveLength(3);
     expect(links).not.toContain(servicePath(service.id));
   });
 
@@ -161,6 +177,51 @@ describe('ServicePage', () => {
     expect(main()).not.toHaveTextContent('Available now');
     expect(chipsIn(region('Free, and Advanced'))).toEqual(['Opening soon', 'Coming next']);
     expect(chipsIn(region('Know who you are, in words you can use.'))).toEqual(['Opening soon']);
+  });
+
+  it('Discovery: the five tests open only with both switches on, the advanced level coming next (#688)', () => {
+    const service = serviceById('discovery')!;
+    const { unmount } = render(<ServicePage service={service} brandBook={ON} fiveTests={ON} />);
+    expect(main()).toHaveAttribute('data-service', 'discovery');
+    const hero = region('Know yourself first, then your brand.');
+    expect(chipsIn(hero)).toEqual(['Available now']);
+    expect(hero.querySelector('[data-hour="dawn"]')).not.toBeNull();
+    const gets = within(region('What you get')).getAllByRole('listitem');
+    expect(gets.map((card) => within(card).getByRole('heading').textContent)).toEqual([
+      'Personality',
+      'Values and why',
+      'Strengths and career',
+      'Archetype and shadow',
+      'Brand perception',
+    ]);
+    expect(gets.map((card) => chipsIn(card)[0])).toEqual(Array(5).fill('Available now'));
+    expect(chipsIn(region('Basic, and Advanced'))).toEqual(['Available now', 'Coming next']);
+    // Its way in is the brand book's: sign-up, then the start page, where the tests begin.
+    expect(within(hero).getByRole('link', { name: 'Get your brand book' })).toHaveAttribute(
+      'href',
+      BRAND_BOOK_LINKS.signUp,
+    );
+    unmount();
+    for (const [book, five] of [
+      [ON, OFF],
+      [OFF, ON],
+      [OFF, OFF],
+    ] as const) {
+      const { unmount: again } = render(<ServicePage service={service} brandBook={book} fiveTests={five} />);
+      expect(chipsIn(region('Know yourself first, then your brand.'))).toEqual(['Opening soon']);
+      expect(chipsIn(region('What you get'))).toEqual(Array(5).fill('Opening soon'));
+      expect(chipsIn(region('Basic, and Advanced'))).toEqual(['Opening soon', 'Coming next']);
+      again();
+    }
+  });
+
+  it('Discovery: says it is a self-reflection for people 18 or over, not a psychological assessment', async () => {
+    render(<ServicePage service={serviceById('discovery')!} brandBook={ON} fiveTests={ON} />);
+    const questions = region('Questions');
+    await userEvent.click(within(questions).getByText('Is it a psychological test?'));
+    expect(questions).toHaveTextContent('not a psychological assessment or a diagnosis');
+    expect(region('Your data')).toHaveTextContent('opt-in, for people 18 or over');
+    expect(main().textContent).not.toMatch(/[$€£]\s?\d/);
   });
 
   it('Footprint: the review and cleanup on X today, the analysis and LinkedIn coming, switch on or off', () => {

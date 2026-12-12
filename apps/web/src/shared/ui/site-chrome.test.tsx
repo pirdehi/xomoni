@@ -1,60 +1,46 @@
 // @vitest-environment happy-dom
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { act } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetNavigation, setLocation } from '@test/fakes/navigation';
 import { GITHUB_URL, ISSUES_URL, RELEASES_URL, SECURITY_URL } from '@/shared/config/site';
 import { BillingPagesProvider } from './billing-pages';
-import { GithubMark, Logo, SERVICE_MENU, SiteFooter, SiteHeader } from './site-chrome';
+import { Logo, SERVICE_MENU, SiteFooter, SiteHeader } from './site-chrome';
 
-// A visitor: the session cookie names no one.
+// A visitor by default: the session cookie names no one. A test can sign someone in, or leave the cookie unread.
+const session = vi.hoisted(() => ({ email: null as string | null | undefined, name: '' }));
 vi.mock('@/shared/supabase/browser-session', () => ({
-  watchSessionEmail: (onChange: (email: string | null) => void) => {
-    onChange(null);
+  watchSessionEmail: (onChange: (email: string | null, name?: string) => void) => {
+    if (session.email !== undefined) onChange(session.email, session.name);
     return () => undefined;
   },
 }));
 
-/**
- * A `matchMedia` whose answer to the header's width (960 px and up) the test sets, with listeners it can fire, as a
- * screen turning; every other query, such as Fluent's reduced motion, doesn't match.
- */
-function stubScreen(wide: boolean) {
-  type Listener = (event: { matches: boolean }) => void;
-  const listeners = new Set<Listener>();
-  vi.stubGlobal('matchMedia', (query: string) =>
-    query === '(min-width: 960px)'
-      ? {
-          get matches() {
-            return wide;
-          },
-          addEventListener: (_: string, l: Listener) => listeners.add(l),
-          removeEventListener: (_: string, l: Listener) => listeners.delete(l),
-        }
-      : { matches: false, addEventListener: () => undefined, removeEventListener: () => undefined },
-  );
-  return {
-    turn(next: boolean) {
-      wide = next;
-      act(() => listeners.forEach((l) => l({ matches: next })));
-    },
-  };
-}
-
+beforeEach(() => {
+  resetNavigation();
+  session.email = null;
+  session.name = '';
+});
 afterEach(() => {
-  vi.unstubAllGlobals();
+  Reflect.deleteProperty(window, 'scrollY');
 });
 
-/** The phone's menu, in order: How it works, the services (#638), privacy, Install and GitHub. */
-const PHONE_MENU = [
-  ['How it works', '/#how'],
-  ['Brand book', '/services/brand-book'],
-  ['Footprint', '/services/footprint'],
-  ['Planning', '/services/planning'],
-  ['Privacy', '/#privacy'],
-  ['Install', '/install'],
-  ['GitHub', GITHUB_URL],
-];
+/** Sets how far the page is scrolled, as the browser would, and tells the page. */
+function scrollTo(y: number) {
+  Object.defineProperty(window, 'scrollY', { value: y, configurable: true });
+  act(() => {
+    window.dispatchEvent(new Event('scroll'));
+  });
+}
+
+const banner = () => screen.getByRole('banner');
+const main = () => within(banner()).getByRole('navigation', { name: 'Main' });
+/** The menu's links on a computer, in order: the list beside the logo. */
+const menuLinks = () =>
+  within(main())
+    .getAllByRole('listitem')
+    .map((item) => item.querySelector('a, button')!);
+const HERO = { action: { label: 'Create your account', href: '/signup' } };
 
 describe('Logo', () => {
   it('links home with the name as its text, the image being decorative', () => {
@@ -62,7 +48,6 @@ describe('Logo', () => {
 
     const link = screen.getByRole('link', { name: 'Xomoni' });
     expect(link).toHaveAttribute('href', '/');
-    // The logo image has an empty alt, so the link's accessible name is just the word.
     expect(within(link).getByRole('presentation')).toHaveAttribute('alt', '');
   });
 
@@ -75,299 +60,334 @@ describe('Logo', () => {
     expect(letters).toBeEmptyDOMElement();
     expect(link).toHaveTextContent(/^Xomoni$/);
   });
-});
 
-describe('GithubMark', () => {
-  it('is hidden from screen readers and sized like an icon, one em square', () => {
-    const { container } = render(<GithubMark className="mark" />);
-
-    const svg = container.querySelector('svg');
-    expect(svg).toHaveAttribute('aria-hidden', 'true');
-    expect(svg).toHaveAttribute('width', '1em');
-    expect(svg).toHaveAttribute('height', '1em');
-    expect(svg).toHaveClass('mark');
+  it('can be drawn as decoration alone, with no link and nothing for a screen reader', () => {
+    const { container } = render(<Logo decorative className="extra" />);
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(container.firstElementChild).toHaveAttribute('aria-hidden', 'true');
+    expect(container.firstElementChild).toHaveClass('extra');
   });
 });
 
-describe('SiteHeader', () => {
-  it('shows a visitor the default navigation and a sign-in link', async () => {
+describe('SiteHeader (#687)', () => {
+  it('shows How it works, Services, Pricing and Resources, in that order, beside the logo', async () => {
     render(<SiteHeader />);
-    await screen.findByRole('link', { name: 'Sign in' });
+    await within(banner()).findByRole('link', { name: 'Sign in' });
 
-    const banner = screen.getByRole('banner');
-    expect(within(banner).getByRole('link', { name: 'Xomoni' })).toHaveAttribute('href', '/');
-    expect(within(banner).getByRole('link', { name: 'How it works' })).toHaveAttribute('href', '/#how');
-    // The brand book, the strategy and the footprint are the services' pages since #638, under one menu.
-    expect(within(banner).queryByRole('link', { name: 'Brand book' })).not.toBeInTheDocument();
-    expect(within(banner).queryByRole('link', { name: 'Content' })).not.toBeInTheDocument();
-    expect(within(banner).queryByRole('link', { name: 'Footprint' })).not.toBeInTheDocument();
-    expect(within(banner).getByRole('button', { name: 'Services' })).toHaveAttribute('aria-haspopup', 'menu');
-    expect(within(banner).getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/#privacy');
-    // The home page's chapters since the redesign of 2026-12-05: Safety on X is folded in the footprint's chapter.
-    expect(within(banner).queryByRole('link', { name: 'Safety' })).not.toBeInTheDocument();
-    expect(within(banner).getByRole('link', { name: 'GitHub' })).toHaveAttribute('href', GITHUB_URL);
-    expect(within(banner).getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
-    // Sign-in is the one call to action; the section links are quiet.
-    expect(within(banner).getByRole('link', { name: 'Sign in' })).toHaveAttribute('data-appearance', 'primary');
-    expect(within(banner).getByRole('link', { name: 'How it works' })).toHaveAttribute('data-appearance', 'subtle');
-    expect(within(banner).getByRole('navigation', { name: 'Main' })).toBeInTheDocument();
-    // Install is always one click away, without outshining Sign in (#242).
-    expect(within(banner).getByRole('link', { name: 'Install' })).toHaveAttribute('href', '/install');
-    expect(within(banner).getByRole('link', { name: 'Install' })).toHaveAttribute('data-appearance', 'secondary');
+    expect(within(banner()).getByRole('link', { name: 'Xomoni' })).toHaveAttribute('href', '/');
+    expect(menuLinks().map((el) => [el.textContent, el.getAttribute('href')])).toEqual([
+      ['How it works', '/#how'],
+      ['Services', null],
+      ['Pricing', '/pricing'],
+      ['Resources', '/resources'],
+    ]);
+    expect(within(banner()).getByRole('button', { name: 'Services' })).toHaveAttribute('aria-haspopup', 'menu');
   });
 
-  it('folds the links into a menu on a phone, opened and closed with the keyboard (#242)', async () => {
+  it('has no GitHub, Install or Privacy in the header any more: they are in the footer', async () => {
     render(<SiteHeader />);
-    const button = screen.getByRole('button', { name: 'Menu' });
-    button.focus();
-    await userEvent.keyboard('{Enter}');
-    const menu = await screen.findByRole('menu');
-    expect(
-      within(menu)
-        .getAllByRole('menuitem')
-        .map((item) => [item.textContent, item.getAttribute('href')]),
-    ).toEqual(PHONE_MENU);
-    // The services sit under their own heading.
-    expect(within(menu).getByText('Services')).toBeInTheDocument();
-    // It closes with Escape and gives focus back to the button; that focus moves into it is checked in a real
-    // browser (e2e/install.spec.ts), as happy-dom doesn't run Fluent's focus management.
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
-    expect(button).toHaveFocus();
+    await within(banner()).findByRole('link', { name: 'Sign in' });
+    for (const name of ['GitHub', 'Install', 'Privacy', 'Install the extension'])
+      expect(within(banner()).queryByRole('link', { name })).not.toBeInTheDocument();
+    expect(banner()).not.toHaveTextContent(/GitHub|Install|Privacy/);
   });
 
-  it('opens Services with the keyboard: only the three services, each its name alone, and Escape gives focus back (#638)', async () => {
+  it('offers a visitor Sign in and Create your account', async () => {
     render(<SiteHeader />);
-    const button = within(screen.getByRole('banner')).getByRole('button', { name: 'Services' });
-    expect(button).not.toHaveAttribute('aria-expanded', 'true');
+    expect(await within(banner()).findByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
+    expect(within(banner()).getByRole('link', { name: 'Create your account' })).toHaveAttribute('href', '/signup');
+    expect(within(banner()).queryByRole('button', { name: /Account menu/ })).not.toBeInTheDocument();
+  });
+
+  it('offers a signed-in person the Dashboard and their account, never Create your account or Sign in (#686)', async () => {
+    session.email = 'ada@example.com';
+    render(<SiteHeader hero={HERO} />);
+
+    expect(await within(banner()).findByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/dashboard');
+    expect(within(banner()).getByRole('button', { name: 'Account menu for ada@example.com, A' })).toBeInTheDocument();
+    for (const name of ['Create your account', 'Create account', 'Sign in'])
+      expect(within(banner()).queryByRole('link', { name })).not.toBeInTheDocument();
+    // Not in the phone's menu either.
+    await userEvent.click(within(banner()).getByRole('button', { name: 'Menu' }));
+    const drawer = screen.getByRole('dialog', { name: 'Menu' });
+    expect(drawer).not.toHaveTextContent(/Create (your )?account/);
+  });
+
+  it('offers nothing to sign in to or make while the session is read, so a signed-in person never sees it flash', () => {
+    session.email = undefined;
+    render(<SiteHeader hero={HERO} />);
+    expect(within(banner()).getByTestId('account-loading')).toBeInTheDocument();
+    for (const name of ['Create your account', 'Create account', 'Sign in', 'Dashboard'])
+      expect(within(banner()).queryByRole('link', { name })).not.toBeInTheDocument();
+  });
+
+  it('never shows a visitor an account menu or anyone’s details', async () => {
+    render(<SiteHeader />);
+    await within(banner()).findByRole('link', { name: 'Sign in' });
+    expect(within(banner()).queryByRole('button', { name: /Account menu/ })).not.toBeInTheDocument();
+    expect(within(banner()).queryByRole('link', { name: /Account settings/ })).not.toBeInTheDocument();
+    expect(banner()).not.toHaveTextContent('Signed in as');
+  });
+
+  it('marks the part of the menu the page is under with aria-current, and nothing on the home page', async () => {
+    const at = async (path: string) => {
+      setLocation(path);
+      const view = render(<SiteHeader />);
+      await within(banner()).findByRole('link', { name: 'Sign in' });
+      const marked = menuLinks()
+        .filter((el) => el.getAttribute('aria-current') === 'page')
+        .map((el) => el.textContent);
+      view.unmount();
+      return marked;
+    };
+    expect(await at('/')).toEqual([]);
+    expect(await at('/pricing')).toEqual(['Pricing']);
+    expect(await at('/resources')).toEqual(['Resources']);
+    expect(await at('/services/footprint')).toEqual(['Services']);
+    expect(await at('/privacy')).toEqual([]);
+  });
+
+  it('opens Services with the keyboard: Discovery, Brand book, Footprint, Planning, each its name alone; Escape gives focus back', async () => {
+    setLocation('/services/brand-book');
+    render(<SiteHeader />);
+    const button = within(banner()).getByRole('button', { name: 'Services' });
+    expect(button).toHaveAttribute('aria-expanded', 'false');
     button.focus();
     await userEvent.keyboard('{Enter}');
-    const menu = await screen.findByRole('menu');
+    const menu = await screen.findByRole('menu', { name: 'Services' });
     expect(button).toHaveAttribute('aria-expanded', 'true');
     expect(
       within(menu)
         .getAllByRole('menuitem')
         .map((item) => [item.textContent, item.getAttribute('href')]),
     ).toEqual([
+      ['Discovery', '/services/discovery'],
       ['Brand book', '/services/brand-book'],
       ['Footprint', '/services/footprint'],
       ['Planning', '/services/planning'],
     ]);
-    // Each emblem is decorative: the name alone is what a screen reader says.
+    // Each disc is decoration: the name alone is what a screen reader says. The page's own service is marked.
     for (const item of within(menu).getAllByRole('menuitem'))
       expect(item.querySelector('[aria-hidden="true"] svg')).not.toBeNull();
-    expect(within(menu).queryByRole('menuitem', { name: 'All services' })).not.toBeInTheDocument();
-    expect(SERVICE_MENU.items.map((item) => item.label)).toEqual(['Brand book', 'Footprint', 'Planning']);
+    expect(within(menu).getByRole('menuitem', { name: 'Brand book' })).toHaveAttribute('aria-current', 'page');
+    expect(within(menu).getByRole('menuitem', { name: 'Discovery' })).toHaveFocus();
+    expect(SERVICE_MENU.items.map((item) => item.label)).toEqual(['Discovery', 'Brand book', 'Footprint', 'Planning']);
+
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+    expect(within(menu).getByRole('menuitem', { name: 'Planning' })).toHaveFocus();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
     expect(button).toHaveFocus();
-    // Space and the down arrow open it too, as a menu button does.
-    await userEvent.keyboard(' ');
-    expect(await screen.findByRole('menu')).toBeInTheDocument();
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
-    await userEvent.keyboard('{ArrowDown}');
-    expect(await screen.findByRole('menu')).toBeInTheDocument();
   });
 
-  it('keeps Services off the pages of the signed-in app and the bare pages', () => {
+  it('keeps the menu off the pages of the signed-in app and the bare pages', () => {
     const { unmount } = render(<SiteHeader app />);
     expect(screen.queryByRole('button', { name: 'Services' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Menu' })).not.toBeInTheDocument();
+    expect(within(main()).queryByRole('link', { name: 'Pricing' })).not.toBeInTheDocument();
+    // The account corner stays.
+    expect(within(main()).getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
     unmount();
     render(<SiteHeader bare />);
     expect(screen.queryByRole('button', { name: 'Services' })).not.toBeInTheDocument();
   });
 
-  it('closes the menu once the screen is wide enough for the links, and only then (#345)', async () => {
-    const screenSize = stubScreen(false);
-    render(<SiteHeader />);
-    await userEvent.click(screen.getByRole('button', { name: 'Menu' }));
-    await screen.findByRole('menu');
+  it('shows the logo alone on a page for someone with no account, such as a rater’s form (#619)', async () => {
+    render(<SiteHeader bare />);
 
-    // Still a phone's width, such as a phone made taller: the menu stays.
-    screenSize.turn(false);
-    expect(screen.getByRole('menu')).toBeInTheDocument();
-    // A phone turned on its side, 844 px wide: the button is hidden, so the menu goes with it.
-    screenSize.turn(true);
-    await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
-    // Back to a phone's width, it stays closed until opened again.
-    screenSize.turn(false);
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Menu' }));
-    expect(await screen.findByRole('menu')).toBeInTheDocument();
+    expect(within(banner()).getByRole('link', { name: 'Xomoni' })).toHaveAttribute('href', '/');
+    expect(within(banner()).getAllByRole('link')).toHaveLength(1);
+    expect(within(banner()).queryByRole('navigation')).not.toBeInTheDocument();
+    expect(within(banner()).queryByRole('button')).not.toBeInTheDocument();
+    await waitFor(() => expect(within(banner()).queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument());
   });
 
-  describe('over the home page’s hero (#571)', () => {
-    const HERO = { action: { label: 'Get your brand book', href: '/signup?next=%2Fbrand%2Fstart' } };
-
-    function withHero() {
-      const hero = document.createElement('section');
-      hero.setAttribute('data-hero', '');
-      document.body.append(hero);
-      return hero;
-    }
-
-    /** Sets how far the page is scrolled, as the browser would, and tells the page. */
-    function scrollTo(y: number) {
-      Object.defineProperty(window, 'scrollY', { value: y, configurable: true });
-      act(() => {
-        window.dispatchEvent(new Event('scroll'));
-      });
-    }
-
-    afterEach(() => {
-      document.querySelector('[data-hero]')?.remove();
-      Reflect.deleteProperty(window, 'scrollY');
-    });
-
-    it('keeps every link and its target, the phone’s menu, and adds the hero’s way in', async () => {
-      withHero();
-      render(<SiteHeader hero={HERO} />);
-      await screen.findByRole('link', { name: 'Sign in' });
-
-      const banner = screen.getByRole('banner');
-      expect(within(banner).getByRole('button', { name: 'Services' })).toBeInTheDocument();
-      for (const [name, href] of [
-        ['Xomoni', '/'],
-        ['How it works', '/#how'],
-        ['Privacy', '/#privacy'],
-        ['GitHub', GITHUB_URL],
-        ['Install', '/install'],
-        ['Sign in', '/login'],
-        ['Get your brand book', HERO.action.href],
-      ])
-        expect(within(banner).getByRole('link', { name })).toHaveAttribute('href', href);
-      expect(within(banner).getByRole('navigation', { name: 'Main' })).toBeInTheDocument();
-      expect(within(banner).getByRole('button', { name: 'Menu' })).toBeInTheDocument();
-      // Install sits with the other links in the pill, so the hero's way in is the one call to action.
-      expect(within(banner).getByRole('link', { name: 'Install' })).toHaveAttribute('data-appearance', 'subtle');
-    });
-
-    it('is clear at the top, and smoked glass once scrolled, all the way down: never the theme’s bar (#612)', () => {
-      withHero();
-      render(<SiteHeader hero={HERO} />);
-      const banner = screen.getByRole('banner');
-
-      expect(banner).toHaveAttribute('data-look', 'clear');
-      scrollTo(120);
-      expect(banner).toHaveAttribute('data-look', 'smoke');
-      // Far past the hero, over the night of the page and its footer, it is still the smoked glass.
-      scrollTo(9000);
-      expect(banner).toHaveAttribute('data-look', 'smoke');
-      scrollTo(0);
-      expect(banner).toHaveAttribute('data-look', 'clear');
-    });
-
-    it('opens smoked when the page opens scrolled, as a link to one of its sections does', () => {
-      withHero();
-      Object.defineProperty(window, 'scrollY', { value: 2400, configurable: true });
-      render(<SiteHeader hero={HERO} />);
-      expect(screen.getByRole('banner')).toHaveAttribute('data-look', 'smoke');
-    });
-
-    it('changes the look of the logo, the pill, Sign in and the menu button with it, and not the way in', async () => {
-      withHero();
-      render(<SiteHeader hero={HERO} />);
-      const banner = screen.getByRole('banner');
-      const signIn = await within(banner).findByRole('link', { name: 'Sign in' });
-      const parts = () =>
-        [
-          within(banner).getByRole('link', { name: 'Xomoni' }),
-          within(banner).getByRole('link', { name: 'How it works' }).parentElement!,
-          within(banner).getByRole('link', { name: 'How it works' }),
-          signIn,
-          within(banner).getByRole('button', { name: 'Menu' }),
-          within(banner).getByRole('link', { name: HERO.action.label }),
-        ].map((part) => part.className);
-
-      const clear = parts();
-      scrollTo(120);
-      const smoke = parts();
-      expect(smoke.slice(0, 5).map((look, i) => look === clear[i])).toEqual([false, false, false, false, false]);
-      // The orange way in is the same on the sky and on the smoked glass.
-      expect(smoke[5]).toBe(clear[5]);
-    });
-
-    it('opens the same phone menu, with every link', async () => {
-      withHero();
-      render(<SiteHeader hero={HERO} />);
-      await userEvent.click(screen.getByRole('button', { name: 'Menu' }));
-      const menu = await screen.findByRole('menu');
-      expect(
-        within(menu)
-          .getAllByRole('menuitem')
-          .map((item) => [item.textContent, item.getAttribute('href')]),
-      ).toEqual(PHONE_MENU);
-    });
-
-    it('stays as on every other page without a hero: no look of its own and no extra call to action', () => {
-      render(<SiteHeader />);
-      const banner = screen.getByRole('banner');
-      expect(banner).not.toHaveAttribute('data-look');
-      expect(within(banner).queryByRole('link', { name: 'Get your brand book' })).not.toBeInTheDocument();
-    });
+  it('is the paper bar on a page without a painted hero, from the start', () => {
+    render(<SiteHeader />);
+    expect(banner()).toHaveAttribute('data-look', 'paper');
+    expect(banner()).not.toHaveAttribute('data-over-hero');
   });
 
   it('keeps the page’s top in the flow before the sticky header, taking no room and hidden from screen readers (#617)', () => {
     const { container } = render(<SiteHeader app />);
     const top = container.querySelector('[data-page-top]');
-    expect(top).not.toBeNull();
     expect(top).toHaveAttribute('aria-hidden', 'true');
     expect(top?.nextElementSibling?.tagName).toBe('HEADER');
     expect(top?.textContent).toBe('');
   });
 
-  it('shows only the account corner on pages of the signed-in app', () => {
-    render(<SiteHeader app />);
-
-    const nav = screen.getByRole('navigation', { name: 'Main' });
-    expect(within(nav).queryByRole('link', { name: 'How it works' })).not.toBeInTheDocument();
-    expect(within(nav).queryByRole('link', { name: 'GitHub' })).not.toBeInTheDocument();
-    expect(within(nav).queryByRole('link', { name: 'Install' })).not.toBeInTheDocument();
-    expect(within(nav).queryByRole('button', { name: 'Menu' })).not.toBeInTheDocument();
-    expect(within(nav).getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
+  it('skips to the page’s main content, past the menu', async () => {
+    render(
+      <>
+        <SiteHeader />
+        <main>Content</main>
+      </>,
+    );
+    const skip = screen.getByRole('link', { name: 'Skip to the content' });
+    // Before the header, so it is the first thing Tab reaches.
+    expect(skip.compareDocumentPosition(banner()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await userEvent.click(skip);
+    expect(screen.getByRole('main')).toHaveFocus();
+    expect(screen.getByRole('main')).toHaveAttribute('tabindex', '-1');
   });
 
-  it('shows the logo alone on a page for someone with no account, such as a rater’s form (#619)', async () => {
-    render(<SiteHeader bare />);
+  it('leaves the skip link alone on a page with no main content', async () => {
+    render(<SiteHeader />);
+    await userEvent.click(screen.getByRole('link', { name: 'Skip to the content' }));
+    expect(document.body).toBeInTheDocument();
+  });
 
-    const banner = screen.getByRole('banner');
-    expect(within(banner).getByRole('link', { name: 'Xomoni' })).toHaveAttribute('href', '/');
-    expect(within(banner).getAllByRole('link')).toHaveLength(1);
-    expect(within(banner).queryByRole('navigation')).not.toBeInTheDocument();
-    expect(within(banner).queryByRole('button')).not.toBeInTheDocument();
-    // No account corner, now or once a session would have been read.
-    await waitFor(() => expect(within(banner).queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument());
-    expect(within(banner).queryByRole('link', { name: 'Install' })).not.toBeInTheDocument();
+  it('rises above the page while the phone’s menu is open', async () => {
+    render(<SiteHeader />);
+    expect(banner()).not.toHaveAttribute('data-drawer-open');
+    await userEvent.click(within(banner()).getByRole('button', { name: 'Menu' }));
+    expect(banner()).toHaveAttribute('data-drawer-open', '');
+    await userEvent.keyboard('{Escape}');
+    expect(banner()).not.toHaveAttribute('data-drawer-open');
+  });
+
+  describe('over a painted hero (#571)', () => {
+    it('stands on the sky at the top, then on the paper bar from 8 px of scroll, all the way down', () => {
+      render(<SiteHeader hero={HERO} />);
+      expect(banner()).toHaveAttribute('data-over-hero', '');
+      expect(banner()).toHaveAttribute('data-look', 'clear');
+      scrollTo(8);
+      expect(banner()).toHaveAttribute('data-look', 'clear');
+      scrollTo(9);
+      expect(banner()).toHaveAttribute('data-look', 'paper');
+      scrollTo(9000);
+      expect(banner()).toHaveAttribute('data-look', 'paper');
+      scrollTo(0);
+      expect(banner()).toHaveAttribute('data-look', 'clear');
+    });
+
+    it('opens on the paper bar when the page opens scrolled, as a link to one of its sections does', () => {
+      Object.defineProperty(window, 'scrollY', { value: 2400, configurable: true });
+      render(<SiteHeader hero={HERO} />);
+      expect(banner()).toHaveAttribute('data-look', 'paper');
+    });
+
+    it('makes Create your account the paper button on the sky, and the night one with the half sun on paper', async () => {
+      render(<SiteHeader hero={HERO} />);
+      const create = () => within(banner()).getByRole('link', { name: 'Create your account' });
+      await within(banner()).findByRole('link', { name: 'Sign in' });
+      expect(create()).toHaveAttribute('data-appearance', 'on-sky');
+      expect(create().querySelector('[data-sky-icon="sun-mark"]')).toBeNull();
+      scrollTo(120);
+      expect(create()).toHaveAttribute('data-appearance', 'primary');
+      expect(create().querySelector('[data-sky-icon="sun-mark"]')).not.toBeNull();
+    });
+
+    it('leads Create your account to the hero’s sign-up, such as the brand book’s, and never to another action', async () => {
+      const { unmount } = render(
+        <SiteHeader hero={{ action: { label: 'Get your brand book', href: '/signup?next=%2Fbrand%2Fstart' } }} />,
+      );
+      expect(await within(banner()).findByRole('link', { name: 'Create your account' })).toHaveAttribute(
+        'href',
+        '/signup?next=%2Fbrand%2Fstart',
+      );
+      unmount();
+      // Footprint's way in is the extension, which isn't the header's to offer.
+      render(<SiteHeader hero={{ action: { label: 'Install the extension', href: '/install' } }} />);
+      expect(await within(banner()).findByRole('link', { name: 'Create your account' })).toHaveAttribute(
+        'href',
+        '/signup',
+      );
+      expect(within(banner()).queryByRole('link', { name: 'Install the extension' })).not.toBeInTheDocument();
+    });
   });
 });
 
-describe('SiteFooter', () => {
-  it('credits the author, disclaims X, and links every page a visitor may look for (#242)', () => {
-    render(<SiteFooter />);
+describe('SiteFooter (#687)', () => {
+  /** The footer's columns: each heading with its links' words and addresses. */
+  const columns = () =>
+    within(screen.getByRole('navigation', { name: 'Site' }))
+      .getAllByRole('list')
+      .map((list) => [
+        list.getAttribute('aria-labelledby') &&
+          document.getElementById(list.getAttribute('aria-labelledby')!)?.textContent,
+        within(list)
+          .getAllByRole('link')
+          .map((link) => [link.textContent, link.getAttribute('href')]),
+      ]);
 
+  it('says what Xomoni is, and that it is affiliated with neither X nor LinkedIn', () => {
+    render(<SiteFooter />);
     const footer = screen.getByRole('contentinfo');
-    expect(footer).toHaveTextContent('Not affiliated with X Corp.');
-    expect(footer).toHaveTextContent('MIT license');
-    expect(within(footer).getByRole('link', { name: 'Omid Pirdehi' })).toHaveAttribute(
-      'href',
-      'https://github.com/pirdehi',
+    expect(within(footer).getByRole('link', { name: 'Xomoni' })).toHaveAttribute('href', '/');
+    expect(footer).toHaveTextContent('Your Brand Management System. Know your brand, then show it.');
+    expect(footer).toHaveTextContent('© 2026 Xomoni');
+    expect(footer).toHaveTextContent('Not affiliated with X Corp. or LinkedIn Corporation.');
+  });
+
+  it('links every page a visitor may look for, in four columns (#242)', () => {
+    render(<SiteFooter />);
+    expect(columns()).toEqual([
+      [
+        'Services',
+        [
+          ['Discovery', '/services/discovery'],
+          ['Brand book', '/services/brand-book'],
+          ['Footprint', '/services/footprint'],
+          ['Planning', '/services/planning'],
+        ],
+      ],
+      [
+        'Xomoni',
+        [
+          ['How it works', '/#how'],
+          ['Pricing', '/pricing'],
+          ['Resources', '/resources'],
+        ],
+      ],
+      [
+        'Trust',
+        [
+          ['Privacy', '/privacy'],
+          ['Terms', '/terms'],
+          ['Risks', '/risks'],
+          ['Security', SECURITY_URL],
+        ],
+      ],
+      [
+        'More',
+        [
+          ['Install the extension', '/install'],
+          ['What’s new', RELEASES_URL],
+          ['Algorithm digest', '/algorithm'],
+          ['Support', ISSUES_URL],
+          ['GitHub', GITHUB_URL],
+        ],
+      ],
+    ]);
+  });
+
+  it('lists the terms of sale and the refund policy only while the server shows them (#420, #422)', () => {
+    const { unmount } = render(
+      <BillingPagesProvider on={false}>
+        <SiteFooter />
+      </BillingPagesProvider>,
     );
-    const nav = within(footer).getByRole('navigation', { name: 'Site' });
-    expect(
-      within(nav)
-        .getAllByRole('link')
-        .map((link) => [link.textContent, link.getAttribute('href')]),
-    ).toEqual([
-      ['Install', '/install'],
-      ['What’s new', RELEASES_URL],
-      ['Algorithm digest', '/algorithm'],
-      ['Risks', '/risks'],
-      ['Privacy', '/privacy'],
-      ['Terms', '/terms'],
-      ['Security', SECURITY_URL],
-      ['Support', ISSUES_URL],
-      ['GitHub', GITHUB_URL],
+    const off = within(screen.getByRole('navigation', { name: 'Site' }));
+    expect(off.queryByRole('link', { name: 'Terms of sale' })).not.toBeInTheDocument();
+    expect(off.queryByRole('link', { name: 'Refund policy' })).not.toBeInTheDocument();
+    unmount();
+
+    render(
+      <BillingPagesProvider on>
+        <SiteFooter />
+      </BillingPagesProvider>,
+    );
+    expect(columns()[2]).toEqual([
+      'Trust',
+      [
+        ['Privacy', '/privacy'],
+        ['Terms', '/terms'],
+        ['Terms of sale', '/terms-of-sale'],
+        ['Refund policy', '/refunds'],
+        ['Risks', '/risks'],
+        ['Security', SECURITY_URL],
+      ],
     ]);
   });
 
@@ -381,32 +401,18 @@ describe('SiteFooter', () => {
     expect(footer.querySelector('[data-theme-switch]')).toBeNull();
   });
 
-  it('lists the plans, the terms of sale and the refund policy only while the server shows them (#420, #422)', () => {
-    const { unmount } = render(
-      <BillingPagesProvider on={false}>
-        <SiteFooter />
-      </BillingPagesProvider>,
-    );
-    const off = within(screen.getByRole('navigation', { name: 'Site' }));
-    expect(off.queryByRole('link', { name: 'Terms of sale' })).not.toBeInTheDocument();
-    expect(off.queryByRole('link', { name: 'Refunds' })).not.toBeInTheDocument();
-    expect(off.queryByRole('link', { name: 'Plans' })).not.toBeInTheDocument();
-    unmount();
-
+  it('names each column by its own title, unique on a page that holds two footers, and adds no heading to the page', () => {
     render(
-      <BillingPagesProvider on>
+      <>
         <SiteFooter />
-      </BillingPagesProvider>,
+        <SiteFooter />
+      </>,
     );
-    const links = within(screen.getByRole('navigation', { name: 'Site' }))
-      .getAllByRole('link')
-      .map((link) => [link.textContent, link.getAttribute('href')]);
-    expect(links[1]).toEqual(['Plans', '/pricing']);
-    expect(links.slice(5, 9)).toEqual([
-      ['Privacy', '/privacy'],
-      ['Terms', '/terms'],
-      ['Terms of sale', '/terms-of-sale'],
-      ['Refunds', '/refunds'],
-    ]);
+    const ids = Array.from(document.querySelectorAll('footer ul[aria-labelledby]')).map((list) =>
+      list.getAttribute('aria-labelledby'),
+    );
+    expect(ids).toHaveLength(8);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(document.querySelectorAll('footer h1, footer h2, footer h3')).toHaveLength(0);
   });
 });

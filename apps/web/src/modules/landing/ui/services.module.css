@@ -471,6 +471,53 @@
   outline: none;
 }
 
+/*
+  Each service's emblem in its hour of Sky material's day (ADR-0064): the hour's deep tone on its wash, a disc, as the
+  header's Services menu paints it. Discovery's dawn comes with Sky material's next tokens (#687), so its colours are
+  asked for with their values as fallbacks.
+*/
+.emblem {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--hour-wash);
+  color: var(--hour-deep);
+}
+
+.emblem[data-hour='dawn'],
+.serviceCard[data-hour='dawn'] {
+  --hour-wash: var(--sky-dawn);
+  --hour-deep: var(--sky-dawn-deep);
+}
+
+.emblem[data-hour='morning'],
+.serviceCard[data-hour='morning'] {
+  --hour-wash: var(--sky-morning);
+  --hour-deep: var(--sky-morning-deep);
+}
+
+.emblem[data-hour='dusk'],
+.serviceCard[data-hour='dusk'] {
+  --hour-wash: var(--sky-dusk);
+  --hour-deep: var(--sky-dusk-deep);
+}
+
+.emblem[data-hour='noon'],
+.serviceCard[data-hour='noon'] {
+  --hour-wash: var(--sky-noon);
+  --hour-deep: var(--sky-noon-deep);
+}
+
+/* The hero's emblem beside where the service stands. */
+.heroMark {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 /* The way back to the hub, in the hero's eyebrow. */
 .crumb {
   color: inherit;

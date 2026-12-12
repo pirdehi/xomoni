@@ -6,15 +6,18 @@ describe('sitemap.xml', () => {
     vi.unstubAllEnvs();
   });
 
-  it('lists the public pages, and not the drafts for paid plans while they are off (#420)', () => {
+  it('lists the public pages, the plans among them, and not the drafts for paid plans while they are off (#420, #688)', () => {
     vi.stubEnv('BILLING_PAGES', undefined);
     vi.stubEnv('XOMONI_E2E_DIGESTS', undefined);
     expect(sitemap().map(({ url }) => url)).toEqual([
       'https://xomoni.com',
       'https://xomoni.com/services',
+      'https://xomoni.com/services/discovery',
       'https://xomoni.com/services/brand-book',
       'https://xomoni.com/services/footprint',
       'https://xomoni.com/services/planning',
+      'https://xomoni.com/pricing',
+      'https://xomoni.com/resources',
       'https://xomoni.com/install',
       'https://xomoni.com/algorithm',
       'https://xomoni.com/risks',
@@ -36,7 +39,13 @@ describe('sitemap.xml', () => {
     for (const value of [undefined, 'on']) {
       vi.stubEnv('BRAND_BOOK', value);
       const urls = sitemap().map(({ url }) => url);
-      for (const path of ['/services', '/services/brand-book', '/services/footprint', '/services/planning'])
+      for (const path of [
+        '/services',
+        '/services/discovery',
+        '/services/brand-book',
+        '/services/footprint',
+        '/services/planning',
+      ])
         expect(urls, `${path} with BRAND_BOOK=${value}`).toContain(`https://xomoni.com${path}`);
     }
   });
@@ -45,7 +54,7 @@ describe('sitemap.xml', () => {
     // The end-to-end tests' samples, shown on a local site only: 2000-02 and 2000-01 published, 2000-03 a draft.
     vi.stubEnv('XOMONI_E2E_DIGESTS', '1');
     const urls = sitemap().map(({ url }) => url);
-    expect(urls.slice(6, 9)).toEqual([
+    expect(urls.slice(9, 12)).toEqual([
       'https://xomoni.com/algorithm',
       'https://xomoni.com/algorithm/2000-02',
       'https://xomoni.com/algorithm/2000-01',

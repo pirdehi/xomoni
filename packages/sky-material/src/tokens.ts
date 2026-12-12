@@ -30,17 +30,19 @@ export interface SkyHour {
 }
 
 /**
- * The four hours, each a meaning across the site: morning is the brand book and information, noon planning, the coach
- * and warnings, dusk the footprint and errors, meadow success and saved.
+ * The five hours, each a meaning across the site: dawn is Discovery, the tests a person starts with (added on
+ * 2026-12-12, #687), morning the brand book and information, noon planning, the coach and warnings, dusk the footprint
+ * and errors, meadow success and saved.
  */
 export const SKY_HOURS = {
+  dawn: { wash: '#E6DEF6', deep: '#3F2A6E' },
   morning: { wash: '#CFE2FB', deep: '#1D3F78' },
   noon: { wash: '#FFE6A8', deep: '#6B4300' },
   dusk: { wash: '#F9D3CB', deep: '#7A2318' },
   meadow: { wash: '#CDEDD9', deep: '#0B5C36' },
 } as const satisfies Record<string, SkyHour>;
 
-/** The name of one of the four hours. */
+/** The name of one of the five hours. */
 export type SkyHourName = keyof typeof SKY_HOURS;
 
 /** Night: the primary action, tooltips and the dark ground, with the primary action's hover and pressed fills. */
@@ -73,7 +75,7 @@ export const SKY_DARK = {
   line: '#3A4378',
   text: '#F3F5F8',
   textSoft: '#B9C0D6',
-  hours: { morning: '#2A3D6E', noon: '#4D4426', dusk: '#4F2E3A', meadow: '#24483F' },
+  hours: { dawn: '#3A2F5E', morning: '#2A3D6E', noon: '#4D4426', dusk: '#4F2E3A', meadow: '#24483F' },
   lift: '0 0 0 1px #3A4378, 0 8px 0 -2px rgba(0, 0, 0, 0.28)',
 } as const satisfies { hours: Record<SkyHourName, string> } & Record<string, unknown>;
 

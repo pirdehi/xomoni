@@ -74,7 +74,7 @@ test.describe('the terms of sale and the refund policy (#420)', () => {
   );
 
   test(
-    'S420-03 the footer lists Terms of sale and Refunds after Terms, and each opens its page',
+    'S420-03 the footer lists Terms of sale and Refund policy after Terms, and each opens its page',
     { tag: ['@task-420'] },
     async ({ page }) => {
       await page.goto('/');
@@ -82,12 +82,12 @@ test.describe('the terms of sale and the refund policy (#420)', () => {
       expect(names.slice(names.indexOf('Terms'), names.indexOf('Terms') + 3)).toEqual([
         'Terms',
         'Terms of sale',
-        'Refunds',
+        'Refund policy',
       ]);
       await footerNav(page).getByRole('link', { name: 'Terms of sale', exact: true }).click();
       await expect(page).toHaveURL(/\/terms-of-sale$/);
       await expect(heading(page, 'Terms of Sale')).toBeVisible();
-      await footerNav(page).getByRole('link', { name: 'Refunds', exact: true }).click();
+      await footerNav(page).getByRole('link', { name: 'Refund policy', exact: true }).click();
       await expect(page).toHaveURL(/\/refunds$/);
       await expect(heading(page, 'Refund Policy')).toBeVisible();
     },
@@ -123,7 +123,8 @@ test.describe('the terms of sale and the refund policy (#420)', () => {
     const answer = await page.goto('/refund');
     expect(answer?.status()).toBe(404);
     await expect(page.getByText('This page could not be found.')).toBeVisible();
-    await expect(page.getByText('Refund Policy')).toHaveCount(0);
+    // Exact: the footer's Refund policy link is on every page, the not-found one too (#687).
+    await expect(page.getByText('Refund Policy', { exact: true })).toHaveCount(0);
   });
 
   test('S420-07 the address with capitals is not found', { tag: ['@task-420'] }, async ({ page }) => {
@@ -282,7 +283,7 @@ test.describe('the terms of sale and the refund policy (#420)', () => {
 
   test('S420-19 Back from the Refund Policy returns to the home page', { tag: ['@task-420'] }, async ({ page }) => {
     await page.goto('/');
-    await footerNav(page).getByRole('link', { name: 'Refunds', exact: true }).click();
+    await footerNav(page).getByRole('link', { name: 'Refund policy', exact: true }).click();
     await expect(heading(page, 'Refund Policy')).toBeVisible();
     await page.goBack();
     await expect(page).toHaveURL(/\/$/);
@@ -310,7 +311,7 @@ test.describe('the terms of sale and the refund policy (#420)', () => {
   );
 
   test(
-    'S420-21 from the footer’s Terms, Tab reaches Terms of sale then Refunds, and Enter opens it',
+    'S420-21 from the footer’s Terms, Tab reaches Terms of sale then Refund policy, and Enter opens it',
     { tag: ['@task-420'] },
     async ({ page }) => {
       await page.goto('/');
@@ -318,7 +319,7 @@ test.describe('the terms of sale and the refund policy (#420)', () => {
       await page.keyboard.press('Tab');
       await expect(footerNav(page).getByRole('link', { name: 'Terms of sale', exact: true })).toBeFocused();
       await page.keyboard.press('Tab');
-      await expect(footerNav(page).getByRole('link', { name: 'Refunds', exact: true })).toBeFocused();
+      await expect(footerNav(page).getByRole('link', { name: 'Refund policy', exact: true })).toBeFocused();
       await page.keyboard.press('Enter');
       await expect(page).toHaveURL(/\/refunds$/);
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(['Refund Policy']);

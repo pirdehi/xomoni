@@ -41,6 +41,7 @@ Pale matte washes, each with its own deep tone for the text or icon on it:
 
 | Hour | Wash | Deep tone | Means |
 | --- | --- | --- | --- |
+| Dawn | `#E6DEF6` | `#3F2A6E` | Discovery, the tests (since 2026-12-12, #687) |
 | Morning | `#CFE2FB` | `#1D3F78` | Brand book, info |
 | Noon | `#FFE6A8` | `#6B4300` | Planning, warning, coach |
 | Dusk | `#F9D3CB` | `#7A2318` | Footprint, error |
@@ -62,13 +63,13 @@ Dark is only ever a signed-in person's choice: Light, Dark or System on their ac
 
 - Ground `#161B3D`; surface `#1F2650`, surface 2 `#283063`; line `#3A4378`.
 - Text `#F3F5F8`, text soft `#B9C0D6`.
-- Hour washes `#2A3D6E`, `#4D4426`, `#4F2E3A`, `#24483F`, with the light hour colour (the day's wash) as their text.
+- Hour washes `#3A2F5E` (dawn), `#2A3D6E`, `#4D4426`, `#4F2E3A`, `#24483F`, with the light hour colour (the day's wash) as their text.
 - The primary action becomes mist `#F3F5F8` with night text and the sun.
 - The lift becomes a `#3A4378` edge with a black step at 28 %.
 
 ### Contrast
 
-Every documented text pair reads at WCAG AA, 4.5:1, or better. `@xomoni/sky-material`'s tests compute each one, for example meadow's deep tone on its wash at 6.4:1, ink on mist at 16.8:1 and mist on night at 15.3:1. Disabled text is exempt, which is why ink faint is only ever disabled.
+Every documented text pair reads at WCAG AA, 4.5:1, or better. `@xomoni/sky-material`'s tests compute each one, for example meadow's deep tone on its wash at 6.4:1, dawn's at 9.1:1 (and its light wash on its night wash at 9.2:1), ink on mist at 16.8:1 and mist on night at 15.3:1. Disabled text is exempt, which is why ink faint is only ever disabled.
 
 ## Type
 
@@ -134,7 +135,7 @@ Three values, nothing else:
 
 ## Icons
 
-Xomoni's own set of 46: the 45 of the interface and the half-sun mark. Each is filled shapes with cut-outs on a 24 grid, in `currentColor`. `SkyIcon` draws one by name, hidden from assistive technology unless it is given a label. Only these icons are used; a new one is drawn in the same style and added to the set. Fluent's icons are replaced component by component.
+Xomoni's own set of 47: the 46 of the interface and the half-sun mark. The door, Discovery's emblem, joined on 2026-12-12 (#687). Each is filled shapes with cut-outs on a 24 grid, in `currentColor`. `SkyIcon` draws one by name, hidden from assistive technology unless it is given a label. Only these icons are used; a new one is drawn in the same style and added to the set. Fluent's icons are replaced component by component.
 
 ## The banned list
 

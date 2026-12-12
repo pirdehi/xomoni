@@ -25,6 +25,9 @@ const PUBLIC = [
   '/terms-of-sale',
   '/refunds',
   '/pricing',
+  // Discovery and Resources (#688).
+  '/services/discovery',
+  '/resources',
   '/risks',
   '/algorithm',
   // A made-up digest of the tests' build, with every part filled in (#430).

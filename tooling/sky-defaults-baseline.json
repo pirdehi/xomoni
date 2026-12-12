@@ -31,9 +31,5 @@
     "backdrop-filter": 2,
     "banned-radius": 2,
     "pill-radius": 2
-  },
-  "apps/web/src/shared/ui/site-chrome.tsx": {
-    "backdrop-filter": 5,
-    "banned-radius": 1
   }
 }

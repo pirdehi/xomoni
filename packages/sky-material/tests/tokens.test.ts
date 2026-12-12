@@ -57,6 +57,10 @@ describe('Sky material’s tokens (ADR-0064)', () => {
     expect(SKY_SUN).toBe('#FDB022');
     expect(SKY_ARMS.yellow).toBe(SKY_SUN);
     expect(SKY_HOURS.meadow).toEqual({ wash: '#CDEDD9', deep: '#0B5C36' });
+    // Dawn, Discovery's hour (2026-12-12, #687), and its wash at night.
+    expect(SKY_HOURS.dawn).toEqual({ wash: '#E6DEF6', deep: '#3F2A6E' });
+    expect(SKY_DARK.hours.dawn).toBe('#3A2F5E');
+    expect(Object.keys(SKY_HOURS)).toEqual(['dawn', 'morning', 'noon', 'dusk', 'meadow']);
     expect(SKY_DARK.ground).toBe(SKY_NIGHT.base);
     expect(SKY_LIFT).toBe('0 0 0 1px #DDE2EA, 0 8px 0 -2px rgba(22, 27, 61, 0.1)');
     expect(SKY_FOCUS).toContain(SKY_SUN);
@@ -86,6 +90,8 @@ describe('Sky material’s text pairs (WCAG AA)', () => {
     expect(ratio(SKY_HOURS.meadow.deep, SKY_HOURS.meadow.wash)).toBe(6.4);
     expect(ratio(SKY_TEXT.ink, SKY_GROUND.mist)).toBe(16.8);
     expect(ratio(SKY_GROUND.mist, SKY_NIGHT.base)).toBe(15.3);
+    expect(ratio(SKY_HOURS.dawn.deep, SKY_HOURS.dawn.wash)).toBe(9.1);
+    expect(ratio(SKY_HOURS.dawn.wash, SKY_DARK.hours.dawn)).toBe(9.2);
   });
 
   it('cover every hour in light and dark, and leave the disabled grey out', () => {

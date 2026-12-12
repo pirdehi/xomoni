@@ -1,4 +1,4 @@
-// Sky material's icons on xomoni.com (ADR-0064): one component for the 46 icons of `@xomoni/sky-material`, drawn as
+// Sky material's icons on xomoni.com (ADR-0064): one component for the 47 icons of `@xomoni/sky-material`, drawn as
 // filled paths in the text's colour. No hooks and no client code, so a server component can draw one too.
 import { SKY_ICONS, SKY_ICON_GRID, type SkyIconName } from '@xomoni/sky-material';
 import type { CSSProperties } from 'react';

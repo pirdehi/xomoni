@@ -264,7 +264,8 @@ test.describe('My Brand Book and the sign-up journey (#544)', { tag: ['@task-544
     await brandBookOff(context);
     await signUpAndConfirm(page, 'off');
     await expectDashboard(page);
-    await expect(page.getByText(/brand book/i)).toHaveCount(0);
+    // Nothing outside the footer, whose Services column links the public page about the service (#687).
+    await expect(page.getByText(/brand book/i).and(page.locator(':not(footer *)'))).toHaveCount(0);
     await expect(sidebar(page).getByRole('link', { name: 'Roadmap' })).toHaveCount(0);
     await expect(sidebar(page).getByText('My Channels')).toHaveCount(0);
     await page.setViewportSize({ width: 390, height: 844 });

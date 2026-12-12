@@ -11,7 +11,7 @@ import { expect, test } from './support/test';
 // nothing saying they are open) are proven by the unit tests (`modules/landing/ui/services-page.test.tsx`).
 
 const PAGES = [
-  ['/services', 'Three services, one brand.'],
+  ['/services', 'Four services, one brand.'],
   ['/services/brand-book', 'Know who you are, in words you can use.'],
   ['/services/footprint', 'See what your past says, and bring it in line.'],
   ['/services/planning', 'Show up on purpose, not by accident.'],
@@ -49,21 +49,32 @@ test.describe('Services (#638)', { tag: ['@task-638'] }, () => {
   test('S638-01 the Services menu leads from the home page to a service’s page', async ({ page }) => {
     await page.goto('/');
     const menu = await openServices(page);
-    await expect(menu.getByRole('menuitem')).toHaveText(['Brand book', 'Footprint', 'Planning']);
+    await expect(menu.getByRole('menuitem')).toHaveText(['Discovery', 'Brand book', 'Footprint', 'Planning']);
     await menu.getByRole('menuitem', { name: /^Footprint/ }).click();
     await expect(page).toHaveURL(/\/services\/footprint$/);
     await expect(h1(page)).toHaveText(PAGES[2][1]);
     await expect(servicesMenu(page)).toBeHidden();
   });
 
-  test('S638-02 the hub tells the three as one journey, each with where it stands, and leads to each page', async ({
+  test('S638-02 the hub tells the four as one journey, each with where it stands, and leads to each page', async ({
     page,
   }) => {
     await page.goto('/services');
     await expect(h1(page)).toHaveText(PAGES[0][1]);
-    const cards = region(page, 'One journey, three steps').getByRole('listitem');
-    await expect(cards.getByRole('heading', { level: 3 })).toHaveText(['Brand book', 'Footprint', 'Planning']);
-    await expect(cards.locator('[data-status]')).toHaveText(['Available now', 'Available on X today', 'Available now']);
+    // Discovery first since #688; the end-to-end build has the five tests on, so it is open too.
+    const cards = region(page, 'One journey, four steps').getByRole('listitem');
+    await expect(cards.getByRole('heading', { level: 3 })).toHaveText([
+      'Discovery',
+      'Brand book',
+      'Footprint',
+      'Planning',
+    ]);
+    await expect(cards.locator('span[data-status]')).toHaveText([
+      'Available now',
+      'Available now',
+      'Available on X today',
+      'Available now',
+    ]);
     await cards.getByRole('link', { name: 'Planning' }).click();
     await expect(page).toHaveURL(/\/services\/planning$/);
     await expect(h1(page)).toHaveText(PAGES[3][1]);
@@ -111,7 +122,11 @@ test.describe('Services (#638)', { tag: ['@task-638'] }, () => {
       'A weekly publishing rhythm',
       'Publishing with your approval',
     ]);
-    await expect(region(page, 'The other services').getByRole('link')).toHaveText(['Brand book', 'Footprint']);
+    await expect(region(page, 'The other services').getByRole('link')).toHaveText([
+      'Discovery',
+      'Brand book',
+      'Footprint',
+    ]);
   });
 
   test('S638-06 an address that names no service answers 404', async ({ page }) => {
@@ -256,6 +271,9 @@ test.describe('Services (#638)', { tag: ['@task-638'] }, () => {
     const button = await hydrated(servicesButton(page));
     await button.focus();
     await page.keyboard.press('Enter');
+    // Discovery first since #688.
+    await expect(servicesMenu(page).getByRole('menuitem', { name: /^Discovery/ })).toBeFocused();
+    await page.keyboard.press('ArrowDown');
     await expect(servicesMenu(page).getByRole('menuitem', { name: /^Brand book/ })).toBeFocused();
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
@@ -285,7 +303,9 @@ test.describe('Services (#638)', { tag: ['@task-638'] }, () => {
         expect(await overflow(page), path).toBeLessThanOrEqual(0);
       }
       await (await hydrated(banner(page).getByRole('button', { name: 'Menu', exact: true }))).click();
-      await expect(page.getByRole('menuitem', { name: 'Planning' })).toHaveAttribute('href', '/services/planning');
+      const drawer = page.getByRole('dialog', { name: 'Menu' });
+      await expect(drawer.getByRole('link', { name: 'Planning' })).toHaveAttribute('href', '/services/planning');
+      await expect(drawer.getByRole('link', { name: 'Discovery' })).toHaveAttribute('href', '/services/discovery');
     });
   });
 

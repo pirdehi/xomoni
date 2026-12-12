@@ -34,8 +34,13 @@ const PUBLIC_PAGES = [
   { path: '/risks', title: 'Risks · Xomoni', card: '/risks/opengraph-image' },
   { path: '/privacy', title: 'Privacy Policy · Xomoni', card: '/privacy/opengraph-image' },
   { path: '/terms', title: 'Terms of Use · Xomoni', card: '/terms/opengraph-image' },
-  // The services' hub and its three services (#638): a card each.
+  // The services' hub and its four services (#638, Discovery since #688): a card each.
   { path: '/services', title: 'Services · Xomoni', card: '/services/opengraph-image' },
+  {
+    path: '/services/discovery',
+    title: 'Discovery: five tests to know yourself first · Xomoni',
+    card: '/services/discovery/opengraph-image',
+  },
   { path: '/services/brand-book', title: 'Brand book · Xomoni', card: '/services/brand-book/opengraph-image' },
   {
     path: '/services/footprint',
@@ -51,6 +56,8 @@ const PUBLIC_PAGES = [
   { path: '/signup', title: 'Create an account · Xomoni', card: '/opengraph-image' },
   { path: '/forgot-password', title: 'Reset your password · Xomoni', card: '/opengraph-image' },
   { path: '/algorithm', title: 'X’s ranking code, month by month · Xomoni', card: '/opengraph-image' },
+  // Resources (#688), with the site's card while it has nothing of its own to show.
+  { path: '/resources', title: 'Resources · Xomoni', card: '/opengraph-image' },
   // A made-up digest of the tests' build (#430), and the pages for paid plans, which the tests' build shows (#420).
   { path: '/algorithm/2000-01', title: 'X’s ranking code: 2000-01 · Xomoni', card: '/opengraph-image' },
   { path: '/pricing', title: 'Plans · Xomoni', card: '/opengraph-image' },
@@ -215,6 +222,7 @@ test.describe('social link previews (#513)', { tag: '@task-513' }, () => {
       '/privacy',
       '/terms',
       '/services',
+      '/services/discovery',
       '/services/brand-book',
       '/services/footprint',
       '/services/planning',

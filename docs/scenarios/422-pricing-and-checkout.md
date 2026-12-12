@@ -6,14 +6,14 @@ feature: paid-plans
 
 # The plans, buying one and managing it
 
-xomoni.com's `/pricing` and `/account/billing` (#422, [ADR-0042](../adr/0042-payments-and-entitlements-with-polar.md)), on the checkout, the portal and the webhook of #421. They are pages for paid plans, so they show only while the server's `BILLING_PAGES` is `1`, as in the browser tests (production keeps them off until the maintainer approves the texts, as for /terms-of-sale). Sales are closed until the maintainer opens them (`billing_settings.live`); the tests open them with the service-role key, as the maintainer does, and close them again. Polar is the fake of `apps/web/e2e/support/polar.ts` on this computer: its checkout page offers *Pay* and *Back*, and *Pay* sends its signed event to the site's own webhook. No price is shown: Polar shows it at checkout.
+xomoni.com's `/pricing` and `/account/billing` (#422, [ADR-0042](../adr/0042-payments-and-entitlements-with-polar.md)), on the checkout, the portal and the webhook of #421. `/account/billing` is a page for paid plans, so it shows only while the server's `BILLING_PAGES` is `1`, as in the browser tests (production keeps it off until the maintainer approves the texts, as for /terms-of-sale); `/pricing` is public since #688 ([its own scenarios](688-discovery-pricing-resources.md)). Sales are closed until the maintainer opens them (`billing_settings.live`); the tests open them with the service-role key, as the maintainer does, and close them again. Polar is the fake of `apps/web/e2e/support/polar.ts` on this computer: its checkout page offers *Pay* and *Back*, and *Pay* sends its signed event to the site's own webhook. Since #688 the page shows placeholder prices from one module; Polar shows the real price at checkout.
 
 ## S422-01 · empty
 
 - Given a visitor, before sales open
 - When they open /pricing
-- Then Free, Plus, Pro and 30 days of Plus show, each paid plan marked Plus · preview, with a line that paid plans
-  aren't on sale yet
+- Then Free, Plus and Pro show, with a line that paid plans aren't on sale yet, and neither the period to choose nor
+  the 30 days of Plus (since #688)
 - And each paid plan's button says Coming soon and does nothing, there is no Buy button, and Polar is asked nothing
 - Test: apps/web/e2e/pricing.spec.ts
 

@@ -158,7 +158,8 @@ describe('the interview’s page (#542): a question at a time', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save and finish' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(BRAND_PROBLEM_MESSAGES.failed);
     expect(screen.getByText(/You’ve answered every question/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Finish the interview' }));
+    // The message can show a moment before the button stops saying “Finishing…”: the try ends after the message is set.
+    await userEvent.click(await screen.findByRole('button', { name: 'Finish the interview' }));
     await waitFor(() => expect(finish).toHaveBeenCalledTimes(2));
   });
 

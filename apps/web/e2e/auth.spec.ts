@@ -305,10 +305,12 @@ test.describe('account page', () => {
     await page.getByRole('button', { name: 'Change email' }).click();
     await expect(page.getByText(`Waiting for confirmation: ${oldEmail} → ${newEmail}`)).toBeVisible();
 
+    // The path itself, not only the end of the address: the confirmation page's own address ends the same way (#670).
+    const confirmed = (url: URL) => url.pathname === '/account' && url.search === '?email=confirmed';
     await followEmailLink(page, oldEmail, 'Confirm your new Xomoni email');
-    await expect(page).toHaveURL(/\/account\?email=confirmed$/);
+    await expect(page).toHaveURL(confirmed);
     await followEmailLink(page, newEmail, 'Confirm your new Xomoni email');
-    await expect(page).toHaveURL(/\/account\?email=confirmed$/);
+    await expect(page).toHaveURL(confirmed);
     await expect(page.getByText(`Signed in as ${newEmail}`)).toBeVisible();
 
     await signOut(page);

@@ -19,7 +19,8 @@ npm run test:e2e -w @xomoni/web -- --grep @task-638
 
 - Given a visitor on the home page, on a computer
 - When they open Services in the header and choose Footprint
-- Then the menu shows Brand book, Footprint and Planning, each only its emblem and its name, and nothing else
+- Then the menu shows Discovery (since #688), Brand book, Footprint and Planning, each only its emblem and its name,
+  and nothing else
 - And Footprint's page opens at /services/footprint, with its heading, and the menu closes
 - Test: apps/web/e2e/services.spec.ts
 
@@ -160,8 +161,8 @@ npm run test:e2e -w @xomoni/web -- --grep @task-638
 ## S638-20 · a11y
 
 - Given a visitor using only the keyboard, on the home page
-- When they focus Services, press Enter, then the down arrow twice, then Enter
-- Then the menu opens on Brand book, moves to Planning, and Planning's page opens
+- When they focus Services, press Enter, then the down arrow three times, then Enter
+- Then the menu opens on Discovery (first since #688), moves through Brand book to Planning, and Planning's page opens
 - Test: apps/web/e2e/services.spec.ts
 
 ## S638-21 · a11y

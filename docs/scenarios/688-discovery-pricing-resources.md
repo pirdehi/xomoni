@@ -145,9 +145,9 @@ npm run test:e2e -w @xomoni/web -- --grep @task-688
 
 ## S688-17 · cancel
 
-- Given a visitor on /resources
-- When they follow the Videos card and go back
-- Then the address is /resources again, with the page's title in view
+- Given a visitor who came to /resources from /pricing
+- When they follow the Videos card and go back, then back again
+- Then the address is /resources again, with its page, and the next Back leads to /pricing
 - Test: apps/web/e2e/discovery-pricing-resources.spec.ts
 
 ## S688-18 · a11y

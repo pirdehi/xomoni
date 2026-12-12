@@ -95,11 +95,19 @@ export function PhoneMenu({
   };
 
   const followed = () => change(false);
+  // A link to a section of the home page (How it works) is a plain link, as before #687: chosen again at /#how,
+  // scrolled away from it, the browser brings the section back with no new history entry, which next/link doesn't.
   const plain = (href: string, label: string, isCurrent = false) => (
     <li>
-      <Link href={href} className={css.plain} aria-current={isCurrent ? 'page' : undefined} onClick={followed}>
-        {label}
-      </Link>
+      {href.includes('#') ? (
+        <a href={href} className={css.plain} onClick={followed}>
+          {label}
+        </a>
+      ) : (
+        <Link href={href} className={css.plain} aria-current={isCurrent ? 'page' : undefined} onClick={followed}>
+          {label}
+        </Link>
+      )}
     </li>
   );
 

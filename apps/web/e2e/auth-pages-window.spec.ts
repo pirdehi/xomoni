@@ -2,9 +2,10 @@ import type { ElementHandle, Locator, Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { createConfirmedUser } from './support/admin';
 import {
+  expectRoadmap,
+  headerSignInFrom,
   NEW_PASSWORD,
   PASSWORD,
-  expectRoadmap,
   passwordInput,
   signIn,
   signOut,
@@ -106,7 +107,7 @@ async function expectInPlace(mark: Mark, before: number): Promise<void> {
 /** Opens the sign-in window over `path` by the header's *Sign in*. */
 async function openSignIn(page: Page, path = '/'): Promise<Locator> {
   await page.goto(path);
-  await headerSignIn(page).click();
+  await headerSignInFrom(page);
   await expect(signInWindow(page)).toBeVisible();
   return signInWindow(page);
 }
@@ -700,7 +701,7 @@ test.describe('the pages around signing in, in the sign-in window (#606)', { tag
     }) => {
       const address = await account('pages-phone');
       await page.goto('/');
-      await headerSignIn(page).tap();
+      await headerSignInFrom(page, 'tap');
       await expect(signInWindow(page)).toBeVisible();
       await signInWindow(page).getByRole('link', { name: 'Forgot password?' }).tap();
       const win = forgotWindow(page);

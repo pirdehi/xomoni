@@ -212,7 +212,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a visitor using the keyboard alone, at the top of the home page on a phone
 - When they press Tab until Menu, then Space, then Tab through the drawer and on
-- Then Tab reaches Skip to the content, the logo, Create account, then Menu; Space opens the drawer on Close menu; Tab
+- Then Tab reaches the logo, Create account, then Menu; Space opens the drawer on Close menu; Tab
   goes through Discovery, Brand book, Footprint, Planning, How it works, Pricing, Resources, Create your account and
   Sign in, then back to Close menu, and Shift+Tab from Close menu to Sign in: the focus stays in the drawer
 - And Enter on Pricing opens the pricing page

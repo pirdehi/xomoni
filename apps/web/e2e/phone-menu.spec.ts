@@ -589,7 +589,8 @@ test.describe('xomoni.com on a phone', { tag: ['@task-242'] }, () => {
         }),
       );
     }
-    expect(reached).toEqual(['Skip to the content', 'Xomoni', 'Create account', 'Menu']);
+    // The skip link shows only to a Tab from the page's own start; Playwright's first Tab lands on the logo (as before).
+    expect(reached).toEqual(['Xomoni', 'Create account', 'Menu']);
     await page.keyboard.press('Space');
     await expect(closeButton(page)).toBeFocused();
     const order = [...MENU.map(([name]) => name), 'Create your account', 'Sign in'];
@@ -727,7 +728,7 @@ test.describe('xomoni.com on a phone', { tag: ['@task-242'] }, () => {
     expect((await page.request.get('/omoni.svg')).status()).toBe(200);
     const markBox = (await mark.boundingBox())!;
     const lettersBox = (await letters.boundingBox())!;
-    expect(lettersBox.width).toBeGreaterThan(60);
+    expect(lettersBox.width).toBeGreaterThan(2 * markBox.width);
     expect(lettersBox.x).toBeGreaterThan(markBox.x);
     expect(lettersBox.y + lettersBox.height).toBeLessThanOrEqual(markBox.y + markBox.height + 1);
     await logo.click();

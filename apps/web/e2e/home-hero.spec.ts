@@ -32,6 +32,8 @@ const headerLook = (page: Page) =>
     const css = (element: Element | null) => (element ? getComputedStyle(element) : undefined);
     const link = [...header.querySelectorAll('a')].find((a) => a.textContent === 'How it works');
     const signIn = [...header.querySelectorAll('a')].find((a) => a.textContent === 'Sign in');
+    // On a phone the corner offers Create account in place of Sign in, which is in the drawer (#687).
+    const create = [...header.querySelectorAll('a')].find((a) => a.textContent.trim() === 'Create account');
     const menu = header.querySelector('button[aria-label="Menu"]');
     const shown = (element: Element | undefined | null) =>
       Boolean(element && css(element)!.display !== 'none' && element.getClientRects().length);
@@ -40,7 +42,8 @@ const headerLook = (page: Page) =>
       bar: css(header)!.backgroundColor,
       backdrop: css(header)!.backdropFilter,
       link: shown(link) ? { color: css(link!)!.color, ground: css(link!)!.backgroundColor } : undefined,
-      signIn: signIn && { color: css(signIn)!.color, ground: css(signIn)!.backgroundColor },
+      signIn: shown(signIn) ? { color: css(signIn!)!.color, ground: css(signIn!)!.backgroundColor } : undefined,
+      create: shown(create) ? { color: css(create!)!.color, ground: css(create!)!.backgroundColor } : undefined,
       menu: shown(menu) ? { color: css(menu)!.color, ground: css(menu)!.backgroundColor } : undefined,
     };
   });
@@ -534,7 +537,7 @@ test.describe('the home page’s hero: the threshold scene (#571)', { tag: '@tas
         for (const colorScheme of ['light', 'dark'] as const) {
           await page.emulateMedia({ colorScheme });
           await page.goto('/');
-          await expect(banner(page).getByRole('link', { name: 'Sign in' })).toBeVisible();
+          await expect(banner(page).getByRole('link', { name: /^(Sign in|Create account)$/ })).toBeVisible();
           await expect(banner(page)).toHaveAttribute('data-look', 'clear');
           // At the top: no bar, the words straight on the sky.
           await expect.poll(async () => (await headerLook(page)).bar).toBe('rgba(0, 0, 0, 0)');
@@ -547,8 +550,9 @@ test.describe('the home page’s hero: the threshold scene (#571)', { tag: '@tas
             await expect.poll(async () => (await headerLook(page)).bar).toMatch(/^rgb\(/);
             const look = await headerLook(page);
             expect(look.backdrop).toBe('none');
-            // Sign in, and the main menu's link or the phone's menu button, read at 4.5:1 or more on the bar.
-            const parts = [look.signIn, look.menu, look.link].filter(Boolean);
+            // Sign in and the main menu's link on a computer, Create account and the menu button on a phone, each at
+            // 4.5:1 or more on the bar.
+            const parts = [look.signIn, look.create, look.menu, look.link].filter(Boolean);
             expect(parts.length).toBe(2);
             for (const part of parts) {
               expect(contrastOnWhite(part!.color, look.bar, part!.ground)).toBeGreaterThanOrEqual(4.5);

@@ -162,7 +162,7 @@ test.describe('Xomoni’s design material in the console', { tag: ['@task-643'] 
     );
   });
 
-  test('S643-04 the material today: seven colours to be replaced, and Sky material’s three fonts drawn in themselves', async ({
+  test('S643-04 the material today: five colours to be replaced, and Sky material’s three fonts drawn in themselves', async ({
     page,
     admin,
     baseURL,
@@ -175,7 +175,8 @@ test.describe('Xomoni’s design material in the console', { tag: ['@task-643'] 
     const today = page.getByRole('region', { name: 'The material today' });
     await expect(today.getByText('Today, to be replaced by the design system')).toBeVisible();
     const colours = items(page, 'Colours');
-    await expect(colours).toHaveCount(7);
+    // Five since #687, whose header left the smoked glass and the gold medallion.
+    await expect(colours).toHaveCount(5);
     const cta = colours.filter({ has: page.getByText('Call to action', { exact: true }) });
     await expect(cta.getByText('#c24a1c', { exact: true })).toBeVisible();
     await expect(cta.getByText('hover #a83e15', { exact: true })).toBeVisible();
@@ -288,7 +289,7 @@ test.describe('Xomoni’s design material in the console', { tag: ['@task-643'] 
     for (const name of SECTIONS) {
       await expect(page.getByRole('heading', { level: 2, name, exact: true })).toHaveCount(1);
     }
-    await expect(items(page, 'Colours')).toHaveCount(7);
+    await expect(items(page, 'Colours')).toHaveCount(5);
     expect(asked).toEqual([]);
 
     const [popup] = await Promise.all([

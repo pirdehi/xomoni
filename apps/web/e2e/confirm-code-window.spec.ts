@@ -1,7 +1,17 @@
 import type { Locator, Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { createConfirmedUser } from './support/admin';
-import { PASSWORD, expectRoadmap, passwordInput, signIn, signOut, signUp, submit, uniqueEmail } from './support/flows';
+import {
+  expectRoadmap,
+  headerSignInFrom,
+  PASSWORD,
+  passwordInput,
+  signIn,
+  signOut,
+  signUp,
+  submit,
+  uniqueEmail,
+} from './support/flows';
 import { confirmLink, waitForEmail } from './support/mailpit';
 import { expect, test } from './support/test';
 import { msUntilNextStep, totp } from './support/totp';
@@ -71,7 +81,7 @@ async function freshCode(secret: string): Promise<string> {
 /** Opens the sign-in window over `path` and signs in there with the password: the code window takes its place. */
 async function passwordInWindow(page: Page, address: string, path = '/'): Promise<Locator> {
   await page.goto(path);
-  await headerSignIn(page).click();
+  await headerSignInFrom(page);
   const win = signInWindow(page);
   await expect(win).toBeVisible();
   await win.getByRole('textbox', { name: 'Email', exact: true }).fill(address);

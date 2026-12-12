@@ -320,7 +320,7 @@ test.describe('Pricing, sales open (#688)', { tag: ['@task-688', ALONE.tag], loc
       valid_until: new Date(Date.now() + 20 * 86_400_000).toISOString(),
     });
     await pricing(page);
-    await expect(plan(page, 'Pro').getByText('Your plan')).toBeVisible();
+    await expect(plan(page, 'Pro').getByText('Your plan', { exact: true })).toBeVisible();
     await expect(plan(page, 'Pro').getByRole('link', { name: 'Manage your plan' })).toHaveAttribute(
       'href',
       '/account/billing',
@@ -377,13 +377,18 @@ test.describe('Resources (#688)', { tag: ['@task-688'] }, () => {
     expect(hrefs).toEqual(['#blog', '#podcast', '#videos']);
   });
 
-  test('S688-17 Back after following a channel’s card returns to the top of Resources', async ({ page }) => {
+  test('S688-17 Back after following a channel’s card returns to Resources, with no page in between', async ({
+    page,
+  }) => {
+    await page.goto('/pricing');
     await page.goto('/resources');
     await main(page).getByRole('link', { name: 'Videos' }).click();
     await expect(page).toHaveURL(/#videos$/);
     await page.goBack();
     await expect(page).toHaveURL(/\/resources$/);
-    await expect(h1(page)).toBeInViewport();
+    await expect(h1(page)).toHaveText('Learn to build your brand');
+    await page.goBack();
+    await expect(page).toHaveURL(/\/pricing$/);
   });
 });
 

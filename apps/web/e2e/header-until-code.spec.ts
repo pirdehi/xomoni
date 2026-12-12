@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { createConfirmedUser } from './support/admin';
-import { PASSWORD, passwordInput, signIn, submit, uniqueEmail } from './support/flows';
+import { headerSignInFrom, PASSWORD, passwordInput, signIn, submit, uniqueEmail } from './support/flows';
 import { rewriteSession } from './support/session';
 import { expect, test } from './support/test';
 import { msUntilNextStep, totp } from './support/totp';
@@ -66,7 +66,7 @@ async function freshCode(secret: string): Promise<string> {
 /** Opens the sign-in window over `path` and signs in there with the password: the code window takes its place. */
 async function passwordInWindow(page: Page, address: string, path = '/'): Promise<Locator> {
   await page.goto(path);
-  await headerSignIn(page).click();
+  await headerSignInFrom(page);
   const win = signInWindow(page);
   await expect(win).toBeVisible();
   await win.getByRole('textbox', { name: 'Email', exact: true }).fill(address);
@@ -417,9 +417,12 @@ test.describe('the header until the code (#610)', { tag: '@task-610' }, () => {
   }) => {
     await page.setViewportSize(PHONE);
     const { address, secret } = await halfSignedIn(page, 'header-phone');
-    await expectSignInOnly(page, address);
+    // On a phone the header's corner is a visitor's, Create account (#687); Sign in is in the drawer.
+    await expect(header(page).getByRole('link', { name: 'Create account', exact: true })).toBeVisible();
+    await expect(header(page).getByRole('link', { name: /^Account settings for / })).toHaveCount(0);
+    expect(await header(page).innerHTML()).not.toContain(address);
 
-    await headerSignIn(page).click();
+    await headerSignInFrom(page);
 
     const win = codeWindow(page);
     await expect(win).toBeVisible();

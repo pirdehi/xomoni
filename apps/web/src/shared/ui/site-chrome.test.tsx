@@ -205,7 +205,7 @@ describe('SiteHeader (#687)', () => {
   it('is the paper bar on a page without a painted hero, from the start', () => {
     render(<SiteHeader />);
     expect(banner()).toHaveAttribute('data-look', 'paper');
-    expect(banner()).not.toHaveAttribute('data-hero');
+    expect(banner()).not.toHaveAttribute('data-over-hero');
   });
 
   it('keeps the page’s top in the flow before the sticky header, taking no room and hidden from screen readers (#617)', () => {
@@ -249,7 +249,7 @@ describe('SiteHeader (#687)', () => {
   describe('over a painted hero (#571)', () => {
     it('stands on the sky at the top, then on the paper bar from 8 px of scroll, all the way down', () => {
       render(<SiteHeader hero={HERO} />);
-      expect(banner()).toHaveAttribute('data-hero', '');
+      expect(banner()).toHaveAttribute('data-over-hero', '');
       expect(banner()).toHaveAttribute('data-look', 'clear');
       scrollTo(8);
       expect(banner()).toHaveAttribute('data-look', 'clear');

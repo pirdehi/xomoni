@@ -33,10 +33,10 @@ const menuButton = (page: Page) => banner(page).getByRole('button', { name: 'Men
 const drawer = (page: Page) => page.getByRole('dialog', { name: 'Menu' });
 const accountButton = (page: Page) => banner(page).getByRole('button', { name: /^Account menu for / });
 
-/** Every link in the header, as [name, href]. */
+/** Every link in the header, shown or not, its menus' items included (they are `menuitem`s), as [name, href]. */
 const headerLinks = (page: Page) =>
   banner(page)
-    .getByRole('link')
+    .locator('a[href]')
     .evaluateAll((links) => links.map((a) => [a.textContent.trim(), a.getAttribute('href') ?? '']));
 
 /** How far the page is wider than its window, in pixels: 0 or less when nothing sticks out. */

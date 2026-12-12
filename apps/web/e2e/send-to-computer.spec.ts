@@ -339,7 +339,7 @@ test.describe('Send to my computer (#243)', { tag: '@task-243' }, () => {
       page,
     }) => {
       await page.goto('/');
-      await expect(page.getByRole('banner').getByRole('link', { name: 'Sign in' })).toBeVisible();
+      await expect(page.getByRole('banner').getByRole('link', { name: 'Create account', exact: true })).toBeVisible();
       await expect(page.getByText('Send to my computer')).toHaveCount(0);
       await expect(page.getByRole('main').getByRole('link', { name: 'Get the extension' }).first()).toBeVisible();
     });
@@ -375,12 +375,13 @@ test.describe('Send to my computer (#243)', { tag: '@task-243' }, () => {
     }) => {
       for (const path of ['/', '/install']) {
         await page.goto(path);
-        // The header's account corner shows only once the page has hydrated and read the device.
-        await expect(page.getByRole('banner').getByRole('link', { name: 'Sign in' })).toBeVisible();
+        // The header's account corner shows only once the page has hydrated and read the device; at a phone's width it
+        // offers Create account, Sign in being in the drawer (#687).
+        await expect(page.getByRole('banner').getByRole('link', { name: 'Create account', exact: true })).toBeVisible();
         await expect(page.getByText('Send to my computer')).toHaveCount(0);
       }
       await page.goto('/');
-      await expect(page.getByRole('banner').getByRole('link', { name: 'Sign in' })).toBeVisible();
+      await expect(page.getByRole('banner').getByRole('link', { name: 'Create account', exact: true })).toBeVisible();
       await expect(page.getByRole('main').getByRole('link', { name: 'Get the extension' }).first()).toBeVisible();
       await page.goto('/install');
       await expect(page.getByRole('link', { name: 'Download the latest version' })).toBeVisible();

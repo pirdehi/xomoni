@@ -7,7 +7,7 @@
   sizes and spacings the boards measure.
 
   The header has two looks (`data-look`): `clear` over the home page's painting at its top (no bar at all, the logotype
-  in its own ink, the paper on-sky button), and `paper` everywhere else. A page with a painted hero (`data-hero`) starts
+  in its own ink, the paper on-sky button), and `paper` everywhere else. A page with a painted hero (`data-over-hero`) starts
   its hero under the header, so the sky reaches the top. In the dark, which only a signed-in person chooses, the paper
   turns to Sky's dark surfaces, except over a painting, which is the same in light and dark (ADR-0053).
 */
@@ -68,7 +68,7 @@
 }
 
 /* Over a painted hero: the hero starts under the header. */
-.header[data-hero] {
+.header[data-over-hero] {
   margin-bottom: calc(-1 * var(--bar));
 }
 
@@ -873,74 +873,74 @@
   The dark, a signed-in person's choice (ADR-0065): Sky's dark surfaces for the paper bar, its menus, the drawer and
   the footer. A page with a painted hero keeps its header as it is in light, as the painting does.
 */
-:global(html[data-theme='dark']) .header:not([data-hero]) {
+:global(html[data-theme='dark']) .header:not([data-over-hero]) {
   background-color: var(--sky-dark-surface);
   box-shadow: 0 1px 0 var(--sky-dark-line);
   color: var(--sky-dark-text);
 }
 
-:global(html[data-theme='dark']) .header:not([data-hero]) .logo,
-:global(html[data-theme='dark']) .header:not([data-hero]) .iconButton {
+:global(html[data-theme='dark']) .header:not([data-over-hero]) .logo,
+:global(html[data-theme='dark']) .header:not([data-over-hero]) .iconButton {
   color: var(--sky-dark-text);
 }
 
-:global(html[data-theme='dark']) .header:not([data-hero]) .link:active {
+:global(html[data-theme='dark']) .header:not([data-over-hero]) .link:active {
   color: var(--sky-dark-text-soft);
 }
 
-:global(html[data-theme='dark']) .header:not([data-hero]) .primary {
+:global(html[data-theme='dark']) .header:not([data-over-hero]) .primary {
   background: var(--sky-mist);
   color: var(--sky-night);
 }
 
-:global(html[data-theme='dark']) .header:not([data-hero]) .secondary {
+:global(html[data-theme='dark']) .header:not([data-over-hero]) .secondary {
   background: transparent;
   color: var(--sky-dark-text);
   box-shadow: inset 0 0 0 1.5px var(--sky-dark-text);
 }
 
-:global(html[data-theme='dark']) .header:not([data-hero]) .secondary:hover,
-:global(html[data-theme='dark']) .header:not([data-hero]) .accountButton {
+:global(html[data-theme='dark']) .header:not([data-over-hero]) .secondary:hover,
+:global(html[data-theme='dark']) .header:not([data-over-hero]) .accountButton {
   background: var(--sky-dark-surface-2);
   color: var(--sky-dark-text);
 }
 
-:global(html[data-theme='dark']) .header:not([data-hero]) .panel,
-:global(html[data-theme='dark']) .header:not([data-hero]) .drawer {
+:global(html[data-theme='dark']) .header:not([data-over-hero]) .panel,
+:global(html[data-theme='dark']) .header:not([data-over-hero]) .drawer {
   background: var(--sky-dark-surface);
   color: var(--sky-dark-text);
   box-shadow: var(--sky-dark-lift);
 }
 
-:global(html[data-theme='dark']) .header:not([data-hero]) .row {
+:global(html[data-theme='dark']) .header:not([data-over-hero]) .row {
   color: var(--sky-dark-text);
 }
 
-:global(html[data-theme='dark']) .header:not([data-hero]) .row:hover,
-:global(html[data-theme='dark']) .header:not([data-hero]) .row:focus-visible,
-:global(html[data-theme='dark']) .header:not([data-hero]) .row[aria-current='page'],
-:global(html[data-theme='dark']) .header:not([data-hero]) .plain:hover,
-:global(html[data-theme='dark']) .header:not([data-hero]) .me {
+:global(html[data-theme='dark']) .header:not([data-over-hero]) .row:hover,
+:global(html[data-theme='dark']) .header:not([data-over-hero]) .row:focus-visible,
+:global(html[data-theme='dark']) .header:not([data-over-hero]) .row[aria-current='page'],
+:global(html[data-theme='dark']) .header:not([data-over-hero]) .plain:hover,
+:global(html[data-theme='dark']) .header:not([data-over-hero]) .me {
   background: var(--wash-dark, var(--sky-dark-surface-2));
 }
 
-:global(html[data-theme='dark']) .header:not([data-hero]) .disc,
-:global(html[data-theme='dark']) .header:not([data-hero]) .row:hover .disc,
-:global(html[data-theme='dark']) .header:not([data-hero]) .row:focus-visible .disc,
-:global(html[data-theme='dark']) .header:not([data-hero]) .row[aria-current='page'] .disc {
+:global(html[data-theme='dark']) .header:not([data-over-hero]) .disc,
+:global(html[data-theme='dark']) .header:not([data-over-hero]) .row:hover .disc,
+:global(html[data-theme='dark']) .header:not([data-over-hero]) .row:focus-visible .disc,
+:global(html[data-theme='dark']) .header:not([data-over-hero]) .row[aria-current='page'] .disc {
   background: var(--wash-dark);
   color: var(--wash);
 }
 
-:global(html[data-theme='dark']) .header:not([data-hero]) .caption,
-:global(html[data-theme='dark']) .header:not([data-hero]) .accountRow svg,
-:global(html[data-theme='dark']) .header:not([data-hero]) .signOut svg,
-:global(html[data-theme='dark']) .header:not([data-hero]) small {
+:global(html[data-theme='dark']) .header:not([data-over-hero]) .caption,
+:global(html[data-theme='dark']) .header:not([data-over-hero]) .accountRow svg,
+:global(html[data-theme='dark']) .header:not([data-over-hero]) .signOut svg,
+:global(html[data-theme='dark']) .header:not([data-over-hero]) small {
   color: var(--sky-dark-text-soft);
 }
 
-:global(html[data-theme='dark']) .header:not([data-hero]) .separator,
-:global(html[data-theme='dark']) .header:not([data-hero]) .drawerRule {
+:global(html[data-theme='dark']) .header:not([data-over-hero]) .separator,
+:global(html[data-theme='dark']) .header:not([data-over-hero]) .drawerRule {
   background: var(--sky-dark-line);
 }
 

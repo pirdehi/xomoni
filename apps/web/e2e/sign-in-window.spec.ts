@@ -1,7 +1,15 @@
 import type { ElementHandle, Locator, Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { createConfirmedUser } from './support/admin';
-import { PASSWORD, expectRoadmap, followEmailLink, passwordInput, submit, uniqueEmail } from './support/flows';
+import {
+  expectRoadmap,
+  followEmailLink,
+  headerSignInFrom,
+  PASSWORD,
+  passwordInput,
+  submit,
+  uniqueEmail,
+} from './support/flows';
 import { expect, test } from './support/test';
 
 // The sign-in window (#605, ADR-0059): *Sign in* and the way to an account, on any page, open a window over that page,
@@ -79,7 +87,7 @@ async function expectInPlace(mark: Mark, before: number): Promise<void> {
 /** Opens the sign-in window over `path` by the header's *Sign in*, and waits for the security check. */
 async function openSignIn(page: Page, path = '/'): Promise<Locator> {
   await page.goto(path);
-  await headerSignIn(page).click();
+  await headerSignInFrom(page);
   await expect(signInWindow(page)).toBeVisible();
   return signInWindow(page);
 }
@@ -587,7 +595,7 @@ test.describe('the sign-in window (#605)', { tag: '@task-605' }, () => {
       page,
     }) => {
       await page.goto('/');
-      await headerSignIn(page).click();
+      await headerSignInFrom(page);
       const win = signInWindow(page);
       await expect(win).toBeVisible();
       const box = (await win.boundingBox())!;
@@ -619,7 +627,7 @@ test.describe('the sign-in window (#605)', { tag: '@task-605' }, () => {
     }) => {
       const address = await account('window-phone');
       await page.goto('/');
-      await headerSignIn(page).tap();
+      await headerSignInFrom(page, 'tap');
       const win = signInWindow(page);
       await expect(win).toBeVisible();
       expect(await sideways(page)).toBe(0);
@@ -644,7 +652,7 @@ test.describe('the sign-in window (#605)', { tag: '@task-605' }, () => {
       // Close, open again, and sign in.
       await signUp.getByRole('button', { name: 'Close' }).tap();
       await expect(dialog(page)).toHaveCount(0);
-      await headerSignIn(page).tap();
+      await headerSignInFrom(page, 'tap');
       await expect(win).toBeVisible();
       await email(win).fill(address);
       await passwordInput(page).fill(PASSWORD);

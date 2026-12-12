@@ -124,7 +124,7 @@ export function SiteHeader({ app = false, hero, bare = false }: { app?: boolean;
         className={css.header}
         data-print="hide"
         data-look={look}
-        data-hero={hero ? '' : undefined}
+        data-over-hero={hero ? '' : undefined}
         data-drawer-open={drawerOpen ? '' : undefined}
       >
         <div className={css.bar}>
@@ -134,9 +134,10 @@ export function SiteHeader({ app = false, hero, bare = false }: { app?: boolean;
               {!app && (
                 <ul className={css.links}>
                   <li>
-                    <Link href={MAIN_LINKS.how.href} className={css.link}>
+                    {/* A plain link, as before #687: chosen again at /#how, the browser brings the section back. */}
+                    <a href={MAIN_LINKS.how.href} className={css.link}>
                       {MAIN_LINKS.how.label}
-                    </Link>
+                    </a>
                   </li>
                   <li>
                     <ServicesMenu current={current === 'services'} />
@@ -202,11 +203,11 @@ function ServicesMenu({ current }: { current: boolean }) {
   );
 }
 
-/** One link of the footer: a site page through next/link, anything else (GitHub) a plain link. */
+/** One link of the footer: a site page through next/link; a home page section (How it works) or GitHub a plain link. */
 function FooterLink({ href, label }: { href: string; label: string }) {
   return (
     <li>
-      {href.startsWith('/') ? (
+      {href.startsWith('/') && !href.includes('#') ? (
         <Link href={href} className={css.footerLink}>
           {label}
         </Link>

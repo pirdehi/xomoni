@@ -65,7 +65,8 @@ const billing = (page: Page) => page.getByRole('region', { name: 'Plan and billi
 async function pricing(page: Page) {
   await page.goto('/pricing');
   await expect(page.getByRole('heading', { level: 1, name: 'Plans' })).toBeVisible();
-  await hydrated(page.getByRole('radio', { name: 'Monthly' }));
+  // The Free plan's link is there whether sales are open or not (the period to choose only while they are, #688).
+  await hydrated(card(page, 'Free').getByRole('link'));
 }
 
 /** Clicks a buy button once React drives it. */
@@ -97,8 +98,10 @@ test.describe('before sales open (#422)', ALONE, () => {
     async ({ page }) => {
       const fake = await playPolar();
       await pricing(page);
-      for (const name of ['Free', 'Plus', 'Pro', '30 days of Plus']) await expect(card(page, name)).toBeVisible();
-      await expect(card(page, 'Plus').getByText('Plus · preview')).toBeVisible();
+      for (const name of ['Free', 'Plus', 'Pro']) await expect(card(page, name)).toBeVisible();
+      // Nothing to choose or buy while sales are closed (#688): no period and no pass.
+      await expect(card(page, '30 days of Plus')).toHaveCount(0);
+      await expect(page.getByRole('radiogroup', { name: 'Billing period' })).toHaveCount(0);
       await expect(page.getByText('Paid plans aren’t on sale yet.')).toBeVisible();
       const soon = card(page, 'Pro').getByRole('button', { name: 'Pro: coming soon' });
       await expect(soon).toHaveAttribute('aria-disabled', 'true');

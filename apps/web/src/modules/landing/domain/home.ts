@@ -9,10 +9,11 @@
 export const PRODUCT_TITLE = 'Your Brand Management System';
 
 /**
- * When a part of the service opens: with the brand book, behind its switch; after it; or already, on X, through the
+ * When a part of the service opens: with the brand book, behind its switch; with the five tests (Discovery, #688),
+ * behind the brand book's switch and their own (`BRAND_TESTS_V2=on`); after it; or already, on X, through the
  * extension (the footprint tools, which work today whatever the switch says).
  */
-export type Opens = 'with-brand-book' | 'later' | 'x-today';
+export type Opens = 'with-brand-book' | 'with-five-tests' | 'later' | 'x-today';
 
 /** Where a part of the service stands today: open, opening with the brand book, coming after it, or working on X. */
 export type ServiceStatus = 'open' | 'soon' | 'next' | 'x-today';
@@ -25,10 +26,15 @@ export const SERVICE_STATUS_LABEL: Readonly<Record<ServiceStatus, string>> = {
   'x-today': 'Available on X today',
 };
 
-/** Where a part that opens `opens` stands, with the brand book's switch on or off. */
-export function statusOf(opens: Opens, brandBookOn: boolean): ServiceStatus {
+/**
+ * Where a part that opens `opens` stands, with the brand book's switch on or off, and the five tests' (`fiveTestsOn`,
+ * off unless given): a part that opens with the five tests is open only while both are on, so a page never offers
+ * them while the brand book still runs on the four first tests (#688).
+ */
+export function statusOf(opens: Opens, brandBookOn: boolean, fiveTestsOn = false): ServiceStatus {
   if (opens === 'later') return 'next';
   if (opens === 'x-today') return 'x-today';
+  if (opens === 'with-five-tests') return brandBookOn && fiveTestsOn ? 'open' : 'soon';
   return brandBookOn ? 'open' : 'soon';
 }
 
@@ -107,10 +113,13 @@ export function partText(part: StepPart, brandBookOn: boolean): string {
 }
 
 /**
- * The home page's description, for search results and link previews: brand first, with no claim the switch doesn't
- * make true. Under 160 characters, so search engines show it whole.
+ * The home page's description, for search results and link previews: brand first, with no claim the switches don't
+ * make true (the brand book's, and the five tests', `fiveTests`, #680). Under 160 characters, so search engines show
+ * it whole.
  */
-export function homeDescription(brandBookOn: boolean): string {
+export function homeDescription(brandBookOn: boolean, fiveTests = false): string {
+  if (brandBookOn && fiveTests)
+    return 'Design your personal brand with Xomoni: five tests and an interview, then a 20-section brand book you can edit and download.';
   return brandBookOn
     ? 'Design your personal brand with Xomoni: four short tests and an interview, then a 20-section brand book you can edit and download.'
     : 'Xomoni designs your personal brand with you and helps you live it on LinkedIn and X. Your brand book opens soon; the X tools work today.';

@@ -27,8 +27,8 @@ npm run test:e2e -w @xomoni/web -- --grep @task-638
 
 - Given a visitor on /services
 - When they read the journey and choose Planning
-- Then the three services are listed in order, Brand book, Footprint and Planning, marked Available now, Available on X
-  today and Available now
+- Then the four services are listed in order, Discovery (since #688), Brand book, Footprint and Planning, marked
+  Available now, Available now, Available on X today and Available now
 - And Planning's page opens
 - Test: apps/web/e2e/services.spec.ts
 
@@ -54,7 +54,7 @@ npm run test:e2e -w @xomoni/web -- --grep @task-638
 - Given a visitor on Planning's page
 - When they read what they get and look at the other services
 - Then the weekly publishing rhythm and publishing with their approval are the two parts Coming next
-- And the other services are Brand book and Footprint, never Planning itself
+- And the other services are Discovery, Brand book and Footprint, never Planning itself
 - Test: apps/web/e2e/services.spec.ts
 
 ## S638-06 · invalid

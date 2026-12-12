@@ -41,11 +41,19 @@ function words(service: (typeof SERVICES)[number]): string[] {
 }
 
 describe('the services (#638)', () => {
-  it('are three, in the journey’s order, under the names the founder chose', () => {
-    expect(SERVICE_IDS).toEqual(['brand-book', 'footprint', 'planning']);
+  it('are four, in the journey’s order, Discovery first, under the names the founder chose (#688)', () => {
+    expect(SERVICE_IDS).toEqual(['discovery', 'brand-book', 'footprint', 'planning']);
     expect(SERVICES.map((s) => s.id)).toEqual(SERVICE_IDS);
-    expect(SERVICES.map((s) => s.name)).toEqual(['Brand book', 'Footprint', 'Planning']);
-    expect(SERVICES.map((s) => s.journey)).toEqual(['Who you are', 'What you’ve left behind', 'How you show up next']);
+    expect(SERVICES.map((s) => s.name)).toEqual(['Discovery', 'Brand book', 'Footprint', 'Planning']);
+    expect(SERVICES.map((s) => s.journey)).toEqual([
+      'What drives you',
+      'Who you are',
+      'What you’ve left behind',
+      'How you show up next',
+    ]);
+    // Each its own hour of Sky material's day: Discovery's dawn, the brand book's morning, the footprint's dusk and
+    // Planning's noon, as the header's menu paints them.
+    expect(SERVICES.map((s) => s.hour)).toEqual(['dawn', 'morning', 'dusk', 'noon']);
   });
 
   it('each has its address under /services, three pains, three steps, two levels and questions', () => {
@@ -95,8 +103,8 @@ describe('the services (#638)', () => {
     ]);
   });
 
-  it('says the footprint works on X today and the others open with the brand book', () => {
-    expect(SERVICES.map((s) => s.opens)).toEqual(['with-brand-book', 'x-today', 'with-brand-book']);
+  it('says the footprint works on X today, Discovery opens with the five tests and the others with the brand book', () => {
+    expect(SERVICES.map((s) => s.opens)).toEqual(['with-five-tests', 'with-brand-book', 'x-today', 'with-brand-book']);
     // The footprint's analysis is never offered as working today.
     const today = serviceById('footprint')!
       .gets.items.filter((i) => i.opens === 'x-today')
@@ -107,7 +115,8 @@ describe('the services (#638)', () => {
   it('works out where each part stands with the home page’s own rule, switch on and off', () => {
     for (const service of SERVICES)
       for (const item of [service, ...service.gets.items, ...service.levels.items])
-        for (const on of [ON, OFF]) expect(serviceStatus(item, on)).toBe(statusOf(item.opens, on));
+        for (const on of [ON, OFF])
+          for (const five of [ON, OFF]) expect(serviceStatus(item, on, five)).toBe(statusOf(item.opens, on, five));
     expect(serviceStatus(serviceById('brand-book')!, ON)).toBe('open');
     expect(serviceStatus(serviceById('brand-book')!, OFF)).toBe('soon');
     expect(serviceStatus(serviceById('footprint')!, OFF)).toBe('x-today');
@@ -124,10 +133,52 @@ describe('the services (#638)', () => {
     expect(isServiceId(null)).toBe(false);
   });
 
-  it('lists the other two services, in order, for the end of each page', () => {
-    expect(otherServices('brand-book').map((s) => s.id)).toEqual(['footprint', 'planning']);
-    expect(otherServices('footprint').map((s) => s.id)).toEqual(['brand-book', 'planning']);
-    expect(otherServices('planning').map((s) => s.id)).toEqual(['brand-book', 'footprint']);
+  it('lists the other three services, in order, for the end of each page', () => {
+    expect(otherServices('discovery').map((s) => s.id)).toEqual(['brand-book', 'footprint', 'planning']);
+    expect(otherServices('brand-book').map((s) => s.id)).toEqual(['discovery', 'footprint', 'planning']);
+    expect(otherServices('footprint').map((s) => s.id)).toEqual(['discovery', 'brand-book', 'planning']);
+    expect(otherServices('planning').map((s) => s.id)).toEqual(['discovery', 'brand-book', 'footprint']);
+  });
+
+  it('Discovery: the five tests, open only while the brand book and the five tests are both on (#688)', () => {
+    const discovery = serviceById('discovery')!;
+    expect(discovery.gets.items.map((i) => i.title)).toEqual([
+      'Personality',
+      'Values and why',
+      'Strengths and career',
+      'Archetype and shadow',
+      'Brand perception',
+    ]);
+    for (const item of [discovery, ...discovery.gets.items]) {
+      expect(serviceStatus(item, ON, ON)).toBe('open');
+      expect(serviceStatus(item, ON, OFF)).toBe('soon');
+      expect(serviceStatus(item, OFF, ON)).toBe('soon');
+      expect(serviceStatus(item, OFF, OFF)).toBe('soon');
+    }
+    // The basic level opens with the tests; the advanced level, whose paid level isn't set up (#620), is coming next.
+    expect(discovery.levels.items.map((l) => [l.title, l.opens])).toEqual([
+      ['Basic', 'with-five-tests'],
+      ['Advanced', 'later'],
+    ]);
+    expect(serviceStatus(discovery.levels.items[1], ON, ON)).toBe('next');
+  });
+
+  it('Discovery: says only what the five tests are, never clinical, with their real times and the raters’ rule', () => {
+    const text = words(serviceById('discovery')!).join('\n');
+    expect(text).toContain('About 35 minutes');
+    expect(text).toContain('about two hours');
+    expect(text).toContain('18 or over');
+    expect(text).toContain('not a psychological assessment');
+    expect(text).toContain('3 to 10 people');
+    expect(text).toContain('at least three');
+    // No diagnosis, no promised outcome, no number of people who took it, no testimonial and no brand of test.
+    // The one diagnosis named is the one it is not.
+    expect(text.match(/diagnos\w*/gi)).toEqual(['diagnosis']);
+    expect(text).toContain('not a psychological assessment or a diagnosis');
+    expect(text).not.toMatch(
+      /\b(guarantee|proven|thousands|users love|Myers|MBTI|16Personalities|Gallup|CliftonStrengths)\b/i,
+    );
+    expect(text).not.toMatch(/\d+\s?%/);
   });
 
   it('keeps the footprint’s risk question linked to the risks page', () => {

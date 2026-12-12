@@ -12,7 +12,18 @@ const NAMES = Object.keys(SHARE_CARDS) as ShareCardName[];
 describe('the share cards’ words (#513)', () => {
   it('has a card for the home page, the four pages people share most, and the services’ pages', () => {
     expect([...NAMES].sort()).toEqual(
-      ['brand-book', 'footprint', 'home', 'install', 'planning', 'privacy', 'risks', 'services', 'terms'].sort(),
+      [
+        'brand-book',
+        'discovery',
+        'footprint',
+        'home',
+        'install',
+        'planning',
+        'privacy',
+        'risks',
+        'services',
+        'terms',
+      ].sort(),
     );
   });
 
@@ -59,14 +70,17 @@ describe('the share cards’ words (#513)', () => {
       expect(serviceCard(bad), bad).toBeUndefined();
   });
 
-  it('says on the services’ hub card its headline, its three parts and the three services’ names (#638)', () => {
+  it('says on the services’ hub card its headline, its four parts and its own headings’ words (#638, #688)', () => {
     const hub = SHARE_CARDS.services;
     expect(hub.label).toBe(SERVICES_HUB.eyebrow);
     expect(`${hub.headline} ${hub.accent}`).toBe(`${SERVICES_HUB.headline.lead} ${SERVICES_HUB.headline.em}`);
     // The hub's subline names the three parts of the journey: the card keeps them, word for word.
     const parts = hub.subline.split('\n').join(' ');
     expect(SERVICES_HUB.subline.toLowerCase()).toContain(parts.toLowerCase().replace(/\.$/, ''));
-    expect(hub.facts).toEqual(SERVICES.map((service) => service.name));
+    // Four names don't fit the middle square side by side: the facts are the hub's headline and its journey's heading.
+    expect(hub.facts).toEqual(['Four services', 'One journey']);
+    expect(SERVICES_HUB.headline.lead).toContain(hub.facts[0]);
+    expect(SERVICES).toHaveLength(4);
   });
 
   it('says on each service’s card its name and one of its page’s headings, and nothing its page doesn’t (#638)', () => {

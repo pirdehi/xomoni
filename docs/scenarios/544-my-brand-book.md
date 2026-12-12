@@ -148,7 +148,7 @@ scenarios are [565-brand-first-website.md](565-brand-first-website.md), and the 
 - Given the brand book switched off
 - When a person signs up and confirms their email
 - Then they land on the dashboard, as before, with nothing of the brand in the sidebar, the phone's bar or More, and
-  no card
+  no card; only the footer's Services column still links the public page about the service (#687)
 - And /brand answers 404, and nothing is recorded for them
 - Test: apps/web/e2e/my-brand-book.spec.ts
 

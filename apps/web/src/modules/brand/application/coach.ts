@@ -22,7 +22,7 @@ import { latestFinished } from '../domain/interview';
 import { aiProblemOf } from '../domain/problems';
 import { testsV2Input } from '../domain/results-ai-v2';
 import { type BrandProfile, hasCurrentConsent } from '../domain/start';
-import { professionalAnswers, readJourney } from './journey';
+import { journeyTests, professionalAnswers, readJourney } from './journey';
 import type { BrandAi, BrandStore, CoachReply, OneAtATime, RateLimiter } from './ports';
 import type { TestsV2Store } from './tests-v2';
 import { type BrandResult, guard, ok, refused } from './use-cases';
@@ -47,6 +47,8 @@ export interface CoachPage {
   readonly questionsLeft: number | null;
   /** Where the journey goes next for better answers, or null once the analyses are made. */
   readonly nextStep: CoachNextStep;
+  /** Which tests the journey is on (#680): the five while they are on, whose page the tests' step leads to. */
+  readonly testSet: 'four' | 'five';
 }
 
 /** One question answered: the question and the answer as the page shows them, and the questions left today. */
@@ -62,19 +64,29 @@ const HISTORY_SCAN = 60;
 /** The key the person's questions run under, one at a time. */
 const coachKey = (userId: string) => `${userId}:coach`;
 
-/** The coach's page: the person's profile, their conversation, the questions left today and the journey's next step. */
-export async function loadCoach(store: BrandStore, ai: BrandAi): Promise<BrandResult<CoachPage>> {
+/**
+ * The coach's page: the person's profile, their conversation, the questions left today and the journey's next step.
+ * With `results` (the five tests' store, given only while `BRAND_TESTS_V2` is on, #680), the tests' step is the five,
+ * done once each has a finished level.
+ */
+export async function loadCoach(
+  store: BrandStore,
+  ai: BrandAi,
+  results?: Pick<TestsV2Store, 'resultInput'>,
+): Promise<BrandResult<CoachPage>> {
   return guard(async () => {
     const [profile, messages, callsLeft] = await Promise.all([
       store.profile(),
       store.coachMessages(COACH_LIMITS.shownMessages),
       ai.callsLeftToday(),
     ]);
+    const tests = await journeyTests(profile, results);
     return ok({
       profile,
       entries: coachEntries(messages, ai.safeFallback),
       questionsLeft: questionsLeft(callsLeft),
-      nextStep: coachNextStep(profile?.stage ?? ''),
+      nextStep: coachNextStep(profile?.stage ?? '', tests),
+      testSet: tests.five ? 'five' : 'four',
     });
   });
 }

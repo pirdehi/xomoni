@@ -15,9 +15,11 @@ import {
   fakeBrandStore,
   testedStore,
 } from '@test/fakes/brand';
+import { fiveResults } from '@test/fakes/brand-v2';
 import type { CoachInput } from '../domain/ai-input';
 import { COACH_LIMITS } from '../domain/coach';
 import { BrandError } from '../domain/problems';
+import { TEST_KEYS } from '../domain/instrument-v2';
 import { sampleResultInputV2 } from '../domain/sample-results-v2';
 import { askCoach, loadCoach } from './coach';
 import { oneAtATime } from './one-at-a-time';
@@ -90,6 +92,46 @@ describe('loadCoach (#546)', () => {
   it('turns a store that failed into a problem', async () => {
     const store = fakeBrandStore({ coachMessages: () => Promise.reject(new Error('down')) });
     expect(await loadCoach(store, fakeBrandAi())).toMatchObject({ ok: false, problem: 'failed', detail: 'down' });
+  });
+
+  it('is on the four while the five tests are off or a sample (no store given)', async () => {
+    expect(await loadCoach(fakeBrandStore(), fakeBrandAi())).toMatchObject({
+      ok: true,
+      value: { nextStep: 'tests', testSet: 'four' },
+    });
+  });
+});
+
+describe('loadCoach on the five tests (#680)', () => {
+  it('points to the five tests until each has a finished level', async () => {
+    expect(await loadCoach(fakeBrandStore(), fakeBrandAi(), fiveResults('basic', TEST_KEYS.slice(1)))).toMatchObject({
+      ok: true,
+      value: { nextStep: 'tests', testSet: 'five' },
+    });
+    expect(await loadCoach(fakeBrandStore(), fakeBrandAi(), fiveResults('basic'))).toMatchObject({
+      ok: true,
+      value: { nextStep: 'interview', testSet: 'five' },
+    });
+  });
+
+  it('keeps the journey of a person who finished the four before, reading none of the five', async () => {
+    const results = fiveResults('basic', []);
+    const tested = fakeBrandStore({ profile: () => Promise.resolve({ ...PROFILE, stage: 'tested' }) });
+    expect(await loadCoach(tested, fakeBrandAi(), results)).toMatchObject({
+      ok: true,
+      value: { nextStep: 'interview', testSet: 'five' },
+    });
+    expect(results.resultInput).not.toHaveBeenCalled();
+  });
+
+  it('points to the tests when the five can’t be read, rather than failing the page', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const down = { resultInput: vi.fn(() => Promise.reject(new Error('down'))) };
+    expect(await loadCoach(fakeBrandStore(), fakeBrandAi(), down)).toMatchObject({
+      ok: true,
+      value: { nextStep: 'tests', testSet: 'five' },
+    });
+    error.mockRestore();
   });
 });
 

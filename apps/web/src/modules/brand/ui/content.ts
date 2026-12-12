@@ -66,6 +66,10 @@ export const OVERVIEW_EMPTY_FIVE =
 export const CARD_LEAD =
   'Four short tests and a short interview, then Xomoni’s brand AI writes your 20-section brand book. Start in a few minutes and stop at any time.';
 
+/** The same on the five tests (#680): the journey's tests while `BRAND_TESTS_V2` is on. */
+export const CARD_LEAD_FIVE =
+  'Five tests, each with a free basic level, and a short interview, then Xomoni’s brand AI writes your 20-section brand book. Start in a few minutes and stop at any time.';
+
 /** Before the dashboard card's next step, for a person on their way. */
 export const CARD_NEXT = 'Your next step:';
 

@@ -334,7 +334,8 @@ test.describe('the brand coach (#546)', { tag: ['@task-546'] }, () => {
     await consentedPerson(page, 'coach-early');
     await openCoach(page);
     await expect(page.getByText(/You can ask now\. The coach’s answers get better as you go/)).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Go to your tests' })).toHaveAttribute('href', '/brand/tests');
+    // The tests' build has the five tests on, so the tests are theirs (#680).
+    await expect(page.getByRole('link', { name: 'Go to your tests' })).toHaveAttribute('href', '/brand/tests/v2');
     await ask(page, 'What could my brand be known for?');
     await answered(page, 2);
     await expect(messages(page).nth(1)).toHaveAttribute('data-kind', 'answer');
@@ -346,7 +347,7 @@ test.describe('the brand coach (#546)', { tag: ['@task-546'] }, () => {
     await page.getByRole('button', { name: 'Can you suggest a professional headline for me?' }).click();
     await questionBox(page).fill('');
     await page.getByRole('link', { name: 'Go to your tests' }).click();
-    await expect(page).toHaveURL(/\/brand\/tests$/);
+    await expect(page).toHaveURL(/\/brand\/tests\/v2$/);
     await openCoach(page);
     await expect(messages(page)).toHaveCount(0);
     expect(await coachOf(id)).toEqual([]);

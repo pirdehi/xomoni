@@ -2,6 +2,7 @@ import { NavigationThrow } from '@test/fakes/navigation';
 import { redirectOf } from '@test/server-helpers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { COACH_MESSAGES, PROFILE, fakeBrandAi, fakeBrandDeps, fakeBrandStore } from '@test/fakes/brand';
+import { fakeTestsV2Deps, fakeTestsV2Store, fiveResults } from '@test/fakes/brand-v2';
 import { LOAD_FAILED_MESSAGE } from '../domain/problems';
 import { coachPageData } from './pages';
 
@@ -50,5 +51,29 @@ describe('the coach’s page (#546)', () => {
     const broken = fakeBrandDeps({}, fakeBrandStore({ coachMessages: () => Promise.reject(new Error('down')) }));
     expect(await coachPageData(broken, fakeBrandAi())).toEqual({ ok: false, message: LOAD_FAILED_MESSAGE });
     expect(error).toHaveBeenCalledWith('brand: coach could not load', 'failed', 'down');
+  });
+});
+
+describe('the coach’s page on the five tests (#680)', () => {
+  const v2 = (on: boolean, sample: boolean, results = fiveResults('basic', ['personality'])) =>
+    fakeTestsV2Deps(fakeTestsV2Store({ resultInput: results.resultInput }), {
+      on: () => on,
+      sample: () => sample,
+    });
+
+  it('leads to the five tests while they are on, until each has a finished level', async () => {
+    const page = await coachPageData(fakeBrandDeps(), fakeBrandAi(), v2(true, true));
+    expect(page).toMatchObject({ ok: true, data: { nextStep: 'tests', testSet: 'five' } });
+    const done = await coachPageData(fakeBrandDeps(), fakeBrandAi(), v2(true, true, fiveResults('basic')));
+    expect(done).toMatchObject({ ok: true, data: { nextStep: 'interview', testSet: 'five' } });
+  });
+
+  it('stays on the four, reading none of the five, while they are a sample or off', async () => {
+    for (const sample of [true, false]) {
+      const results = fiveResults('basic');
+      const page = await coachPageData(fakeBrandDeps(), fakeBrandAi(), v2(false, sample, results));
+      expect(page).toMatchObject({ ok: true, data: { nextStep: 'tests', testSet: 'four' } });
+      expect(results.resultInput).not.toHaveBeenCalled();
+    }
   });
 });

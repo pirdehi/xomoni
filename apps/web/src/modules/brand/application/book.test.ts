@@ -16,7 +16,9 @@ import { oneAtATime } from './one-at-a-time';
 import type { OneAtATime } from './ports';
 import { BrandError } from '../domain/problems';
 import { RUNNING_STALE_MS } from '../domain/book-generation';
+import { TEST_KEYS } from '../domain/instrument-v2';
 import { sampleResultInputV2 } from '../domain/sample-results-v2';
+import { fiveResults } from '@test/fakes/brand-v2';
 import { ADA_ID, TESTED_PROFILE, analysisSummary, fakeBrandStore } from '@test/fakes/brand';
 import {
   ANALYSED_PROFILE,
@@ -645,5 +647,68 @@ describe('the made book’s pages (#543)', () => {
     ).toMatchObject({
       value: { step: '/brand/interview' },
     });
+  });
+});
+
+describe('the step before the book on the five tests (#680)', () => {
+  const someFive = () => fiveResults('basic', TEST_KEYS.slice(0, 2));
+
+  it('is the five tests’ overview until each has a finished level, then the interview', async () => {
+    const books = fakeBookStore();
+    expect(await loadBookPage(atStage('testing'), books, 60, someFive())).toMatchObject({
+      ok: true,
+      value: { step: '/brand/tests/v2', book: null },
+    });
+    expect(await loadBookPage(atStage('started'), books, 60, fiveResults('basic'))).toMatchObject({
+      value: { step: '/brand/interview' },
+    });
+    expect(books.latestBook).not.toHaveBeenCalled();
+  });
+
+  it('is the four tests’ page while the five are off or a sample (no store given)', async () => {
+    expect(await loadBookPage(atStage('testing'), fakeBookStore(), 60)).toMatchObject({
+      value: { step: '/brand/tests' },
+    });
+  });
+
+  it('keeps the journey of a person who finished the four before, reading none of the five', async () => {
+    const results = fiveResults('basic', []);
+    expect(await loadBookPage(atStage('tested'), fakeBookStore(), 60, results)).toMatchObject({
+      value: { step: '/brand/interview' },
+    });
+    expect(await loadBookPage(analysedStore(), fakeBookStore(), 60, results)).toMatchObject({ value: { step: null } });
+    expect(results.resultInput).not.toHaveBeenCalled();
+  });
+
+  it('asks for consent first, reading none of the five', async () => {
+    const results = fiveResults('basic');
+    const none = fakeBrandStore({ profile: () => Promise.resolve(null) });
+    expect(await loadBookPage(none, fakeBookStore(), 60, results)).toMatchObject({ value: { step: '/brand/start' } });
+    expect(results.resultInput).not.toHaveBeenCalled();
+  });
+
+  it('is the same on the made book’s pages', async () => {
+    expect(await loadShownBook(atStage('testing'), madeBookStore(), someFive())).toMatchObject({
+      value: { step: '/brand/tests/v2', book: null },
+    });
+    expect(await loadVersions(atStage('testing'), madeBookStore(), someFive())).toMatchObject({
+      value: { step: '/brand/tests/v2', versions: [] },
+    });
+    expect(await loadVersion(atStage('testing'), madeBookStore(), VERSIONS.edited, someFive())).toMatchObject({
+      value: { step: '/brand/tests/v2', version: null },
+    });
+  });
+
+  it('refuses making the book before the five, as tests_needed, which the actions send to the five', async () => {
+    const books = fakeBookStore();
+    const before = { ...deps({ store: atStage('testing'), books }), results: someFive() };
+    expect(await createBook(before, ADA_ID)).toMatchObject({ ok: false, problem: 'tests_needed' });
+    expect(await generateSection(before, ADA_ID, { book: BOOK_ID, section: 'cover' })).toMatchObject({
+      ok: false,
+      problem: 'tests_needed',
+    });
+    const fiveDone = { ...deps({ store: atStage('started'), books }), results: fiveResults('basic') };
+    expect(await createBook(fiveDone, ADA_ID)).toMatchObject({ ok: false, problem: 'interview_needed' });
+    expect(books.createBook).not.toHaveBeenCalled();
   });
 });

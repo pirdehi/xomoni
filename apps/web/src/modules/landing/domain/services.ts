@@ -29,6 +29,12 @@ export interface Point {
   link?: { label: string; href: string };
 }
 
+/** A question on a service's page, with its answer while the five brand tests are on where it differs (#680). */
+export interface Question extends Point {
+  /** The answer while `BRAND_TESTS_V2` is on: the brand book's five tests (#617), not the four. */
+  fiveTests?: string;
+}
+
 /** Something the service gives, with when it opens. */
 export interface Deliverable extends Point {
   opens: Opens;
@@ -64,7 +70,7 @@ export interface Service {
   levels: { heading: string; intro: string; items: readonly [Level, Level] };
   /** What happens to the person's data. */
   privacy: readonly string[];
-  faq: readonly Point[];
+  faq: readonly Question[];
   /** The closing section's heading. */
   closing: Headline;
   /** The page's `<title>`, before the site's own suffix. */
@@ -162,6 +168,8 @@ const BRAND_BOOK: Service = {
     {
       title: 'How long does it take?',
       body: 'About 25 minutes for the tests and the interview. Everything is saved as you go, so you can stop and come back.',
+      fiveTests:
+        'About 35 minutes for the five tests at their basic level, then a short interview. Everything is saved as you go, so you can stop and come back.',
     },
     {
       title: 'Who writes it?',
@@ -420,4 +428,15 @@ export function otherServices(id: ServiceId): Service[] {
 /** Where a service, a deliverable or a level stands, with the brand book's switch on or off: `home.ts`' own rule. */
 export function serviceStatus(item: { opens: Opens }, brandBookOn: boolean): ServiceStatus {
   return statusOf(item.opens, brandBookOn);
+}
+
+/**
+ * A service's questions as its page shows them, for the five brand tests' switch as the server read it (`fiveTests`,
+ * `BRAND_TESTS_V2=on`, #680): each answer the five tests change says five, so the page never counts the four first
+ * tests while the five are the brand book's.
+ */
+export function faqOf(service: Pick<Service, 'faq'>, fiveTests: boolean): Point[] {
+  return service.faq.map(({ fiveTests: five, ...question }) =>
+    fiveTests && five !== undefined ? { ...question, body: five } : question,
+  );
 }

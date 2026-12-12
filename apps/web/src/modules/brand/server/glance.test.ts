@@ -2,6 +2,7 @@ import { redirectOf } from '@test/server-helpers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PROFILE, fakeBrandDeps, fakeBrandStore } from '@test/fakes/brand';
 import { visualBook } from '@test/fakes/brand-book';
+import { fakeTestsV2Deps, fakeTestsV2Store, fiveResults } from '@test/fakes/brand-v2';
 import { brandGlanceData } from './glance';
 
 vi.mock('@/shared/supabase/server', () => ({ createServerSupabase: vi.fn() }));
@@ -41,5 +42,27 @@ describe('the brand at a glance for a page (#566)', () => {
     );
     const signedOut = fakeBrandDeps({ requireViewer: () => Promise.reject(new Error('NEXT_REDIRECT /login')) });
     await expect(brandGlanceData('/brand', signedOut)).rejects.toThrow('NEXT_REDIRECT /login');
+  });
+});
+
+describe('the glance’s primary archetype on the five tests, for a page (#680)', () => {
+  const ready = () =>
+    fakeBrandDeps(
+      {},
+      fakeBrandStore({ profile: () => Promise.resolve(READY), currentBook: () => Promise.resolve(visualBook()) }),
+    );
+  const v2 = (on: boolean, sample: boolean, results = fiveResults('basic')) =>
+    fakeTestsV2Deps(fakeTestsV2Store({ resultInput: results.resultInput }), { on: () => on, sample: () => sample });
+
+  it('is the archetype and shadow test’s lead while the five tests are on', async () => {
+    expect((await brandGlanceData('/brand', ready(), v2(true, true)))?.primaryArchetype).toBe('Sample sage');
+  });
+
+  it('is the four’s, reading none of the five, while they are a sample or off', async () => {
+    for (const sample of [true, false]) {
+      const results = fiveResults('basic');
+      expect((await brandGlanceData('/brand', ready(), v2(false, sample, results)))?.primaryArchetype).toBe('The Fox');
+      expect(results.resultInput).not.toHaveBeenCalled();
+    }
   });
 });

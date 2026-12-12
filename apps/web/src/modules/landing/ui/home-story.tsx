@@ -629,7 +629,7 @@ function TrustSection({ brandBook }: { brandBook: boolean }) {
 }
 
 /** The questions people ask first (`#faq`), for the switch: the brand book's only while it is open. */
-function QuestionsSection({ brandBook }: { brandBook: boolean }) {
+function QuestionsSection({ brandBook, fiveTests }: { brandBook: boolean; fiveTests: boolean }) {
   return (
     <Band band="questions" id="faq" labelledBy="faq-title" dark>
       <div className={css.inner}>
@@ -638,7 +638,7 @@ function QuestionsSection({ brandBook }: { brandBook: boolean }) {
           Questions people <em>ask first.</em>
         </h2>
         <div className={css.faq}>
-          {faqFor(brandBook).map(({ q, a, more }) => (
+          {faqFor(brandBook, fiveTests).map(({ q, a, more }) => (
             <details key={q} className={`${css.question} ${css.glass}`}>
               <summary className={css.foldTitle}>
                 <h3>{q}</h3>
@@ -658,8 +658,8 @@ function QuestionsSection({ brandBook }: { brandBook: boolean }) {
 }
 
 /** The last call to action, at dawn (`#start`): the brand book's way in, or an account while it opens soon. */
-function StartSection({ brandBook }: { brandBook: boolean }) {
-  const { title, text } = closingFor(brandBook);
+function StartSection({ brandBook, fiveTests }: { brandBook: boolean; fiveTests: boolean }) {
+  const { title, text } = closingFor(brandBook, fiveTests);
   const { primary, secondary } = homeActions(brandBook);
   return (
     <Band band="start" id="start" labelledBy="start-title" dark className={css.centred}>
@@ -684,8 +684,9 @@ function StartSection({ brandBook }: { brandBook: boolean }) {
 /**
  * Everything on the home page below How it works, for the brand book's switch as the server read it (`BRAND_BOOK`,
  * `modules/landing/server/home.ts`): the four chapters, then the values, privacy, the questions and the first step.
+ * The questions and the first step count the brand book's tests as the five tests' switch says (`fiveTests`, #680).
  */
-export function HomeStory({ brandBook }: { brandBook: boolean }) {
+export function HomeStory({ brandBook, fiveTests = false }: { brandBook: boolean; fiveTests?: boolean }) {
   return (
     <div className={`${css.story} ${HERO_FONT_CLASSES}`}>
       <StoryDefinitions />
@@ -695,8 +696,8 @@ export function HomeStory({ brandBook }: { brandBook: boolean }) {
       <FootprintChapter />
       <ValuesSection />
       <TrustSection brandBook={brandBook} />
-      <QuestionsSection brandBook={brandBook} />
-      <StartSection brandBook={brandBook} />
+      <QuestionsSection brandBook={brandBook} fiveTests={fiveTests} />
+      <StartSection brandBook={brandBook} fiveTests={fiveTests} />
       <HomeDock action={homeActions(brandBook).primary} />
     </div>
   );

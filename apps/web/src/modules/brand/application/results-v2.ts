@@ -112,13 +112,22 @@ export interface FinishedTestV2 {
  * tests' scores and the analyses still feed it. Raters are never read here: their view is the person's to see first.
  */
 export async function finishedTestsV2(store: Pick<TestsV2Store, 'resultInput'>): Promise<FinishedTestV2[]> {
-  const inputs = await Promise.all(
-    TEST_KEYS.map((key) =>
-      store.resultInput(key).catch((error: unknown) => {
-        console.error('brand: a v2 result could not be read', key, error instanceof Error ? error.message : error);
-        return null;
-      }),
-    ),
-  );
-  return inputs.flatMap((input) => (input ? [{ input, result: scoreTestV2(input) }] : []));
+  const finished = await Promise.all(TEST_KEYS.map((key) => finishedTestV2(store, key)));
+  return finished.flatMap((one) => (one ? [one] : []));
+}
+
+/**
+ * One of the five tests, `key`, scored at the level the person finished, as {@link finishedTestsV2} reads each (#680:
+ * the brand glance's archetype reads the archetype and shadow test alone): null before a level of it is finished, or
+ * when it can't be read, which is logged and left out rather than failing the page.
+ */
+export async function finishedTestV2(
+  store: Pick<TestsV2Store, 'resultInput'>,
+  key: TestKey,
+): Promise<FinishedTestV2 | null> {
+  const input = await store.resultInput(key).catch((error: unknown) => {
+    console.error('brand: a v2 result could not be read', key, error instanceof Error ? error.message : error);
+    return null;
+  });
+  return input ? { input, result: scoreTestV2(input) } : null;
 }

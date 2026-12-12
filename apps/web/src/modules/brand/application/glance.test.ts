@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DONE_SESSION, PROFILE, RECORDS, fakeBrandStore } from '@test/fakes/brand';
 import { PALETTE, visualBook } from '@test/fakes/brand-book';
+import { fiveResults } from '@test/fakes/brand-v2';
 import { bookReady, loadGlance } from './glance';
 
 const READY = { ...PROFILE, stage: 'book_ready' };
@@ -70,5 +71,54 @@ describe('loading the brand at a glance (#566)', () => {
     expect(bookReady({ ...PROFILE, stage: 'analysed' })).toBe(false);
     expect(bookReady({ ...PROFILE, stage: 'not-a-stage' })).toBe(false);
     expect(bookReady(null)).toBe(false);
+  });
+});
+
+describe('the glance’s primary archetype on the five tests (#680)', () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  afterEach(() => error.mockClear());
+  const ready = () =>
+    fakeBrandStore({ profile: () => Promise.resolve(READY), currentBook: () => Promise.resolve(visualBook()) });
+  const primaryOf = async (store: ReturnType<typeof fakeBrandStore>, results?: Parameters<typeof loadGlance>[1]) => {
+    const result = await loadGlance(store, results);
+    return result.ok ? result.value?.primaryArchetype : 'failed';
+  };
+
+  it('names the archetype and shadow test’s lead for a person with both, reading nothing of the four', async () => {
+    const store = ready();
+    expect(await primaryOf(store, fiveResults('basic'))).toBe('Sample sage');
+    expect(store.tests).not.toHaveBeenCalled();
+    expect(store.session).not.toHaveBeenCalled();
+  });
+
+  it('names the five’s lead for a person who took only the five', async () => {
+    const store = fakeBrandStore({
+      profile: () => Promise.resolve(READY),
+      currentBook: () => Promise.resolve(visualBook()),
+      tests: () => Promise.resolve([]),
+    });
+    expect(await primaryOf(store, fiveResults('advanced', ['archetype-shadow']))).toBe('Sample sage');
+  });
+
+  it('keeps the four’s for a person who took only the four, while the five are on', async () => {
+    const results = fiveResults('basic', ['personality']);
+    expect(await primaryOf(ready(), results)).toBe('The Fox');
+    expect(results.resultInput).toHaveBeenCalledWith('archetype-shadow');
+  });
+
+  it('reads only the four’s while the five tests are off or a sample (no store given)', async () => {
+    expect(await primaryOf(ready())).toBe('The Fox');
+  });
+
+  it('falls back to the four’s when the five’s result can’t be read, and logs it', async () => {
+    const results = { resultInput: vi.fn(() => Promise.reject(new Error('down'))) };
+    expect(await primaryOf(ready(), results)).toBe('The Fox');
+    expect(error).toHaveBeenCalledWith('brand: a v2 result could not be read', 'archetype-shadow', 'down');
+  });
+
+  it('reads none of the five before the book is ready', async () => {
+    const results = fiveResults('basic');
+    expect(await loadGlance(fakeBrandStore(), results)).toEqual({ ok: true, value: null });
+    expect(results.resultInput).not.toHaveBeenCalled();
   });
 });

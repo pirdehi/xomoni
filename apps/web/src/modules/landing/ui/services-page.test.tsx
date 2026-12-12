@@ -100,6 +100,19 @@ describe('ServicesHubPage', () => {
 });
 
 describe('ServicePage', () => {
+  it('counts the brand book’s time for the five tests while they are on, and the four’s else (#680)', async () => {
+    const user = userEvent.setup();
+    const service = serviceById('brand-book')!;
+    const { unmount } = render(<ServicePage service={service} brandBook={ON} fiveTests />);
+    const questions = region('Questions');
+    await user.click(within(questions).getByText('How long does it take?'));
+    expect(questions).toHaveTextContent('About 35 minutes for the five tests at their basic level');
+    expect(questions).not.toHaveTextContent('25 minutes');
+    unmount();
+    render(<ServicePage service={service} brandBook={ON} />);
+    expect(region('Questions')).toHaveTextContent('About 25 minutes for the tests and the interview');
+  });
+
   it.each(SERVICES)('$name: the template’s sections in order, each named by its heading', (service) => {
     render(<ServicePage service={service} brandBook={ON} />);
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);

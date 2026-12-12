@@ -14,6 +14,8 @@ import { TEST_KEYS } from '../domain/instrument-v2';
 import {
   fiveTestsFinished,
   fourTestsDone,
+  journeyTests,
+  journeyTestsOf,
   latestInterview,
   professionalAnswers,
   readJourney,
@@ -100,5 +102,33 @@ describe('the journey on the five tests (#635)', () => {
     const none = fakeBrandStore();
     expect(await professionalAnswers(none, {})).toEqual({});
     expect(none.session).not.toHaveBeenCalled();
+  });
+});
+
+describe('which tests the journey is on, for the pages that read only the profile (#680)', () => {
+  it('is the four without the five tests’ store (off, or only their sample), reading nothing', async () => {
+    expect(await journeyTests(PROFILE)).toEqual({ five: false, fiveDone: false });
+    expect(journeyTestsOf({ testsV2: [] }, false)).toEqual({ five: false, fiveDone: false });
+  });
+
+  it('is the five, done once each has a finished level, read while the stage is before `tested`', async () => {
+    const all = fiveResults('basic');
+    expect(await journeyTests(PROFILE, all)).toEqual({ five: true, fiveDone: true });
+    expect(all.resultInput).toHaveBeenCalledTimes(5);
+    const four = fiveResults('basic', TEST_KEYS.slice(0, 4));
+    expect(await journeyTests(PROFILE, four)).toEqual({ five: true, fiveDone: false });
+    expect(await journeyTests(null, fiveResults('basic'))).toEqual({ five: true, fiveDone: true });
+  });
+
+  it('reads none of the five once the stage says the tests are done (the four’s, before the switch)', async () => {
+    const results = fiveResults('basic');
+    expect(await journeyTests(TESTED_PROFILE, results)).toEqual({ five: true, fiveDone: false });
+    expect(results.resultInput).not.toHaveBeenCalled();
+  });
+
+  it('reads the journey’s own five when it has them', async () => {
+    const journey = await readJourney(fakeBrandStore(), fiveResults('basic'));
+    expect(journeyTestsOf(journey, true)).toEqual({ five: true, fiveDone: true });
+    expect(journeyTestsOf({ testsV2: journey.testsV2.slice(1) }, true)).toEqual({ five: true, fiveDone: false });
   });
 });

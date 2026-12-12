@@ -156,6 +156,16 @@ describe('the interview’s and the analyses’ pages on the five tests (#635)',
     expect(without.ok && without.data.results).toBeNull();
   });
 
+  it('leads Finish later to the five tests while they are on, and to the four’s page while off (#680)', async () => {
+    const page = await interviewPageData(fakeBrandDeps({}, fiveOnly()), on());
+    expect(page).toMatchObject({ ok: true, data: { testsHref: '/brand/tests/v2' } });
+    const four = await interviewPageData(fakeBrandDeps({}, testedStore({ answered: 2 })), off());
+    expect(four).toMatchObject({ ok: true, data: { testsHref: '/brand/tests' } });
+    const sample = fakeTestsV2Deps(fakeTestsV2Store(), { on: () => false, sample: () => true });
+    const sampled = await interviewPageData(fakeBrandDeps({}, testedStore({ answered: 2 })), sample);
+    expect(sampled).toMatchObject({ ok: true, data: { testsHref: '/brand/tests' } });
+  });
+
   it('keeps the four first tests for the people who took them: their interview opens with the five on', async () => {
     const page = await interviewPageData(fakeBrandDeps({}, testedStore({ answered: 2 })), on(fiveResults('basic', [])));
     expect(page).toMatchObject({ ok: true, data: { testsDone: true, interview: { id: INTERVIEW_ID } } });

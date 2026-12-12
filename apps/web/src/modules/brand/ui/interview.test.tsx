@@ -172,6 +172,11 @@ describe('the interview’s page (#542): a question at a time', () => {
     render(<InterviewFlow interview={view(1)} earlier={0} canRetake={false} />);
     expect(screen.getByRole('link', { name: 'Finish later' })).toHaveAttribute('href', '/brand/tests');
   });
+
+  it('is left for the five tests while they are on (#680)', () => {
+    render(<InterviewFlow interview={view(1)} earlier={0} canRetake={false} testsHref="/brand/tests/v2" />);
+    expect(screen.getByRole('link', { name: 'Finish later' })).toHaveAttribute('href', '/brand/tests/v2');
+  });
 });
 
 describe('the interview’s page (#542): finished', () => {

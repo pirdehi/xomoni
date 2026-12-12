@@ -29,7 +29,7 @@ const validation = (message: string | undefined) =>
 /**
  * The start form, filled in with what `profile` already holds. `started` says the person already agreed to the consent
  * shown now: they may change their answers, or go on to their tests. `fiveTests` says the five tests are on (#617), so
- * the lead announces them rather than the four.
+ * the lead announces them rather than the four, and *Go to your tests* leads to them (#680).
  */
 export function StartForm({
   profile,
@@ -68,7 +68,8 @@ export function StartForm({
         // Multiline from the server on: an automatic layout wraps only once the page runs, widening a phone's page (#575).
         <MessageBar intent="info" layout="multiline">
           <MessageBarBody>
-            {ALREADY_STARTED} <TextLink href={BRAND_ROUTES.tests}>Go to your tests</TextLink>
+            {ALREADY_STARTED}{' '}
+            <TextLink href={fiveTests ? BRAND_ROUTES.testsV2 : BRAND_ROUTES.tests}>Go to your tests</TextLink>
           </MessageBarBody>
         </MessageBar>
       )}

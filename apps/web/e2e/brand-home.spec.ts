@@ -18,7 +18,8 @@ const PRIVACY_LINE =
   'Your answers are kept on Xomoni’s server. Only Xomoni’s technical and support team can view them, to support you and develop the product, and every view is logged. We never sell them or share them with any other company or organisation, unless a court order requires it. They are sent to our AI processor, Z.ai, to write your results. Download or delete them at any time.';
 const BRAND_QUESTIONS = [
   ['What is the brand book?', 'A professional brand book about you, in 20 sections'],
-  ['How long does it take?', 'About 25 minutes for the four short tests'],
+  // The end-to-end build has the five tests on (`BRAND_TESTS_V2=on`), so the page counts five (#680).
+  ['How long does it take?', 'About 35 minutes for the five tests at their basic level'],
   ['Is it a psychological test?', 'such as the IPIP Big Five'],
   ['Who can see my answers?', 'Every view of theirs is logged.'],
   ['Which AI writes it, and where does my data go?', 'sent to Z.ai, our AI processor, to write your results'],
@@ -75,7 +76,7 @@ test.describe('the home page’s way into the brand book (#548)', { tag: '@task-
       'href',
       '/login',
     );
-    await expect(hero(page)).toContainText('Four short tests and an interview, about 25 minutes, saved as you go.');
+    await expect(hero(page)).toContainText('Five tests and an interview, about 35 minutes, saved as you go.');
     // The four questions along the bottom take the place of #560's four facts (#571), which the brand book's section
     // and the questions below still say.
     await expect(hero(page).locator('ol > li')).toHaveText([

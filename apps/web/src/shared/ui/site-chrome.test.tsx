@@ -7,13 +7,18 @@ import { GITHUB_URL, ISSUES_URL, RELEASES_URL, SECURITY_URL } from '@/shared/con
 import { BillingPagesProvider } from './billing-pages';
 import { GithubMark, Logo, SERVICE_MENU, SiteFooter, SiteHeader } from './site-chrome';
 
-// A visitor: the session cookie names no one.
+// A visitor by default: the session cookie names no one. A test can sign someone in, or leave the cookie unread.
+const session = vi.hoisted(() => ({ email: null as string | null | undefined }));
 vi.mock('@/shared/supabase/browser-session', () => ({
-  watchSessionEmail: (onChange: (email: string | null) => void) => {
-    onChange(null);
+  watchSessionEmail: (onChange: (email: string | null, name?: string) => void) => {
+    if (session.email !== undefined) onChange(session.email, '');
     return () => undefined;
   },
 }));
+
+afterEach(() => {
+  session.email = null;
+});
 
 /**
  * A `matchMedia` whose answer to the header's width (960 px and up) the test sets, with listeners it can fire, as a
@@ -298,6 +303,25 @@ describe('SiteHeader', () => {
           .getAllByRole('menuitem')
           .map((item) => [item.textContent, item.getAttribute('href')]),
       ).toEqual(PHONE_MENU);
+    });
+
+    it('offers a signed-in person the Dashboard, never the way in to make an account', async () => {
+      session.email = 'ada@example.com';
+      withHero();
+      render(<SiteHeader hero={HERO} />);
+      const banner = screen.getByRole('banner');
+      expect(await within(banner).findByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/dashboard');
+      expect(within(banner).queryByRole('link', { name: HERO.action.label })).not.toBeInTheDocument();
+      expect(within(banner).queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument();
+    });
+
+    it('holds the way in back while the session is read, so a signed-in person never sees it flash', () => {
+      session.email = undefined;
+      withHero();
+      render(<SiteHeader hero={HERO} />);
+      const banner = screen.getByRole('banner');
+      expect(within(banner).getByTestId('account-loading')).toBeInTheDocument();
+      expect(within(banner).queryByRole('link', { name: HERO.action.label })).not.toBeInTheDocument();
     });
 
     it('stays as on every other page without a hero: no look of its own and no extra call to action', () => {

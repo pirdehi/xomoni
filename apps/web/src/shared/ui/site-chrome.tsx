@@ -24,6 +24,7 @@ import { GITHUB_URL, INSTALL_URL, ISSUES_URL, RELEASES_URL, SECURITY_URL } from 
 import { useBillingPages } from './billing-pages';
 import { HeaderAccount } from './header-account';
 import { ButtonLink } from './links';
+import { useSession } from './use-session';
 
 /**
  * From this width the header's links fit beside the logo; below it they fold into the phone's menu (#242). 960 px since
@@ -401,6 +402,37 @@ const SECTIONS = [
 ] as const;
 
 /**
+ * The hero's way in, as the header's orange pill, for visitors only. A signed-in person, who has an account, sees the
+ * account corner's *Dashboard* instead; so does a page still reading the session, so a signed-in person never sees it
+ * flash. The session only decides what is shown (`useSession`).
+ */
+function HeroWayIn({ action }: { action: HeaderHero['action'] }) {
+  const s = useStyles();
+  const person = useSession();
+  if (person !== null) return null;
+  return (
+    <Link href={action.href} className={s.cta}>
+      {action.label}
+      <span className={s.ctaArrow} aria-hidden>
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          focusable="false"
+        >
+          <path d="M3 8h10M9 4l4 4-4 4" />
+        </svg>
+      </span>
+    </Link>
+  );
+}
+
+/**
  * The *Services* menu (#638), in the journey's order: each service is only its emblem and its name, and the menu
  * lists only the services there are (the founder, 2026-12-11), so it has no line under each name and no link to the
  * hub; a new service is a new row. The addresses and names are `modules/landing/domain/services.ts`' own, which
@@ -476,7 +508,8 @@ function useScrolled(): boolean {
  * enough for the links. Pages of the signed-in app (`app`) show only the account corner.
  *
  * The home page passes its `hero` (#571): the hero starts under the header, the links sit in a pill, the logo's letters
- * are cream, and from 1024 px the hero's way in is an orange pill beside *Sign in*. The home page is painted all the way
+ * are cream, and from 1024 px the hero's way in is an orange pill beside *Sign in*, for visitors only: a signed-in
+ * person has an account already, so the account corner's *Dashboard* is their way in (`HeroWayIn`). The home page is painted all the way
  * down (ADR-0056), so the header keeps the painting's look all the way down, in light and dark alike (#612). At the top
  * of the page there is no bar at all: a deeper sky behind the logo, and the pill, *Sign in* and the menu button in light
  * glass with the hero's ink. Once the page scrolls, a bar of smoked glass, with the pill and the buttons outlined in
@@ -557,26 +590,7 @@ export function SiteHeader({ app = false, hero, bare = false }: { app?: boolean;
             <span className={s.account}>
               <HeaderAccount buttonClassName={button} />
             </span>
-            {hero && (
-              <Link href={hero.action.href} className={s.cta}>
-                {hero.action.label}
-                <span className={s.ctaArrow} aria-hidden>
-                  <svg
-                    width="16"
-                    height="16"
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    focusable="false"
-                  >
-                    <path d="M3 8h10M9 4l4 4-4 4" />
-                  </svg>
-                </span>
-              </Link>
-            )}
+            {hero && <HeroWayIn action={hero.action} />}
           </nav>
         </div>
       </header>

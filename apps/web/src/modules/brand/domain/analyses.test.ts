@@ -19,6 +19,20 @@ import {
 
 const BASIS: AnalysisBasis = {
   sessions: { archetypes: 's-a', 'big-five': 's-b', values: 's-v', professional: 's-p' },
+  testsV2: {},
+  interview: 'i-1',
+};
+
+/** A basis of the five tests (#635): no four, each of the five at a level. */
+const FIVE: AnalysisBasis = {
+  sessions: {},
+  testsV2: {
+    personality: { session: 't-p', level: 'advanced' },
+    'values-why': { session: 't-v', level: 'basic' },
+    'strengths-career': { session: 't-s', level: 'basic' },
+    'archetype-shadow': { session: 't-a', level: 'basic' },
+    'brand-perception': { session: 't-b', level: 'basic' },
+  },
   interview: 'i-1',
 };
 
@@ -67,23 +81,45 @@ describe('an analysis’s content (#542)', () => {
 });
 
 describe('what an analysis was built from (#542)', () => {
-  it('stores the four takes’ sessions and the interview, with the shape’s version', () => {
-    expect(inputsOf(BASIS)).toEqual({ version: INPUTS_VERSION, sessions: BASIS.sessions, interview: 'i-1' });
+  it('stores the four takes’ sessions, the five’s levels and the interview, with the shape’s version', () => {
+    expect(INPUTS_VERSION).toBe(2);
+    expect(inputsOf(BASIS)).toEqual({ version: 2, sessions: BASIS.sessions, tests_v2: {}, interview: 'i-1' });
     expect(readBasis(inputsOf(BASIS))).toEqual(BASIS);
+    expect(inputsOf(FIVE)).toEqual({ version: 2, sessions: {}, tests_v2: FIVE.testsV2, interview: 'i-1' });
+    expect(readBasis(inputsOf(FIVE))).toEqual(FIVE);
+  });
+
+  it('still reads the first shape, the four tests’ (#542), stored before the five tests (#635)', () => {
+    const first = { version: 1, sessions: BASIS.sessions, interview: 'i-1' };
+    expect(readBasis(first)).toEqual(BASIS);
+    expect(sameBasis(readBasis(first) as AnalysisBasis, BASIS)).toBe(true);
+    // The first shape names all four tests.
+    expect(readBasis({ ...first, sessions: { archetypes: 's-a' } })).toBeNull();
   });
 
   it('reads nothing from another shape or version', () => {
     expect(readBasis({})).toBeNull();
     expect(readBasis(null)).toBeNull();
-    expect(readBasis({ ...inputsOf(BASIS), version: 2 })).toBeNull();
-    expect(readBasis({ ...inputsOf(BASIS), sessions: { archetypes: 's-a' } })).toBeNull();
+    expect(readBasis({ ...inputsOf(BASIS), version: 3 })).toBeNull();
     expect(readBasis({ ...inputsOf(BASIS), interview: '' })).toBeNull();
+    expect(readBasis({ ...inputsOf(BASIS), tests_v2: undefined })).toBeNull();
+    expect(readBasis({ ...inputsOf(FIVE), tests_v2: { personality: { session: 't-p', level: 'expert' } } })).toBeNull();
+    expect(readBasis({ ...inputsOf(FIVE), tests_v2: { personality: { session: '', level: 'basic' } } })).toBeNull();
   });
 
-  it('compares two bases by every take and the interview', () => {
+  it('compares two bases by every take, the five’s levels and the interview', () => {
     expect(sameBasis(BASIS, { ...BASIS, sessions: { ...BASIS.sessions } })).toBe(true);
     expect(sameBasis(BASIS, { ...BASIS, interview: 'i-2' })).toBe(false);
     expect(sameBasis(BASIS, { ...BASIS, sessions: { ...BASIS.sessions, values: 's-v2' } })).toBe(false);
+    expect(sameBasis(FIVE, { ...FIVE, testsV2: { ...FIVE.testsV2 } })).toBe(true);
+    // The same take finished again at advanced is a newer result.
+    const advanced = { ...FIVE.testsV2, 'values-why': { session: 't-v', level: 'advanced' as const } };
+    expect(sameBasis(FIVE, { ...FIVE, testsV2: advanced })).toBe(false);
+    // A test of the five finished since, or one missing.
+    expect(sameBasis(BASIS, { ...BASIS, testsV2: { personality: { session: 't-p', level: 'basic' } } })).toBe(false);
+    const { personality: _left, ...fewer } = FIVE.testsV2;
+    expect(sameBasis(FIVE, { ...FIVE, testsV2: fewer })).toBe(false);
+    expect(sameBasis(FIVE, BASIS)).toBe(false);
   });
 });
 

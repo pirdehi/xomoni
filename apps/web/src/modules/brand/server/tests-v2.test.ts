@@ -24,8 +24,10 @@ import {
   startTestV2Work,
   testV2PageData,
   testsV2Message,
+  testsHomePath,
   testsV2PageData,
   testsV2Results,
+  testsV2Switch,
 } from './tests-v2';
 
 vi.mock('@/shared/supabase/server', () => ({ createServerSupabase: vi.fn() }));
@@ -95,6 +97,20 @@ describe('the results reader for the brand book and the coach (#621)', () => {
     const store = fakeTestsV2Store();
     expect(await testsV2Results(fakeTestsV2Deps(store, { on: () => false }))).toBeUndefined();
     expect(await testsV2Results(fakeTestsV2Deps(store))).toBe(store);
+  });
+});
+
+describe('where the tests are, and the switch, for the brand pages (#635)', () => {
+  it('sends a person to the five tests’ overview while they are on, and to the four’s otherwise', () => {
+    expect(testsHomePath(fakeTestsV2Deps(undefined, { on: () => true }))).toBe('/brand/tests/v2');
+    expect(testsHomePath(fakeTestsV2Deps(undefined, { on: () => false }))).toBe('/brand/tests');
+    expect(testsHomePath(fakeTestsV2Deps(undefined, { on: () => false, sample: () => true }))).toBe('/brand/tests');
+  });
+
+  it('reads the switch as on, sample or off', () => {
+    expect(testsV2Switch(fakeTestsV2Deps(undefined, { on: () => true, sample: () => true }))).toBe('on');
+    expect(testsV2Switch(fakeTestsV2Deps(undefined, { on: () => false, sample: () => true }))).toBe('sample');
+    expect(testsV2Switch(fakeTestsV2Deps(undefined, { on: () => false, sample: () => false }))).toBe('off');
   });
 });
 

@@ -4,10 +4,9 @@
 // loses a section or makes one twice: a done section is returned with no call, and one being made elsewhere is
 // `busy`. A failure keeps the gateway's failure kind on its job, never the model's words. The person's book title and
 // the cover, where they put their name, are never sent to the brand AI.
-import { type Journey, readJourney, testsDone } from './journey';
+import { type Journey, professionalAnswers, readJourney, testsDone } from './journey';
 import type { BookAi, BookStore } from './book-ports';
 import type { BrandStore, OneAtATime, RateLimiter } from './ports';
-import { finishedTestsV2 } from './results-v2';
 import type { TestsV2Store } from './tests-v2';
 import { type BrandResult, guard, ok, refused } from './use-cases';
 import { promptInput } from '../domain/ai-input';
@@ -165,28 +164,27 @@ async function sectionInputFor(
   key: BookSectionKey,
 ): Promise<{ input: SectionInput } | { problem: BrandProblem }> {
   const { profile, takes } = journey;
-  if (profile === null || !testsDone(profile, takes)) return { problem: 'tests_needed' };
+  if (profile === null || !testsDone(journey)) return { problem: 'tests_needed' };
   const interview = latestFinished(journey.interviews, journey.finished);
   if (!interview) return { problem: 'interview_needed' };
   const cards = analysisCards(await deps.store.analyses(), null);
   const latest = cards.map((card) => card.latest);
   if (latest.some((summary) => summary === null)) return { problem: 'analyses_needed' };
-  const [records, questionnaire, written, finished] = await Promise.all([
+  const [records, professional, written] = await Promise.all([
     Promise.all(latest.map((summary) => deps.store.analysis(summary?.id ?? ''))),
-    deps.store.session(takes.professional.id),
+    professionalAnswers(deps.store, takes),
     deps.books.writtenSections(bookId),
-    deps.results ? finishedTestsV2(deps.results) : Promise.resolve([]),
   ]);
   const analyses: Partial<Record<AnalysisKind, unknown>> = {};
   ANALYSIS_KINDS.forEach((kind, i) => {
     const record = records[i];
     if (record) analyses[kind] = record.content;
   });
-  const testsV2 = testsV2Input(finished);
+  const testsV2 = testsV2Input(journey.testsV2);
   const base = promptInput({
     profile,
     takes,
-    professional: questionnaire?.answers ?? {},
+    professional,
     interview,
     ...(testsV2 ? { testsV2 } : {}),
   });
@@ -225,7 +223,7 @@ export async function generateSection(
 
 /** {@link generateSection}'s work, one at a time per person. */
 async function makeSection(deps: BookDeps, bookId: string, key: BookSectionKey): Promise<BrandResult<SectionJob>> {
-  const journey = await readJourney(deps.store);
+  const journey = await readJourney(deps.store, deps.results);
   const step = stepBeforeBook(journey.profile);
   if (step !== null) return refused(stepProblem(step));
   const book = await deps.books.latestBook();

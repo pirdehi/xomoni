@@ -4,7 +4,7 @@
 // exchanges as context, and fits the gateway's size cap; the gateway classifies it, answers it and checks the answer.
 // The question and the answer are stored only once the brand AI answered, with the guardrail's verdict; a failure
 // stores nothing, and the person asks again. A person's questions run one at a time and within their rate limit.
-import { type LatestTakes, coachInput } from '../domain/ai-input';
+import { coachInput } from '../domain/ai-input';
 import { ANALYSIS_KINDS, type AnalysisKind, type AnalysisSummary } from '../domain/analyses';
 import {
   COACH_LIMITS,
@@ -22,9 +22,8 @@ import { latestFinished } from '../domain/interview';
 import { aiProblemOf } from '../domain/problems';
 import { testsV2Input } from '../domain/results-ai-v2';
 import { type BrandProfile, hasCurrentConsent } from '../domain/start';
-import { readJourney } from './journey';
+import { professionalAnswers, readJourney } from './journey';
 import type { BrandAi, BrandStore, CoachReply, OneAtATime, RateLimiter } from './ports';
-import { finishedTestsV2 } from './results-v2';
 import type { TestsV2Store } from './tests-v2';
 import { type BrandResult, guard, ok, refused } from './use-cases';
 
@@ -96,12 +95,6 @@ async function analysesContent(store: BrandStore): Promise<Partial<Record<Analys
   return Object.fromEntries(records.flatMap((record) => (record ? [[record.kind, record.content]] : [])));
 }
 
-/** The professional questionnaire's answers of its latest finished take, or none before it is taken. */
-async function professionalAnswers(store: BrandStore, takes: LatestTakes) {
-  const take = takes.professional;
-  return take ? ((await store.session(take.id))?.answers ?? {}) : {};
-}
-
 /** How a reply is shown: the answer, the fixed refusal, or the safe fallback. */
 const kindOf = (reply: CoachReply): CoachEntryKind =>
   reply.guarded === 'refused' ? 'refusal' : reply.guarded === 'unsafe' ? 'safety' : 'answer';
@@ -129,17 +122,16 @@ export async function askCoach(
   return guard(async () => {
     const run = await deps.once(coachKey(userId), async (): Promise<BrandResult<CoachExchange>> => {
       const { store, ai } = deps;
-      const [journey, messages, analyses, book, finished] = await Promise.all([
-        readJourney(store),
+      const [journey, messages, analyses, book] = await Promise.all([
+        readJourney(store, deps.results),
         store.coachMessages(HISTORY_SCAN),
         analysesContent(store),
         store.currentBook(),
-        deps.results ? finishedTestsV2(deps.results) : Promise.resolve([]),
       ]);
       const { profile, takes } = journey;
       if (!hasCurrentConsent(profile) || profile === null) return refused('consent_required');
 
-      const testsV2 = testsV2Input(finished);
+      const testsV2 = testsV2Input(journey.testsV2);
       const input = coachInput({
         profile,
         takes,

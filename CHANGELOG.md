@@ -137,6 +137,12 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
   - The page you are on is marked in the menu, for screen readers too, and the keyboard reaches every place in order.
   - On a phone, the bar at the bottom holds *Roadmap*, *My Brand Book*, *My Tests*, *My Analyses* and *More*, which marks the page you are on. A brand page shows *My brand*'s five places as tabs above it.
 
+- **The roadmap, the interview and *My Analyses* move to the five tests, behind the switch** (#635). While the five tests are on, your roadmap's second step is *Five tests*: each test with its level, basic or advanced, and how far you are, a link to take or continue it and, once a level is finished, *See results*.
+  - The interview opens once each of the five tests has a finished level, and your brand book's analyses, sections and coach read their results. Until then, the interview and *My Analyses* send you to the five tests.
+  - *My Analyses* lists every result: each of the five tests' reports at the level you finished, then the brand book's analyses.
+  - If you took the four earlier tests before the switch, the roadmap lists them under *Your earlier tests* and *My Analyses* keeps their results. If you had finished all four, your interview and brand book carry on as before.
+  - With the five tests shown only as a sample, the roadmap keeps the four tests and links to the five tests' sample results. With the switch off, nothing changes.
+
 - **Links that look like Xomoni when shared** (#513). A link to xomoni.com on LinkedIn, Facebook, X, WhatsApp, Telegram, Slack, Discord, iMessage, Bluesky or Mastodon now shows the page it leads to, with its own title, description and address, instead of the home page's. The home page, /install, /risks, /privacy, /terms, the Services page and each service's page (Brand book, Footprint and Planning) each have a card of their own, 1200 × 630 in Xomoni's new brand: the logotype, the page's headline and its message in the middle, so a square thumbnail keeps them, and the logo's four colours in the corners. The home page's card asks its four questions. The other pages show the home page's card. The site also has a favicon.ico of the new mark. Signed-in pages, the brand book's among them, stay out of search engines.
 
 - **The five tests ask for your consent, offer support when a section weighs on you, and your answers stay yours, behind the switch** (#622, [ADR-0063](docs/adr/0063-the-five-tests-consents-and-the-support-card.md)).

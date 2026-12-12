@@ -1,8 +1,10 @@
 'use client';
 // /brand, Your brand roadmap (#565): the home of xomoni.com after sign-in while the brand book is on. Every step from
 // the goal and consent to the brand book and what it gives, each with what it gives, how long it takes and its status
-// (Done, Now, Next, or Not open yet), the four tests and the three analyses as sub-steps, and one primary button for the
-// step to do now. Once the book is ready: the brand at a glance first (#566's card, or the roadmap's own when the card
+// (Done, Now, Next, or Not open yet), the tests and the three analyses as sub-steps, and one primary button for the
+// step to do now. The tests are the four first ones, or, while the five tests are on, the five with each one's level
+// and progress, and the four the person began before them as their earlier tests (#635); while the five show only
+// their sample, the way to it. Once the book is ready: the brand at a glance first (#566's card, or the roadmap's own when the card
 // has nothing to show), what comes next, then the whole roadmap, done. Mobile first: one column, no sideways scroll at 360 px, touch targets of at
 // least 44 px on a phone. On Fluent UI (ADR-0019).
 import {
@@ -23,6 +25,7 @@ import {
 } from '@fluentui/react-icons';
 import { Fragment, type ReactNode } from 'react';
 import { ButtonLink, TextLink } from '@/shared/ui/links';
+import { LEVEL_NAMES, type RoadmapSampleV2, type RoadmapTestV2 } from '../domain/five-tests';
 import { formatDay } from '../domain/history';
 import {
   type BrandGlance,
@@ -36,15 +39,18 @@ import {
 import { BRAND_ROUTES } from '../domain/routes';
 import { NonClinicalNote, useBrandStyles } from './brand-page';
 import {
+  EARLIER_TESTS_NOTE,
   EXTENSION_OPTIONAL,
   GLANCE_ARCHETYPE_SOURCE,
   GLANCE_NO_ARCHETYPE,
   OVERVIEW_EMPTY,
+  OVERVIEW_EMPTY_FIVE,
   ROADMAP_INCOMPLETE,
   ROADMAP_LEAD,
   ROADMAP_READY_LEAD,
   ROADMAP_TITLE,
   ROADMAP_WHAT_NEXT,
+  SAMPLE_V2_NOTE,
   STEP_SOON,
 } from './content';
 import { RetakeTestButton } from './test-actions';
@@ -208,12 +214,15 @@ function testState(test: RoadmapTest): string {
   return 'Not started';
 }
 
-/** Step 2's four tests, each a sub-step with its state, its result, *Continue* and *Retake*. */
-function TestSubsteps({ tests }: { tests: readonly RoadmapTest[] }) {
+/**
+ * Step 2's four tests, each a sub-step with its state, its result, *Continue* and *Retake*; on the five tests, the four
+ * the person began before them, under `label` (#635).
+ */
+function TestSubsteps({ tests, label = 'Your four tests' }: { tests: readonly RoadmapTest[]; label?: string }) {
   const s = useStyles();
   const b = useBrandStyles();
   return (
-    <ul className={s.subs} aria-label="Your four tests">
+    <ul className={s.subs} aria-label={label}>
       {tests.map((test) => (
         <li key={test.key} className={s.sub}>
           <div className={s.subText}>
@@ -236,6 +245,84 @@ function TestSubsteps({ tests }: { tests: readonly RoadmapTest[] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** What one of the five tests' state says, under its name: the level it is at, and how far (#635). */
+export function testV2State(test: RoadmapTestV2): string {
+  const level = LEVEL_NAMES[test.level];
+  if (test.state === 'in_progress') {
+    const basic = test.finished === 'basic' ? 'Basic done. ' : '';
+    const where = test.progress ? `: ${String(test.progress.answered)} of ${String(test.progress.total)} answered` : '';
+    return `${basic}${level} in progress${where}`;
+  }
+  if (test.state === 'done') return test.doneAt ? `${level} done on ${formatDay(test.doneAt)}` : `${level} done`;
+  return 'Not started';
+}
+
+/** Step 2's five tests (#635), each with its level and progress, its page and, once a level is done, its results. */
+function TestV2Substeps({ tests }: { tests: readonly RoadmapTestV2[] }) {
+  const s = useStyles();
+  const b = useBrandStyles();
+  return (
+    <ul className={s.subs} aria-label="Your five tests">
+      {tests.map((test) => (
+        <li key={test.key} className={s.sub}>
+          <div className={s.subText}>
+            <p className={s.subName}>{test.name}</p>
+            <p className={b.muted}>{testV2State(test)}</p>
+          </div>
+          <div className={s.actions}>
+            <ButtonLink href={test.href} className={s.touch}>
+              {test.state === 'not_started' ? 'Start' : test.state === 'in_progress' ? 'Continue' : 'Open'}
+              <span className={b.visuallyHidden}> {test.name}</span>
+            </ButtonLink>
+            {test.results && (
+              <ButtonLink href={test.results} appearance="subtle" className={s.touch}>
+                See results<span className={b.visuallyHidden}> of {test.name}</span>
+              </ButtonLink>
+            )}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The four first tests a person began before the five (#635): their results kept, and a take in progress. */
+function EarlierTests({ tests }: { tests: readonly RoadmapTest[] }) {
+  const b = useBrandStyles();
+  return (
+    <>
+      <p className={b.muted}>{EARLIER_TESTS_NOTE}</p>
+      <TestSubsteps tests={tests} label="Your earlier tests" />
+    </>
+  );
+}
+
+/** While the five tests show only their sample (#635): the way to it, and each test's sample results. */
+function SampleV2({ sample }: { sample: RoadmapSampleV2 }) {
+  const s = useStyles();
+  const b = useBrandStyles();
+  return (
+    <>
+      <p className={b.muted}>{SAMPLE_V2_NOTE}</p>
+      <div className={s.actions}>
+        <ButtonLink href={sample.href} appearance="subtle" className={s.touch}>
+          See the sample of the five tests
+        </ButtonLink>
+      </div>
+      <ul className={s.subs} aria-label="The five tests’ sample results">
+        {sample.tests.map((test) => (
+          <li key={test.key} className={s.sub}>
+            <p className={s.subName}>{test.name}</p>
+            <ButtonLink href={test.results} appearance="subtle" className={s.touch}>
+              Sample results<span className={b.visuallyHidden}> of {test.name}</span>
+            </ButtonLink>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
@@ -295,6 +382,9 @@ function StepItem({ step }: { step: RoadmapStep }) {
           </p>
         )}
         {step.tests && <TestSubsteps tests={step.tests} />}
+        {step.testsV2 && <TestV2Substeps tests={step.testsV2} />}
+        {step.earlierTests && <EarlierTests tests={step.earlierTests} />}
+        {step.sampleV2 && <SampleV2 sample={step.sampleV2} />}
         {step.analyses && <AnalysisSubsteps analyses={step.analyses} />}
         {step.links.length > 0 && (
           <div className={s.actions}>
@@ -328,7 +418,9 @@ function NowCard({ roadmap }: { roadmap: Roadmap }) {
       <h2 id="roadmap-now-title" className={b.subtitle}>
         {roadmap.started ? 'Your next step' : 'Start here'}
       </h2>
-      <p className={b.text}>{roadmap.started ? now.note : OVERVIEW_EMPTY}</p>
+      <p className={b.text}>
+        {roadmap.started ? now.note : roadmap.testSet === 'five' ? OVERVIEW_EMPTY_FIVE : OVERVIEW_EMPTY}
+      </p>
       {now.href ? (
         <ButtonLink href={now.href} appearance="primary" size="large" className={s.primary}>
           {now.label}

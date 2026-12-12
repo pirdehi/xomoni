@@ -1,8 +1,19 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { type Page, expect } from '@playwright/test';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import {
+  type AnswersV2,
+  type JsonValue,
+  answerV2Problem,
+  levelKeysV2,
+  locateKey,
+  rankCount,
+  rankableCards,
+} from '../../src/modules/brand/domain/answers-v2';
 import { type ConsentScope, currentVersion } from '../../src/modules/brand/domain/consent-v2';
-import { parseInstrumentV2 } from '../../src/modules/brand/domain/instrument-v2';
+import { type PublicInstrumentV2, parseInstrumentV2 } from '../../src/modules/brand/domain/instrument-v2';
+import { parseMyTestV2 } from '../../src/modules/brand/domain/session-v2';
 import { brandPerson, rest, startBrand } from './brand';
 import { hydrated } from './hydration';
 
@@ -141,4 +152,79 @@ export async function postV2Answers(page: Page, body: unknown, origin = new URL(
     headers: { Origin: origin, 'Content-Type': 'application/json' },
     data: typeof body === 'string' ? body : JSON.stringify(body),
   });
+}
+
+// ── The five tests in the journey (#635) ─────────────────────────────────────────────────────────────────────────────
+
+/** Throws a Supabase call's error with what was asked, or gives back its data. */
+function must<T>(what: string, result: { data: T; error: { message: string } | null }): T {
+  if (result.error) throw new Error(`${what}: ${result.error.message}`);
+  return result.data;
+}
+
+/**
+ * A basic-level answer to `key` of `test`, given the answers so far, that the database accepts: a Likert item's top
+ * point (every column's), a choice's first options, a card in the first pile with room (the ranked piles first), the
+ * ranked cards in order, and a few written words. Undefined for what the basic level never asks.
+ */
+function basicAnswer(test: PublicInstrumentV2, key: string, answers: AnswersV2): JsonValue | undefined {
+  const found = locateKey(test, key);
+  if (!found) return undefined;
+  if (found.role === 'rank')
+    return { order: rankableCards(found.part, 'basic', answers).slice(0, rankCount(found.part, 'basic')) };
+  if (found.role !== 'item') return undefined;
+  const { part } = found;
+  switch (part.kind) {
+    case 'likert':
+      return part.columns
+        ? Object.fromEntries(part.columns.map((column) => [column.key, part.scale.max]))
+        : part.scale.max;
+    case 'choice': {
+      const item = part.items.find((candidate) => candidate.key === key);
+      const options = (item?.options ?? part.options ?? []).map((option) => option.key);
+      return options.slice(0, Math.max(1, item?.pick.min ?? 1));
+    }
+    case 'cards': {
+      const ranked = part.rank?.from ?? [];
+      const piles = [...part.piles.map((pile) => pile.key)].sort(
+        (a, b) => Number(ranked.includes(b)) - Number(ranked.includes(a)),
+      );
+      return piles.find((pile) => answerV2Problem(test, 'basic', answers, key, pile) === null);
+    }
+    case 'written':
+      return { text: 'Clear writing that helps people decide.' };
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * Finishes the basic level of the five test `key` as the person whose own client is `client`, the way the test's
+ * pages would, only quicker: starts (or opens) the take, answers every question the basic level asks, each answer
+ * checked as the website checks it, and finishes the level. The take's id.
+ */
+export async function finishV2Basic(client: SupabaseClient, key: string): Promise<string> {
+  const id = must('brand_start_test_v2', await client.rpc('brand_start_test_v2', { key })) as string;
+  const mine = parseMyTestV2(must('brand_my_test_v2', await client.rpc('brand_my_test_v2', { key })));
+  if (!mine) throw new Error(`brand_my_test_v2: no test "${key}"`);
+  const answers: Record<string, JsonValue> = {};
+  for (const item of levelKeysV2(mine.instrument, 'basic')) {
+    const value = basicAnswer(mine.instrument, item, answers);
+    if (value === undefined) continue;
+    const problem = answerV2Problem(mine.instrument, 'basic', answers, item, value);
+    if (problem) throw new Error(`${key}/${item}: ${problem}`);
+    answers[item] = value;
+  }
+  const rows = Object.entries(answers).map(([item_key, value]) => ({ session_id: id, item_key, value }));
+  must(
+    'brand_test_answers',
+    await client.from('brand_test_answers').upsert(rows, { onConflict: 'session_id,item_key' }),
+  );
+  must('brand_complete_test_v2', await client.rpc('brand_complete_test_v2', { session_id: id }));
+  return id;
+}
+
+/** Begins the basic level of the five test `key` as the person, answering nothing; the take's id. */
+export async function beginV2Test(client: SupabaseClient, key: string): Promise<string> {
+  return must('brand_start_test_v2', await client.rpc('brand_start_test_v2', { key })) as string;
 }

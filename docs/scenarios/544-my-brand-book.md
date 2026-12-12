@@ -60,8 +60,8 @@ scenarios are [565-brand-first-website.md](565-brand-first-website.md), and the 
 - Given a person who agreed and began their tests
 - When they open the roadmap from the dashboard's sidebar
 - Then the start is Done and the tests are the current step, with Continue your tests
-- And Continue your tests opens their tests inside the dashboard's menus, with My Tests current in the sidebar's My
-  brand group (#565, #630)
+- And Continue your tests opens their tests, the five while they are on (#635), inside the dashboard's menus, with My
+  Tests current in the sidebar's My brand group (#565, #630)
 - Test: apps/web/e2e/my-brand-book.spec.ts
 
 ## S544-04 · happy

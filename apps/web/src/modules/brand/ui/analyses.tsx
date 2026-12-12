@@ -3,7 +3,9 @@
 // person doesn't have yet are made as the page opens, one after another, each its own request to the brand AI, with
 // its progress shown; a failure in one leaves the others alone and offers *Try again* for that one. Closing the tab
 // loses nothing: an analysis already made is kept, and the page makes the rest when it opens again. After a test or the
-// interview is retaken, *Update my analyses* makes new ones, asking first; the old ones stay.
+// interview is retaken, *Update my analyses* makes new ones, asking first; the old ones stay. While the five tests are
+// on, it is My Analyses (#630, #635): every result too, each test's latest finished level with its report, and the
+// four first tests' results the person had before the five.
 import {
   Badge,
   Button,
@@ -18,6 +20,7 @@ import {
   MessageBarActions,
   MessageBarBody,
   Spinner,
+  makeStyles,
 } from '@fluentui/react-components';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -32,12 +35,20 @@ import {
 } from '../domain/analyses';
 import { formatDay } from '../domain/history';
 import { BRAND_PROBLEM_MESSAGES, type BrandProblem } from '../domain/problems';
+import type { TestResultLink } from '../domain/results-list';
 import { BRAND_ROUTES, analysisPath } from '../domain/routes';
 import { type BrandActionState, generateAnalysis, regenerateAnalysis } from '../server/actions';
 import { callAction } from './action-call';
 import { NonClinicalNote, useBrandStyles } from './brand-page';
 import { GO_TO_BOOK } from './book-content';
-import { ANALYSES_LEAD, ANALYSES_OUTDATED, INTERVIEW_OUTDATED, NOT_A_DIAGNOSIS } from './content';
+import {
+  ANALYSES_LEAD,
+  ANALYSES_OUTDATED,
+  EARLIER_RESULTS_NOTE,
+  INTERVIEW_OUTDATED,
+  NOT_A_DIAGNOSIS,
+  RESULTS_LEAD,
+} from './content';
 import { ProblemBar } from './interview';
 
 /** Whether an analysis is made for the first time, or updated after a retake. */
@@ -52,6 +63,11 @@ type Progress =
   | { readonly state: 'failed'; readonly mode: Mode; readonly message: string; readonly problem?: BrandProblem };
 
 const IDLE: Progress = { state: 'idle' };
+
+/** The results' links grow to a 44 px touch target on a phone or a small tablet (#635). */
+const useResultStyles = makeStyles({
+  touch: { '@media (max-width: 1023.98px)': { minHeight: '44px' } },
+});
 
 /** The kinds to make as the page opens: those the person has none of yet. */
 const missing = (cards: readonly AnalysisCard[]) =>
@@ -168,13 +184,75 @@ function UpdateAnalyses({ disabled, onUpdate }: { disabled: boolean; onUpdate: (
   );
 }
 
-/** The analyses' page. */
+/** What one result says under its test's name: its level for one of the five, and when it was finished. */
+export function resultLine(result: TestResultLink): string {
+  const level = result.levelName ? `${result.levelName} level` : null;
+  const when = result.finishedAt ? `finished on ${formatDay(result.finishedAt)}` : null;
+  if (level && when) return `${level}, ${when}`;
+  if (level) return level;
+  return when ? `Finished on ${formatDay(result.finishedAt ?? '')}` : 'Finished';
+}
+
+/** A list of results, each with its line and its report's link. */
+function ResultList({ results, label }: { results: readonly TestResultLink[]; label: string }) {
+  const s = useBrandStyles();
+  const r = useResultStyles();
+  return (
+    <ul className={s.list} aria-label={label}>
+      {results.map((result) => (
+        <li key={`${result.set}-${result.key}`} className={s.row}>
+          <span className={s.text}>
+            <strong>{result.name}</strong>: {resultLine(result)}
+          </span>
+          <ButtonLink href={result.href} appearance="subtle" className={r.touch}>
+            See results<span className={s.visuallyHidden}> of {result.name}</span>
+          </ButtonLink>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * Every test result (#635): the five tests' finished levels, then the four first tests' results from before the five,
+ * and the way to every test.
+ */
+export function TestResults({ results }: { results: readonly TestResultLink[] }) {
+  const s = useBrandStyles();
+  const five = results.filter((result) => result.set === 'five');
+  const four = results.filter((result) => result.set === 'four');
+  return (
+    <section className={s.card} aria-labelledby="test-results-title">
+      <h2 id="test-results-title" className={s.subtitle}>
+        Your test results
+      </h2>
+      <p className={s.text}>{RESULTS_LEAD}</p>
+      {five.length > 0 && <ResultList results={five} label="Your five tests’ results" />}
+      {four.length > 0 && (
+        <>
+          <p className={s.muted}>{EARLIER_RESULTS_NOTE}</p>
+          <ResultList results={four} label="Your earlier tests’ results" />
+        </>
+      )}
+      <div className={s.row}>
+        <TextLink href={BRAND_ROUTES.testsV2}>See all your tests</TextLink>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * The analyses' page; with `results` (while the five tests are on, #635), every test result after the analyses, as My
+ * Analyses holds them.
+ */
 export function AnalysesOverview({
   cards,
   interviewOutdated,
+  results = null,
 }: {
   cards: readonly AnalysisCard[];
   interviewOutdated: boolean;
+  results?: readonly TestResultLink[] | null;
 }) {
   const s = useBrandStyles();
   const router = useRouter();
@@ -299,6 +377,7 @@ export function AnalysesOverview({
           />
         );
       })}
+      {results && <TestResults results={results} />}
     </>
   );
 }

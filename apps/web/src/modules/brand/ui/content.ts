@@ -58,6 +58,10 @@ export const RETAKE_EXPLAINED =
 export const OVERVIEW_EMPTY =
   'You haven’t started yet. It begins with your goal and four short tests, about 25 minutes in all. Every answer is saved as you give it, so you can stop and come back.';
 
+/** The same on the five tests (#635): before a person starts, what the journey begins with. */
+export const OVERVIEW_EMPTY_FIVE =
+  'You haven’t started yet. It begins with your goal and five tests, each with a free basic level. Every answer is saved as you give it, so you can stop and come back.';
+
 /** The dashboard card's lead, for a person who never started. */
 export const CARD_LEAD =
   'Four short tests and a short interview, then Xomoni’s brand AI writes your 20-section brand book. Start in a few minutes and stop at any time.';
@@ -90,6 +94,14 @@ export const ROADMAP_INCOMPLETE = 'Part of your roadmap couldn’t be loaded. Re
 /** What comes next, once the book is ready: honest that content help isn't open, and what there is today. */
 export const ROADMAP_WHAT_NEXT =
   'Content help on LinkedIn and X isn’t open yet. Until it is, ask your brand coach about your brand, and use X in My Channels to look after your X account.';
+
+/** Over the four first tests a person began before the five (#635): their results are kept. */
+export const EARLIER_TESTS_NOTE =
+  'Your earlier tests, from before the five: your results are kept, and the brand AI reads them too.';
+
+/** While the five tests show only their sample (#635): what the sample is. */
+export const SAMPLE_V2_NOTE =
+  'Coming: five deeper tests, each with a free basic level. Look at a sample of their pages and results: made-up questions and answers, and nothing is saved.';
 
 /** Where the primary archetype comes from, under it in the glance. */
 export const GLANCE_ARCHETYPE_SOURCE = 'From your archetype test, which your archetype analysis is built on.';
@@ -125,6 +137,13 @@ export const INTERVIEW_RETAKE_EXPLAINED =
 /** The analyses' lead. */
 export const ANALYSES_LEAD =
   'Three short analyses from your tests and interview, each one to two pages: your archetype, your personality and your professional profile. Each takes up to a minute to make, and every one is kept.';
+
+/** My Analyses' test results (#635): what they are. */
+export const RESULTS_LEAD =
+  'Each test’s report, from the level you finished last. Your analyses above are built from them and your interview.';
+
+/** Over the four first tests' results a person had before the five (#635). */
+export const EARLIER_RESULTS_NOTE = 'From your earlier tests, taken before the five: your results are kept.';
 
 /** When an analysis is out of date: a test or the interview was retaken since. */
 export const ANALYSES_OUTDATED =

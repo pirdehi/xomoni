@@ -4,7 +4,10 @@ import {
   ALL_TAKEN,
   ANALYSES,
   BASIS,
+  INTERVIEW_DONE,
+  INTERVIEW_ID,
   PROFILE,
+  QUESTIONS,
   TESTED_PROFILE,
   analysisContent,
   analysisRecord,
@@ -14,7 +17,10 @@ import {
   interviewTurns,
   testedStore,
 } from '@test/fakes/brand';
+import { fiveResults } from '@test/fakes/brand-v2';
 import { ANALYSIS_KINDS, inputsOf } from '../domain/analyses';
+import { TEST_KEYS } from '../domain/instrument-v2';
+import { sampleResultInputV2 } from '../domain/sample-results-v2';
 import { BrandError } from '../domain/problems';
 import { loadAnalyses, loadAnalysis, makeAnalysis } from './analyses';
 import { oneAtATime } from './one-at-a-time';
@@ -276,5 +282,74 @@ describe('makeAnalysis (#542)', () => {
     const d = deps(interviewed([], { interviewTurns: () => Promise.resolve(turns) }));
     await makeAnalysis(d, ADA_ID, 'archetype', 'first');
     expect(vi.mocked(d.ai.analysis).mock.calls[0]?.[1].interview).toHaveLength(6);
+  });
+});
+
+describe('the analyses on the five tests (#635)', () => {
+  /** Ada took the five tests (none of the four) and finished her interview, with the analyses of `summaries`. */
+  const fiveOnly = (summaries = [analysisSummary('archetype')], over: Partial<BrandStore> = {}) =>
+    fakeBrandStore({
+      tests: () => Promise.resolve([]),
+      interviewTurns: () => Promise.resolve(interviewTurns(6)),
+      finishedInterviews: () => Promise.resolve([INTERVIEW_DONE]),
+      analyses: () => Promise.resolve(summaries),
+      ...over,
+    });
+
+  it('lists every result while the five are on: the five’s finished levels, then the four’s', async () => {
+    const result = await loadAnalyses(interviewed(), fiveResults('advanced', ['personality', 'values-why']));
+    if (!result.ok) throw new Error('loaded');
+    expect(result.value.results?.map((link) => [link.set, link.key, link.level])).toEqual([
+      ['five', 'personality', 'advanced'],
+      ['five', 'values-why', 'advanced'],
+      ['four', 'archetypes', null],
+      ['four', 'big-five', null],
+      ['four', 'values', null],
+      ['four', 'professional', null],
+    ]);
+  });
+
+  it('lists no results while the five are off: the page is as it was', async () => {
+    const result = await loadAnalyses(interviewed());
+    expect(result).toMatchObject({ ok: true, value: { results: null } });
+  });
+
+  it('counts the tests done with the five alone, and the analyses not out of date when built from them', async () => {
+    const basis = {
+      sessions: {},
+      testsV2: Object.fromEntries(
+        TEST_KEYS.map((key) => [key, { session: sampleResultInputV2(key, 'basic').sessionId, level: 'basic' }]),
+      ),
+      interview: INTERVIEW_ID,
+    };
+    const made = analysisSummary('archetype', { basis });
+    const result = await loadAnalyses(fiveOnly([made]), fiveResults('basic'));
+    expect(result).toMatchObject({ ok: true, value: { testsDone: true, interviewDone: true } });
+    if (!result.ok) throw new Error('loaded');
+    expect(result.value.cards[0]?.outdated).toBe(false);
+    // The same takes finished again at advanced make it out of date.
+    const deeper = await loadAnalyses(fiveOnly([made]), fiveResults('advanced'));
+    expect(deeper.ok && deeper.value.cards[0]?.outdated).toBe(true);
+  });
+
+  it('makes an analysis from the five tests’ readings, and keeps what it was built from', async () => {
+    const store = fiveOnly([]);
+    const d = { ...deps(store), results: fiveResults('basic') };
+    expect(await makeAnalysis(d, ADA_ID, 'personality', 'first')).toMatchObject({ ok: true });
+    const input = vi.mocked(d.ai.analysis).mock.calls[0]?.[1];
+    expect(Object.keys(input?.tests_v2 ?? {})).toEqual([...TEST_KEYS]);
+    expect(input?.interview).toHaveLength(QUESTIONS.length);
+    const saved = vi.mocked(store.saveAnalysis).mock.calls[0]?.[0];
+    expect(saved?.inputs).toMatchObject({ version: 2, sessions: {}, interview: INTERVIEW_ID });
+    expect(Object.keys((saved?.inputs as { tests_v2: object }).tests_v2)).toEqual([...TEST_KEYS]);
+  });
+
+  it('is refused before the five are done, with no call', async () => {
+    const d = { ...deps(fiveOnly([])), results: fiveResults('basic', ['personality']) };
+    expect(await makeAnalysis(d, ADA_ID, 'personality', 'first')).toMatchObject({
+      ok: false,
+      problem: 'tests_needed',
+    });
+    expect(d.ai.analysis).not.toHaveBeenCalled();
   });
 });

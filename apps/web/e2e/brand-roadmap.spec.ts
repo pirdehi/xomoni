@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import { SECTIONS } from '../src/modules/dashboard/domain/sections';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import {
+  FIXTURE_TESTS,
   brandBookOff,
   brandEventsOf,
   brandStageOf,
@@ -27,12 +28,16 @@ import { expect, test } from './support/test';
 
 // Your brand roadmap, the brand-first website (#565, docs/scenarios/565-brand-first-website.md), against the local
 // stack: a sign-in that asks for no page lands home on the roadmap, for every account and at every stage; the roadmap
-// shows each step with what it gives, how long it takes and its status, the four tests and the three analyses as
+// shows each step with what it gives, how long it takes and its status, the tests and the three analyses as
 // sub-steps, and one primary button; once the book is ready, the brand at a glance and what comes next. The menu is
 // brand first (My brand, My Channels, Account), every old address still works, and a phone gets its bar and More with
 // touch targets of 44 px (#630 named the places: Roadmap, My Brand Book, My Tests, My Analyses and More). While the
 // brand book is off, the dashboard is as it was.
-// playwright.config.ts turns the brand book on; a test turns it off for its own browser with the tests' cookie.
+// playwright.config.ts turns the brand book and the five tests on (BRAND_TESTS_V2=on), so step 2 is the five tests
+// (#635): the four first tests a person began are listed under it as their earlier tests, with their results and no
+// Retake. The five tests' own sub-steps are in brand-five-tests-journey.spec.ts; with the five tests off, the four tests'
+// sub-steps with Retake are proven by the unit tests (domain/roadmap.test.ts, ui/roadmap.test.tsx). A test turns the
+// brand book off for its own browser with the tests' cookie.
 
 /** The roadmap's steps, without their sub-steps. */
 const steps = (page: Page) => page.getByRole('region', { name: 'Your roadmap' }).locator('ol > li');
@@ -41,9 +46,13 @@ const steps = (page: Page) => page.getByRole('region', { name: 'Your roadmap' })
 const step = (page: Page, title: string) =>
   steps(page).filter({ has: page.getByRole('heading', { level: 3, name: new RegExp(`^\\d\\. ${title}`) }) });
 
-/** Step 2's four tests. */
+/** Step 2's earlier tests: the four first tests a person began before the five (#635). */
 const tests = (page: Page) =>
-  step(page, 'Four tests').getByRole('list', { name: 'Your four tests' }).getByRole('listitem');
+  step(page, 'Five tests').getByRole('list', { name: 'Your earlier tests' }).getByRole('listitem');
+
+/** Step 2's five tests (#635). */
+const fiveTests = (page: Page) =>
+  step(page, 'Five tests').getByRole('list', { name: 'Your five tests' }).getByRole('listitem');
 
 /** The dashboard's sidebar (exact: the phone's bar is "Dashboard, on a phone"). */
 const sidebar = (page: Page) => page.getByRole('navigation', { name: 'Dashboard', exact: true });
@@ -88,37 +97,36 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
     await expect(steps(page).nth(0)).toHaveAttribute('aria-current', 'step');
     await expect(steps(page).nth(0)).toContainText('Now');
     await expect(steps(page).nth(0)).toContainText('About 2 minutes');
-    await expect(steps(page).nth(1)).toContainText('About 25 minutes in all');
+    await expect(steps(page).nth(1)).toContainText('2. Five tests');
+    await expect(steps(page).nth(1)).toContainText('at the basic level');
     await expect(steps(page).nth(7)).toContainText('Coming next: content help on LinkedIn and X');
     await expect(steps(page).nth(7)).toContainText('Not open yet');
     // A password sign-in is no sign-up: nothing is recorded.
     expect(await brandEventsOf(id)).toEqual([]);
   });
 
-  test('S565-02 a person midway sees each of the four tests with its status, results, Continue and Retake', async ({
+  test('S565-02 a person midway through the four tests sees them as their earlier tests, with results and Continue', async ({
     page,
   }) => {
     const { done, open } = await midwayPerson(page, 'midway');
     await expectRoadmap(page);
-    await expect(tests(page)).toHaveCount(4);
+    await expect(tests(page)).toHaveCount(2);
     await expect(tests(page).nth(0)).toContainText(/^ArchetypesDone on /);
     await expect(tests(page).nth(0).getByRole('link', { name: 'See results of Archetypes' })).toHaveAttribute(
       'href',
       `/brand/tests/${done}/results`,
     );
-    await expect(tests(page).nth(0).getByRole('button', { name: 'Retake Archetypes' })).toBeVisible();
+    await expect(step(page, 'Five tests').getByRole('button', { name: /^Retake/ })).toHaveCount(0);
     await expect(tests(page).nth(1)).toContainText(/In progress: 2 of \d+ answered/);
     await expect(tests(page).nth(1).getByRole('link', { name: 'Continue Personality (Big Five)' })).toHaveAttribute(
       'href',
       `/brand/tests/${open}`,
     );
-    await expect(tests(page).nth(2)).toContainText('ValuesNot started');
-    await expect(tests(page).nth(3)).toContainText('ProfessionalNot started');
     const now = page.getByRole('region', { name: 'Your next step' });
-    await expect(now).toContainText('Step 2 of 7: Four tests');
+    await expect(now).toContainText('Step 2 of 7: Five tests');
     await now.getByRole('link', { name: 'Continue your tests' }).click();
-    await expect(page).toHaveURL(/\/brand\/tests$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Your brand tests' })).toBeVisible();
+    await expect(page).toHaveURL(/\/brand\/tests\/v2$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Before your five tests' })).toBeVisible();
   });
 
   test('S565-03 once the book is ready, home shows the brand at a glance and what comes next', async ({ page }) => {
@@ -244,7 +252,7 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
     await expect(now.getByRole('link', { name: 'Review and agree again' })).toHaveAttribute('href', '/brand/start');
     await expect(tests(page)).toHaveCount(4);
     for (let index = 0; index < 4; index++) await expect(tests(page).nth(index)).toContainText('Done on');
-    await expect(step(page, 'Four tests').getByRole('button', { name: /^Retake/ })).toHaveCount(0);
+    await expect(step(page, 'Five tests').getByRole('button', { name: /^Retake/ })).toHaveCount(0);
   });
 
   test('S565-09 an address under the roadmap or the dashboard that names no page is the site’s 404', async ({
@@ -299,15 +307,15 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
       .getByRole('region', { name: 'Your next step' })
       .getByRole('link', { name: 'Continue your tests' });
     const href = await link.getAttribute('href');
-    expect(href).toBe('/brand/tests');
+    expect(href).toBe('/brand/tests/v2');
     await context.clearCookies();
     await page.goto(href ?? '');
-    await expect(page).toHaveURL(/\/login\?next=%2Fbrand%2Ftests$/);
+    await expect(page).toHaveURL(/\/login\?next=%2Fbrand%2Ftests%2Fv2$/);
     await page.getByRole('textbox', { name: 'Email', exact: true }).fill(email);
     await passwordInput(page).fill(PASSWORD);
     await submit(page, 'Sign in');
-    await expect(page).toHaveURL(/\/brand\/tests$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Your brand tests' })).toBeVisible();
+    await expect(page).toHaveURL(/\/brand\/tests\/v2$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Before your five tests' })).toBeVisible();
   });
 
   test('S565-13 a visitor is sent to sign in first, and back to the roadmap, with nothing recorded', async ({
@@ -336,7 +344,8 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
     await signIn(bob, bobAccount.email, PASSWORD);
     await expectRoadmap(bob);
     await expect(bob.getByRole('region', { name: 'Start here' })).toBeVisible();
-    await expect(tests(bob).nth(0)).toContainText('ArchetypesNot started');
+    await expect(fiveTests(bob).nth(0)).toContainText('PersonalityNot started');
+    await expect(tests(bob)).toHaveCount(0);
     await bob.goto(`/brand/tests/${ada.done}/results`);
     await expect(bob.getByText('This page could not be found.')).toBeVisible();
     await other.close();
@@ -355,7 +364,8 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
     await signIn(page, email, PASSWORD);
     await expectRoadmap(page);
     await expect(page.getByRole('region', { name: 'Start here' })).toBeVisible();
-    await expect(tests(page).nth(0)).toContainText('ArchetypesNot started');
+    await expect(fiveTests(page).nth(0)).toContainText('PersonalityNot started');
+    await expect(tests(page)).toHaveCount(0);
     // The sign-in made no brand profile again.
     expect(await brandStageOf(id)).toBeNull();
   });
@@ -387,8 +397,9 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
     await signIn(page, email, PASSWORD);
     await expectRoadmap(page);
     await expect(page.getByText('0 of 7 steps done')).toBeVisible();
-    for (let index = 0; index < 4; index++) await expect(tests(page).nth(index)).toContainText('Not started');
-    await expect(tests(page).getByRole('link')).toHaveCount(0);
+    await expect(fiveTests(page)).toHaveCount(5);
+    for (let index = 0; index < 5; index++) await expect(fiveTests(page).nth(index)).toContainText('Not started');
+    await expect(tests(page)).toHaveCount(0);
     const analyses = step(page, 'Your analyses').getByRole('listitem');
     await expect(analyses).toHaveText([/Not made yet$/, /Not made yet$/, /Not made yet$/]);
     await expect(step(page, 'Your visual identity')).toContainText('Visual direction section');
@@ -408,22 +419,28 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
     expect(await brandStageOf(id)).toBe('signed_up');
   });
 
-  test('S565-19 Retake from the roadmap asks first: Cancel changes nothing, Retake the test opens a new take', async ({
+  test('S565-19 Retake from an earlier test’s results asks first: Cancel changes nothing, Retake opens a new take', async ({
     page,
   }) => {
     const { id } = await midwayPerson(page, 'retake');
     await expectRoadmap(page);
     const archetypes = tests(page).nth(0);
-    await (await hydrated(archetypes.getByRole('button', { name: 'Retake Archetypes' }))).click();
-    const dialog = page.getByRole('dialog', { name: 'Retake Archetypes?' });
+    await archetypes.getByRole('link', { name: 'See results of Archetypes' }).click();
+    await expect(page).toHaveURL(/\/brand\/tests\/[0-9a-f-]{36}\/results$/);
+    const retake = `Retake ${FIXTURE_TESTS.archetypes}`;
+    await (await hydrated(page.getByRole('button', { name: retake }))).click();
+    const dialog = page.getByRole('dialog', { name: `${retake}?` });
     await expect(dialog).toContainText('Your earlier result is kept');
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog).toBeHidden();
     expect(await sessionsOf(id)).toBe(2);
+    await page.goBack();
+    await expectRoadmap(page);
     await expect(archetypes).toContainText('Done on');
-    await archetypes.getByRole('button', { name: 'Retake Archetypes' }).click();
+    await page.goForward();
+    await (await hydrated(page.getByRole('button', { name: retake }))).click();
     await page
-      .getByRole('dialog', { name: 'Retake Archetypes?' })
+      .getByRole('dialog', { name: `${retake}?` })
       .getByRole('button', { name: 'Retake the test' })
       .click();
     await expect(page).toHaveURL(/\/brand\/tests\/[0-9a-f-]{36}$/);

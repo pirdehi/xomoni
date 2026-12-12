@@ -6,6 +6,8 @@ import type { TestsV2Deps } from '@/modules/brand/server/tests-v2';
 import type { AnswersV2 } from '@/modules/brand/domain/answers-v2';
 import { type ConsentRecord, type ConsentScope, currentVersion } from '@/modules/brand/domain/consent-v2';
 import { SAMPLE_PUBLIC_TEST } from '@/modules/brand/domain/sample-test-v2';
+import { sampleResultInputV2 } from '@/modules/brand/domain/sample-results-v2';
+import { type Level, TEST_KEYS, type TestKey } from '@/modules/brand/domain/instrument-v2';
 import type { MyTestV2, TakeV2, TestV2Listing } from '@/modules/brand/domain/session-v2';
 import { ADA_ID, PROFILE } from './brand';
 
@@ -109,5 +111,17 @@ export function fakeTestsV2Deps(
     store: () => Promise.resolve(store),
     access: { advancedAccess: () => Promise.resolve('active') },
     ...overrides,
+  };
+}
+
+/**
+ * The five tests' results reader (#621) for the journey (#635): each of `keys` (all five by default) finished at
+ * `level`, the sample's made-up take, and none of the others.
+ */
+export function fiveResults(level: Level = 'basic', keys: readonly TestKey[] = TEST_KEYS) {
+  return {
+    resultInput: vi.fn((key: string) =>
+      Promise.resolve(keys.includes(key as TestKey) ? sampleResultInputV2(key as TestKey, level) : null),
+    ),
   };
 }

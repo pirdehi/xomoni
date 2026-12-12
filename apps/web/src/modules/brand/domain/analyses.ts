@@ -1,10 +1,12 @@
 // The three analyses (#542): the archetype, personality and professional analyses, each one to two pages of the brand
 // book's blocks, made by the brand AI once the interview is done. Every analysis is kept (`brand_analyses`): updating
 // one after a retake adds a new one. Each names what it was built from (`inputs`): the finished take of each test and
-// the interview, so the page can tell when a newer take or interview makes it out of date. Pure.
+// the interview, so the page can tell when a newer take or interview makes it out of date. Since the five tests (#635),
+// the takes are the four first tests' a person took and the five's finished levels. Pure.
 import { z } from 'zod';
 import { BLOCK_LIMITS, type Block, blockSchema } from './blocks';
 import { INSTRUMENT_KEYS, type InstrumentKey } from './instrument';
+import { LEVELS, type Level, TEST_KEYS, type TestKey } from './instrument-v2';
 import { plainText } from './text';
 
 /** The three analyses, in the order the page shows and makes them (`brand_analyses.kind`). */
@@ -58,44 +60,110 @@ export function parseAnalysisContent(value: unknown, kind: AnalysisKind): Analys
   return result.success && result.data.key === kind ? result.data : null;
 }
 
+/** One of the five tests' takes an analysis was built from (#635): the take, and the level of it that was finished. */
+export interface TakeLevel {
+  readonly session: string;
+  readonly level: Level;
+}
+
 /**
- * What an analysis was built from: the finished take of each of the four tests (a test's result is kept under its
- * session's id) and the interview (its first question's id).
+ * What an analysis was built from: the finished take of each of the four first tests the person took (a test's result
+ * is kept under its session's id), each of the five tests' finished take with its level (#635), and the interview (its
+ * first question's id).
  */
 export interface AnalysisBasis {
-  readonly sessions: Readonly<Record<InstrumentKey, string>>;
+  readonly sessions: Readonly<Partial<Record<InstrumentKey, string>>>;
+  readonly testsV2: Readonly<Partial<Record<TestKey, TakeLevel>>>;
   readonly interview: string;
 }
 
-/** The version of {@link inputsOf}'s shape, kept with it so a later shape can still be read. */
-export const INPUTS_VERSION = 1;
+/**
+ * The version of {@link inputsOf}'s shape, kept with it so a later shape can still be read: 1, the four tests (#542);
+ * 2, the four tests taken and the five's levels (#635).
+ */
+export const INPUTS_VERSION = 2;
 
-/** An analysis's inputs as `brand_save_analysis` stores them: `{ version, sessions: { <test>: <session id> }, interview }`. */
-export function inputsOf(basis: AnalysisBasis): {
-  version: number;
-  sessions: Record<InstrumentKey, string>;
-  interview: string;
-} {
-  return { version: INPUTS_VERSION, sessions: { ...basis.sessions }, interview: basis.interview };
+/**
+ * An analysis's inputs as `brand_save_analysis` stores them: the takes by test, the five's with their level. A type,
+ * not an interface, so it is a JSON object the store takes as it is.
+ */
+export type AnalysisInputs = {
+  readonly version: number;
+  readonly sessions: Partial<Record<InstrumentKey, string>>;
+  readonly tests_v2: Partial<Record<TestKey, TakeLevel>>;
+  readonly interview: string;
+};
+
+/**
+ * An analysis's inputs as `brand_save_analysis` stores them: `{ version: 2, sessions: { <test>: <session id> },
+ * tests_v2: { <test>: { session, level } }, interview }`.
+ */
+export function inputsOf(basis: AnalysisBasis): AnalysisInputs {
+  return {
+    version: INPUTS_VERSION,
+    sessions: { ...basis.sessions },
+    tests_v2: { ...basis.testsV2 },
+    interview: basis.interview,
+  };
 }
 
-const basisSchema = z.object({
-  version: z.literal(INPUTS_VERSION),
-  sessions: z.object(Object.fromEntries(INSTRUMENT_KEYS.map((key) => [key, z.string().min(1)]))),
-  interview: z.string().min(1),
+const sessionId = z.string().min(1);
+
+/** The first shape (#542): every one of the four tests' sessions. */
+const basisV1 = z.object({
+  version: z.literal(1),
+  sessions: z.object(Object.fromEntries(INSTRUMENT_KEYS.map((key) => [key, sessionId]))),
+  interview: sessionId,
 });
+
+/** Since #635: the four tests taken, and the five's takes with their levels. */
+const basisV2 = z.object({
+  version: z.literal(2),
+  sessions: z.object(Object.fromEntries(INSTRUMENT_KEYS.map((key) => [key, sessionId.optional()]))),
+  tests_v2: z.object(
+    Object.fromEntries(
+      TEST_KEYS.map((key) => [key, z.object({ session: sessionId, level: z.enum(LEVELS) }).optional()]),
+    ),
+  ),
+  interview: sessionId,
+});
+
+/** Only the entries with a value, so an absent test and one left undefined read the same. */
+function present<T>(record: Readonly<Record<string, T | undefined>>): Record<string, T> {
+  return Object.fromEntries(Object.entries(record).filter((entry): entry is [string, T] => entry[1] !== undefined));
+}
 
 /** The basis an analysis's stored inputs name, or null when they are in a shape this version doesn't read. */
 export function readBasis(inputs: unknown): AnalysisBasis | null {
-  const result = basisSchema.safeParse(inputs);
-  if (!result.success) return null;
-  const sessions = result.data.sessions as Record<InstrumentKey, string>;
-  return { sessions, interview: result.data.interview };
+  const first = basisV1.safeParse(inputs);
+  if (first.success)
+    return {
+      sessions: first.data.sessions,
+      testsV2: {},
+      interview: first.data.interview,
+    };
+  const second = basisV2.safeParse(inputs);
+  if (!second.success) return null;
+  return {
+    sessions: present(second.data.sessions),
+    testsV2: present(second.data.tests_v2),
+    interview: second.data.interview,
+  };
 }
 
-/** Whether two bases name the same takes and the same interview. */
+/** Whether two bases name the same takes (the five's at the same level) and the same interview. */
 export function sameBasis(a: AnalysisBasis, b: AnalysisBasis): boolean {
-  return a.interview === b.interview && INSTRUMENT_KEYS.every((key) => a.sessions[key] === b.sessions[key]);
+  return (
+    a.interview === b.interview &&
+    INSTRUMENT_KEYS.every((key) => a.sessions[key] === b.sessions[key]) &&
+    TEST_KEYS.every((key) => {
+      const one = a.testsV2[key];
+      const other = b.testsV2[key];
+      return one === undefined || other === undefined
+        ? one === other
+        : one.session === other.session && one.level === other.level;
+    })
+  );
 }
 
 /** One stored analysis, as the list reads it: without its content. */

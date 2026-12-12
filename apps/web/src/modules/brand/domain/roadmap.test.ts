@@ -11,7 +11,11 @@ import {
   SESSIONS,
   analysisSummary,
 } from '@test/fakes/brand';
+import { V2_LISTING, myV2Test, v2Take } from '@test/fakes/brand-v2';
+import { FIVE_TEST_NAMES, type FiveTestRead } from './five-tests';
 import { testCards } from './history';
+import { TEST_KEYS } from './instrument-v2';
+import type { TakeV2 } from './session-v2';
 import type { BrandProfile } from './start';
 import { journey } from './journey';
 import {
@@ -249,5 +253,109 @@ describe('the primary archetype (#565)', () => {
     expect(latestArchetypeTake(testCards(ACTIVE, RECORDS))).toBe(SESSIONS.second);
     expect(latestArchetypeTake(testCards(ACTIVE, []))).toBeNull();
     expect(latestArchetypeTake(null)).toBeNull();
+  });
+});
+
+describe('the roadmap’s tests step under each state of the five tests’ switch (#635)', () => {
+  const FIVE = { five: true, fiveDone: false } as const;
+  /** The five tests, each read with `take` (none by default). */
+  const fiveReads = (take: TakeV2 | null = null): FiveTestRead[] =>
+    TEST_KEYS.map((key) => ({ listing: { ...V2_LISTING, key }, test: myV2Test(take) }));
+  const cards = testCards(ACTIVE, RECORDS);
+  const testsStep = (map: ReturnType<typeof roadmap>) => map.steps.find((step) => step.id === 'tests');
+
+  it('off: nothing changes, the four tests as before, with no five and no sample', () => {
+    const off = roadmap(journey(at('testing')), { ...NOTHING, cards, testsSwitch: 'off' });
+    const unset = roadmap(journey(at('testing')), { ...NOTHING, cards });
+    expect(off).toEqual(unset);
+    expect(off.testSet).toBe('four');
+    const step = testsStep(off);
+    expect(step).toMatchObject({ title: 'Four tests', href: '/brand/tests', testsV2: null, earlierTests: null });
+    expect(step?.sampleV2).toBeNull();
+    expect(step?.tests?.map((test) => test.key)).toEqual(['archetypes', 'big-five', 'values', 'professional']);
+    expect(step?.time).toBe(ROADMAP_COPY.tests.time);
+  });
+
+  it('sample: the four tests stay the journey, with the way to the five’s sample and each one’s sample results', () => {
+    const map = roadmap(journey(at('testing')), { ...NOTHING, cards, testsSwitch: 'sample', testsV2: null });
+    expect(map.testSet).toBe('four');
+    const step = testsStep(map);
+    expect(step).toMatchObject({ title: 'Four tests', href: '/brand/tests', testsV2: null, earlierTests: null });
+    expect(step?.tests).toHaveLength(4);
+    expect(step?.sampleV2?.href).toBe('/brand/tests/v2/sample');
+    expect(step?.sampleV2?.tests.map((test) => test.results)).toEqual(
+      TEST_KEYS.map((key) => `/brand/tests/v2/sample/results?test=${key}&level=basic`),
+    );
+    // Only step 2 points to the sample.
+    expect(map.steps.filter((one) => one.sampleV2 !== null)).toHaveLength(1);
+  });
+
+  it('on: step 2 is the five tests, each with its level, progress, test page and results', () => {
+    const reads = fiveReads(v2Take({ status: 'completed', completedAt: '2026-12-09T10:00:00Z' }));
+    const map = roadmap(journey(at('testing'), undefined, FIVE), { ...NOTHING, testsV2: reads, testsSwitch: 'on' });
+    expect(map.testSet).toBe('five');
+    const step = testsStep(map);
+    expect(step).toMatchObject({ title: 'Five tests', status: 'now', href: '/brand/tests/v2', tests: null });
+    expect(step?.gives).toMatch(/free basic level/);
+    expect(step?.time).toBe('About 30 minutes in all at the basic level');
+    expect(step?.sampleV2).toBeNull();
+    expect(step?.testsV2?.map((test) => [test.name, test.finished, test.results])).toEqual(
+      TEST_KEYS.map((key) => [FIVE_TEST_NAMES[key], 'basic', `/brand/tests/v2/${key}/results`]),
+    );
+    expect(map.now).toMatchObject({ label: 'Continue your tests', href: '/brand/tests/v2' });
+    expect(map.steps.filter((one) => one.testsV2 !== null)).toHaveLength(1);
+  });
+
+  it('on: the five each finished lead on to the interview, the step done', () => {
+    const reads = fiveReads(v2Take({ status: 'completed' }));
+    const map = roadmap(journey(at('testing'), undefined, { five: true, fiveDone: true }), {
+      ...NOTHING,
+      testsV2: reads,
+      testsSwitch: 'on',
+    });
+    expect(statuses(map).slice(0, 3)).toEqual(['done', 'done', 'now']);
+    expect(map.nowNumber).toBe(3);
+    expect(map.now).toMatchObject({ label: 'Start your interview', href: '/brand/interview' });
+  });
+
+  it('on: the four first tests a person began before the switch follow as earlier tests, results kept, no retake', () => {
+    const map = roadmap(journey(at('testing'), undefined, FIVE), {
+      ...NOTHING,
+      cards,
+      testsV2: fiveReads(),
+      testsSwitch: 'on',
+    });
+    const earlier = testsStep(map)?.earlierTests ?? [];
+    // Ada retakes the archetypes (two finished, one open) and began the questionnaire; she never began the other two.
+    expect(earlier.map((test) => [test.key, test.state])).toEqual([
+      ['archetypes', 'in_progress'],
+      ['professional', 'in_progress'],
+    ]);
+    expect(earlier.every((test) => !test.retake)).toBe(true);
+    expect(earlier[0]?.results).toBe(`/brand/tests/${SESSIONS.second}/results`);
+    expect(earlier[0]?.resume).toBe(`/brand/tests/${SESSIONS.open}`);
+    // A person who took the four before the switch keeps step 2 done.
+    const tested = roadmap(journey(at('tested'), undefined, FIVE), {
+      ...NOTHING,
+      cards: testCards(ACTIVE, ALL_TAKEN),
+      testsV2: fiveReads(),
+      testsSwitch: 'on',
+    });
+    expect(testsStep(tested)?.status).toBe('done');
+    expect(testsStep(tested)?.earlierTests).toHaveLength(4);
+  });
+
+  it('on: no earlier tests for a person who began none, and the five left out when they couldn’t be read', () => {
+    const fresh = roadmap(journey(at('started'), undefined, FIVE), {
+      ...NOTHING,
+      cards: testCards(ACTIVE, []),
+      testsV2: null,
+      testsSwitch: 'on',
+    });
+    const step = testsStep(fresh);
+    expect(step?.earlierTests).toBeNull();
+    expect(step?.testsV2).toBeNull();
+    expect(step?.tests).toBeNull();
+    expect(step?.time).toBe('A few minutes each at the basic level');
   });
 });

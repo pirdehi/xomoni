@@ -24,6 +24,7 @@ import {
 import { BRAND_PROBLEM_MESSAGES, type BrandProblem, LOAD_FAILED_MESSAGE } from '../domain/problems';
 import { BRAND_ROUTES, testV2Path } from '../domain/routes';
 import { type TestsConsentState, hasCurrentConsentV2 } from '../domain/consent-v2';
+import type { TestsV2Switch } from '../domain/five-tests';
 import { hasCurrentConsent } from '../domain/start';
 import { createSupabaseTestsV2Store } from '../infrastructure/supabase-tests-v2-store';
 import type { BrandViewer } from './access';
@@ -125,6 +126,21 @@ export async function testsV2Results(
   deps: TestsV2Deps = testsV2Deps,
 ): Promise<Pick<TestsV2Store, 'resultInput'> | undefined> {
   return deps.on() ? deps.store() : undefined;
+}
+
+/**
+ * Where the person's tests are (#635): the five tests' overview while they are on, else the four's. Where the brand
+ * pages send a person whose tests aren't done yet, such as the interview's page before them (#542).
+ */
+export function testsHomePath(deps: Pick<TestsV2Deps, 'on'> = testsV2Deps): string {
+  return deps.on() ? BRAND_ROUTES.testsV2 : BRAND_ROUTES.tests;
+}
+
+/**
+ * The five tests' switch as the brand pages read it (#635): `on`, `sample` (their synthetic sample only) or `off`.
+ */
+export function testsV2Switch(deps: Pick<TestsV2Deps, 'on' | 'sample'> = testsV2Deps): TestsV2Switch {
+  return deps.on() ? 'on' : deps.sample() ? 'sample' : 'off';
 }
 
 /** The sample's check: the brand book on for this request, and the sample or the tests on; else the site's 404. */

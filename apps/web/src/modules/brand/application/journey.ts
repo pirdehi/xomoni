@@ -1,46 +1,87 @@
-// Where a person is on the way to their analyses (#542), read once for the interview's and the analyses' use cases:
-// their profile, the latest finished take of each test, every interview and the ones they finished. Read from the
-// store as the person, so it is only ever their own.
-import { type LatestTakes, allFourTaken, latestTakes } from '../domain/ai-input';
+// Where a person is on the way to their analyses (#542), read once for the interview's, the analyses', the book's and
+// the coach's use cases: their profile, the latest finished take of each of the four tests, every interview and the
+// ones they finished, and, while the five tests are on (#635), each of the five they finished a level of, scored. Read
+// from the stores as the person, so it is only ever their own.
+import { type LatestTakes, allFourTaken, latestTakes, takenAt } from '../domain/ai-input';
+import type { Answers } from '../domain/answers';
+import { allFiveFinished } from '../domain/five-tests';
 import type { TestRecord } from '../domain/history';
 import type { InstrumentKey } from '../domain/instrument';
 import { type FinishedInterview, type Interview, splitInterviews } from '../domain/interview';
 import { isBrandStage, stageRank } from '../domain/stages';
 import type { BrandProfile } from '../domain/start';
 import type { BrandStore } from './ports';
+import { type FinishedTestV2, finishedTestsV2 } from './results-v2';
+import type { TestsV2Store } from './tests-v2';
 
 /** A person's journey so far, as the interview and the analyses need it. */
 export interface Journey {
   readonly profile: BrandProfile | null;
-  /** The latest finished take of each test. */
+  /** The latest finished take of each of the four tests. */
   readonly takes: LatestTakes;
   /** Every interview, oldest first. */
   readonly interviews: readonly Interview[];
   /** The interviews they finished. */
   readonly finished: readonly FinishedInterview[];
+  /**
+   * Each of the five tests the person finished a level of, scored (#621), while the five tests are on (#635); empty
+   * while they are off.
+   */
+  readonly testsV2: readonly FinishedTestV2[];
 }
 
-/** Reads the person's journey from the store, in parallel. */
-export async function readJourney(store: BrandStore): Promise<Journey> {
-  const [profile, records, turns, finished] = await Promise.all([
+/**
+ * Reads the person's journey from the store, in parallel; with `results` (the five tests' store, given only while
+ * `BRAND_TESTS_V2` is on), the five tests they finished a level of too.
+ */
+export async function readJourney(store: BrandStore, results?: Pick<TestsV2Store, 'resultInput'>): Promise<Journey> {
+  const [profile, records, turns, finished, testsV2] = await Promise.all([
     store.profile(),
     store.tests(),
     store.interviewTurns(),
     store.finishedInterviews(),
+    results ? finishedTestsV2(results) : Promise.resolve([]),
   ]);
-  return { profile, takes: latestTakes(records), interviews: splitInterviews(turns), finished };
+  return { profile, takes: latestTakes(records), interviews: splitInterviews(turns), finished, testsV2 };
 }
 
 /**
- * Whether the four tests are done, so the interview may begin: the person's stage is `tested` or later, and each of
- * the four tests has a finished take to build on.
+ * Whether the four first tests are done: the person's stage is `tested` or later, and each of the four has a finished
+ * take to build on. People who took them before the five tests (#635) go on to the interview with them.
  */
-export function testsDone(
+export function fourTestsDone(
   profile: BrandProfile | null,
   takes: LatestTakes,
 ): takes is Record<InstrumentKey, TestRecord> {
   const reached = profile !== null && isBrandStage(profile.stage) && stageRank(profile.stage) >= stageRank('tested');
   return reached && allFourTaken(takes);
+}
+
+/** Whether each of the five tests has a finished level (#635), from the journey's scored five. */
+export function fiveTestsFinished(journey: Pick<Journey, 'testsV2'>): boolean {
+  return allFiveFinished(journey.testsV2.map((finished) => finished.result.test));
+}
+
+/**
+ * Whether the tests are done, so the interview may begin: the five tests each finished at a level, while they are on
+ * (#635), or the four first tests, for everyone who took them.
+ */
+export function testsDone(journey: Pick<Journey, 'profile' | 'takes' | 'testsV2'>): boolean {
+  return fiveTestsFinished(journey) || fourTestsDone(journey.profile, journey.takes);
+}
+
+/**
+ * When each test the journey builds on was last finished, the four's and the five's (#635): a test finished after the
+ * latest interview began allows a retake of it, and says the analyses could use a new interview.
+ */
+export function testsTakenAt(journey: Pick<Journey, 'takes' | 'testsV2'>): (string | null)[] {
+  return [...takenAt(journey.takes), ...journey.testsV2.map((finished) => finished.input.completedAt)];
+}
+
+/** The professional questionnaire's answers in its latest finished take, or none before one (#635: the five's people). */
+export async function professionalAnswers(store: BrandStore, takes: LatestTakes): Promise<Answers> {
+  const take = takes.professional;
+  return take ? ((await store.session(take.id))?.answers ?? {}) : {};
 }
 
 /** The person's latest interview, finished or not, or null before the first. */

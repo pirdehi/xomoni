@@ -2,8 +2,20 @@
 // to the brand book and what it gives, then what comes next, each with what it gives the person, how long it takes and
 // where they are with it, read from the journey (`journey.ts`), their tests, their analyses and their book. The visual
 // identity and the 90-day plan are milestones inside the book: what the book will give until it is ready, then links to
-// its sections. Content help on LinkedIn and X is said honestly to be not open yet. Pure.
+// its sections. Content help on LinkedIn and X is said honestly to be not open yet. While `BRAND_TESTS_V2` is on, step
+// 2 is the five tests (#635), each with its level and progress, its test page (#617) and its results (#621), and the
+// four first tests a person began before the switch follow as their earlier tests, results kept; while it is `sample`,
+// step 2 stays the four and points to the five's sample. Pure.
 import { ANALYSIS_KINDS, ANALYSIS_NAMES, type AnalysisKind, type AnalysisSummary } from './analyses';
+import {
+  type FiveTestRead,
+  type RoadmapSampleV2,
+  type RoadmapTestV2,
+  type TestsV2Switch,
+  fiveTestsTime,
+  roadmapSampleV2,
+  roadmapTestsV2,
+} from './five-tests';
 import type { TestCard } from './history';
 import { ARCHETYPES_KEY, INSTRUMENT_KEYS, type InstrumentKey } from './instrument';
 import type { Journey, NextStep } from './journey';
@@ -88,8 +100,20 @@ export interface RoadmapStep {
   readonly href: string | null;
   /** More links, such as a milestone's section of the book once it is ready. */
   readonly links: readonly RoadmapLink[];
-  /** Step 2's four tests, each a sub-step; null on every other step, or when the tests couldn't be read. */
+  /**
+   * Step 2's four tests, each a sub-step; null on every other step, on the five tests (#635), or when the tests
+   * couldn't be read.
+   */
   readonly tests: readonly RoadmapTest[] | null;
+  /** Step 2's five tests while they are on (#635); null on every other step, on the four, or when unreadable. */
+  readonly testsV2: readonly RoadmapTestV2[] | null;
+  /**
+   * On the five tests, the four first tests the person began before the switch, each with its result or the take in
+   * progress, never a retake (#635); null on every other step, on the four, or when they began none.
+   */
+  readonly earlierTests: readonly RoadmapTest[] | null;
+  /** While the five tests' switch is `sample`, step 2's pointer to their sample (#635); null otherwise. */
+  readonly sampleV2: RoadmapSampleV2 | null;
   /** Step 4's three analyses; null on every other step, or when they couldn't be read. */
   readonly analyses: readonly RoadmapAnalysis[] | null;
   /** A milestone inside the brand book (steps 6 and 7), not a step of its own to take. */
@@ -119,6 +143,8 @@ export interface BrandGlance {
 
 /** The person's roadmap: every step, the one button for the step to do now, and the glance once the book is ready. */
 export interface Roadmap {
+  /** Which tests step 2 is: the four first tests, or the five while they are on (#635). */
+  readonly testSet: 'four' | 'five';
   /** Whether they gave their goal and consent at least once. */
   readonly started: boolean;
   /** Whether the brand book is ready: every step but what comes next is done. */
@@ -134,6 +160,10 @@ export interface Roadmap {
 /** What the roadmap reads besides the journey. Each is null when it couldn't be read: the roadmap leaves it out. */
 export interface RoadmapInputs {
   readonly cards: readonly TestCard[] | null;
+  /** The five tests with the person's takes, read while they are on (#635); null otherwise or when unreadable. */
+  readonly testsV2?: readonly FiveTestRead[] | null;
+  /** The five tests' switch (#635); off when not given. */
+  readonly testsSwitch?: TestsV2Switch;
   readonly analyses: readonly AnalysisSummary[] | null;
   /** The primary archetype from the archetype test's latest result, read once the book is ready. */
   readonly primary: Archetype | null;
@@ -203,11 +233,27 @@ export const ROADMAP_COPY: Readonly<Record<RoadmapStepId, StepCopy>> = {
   },
 };
 
+/**
+ * Step 2's words on the five tests (#635), with how long their basic levels take from the tests' own minutes when they
+ * could be read.
+ */
+export function fiveTestsCopy(reads: readonly FiveTestRead[] | null | undefined): StepCopy {
+  return {
+    title: 'Five tests',
+    gives:
+      'Your personality, your values and why, your strengths and career, your archetype and shadow, and how others see your brand: what your brand is built on. Each has a free basic level, and an advanced level that goes deeper. Each answer is saved as you give it.',
+    time: fiveTestsTime(reads ? reads.map((read) => read.listing) : null),
+  };
+}
+
 /** Each milestone's link once the book is ready. */
 const MILESTONE_LINKS: Readonly<Record<'visual' | 'plan', string>> = {
   visual: 'See your visual identity',
   plan: 'See your 90-day plan',
 };
+
+/** A step without tests: every step but step 2. */
+const NO_TESTS = { tests: null, testsV2: null, earlierTests: null, sampleV2: null } as const;
 
 const STATUS_OF: Readonly<Record<'done' | 'current' | 'upcoming', RoadmapStatus>> = {
   done: 'done',
@@ -233,6 +279,15 @@ export function roadmapTests(cards: readonly TestCard[], consent: boolean): Road
       retake: state === 'done' && consent,
     };
   });
+}
+
+/**
+ * The four first tests a person began before the five (#635): each one begun or finished, with its result and the take
+ * in progress, never a retake, as the five take their place. Null when they began none.
+ */
+export function earlierTests(cards: readonly TestCard[]): RoadmapTest[] | null {
+  const begun = roadmapTests(cards, false).filter((test) => test.state !== 'not_started');
+  return begun.length > 0 ? begun : null;
 }
 
 /** Step 4's sub-steps: each analysis with its latest page, once made. */
@@ -270,18 +325,25 @@ export function latestArchetypeTake(cards: readonly TestCard[] | null): string |
 export function roadmap(of: Journey, inputs: RoadmapInputs): Roadmap {
   const consent = of.steps.find((step) => step.id === 'start')?.status === 'done';
   const bookReady = of.complete;
-  const journeySteps: RoadmapStep[] = of.steps.map((step, index) => ({
-    id: step.id,
-    number: index + 1,
-    ...ROADMAP_COPY[step.id],
-    // A step whose page this build lacks is never presented as open (`BUILT_PAGES`).
-    status: !step.built && step.status === 'upcoming' ? 'not_open' : STATUS_OF[step.status],
-    href: step.href,
-    links: [],
-    tests: step.id === 'tests' && inputs.cards ? roadmapTests(inputs.cards, consent) : null,
-    analyses: step.id === 'analyses' && inputs.analyses ? roadmapAnalyses(inputs.analyses) : null,
-    milestone: false,
-  }));
+  const five = of.testSet === 'five';
+  const journeySteps: RoadmapStep[] = of.steps.map((step, index) => {
+    const isTests = step.id === 'tests';
+    return {
+      id: step.id,
+      number: index + 1,
+      ...(isTests && five ? fiveTestsCopy(inputs.testsV2) : ROADMAP_COPY[step.id]),
+      // A step whose page this build lacks is never presented as open (`BUILT_PAGES`).
+      status: !step.built && step.status === 'upcoming' ? 'not_open' : STATUS_OF[step.status],
+      href: step.href,
+      links: [],
+      tests: isTests && !five && inputs.cards ? roadmapTests(inputs.cards, consent) : null,
+      testsV2: isTests && five && inputs.testsV2 ? roadmapTestsV2(inputs.testsV2) : null,
+      earlierTests: isTests && five && inputs.cards ? earlierTests(inputs.cards) : null,
+      sampleV2: isTests && !five && inputs.testsSwitch === 'sample' ? roadmapSampleV2() : null,
+      analyses: step.id === 'analyses' && inputs.analyses ? roadmapAnalyses(inputs.analyses) : null,
+      milestone: false,
+    };
+  });
   const milestone = (id: 'visual' | 'plan', number: number): RoadmapStep => {
     const href = bookSectionPath(MILESTONE_SECTIONS[id]);
     return {
@@ -291,7 +353,7 @@ export function roadmap(of: Journey, inputs: RoadmapInputs): Roadmap {
       status: bookReady ? 'done' : 'next',
       href: bookReady ? href : null,
       links: bookReady ? [{ label: MILESTONE_LINKS[id], href }] : [],
-      tests: null,
+      ...NO_TESTS,
       analyses: null,
       milestone: true,
     };
@@ -307,13 +369,14 @@ export function roadmap(of: Journey, inputs: RoadmapInputs): Roadmap {
       status: 'not_open',
       href: null,
       links: [],
-      tests: null,
+      ...NO_TESTS,
       analyses: null,
       milestone: false,
     },
   ];
   const nowStep = steps.find((step) => step.status === 'now');
   return {
+    testSet: of.testSet,
     started: of.started,
     complete: bookReady,
     steps,

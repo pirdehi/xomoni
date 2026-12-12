@@ -3,7 +3,8 @@
 // each dimension of each Likert test, and the professional questionnaire's answers; each analysis gets the same and the
 // interview. The coach (#546) gets what the person has so far of the same, with the latest analysis of each kind and
 // the brand book's current version. The brand book's sections and the coach also get the five tests' readings (#621,
-// `results-ai-v2.ts`) for the tests the person finished. Never the person's name, email or anything of their account,
+// `results-ai-v2.ts`) for the tests the person finished, and, while the five tests are on, the interview and the
+// analyses too (#635). Never the person's name, email or anything of their account,
 // and nothing of X.
 // Built field by field, so a field added to a profile or a session later never reaches the AI by accident. Pure.
 import { ANALYSIS_KINDS, type AnalysisKind, parseAnalysisContent } from './analyses';
@@ -62,9 +63,14 @@ export function takenAt(takes: LatestTakes): (string | null)[] {
   return INSTRUMENT_KEYS.map((key) => takes[key]?.completedAt ?? null);
 }
 
-/** The session of each of the four latest takes, by test: what an analysis is built from. */
-export function sessionsOf(takes: Record<InstrumentKey, TestRecord>): Record<InstrumentKey, string> {
-  return Object.fromEntries(INSTRUMENT_KEYS.map((key) => [key, takes[key].id])) as Record<InstrumentKey, string>;
+/** The session of each of the latest takes, by test: what an analysis is built from (all four, or those taken). */
+export function sessionsOf(takes: LatestTakes): Partial<Record<InstrumentKey, string>> {
+  const sessions: Partial<Record<InstrumentKey, string>> = {};
+  for (const key of INSTRUMENT_KEYS) {
+    const take = takes[key];
+    if (take) sessions[key] = take.id;
+  }
+  return sessions;
 }
 
 /** A text worth sending: one with something in it. */
@@ -103,12 +109,13 @@ function professionalOf(answers: Answers): Record<string, AnswerValue> {
 
 /**
  * The prompt input for the interview (no `interview`) or an analysis (with the finished interview): the profile's
- * three answers, the latest scores of each Likert test, the professional questionnaire's answers (`professional`, the
- * answers of its latest finished take), and the interview's questions with their answers.
+ * three answers, the latest scores of each Likert test taken, the professional questionnaire's answers
+ * (`professional`, the answers of its latest finished take, none before one), the five tests' readings (`testsV2`, for
+ * the tests finished while they are on, #635), and the interview's questions with their answers.
  */
 export function promptInput(parts: {
   readonly profile: BrandProfile;
-  readonly takes: Record<InstrumentKey, TestRecord>;
+  readonly takes: LatestTakes;
   readonly professional: Answers;
   readonly interview?: Interview;
   readonly testsV2?: TestsV2Input;

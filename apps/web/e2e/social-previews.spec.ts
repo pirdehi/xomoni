@@ -487,4 +487,18 @@ test.describe('social link previews (#513)', { tag: '@task-513' }, () => {
     const b = await (await fetchCard(request, first!)).body();
     expect(a.equals(b)).toBe(true);
   });
+
+  test('S513-26 a search engine finds the services and each service’s page in the sitemap', async ({ request }) => {
+    const response = await request.get('/sitemap.xml');
+    expect(response.status()).toBe(200);
+    const xml = await response.text();
+    for (const path of ['/services', '/services/brand-book', '/services/footprint', '/services/planning'])
+      expect(xml, path).toContain(`<loc>https://xomoni.com${path}</loc>`);
+    // Each listed service page answers, with its own address as its canonical.
+    for (const path of ['/services', '/services/brand-book']) {
+      const page = await request.get(path);
+      expect(page.status(), path).toBe(200);
+      expect(await page.text(), path).toContain(`<link rel="canonical" href="https://xomoni.com${path}"`);
+    }
+  });
 });

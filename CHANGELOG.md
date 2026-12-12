@@ -226,6 +226,7 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Fixed
 
+- The share card of /install writes the name as Xomoni's logotype in its headline, as every title does (#613), and `sitemap.xml` lists the services and each service's page, so search engines find them (#681).
 - Signing in again after your session ended now always opens the page you were going to. If that page had stayed open while you were signed out, signing in could land you on the dashboard instead (#630).
 - On the dashboard, a page you come back to says *Connecting…* until its live feed is back, instead of *Live* while it isn't yet (#593).
 - On a phone, Settings and *Your brand tests* no longer show wider than the screen, cut off at the right: the note that sending isn't set up yet (under *Email me when X warns my account*), and the tests' notes, now always wrap, where they could stay on one line and widen the page (#650, #651).

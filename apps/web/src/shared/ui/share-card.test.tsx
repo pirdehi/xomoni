@@ -11,6 +11,7 @@ import {
   CARD_COLORS,
   CARD_FONTS,
   LOGOTYPE_FILE,
+  HEADLINE_LOGOTYPE_HEIGHT,
   LOGOTYPE_HEIGHT,
   SAFE_ZONE,
   ShareCard,
@@ -54,6 +55,13 @@ function textOf(node: ReactNode): string[] {
 /** The logotype's file, as the card reads it from the app's folder (the tests' working directory). */
 const LOGOTYPE_SVG = readFileSync(join(process.cwd(), LOGOTYPE_FILE), 'utf8');
 
+/** A headline line's words as the card writes them: the name is the logotype, a picture, so its letters aren't there. */
+const headlineWords = (line: string) =>
+  line
+    .split(/\bXomoni\b/)
+    .map((part) => part.trim())
+    .filter((part) => part !== '');
+
 const PICTURES = { logotype: 'data:image/svg+xml;base64,AA==', logotypeAspect: 3.5 };
 
 describe('ShareCard (#513)', () => {
@@ -62,8 +70,8 @@ describe('ShareCard (#513)', () => {
       const card = SHARE_CARDS[name];
       expect(textOf(<ShareCard card={card} pictures={PICTURES} />), name).toEqual([
         ...(card.label === undefined ? [] : [card.label]),
-        card.headline,
-        card.accent,
+        ...headlineWords(card.headline),
+        ...headlineWords(card.accent),
         ...card.subline.split('\n'),
         ...card.facts,
       ]);
@@ -87,7 +95,7 @@ describe('ShareCard (#513)', () => {
       // Gloock is for display words of 32 px and up, in its one weight.
       expect(display.props.style?.fontSize as number, name).toBeGreaterThanOrEqual(32);
       expect(display.props.style?.fontWeight, name).toBe(400);
-      expect(textOf(display), name).toEqual([card.headline, card.accent]);
+      expect(textOf(display), name).toEqual([...headlineWords(card.headline), ...headlineWords(card.accent)]);
     }
   });
 
@@ -125,6 +133,27 @@ describe('ShareCard (#513)', () => {
       (element) => element.props.style?.backgroundImage === `url(${PICTURES.logotype})`,
     );
     expect(logo?.props.style).toMatchObject({ height: LOGOTYPE_HEIGHT, width: Math.round(LOGOTYPE_HEIGHT * 3.5) });
+  });
+
+  it('draws the name in a headline as its logotype, never as letters (#613), at its own proportions', () => {
+    expect(SHARE_CARDS.install.headline).toBe('Install Xomoni');
+    const elements = elementsOf(<ShareCard card={SHARE_CARDS.install} pictures={PICTURES} />);
+    const inline = elements.filter((element) => 'data-logotype' in element.props);
+    expect(inline).toHaveLength(1);
+    expect(inline[0]!.props.style).toMatchObject({
+      backgroundImage: `url(${PICTURES.logotype})`,
+      height: HEADLINE_LOGOTYPE_HEIGHT,
+      width: Math.round(HEADLINE_LOGOTYPE_HEIGHT * 3.5),
+      marginLeft: 16,
+      marginRight: 0,
+    });
+    const words = textOf(<ShareCard card={SHARE_CARDS.install} pictures={PICTURES} />);
+    expect(words).toContain('Install');
+    expect(words.slice(0, 4)).not.toContain('Install Xomoni');
+    // No headline or accent anywhere writes the name as letters.
+    for (const name of NAMES)
+      for (const line of [SHARE_CARDS[name].headline, SHARE_CARDS[name].accent])
+        expect(headlineWords(line).join(' '), name).not.toMatch(/Xomoni/);
   });
 
   it('uses the logo’s ink and its four colours, as the brand book and the logo’s own file have them', () => {

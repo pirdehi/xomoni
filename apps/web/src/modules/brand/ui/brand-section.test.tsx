@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { resetNavigation } from '@test/fakes/navigation';
 import { BUILT_PAGES } from '../domain/journey';
 import { BrandMenuProvider } from './brand-menu';
-import { MyBrandBookSection } from './brand-section';
+import { ChannelSection, MyBrandBookSection } from './brand-section';
 
 beforeEach(() => resetNavigation());
 
@@ -22,8 +22,10 @@ describe('MyBrandBookSection (#544, #565, #630)', () => {
     expect(links[0]).toHaveTextContent('Roadmap');
     expect(links[0]).toHaveAttribute('href', '/brand');
     expect(links[0]).toHaveAttribute('aria-current', 'page');
-    expect(within(sidebar).getByRole('link', { name: 'Overview' })).toHaveAttribute('href', '/dashboard');
-    expect(within(sidebar).getByRole('link', { name: 'Overview' })).not.toHaveAttribute('aria-current');
+    // X's places are under X, closed on a brand page (#676).
+    expect(within(sidebar).getByRole('button', { name: 'X' })).toHaveAttribute('aria-expanded', 'false');
+    expect(within(sidebar).getByRole('link', { name: 'Overview', hidden: true })).toHaveAttribute('href', '/dashboard');
+    expect(within(sidebar).getByRole('link', { name: 'Overview', hidden: true })).not.toHaveAttribute('aria-current');
     const bar = screen.getByRole('navigation', { name: 'Dashboard, on a phone' });
     expect(within(bar).getAllByRole('link')[0]).toHaveTextContent('Roadmap');
   });
@@ -108,5 +110,24 @@ describe('MyBrandBookSection (#544, #565, #630)', () => {
       </BrandMenuProvider>,
     );
     expect(hrefs()).toEqual(['/brand/tests', '/brand/tests', '/brand/tests']);
+  });
+});
+
+describe('ChannelSection (#676)', () => {
+  it('sits in the dashboard’s menus with its channel current, and no My brand tabs', () => {
+    render(
+      <ChannelSection channel="linkedin">
+        <h1>LinkedIn</h1>
+      </ChannelSection>,
+    );
+    expect(screen.getByRole('main')).toContainElement(screen.getByRole('heading', { level: 1, name: 'LinkedIn' }));
+    const sidebar = screen.getByRole('navigation', { name: 'Dashboard' });
+    expect(within(sidebar).getByRole('link', { name: 'LinkedIn Soon' })).toHaveAttribute('aria-current', 'page');
+    expect(within(sidebar).getAllByRole('link', { current: 'page' })).toHaveLength(1);
+    expect(within(sidebar).getByRole('link', { name: 'Instagram Soon' })).not.toHaveAttribute('aria-current');
+    expect(screen.queryByRole('navigation', { name: 'My brand' })).not.toBeInTheDocument();
+    // Not in the phone's bar: More is the way to it, so none of the bar's links is marked.
+    const bar = screen.getByRole('navigation', { name: 'Dashboard, on a phone' });
+    expect(bar.querySelectorAll('[aria-current]')).toHaveLength(0);
   });
 });

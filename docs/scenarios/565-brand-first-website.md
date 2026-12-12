@@ -21,8 +21,8 @@ shows eight steps, each with what it gives, how long it takes and its status (Do
 
 There is one primary button, for the step to do now. Once the book is ready, home shows the brand at a glance first
 (#566's card) and what comes next. The menu is brand first: the roadmap and the brand coach, then *My brand* (My Brand
-Book, My Tests, My Analyses, My Calendar and My Content, as #630 named and ordered them), then *Tools for X* with every
-place about X, then *Account*. Every old address still works. On a phone, a bottom bar holds Roadmap, My Brand Book, My
+Book, My Tests, My Analyses, My Calendar and My Content, as #630 named and ordered them), then *My Channels* (#676:
+Report, X with every place about X under it, LinkedIn and Instagram), then *Account*. Every old address still works. On a phone, a bottom bar holds Roadmap, My Brand Book, My
 Tests, My Analyses and More (#630), with touch targets of at least 44 px and nothing wider than a 360 px screen. While
 the brand book is off for the person, the dashboard is as it was.
 
@@ -70,9 +70,10 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 - Given a signed-in person on the dashboard
 - When they look at the sidebar
 - Then it is brand first: Roadmap and Brand coach, then My brand (My Brand Book, My Tests, My Analyses, My Calendar and
-  My Content, #630), then Tools for X with every place of the dashboard about X, then Account (Browsers, Settings, Your
-  account)
-- And every old address of the dashboard still answers, and each place opens and is marked current
+  My Content, #630), then My Channels (#676: Report, X, which holds every other place of the dashboard about X,
+  LinkedIn and Instagram), then Account (Browsers, Settings, Your account)
+- And every old address of the dashboard still answers, and each place opens, X's after opening X, and is marked
+  current
 - Test: apps/web/e2e/brand-roadmap.spec.ts
 
 ## S565-05 · happy
@@ -163,7 +164,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given the brand book switched off for a person
 - When they sign in
-- Then they land on the dashboard exactly as before: its four groups, no My brand or Tools for X, and the phone's bar
+- Then they land on the dashboard exactly as before: its four groups, no My brand or My Channels, and the phone's bar
   Overview, Insights, Comments and More
 - And /brand answers 404
 - Test: apps/web/e2e/brand-roadmap.spec.ts
@@ -221,7 +222,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 - Given a 360 px phone with a touch screen
 - When a person midway through their tests opens their roadmap
 - Then the bottom bar holds Roadmap, My Brand Book, My Tests, My Analyses and More (#630), with Roadmap current, and
-  More lists the rest under My brand, Tools for X and Account
+  More lists the rest under My brand, My Channels and Account
 - And the bar, the tabs, the primary button, each test's buttons and More's items are at least 44 px tall, and no page
   scrolls sideways: the roadmap, the tests, a test, the coach and the dashboard
 - Test: apps/web/e2e/brand-roadmap.spec.ts

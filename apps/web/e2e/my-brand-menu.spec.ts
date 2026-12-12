@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
+import { X_PLACES as X_PLACE_IDS } from '../src/modules/dashboard/domain/channels';
 import { SECTIONS } from '../src/modules/dashboard/domain/sections';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { brandBookOff, brandEventsOf, brandStageOf, existingAccount } from './support/brand';
@@ -11,7 +12,7 @@ import { expect, test } from './support/test';
 
 // My brand's menu (#630, docs/scenarios/630-my-brand-menu.md), against the local stack: the roadmap and the brand
 // coach, then My brand in the founder's order (My Brand Book, My Tests, My Analyses, My Calendar and My Content, the
-// last two Coming, each with an honest page that holds nothing), then Tools for X and Account. Mobile first: the phone's
+// last two Coming, each with an honest page that holds nothing), then My Channels (#676) and Account. Mobile first: the phone's
 // bar and More, and My brand's tabs. The current page is marked, every link answers its page, and the keyboard and a
 // screen reader reach it all. playwright.config.ts turns the brand book and the five tests (BRAND_TESTS_V2=on) on. Where
 // a test opens My Tests for the five tests themselves, the person agreed to them already (#622), whose consent form
@@ -40,6 +41,26 @@ const BRAND_LINKS = [
   'My CalendarComing',
   'My ContentComing',
 ];
+
+/**
+ * The sidebar's links on a brand page: the brand's, then My Channels' with X closed (Report, LinkedIn and Instagram,
+ * #676), then Account's.
+ */
+const SIDEBAR_LINKS = [
+  ...BRAND_LINKS,
+  'Report All channels',
+  'LinkedInSoon',
+  'InstagramSoon',
+  'Browsers',
+  'Settings',
+  'Your account',
+];
+
+/** X's places under its disclosure in My Channels (#676), as the sidebar names them. */
+const X_PLACES = X_PLACE_IDS.map((id) => SECTIONS.find((section) => section.id === id)?.label ?? id);
+
+/** X's disclosure in My Channels (#676). */
+const xButton = (page: Page) => sidebar(page).getByRole('button', { name: 'X', exact: true });
 
 /** The not-found page's words. */
 const notFoundText = (page: Page) => page.getByText('This page could not be found.');
@@ -78,12 +99,10 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     page,
   }) => {
     await existingAccount(page, 'menu-order');
-    await expect(sidebar(page).locator('p')).toHaveText(['My brand', 'Tools for X', 'Account']);
-    await expect(sidebar(page).getByRole('link')).toHaveText([
-      ...BRAND_LINKS,
-      ...SECTIONS.map((section) => section.label),
-      'Your account',
-    ]);
+    await page.goto('/brand');
+    await expectRoadmap(page);
+    await expect(sidebar(page).locator('p')).toHaveText(['My brand', 'My Channels', 'Account']);
+    await expect(sidebar(page).getByRole('link')).toHaveText(SIDEBAR_LINKS);
     const group = sidebar(page).locator('p', { hasText: 'My brand' }).locator('xpath=following-sibling::ul[1]');
     await expect(group.getByRole('link')).toHaveText(BRAND_LINKS.slice(2));
     await expect(sidebar(page).getByText('Coming', { exact: true })).toHaveCount(2);
@@ -128,7 +147,7 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     await expect(place(page, 'Brand coach')).toHaveAttribute('aria-current', 'page');
   });
 
-  test('S630-04 My Content says what it will hold, and leads to Tools for X’s Content, a place of its own', async ({
+  test('S630-04 My Content says what it will hold, and leads to X’s Content in My Channels, a place of its own', async ({
     page,
   }) => {
     await existingAccount(page, 'menu-content');
@@ -138,10 +157,11 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     await expect(page.getByRole('region', { name: 'What it will hold' })).toContainText('The posts you published');
     await page
       .getByRole('region', { name: 'Until then' })
-      .getByRole('link', { name: 'See your posts on X in Tools for X' })
+      .getByRole('link', { name: 'See your posts on X in My Channels' })
       .click();
     await expect(page).toHaveURL(/\/dashboard\/content$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Content', exact: true })).toBeVisible();
+    await expect(xButton(page)).toHaveAttribute('aria-expanded', 'true');
     await expect(place(page, 'Content')).toHaveAttribute('aria-current', 'page');
     await expect(place(page, /^My Content/)).not.toHaveAttribute('aria-current');
   });
@@ -296,6 +316,7 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     await expect(sidebar(page).getByText('My brand', { exact: true })).toHaveCount(0);
     for (const name of ['Roadmap', 'Brand coach', /^My Calendar/, /^My Content/, 'My Tests'])
       await expect(place(page, name)).toHaveCount(0);
+    await expect(sidebar(page).getByText('My Channels', { exact: true })).toHaveCount(0);
     await expect(sidebar(page).getByRole('link')).toHaveCount(SECTIONS.length);
     for (const path of ['/brand/calendar', '/brand/content']) {
       const response = await page.goto(path);
@@ -326,7 +347,7 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
       sidebar(page)
         .getByRole('link')
         .filter({ hasNotText: /^Your account$/ }),
-    ).toHaveText([...BRAND_LINKS, ...SECTIONS.map((section) => section.label)]);
+    ).toHaveText(SIDEBAR_LINKS.filter((link) => link !== 'Your account'));
     await place(page, /^My Calendar/).click();
     await expectComing(page, 'My Calendar');
     await place(page, /^My Content/).click();
@@ -343,7 +364,9 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
       const main = page.getByRole('main');
       // The only digits are the brand book's 90-day plan, a section's name.
       expect((await main.innerText()).replace('90-day', ''), path).not.toMatch(/\d/);
-      for (const role of ['textbox', 'combobox', 'checkbox', 'button', 'table', 'article'] as const)
+      // The sidebar sits in the page's <main>: its one button is X's disclosure in My Channels (#676).
+      await expect(main.getByRole('button'), `${path} button`).toHaveText(['X']);
+      for (const role of ['textbox', 'combobox', 'checkbox', 'table', 'article'] as const)
         await expect(main.getByRole(role), `${path} ${role}`).toHaveCount(0);
       await expect(main.locator('time'), path).toHaveCount(0);
       // The only lists in the page's column: what it will hold.
@@ -412,6 +435,8 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
       ['Audience', 'Audience'],
       ['Roadmap', 'Your brand roadmap'],
     ] as const) {
+      // Audience is one of X's places, under X, closed on a brand page (#676).
+      if (name === 'Audience') await (await hydrated(xButton(page))).click();
       await place(page, name).click();
       await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
       await expectWide(heading);
@@ -428,9 +453,16 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     const second = await context.newPage();
     await second.goto('/dashboard');
     await expect(sidebar(second).getByRole('link').first()).toHaveText('Roadmap');
+    // The dashboard's Overview is one of X's places: X is open there (#676).
+    await expect(xButton(second)).toHaveAttribute('aria-expanded', 'true');
     await expect(sidebar(second).getByRole('link')).toHaveText([
       ...BRAND_LINKS,
-      ...SECTIONS.map((section) => section.label),
+      'Report All channels',
+      ...X_PLACES,
+      'LinkedInSoon',
+      'InstagramSoon',
+      'Browsers',
+      'Settings',
       'Your account',
     ]);
     await second.close();

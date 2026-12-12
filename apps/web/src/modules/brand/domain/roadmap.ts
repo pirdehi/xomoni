@@ -198,7 +198,7 @@ export const ROADMAP_COPY: Readonly<Record<RoadmapStepId, StepCopy>> = {
   content: {
     title: 'Coming next: content help on LinkedIn and X',
     gives:
-      'Help writing posts in your own voice, from your brand book. It isn’t open yet. Today, Tools for X in the menu help you look after your X account.',
+      'Help writing posts in your own voice, from your brand book. It isn’t open yet. Today, X in My Channels, in the menu, helps you look after your X account.',
     time: null,
   },
 };

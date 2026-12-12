@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LaterPage } from './journey';
-import { type BrandMenu, SWITCHES_OFF, brandMenu } from './menu';
+import { type BrandMenu, COMING_CHANNELS, SWITCHES_OFF, brandMenu } from './menu';
+import { isBrandPath } from './routes';
 
 /** Every place of the menu, guides first, in menu order. */
 const allPlaces = (menu: BrandMenu) => [...menu.guides, ...menu.places];
@@ -71,5 +72,27 @@ describe('My brand’s menu (#630)', () => {
   it('gives every place a name of its own', () => {
     const labels = allPlaces(brandMenu()).map((tab) => tab.label);
     expect(new Set(labels).size).toBe(labels.length);
+  });
+});
+
+describe('the channels coming in My Channels (#676)', () => {
+  it('lists LinkedIn, then Instagram, each leading to its own page', () => {
+    expect(brandMenu().channels.map((channel) => [channel.id, channel.label, channel.href])).toEqual([
+      ['linkedin', 'LinkedIn', '/brand/channels/linkedin'],
+      ['instagram', 'Instagram', '/brand/channels/instagram'],
+    ]);
+  });
+
+  it('keeps them whatever the switches and the pages built, behind the brand book’s switch', () => {
+    for (const menu of [brandMenu({ testsV2: true }, NONE_BUILT), brandMenu(SWITCHES_OFF, ALL_BUILT)])
+      expect(menu.channels).toEqual(COMING_CHANNELS);
+    for (const channel of COMING_CHANNELS) expect(isBrandPath(channel.href), channel.href).toBe(true);
+  });
+
+  it('names no channel as one of My brand’s places, and X is not among them: its places are the dashboard’s', () => {
+    const menu = brandMenu();
+    const brandLabels = allPlaces(menu).map((tab) => tab.label);
+    for (const channel of menu.channels) expect(brandLabels).not.toContain(channel.label);
+    expect(menu.channels.map((channel) => channel.label)).not.toContain('X');
   });
 });

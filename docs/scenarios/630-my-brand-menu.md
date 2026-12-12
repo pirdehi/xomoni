@@ -17,7 +17,7 @@ in this order:
 4. **My Calendar**, marked *Coming*;
 5. **My Content**, marked *Coming*;
 
-then *Tools for X* and *Account*, as before. My Calendar and My Content each open a short page that says what it will
+then *My Channels* ([676](676-my-channels.md), in *Tools for X*'s place since) and *Account*. My Calendar and My Content each open a short page that says what it will
 hold, that it isn't open yet and holds nothing, and what there is today instead: no sample, no made-up data, no date. On
 a phone, the bottom bar holds Roadmap, My Brand Book, My Tests, My Analyses and More, with everything else in More by
 the same groups, and a brand page shows My brand's five as tabs. The page's place is marked current everywhere:
@@ -44,7 +44,8 @@ npm run test:e2e -w @xomoni/web -- --grep @task-630
 - When they look at the sidebar
 - Then it opens with Roadmap and Brand coach, then My brand with My Brand Book, My Tests, My Analyses, My Calendar and
   My Content in that order, the last two marked Coming
-- And then Tools for X with every place about X, and Account with Browsers, Settings and Your account
+- And then My Channels with Report, X (closed, its places under it), LinkedIn and Instagram (#676), and Account with
+  Browsers, Settings and Your account
 - Test: apps/web/e2e/my-brand-menu.spec.ts
 
 ## S630-02 · happy
@@ -67,9 +68,9 @@ npm run test:e2e -w @xomoni/web -- --grep @task-630
 ## S630-04 · happy
 
 - Given a signed-in person
-- When they open My Content from the menu, then See your posts on X in Tools for X
+- When they open My Content from the menu, then See your posts on X in My Channels
 - Then My Content says what it will hold, drafts and published posts, and that it isn't open yet
-- And the link opens Tools for X's Content, a place of its own with its own name, marked current there
+- And the link opens X's Content in My Channels, a place of its own with its own name, marked current there, X open
 - Test: apps/web/e2e/my-brand-menu.spec.ts
 
 ## S630-05 · happy

@@ -6,6 +6,13 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Added
 
+- **My Channels, in the menu's *Tools for X* place, behind the switch** (#676). While the brand book is on, the menu's group after *My brand* is *My Channels*, for every place you show up:
+  - *Report*, first: one report across all your channels. Today only X has data, so it reports on X; it is the report that was *Reports*, at the same address.
+  - *X*: press it to show X's own places under it, *Overview* to *Account health*, and press it again to hide them. It opens by itself when you are on one of them. It works with the keyboard, and screen readers hear whether it is open.
+  - *LinkedIn* and *Instagram*, marked *Soon*. Each has a short page that says its tools will live here, only through its official export and APIs, with nothing in it yet: no sample and no made-up data.
+  - On a phone, *More* lists the same, and *X* shows its places without closing the menu.
+  - Wherever the site pointed to *Tools for X*, it now points to X in *My Channels*. *My brand* and *Account* are as they were, and while the brand book is off, the menu is as it was.
+
 - **Technical doc, the project's technical documentation, in the super-admin console** (#646). A new page, *Technical doc*, right after *Sky material* in the sidebar, holds the technical handbook for developers: what the website, the extension and the backend are built with and how they fit together, the database and its security, the external services, testing, every layer of CI/CD, releases, deployment, local development and the conventions of a change, with its contents beside it and links to the repository's files. It is the same text as `docs/TECHNICAL.md` in the repository. Only a super-admin sees it.
 
 - **Sky material, Xomoni's design system, in the super-admin console** (#643). A new page, *Sky material*, right after *Brand book* in the sidebar, documents the design system and the design material in one place while it is designed: where it stands, with links to the design canvas and its pages; the rules decided, each with its date, starting with the direction chosen, *Time of day*; the sky material being drawn, with its colours, type, corners, depth, focus and icons; the colours and fonts the site uses today, marked as to be replaced; the components approved so far; and what is still to decide. Only a super-admin sees it.
@@ -97,7 +104,7 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
   - The roadmap shows every step to your brand book: your goal and consent, four tests, the interview with the brand AI, your analyses, your 20-section brand book, your visual identity and your goals and 90-day plan from the book. Each step says what it gives you, how long it takes, and whether it is done, now or next, with one button for the step to do now. Each of the four tests shows its own status, with *See results* and *Retake*.
   - Content help on LinkedIn and X is listed as coming next, and marked *Not open yet*.
   - Once your brand book is ready, the roadmap opens with your brand at a glance (your primary archetype, and links to your visual identity and your 90-day plan) and what comes next.
-  - The menu puts your brand first: *My brand* (Roadmap, Brand book, Tests, Analyses, Coach), then *Tools for X* with every page about X, then *Account*. Every page keeps its address.
+  - The menu puts your brand first: *My brand* (Roadmap, Brand book, Tests, Analyses, Coach), then *My Channels* (#676) with every page about X, then *Account*. Every page keeps its address.
   - On a phone, a bar at the bottom holds Roadmap, Brand book, Coach and More, with larger touch targets, and pages fit a 360-pixel screen.
   - While the brand book is off, the dashboard is as it was.
 
@@ -124,7 +131,7 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Added
 
-- **My brand's menu, in the order you use it, behind the switch** (#630). While the brand book is on, the menu opens with *Roadmap*, your home, and *Brand coach*, then *My brand*: *My Brand Book*, *My Tests*, *My Analyses*, *My Calendar* and *My Content*. Then come *Tools for X* and *Account*, as before.
+- **My brand's menu, in the order you use it, behind the switch** (#630). While the brand book is on, the menu opens with *Roadmap*, your home, and *Brand coach*, then *My brand*: *My Brand Book*, *My Tests*, *My Analyses*, *My Calendar* and *My Content*. Then come *My Channels* (#676) and *Account*.
   - *My Brand Book* holds your book, its versions and its print view. *My Tests* holds your tests, each with its level and progress: the five new tests once they are switched on. *My Analyses* holds every result and your brand book's analyses.
   - *My Calendar* and *My Content* are marked *Coming*. Each has a short page that says what it will hold, your content calendar, your drafts and published posts, with nothing posted without your approval. Nothing is in them yet: no sample and no made-up data.
   - The page you are on is marked in the menu, for screen readers too, and the keyboard reaches every place in order.

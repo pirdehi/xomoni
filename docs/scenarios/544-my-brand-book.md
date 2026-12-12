@@ -34,7 +34,8 @@ no page, a new account's included, now lands home on the brand roadmap at `/bran
 whether a new account is recorded as signed up), `/brand` is Your brand roadmap, and the menus are brand first (*My
 brand*, *Tools for X*, *Account*), the phone's bar Roadmap, Brand book, Coach and More. My brand's menu (#630) then named
 and ordered its places (Roadmap and Brand coach, then My Brand Book, My Tests, My Analyses, My Calendar and My
-Content), and the phone's bar became Roadmap, My Brand Book, My Tests, My Analyses and More. The roadmap's own
+Content), and the phone's bar became Roadmap, My Brand Book, My Tests, My Analyses and More. My Channels (#676) then
+took *Tools for X*'s place: Report, X with its places under it, LinkedIn and Instagram. The roadmap's own
 scenarios are [565-brand-first-website.md](565-brand-first-website.md), and the menu's
 [630-my-brand-menu.md](630-my-brand-menu.md).
 

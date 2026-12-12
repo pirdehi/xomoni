@@ -39,3 +39,26 @@ describe('the page of a coming place (#630)', () => {
     expect(deps.store).not.toHaveBeenCalled();
   });
 });
+
+describe('the page of a channel coming in My Channels (#676)', () => {
+  it('lets a signed-in person in while the brand book is on, reading nothing of theirs', async () => {
+    const deps = fakeBrandDeps();
+    await expect(requireComingPage('linkedin', deps)).resolves.toBeUndefined();
+    expect(deps.requireViewer).toHaveBeenCalledWith('/brand/channels/linkedin');
+    expect(deps.store).not.toHaveBeenCalled();
+  });
+
+  it('is the site’s 404 while the brand book is off, before the session is read', async () => {
+    const deps = fakeBrandDeps({ active: () => Promise.resolve(false) });
+    expect(await redirectOf(requireComingPage('instagram', deps))).toBe('not-found');
+    expect(deps.requireViewer).not.toHaveBeenCalled();
+  });
+
+  it('sends a signed-out visitor to sign in and back to the channel they asked for', async () => {
+    const deps = fakeBrandDeps({
+      requireViewer: () => Promise.reject(new NavigationThrow('/login?next=%2Fbrand%2Fchannels%2Finstagram')),
+    });
+    expect(await redirectOf(requireComingPage('instagram', deps))).toBe('/login?next=%2Fbrand%2Fchannels%2Finstagram');
+    expect(deps.store).not.toHaveBeenCalled();
+  });
+});

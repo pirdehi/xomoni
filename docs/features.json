@@ -896,6 +896,10 @@
       "reason": "My brand's menu (My Brand Book, My Tests, My Analyses, and My Calendar and My Content marked Coming, with pages that hold nothing yet), behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
     },
     {
+      "issue": 676,
+      "reason": "My Channels in the brand-first menu (Report across all channels, X's places under a disclosure, and LinkedIn and Instagram marked Soon, with pages that hold nothing yet), behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
+    },
+    {
       "issue": 622,
       "reason": "The five tests' consents (the tests, the mood checks and each opt-in section, versioned and withdrawable), the support card after a low mood, the super-admin's view that withholds moods and private writing, and export and delete covering them, behind the BRAND_BOOK and BRAND_TESTS_V2 switches, which stay off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
     },

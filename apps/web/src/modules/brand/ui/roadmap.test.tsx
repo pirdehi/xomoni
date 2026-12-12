@@ -179,7 +179,7 @@ describe('BrandRoadmap (#565)', () => {
     const next = screen.getByRole('region', { name: 'What comes next' });
     expect(next).toHaveTextContent('Content help on LinkedIn and X isn’t open yet.');
     expect(within(next).getByRole('link', { name: 'Ask your brand coach' })).toHaveAttribute('href', '/brand/coach');
-    expect(within(next).getByRole('link', { name: 'Open Tools for X' })).toHaveAttribute('href', '/dashboard');
+    expect(within(next).getByRole('link', { name: 'Open X in My Channels' })).toHaveAttribute('href', '/dashboard');
 
     expect(screen.getByText('7 of 7 steps done')).toBeInTheDocument();
     expect(within(step(/Your visual identity/)).getByRole('link', { name: 'See your visual identity' })).toBeVisible();

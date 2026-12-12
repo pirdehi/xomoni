@@ -50,37 +50,6 @@ export const GROUPS: readonly { id: SectionGroup; label: string }[] = [
   { id: 'history', label: 'History & account' },
 ];
 
-/** The menu's groups while the brand book is on (#565), after the person's own brand, which leads them. */
-export type BrandFirstGroup = 'x' | 'account';
-
-/**
- * The menu while the brand book is on (#565): the person's brand comes first (its places are `modules/brand`'s), then
- * every place of the dashboard about X under *Tools for X*, then *Account*: the browsers Xomoni works in and its
- * settings. Every place stays, at its own address; only the groups change. While the brand book is off, the menu is
- * {@link GROUPS}, as before.
- */
-export const BRAND_FIRST_GROUPS: readonly { id: BrandFirstGroup; label: string; sections: readonly SectionId[] }[] = [
-  {
-    id: 'x',
-    label: 'Tools for X',
-    sections: [
-      'overview',
-      'audience',
-      'content',
-      'engagement',
-      'reports',
-      'reach',
-      'library',
-      'comments',
-      'cleanup',
-      'watch',
-      'activity',
-      'health',
-    ],
-  },
-  { id: 'account', label: 'Account', sections: ['browsers', 'settings'] },
-];
-
 const DAILY_NUMBERS = 'Daily numbers from Xomoni on your computer, if you turn them on';
 
 /** Every place, in menu order. */

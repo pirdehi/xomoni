@@ -77,6 +77,16 @@ describe('the brand book’s addresses (#541)', () => {
     for (const path of [BRAND_ROUTES.calendar, BRAND_ROUTES.content]) expect(isBrandPath(path), path).toBe(true);
   });
 
+  it('puts LinkedIn and Instagram, the channels coming, under the brand book’s prefix and its switch (#676)', () => {
+    expect([BRAND_ROUTES.linkedin, BRAND_ROUTES.instagram]).toEqual([
+      '/brand/channels/linkedin',
+      '/brand/channels/instagram',
+    ]);
+    for (const path of [BRAND_ROUTES.linkedin, BRAND_ROUTES.instagram]) expect(isBrandPath(path), path).toBe(true);
+    // A look-alike outside the prefix is not guarded as a brand page.
+    expect(isBrandPath('/brandchannels/linkedin')).toBe(false);
+  });
+
   it('points to the privacy policy’s section on the brand book', () => {
     expect(BRAND_ROUTES.privacy).toBe('/privacy#brand-book');
   });

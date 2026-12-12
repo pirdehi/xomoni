@@ -93,7 +93,7 @@ export const ROADMAP_INCOMPLETE = 'Part of your roadmap couldn’t be loaded. Re
 
 /** What comes next, once the book is ready: honest that content help isn't open, and what there is today. */
 export const ROADMAP_WHAT_NEXT =
-  'Content help on LinkedIn and X isn’t open yet. Until it is, ask your brand coach about your brand, and use Tools for X to look after your X account.';
+  'Content help on LinkedIn and X isn’t open yet. Until it is, ask your brand coach about your brand, and use X in My Channels to look after your X account.';
 
 /** Over the four first tests a person began before the five (#635): their results are kept. */
 export const EARLIER_TESTS_NOTE =

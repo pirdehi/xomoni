@@ -1,5 +1,6 @@
 import { applyBillingEvent, createConfirmedUser } from './support/admin';
 import { PASSWORD, uniqueEmail, signInToDashboard, liveStatus } from './support/flows';
+import { sidebarPlace } from './support/channels';
 import { expect, test } from './support/test';
 
 /** Calls one of the extension's functions the way the extension does: no session, the publishable key only. */
@@ -92,7 +93,7 @@ test.describe('connecting a browser with a one-time code (ADR-0018)', () => {
       status: 'active',
       valid_until: expect.any(String),
     });
-    await page.getByRole('navigation', { name: 'Dashboard' }).getByRole('link', { name: 'Activity' }).click();
+    await (await sidebarPlace(page, 'Activity')).click();
     await expect(page.getByRole('region', { name: 'Jobs' })).toContainText('Delete posts older than Jan 1, 2018');
 
     // The code was used up.

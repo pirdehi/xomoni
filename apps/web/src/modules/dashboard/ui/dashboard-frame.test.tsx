@@ -139,22 +139,40 @@ describe('DashboardFrame (#245)', () => {
   });
 });
 
-describe('the brand-first menus (#544, #565, #630)', () => {
+describe('the brand-first menus (#544, #565, #630, #676)', () => {
   const sidebar = () => screen.getByRole('navigation', { name: 'Dashboard' });
   const bar = () => screen.getByRole('navigation', { name: 'Dashboard, on a phone' });
+  /** X's disclosure in the sidebar. */
+  const xButton = () => within(sidebar()).getByRole('button', { name: 'X' });
+  /** The list X's disclosure shows and hides, by its `aria-controls`. */
+  const xList = () => document.getElementById(xButton().getAttribute('aria-controls') ?? '') as HTMLElement;
   /** The brand's links in the sidebar: the two guides and the five places of My brand. */
   const BRAND_LINKS = 7;
+  /** X's eleven places, under its disclosure, in order. */
+  const X_LABELS = [
+    'Overview',
+    'Audience',
+    'Content',
+    'Engagement',
+    'Reach',
+    'Library',
+    'Comments',
+    'Cleanup',
+    'Watch',
+    'Activity',
+    'Account health',
+  ];
 
-  it('opens with the roadmap and the brand coach, then My brand, Tools for X and Account', () => {
+  it('opens with the roadmap and the brand coach, then My brand, My Channels and Account', () => {
     renderFrame('audience', 'period=7d', ['ada'], true, true);
 
     const labels = within(sidebar())
-      .getAllByText(/^(My brand|Tools for X|Account|Insights|Manage|History & account)$/)
+      .getAllByText(/^(My brand|My Channels|Tools for X|Account|Insights|Manage|History & account)$/)
       .map((label) => label.textContent);
-    expect(labels).toEqual(['My brand', 'Tools for X', 'Account']);
+    expect(labels).toEqual(['My brand', 'My Channels', 'Account']);
     const links = within(sidebar()).getAllByRole('link');
-    // The brand's places, every dashboard place, and the account page: none removed.
-    expect(links).toHaveLength(BRAND_LINKS + SECTIONS.length + 1);
+    // The brand's places, the report, X's eleven (open on one of them), the two channels coming, and the account's.
+    expect(links).toHaveLength(BRAND_LINKS + 1 + X_LABELS.length + 2 + 3);
     expect(links.slice(0, BRAND_LINKS).map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['Roadmap', '/brand'],
       ['Brand coach', '/brand/coach'],
@@ -171,9 +189,6 @@ describe('the brand-first menus (#544, #565, #630)', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual(['My Brand Book', 'My Tests', 'My Analyses', 'My CalendarComing', 'My ContentComing']);
-    // The brand isn't scoped to an X account or a period; the dashboard's places keep them.
-    expect(links[BRAND_LINKS]).toHaveTextContent('Overview');
-    expect(links[BRAND_LINKS]).toHaveAttribute('href', '/dashboard?period=7d');
     expect(links.at(-3)).toHaveTextContent('Browsers');
     expect(links.at(-2)).toHaveTextContent('Settings');
     expect(links.at(-1)).toHaveTextContent('Your account');
@@ -181,13 +196,196 @@ describe('the brand-first menus (#544, #565, #630)', () => {
     expect(within(sidebar()).getByRole('link', { current: 'page' })).toHaveTextContent('Audience');
   });
 
-  it('marks only My Calendar and My Content as Coming, and still links them to their pages', () => {
+  it('lists My Channels in the founder’s order: Report, X, LinkedIn and Instagram', () => {
+    renderFrame('overview', 'period=7d', ['ada'], true, true);
+
+    const channels = within(sidebar()).getByText('My Channels').nextElementSibling as HTMLElement;
+    const rows = [...channels.children].map((item) => item.firstElementChild as HTMLElement);
+    expect(rows.map((row) => [row.tagName, row.textContent])).toEqual([
+      ['A', 'Report All channels'],
+      ['BUTTON', 'X'],
+      ['A', 'LinkedInSoon'],
+      ['A', 'InstagramSoon'],
+    ]);
+    // The report keeps the account and period, at Reports' own address.
+    expect(rows[0]).toHaveAttribute('href', '/dashboard/reports?period=7d');
+    expect(rows[2]).toHaveAttribute('href', '/brand/channels/linkedin');
+    expect(rows[3]).toHaveAttribute('href', '/brand/channels/instagram');
+  });
+
+  it('opens X on one of its places: its eleven places under it, the current one marked, the report not among them', () => {
+    renderFrame('audience', 'period=7d', ['ada'], true, true);
+
+    expect(xButton()).toHaveAttribute('aria-expanded', 'true');
+    expect(xButton()).toHaveAttribute('type', 'button');
+    const list = xList();
+    expect(list.tagName).toBe('UL');
+    expect(xButton().closest('li')).toContainElement(list);
+    expect(list).not.toHaveAttribute('hidden');
+    const places = within(list).getAllByRole('link');
+    expect(places.map((link) => link.textContent)).toEqual(X_LABELS);
+    expect(places.find((link) => link.textContent === 'Audience')).toHaveAttribute('aria-current', 'page');
+    expect(places.find((link) => link.textContent === 'Activity')).toHaveAttribute(
+      'href',
+      '/dashboard/activity?period=7d',
+    );
+    expect(within(list).queryByRole('link', { name: /^Reports?/ })).not.toBeInTheDocument();
+  });
+
+  it.each(['overview', 'activity', 'health'] as const)('opens X on %s, one of its places', (id) => {
+    renderFrame(id, '', ['ada'], true, true);
+    expect(xButton()).toHaveAttribute('aria-expanded', 'true');
+    expect(within(xList()).getByRole('link', { current: 'page' })).toHaveAttribute(
+      'href',
+      id === 'overview' ? '/dashboard' : `/dashboard/${id}`,
+    );
+  });
+
+  it.each(['reports', 'browsers', 'settings'] as const)('keeps X closed on %s, which is not one of X’s', (id) => {
+    renderFrame(id, '', ['ada'], true, true);
+    expect(xButton()).toHaveAttribute('aria-expanded', 'false');
+    expect(xList()).toHaveAttribute('hidden');
+    expect(within(sidebar()).queryByRole('link', { name: 'Audience' })).not.toBeInTheDocument();
+    expect(within(sidebar()).getByRole('link', { current: 'page' })).toHaveAttribute('href', `/dashboard/${id}`);
+  });
+
+  it('opens and closes X on a click, without leaving the page', async () => {
+    setLocation('/brand');
+    render(
+      <DashboardLayout current={{ brand: 'roadmap' }} brandBook>
+        <h1>Your brand roadmap</h1>
+      </DashboardLayout>,
+    );
+    expect(xButton()).toHaveAttribute('aria-expanded', 'false');
+    expect(within(sidebar()).queryByRole('link', { name: 'Library' })).not.toBeInTheDocument();
+
+    await userEvent.click(xButton());
+    expect(xButton()).toHaveAttribute('aria-expanded', 'true');
+    expect(within(sidebar()).getByRole('link', { name: 'Library' })).toHaveAttribute('href', '/dashboard/library');
+    expect(within(xList()).queryByRole('link', { current: 'page' })).not.toBeInTheDocument();
+
+    await userEvent.click(xButton());
+    expect(xButton()).toHaveAttribute('aria-expanded', 'false');
+    expect(within(sidebar()).queryByRole('link', { name: 'Library' })).not.toBeInTheDocument();
+    expect(router.push).not.toHaveBeenCalled();
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(within(sidebar()).getByRole('link', { name: 'Roadmap' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('works with the keyboard alone: Enter opens X, its first place comes next, Space closes it', async () => {
+    setLocation('/brand');
+    render(
+      <DashboardLayout current={{ brand: 'book' }} brandBook>
+        <h1>Your brand book</h1>
+      </DashboardLayout>,
+    );
+    // A native button: Enter and Space work, and the focus stays on it. (Which hidden links Tab skips is the browser's
+    // to prove: e2e/my-channels.spec.ts.)
+    xButton().focus();
+    await userEvent.keyboard('{Enter}');
+    expect(xButton()).toHaveAttribute('aria-expanded', 'true');
+    expect(xButton()).toHaveFocus();
+    // Open, X's first place is the next thing to focus: right after the button, in its list, with no tabindex of its own.
+    const overview = within(sidebar()).getByRole('link', { name: 'Overview' });
+    expect(xList().querySelector('a')).toBe(overview);
+    expect(xButton().compareDocumentPosition(overview) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(overview).not.toHaveAttribute('tabindex');
+    await userEvent.keyboard(' ');
+    expect(xButton()).toHaveAttribute('aria-expanded', 'false');
+    expect(xButton()).toHaveFocus();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('opens X when the page becomes one of its places, and leaves it as the person set it otherwise', async () => {
+    setLocation('/brand');
+    const { rerender } = render(
+      <DashboardLayout current={{ brand: 'roadmap' }} brandBook>
+        <h1>Roadmap</h1>
+      </DashboardLayout>,
+    );
+    expect(xButton()).toHaveAttribute('aria-expanded', 'false');
+    rerender(
+      <DashboardLayout current="content" brandBook>
+        <h1>Content</h1>
+      </DashboardLayout>,
+    );
+    expect(xButton()).toHaveAttribute('aria-expanded', 'true');
+    expect(within(xList()).getByRole('link', { current: 'page' })).toHaveTextContent('Content');
+    // Closed by the person on an X place, it stays closed while they stay on X's places…
+    await userEvent.click(xButton());
+    rerender(
+      <DashboardLayout current="engagement" brandBook>
+        <h1>Engagement</h1>
+      </DashboardLayout>,
+    );
+    expect(xButton()).toHaveAttribute('aria-expanded', 'false');
+    // …and on the report, which isn't X's, it stays as it was.
+    await userEvent.click(xButton());
+    rerender(
+      <DashboardLayout current="reports" brandBook>
+        <h1>Report</h1>
+      </DashboardLayout>,
+    );
+    expect(xButton()).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('marks only LinkedIn and Instagram Soon, and My Calendar and My Content Coming, all linked to their pages', () => {
     renderFrame('overview', '', ['ada'], true, true);
+    const soon = within(sidebar())
+      .getAllByText('Soon')
+      .map((badge) => badge.closest('a'));
+    expect(soon.map((link) => link?.getAttribute('href'))).toEqual([
+      '/brand/channels/linkedin',
+      '/brand/channels/instagram',
+    ]);
     const coming = within(sidebar())
       .getAllByText('Coming')
       .map((badge) => badge.closest('a'));
     expect(coming.map((link) => link?.getAttribute('href'))).toEqual(['/brand/calendar', '/brand/content']);
     expect(within(sidebar()).getByRole('link', { name: 'My Calendar Coming' })).toBeInTheDocument();
+    // The Soon badge is the Coming badge's own style.
+    const [soonBadge] = within(sidebar()).getAllByText('Soon');
+    const [comingBadge] = within(sidebar()).getAllByText('Coming');
+    expect(soonBadge?.className).toBe(comingBadge?.className);
+  });
+
+  it('marks a channel coming on its page, X closed, and More, which holds it on a phone', async () => {
+    setLocation('/brand/channels/instagram');
+    render(
+      <DashboardLayout current={{ channel: 'instagram' }} brandBook>
+        <h1>Instagram</h1>
+      </DashboardLayout>,
+    );
+    expect(
+      within(sidebar())
+        .getAllByRole('link', { current: 'page' })
+        .map((link) => link.textContent),
+    ).toEqual(['InstagramSoon']);
+    expect(xButton()).toHaveAttribute('aria-expanded', 'false');
+    expect(bar().querySelectorAll('[aria-current]')).toHaveLength(0);
+    await userEvent.click(within(bar()).getByRole('button', { name: 'More' }));
+    const current = (await screen.findAllByRole('menuitem')).filter((item) => item.hasAttribute('aria-current'));
+    expect(current.map((item) => [item.textContent, item.getAttribute('aria-current')])).toEqual([
+      ['InstagramSoon', 'page'],
+    ]);
+  });
+
+  it('heads Reports as Report, across all channels, with no row of X’s places on a phone', () => {
+    renderFrame('reports', '', ['ada'], true, true);
+    expect(screen.getByRole('heading', { level: 1, name: 'Report' })).toBeInTheDocument();
+    expect(screen.getByText(/all your channels/)).toHaveTextContent('Today only X has data');
+    expect(within(sidebar()).getByRole('link', { current: 'page' })).toHaveTextContent('Report');
+    expect(screen.queryByRole('navigation', { name: 'Insights' })).not.toBeInTheDocument();
+  });
+
+  it('leaves the report out of the row of X’s places on a phone', () => {
+    renderFrame('content', '', ['ada'], true, true);
+    const tabs = screen.getByRole('navigation', { name: 'Insights' });
+    expect(
+      within(tabs)
+        .getAllByRole('link')
+        .map((l) => l.textContent),
+    ).toEqual(['Audience', 'Content', 'Engagement', 'Reach']);
   });
 
   it('leads My Tests to the five tests while the server says BRAND_TESTS_V2 is on', () => {
@@ -222,7 +420,13 @@ describe('the brand-first menus (#544, #565, #630)', () => {
       'Brand coach',
       'My CalendarComing',
       'My ContentComing',
-      ...SECTIONS.map((section) => section.label),
+      'ReportAll channels',
+      'X',
+      ...X_LABELS,
+      'LinkedInSoon',
+      'InstagramSoon',
+      'Browsers',
+      'Settings',
       'Your account',
     ]);
     expect(items.find((item) => item.textContent === 'Audience')).toHaveAttribute(
@@ -232,15 +436,49 @@ describe('the brand-first menus (#544, #565, #630)', () => {
     // More marks the page it holds.
     expect(items.find((item) => item.textContent === 'Audience')).toHaveAttribute('aria-current', 'page');
     expect(items.filter((item) => item.hasAttribute('aria-current'))).toHaveLength(1);
-    for (const group of ['My brand', 'Tools for X', 'Account'])
+    for (const group of ['My brand', 'My Channels', 'Account'])
       expect(screen.getByRole('menu')).toHaveTextContent(group);
+    expect(screen.getByRole('menu')).not.toHaveTextContent('Tools for X');
   });
 
-  it('is nowhere while the brand book is off: the menus exactly as before', () => {
-    renderFrame('overview');
-    for (const word of ['My brand', 'Roadmap', 'Tools for X', 'Your account', 'Brand coach', 'My Tests', 'Coming'])
+  it('shows and hides X’s places in More without closing it, closed on a brand page', async () => {
+    setLocation('/brand');
+    render(
+      <DashboardLayout current={{ brand: 'roadmap' }} brandBook>
+        <h1>Your brand roadmap</h1>
+      </DashboardLayout>,
+    );
+    await userEvent.click(within(bar()).getByRole('button', { name: 'More' }));
+    const x = await screen.findByRole('menuitem', { name: 'X' });
+    expect(x).toHaveAttribute('aria-expanded', 'false');
+    expect(document.getElementById(x.getAttribute('aria-controls') ?? '')).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Audience' })).not.toBeInTheDocument();
+    await userEvent.click(x);
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    expect(x).toHaveAttribute('aria-expanded', 'true');
+    const group = document.getElementById(x.getAttribute('aria-controls') ?? '') as HTMLElement;
+    expect(
+      within(group)
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent),
+    ).toEqual(X_LABELS);
+    expect(within(group).getByRole('menuitem', { name: 'Audience' })).toHaveAttribute('href', '/dashboard/audience');
+    await userEvent.click(x);
+    expect(x).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('menuitem', { name: 'Audience' })).not.toBeInTheDocument();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('is nowhere while the brand book is off: the menus exactly as before, Reports and all', () => {
+    renderFrame('reports');
+    for (const word of ['My brand', 'Roadmap', 'My Channels', 'Your account', 'Brand coach', 'My Tests', 'Coming'])
       expect(screen.queryByText(word)).not.toBeInTheDocument();
+    for (const word of ['LinkedIn', 'Instagram', 'All channels'])
+      expect(screen.queryByText(word)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'X' })).not.toBeInTheDocument();
     expect(within(sidebar()).getAllByRole('link')).toHaveLength(SECTIONS.length);
+    expect(screen.getByRole('heading', { level: 1, name: 'Reports' })).toBeInTheDocument();
+    expect(screen.getByText('Your account in one page, to keep or share.')).toBeInTheDocument();
     expect(
       within(bar())
         .getAllByRole('link')
@@ -258,7 +496,10 @@ describe('the brand-first menus (#544, #565, #630)', () => {
 
     expect(within(sidebar()).getByRole('link', { name: 'Roadmap' })).toHaveAttribute('aria-current', 'page');
     expect(within(sidebar()).getAllByRole('link', { current: 'page' })).toHaveLength(1);
-    expect(within(sidebar()).getByRole('link', { name: 'Activity' })).toHaveAttribute('href', '/dashboard/activity');
+    expect(within(sidebar()).getByRole('link', { name: 'Activity', hidden: true })).toHaveAttribute(
+      'href',
+      '/dashboard/activity',
+    );
     expect(within(bar()).getByRole('link', { name: 'Roadmap' })).toHaveAttribute('aria-current', 'page');
     expect(within(bar()).getByRole('link', { name: 'My Brand Book' })).not.toHaveAttribute('aria-current');
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();

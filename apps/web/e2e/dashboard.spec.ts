@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { addDailyNumbers, addDevice, addJobs, createConfirmedUser, updateJob, weeklyEmailOf } from './support/admin';
 import { PASSWORD, uniqueEmail, signInToDashboard, liveStatus } from './support/flows';
+import { sidebarPlace } from './support/channels';
 import { hydrated } from './support/hydration';
 import { expect, test } from './support/test';
 
@@ -82,14 +83,16 @@ test.describe('dashboard (#41)', () => {
 
     // Exact: the phone's bar is named "Dashboard, on a phone", which a part match would find too.
     const sidebar = page.getByRole('navigation', { name: 'Dashboard', exact: true });
-    await sidebar.getByRole('link', { name: /^Reports/ }).click();
+    // Brand first, Reports is My Channels' Report, across every channel (#676).
+    await sidebar.getByRole('link', { name: /^Report/ }).click();
     await expect(page).toHaveURL(/\/dashboard\/reports$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Reports' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Report', exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: /^Weekly report · All accounts/ })).toBeVisible();
 
     await page.getByRole('combobox', { name: 'Period' }).selectOption('7d');
     await expect(page).toHaveURL(/\/dashboard\/reports\?period=7d$/);
-    await expect(sidebar.getByRole('link', { name: 'Activity' })).toHaveAttribute(
+    // Activity is under X, closed on the report (#676): its link still keeps the period.
+    await expect(sidebar.getByRole('link', { name: 'Activity', includeHidden: true })).toHaveAttribute(
       'href',
       '/dashboard/activity?period=7d',
     );
@@ -104,7 +107,7 @@ test.describe('dashboard (#41)', () => {
     const bar = page.getByRole('navigation', { name: 'Dashboard, on a phone' });
     await expect(bar).toBeVisible();
     await bar.getByRole('button', { name: 'More' }).click();
-    await page.getByRole('menuitem', { name: 'Reports' }).click();
+    await page.getByRole('menuitem', { name: /^Report/ }).click();
     await expect(page).toHaveURL(/\/dashboard\/reports$/);
   });
 
@@ -201,7 +204,7 @@ test.describe('dashboard (#41)', () => {
     ]);
 
     await signInToDashboard(page, email, PASSWORD);
-    await page.getByRole('navigation', { name: 'Dashboard' }).getByRole('link', { name: 'Audience' }).click();
+    await (await sidebarPlace(page, 'Audience')).click();
 
     const tiles = page.getByRole('list', { name: 'Your audience in numbers' });
     await expect(tiles.getByRole('listitem').nth(0)).toContainText('998');
@@ -221,10 +224,7 @@ test.describe('dashboard (#41)', () => {
     ]);
 
     await signInToDashboard(page, email, PASSWORD);
-    await page
-      .getByRole('navigation', { name: 'Dashboard' })
-      .getByRole('link', { name: 'Content', exact: true })
-      .click();
+    await (await sidebarPlace(page, 'Content')).click();
 
     const tiles = page.getByRole('list', { name: 'What you published' }).getByRole('listitem');
     await expect(tiles.nth(0)).toContainText('Posts3');
@@ -319,7 +319,7 @@ test.describe('dashboard (#41)', () => {
     ]);
 
     await signInToDashboard(page, email, PASSWORD);
-    await page.getByRole('navigation', { name: 'Dashboard' }).getByRole('link', { name: 'Engagement' }).click();
+    await (await sidebarPlace(page, 'Engagement')).click();
 
     await expect(page.getByText(/over 20 sightings in this period/)).toBeVisible();
     const tiles = page.getByRole('list', { name: 'What your posts received' }).getByRole('listitem');

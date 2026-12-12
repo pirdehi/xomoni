@@ -2,9 +2,13 @@
 // roadmap and the brand coach, then the *My brand* group (My Brand Book, My Tests, My Analyses, My Calendar and My
 // Content, the last two coming), and the phone's bottom bar holds the roadmap, the brand book, the tests and the
 // analyses. The dashboard imports them from here, so the brand's own names stay in this module. Where each place leads
-// is the domain's (`brandMenu`), for the server's switches; a place whose page this build lacks is never a link.
+// is the domain's (`brandMenu`), for the server's switches; a place whose page this build lacks is never a link. The
+// channels coming in the dashboard's *My Channels* group (#676), LinkedIn and Instagram, come from here too, as their
+// pages are this module's.
 import {
   BookStar20Regular,
+  Briefcase20Regular,
+  Camera20Regular,
   CalendarLtr20Regular,
   ChatSparkle20Regular,
   ClipboardTaskListLtr20Regular,
@@ -13,10 +17,18 @@ import {
   type FluentIcon,
   Map20Regular,
 } from '@fluentui/react-icons';
-import { type BrandMenuSwitches, type BrandTab, type BrandTabId, SWITCHES_OFF, brandMenu } from '../domain/menu';
+import {
+  type BrandMenuSwitches,
+  type BrandTab,
+  type BrandTabId,
+  type ComingChannel,
+  type ComingChannelId,
+  SWITCHES_OFF,
+  brandMenu,
+} from '../domain/menu';
 
 export type { BrandCard, NextStep } from '../domain/journey';
-export type { BrandMenuSwitches, BrandPlaceStatus, BrandTabId } from '../domain/menu';
+export type { BrandMenuSwitches, BrandPlaceStatus, BrandTabId, ComingChannelId } from '../domain/menu';
 
 /** The menu's group for the person's brand, first while the brand book is on. */
 export const MY_BRAND_GROUP = 'My brand';
@@ -24,11 +36,19 @@ export const MY_BRAND_GROUP = 'My brand';
 /** The mark beside a place that is coming: its page says what it will hold. */
 export const COMING_LABEL = 'Coming';
 
-/** The mark beside a place whose page this build lacks: shown, never a link. */
+/**
+ * The mark beside a place that isn't open: a channel coming in *My Channels* (#676), which links to its page that says
+ * so, or a place of My brand whose page this build lacks, shown and never a link.
+ */
 export const SOON_LABEL = 'Soon';
 
 /** One place of the person's brand in the menus, with its icon. */
 export interface BrandPlace extends BrandTab {
+  readonly icon: FluentIcon;
+}
+
+/** A channel coming in *My Channels* (#676), with its icon: a plain picture, never the platform's logo. */
+export interface ChannelPlace extends ComingChannel {
   readonly icon: FluentIcon;
 }
 
@@ -40,6 +60,8 @@ export interface BrandPlaces {
   readonly places: readonly BrandPlace[];
   /** The phone's bottom bar, before *More*: Roadmap, My Brand Book, My Tests and My Analyses. */
   readonly phoneBar: readonly BrandPlace[];
+  /** LinkedIn and Instagram, marked *Soon*, last in the dashboard's *My Channels* group (#676). */
+  readonly channels: readonly ChannelPlace[];
 }
 
 const ICONS: Readonly<Record<BrandTabId, FluentIcon>> = {
@@ -50,6 +72,12 @@ const ICONS: Readonly<Record<BrandTabId, FluentIcon>> = {
   analyses: DataPie20Regular,
   calendar: CalendarLtr20Regular,
   content: Compose20Regular,
+};
+
+/** The channels' icons: plain pictures, as the site shows no platform's logo. */
+const CHANNEL_ICONS: Readonly<Record<ComingChannelId, FluentIcon>> = {
+  linkedin: Briefcase20Regular,
+  instagram: Camera20Regular,
 };
 
 /** The places in the phone's bottom bar, in order: the ones a person opens most. */
@@ -66,5 +94,6 @@ export function brandPlaces(switches: BrandMenuSwitches = SWITCHES_OFF): BrandPl
     guides,
     places,
     phoneBar: PHONE_BAR.flatMap((id) => all.filter((place) => place.id === id)),
+    channels: menu.channels.map((channel) => ({ ...channel, icon: CHANNEL_ICONS[channel.id] })),
   };
 }

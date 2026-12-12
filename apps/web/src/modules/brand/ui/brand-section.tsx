@@ -4,13 +4,14 @@
 // shown, the *My brand* group's places as tabs above the page (My Brand Book, My Tests, My Analyses, My Calendar and My
 // Content, the last two marked *Coming*), each at least 44 px tall. A place whose page isn't in this build yet is shown,
 // as *Soon*, but is never a link. The start page, a test in progress and the interview keep their own focused page,
-// without the menus. On Fluent UI (ADR-0019).
+// without the menus. The pages of the channels coming in *My Channels* (#676) sit in the same menus with their channel
+// marked current, without My brand's tabs, as they aren't My brand's. On Fluent UI (ADR-0019).
 import { Badge, makeStyles, mergeClasses, tokens, typographyStyles } from '@fluentui/react-components';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { DashboardLayout } from '@/modules/dashboard/ui/dashboard-frame';
 import { DashboardMain } from '@/modules/dashboard/ui/dashboard-shell';
-import type { BrandTabId } from '../domain/menu';
+import type { BrandTabId, ComingChannelId } from '../domain/menu';
 import { useBrandPlaces } from './brand-menu';
 import { COMING_LABEL, SOON_LABEL } from './menu-entry';
 
@@ -132,6 +133,22 @@ export function MyBrandBookSection({
     <DashboardMain>
       <DashboardLayout current={{ brand: tab, within }} brandBook>
         <BrandTabs current={tab} within={within} />
+        <div className={s.page}>{children}</div>
+      </DashboardLayout>
+    </DashboardMain>
+  );
+}
+
+/**
+ * The page of a channel coming in *My Channels* (#676), LinkedIn or Instagram, inside the dashboard: the dashboard's
+ * `<main>` and brand-first menus with `channel` current, and the page, which brings its own heading. No My brand tabs
+ * on a phone: the channel is in *More*, under *My Channels*.
+ */
+export function ChannelSection({ channel, children }: { channel: ComingChannelId; children: ReactNode }) {
+  const s = useStyles();
+  return (
+    <DashboardMain>
+      <DashboardLayout current={{ channel }} brandBook>
         <div className={s.page}>{children}</div>
       </DashboardLayout>
     </DashboardMain>

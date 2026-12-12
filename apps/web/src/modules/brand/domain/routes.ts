@@ -39,6 +39,13 @@ export const BRAND_ROUTES = {
   calendar: '/brand/calendar',
   /** My Content (#630): not built yet, so its page says what it will hold, and holds nothing. */
   content: '/brand/content',
+  /**
+   * LinkedIn in *My Channels* (#676): its tools aren't built yet, so its page says they will live there, and holds
+   * nothing. Under `/brand`, so the brand book's switch and session guard it as they guard every brand page.
+   */
+  linkedin: '/brand/channels/linkedin',
+  /** Instagram in *My Channels* (#676): as LinkedIn, a page that says its tools will live there, and holds nothing. */
+  instagram: '/brand/channels/instagram',
   /** The privacy policy's section on the brand book. */
   privacy: `/privacy#${BRAND_PRIVACY_SECTION_ID}`,
 } as const;

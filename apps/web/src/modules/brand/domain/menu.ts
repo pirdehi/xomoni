@@ -3,7 +3,9 @@
 // the brand coach; then the *My brand* group in the founder's order: My Brand Book, My Tests, My Analyses, My Calendar
 // and My Content. Calendar and Content are coming: each has a page that says what it will hold, and holds nothing.
 // Where a place leads depends on the server's switches (`BRAND_TESTS_V2` for My Tests), so the menu never links to a
-// page that answers 404 for them; a place whose page this build lacks (`BUILT_PAGES`) is never a link. Pure.
+// page that answers 404 for them; a place whose page this build lacks (`BUILT_PAGES`) is never a link. Since #676 it
+// also names the channels that are coming in the dashboard's *My Channels* group, LinkedIn and Instagram, each with a
+// page under `/brand` that says its tools will live there; X's places and the report are the dashboard's. Pure.
 import { BUILT_PAGES, type LaterPage } from './journey';
 import { BRAND_ROUTES } from './routes';
 
@@ -19,6 +21,19 @@ export type BrandPlaceStatus = 'open' | 'coming';
 
 /** The places that are coming: My Calendar and My Content. */
 export type ComingPlaceId = Extract<BrandTabId, 'calendar' | 'content'>;
+
+/** The channels of *My Channels* whose tools aren't built yet (#676): each has a page that says they will live there. */
+export type ComingChannelId = 'linkedin' | 'instagram';
+
+/** A page that says what is coming and holds nothing: My Calendar's, My Content's, or a channel's (#676). */
+export type ComingPageId = ComingPlaceId | ComingChannelId;
+
+/** A channel that is coming, in the dashboard's *My Channels* group: its name and its page, which says so. */
+export interface ComingChannel {
+  readonly id: ComingChannelId;
+  readonly label: string;
+  readonly href: string;
+}
 
 /** One place: its words, its page (null while this build lacks it: shown, never a link) and whether it is open. */
 export interface BrandTab {
@@ -49,7 +64,15 @@ export interface BrandMenu {
   readonly guides: readonly BrandTab[];
   /** My Brand Book, My Tests, My Analyses, My Calendar and My Content, in that order. */
   readonly places: readonly BrandTab[];
+  /** LinkedIn, then Instagram: the channels coming, last in *My Channels* after X (#676). */
+  readonly channels: readonly ComingChannel[];
 }
+
+/** The channels coming, in the order *My Channels* lists them after X (#676). No date: they open when they are built. */
+export const COMING_CHANNELS: readonly ComingChannel[] = [
+  { id: 'linkedin', label: 'LinkedIn', href: BRAND_ROUTES.linkedin },
+  { id: 'instagram', label: 'Instagram', href: BRAND_ROUTES.instagram },
+];
 
 /** Whether a later page is in this build: its place links to it, or, without it, is shown and never a link. */
 function builtOr(built: Readonly<Record<LaterPage, boolean>>, page: LaterPage, href: string): string | null {
@@ -59,7 +82,7 @@ function builtOr(built: Readonly<Record<LaterPage, boolean>>, page: LaterPage, h
 /**
  * The menu for `switches`, with `built` saying which later pages this build has. My Tests leads to the five tests
  * while `BRAND_TESTS_V2` is on and to the four otherwise (the five's pages answer 404 then, sample or not). My Calendar
- * and My Content lead to their pages, which say they are coming.
+ * and My Content lead to their pages, which say they are coming, as LinkedIn and Instagram, the channels coming, do.
  */
 export function brandMenu(
   switches: BrandMenuSwitches = SWITCHES_OFF,
@@ -87,5 +110,6 @@ export function brandMenu(
       { id: 'calendar', label: 'My Calendar', href: BRAND_ROUTES.calendar, status: 'coming' },
       { id: 'content', label: 'My Content', href: BRAND_ROUTES.content, status: 'coming' },
     ],
+    channels: COMING_CHANNELS,
   };
 }

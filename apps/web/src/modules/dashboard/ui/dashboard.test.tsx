@@ -199,7 +199,8 @@ describe('Dashboard', () => {
 
       const sidebar = screen.getByRole('navigation', { name: 'Dashboard' });
       expect(within(sidebar).getAllByRole('link')[0]).toHaveTextContent('Roadmap');
-      expect(sidebar).toHaveTextContent('Tools for X');
+      expect(sidebar).toHaveTextContent('My Channels');
+      expect(sidebar).not.toHaveTextContent('Tools for X');
       const card = screen.getByRole('region', { name: 'Get your brand book' });
       expect(within(card).getByRole('link', { name: 'Get your brand book' })).toHaveAttribute('href', '/brand');
       // First on the page, before the bar that offers to connect Xomoni.
@@ -227,7 +228,7 @@ describe('Dashboard', () => {
       renderWithBrand({ active: false, card: NOT_STARTED }, 'overview');
       expect(screen.queryByText(/brand book/i)).not.toBeInTheDocument();
       expect(screen.queryByRole('link', { name: 'Roadmap' })).not.toBeInTheDocument();
-      expect(screen.queryByText('Tools for X')).not.toBeInTheDocument();
+      expect(screen.queryByText('My Channels')).not.toBeInTheDocument();
     });
 
     it('shows nothing of it without the server’s answer', () => {

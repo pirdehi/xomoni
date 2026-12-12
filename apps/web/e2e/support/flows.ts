@@ -46,12 +46,16 @@ export async function signUp(
   await expect(page.getByText('Check your inbox')).toBeVisible();
 }
 
-/** Opens the newest emailed link with this subject and confirms it on the /auth/confirm page. */
+/** Opens the newest emailed link with this subject, confirms it on the /auth/confirm page, and waits for the page it leads to. */
 export async function followEmailLink(page: Page, email: string, subject: string, count = 1): Promise<string> {
   const message = await waitForEmail(email, subject, count);
   const link = confirmLink(message.html);
   await page.goto(link);
   await page.getByRole('button', { name: /^(Confirm and continue|Continue|Confirm)$/ }).click();
+  // The click verifies the link, then leaves with `location.replace` (#670). Waiting for that page keeps the next step
+  // from racing it: a `goto` started first was aborted by the replace, and a URL check could pass on the confirmation
+  // page's own address, which ends with the `next` it carries (`…&next=/account?email=confirmed`).
+  await page.waitForURL((url) => url.pathname !== '/auth/confirm');
   return link;
 }
 

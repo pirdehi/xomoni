@@ -807,7 +807,10 @@ describe('Dashboard', () => {
 
       // The dialog stays open with the reason, so the person can try again or cancel.
       expect(await within(dialog).findByRole('alert')).toHaveTextContent('Could not disconnect. Try again.');
-      expect(screen.getByRole('region', { name: 'Connected browsers' })).toHaveTextContent('Chrome on macOS');
+      // Still listed behind the open dialog, which hides the page from assistive technology meanwhile.
+      expect(screen.getByRole('region', { name: 'Connected browsers', hidden: true })).toHaveTextContent(
+        'Chrome on macOS',
+      );
 
       // Cancelling clears the reason; asking again starts clean.
       await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));

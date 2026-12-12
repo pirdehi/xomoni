@@ -66,8 +66,9 @@ describe('GatedSection (#617)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Leave this section' }));
     await userEvent.click(screen.getByRole('button', { name: 'Stay' }));
     expect(changes).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: 'Leave this section' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Leave and clear it' }));
+    // Assistive technology reaches the page again just after the dialog closes, as in a browser.
+    await userEvent.click(await screen.findByRole('button', { name: 'Leave this section' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Leave and clear it' }));
     expect(changes.mock.calls.map(([key, value]) => [key, value])).toEqual([
       ['mood-before', null],
       ['road-1', null],

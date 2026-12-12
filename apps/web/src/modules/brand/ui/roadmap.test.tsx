@@ -118,7 +118,8 @@ describe('BrandRoadmap (#565)', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Retake Values?' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(start).not.toHaveBeenCalled();
-    await userEvent.click(within(values).getByRole('button', { name: 'Retake Values' }));
+    // Assistive technology reaches the page again just after the dialog closes, as in a browser.
+    await userEvent.click(await within(values).findByRole('button', { name: 'Retake Values' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Retake the test' }));
     expect(start).toHaveBeenCalledWith('values');
   });

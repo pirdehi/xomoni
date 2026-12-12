@@ -174,10 +174,10 @@ describe('changes not saved (#543)', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Leave without saving?' }, OPENS);
     expect(dialog).toHaveTextContent(LEAVE_UNSAVED);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Stay and keep editing' }));
-    // The page takes clicks again once the dialog is gone.
+    // The page takes clicks again once the dialog is gone, and assistive technology reaches it again just after.
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), OPENS);
     expect(router.push).not.toHaveBeenCalled();
-    expect(screen.getByRole('textbox', { name: 'Book title' })).toHaveValue('Ada’s brand');
+    expect(await screen.findByRole('textbox', { name: 'Book title' }, OPENS)).toHaveValue('Ada’s brand');
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Leave without saving' }, OPENS));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith('/brand/book'), OPENS);

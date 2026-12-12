@@ -422,15 +422,15 @@
       "area": "website",
       "status": "shipped",
       "since": "unreleased",
-      "issues": [638],
+      "issues": [638, 687, 688],
       "scenarios": "docs/scenarios/638-services.md",
       "en": {
         "title": "Services",
-        "summary": "one *Services* menu in the header for **Brand book**, **Footprint** and **Planning**, and a page for each that says what works today and what is coming."
+        "summary": "one *Services* menu in the Sky-material header for **Discovery**, **Brand book**, **Footprint** and **Planning**, a page for each that says what works today and what is coming, and public *Pricing* and *Resources* pages."
       },
       "fa": {
         "title": "خدمات",
-        "summary": "یک منوی *Services* در سربرگ برای **Brand book**، **Footprint** و **Planning**، و یک صفحه برای هر کدام که می‌گوید چه چیزی امروز کار می‌کند و چه چیزی در راه است."
+        "summary": "یک منوی *Services* در سربرگ تازه به سبک Sky برای **Discovery**، **Brand book**، **Footprint** و **Planning**، صفحه‌ای برای هر کدام که می‌گوید امروز چه کار می‌کند و چه در راه است، و صفحه‌های عمومی *Pricing* و *Resources*."
       }
     },
     {

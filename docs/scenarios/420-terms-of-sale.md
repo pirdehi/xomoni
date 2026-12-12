@@ -32,7 +32,7 @@ xomoni.com's pages for paid plans (#420, [ADR-0042](../adr/0042-payments-and-ent
 
 - Given a visitor on the home page
 - When they look at the footer
-- Then Terms of sale and Refunds follow Terms
+- Then Terms of sale and Refund policy follow Terms (named Refunds before #687)
 - And each opens its page: the Terms of Sale and the Refund Policy
 - Test: apps/web/e2e/terms-of-sale.spec.ts
 
@@ -168,8 +168,8 @@ xomoni.com's pages for paid plans (#420, [ADR-0042](../adr/0042-payments-and-ent
 
 - Given a keyboard user on the home page, with the focus on the footer's Terms
 - When they press Tab, then Tab again
-- Then Terms of sale and then Refunds take the focus, by those names
-- And Enter on Refunds opens the Refund Policy, with one main heading and its sections as headings below it
+- Then Terms of sale and then Refund policy take the focus, by those names
+- And Enter on Refund policy opens the Refund Policy, with one main heading and its sections as headings below it
 - Test: apps/web/e2e/terms-of-sale.spec.ts
 
 ## S420-22 · browser

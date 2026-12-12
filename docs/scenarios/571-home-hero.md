@@ -51,17 +51,17 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 - Given a visitor on the home page
 - When they press See how it works
 - Then the page scrolls to How it works, its heading clear of the header
-- And the header, past the hero, is a bar of smoked glass
+- And the header, past the hero, is Sky's paper bar (#687; smoked glass before it)
 - Test: apps/web/e2e/home-hero.spec.ts
 
 ## S571-05 · happy
 
 - Given a visitor at the top of the home page
 - When they look at the header over the hero
-- Then it has no bar: How it works, Services (a menu of the services, since #638), Privacy, GitHub and Install sit
-  in a glass pill, each to its usual page
-- And Sign in and an orange Get your brand book lead to sign-in and sign-up
-- And once they scroll a little, the header becomes a bar of smoked glass
+- Then it has no bar: How it works, Services (a menu of the services, since #638), Pricing and Resources sit on the
+  sky, each to its page, and GitHub, Install and Privacy are not in it (they moved to the footer with #687)
+- And Sign in and Create your account lead to sign-in and sign-up
+- And once they scroll a little, the header becomes Sky's paper bar
 - Test: apps/web/e2e/home-hero.spec.ts
 
 ## S571-06 · invalid
@@ -188,7 +188,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 - When they open the home page
 - Then the question comes first, then the scene, then the words and the calls to action on a glass card, then the
   four questions two by two, and nothing scrolls sideways
-- And the header's menu still opens with every link
+- And the header's menu still opens as a drawer: the four services, then How it works, Pricing and Resources (#687)
 - Test: apps/web/e2e/home-hero.spec.ts
 
 ## S571-23 · browser
@@ -220,16 +220,15 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a visitor on a computer, then on a phone, with the system in light mode, then in dark mode
 - When they open the home page and scroll from the top to the footer
-- Then at the top the header has no bar: a deeper sky lies behind the logo, deeper on the computer than on the
-  phone, and its letters are cream on it
-- And from the first scroll to the footer it is a bar of the painting's smoked glass, never the theme's own bar, with the
-  section links, Sign in and the menu button in cream, each reading at 4.5:1 or more even with white behind the glass
+- Then at the top the header has no bar: its words sit straight on the sky
+- And from the first scroll to the footer it is Sky's paper bar, with no glass or blur (#687), the main menu's links,
+  Sign in and the menu button each reading at 4.5:1 or more on it
 - Test: apps/web/e2e/home-hero.spec.ts
 
 ## S571-27 · happy
 
 - Given a visitor who opens a link to one of the home page's sections, /#privacy
 - When the page lands on it
-- Then the header is the smoked glass at once
-- And back at the top, it is clear again, with the deeper sky behind the logo
+- Then the header is the paper bar at once
+- And back at the top, it is clear again, with no bar
 - Test: apps/web/e2e/home-hero.spec.ts

@@ -28,8 +28,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
       // The header's menu, at a phone's width.
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto('/');
-      await page.getByRole('banner').getByRole('button', { name: 'Menu' }).click();
-      await expect(page.getByRole('menu')).toBeVisible();
+      await page.getByRole('banner').getByRole('button', { name: 'Menu', exact: true }).click();
+      await expect(page.getByRole('dialog', { name: 'Menu' })).toBeVisible();
       await check(page);
       await page.keyboard.press('Escape');
       await page.setViewportSize({ width: 1280, height: 720 });

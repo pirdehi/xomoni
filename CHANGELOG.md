@@ -6,6 +6,18 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Added
 
+- **A new header and footer, in Sky material** (#687). The header now reads *How it works*, *Services*, *Pricing* and *Resources*, then *Sign in* and *Create your account*, or, once you are signed in, *Dashboard* and your account menu:
+  - *Services* opens the four services in the order you meet them: **Discovery**, **Brand book**, **Footprint** and **Planning**, each with its own colour of the day.
+  - The part of the site you are in is marked with a small sun.
+  - Over the home page's painting the header has no bar at the top; everywhere else, and once you scroll, it is a plain paper bar. The smoked glass is gone.
+  - On a phone, *Menu* opens a drawer with the services, the main links and your account, and keeps the keyboard inside it until you close it.
+  - *GitHub*, *Install* and *Privacy* moved to the footer, which now has four columns: *Services*, *Xomoni*, *Trust* and *More*.
+
+- **Discovery, Pricing and Resources** (#688). Three new pages behind the new header:
+  - **Discovery** (`/services/discovery`): the five tests as a service, the first step before your brand book.
+  - **Pricing** (`/pricing`), now open to everyone: Free, Plus at $9 and Pro at $19 a month, with what each includes and what stays free on every plan. The plans and prices are placeholders until they are decided, and Plus and Pro say *Coming soon* while sales are closed.
+  - **Resources** (`/resources`): the blog, the podcast and videos, each *Coming soon*, with nothing made up in the meantime.
+
 - **My Channels, in the menu's *Tools for X* place, behind the switch** (#676). While the brand book is on, the menu's group after *My brand* is *My Channels*, for every place you show up:
   - *Report*, first: one report across all your channels. Today only X has data, so it reports on X; it is the report that was *Reports*, at the same address.
   - *X*: press it to show X's own places under it, *Overview* to *Account health*, and press it again to hide them. It opens by itself when you are on one of them. It works with the keyboard, and screen readers hear whether it is open.

@@ -175,7 +175,8 @@ npm run test:e2e -w @xomoni/web -- --grep @task-638
 
 - Given a phone, 390 × 844
 - When the visitor opens the hub and each service's page, then the header's Menu
-- Then nothing is wider than the screen, and the Menu holds Planning, leading to its page
+- Then nothing is wider than the screen, and the Menu's drawer (#687) holds Discovery and Planning, each leading to
+  its page
 - Test: apps/web/e2e/services.spec.ts
 
 ## S638-23 · persistence

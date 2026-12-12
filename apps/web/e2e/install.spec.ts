@@ -126,16 +126,16 @@ test.describe('install page (#44)', () => {
   );
 });
 
-test.describe('the header and footer (#242)', () => {
-  test('on a computer, Install is in the header, and the footer links every page', async ({ page }) => {
+test.describe('the header and footer (#242, #687)', () => {
+  test('on a computer, Install left the header for the footer, which links every page', async ({ page }) => {
     await page.goto('/');
     const header = page.getByRole('banner');
     await expect(header.getByRole('button', { name: 'Menu' })).toBeHidden();
-    await header.getByRole('link', { name: 'Install' }).click();
-    await expect(page).toHaveURL(/\/install$/);
+    for (const name of ['Install', 'GitHub', 'Privacy'])
+      await expect(header.getByRole('link', { name })).toHaveCount(0);
     const footer = page.getByRole('navigation', { name: 'Site' });
     for (const name of [
-      'Install',
+      'Install the extension',
       'What’s new',
       'Algorithm digest',
       'Risks',
@@ -148,36 +148,40 @@ test.describe('the header and footer (#242)', () => {
       // Exact: Terms of sale follows Terms while the pages for paid plans are shown (#420).
       await expect(footer.getByRole('link', { name, exact: true })).toBeVisible();
     }
+    await footer.getByRole('link', { name: 'Install the extension' }).click();
+    await expect(page).toHaveURL(/\/install$/);
   });
 
   test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 } });
 
-    test('every section and Install are one menu away, by keyboard too', async ({ page }) => {
+    test('every section is one menu away, by keyboard too', async ({ page }) => {
       await page.goto('/');
       const header = page.getByRole('banner');
-      await expect(header.getByRole('link', { name: 'Privacy' })).toBeHidden();
-      const menuButton = header.getByRole('button', { name: 'Menu' });
+      await expect(header.getByRole('link', { name: 'How it works' })).toBeHidden();
+      const menuButton = header.getByRole('button', { name: 'Menu', exact: true });
       await menuButton.focus();
       await page.keyboard.press('Enter');
-      const menu = page.getByRole('menu');
-      await expect(menu.getByRole('menuitem', { name: 'How it works' })).toBeFocused();
+      const drawer = page.getByRole('dialog', { name: 'Menu' });
+      await expect(drawer).toBeVisible();
+      await expect(drawer.getByRole('button', { name: 'Close menu' })).toBeFocused();
       await expectNoSeriousA11yViolations(page);
       await page.keyboard.press('Escape');
-      await expect(menu).toBeHidden();
+      await expect(drawer).toBeHidden();
       await expect(menuButton).toBeFocused();
 
       for (const [name, url] of [
-        ['How it works', /\/#how$/],
+        ['Discovery', /\/services\/discovery$/],
         ['Brand book', /\/services\/brand-book$/],
         ['Footprint', /\/services\/footprint$/],
         ['Planning', /\/services\/planning$/],
-        ['Privacy', /\/#privacy$/],
-        ['Install', /\/install$/],
+        ['How it works', /\/#how$/],
+        ['Pricing', /\/pricing$/],
+        ['Resources', /\/resources$/],
       ] as const) {
         await page.goto('/');
         await menuButton.click();
-        await page.getByRole('menuitem', { name }).click();
+        await page.getByRole('dialog', { name: 'Menu' }).getByRole('link', { name, exact: true }).click();
         await expect(page).toHaveURL(url);
       }
       // Nothing is wider than the phone.

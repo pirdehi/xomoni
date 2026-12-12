@@ -487,22 +487,26 @@
   color: var(--hour-deep);
 }
 
-[data-hour='dawn'] {
-  --hour-wash: var(--sky-dawn, #e6def6);
-  --hour-deep: var(--sky-dawn-deep, #3f2a6e);
+.emblem[data-hour='dawn'],
+.serviceCard[data-hour='dawn'] {
+  --hour-wash: var(--sky-dawn);
+  --hour-deep: var(--sky-dawn-deep);
 }
 
-[data-hour='morning'] {
+.emblem[data-hour='morning'],
+.serviceCard[data-hour='morning'] {
   --hour-wash: var(--sky-morning);
   --hour-deep: var(--sky-morning-deep);
 }
 
-[data-hour='dusk'] {
+.emblem[data-hour='dusk'],
+.serviceCard[data-hour='dusk'] {
   --hour-wash: var(--sky-dusk);
   --hour-deep: var(--sky-dusk-deep);
 }
 
-[data-hour='noon'] {
+.emblem[data-hour='noon'],
+.serviceCard[data-hour='noon'] {
   --hour-wash: var(--sky-noon);
   --hour-deep: var(--sky-noon-deep);
 }

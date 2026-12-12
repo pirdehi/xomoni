@@ -300,7 +300,9 @@ test.describe('Services (#638)', { tag: ['@task-638'] }, () => {
         expect(await overflow(page), path).toBeLessThanOrEqual(0);
       }
       await (await hydrated(banner(page).getByRole('button', { name: 'Menu', exact: true }))).click();
-      await expect(page.getByRole('menuitem', { name: 'Planning' })).toHaveAttribute('href', '/services/planning');
+      const drawer = page.getByRole('dialog', { name: 'Menu' });
+      await expect(drawer.getByRole('link', { name: 'Planning' })).toHaveAttribute('href', '/services/planning');
+      await expect(drawer.getByRole('link', { name: 'Discovery' })).toHaveAttribute('href', '/services/discovery');
     });
   });
 

@@ -13,7 +13,8 @@ const SIGN_UP = '/signup?next=%2Fbrand%2Fstart';
 const PERIOD = 6665;
 const LEAD =
   'Every personal brand begins with these four questions. Xomoni helps you answer them, step by step: short tests, a conversation with our brand AI, and a 20-section brand book that becomes your compass.';
-const NOTE = 'Four short tests and an interview, about 25 minutes, saved as you go. Content help is coming next.';
+// The end-to-end build has the five tests on (`BRAND_TESTS_V2=on`), so the line counts five (#680).
+const NOTE = 'Five tests and an interview, about 35 minutes, saved as you go. Content help is coming next.';
 
 const hero = (page: Page) => page.locator('[data-hero]');
 const banner = (page: Page) => page.getByRole('banner');

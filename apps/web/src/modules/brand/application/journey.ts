@@ -8,6 +8,7 @@ import { allFiveFinished } from '../domain/five-tests';
 import type { TestRecord } from '../domain/history';
 import type { InstrumentKey } from '../domain/instrument';
 import { type FinishedInterview, type Interview, splitInterviews } from '../domain/interview';
+import { FOUR_TESTS, type JourneyTests, testsStepDone } from '../domain/journey';
 import { isBrandStage, stageRank } from '../domain/stages';
 import type { BrandProfile } from '../domain/start';
 import type { BrandStore } from './ports';
@@ -55,6 +56,30 @@ export function fourTestsDone(
 ): takes is Record<InstrumentKey, TestRecord> {
   const reached = profile !== null && isBrandStage(profile.stage) && stageRank(profile.stage) >= stageRank('tested');
   return reached && allFourTaken(takes);
+}
+
+/**
+ * Which tests the journey's step 2 is (#680), from a journey read with or without the five tests' store: the five,
+ * with whether each has a finished level, while they are on (`on`, as `readJourney` was given their store), else the
+ * four first tests.
+ */
+export function journeyTestsOf(journey: Pick<Journey, 'testsV2'>, on: boolean): JourneyTests {
+  return on ? { five: true, fiveDone: fiveTestsFinished(journey) } : FOUR_TESTS;
+}
+
+/**
+ * Which tests step 2 is for a page that reads only the profile (#680: the coach, the book): the four first tests
+ * without `results`; with them (the five tests' store, given only while `BRAND_TESTS_V2` is on), the five. Whether each
+ * of the five has a finished level is read only while it matters, before the stage says the tests are done (the four's
+ * `tested`, or later); after, it is left false, as `testsStepDone` no longer reads it.
+ */
+export async function journeyTests(
+  profile: BrandProfile | null,
+  results?: Pick<TestsV2Store, 'resultInput'>,
+): Promise<JourneyTests> {
+  if (!results) return FOUR_TESTS;
+  if (testsStepDone(profile?.stage ?? '', FOUR_TESTS)) return { five: true, fiveDone: false };
+  return journeyTestsOf({ testsV2: await finishedTestsV2(results) }, true);
 }
 
 /** Whether each of the five tests has a finished level (#635), from the journey's scored five. */

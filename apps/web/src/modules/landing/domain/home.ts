@@ -107,10 +107,13 @@ export function partText(part: StepPart, brandBookOn: boolean): string {
 }
 
 /**
- * The home page's description, for search results and link previews: brand first, with no claim the switch doesn't
- * make true. Under 160 characters, so search engines show it whole.
+ * The home page's description, for search results and link previews: brand first, with no claim the switches don't
+ * make true (the brand book's, and the five tests', `fiveTests`, #680). Under 160 characters, so search engines show
+ * it whole.
  */
-export function homeDescription(brandBookOn: boolean): string {
+export function homeDescription(brandBookOn: boolean, fiveTests = false): string {
+  if (brandBookOn && fiveTests)
+    return 'Design your personal brand with Xomoni: five tests and an interview, then a 20-section brand book you can edit and download.';
   return brandBookOn
     ? 'Design your personal brand with Xomoni: four short tests and an interview, then a 20-section brand book you can edit and download.'
     : 'Xomoni designs your personal brand with you and helps you live it on LinkedIn and X. Your brand book opens soon; the X tools work today.';

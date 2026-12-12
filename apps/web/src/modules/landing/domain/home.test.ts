@@ -113,5 +113,12 @@ describe('the home page’s product (#548, the redesign of 2026-12-05)', () => {
     expect(on).toContain('20-section brand book');
     expect(off).toContain('Your brand book opens soon');
     expect(off).not.toContain('20-section');
+    // The five tests' switch (#680): five while it is on, the four else, and nothing of them while the book is off.
+    const five = homeDescription(true, true);
+    expect(five.length).toBeLessThanOrEqual(160);
+    expect(five).toContain('five tests and an interview');
+    expect(five).not.toMatch(/four/);
+    expect(on).toContain('four short tests');
+    expect(homeDescription(false, true)).toBe(off);
   });
 });

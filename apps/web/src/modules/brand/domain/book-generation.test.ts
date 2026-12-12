@@ -169,4 +169,23 @@ describe('where a person goes before their book (#543)', () => {
   it('lets them have their book from `analysed` on', () => {
     for (const stage of ['analysed', 'book_ready', 'book_edited']) expect(stepBeforeBook(profile(stage))).toBeNull();
   });
+
+  it('sends them to the five tests while they are on, until each has a finished level (#680)', () => {
+    const five = { five: true, fiveDone: false };
+    expect(stepBeforeBook(profile('started'), five)).toBe('/brand/tests/v2');
+    expect(stepBeforeBook(profile('testing'), five)).toBe('/brand/tests/v2');
+    expect(stepBeforeBook(profile('a stage from the future'), five)).toBe('/brand/tests/v2');
+    // Each of the five finished: the interview next, though the stage never reached `tested`.
+    expect(stepBeforeBook(profile('started'), { five: true, fiveDone: true })).toBe('/brand/interview');
+    // A person who finished the four before keeps their journey.
+    expect(stepBeforeBook(profile('tested'), five)).toBe('/brand/interview');
+    expect(stepBeforeBook(profile('interviewed'), five)).toBe('/brand/analyses');
+    expect(stepBeforeBook(profile('analysed'), five)).toBeNull();
+    // The consent comes first whatever the tests.
+    expect(stepBeforeBook(profile('started', false), { five: true, fiveDone: true })).toBe('/brand/start');
+  });
+
+  it('keeps the four’s page while the five are off or a sample (#680)', () => {
+    expect(stepBeforeBook(profile('started'), { five: false, fiveDone: false })).toBe('/brand/tests');
+  });
 });

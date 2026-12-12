@@ -11,6 +11,7 @@ import { CoachChat } from './coach';
 import {
   COACH_BOUNDARY,
   COACH_EMPTY,
+  COACH_FIVE_TESTS_STEP,
   COACH_NEXT_STEPS,
   COACH_STARTERS,
   COACH_THINKING,
@@ -77,6 +78,21 @@ describe('the coach’s page (#546): empty', () => {
     const { unmount } = renderChat({ nextStep: null });
     expect(screen.getAllByRole('link', { name: /^Go to your/ })).toHaveLength(1);
     unmount();
+  });
+
+  it('leads Go to your tests to the five tests while the journey is on them, and to the four’s page else (#680)', () => {
+    const { unmount } = renderChat({ nextStep: 'tests', testSet: 'five' });
+    expect(screen.getByText(COACH_FIVE_TESTS_STEP.text, { exact: false })).toHaveTextContent(/your five tests/);
+    expect(screen.getByRole('link', { name: 'Go to your tests' })).toHaveAttribute('href', '/brand/tests/v2');
+    unmount();
+    renderChat({ nextStep: 'tests' });
+    expect(screen.getByText(COACH_NEXT_STEPS.tests.text, { exact: false })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to your tests' })).toHaveAttribute('href', '/brand/tests');
+  });
+
+  it('keeps the later steps’ links whatever the tests (#680)', () => {
+    renderChat({ nextStep: 'analyses', testSet: 'five' });
+    expect(screen.getByRole('link', { name: 'Go to your analyses' })).toHaveAttribute('href', '/brand/analyses');
   });
 });
 

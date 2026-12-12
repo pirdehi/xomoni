@@ -4,7 +4,7 @@
 // loses a section or makes one twice: a done section is returned with no call, and one being made elsewhere is
 // `busy`. A failure keeps the gateway's failure kind on its job, never the model's words. The person's book title and
 // the cover, where they put their name, are never sent to the brand AI.
-import { type Journey, professionalAnswers, readJourney, testsDone } from './journey';
+import { type Journey, journeyTests, journeyTestsOf, professionalAnswers, readJourney, testsDone } from './journey';
 import type { BookAi, BookStore } from './book-ports';
 import type { BrandStore, OneAtATime, RateLimiter } from './ports';
 import type { TestsV2Store } from './tests-v2';
@@ -30,7 +30,7 @@ import { type BookRecord, type BookVersion, type BookVersionSummary, newestFirst
 import { latestFinished } from '../domain/interview';
 import { type BrandProblem, aiProblemOf } from '../domain/problems';
 import { BRAND_ROUTES } from '../domain/routes';
-import type { BrandProfile } from '../domain/start';
+import { type BrandProfile, hasCurrentConsent } from '../domain/start';
 
 /** What making the book needs: the person's brand data, their books and the brand AI, their limit, one at a time. */
 export interface BookDeps {
@@ -70,15 +70,23 @@ export interface BookPage extends BookContext {
 /** The problem of a step the person must take first. */
 function stepProblem(step: string): BrandProblem {
   if (step === BRAND_ROUTES.start) return 'consent_required';
-  if (step === BRAND_ROUTES.tests) return 'tests_needed';
+  if (step === BRAND_ROUTES.tests || step === BRAND_ROUTES.testsV2) return 'tests_needed';
   if (step === BRAND_ROUTES.interview) return 'interview_needed';
   return 'analyses_needed';
 }
 
-/** The person's profile, where they go first, and their latest book (read only when they may have one). */
-async function readContext(store: BrandStore, books: BookStore): Promise<BookContext> {
+/**
+ * The person's profile, where they go first, and their latest book (read only when they may have one). With `results`
+ * (the five tests' store, given only while `BRAND_TESTS_V2` is on), the tests before the book are the five (#680).
+ */
+async function readContext(
+  store: BrandStore,
+  books: BookStore,
+  results?: Pick<TestsV2Store, 'resultInput'>,
+): Promise<BookContext> {
   const profile = await store.profile();
-  const step = stepBeforeBook(profile);
+  const tests = hasCurrentConsent(profile) ? await journeyTests(profile, results) : undefined;
+  const step = stepBeforeBook(profile, tests);
   return { profile, step, book: step === null ? await books.latestBook() : null };
 }
 
@@ -96,9 +104,10 @@ export async function loadBookPage(
   store: BrandStore,
   books: BookStore,
   dailyCalls: number,
+  results?: Pick<TestsV2Store, 'resultInput'>,
 ): Promise<BrandResult<BookPage>> {
   return guard(async () => {
-    const context = await readContext(store, books);
+    const context = await readContext(store, books, results);
     const empty = { ...context, jobs: [], current: null, callsLeft: null };
     if (context.step !== null) return ok<BookPage>(empty);
     const { book } = context;
@@ -130,7 +139,7 @@ export async function createBook(deps: BookDeps, userId: string): Promise<BrandR
   if (!allowed.ok) return refused('rate_limited', { retryAfterMs: allowed.retryAfterMs });
   return guard(async () => {
     const run = await deps.once(`${userId}:book`, async (): Promise<BrandResult<BookStatus>> => {
-      const { step, book: existing } = await readContext(deps.store, deps.books);
+      const { step, book: existing } = await readContext(deps.store, deps.books, deps.results);
       if (step !== null) return refused(stepProblem(step));
       const book = existing ?? (await deps.books.createBook());
       if (book.currentVersionId) return ok({ book, jobs: [] });
@@ -224,7 +233,7 @@ export async function generateSection(
 /** {@link generateSection}'s work, one at a time per person. */
 async function makeSection(deps: BookDeps, bookId: string, key: BookSectionKey): Promise<BrandResult<SectionJob>> {
   const journey = await readJourney(deps.store, deps.results);
-  const step = stepBeforeBook(journey.profile);
+  const step = stepBeforeBook(journey.profile, journeyTestsOf(journey, deps.results !== undefined));
   if (step !== null) return refused(stepProblem(step));
   const book = await deps.books.latestBook();
   if (book?.id !== bookId) return refused('no_book');
@@ -370,9 +379,13 @@ export interface ShownBook extends BookContext {
 }
 
 /** The book's editor and its print view: the book and the version shown now. */
-export async function loadShownBook(store: BrandStore, books: BookStore): Promise<BrandResult<ShownBook>> {
+export async function loadShownBook(
+  store: BrandStore,
+  books: BookStore,
+  results?: Pick<TestsV2Store, 'resultInput'>,
+): Promise<BrandResult<ShownBook>> {
   return guard(async () => {
-    const context = await readContext(store, books);
+    const context = await readContext(store, books, results);
     const id = context.book?.currentVersionId;
     return ok<ShownBook>({ ...context, current: id ? await books.version(id) : null });
   });
@@ -384,9 +397,13 @@ export interface VersionsPage extends BookContext {
 }
 
 /** The versions page's data. */
-export async function loadVersions(store: BrandStore, books: BookStore): Promise<BrandResult<VersionsPage>> {
+export async function loadVersions(
+  store: BrandStore,
+  books: BookStore,
+  results?: Pick<TestsV2Store, 'resultInput'>,
+): Promise<BrandResult<VersionsPage>> {
   return guard(async () => {
-    const context = await readContext(store, books);
+    const context = await readContext(store, books, results);
     const versions = context.book?.currentVersionId ? newestFirst(await books.versions(context.book.id)) : [];
     return ok<VersionsPage>({ ...context, versions });
   });
@@ -402,9 +419,10 @@ export async function loadVersion(
   store: BrandStore,
   books: BookStore,
   versionId: string,
+  results?: Pick<TestsV2Store, 'resultInput'>,
 ): Promise<BrandResult<VersionPage | null>> {
   return guard(async (): Promise<BrandResult<VersionPage | null>> => {
-    const context = await readContext(store, books);
+    const context = await readContext(store, books, results);
     if (context.step !== null || !context.book) return ok({ ...context, version: null });
     if (!isSessionId(versionId)) return ok(null);
     const version = await books.version(versionId);

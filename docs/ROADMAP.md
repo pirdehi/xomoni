@@ -401,6 +401,7 @@ Xomoni's five tests replace the brand book's four: personality, values and the w
 | ✅ | My brand menu: My Brand Book, My Tests, My Analyses, My Calendar and My Content, the last two coming | [#630](https://github.com/pirdehi/xomoni/issues/630) | [#634](https://github.com/pirdehi/xomoni/pull/634) |
 | ✅ | Tests v2: close the raters' round, then the perception report shows their pooled view | [#637](https://github.com/pirdehi/xomoni/issues/637) | [#677](https://github.com/pirdehi/xomoni/pull/677) |
 | ✅ | Tests v2: the roadmap, the interview and My Analyses read the five tests, with the four earlier tests' results kept | [#635](https://github.com/pirdehi/xomoni/issues/635) | [#679](https://github.com/pirdehi/xomoni/pull/679) |
+| ✅ | Tests v2: the brand AI, the glance, the links and the home page follow the five tests, the four earlier tests' results kept | [#680](https://github.com/pirdehi/xomoni/issues/680) | [#684](https://github.com/pirdehi/xomoni/pull/684) |
 
 ## Dropped
 

@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { BUILT_PAGES, FOUR_TESTS, JOURNEY_STEP_IDS, type LaterPage, brandCard, journey } from './journey';
+import {
+  BUILT_PAGES,
+  FOUR_TESTS,
+  JOURNEY_STEP_IDS,
+  type LaterPage,
+  brandCard,
+  journey,
+  testsPathOf,
+  testsStepDone,
+} from './journey';
 import { BRAND_STAGES, type BrandStage } from './stages';
 import { BRAND_CONSENT_VERSION, type BrandProfile } from './start';
 
@@ -165,5 +174,35 @@ describe('the journey on the five tests (#635)', () => {
       'upcoming',
     ]);
     expect(journey(null, BUILT_PAGES, FIVE_DONE).next.step).toBe('start');
+  });
+});
+
+describe('the journey’s tests step, one rule (#680)', () => {
+  const five = { five: true, fiveDone: false };
+
+  it('is done at `tested` or later on the four, and never before', () => {
+    for (const stage of BRAND_STAGES)
+      expect(testsStepDone(stage)).toBe(
+        ['tested', 'interviewed', 'analysed', 'book_ready', 'book_edited'].includes(stage),
+      );
+    expect(testsStepDone('nonsense')).toBe(false);
+  });
+
+  it('is done on the five once each has a finished level, whatever the stage, or at `tested` as before', () => {
+    expect(testsStepDone('started', five)).toBe(false);
+    expect(testsStepDone('started', { five: true, fiveDone: true })).toBe(true);
+    expect(testsStepDone('signed_up', { five: true, fiveDone: true })).toBe(true);
+    expect(testsStepDone('tested', five)).toBe(true);
+    expect(testsStepDone('started', { five: false, fiveDone: true })).toBe(false);
+  });
+
+  it('leads to the five’s overview on the five, else the four’s page', () => {
+    expect(testsPathOf(five)).toBe('/brand/tests/v2');
+    expect(testsPathOf(FOUR_TESTS)).toBe('/brand/tests');
+  });
+
+  it('says on the dashboard’s card which tests the journey is on', () => {
+    expect(brandCard(journey(null))?.testSet).toBe('four');
+    expect(brandCard(journey(null, BUILT_PAGES, five))?.testSet).toBe('five');
   });
 });

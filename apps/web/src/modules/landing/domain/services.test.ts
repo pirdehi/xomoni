@@ -5,6 +5,7 @@ import {
   SERVICES,
   SERVICES_HUB,
   SERVICES_PATH,
+  faqOf,
   isServiceId,
   otherServices,
   serviceById,
@@ -128,6 +129,24 @@ describe('the services (#638)', () => {
     expect(otherServices('brand-book').map((s) => s.id)).toEqual(['footprint', 'planning']);
     expect(otherServices('footprint').map((s) => s.id)).toEqual(['brand-book', 'planning']);
     expect(otherServices('planning').map((s) => s.id)).toEqual(['brand-book', 'footprint']);
+  });
+
+  it('counts the brand book’s time for the five tests while they are on, and the four’s else (#680)', () => {
+    const brandBook = serviceById('brand-book')!;
+    const howLong = (five: boolean) => faqOf(brandBook, five).find((q) => q.title === 'How long does it take?')?.body;
+    expect(howLong(false)).toBe(
+      'About 25 minutes for the tests and the interview. Everything is saved as you go, so you can stop and come back.',
+    );
+    expect(howLong(true)).toMatch(
+      /^About 35 minutes for the five tests at their basic level, then a short interview\./,
+    );
+    // Only the answers the five tests change; the questions, their order and links stay.
+    for (const service of SERVICES) {
+      expect(faqOf(service, true).map((q) => q.title)).toEqual(service.faq.map((q) => q.title));
+      expect(faqOf(service, true).map((q) => q.link)).toEqual(service.faq.map((q) => q.link));
+      expect(faqOf(service, false).map((q) => q.body)).toEqual(service.faq.map((q) => q.body));
+      for (const question of faqOf(service, true)) expect(question).not.toHaveProperty('fiveTests');
+    }
   });
 
   it('keeps the footprint’s risk question linked to the risks page', () => {

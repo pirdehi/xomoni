@@ -116,19 +116,20 @@ export async function resultPageData(
 }
 
 /**
- * The interview: the latest interview, whether a retake is allowed, and how many came before. Before consent, the
- * start page; before the tests are done (the five while they are on, #635, or the four), the tests.
+ * The interview: the latest interview, whether a retake is allowed, how many came before, and where *Finish later*
+ * goes (`testsHref`: the five tests while they are on, #680, else the four's page). Before consent, the start page;
+ * before the tests are done (the five while they are on, #635, or the four), the tests.
  */
 export async function interviewPageData(
   deps: BrandDeps = brandDeps,
   v2: TestsV2Deps = testsV2Deps,
-): Promise<PageData<InterviewPage>> {
+): Promise<PageData<InterviewPage & { readonly testsHref: string }>> {
   const { store } = await requireBrandSession(BRAND_ROUTES.interview, deps);
   const result = await loadInterview(store, await testsV2Results(v2));
   if (!result.ok) return couldNotLoad('interview', result);
   if (!hasCurrentConsent(result.value.profile)) redirect(BRAND_ROUTES.start);
   if (!result.value.testsDone) redirect(testsHomePath(v2));
-  return { ok: true, data: result.value };
+  return { ok: true, data: { ...result.value, testsHref: testsHomePath(v2) } };
 }
 
 /**
@@ -162,12 +163,16 @@ export async function analysisPageData(
 }
 
 /**
- * The coach: the conversation so far, the questions left today, and where the journey goes next for better answers.
- * Before consent, the start page; after it, at any stage.
+ * The coach: the conversation so far, the questions left today, and where the journey goes next for better answers,
+ * on the five tests while they are on (#680). Before consent, the start page; after it, at any stage.
  */
-export async function coachPageData(deps: BrandDeps = brandDeps, ai: BrandAi = brandAi): Promise<PageData<CoachPage>> {
+export async function coachPageData(
+  deps: BrandDeps = brandDeps,
+  ai: BrandAi = brandAi,
+  v2: TestsV2Deps = testsV2Deps,
+): Promise<PageData<CoachPage>> {
   const { store } = await requireBrandSession(BRAND_ROUTES.coach, deps);
-  const result = await loadCoach(store, ai);
+  const result = await loadCoach(store, ai, await testsV2Results(v2));
   if (!result.ok) return couldNotLoad('coach', result);
   if (!hasCurrentConsent(result.value.profile)) redirect(BRAND_ROUTES.start);
   return { ok: true, data: result.value };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { KNOWLEDGE_LIMITS, mergeNotes, rankedScores, retrievalOf, searchQueryOf } from './retrieval';
+import { KNOWLEDGE_LIMITS, fiveTestsNames, mergeNotes, rankedScores, retrievalOf, searchQueryOf } from './retrieval';
 
 const NON_CLINICAL = { tags: ['topic:ethics'], query: 'diagnosis', limit: 1 };
 
@@ -86,6 +86,86 @@ describe('retrievalOf (#540)', () => {
       { tags: ['topic:coaching'], query: null, limit: 1 },
     ]);
     expect(retrievalOf({ kind: 'classify', text: 'x' })).toEqual([]);
+  });
+});
+
+/** The five tests' readings as the brand module sends them (`tests_v2`, #621): names as the person reads them. */
+const tests_v2 = {
+  'archetype-shadow': { level: 'basic', primary: 'Explorer', secondary: 'Sage', top_drive: 'Freedom' },
+  personality: {
+    level: 'advanced',
+    domains: { Openness: { score: 4.1, band: 'high' }, 'Emotional stability': { score: 3, band: 'mid' } },
+  },
+  'values-why': { level: 'basic', top_values: ['Self-direction', 'Care', 'Achievement', 'Security'] },
+};
+
+describe('retrievalOf on the five tests (#680)', () => {
+  const archetypes = (d: object) =>
+    retrievalOf({ kind: 'section', section: 'primary-archetype', data: d }).find((lookup) =>
+      lookup.tags.includes('topic:archetypes'),
+    );
+  const personality = (d: object) =>
+    retrievalOf({ kind: 'section', section: 'personality', data: d }).find((lookup) =>
+      lookup.tags.includes('topic:personality'),
+    );
+  const values = (d: object) =>
+    retrievalOf({ kind: 'section', section: 'values', data: d }).find((lookup) => lookup.tags.includes('topic:values'));
+
+  it('reads the five tests’ names for a person who took only the five', () => {
+    expect(archetypes({ tests_v2 })).toEqual({ tags: ['topic:archetypes'], query: 'explorer or sage', limit: 3 });
+    expect(personality({ tests_v2 })).toEqual({
+      tags: ['topic:personality'],
+      query: 'openness or emotional or stability',
+      limit: 5,
+    });
+    expect(values({ tests_v2 })).toEqual({
+      tags: ['topic:values'],
+      query: 'self or direction or care or achievement',
+      limit: 3,
+    });
+    expect(retrievalOf({ kind: 'analysis', analysis: 'archetype', data: { tests_v2 } })).toContainEqual({
+      tags: ['topic:archetypes'],
+      query: 'explorer or sage',
+      limit: 3,
+    });
+  });
+
+  it('keeps the four first tests’ scores for a person who took only the four', () => {
+    expect(archetypes(data)?.query).toBe('sage or creator or hero');
+    expect(personality(data)?.query).toBe('emotional or stability or extraversion');
+    expect(values(data)?.query).toBe('benevolence or self or direction or security');
+  });
+
+  it('reads the five’s for a person with both, topic by topic, and the four’s where the five have no reading', () => {
+    const both = { ...data, tests_v2: { 'archetype-shadow': tests_v2['archetype-shadow'] } };
+    expect(archetypes(both)?.query).toBe('explorer or sage');
+    expect(personality(both)?.query).toBe('emotional or stability or extraversion');
+    expect(values(both)?.query).toBe('benevolence or self or direction or security');
+  });
+
+  it('falls back to the four’s when a five’s reading has no names: unscored, or not in the expected shape', () => {
+    const unscored = { ...data, tests_v2: { 'archetype-shadow': { level: 'basic' }, personality: { level: 'basic' } } };
+    expect(archetypes(unscored)?.query).toBe('sage or creator or hero');
+    expect(personality(unscored)?.query).toBe('emotional or stability or extraversion');
+    const odd = { ...data, tests_v2: { 'archetype-shadow': ['Explorer'], personality: { domains: ['Openness'] } } };
+    expect(archetypes(odd)?.query).toBe('sage or creator or hero');
+    expect(personality(odd)?.query).toBe('emotional or stability or extraversion');
+    expect(values({ tests_v2: { 'values-why': { top_values: [1, null] } } })).toBeUndefined();
+  });
+
+  it('never lets a name add a search operator', () => {
+    const tricky = { tests_v2: { 'archetype-shadow': { primary: '"The Sage" -or (x)', secondary: 'A' } } };
+    expect(archetypes(tricky)?.query).toBe('the or sage');
+  });
+});
+
+describe('fiveTestsNames (#680)', () => {
+  it('lists the archetypes, the domains and the three highest values, as named', () => {
+    expect(fiveTestsNames({ tests_v2 }, 'archetypes')).toEqual(['Explorer', 'Sage']);
+    expect(fiveTestsNames({ tests_v2 }, 'personality')).toEqual(['Openness', 'Emotional stability']);
+    expect(fiveTestsNames({ tests_v2 }, 'values')).toEqual(['Self-direction', 'Care', 'Achievement']);
+    expect(fiveTestsNames({}, 'archetypes')).toEqual([]);
+    expect(fiveTestsNames({ tests_v2: { personality: { domains: null } } }, 'personality')).toEqual([]);
   });
 });
 

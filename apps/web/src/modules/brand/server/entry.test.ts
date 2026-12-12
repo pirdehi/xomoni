@@ -31,6 +31,7 @@ describe('the brand book on the dashboard (#544)', () => {
       card: {
         started: false,
         next: expect.objectContaining({ label: 'Start your brand book', href: '/brand/start' }) as unknown,
+        testSet: 'four',
       },
     });
   });

@@ -62,6 +62,25 @@ export const COACH_NEXT_STEPS: Readonly<
   },
 };
 
+/** The tests' next step while the five tests are on (#680): the five, at their own address. */
+export const COACH_FIVE_TESTS_STEP = {
+  text: 'You can ask now. The coach’s answers get better as you go: your five tests, your interview and your analyses tell it about your brand.',
+  link: 'Go to your tests',
+  href: BRAND_ROUTES.testsV2,
+} as const;
+
+/**
+ * Where the journey goes next for better answers, as the page says it (#680): `COACH_NEXT_STEPS`' words and link, the
+ * tests' being the five's while the person's journey is on them (`testSet`); none once the analyses are made.
+ */
+export function coachNextStepCopy(
+  step: CoachNextStep,
+  testSet: 'four' | 'five',
+): { readonly text: string; readonly link: string; readonly href: string } | null {
+  if (step === null) return null;
+  return step === 'tests' && testSet === 'five' ? COACH_FIVE_TESTS_STEP : COACH_NEXT_STEPS[step];
+}
+
 /** How many questions are left today, in words. */
 export function questionsLeftText(left: number): string {
   if (left === 0) return 'No questions left today.';

@@ -3,7 +3,7 @@ import { ADA_ID, PROFILE } from '@test/fakes/brand';
 import { fakeTestsV2Store, myV2Test } from '@test/fakes/brand-v2';
 import { TEST_KEYS } from '../domain/instrument-v2';
 import { sampleResultInputV2 } from '../domain/sample-results-v2';
-import { type RaterRoundPort, finishedTestsV2, loadResultsV2 } from './results-v2';
+import { type RaterRoundPort, finishedTestV2, finishedTestsV2, loadResultsV2 } from './results-v2';
 import { TestsV2Error } from './tests-v2';
 
 const noRound = (): RaterRoundPort & { round: ReturnType<typeof vi.fn> } => ({
@@ -98,6 +98,25 @@ describe('finishedTestsV2 (#621)', () => {
     });
     expect(finished).toHaveLength(4);
     expect(errors).toHaveBeenCalledWith('brand: a v2 result could not be read', 'values-why', 'down');
+    errors.mockRestore();
+  });
+});
+
+describe('finishedTestV2 (#680)', () => {
+  it('scores the one test asked for, reading no other', async () => {
+    const resultInput = vi.fn((key: string) =>
+      Promise.resolve(key === 'archetype-shadow' ? sampleResultInputV2(key, 'basic') : null),
+    );
+    const finished = await finishedTestV2({ resultInput }, 'archetype-shadow');
+    expect(finished?.result).toMatchObject({ test: 'archetype-shadow', level: 'basic' });
+    expect(resultInput.mock.calls).toEqual([['archetype-shadow']]);
+  });
+
+  it('is nothing before a level is finished, or when it can’t be read, which is logged', async () => {
+    expect(await finishedTestV2({ resultInput: () => Promise.resolve(null) }, 'personality')).toBeNull();
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(await finishedTestV2({ resultInput: () => Promise.reject(new Error('gone')) }, 'personality')).toBeNull();
+    expect(errors).toHaveBeenCalledWith('brand: a v2 result could not be read', 'personality', 'gone');
     errors.mockRestore();
   });
 });

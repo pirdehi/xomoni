@@ -9,7 +9,7 @@ import {
   analysisSummary,
   fakeBrandStore,
 } from '@test/fakes/brand';
-import { V2_LISTING, myV2Test, v2Take } from '@test/fakes/brand-v2';
+import { V2_LISTING, fiveResults, myV2Test, v2Take } from '@test/fakes/brand-v2';
 import { TEST_KEYS } from '../domain/instrument-v2';
 import { BrandError } from '../domain/problems';
 import type { TakeV2 } from '../domain/session-v2';
@@ -174,5 +174,48 @@ describe('loadRoadmap on the five tests (#635)', () => {
   it('is on the four when the switch says on but no store of the five is given', async () => {
     const read = await loadRoadmap(fakeBrandStore(), { testsSwitch: 'on' });
     expect(read.ok && read.value.roadmap.testSet).toBe('four');
+  });
+});
+
+describe('the roadmap’s glance on the five tests (#680)', () => {
+  /** The five tests' store with each test finished at basic, and its results as `results` gives them. */
+  const fiveStore = (results = fiveResults('basic')) => ({
+    tests: vi.fn(() => Promise.resolve(TEST_KEYS.map((key) => ({ ...V2_LISTING, key })))),
+    myTest: vi.fn((_key: string) => Promise.resolve(myV2Test(v2Take({ status: 'completed' })))),
+    resultInput: results.resultInput,
+  });
+  const readyStore = () =>
+    fakeBrandStore({ profile: () => Promise.resolve(BOOK_READY), tests: () => Promise.resolve(ALL_TAKEN) });
+
+  it('names the archetype and shadow test’s lead once the book is ready, reading no take of the four', async () => {
+    const store = readyStore();
+    const read = await loadRoadmap(store, { testsSwitch: 'on', store: fiveStore() });
+    expect(read.ok && read.value.roadmap.glance?.primary).toEqual({
+      name: 'Sample sage',
+      description: 'What the sample sage archetype stands for.',
+    });
+    expect(store.session).not.toHaveBeenCalled();
+  });
+
+  it('keeps the four’s archetype for a person whose five have no archetype result', async () => {
+    const store = readyStore();
+    const read = await loadRoadmap(store, {
+      testsSwitch: 'on',
+      store: fiveStore(fiveResults('basic', ['personality'])),
+    });
+    expect(read.ok && read.value.roadmap.glance?.primary?.name).toBe('The Fox');
+    expect(store.session).toHaveBeenCalledWith(DONE_SESSION.id);
+  });
+
+  it('reads the four’s alone while the switch is sample or off, and none of the five before the book is ready', async () => {
+    for (const testsSwitch of ['sample', 'off'] as const) {
+      const five = fiveStore();
+      const read = await loadRoadmap(readyStore(), { testsSwitch, store: five });
+      expect(read.ok && read.value.roadmap.glance?.primary?.name).toBe('The Fox');
+      expect(five.resultInput).not.toHaveBeenCalled();
+    }
+    const five = fiveStore();
+    await loadRoadmap(fakeBrandStore(), { testsSwitch: 'on', store: five });
+    expect(five.resultInput).not.toHaveBeenCalled();
   });
 });

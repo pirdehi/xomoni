@@ -153,6 +153,20 @@ describe('questions left and the next step (#546)', () => {
     expect(coachNextStep('book_edited')).toBeNull();
     expect(coachNextStep('nonsense')).toBe('tests');
   });
+
+  it('on the five tests, points to the tests until each has a finished level, then the interview (#680)', () => {
+    const five = { five: true, fiveDone: false };
+    expect(coachNextStep('started', five)).toBe('tests');
+    expect(coachNextStep('testing', five)).toBe('tests');
+    expect(coachNextStep('nonsense', five)).toBe('tests');
+    expect(coachNextStep('started', { five: true, fiveDone: true })).toBe('interview');
+    // A person who finished the four before goes on as they did.
+    expect(coachNextStep('tested', five)).toBe('interview');
+    expect(coachNextStep('interviewed', five)).toBe('analyses');
+    expect(coachNextStep('analysed', five)).toBeNull();
+    // The four tests' state never reads the five's.
+    expect(coachNextStep('started', { five: false, fiveDone: true })).toBe('tests');
+  });
 });
 
 describe('fitting the gateway’s size cap (#546)', () => {

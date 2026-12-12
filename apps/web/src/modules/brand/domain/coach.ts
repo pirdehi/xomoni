@@ -4,6 +4,7 @@
 // clinical statement is the gateway's safe fallback. This file holds the conversation's rules: the question's limit,
 // how stored messages are shown, which of them go back to the brand AI as context (the history window), how the
 // request is kept within the gateway's size cap, and how many questions are left today. Pure.
+import { FOUR_TESTS, type JourneyTests, testsStepDone } from './journey';
 import { BRAND_PROBLEM_MESSAGES, type BrandProblem } from './problems';
 import { isBrandStage, stageRank } from './stages';
 import { charCount } from './text';
@@ -149,10 +150,14 @@ export function questionsLeft(callsLeft: number | null): number | null {
  */
 export type CoachNextStep = 'tests' | 'interview' | 'analyses' | null;
 
-/** The {@link CoachNextStep} for a profile's stage (an unknown stage counts as the start). */
-export function coachNextStep(stage: string): CoachNextStep {
+/**
+ * The {@link CoachNextStep} for a profile's stage (an unknown stage counts as the start), on the journey's tests
+ * (`tests`, #680): the tests until the journey's rule says they are done (`testsStepDone`: the four first tests, or each
+ * of the five with a finished level while they are on).
+ */
+export function coachNextStep(stage: string, tests: JourneyTests = FOUR_TESTS): CoachNextStep {
   const rank = isBrandStage(stage) ? stageRank(stage) : 0;
-  if (rank < stageRank('tested')) return 'tests';
+  if (!testsStepDone(stage, tests)) return 'tests';
   if (rank < stageRank('interviewed')) return 'interview';
   if (rank < stageRank('analysed')) return 'analyses';
   return null;

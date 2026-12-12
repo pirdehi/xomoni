@@ -93,12 +93,15 @@ function QuestionStep({
   interview,
   pending,
   moved,
+  testsHref,
   onAnswer,
 }: {
   interview: InterviewView;
   pending: boolean;
   /** Whether the person just went on from another question, so the focus moves to this one. */
   moved: boolean;
+  /** Where *Finish later* goes: the person's tests (#680). */
+  testsHref: string;
   onAnswer: (answer: string) => void;
 }) {
   const s = useBrandStyles();
@@ -158,7 +161,7 @@ function QuestionStep({
         <Button appearance="primary" disabled={pending} onClick={submit}>
           {pending ? 'Saving…' : last ? 'Save and finish' : 'Save and continue'}
         </Button>
-        <ButtonLink href={BRAND_ROUTES.tests} appearance="subtle">
+        <ButtonLink href={testsHref} appearance="subtle">
           Finish later
         </ButtonLink>
       </div>
@@ -253,15 +256,20 @@ function Finished({
   );
 }
 
-/** The interview's page: preparing, a question at a time, finishing, or finished. */
+/**
+ * The interview's page: preparing, a question at a time, finishing, or finished. *Finish later* leads to `testsHref`:
+ * the five tests while they are on (#680), else, by default, the four first tests' page.
+ */
 export function InterviewFlow({
   interview: initial,
   earlier,
   canRetake: initialRetake,
+  testsHref = BRAND_ROUTES.tests,
 }: {
   interview: InterviewView | null;
   earlier: number;
   canRetake: boolean;
+  testsHref?: string;
 }) {
   const s = useBrandStyles();
   const [interview, setInterview] = useState(initial);
@@ -367,6 +375,7 @@ export function InterviewFlow({
             interview={interview}
             pending={pending}
             moved={answeredHere}
+            testsHref={testsHref}
             onAnswer={answer}
           />
         </>

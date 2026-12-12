@@ -94,6 +94,11 @@ describe('StartForm (#541)', () => {
     expect(screen.getByRole('link', { name: 'Go to your tests' })).toHaveAttribute('href', '/brand/tests');
   });
 
+  it('offers the five tests once they agreed, while the five are on (#680)', () => {
+    render(<StartForm profile={PROFILE} started fiveTests />);
+    expect(screen.getByRole('link', { name: 'Go to your tests' })).toHaveAttribute('href', '/brand/tests/v2');
+  });
+
   it('shows the server’s field messages and its errors, keeping what was typed', async () => {
     start.mockResolvedValueOnce({ fields: { role: START_PROBLEMS.role } });
     render(<StartForm profile={null} started={false} />);

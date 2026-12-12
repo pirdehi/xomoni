@@ -17,9 +17,15 @@ describe('the services’ pages on the server (#638)', () => {
   });
 
   it('read the brand book’s switch as the home page does: on only for exactly `on`', () => {
-    expect(servicesPageProps({ BRAND_BOOK: 'on' })).toEqual({ brandBook: true });
+    expect(servicesPageProps({ BRAND_BOOK: 'on' })).toEqual({ brandBook: true, fiveTests: false });
     for (const value of [undefined, '', 'off', 'preview', 'ON', ' on', 'true'])
-      expect(servicesPageProps({ BRAND_BOOK: value })).toEqual({ brandBook: false });
+      expect(servicesPageProps({ BRAND_BOOK: value })).toEqual({ brandBook: false, fiveTests: false });
+  });
+
+  it('count the five tests only while BRAND_TESTS_V2 is exactly `on` (#680)', () => {
+    expect(servicesPageProps({ BRAND_BOOK: 'on', BRAND_TESTS_V2: 'on' })).toEqual({ brandBook: true, fiveTests: true });
+    for (const value of [undefined, '', 'sample', 'off'])
+      expect(servicesPageProps({ BRAND_BOOK: 'on', BRAND_TESTS_V2: value }).fiveTests).toBe(false);
   });
 
   it('build every service’s page ahead, and only those', () => {

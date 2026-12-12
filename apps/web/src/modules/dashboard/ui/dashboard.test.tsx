@@ -183,6 +183,7 @@ describe('Dashboard', () => {
     const NOT_STARTED = {
       started: false,
       next: { step: 'start' as const, label: 'Start your brand book', href: '/brand/start', note: 'Begin.' },
+      testSet: 'four' as const,
     };
 
     function renderWithBrand(brand: { active: boolean; card?: typeof NOT_STARTED | null }, section: SectionId) {

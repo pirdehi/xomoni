@@ -345,6 +345,7 @@ describe('HomePage', () => {
       await open('Do I need the extension, or my X or LinkedIn account?');
       expect(faq).toHaveTextContent('No. The brand book uses only what you tell Xomoni on xomoni.com');
       await open('How long does it take?');
+      // The five tests off or a sample (#680): the four.
       expect(faq).toHaveTextContent('About 25 minutes for the four short tests');
     });
 
@@ -358,6 +359,42 @@ describe('HomePage', () => {
       );
       expect(within(closing).getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
       expect(main()).not.toHaveTextContent('opens soon');
+    });
+  });
+
+  describe('with the five tests on (BRAND_TESTS_V2=on, #680)', () => {
+    it('counts five tests in the hero, the questions and the closing, never four, with the same look', async () => {
+      const user = userEvent.setup();
+      render(<HomePage brandBook={ON} fiveTests />);
+
+      expect(hero()).toHaveTextContent(
+        'Five tests and an interview, about 35 minutes, saved as you go. Content help is coming next.',
+      );
+      const faq = region(FAQ_HEADING);
+      await user.click(question(faq, 'How long does it take?'));
+      expect(faq).toHaveTextContent('About 35 minutes for the five tests at their basic level');
+      expect(faq).toHaveTextContent('Each test also has an advanced level that goes deeper');
+      expect(region('Start your brand book.')).toHaveTextContent(
+        'Five tests and an interview, about 35 minutes in all',
+      );
+      expect(main()).not.toHaveTextContent(/four (short )?tests/i);
+      expect(main()).not.toHaveTextContent('25 minutes');
+    });
+
+    it('keeps every section and question where it is: only the words change', () => {
+      const { unmount } = render(<HomePage brandBook={ON} />);
+      const four = { sections: sections().map((section) => section.id), questions: questions(region(FAQ_HEADING)) };
+      const fourQuestions = four.questions.map((q) => q.textContent);
+      unmount();
+      render(<HomePage brandBook={ON} fiveTests />);
+      expect(sections().map((section) => section.id)).toEqual(four.sections);
+      expect(questions(region(FAQ_HEADING)).map((q) => q.textContent)).toEqual(fourQuestions);
+    });
+
+    it('says nothing of the tests while the brand book is off, whatever the five tests’ switch', () => {
+      render(<HomePage brandBook={OFF} fiveTests />);
+      expect(main()).not.toHaveTextContent(/(four|five) (short )?tests/i);
+      expect(hero()).toHaveTextContent('Your brand book opens soon');
     });
   });
 

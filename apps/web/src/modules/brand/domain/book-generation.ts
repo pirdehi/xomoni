@@ -7,6 +7,7 @@ import { type PromptInput, SECTIONS_KEPT_FROM_AI } from './ai-input';
 import type { AnalysisKind } from './analyses';
 import { type BookSection, parseSection } from './blocks';
 import { BOOK_SECTION_KEYS, type BookSectionKey, isBookSectionKey } from './book';
+import { FOUR_TESTS, type JourneyTests, testsPathOf, testsStepDone } from './journey';
 import { BRAND_ROUTES } from './routes';
 import { isBrandStage, stageRank } from './stages';
 import { type BrandProfile, hasCurrentConsent } from './start';
@@ -189,12 +190,14 @@ export function fitSectionInput(input: SectionInput, limit: number = SECTION_INP
 
 /**
  * Where a person goes before their brand book, or null when they may make it: the start page before the current
- * consent, then the tests, the interview and the analyses, by the stage they reached. The book needs `analysed`.
+ * consent, then the tests, the interview and the analyses, by the stage they reached. The book needs `analysed`. On
+ * the five tests (`tests`, #680), the tests are their overview, and done once each has a finished level, by the
+ * journey's own rule (`testsStepDone`).
  */
-export function stepBeforeBook(profile: BrandProfile | null): string | null {
+export function stepBeforeBook(profile: BrandProfile | null, tests: JourneyTests = FOUR_TESTS): string | null {
   if (profile === null || !hasCurrentConsent(profile)) return BRAND_ROUTES.start;
   const rank = isBrandStage(profile.stage) ? stageRank(profile.stage) : -1;
-  if (rank < stageRank('tested')) return BRAND_ROUTES.tests;
+  if (!testsStepDone(profile.stage, tests)) return testsPathOf(tests);
   if (rank < stageRank('interviewed')) return BRAND_ROUTES.interview;
   if (rank < stageRank('analysed')) return BRAND_ROUTES.analyses;
   return null;

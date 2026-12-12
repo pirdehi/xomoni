@@ -135,16 +135,23 @@ const WHO: Question = {
   a: 'Founders and freelancers who win clients, partners and opportunities on LinkedIn and X, and want a clear professional presence without spending hours a day on what to post and how to reply. The tools for X work for anyone with an X account.',
 };
 
+/** How long the brand book takes, for the five tests' switch (#680): the five tests' basic levels, or the four. */
+function howLong(fiveTests: boolean): Question {
+  return {
+    q: 'How long does it take?',
+    a: fiveTests
+      ? 'About 35 minutes for the five tests at their basic level, then an interview of five to eight questions. Each test also has an advanced level that goes deeper, if you like. Every answer is saved as you give it, so you can stop and come back where you left off. Your analyses and your book are then written section by section, with their progress shown.'
+      : 'About 25 minutes for the four short tests, then an interview of five to eight questions. Every answer is saved as you give it, so you can stop and come back where you left off. Your analyses and your book are then written section by section, with their progress shown.',
+  };
+}
+
 /** The brand book's questions, shown only while it is open: each describes it as people can use it. */
-const BRAND_BOOK_QUESTIONS: Question[] = [
+const BRAND_BOOK_QUESTIONS = (fiveTests: boolean): Question[] => [
   {
     q: 'What is the brand book?',
     a: 'A professional brand book about you, in 20 sections: who you are, what you offer, how you want to be seen and how you show up, with your positioning, voice, key messages, bios, content pillars and a 90-day starter plan. Xomoni’s brand AI writes it from your tests and your interview, and you can edit it, keep its versions and download it as a PDF.',
   },
-  {
-    q: 'How long does it take?',
-    a: 'About 25 minutes for the four short tests, then an interview of five to eight questions. Every answer is saved as you give it, so you can stop and come back where you left off. Your analyses and your book are then written section by section, with their progress shown.',
-  },
+  howLong(fiveTests),
   {
     q: 'Is it a psychological test?',
     a: 'No. Your results are brand insight, never a diagnosis or a psychological assessment. The tests are built on public, non-clinical instruments, such as the IPIP Big Five, and on Xomoni’s own. They are for people 18 and over.',
@@ -221,23 +228,29 @@ function xQuestions(brandBookOn: boolean): Question[] {
 
 /**
  * The questions people ask first (#548): the brand's first, then X's. While the brand book is on, its seven questions
- * follow who Xomoni is for; while it is off, one question says it opens soon, and nothing describes it as open.
+ * follow who Xomoni is for, its tests counted as the five tests' switch says (`fiveTests`, #680); while it is off, one
+ * question says it opens soon, and nothing describes it as open.
  */
-export function faqFor(brandBookOn: boolean): Question[] {
+export function faqFor(brandBookOn: boolean, fiveTests = false): Question[] {
   return [
     whatIsXomoni(brandBookOn),
     WHO,
-    ...(brandBookOn ? BRAND_BOOK_QUESTIONS : [WHEN_BRAND_BOOK]),
+    ...(brandBookOn ? BRAND_BOOK_QUESTIONS(fiveTests) : [WHEN_BRAND_BOOK]),
     ...xQuestions(brandBookOn),
   ];
 }
 
-/** The closing section's title and words, for the brand book's switch; its buttons are `homeActions`'. */
-export function closingFor(brandBookOn: boolean): { title: string; text: string } {
+/**
+ * The closing section's title and words, for the brand book's switch and the five tests' (`fiveTests`, #680); its
+ * buttons are `homeActions`'.
+ */
+export function closingFor(brandBookOn: boolean, fiveTests = false): { title: string; text: string } {
   return brandBookOn
     ? {
         title: 'Start your brand book.',
-        text: 'Four short tests and an interview, about 25 minutes in all, then your analyses and a brand book you can edit. Brand insight, not a diagnosis.',
+        text: fiveTests
+          ? 'Five tests and an interview, about 35 minutes in all, then your analyses and a brand book you can edit. Brand insight, not a diagnosis.'
+          : 'Four short tests and an interview, about 25 minutes in all, then your analyses and a brand book you can edit. Brand insight, not a diagnosis.',
       }
     : {
         title: 'Your brand book opens soon.',

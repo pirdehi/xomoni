@@ -19,17 +19,20 @@ export interface HomeActions {
 }
 
 /**
- * The closing section's calls to action (#548). On: *Get your brand book*, through sign-up to the start page. Off:
- * *Create your account*, with the honest line that the brand book opens soon. *Sign in* either way. The extension is
- * not here: it has its own place, with the tools for X.
+ * The closing section's calls to action (#548). On: *Get your brand book*, through sign-up to the start page, with
+ * the brand book's tests counted as the five tests' switch says (`fiveTests`, #680). Off: *Create your account*, with
+ * the honest line that the brand book opens soon. *Sign in* either way. The extension is not here: it has its own
+ * place, with the tools for X.
  */
-export function homeActions(brandBookOn: boolean): HomeActions {
+export function homeActions(brandBookOn: boolean, fiveTests = false): HomeActions {
   const secondary = { label: 'Sign in', href: '/login' };
   return brandBookOn
     ? {
         primary: { label: 'Get your brand book', href: BRAND_BOOK_LINKS.signUp },
         secondary,
-        note: 'Four short tests and an interview, about 25 minutes, saved as you go. Content help is coming next.',
+        note: fiveTests
+          ? 'Five tests and an interview, about 35 minutes, saved as you go. Content help is coming next.'
+          : 'Four short tests and an interview, about 25 minutes, saved as you go. Content help is coming next.',
       }
     : {
         primary: { label: 'Create your account', href: '/signup' },
@@ -39,11 +42,11 @@ export function homeActions(brandBookOn: boolean): HomeActions {
 }
 
 /**
- * The hero's calls to action (#571): `homeActions`' way in and its line under the buttons, with *See how it works*
- * (`#how`) beside it in place of *Sign in*, which the header holds.
+ * The hero's calls to action (#571): `homeActions`' way in and its line under the buttons (the tests counted as
+ * `fiveTests` says, #680), with *See how it works* (`#how`) beside it in place of *Sign in*, which the header holds.
  */
-export function heroActions(brandBookOn: boolean): HomeActions {
-  const { primary, note } = homeActions(brandBookOn);
+export function heroActions(brandBookOn: boolean, fiveTests = false): HomeActions {
+  const { primary, note } = homeActions(brandBookOn, fiveTests);
   return { primary, secondary: { label: 'See how it works', href: '#how' }, note };
 }
 

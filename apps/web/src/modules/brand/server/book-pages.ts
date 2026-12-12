@@ -1,9 +1,9 @@
 import 'server-only';
 // What each brand book page reads on the server (#543), after the brand book's access check: the book (making it, or
 // reading it), its editor, its versions and one version, and its print view. Each sends the person where they belong
-// first: before their analyses, the step they are on (the start page, the tests, the interview or the analyses);
-// before their book has a version, the book's page; another person's version, or one that doesn't exist, the site's
-// not-found page.
+// first: before their analyses, the step they are on (the start page, the tests, which are the five while they are
+// on (#680), the interview or the analyses); before their book has a version, the book's page; another person's
+// version, or one that doesn't exist, the site's not-found page.
 import { notFound, redirect } from 'next/navigation';
 import {
   type BookPage,
@@ -37,7 +37,7 @@ function couldNotLoad(page: string, failure: BrandFailure): PageData<never> {
  */
 export async function bookPageData(deps: BookRequestDeps = bookRequestDeps): Promise<PageData<BookPage>> {
   const { store, books } = await requireBookSession(BRAND_ROUTES.book, deps);
-  const result = await loadBookPage(store, books, deps.dailyCalls());
+  const result = await loadBookPage(store, books, deps.dailyCalls(), await deps.results?.());
   if (!result.ok) return couldNotLoad('book', result);
   if (result.value.step !== null) redirect(result.value.step);
   return { ok: true, data: result.value };
@@ -50,7 +50,7 @@ async function shown(
   deps: BookRequestDeps,
 ): Promise<PageData<{ book: BookRecord; version: BookVersion }>> {
   const { store, books } = await requireBookSession(returnTo, deps);
-  const result = await loadShownBook(store, books);
+  const result = await loadShownBook(store, books, await deps.results?.());
   if (!result.ok) return couldNotLoad(page, result);
   const { step, book, current }: ShownBook = result.value;
   if (step !== null) redirect(step);
@@ -79,7 +79,7 @@ export async function bookPrintData(
 /** The versions page: every version, newest first, and which one is shown. Before the book is made, its page. */
 export async function bookVersionsData(deps: BookRequestDeps = bookRequestDeps): Promise<PageData<VersionsPage>> {
   const { store, books } = await requireBookSession(BRAND_ROUTES.bookVersions, deps);
-  const result = await loadVersions(store, books);
+  const result = await loadVersions(store, books, await deps.results?.());
   if (!result.ok) return couldNotLoad('book versions', result);
   if (result.value.step !== null) redirect(result.value.step);
   if (!result.value.book?.currentVersionId) redirect(BRAND_ROUTES.book);
@@ -92,7 +92,7 @@ export async function bookVersionData(
   deps: BookRequestDeps = bookRequestDeps,
 ): Promise<PageData<{ book: BookRecord; version: BookVersion; current: boolean }>> {
   const { store, books } = await requireBookSession(bookVersionPath(versionId), deps);
-  const result = await loadVersion(store, books, versionId);
+  const result = await loadVersion(store, books, versionId, await deps.results?.());
   if (!result.ok) return couldNotLoad('book version', result);
   if (!result.value) notFound();
   const { step, book, version } = result.value;

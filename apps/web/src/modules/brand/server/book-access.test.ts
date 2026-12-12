@@ -12,6 +12,7 @@ const brand = vi.hoisted(() => ({
   store: vi.fn(() => Promise.resolve({})),
 }));
 vi.mock('./access', async (original) => ({ ...(await original<Record<string, unknown>>()), brandDeps: brand }));
+vi.mock('@/modules/auth/server/session', () => ({ requireViewer: vi.fn(), currentViewer: vi.fn() }));
 vi.mock('@/shared/supabase/server', () => ({
   createServerSupabase: () => Promise.resolve({ from: vi.fn(), rpc: vi.fn() }),
 }));
@@ -48,6 +49,17 @@ describe('requireBookSession (#543)', () => {
     expect(await bookRequestDeps.store()).toEqual({});
     const books = await bookRequestDeps.books();
     expect(typeof books.latestBook).toBe('function');
+  });
+
+  it('reads the five tests’ results only while BRAND_TESTS_V2 is on (#680)', async () => {
+    for (const mode of ['off', 'sample', '']) {
+      vi.stubEnv('BRAND_TESTS_V2', mode);
+      expect(await bookRequestDeps.results?.()).toBeUndefined();
+    }
+    vi.stubEnv('BRAND_TESTS_V2', 'on');
+    const results = await bookRequestDeps.results?.();
+    expect(typeof results?.resultInput).toBe('function');
+    vi.unstubAllEnvs();
   });
 
   it('reads the day’s budget from the gateway’s settings', () => {

@@ -9,12 +9,17 @@ import { serviceCard } from '@/shared/config/share-cards';
 import { SERVICE_IDS, SERVICES_HUB, SERVICES_PATH, type Service, serviceById, servicePath } from '../domain/services';
 import { homePageProps } from './home';
 
-/** What a services page takes from the server: whether the brand book is on. */
+/** What a services page takes from the server: whether the brand book is on, and whether its tests are the five. */
 export interface ServicesPageProps {
   brandBook: boolean;
+  /** Whether the brand book's tests are the five (`BRAND_TESTS_V2=on`, #680), for the questions that count them. */
+  fiveTests: boolean;
 }
 
-/** The pages' props, from the server's environment: the brand book only while `BRAND_BOOK` is exactly `on`. */
+/**
+ * The pages' props, from the server's environment: the brand book only while `BRAND_BOOK` is exactly `on`, and the
+ * five tests only while `BRAND_TESTS_V2` is.
+ */
 export function servicesPageProps(env: Readonly<Record<string, string | undefined>> = process.env): ServicesPageProps {
   return homePageProps(env);
 }

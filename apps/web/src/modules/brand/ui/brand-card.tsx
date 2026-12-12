@@ -7,7 +7,7 @@ import { BookStar20Regular } from '@fluentui/react-icons';
 import { ButtonLink } from '@/shared/ui/links';
 import type { BrandCard } from '../domain/journey';
 import { BRAND_ROUTES } from '../domain/routes';
-import { CARD_LEAD, CARD_NEXT } from './content';
+import { CARD_LEAD, CARD_LEAD_FIVE, CARD_NEXT } from './content';
 
 const useStyles = makeStyles({
   card: {
@@ -54,7 +54,9 @@ export function BrandBookCard({ card }: { card: BrandCard }) {
         <h2 id="brand-card-title" className={s.title}>
           {card.started ? 'Your brand book' : 'Get your brand book'}
         </h2>
-        <p className={s.text}>{card.started ? `${CARD_NEXT} ${card.next.label}.` : CARD_LEAD}</p>
+        <p className={s.text}>
+          {card.started ? `${CARD_NEXT} ${card.next.label}.` : card.testSet === 'five' ? CARD_LEAD_FIVE : CARD_LEAD}
+        </p>
       </div>
       <ButtonLink href={BRAND_ROUTES.root} appearance="primary">
         {card.started ? 'Open your roadmap' : 'Get your brand book'}

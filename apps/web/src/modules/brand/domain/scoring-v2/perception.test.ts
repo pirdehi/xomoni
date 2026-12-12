@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   type EquityKey,
   type PerceptionKey,
+  type PooledRaters,
   type RaterAnswer,
   type SelfView,
   brandEquity,
+  ratersFromPool,
   ratersView,
   selfView,
   storyThemes,
@@ -202,6 +204,102 @@ describe('ratersView', () => {
     const nine = Array.from({ length: 9 }, (_, i) => rater(i < 2 ? ['w8', 'w1'] : ['w1'], {}));
     const result = ratersView(KEY, SELF, nine);
     expect(result.released && result.johari.blind).toEqual([]);
+  });
+});
+
+describe('ratersFromPool (#637)', () => {
+  /** The database's pooled view of `three` (ratersView's), as `brand_rater_aggregate` would give it. */
+  const POOL: PooledRaters = {
+    raters: 3,
+    groups: [{ relationship: 'work', raters: 3 }],
+    words: { w1: 3, w5: 2, w2: 1, w3: 1, w6: 1, w8: 1 },
+    ratings: {
+      vis: { rated: 3, mean: 5, lowest: 5, highest: 5, groups: [{ relationship: 'work', mean: 5 }] },
+      bold: { rated: 2, groups: [] },
+      exp: { rated: 3, mean: 6, lowest: 6, highest: 6, groups: [{ relationship: 'work', mean: 6 }] },
+      orig: { rated: 3, mean: 4, lowest: 1, highest: 6, groups: [{ relationship: 'work', mean: 4 }] },
+      purp: { rated: 3, mean: 4.3, lowest: 4, highest: 5, groups: [{ relationship: 'work', mean: 4.3 }] },
+    },
+    meanAcquaintance: 4,
+  };
+  const three = [
+    rater(['w1', 'w2', 'w5'], { vis: 5, bold: 3, exp: 6, orig: 1, purp: 4 }),
+    rater(['w1', 'w5', 'w8'], { vis: 5, bold: 3, exp: 6, orig: 5, purp: 4 }),
+    rater(['w1', 'w3', 'w6'], { vis: 5, bold: null, exp: 6, orig: 6, purp: 5 }),
+  ];
+
+  it('releases nothing under three, whatever the pool holds', () => {
+    expect(ratersFromPool(KEY, SELF, { ...POOL, raters: 2 })).toEqual({ released: false, raters: 2, needed: 3 });
+    expect(ratersFromPool(KEY, SELF, { ...POOL, raters: -1 })).toEqual({ released: false, raters: 0, needed: 3 });
+  });
+
+  it('reads the same panes, prediction, flags and order as each rater’s answers would give', () => {
+    const pooled = ratersFromPool(KEY, SELF, POOL);
+    const each = ratersView(KEY, SELF, three);
+    if (!pooled.released || !each.released) throw new Error('expected released');
+    expect(pooled.johari).toEqual(each.johari);
+    expect(pooled.topWords).toEqual(each.topWords);
+    expect(pooled.evaluativeBlind).toEqual(each.evaluativeBlind);
+    expect(pooled.prediction).toEqual(each.prediction);
+    expect(pooled.gapTable.map((r) => [r.attribute, r.flags])).toEqual(
+      each.gapTable.map((r) => [r.attribute, r.flags]),
+    );
+    expect(pooled.highestOthers).toBe(each.highestOthers);
+    expect(pooled.groups).toEqual(each.groups);
+    expect(pooled.merged).toBe(0);
+    expect(pooled.confidence).toBe('early');
+    expect(pooled.meanAcquaintance).toBe(4);
+  });
+
+  it('never shows or flags an attribute fewer than three rated, even if the pool brought a mean', () => {
+    const pooled = ratersFromPool(KEY, SELF, {
+      ...POOL,
+      ratings: { ...POOL.ratings, bold: { rated: 2, mean: 7, lowest: 7, highest: 7, groups: [] } },
+    });
+    const bold = pooled.released ? pooled.gapTable.find((r) => r.attribute === 'bold') : undefined;
+    expect(bold).toMatchObject({ others: null, spread: null, n: 2, enough: false, flags: [] });
+    expect(bold?.groups).toEqual([{ relationship: 'work', mean: null }]);
+  });
+
+  it('flags a split view from the pooled range, and leaves out an attribute nobody rated', () => {
+    const pooled = ratersFromPool(KEY, SELF, { ...POOL, ratings: { orig: POOL.ratings.orig } });
+    if (!pooled.released) throw new Error('expected released');
+    expect(pooled.gapTable.find((r) => r.attribute === 'orig')).toMatchObject({
+      others: 4,
+      spread: { min: 1, max: 6 },
+      flags: ['seen-less', 'growth', 'split'],
+    });
+    expect(pooled.gapTable.find((r) => r.attribute === 'vis')).toMatchObject({ others: null, n: 0, flags: [] });
+  });
+
+  it('ignores words off the list, broken counts, means off the scale and groups under three', () => {
+    const pooled = ratersFromPool(KEY, SELF, {
+      ...POOL,
+      raters: 5,
+      words: { w1: 3, nowhere: 5, w2: 2.5, w4: -1 },
+      groups: [
+        { relationship: 'work', raters: 3 },
+        { relationship: 'client', raters: 2 },
+      ],
+      ratings: { vis: { rated: 3, mean: 9, lowest: 0, highest: 9, groups: [] } },
+    });
+    if (!pooled.released) throw new Error('expected released');
+    expect(pooled.topWords).toEqual([{ word: 'w1', count: 3 }]);
+    expect(pooled.groups).toEqual([{ relationship: 'work', raters: 3 }]);
+    expect(pooled.merged).toBe(2);
+    expect(pooled.gapTable.find((r) => r.attribute === 'vis')).toMatchObject({ others: null, spread: null, flags: [] });
+  });
+
+  it('lowers the confidence when the raters’ mean knowledge of the work is at most “a little”', () => {
+    const label = (meanAcquaintance: number | null, raters = 8) => {
+      const result = ratersFromPool(KEY, SELF, { ...POOL, raters, meanAcquaintance });
+      return result.released ? [result.confidence, result.lowAcquaintance] : null;
+    };
+    expect(label(4)).toEqual(['firmer', false]);
+    expect(label(2)).toEqual(['moderate', true]);
+    expect(label(2.1)).toEqual(['firmer', false]);
+    expect(label(null)).toEqual(['firmer', false]);
+    expect(label(1.5, 5)).toEqual(['early', true]);
   });
 });
 

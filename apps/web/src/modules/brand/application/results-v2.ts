@@ -11,10 +11,11 @@ import { scoreTestV2 } from './score-v2';
 import { type TestsV2Result, type TestsV2Store, TestsV2Error } from './tests-v2';
 
 /**
- * The raters' round of the brand perception test (#619's tables, PR #628): its state, its count and, once it is
- * closed, its pooled view. Until that is merged, a stub says there is no round, and the report says how one opens.
+ * The raters' round of the brand perception test (#619's tables, #637): its state, its count and, once the person
+ * closed it with three answers or more, its pooled view (`brand_rater_results`).
  */
 export interface RaterRoundPort {
+  /** The round of `userId`, whose take `sessionId` is being reported. */
   round(userId: string, sessionId: string): Promise<RaterRound>;
 }
 

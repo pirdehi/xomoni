@@ -4,6 +4,7 @@ import { type Page, expect } from '@playwright/test';
 import { type SupabaseClient, createClient } from '@supabase/supabase-js';
 import { BRAND_CONSENT_VERSION } from '../../src/modules/brand/domain/start';
 import { brandPerson } from './brand';
+import { giveV2Consent, seedV2Tests } from './brand-v2';
 import { PASSWORD } from './flows';
 import { hydrated } from './hydration';
 import { apiSignIn } from './two-factor';
@@ -197,3 +198,37 @@ export async function makeLinksOnPage(
 
 /** The list of the person's links. */
 export const linkList = (page: Page) => page.getByRole('list', { name: 'Your links', exact: true });
+
+/** Closes the open round of the person behind `client` through the API (#637); the database's error, if any. */
+export async function closeRoundApi(client: SupabaseClient): Promise<{ hint?: string; code?: string } | null> {
+  const { error } = await client.rpc('brand_rater_close_round');
+  return error ? { hint: error.hint, code: error.code } : null;
+}
+
+/** The person's rounds in the database, read with the service-role key, in the order they were opened. */
+export async function roundsOf(userId: string): Promise<{ closed_at: string | null }[]> {
+  return asService(`brand_rater_rounds?user_id=eq.${userId}&select=closed_at&order=seq.asc`, { method: 'GET' });
+}
+
+/** The perception report's results page. */
+export const PERCEPTION_RESULTS = '/brand/tests/v2/brand-perception/results';
+
+/**
+ * Gives the person a finished advanced take of the fixture perception test, with the five tests' consent, written with
+ * the service-role key: the report's raters' part is the subject, not taking the test (#617's tests do that).
+ */
+export async function perceptionTaken(userId: string): Promise<void> {
+  await seedV2Tests();
+  await giveV2Consent(userId, 'tests');
+  const [instrument] = await asService<{ id: number }[]>(
+    'brand_instruments?key=eq.brand-perception&active=is.true&select=id',
+    { method: 'GET' },
+  );
+  if (!instrument) throw new Error('The fixture perception test is not seeded.');
+  const now = new Date().toISOString();
+  await asService('brand_test_sessions', {
+    method: 'POST',
+    body: { user_id: userId, instrument_id: instrument.id, level: 'advanced', status: 'completed', completed_at: now },
+    prefer: 'return=minimal',
+  });
+}

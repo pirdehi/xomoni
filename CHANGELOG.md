@@ -19,6 +19,8 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
   - Revoke a link that wasn't answered; copy a reminder for a link waiting a week. Links work for 14 days.
   - *Download my brand data* and *Delete my brand data* cover your links too.
 
+- **Close the round, then your perception report shows other people's view** (#637, [ADR-0066](docs/adr/0066-raters-in-rounds-pooled-once-closed.md)). On *Other people's view*, *Close the round* (asked first) ends every link still waiting at once. With three answers or more, your brand perception report then shows their view, pooled; with fewer, nothing of what they said. While a round is open the report shows only how many answered, so two views can never be compared to single out one person's answer. Links you make after closing start a new round, shown on its own when you close it. *Download my brand data* lists each round's dates.
+
 ### Changed
 
 - **The website is light, and once signed in you can choose Dark** (#640, [ADR-0065](docs/adr/0065-the-website-opens-light-the-person-chooses.md)). xomoni.com is light, even when your computer is in dark mode.

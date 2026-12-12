@@ -1,10 +1,14 @@
 // The raters' Server Actions (#619): `actions.ts` only exposes them; their work, with its checks, is `raters.ts`'s
 // (`raters.test.ts`).
 import { describe, expect, it, vi } from 'vitest';
-import { makeRaterLinks, revokeRaterLink } from './actions';
-import { makeRaterLinksWork, revokeRaterLinkWork } from './raters';
+import { closeRaterRound, makeRaterLinks, revokeRaterLink } from './actions';
+import { closeRaterRoundWork, makeRaterLinksWork, revokeRaterLinkWork } from './raters';
 
-vi.mock('./raters', () => ({ makeRaterLinksWork: vi.fn(), revokeRaterLinkWork: vi.fn() }));
+vi.mock('./raters', () => ({
+  closeRaterRoundWork: vi.fn(),
+  makeRaterLinksWork: vi.fn(),
+  revokeRaterLinkWork: vi.fn(),
+}));
 vi.mock('./book-actions', () => ({}));
 vi.mock('./ai', () => ({ brandAi: {} }));
 vi.mock('./brand-data', () => ({ brandDataStore: vi.fn() }));
@@ -25,5 +29,12 @@ describe('the raters’ Server Actions (#619)', () => {
     vi.mocked(revokeRaterLinkWork).mockResolvedValue({ revoked: true });
     await expect(revokeRaterLink('an-id')).resolves.toEqual({ revoked: true });
     expect(revokeRaterLinkWork).toHaveBeenCalledWith('an-id');
+  });
+
+  it('close the round, taking nothing from the page (#637)', async () => {
+    const closed = { closed: { closedAt: '2026-12-12T09:00:00Z', answered: 3, released: true } };
+    vi.mocked(closeRaterRoundWork).mockResolvedValue(closed);
+    await expect(closeRaterRound()).resolves.toBe(closed);
+    expect(closeRaterRoundWork).toHaveBeenCalledWith();
   });
 });

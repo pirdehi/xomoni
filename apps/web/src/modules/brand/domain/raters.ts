@@ -67,6 +67,11 @@ const overviewSchema = z.object({
   minimum: z.number().int(),
   live_limit: z.number().int(),
   form_ready: z.boolean(),
+  round: z.object({
+    status: z.enum(['none', 'open', 'closed']),
+    opened_at: z.string().nullable(),
+    closed_at: z.string().nullable(),
+  }),
   counts: z.object({
     waiting: z.number().int(),
     answered: z.number().int(),
@@ -89,15 +94,30 @@ export interface RaterLink {
   readonly expiresAt: string;
 }
 
-/** The person's raters at a glance (`brand_rater_overview`). */
+/**
+ * The person's current round of links (#637): `none` before any link, `open` while it takes answers, `closed` once
+ * the person closed it, which ended every link still waiting. Links made after closing open a new round.
+ */
+export interface RaterRoundState {
+  readonly status: 'none' | 'open' | 'closed';
+  readonly openedAt: string | null;
+  readonly closedAt: string | null;
+}
+
+/** The person's raters at a glance (`brand_rater_overview`): their current round, the open one or the last closed. */
 export interface RaterOverview {
   /** Whether the form is seeded, so links can be made. */
   readonly formReady: boolean;
-  /** How many links are in each state. */
+  /** The current round. */
+  readonly round: RaterRoundState;
+  /** How many of the round's links are in each state. */
   readonly counts: Readonly<Record<RaterLinkState, number>>;
-  /** Whether at least {@link RATER_LIMITS.release} answered, so the pooled view is released. */
+  /**
+   * Whether the last closed round has at least {@link RATER_LIMITS.release} answers, so its pooled view is in the
+   * perception report. Never true for an open round's answers.
+   */
   readonly released: boolean;
-  /** Every link, in the order made: oldest first, a batch in the order of its labels (`brand_rater_links`). */
+  /** The round's links, in the order made: oldest first, a batch in the order of its labels. */
   readonly links: readonly RaterLink[];
 }
 
@@ -108,6 +128,7 @@ export function parseRaterOverview(value: unknown): RaterOverview | null {
   const o = result.data;
   return {
     formReady: o.form_ready,
+    round: { status: o.round.status, openedAt: o.round.opened_at, closedAt: o.round.closed_at },
     counts: o.counts,
     released: o.released,
     links: o.links.map((l) => ({
@@ -121,9 +142,35 @@ export function parseRaterOverview(value: unknown): RaterOverview | null {
   };
 }
 
-/** How many more links the person may make now, within {@link RATER_LIMITS.live}. */
-export function linksLeft(overview: Pick<RaterOverview, 'counts'>): number {
+/**
+ * How many more links the person may make now, within {@link RATER_LIMITS.live} for the open round: all of them when
+ * no round is open, since the next link opens a new one.
+ */
+export function linksLeft(overview: Pick<RaterOverview, 'counts' | 'round'>): number {
+  if (overview.round.status !== 'open') return RATER_LIMITS.live;
   return Math.max(0, RATER_LIMITS.live - overview.counts.waiting - overview.counts.answered);
+}
+
+/** Whether the person may close their round now: one is open. */
+export function canCloseRound(overview: Pick<RaterOverview, 'round'>): boolean {
+  return overview.round.status === 'open';
+}
+
+/** A round just closed (`brand_rater_close_round`): when, how many answered, and whether that is enough to show. */
+export interface ClosedRound {
+  readonly closedAt: string;
+  readonly answered: number;
+  readonly released: boolean;
+}
+
+const closedSchema = z.object({ closed_at: z.string(), answered: z.number().int().min(0), released: z.boolean() });
+
+/** What `brand_rater_close_round` returned, or null when that isn't what came back. */
+export function parseClosedRound(value: unknown): ClosedRound | null {
+  const result = closedSchema.safeParse(value);
+  return result.success
+    ? { closedAt: result.data.closed_at, answered: result.data.answered, released: result.data.released }
+    : null;
 }
 
 /**
@@ -224,7 +271,8 @@ export function parseRaterLink(value: unknown): RaterLinkView | null {
 
 /**
  * Why something about raters didn't happen: the person's (`consent_required`, `no_form`, `too_many_links`,
- * `rate_limited`, `answered` for a link that can't be revoked, `not_found`, `signed_out`, `bad_input`) and the
+ * `rate_limited`, `answered` for a link that can't be revoked, `not_found`, `no_round` when no round is open to close,
+ * `signed_out`, `bad_input`) and the
  * rater's (`no_link`, `closed`, `already_answered`, `adult_required`, `own_link`, `invalid_answers`, `too_large`,
  * `too_many_requests`), and `failed` for anything else.
  */
@@ -235,6 +283,7 @@ export type RaterProblem =
   | 'rate_limited'
   | 'answered'
   | 'not_found'
+  | 'no_round'
   | 'signed_out'
   | 'bad_input'
   | 'no_link'
@@ -255,6 +304,7 @@ export const RATER_PROBLEM_MESSAGES: Readonly<Record<RaterProblem, string>> = {
   rate_limited: 'You made many links today. Try again tomorrow.',
   answered: 'This link was answered. Only the person who answered can withdraw it.',
   not_found: 'This link isn’t one of yours any more. Reload the page.',
+  no_round: 'There is no open round to close. Reload the page.',
   signed_out: 'Sign in again to go on.',
   bad_input: 'Check the form and try again.',
   no_link: 'This link doesn’t work. Ask the person who sent it for a new one.',
@@ -293,6 +343,7 @@ const HINTS: Readonly<Record<string, RaterProblem>> = {
   too_many_links: 'too_many_links',
   rate_limited: 'rate_limited',
   answered: 'answered',
+  no_round: 'no_round',
   closed: 'closed',
   adult_required: 'adult_required',
   own_link: 'own_link',

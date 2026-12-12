@@ -100,7 +100,7 @@ test.describe('other people’s view (#619)', { tag: ['@task-619'] }, () => {
     await rater.context().close();
   });
 
-  test('S619-03 with three answers the person is told their view is released, still without any answer', async ({
+  test('S619-03 with three answers the person is told to close the round, still without any answer', async ({
     page,
   }) => {
     const { client } = await raterPerson(page, 'raters-three');
@@ -109,7 +109,7 @@ test.describe('other people’s view (#619)', { tag: ['@task-619'] }, () => {
       expect(await answerAsVisitor(link.token, fixtureAnswers(`Secret story ${String(i)}`))).toBeNull();
     await openRaters(page);
     await expect(page.getByRole('heading', { level: 2, name: '3 people answered' })).toBeVisible();
-    await expect(page.getByText(/Enough people answered/)).toBeVisible();
+    await expect(page.getByText(/Enough people answered\. Close the round/)).toBeVisible();
     await expect(page.getByText('Answered: 3')).toBeVisible();
     await expect(page.getByText(/Secret story/)).toHaveCount(0);
   });

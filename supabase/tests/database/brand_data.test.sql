@@ -213,7 +213,7 @@ select ok(
 select is((select body - 'exported_at' from exports where name = 'cal'),
   '{"format": "xomoni-brand-export", "version": 1, "profile": null, "tests": [], "interview": [], "analyses": [],
     "books": [], "coach": [], "events": [], "ai_usage": [], "consents": [],
-    "raters": {"links": [], "results": {"released": false, "responses": 0, "minimum": 3}}}'::jsonb,
+    "raters": {"links": [], "rounds": [], "results": {"released": false, "responses": 0, "minimum": 3}}}'::jsonb,
   'someone with no brand data gets an empty export');
 
 -- ── Deleting ────────────────────────────────────────────────────────────────────────────────────
@@ -223,7 +223,7 @@ select lives_ok($$ select public.brand_delete_my_data() $$, 'Ana deletes her bra
 select is(public.brand_export_my_data() - 'exported_at',
   '{"format": "xomoni-brand-export", "version": 1, "profile": null, "tests": [], "interview": [], "analyses": [],
     "books": [], "coach": [], "events": [], "ai_usage": [], "consents": [],
-    "raters": {"links": [], "results": {"released": false, "responses": 0, "minimum": 3}}}'::jsonb,
+    "raters": {"links": [], "rounds": [], "results": {"released": false, "responses": 0, "minimum": 3}}}'::jsonb,
   'and her export is empty');
 select is((select count(*)::integer from public.brand_profiles), 0, 'she reads no profile');
 select lives_ok($$ select public.brand_delete_my_data() $$, 'deleting again, with nothing left, is fine');

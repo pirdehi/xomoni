@@ -7,7 +7,8 @@ import { TestsV2Error } from '../application/tests-v2';
 import { LOAD_FAILED_MESSAGE } from '../domain/problems';
 import type { ReportV2 } from '../domain/report-v2';
 import { sampleResultInputV2 } from '../domain/sample-results-v2';
-import { groupParam, noRaterRound, resultsV2PageData, sampleResultsPageData } from './results-v2';
+import { createServerSupabase } from '@/shared/supabase/server';
+import { groupParam, requestRaterRound, resultsV2PageData, sampleResultsPageData } from './results-v2';
 
 vi.mock('@/shared/supabase/server', () => ({ createServerSupabase: vi.fn() }));
 vi.mock('@/modules/auth/server/session', () => ({ requireViewer: vi.fn(), currentViewer: vi.fn() }));
@@ -132,8 +133,25 @@ describe('resultsV2PageData (#621)', () => {
     expect(raters.round).toHaveBeenCalledOnce();
   });
 
-  it('opens no raters’ round until #619’s tables are merged', async () => {
-    await expect(noRaterRound.round(ADA_ID, 'any')).resolves.toEqual({ status: 'none', answered: 0 });
+  it('reads the raters’ round on the request’s session, as the caller (#637)', async () => {
+    const rpc = vi.fn(() =>
+      Promise.resolve({ data: { round: 'closed', released: false, responses: 2, minimum: 3 }, error: null }),
+    );
+    vi.mocked(createServerSupabase).mockResolvedValue({ rpc } as never);
+    await expect(requestRaterRound.round(ADA_ID, 'any')).resolves.toEqual({ status: 'closed', answered: 2 });
+    expect(rpc).toHaveBeenCalledWith('brand_rater_results');
+  });
+
+  it('fails the perception page, logged, when the round can’t be read (#637)', async () => {
+    const store = fakeTestsV2Store({
+      resultInput: () => Promise.resolve(sampleResultInputV2('brand-perception', 'advanced')),
+    });
+    const down: RaterRoundPort = { round: () => Promise.reject(new Error('rounds down')) };
+    expect(await resultsV2PageData('brand-perception', null, fakeTestsV2Deps(store), down)).toEqual({
+      ok: false,
+      message: LOAD_FAILED_MESSAGE,
+    });
+    expect(error).toHaveBeenCalledWith('brand: results v2 could not load', 'failed', 'rounds down');
   });
 });
 

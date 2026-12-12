@@ -48,7 +48,14 @@ import {
   saveBrandBookWork,
 } from './book-actions';
 import { brandDataStore } from './brand-data';
-import { type RaterLinksState, type RevokeState, makeRaterLinksWork, revokeRaterLinkWork } from './raters';
+import {
+  type CloseRoundState,
+  type RaterLinksState,
+  type RevokeState,
+  closeRaterRoundWork,
+  makeRaterLinksWork,
+  revokeRaterLinkWork,
+} from './raters';
 import { aiLimiter, brandOnce, coachLimiter, interviewLimiter } from './limits';
 import { withdrawConsentWork } from './consents-v2';
 import {
@@ -262,7 +269,7 @@ export async function deleteMyBrandData(form: FormData): Promise<BrandDataAction
 
 // ── Other people's view (#619) ───────────────────────────────────────────────────────────────
 
-export type { RaterLinksState, RevokeState } from './raters';
+export type { CloseRoundState, RaterLinksState, RevokeState } from './raters';
 
 /**
  * *Make links*: makes the person's links for raters from the form (`count`, `shownName`, `label-N`), each valid for 14
@@ -275,6 +282,14 @@ export async function makeRaterLinks(form: FormData): Promise<RaterLinksState> {
 /** *Revoke*: closes one of the person's links not answered (`linkId`), so it never takes an answer. */
 export async function revokeRaterLink(linkId: unknown): Promise<RevokeState> {
   return revokeRaterLinkWork(linkId);
+}
+
+/**
+ * *Close the round* (#637): ends every link of the person's open round still waiting, so the round takes no answer
+ * again and its view, pooled, goes into the perception report once, with three answers or more.
+ */
+export async function closeRaterRound(): Promise<CloseRoundState> {
+  return closeRaterRoundWork();
 }
 
 // ── The brand book (#543) ────────────────────────────────────────────────────────────────────

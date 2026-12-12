@@ -216,3 +216,11 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 - When they reload it, and an app fetches its card twice
 - Then the card's address is the same after the reload, and both fetches give the same bytes
 - Test: apps/web/e2e/social-previews.spec.ts
+
+## S513-26 · happy
+
+- Given a search engine reading xomoni.com's sitemap.xml
+- When it lists the pages to crawl
+- Then it finds the services' hub and each service's page: /services, /services/brand-book, /services/footprint and /services/planning
+- And each answers with its own address as its canonical
+- Test: apps/web/e2e/social-previews.spec.ts

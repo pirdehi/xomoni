@@ -115,6 +115,52 @@ const WASHES = [
   `radial-gradient(circle at 100% 100%, ${CARD_COLORS.blue}3d 0%, ${CARD_COLORS.blue}00 42%)`,
 ].join(', ');
 
+/** The name a card's headline draws as its logotype, never as letters (#613, ADR-0054). */
+export const BRAND_NAME = 'Xomoni';
+
+/**
+ * The logotype's height in a headline line, in pixels: the 56 px headline's own height, so the mark stands as tall as
+ * the line's capitals and the letters *omoni* sit on its baseline.
+ */
+export const HEADLINE_LOGOTYPE_HEIGHT = 52;
+
+/** The space between the logotype and the headline's words beside it, in pixels: a word space at 56 px. */
+const LOGOTYPE_GAP = 16;
+
+/**
+ * One headline line: its words, with each whole word {@link BRAND_NAME} drawn as the logotype at its own proportions
+ * (#613). The words beside it lose their edge spaces, as the gap stands for them.
+ */
+function HeadlineLine({ text, pictures }: { text: string; pictures: CardPictures }) {
+  const parts = text.split(new RegExp(`\\b(${BRAND_NAME})\\b`)).filter((part) => part.trim() !== '');
+  return (
+    <div style={{ display: 'flex', alignItems: 'center' }}>
+      {parts.map((part, i) =>
+        part === BRAND_NAME ? (
+          <div
+            key={i}
+            data-logotype=""
+            style={{
+              display: 'flex',
+              width: Math.round(HEADLINE_LOGOTYPE_HEIGHT * pictures.logotypeAspect),
+              height: HEADLINE_LOGOTYPE_HEIGHT,
+              marginLeft: i > 0 ? LOGOTYPE_GAP : 0,
+              marginRight: i < parts.length - 1 ? LOGOTYPE_GAP : 0,
+              backgroundImage: `url(${pictures.logotype})`,
+              backgroundSize: '100% 100%',
+              backgroundRepeat: 'no-repeat',
+            }}
+          />
+        ) : (
+          <div key={i} style={{ display: 'flex' }}>
+            {part.trim()}
+          </div>
+        ),
+      )}
+    </div>
+  );
+}
+
 /** The logo's four colours as a short rule of four bars, under the headline. */
 function ColourRule() {
   return (
@@ -193,8 +239,8 @@ export function ShareCard({ card, pictures }: { card: ShareCardText; pictures: C
             letterSpacing: '-0.01em',
           }}
         >
-          <div style={{ display: 'flex' }}>{card.headline}</div>
-          <div style={{ display: 'flex' }}>{card.accent}</div>
+          <HeadlineLine text={card.headline} pictures={pictures} />
+          <HeadlineLine text={card.accent} pictures={pictures} />
         </div>
         <ColourRule />
         <div

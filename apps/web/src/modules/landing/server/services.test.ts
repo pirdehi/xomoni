@@ -8,10 +8,14 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
-const { serviceMetadata, serviceOr404, serviceParams, servicesHubMetadata, servicesPageProps } =
+const { serviceMetadata, serviceOr404, serviceParams, servicePaths, servicesHubMetadata, servicesPageProps } =
   await import('./services');
 
 describe('the services’ pages on the server (#638)', () => {
+  it('lists the services’ addresses for the sitemap: the hub, then each service in the journey’s order', () => {
+    expect(servicePaths()).toEqual(['/services', '/services/brand-book', '/services/footprint', '/services/planning']);
+  });
+
   it('read the brand book’s switch as the home page does: on only for exactly `on`', () => {
     expect(servicesPageProps({ BRAND_BOOK: 'on' })).toEqual({ brandBook: true });
     for (const value of [undefined, '', 'off', 'preview', 'ON', ' on', 'true'])

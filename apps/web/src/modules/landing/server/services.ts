@@ -24,6 +24,11 @@ export function serviceParams(): { service: string }[] {
   return SERVICE_IDS.map((service) => ({ service }));
 }
 
+/** The services' public addresses, the hub first, then each service in the journey's order: what `sitemap.xml` lists. */
+export function servicePaths(): string[] {
+  return [SERVICES_PATH, ...SERVICE_IDS.map(servicePath)];
+}
+
 /** The service an address names; any other address is the site's 404, rendered as the response's own status. */
 export function serviceOr404(id: string): Service {
   const service = serviceById(id);

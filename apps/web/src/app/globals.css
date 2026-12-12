@@ -166,3 +166,13 @@ body {
     break-inside: avoid;
   }
 }
+
+/*
+  Every Fluent message bar's text wraps (#681). Fluent sets the bar's body to `white-space: nowrap` and its multiline
+  layout sets it back, in style sheets whose order can come out either way, so a note on one line widened its page past
+  a phone's screen (S565-23, S619-26). Two classes outrank Fluent's one, wherever its sheet lands. `NoteBody`
+  (`shared/ui/note-body.tsx`) sets the same rule on its own body.
+*/
+.fui-MessageBar .fui-MessageBarBody {
+  white-space: normal;
+}

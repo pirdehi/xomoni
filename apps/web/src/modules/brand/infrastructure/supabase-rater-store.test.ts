@@ -1,7 +1,7 @@
 import fixture from '@test/fixtures/brand-rater-form.json';
 import { describe, expect, it, vi } from 'vitest';
 import { RaterError } from '../domain/raters';
-import { supabaseRaterLinkStore, supabaseRaterStore } from './supabase-rater-store';
+import { supabaseRaterLinkStore, supabaseRaterRound, supabaseRaterStore } from './supabase-rater-store';
 
 const TOKEN = 'T'.repeat(43);
 const ID = '00000000-0000-4000-a000-000000000001';
@@ -9,6 +9,7 @@ const OVERVIEW = {
   minimum: 3,
   live_limit: 10,
   form_ready: true,
+  round: { status: 'open', opened_at: '2026-12-01T09:00:00Z', closed_at: null },
   counts: { waiting: 1, answered: 0, expired: 0, closed: 0 },
   released: false,
   links: [
@@ -93,6 +94,68 @@ describe('supabaseRaterStore, the person’s links (#619)', () => {
       brand_rater_revoke: { data: null, error: { code: 'P0001', message: 'answered', hint: 'answered' } },
     });
     expect(await problemOf(supabaseRaterStore(answered as never).revoke(ID))).toBe('answered');
+  });
+
+  it('closes the caller’s round with brand_rater_close_round, none open as no_round (#637)', async () => {
+    const client = scripted({
+      brand_rater_close_round: {
+        data: { closed_at: '2026-12-12T09:00:00Z', answered: 3, released: true },
+        error: null,
+      },
+    });
+    expect(await supabaseRaterStore(client as never).closeRound()).toEqual({
+      closedAt: '2026-12-12T09:00:00Z',
+      answered: 3,
+      released: true,
+    });
+    expect(client.rpc).toHaveBeenCalledWith('brand_rater_close_round');
+    const none = scripted({
+      brand_rater_close_round: { data: null, error: { code: 'P0001', message: 'none', hint: 'no_round' } },
+    });
+    expect(await problemOf(supabaseRaterStore(none as never).closeRound())).toBe('no_round');
+    const visitor = scripted({ brand_rater_close_round: { data: null, error: { code: '42501', message: 'no' } } });
+    expect(await problemOf(supabaseRaterStore(visitor as never).closeRound())).toBe('signed_out');
+    const odd = scripted({ brand_rater_close_round: { data: { closed: true }, error: null } });
+    expect(await problemOf(supabaseRaterStore(odd as never).closeRound())).toBe('failed');
+  });
+});
+
+describe('supabaseRaterRound, the report’s round (#637)', () => {
+  it('reads the caller’s round with brand_rater_results, whoever the ids name', async () => {
+    const client = scripted({
+      brand_rater_results: { data: { round: 'open', released: false, responses: 2, minimum: 3 }, error: null },
+    });
+    expect(await supabaseRaterRound(client as never).round('any', 'take')).toEqual({ status: 'open', answered: 2 });
+    expect(client.rpc).toHaveBeenCalledWith('brand_rater_results');
+  });
+
+  it('reads a closed round’s pooled view', async () => {
+    const client = scripted({
+      brand_rater_results: {
+        data: {
+          round: 'closed',
+          released: true,
+          responses: 3,
+          minimum: 3,
+          group_key: null,
+          groups: [],
+          questions: [{ key: 'moment', kind: 'text', comments: ['a', 'b', 'c'] }],
+        },
+        error: null,
+      },
+    });
+    expect(await supabaseRaterRound(client as never).round('any', 'take')).toMatchObject({
+      status: 'closed',
+      answered: 3,
+      pool: { responses: 3, groupKey: null },
+    });
+  });
+
+  it('throws the database’s refusal, or anything that isn’t a round, as a problem', async () => {
+    const refused = scripted({ brand_rater_results: { data: null, error: { code: '42501', message: 'Sign in.' } } });
+    expect(await problemOf(supabaseRaterRound(refused as never).round('any', 'take'))).toBe('signed_out');
+    const odd = scripted({ brand_rater_results: { data: { released: 'yes' }, error: null } });
+    expect(await problemOf(supabaseRaterRound(odd as never).round('any', 'take'))).toBe('failed');
   });
 });
 

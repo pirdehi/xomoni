@@ -7,6 +7,7 @@ import {
   type RaterLinkStore,
   type RaterStore,
   answerRaterLink,
+  closeRaterRound,
   loadRaters,
   makeRaterLinks,
   openRaterLink,
@@ -18,6 +19,7 @@ const TOKEN = 'T'.repeat(43);
 const LINK_ID = '00000000-0000-4000-a000-000000000001';
 const OVERVIEW: RaterOverview = {
   formReady: true,
+  round: { status: 'none', openedAt: null, closedAt: null },
   counts: { waiting: 0, answered: 0, expired: 0, closed: 0 },
   released: false,
   links: [],
@@ -45,6 +47,9 @@ function raterStore(over: Partial<RaterStore> = {}) {
       Promise.resolve([{ id: LINK_ID, token: TOKEN, label: null, expiresAt: '2026-12-15T09:00:00Z' }]),
     ),
     revoke: vi.fn<RaterStore['revoke']>(() => Promise.resolve()),
+    closeRound: vi.fn<RaterStore['closeRound']>(() =>
+      Promise.resolve({ closedAt: '2026-12-12T09:00:00Z', answered: 3, released: true }),
+    ),
     ...over,
   };
 }
@@ -117,6 +122,35 @@ describe('the person’s links (#619)', () => {
     expect(untouched.revoke).not.toHaveBeenCalled();
     const answered = raterStore({ revoke: () => Promise.reject(new RaterError('answered', 'no')) });
     expect(await revokeRaterLink({ store: answered, allow }, 'u1', LINK_ID)).toMatchObject({ problem: 'answered' });
+  });
+
+  it('closes the person’s round within their limit, and says what came of it (#637)', async () => {
+    const store = raterStore();
+    expect(await closeRaterRound({ store, allow }, 'u1')).toEqual({
+      ok: true,
+      value: { closedAt: '2026-12-12T09:00:00Z', answered: 3, released: true },
+    });
+    expect(store.closeRound).toHaveBeenCalledOnce();
+  });
+
+  it('closes nothing past the limit, and says the database’s refusal as its problem (#637)', async () => {
+    const limited = raterStore();
+    const limit = vi.fn(deny);
+    expect(await closeRaterRound({ store: limited, allow: limit }, 'u1')).toEqual({
+      ok: false,
+      problem: 'rate_limited',
+      retryAfterMs: 4000,
+    });
+    expect(limit).toHaveBeenCalledWith('u1');
+    expect(limited.closeRound).not.toHaveBeenCalled();
+    const none = raterStore({ closeRound: () => Promise.reject(new RaterError('no_round', 'none open')) });
+    expect(await closeRaterRound({ store: none, allow }, 'u1')).toEqual({
+      ok: false,
+      problem: 'no_round',
+      detail: 'none open',
+    });
+    const down = raterStore({ closeRound: () => Promise.reject(new Error('down')) });
+    expect(await closeRaterRound({ store: down, allow }, 'u1')).toMatchObject({ problem: 'failed', detail: 'down' });
   });
 });
 

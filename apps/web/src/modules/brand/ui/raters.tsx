@@ -4,8 +4,10 @@
 // a second click can't make the same links again; copy each link, or an invitation with it, once, since only a
 // fingerprint is kept; see each link's state (waiting, answered, expired, closed), oldest first as the database lists
 // them, and how many are in each, or what to do first before any link; revoke one not answered, after a confirmation;
-// and copy a reminder for a link waiting a week or close to expiring. Never what anyone answered. One column, 44 px
-// targets, on Fluent UI.
+// and copy a reminder for a link waiting a week or close to expiring; close the round after a confirmation (#637), which
+// ends every link still waiting and puts the round's pooled view in the perception report once, with three answers or
+// more. The page shows the current round: the open one, else the last closed. Never what anyone answered. One column,
+// 44 px targets, on Fluent UI.
 import {
   Badge,
   Button,
@@ -33,6 +35,7 @@ import {
   type RaterLink,
   type RaterLinkState,
   type RaterOverview,
+  canCloseRound,
   invitationText,
   lastShownName,
   linkDay,
@@ -42,11 +45,15 @@ import {
   readInviteRequest,
   reminderText,
 } from '../domain/raters';
-import { type RaterLinksState, makeRaterLinks, revokeRaterLink } from '../server/actions';
+import { type RaterLinksState, closeRaterRound, makeRaterLinks, revokeRaterLink } from '../server/actions';
 import { callAction } from './action-call';
 import { NonClinicalNote, useBrandStyles } from './brand-page';
 import {
+  CLOSED_RELEASED,
+  CLOSED_TOO_FEW,
   COPY_NOW,
+  EARLIER_SHOWN,
+  NEW_ROUND,
   NOT_READY,
   NO_LINKS_LEFT,
   NO_LINKS_TITLE,
@@ -54,8 +61,9 @@ import {
   RATERS_LEAD,
   RATERS_TITLE,
   RATER_PROTECTIONS,
-  RELEASED,
+  READY_TO_CLOSE,
   UNDER_MINIMUM,
+  closeRoundText,
 } from './raters-content';
 
 const useStyles = makeStyles({
@@ -206,6 +214,7 @@ function MakeLinks({ overview, onMade }: { overview: RaterOverview; onMade: (mad
   const wrong = (field: InviteField) => state.fields?.[field];
   return (
     <form className={s.stack} onSubmit={submit} noValidate aria-label="Make links for your raters">
+      {overview.round.status === 'closed' && <p className={s.text}>{NEW_ROUND}</p>}
       <Field label="How many links?" hint={`You can make ${String(left)} more now.`} {...validation(wrong('count'))}>
         <Select
           name="count"
@@ -313,9 +322,12 @@ export function RatersPage({ overview, now }: { overview: RaterOverview; now: nu
   const [made, setMade] = useState<readonly MadeLink[]>([]);
   const [revoking, setRevoking] = useState<RaterLink | null>(null);
   const [revokeError, setRevokeError] = useState<string | null>(null);
+  const [closing, setClosing] = useState(false);
+  const [closeError, setCloseError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const answered = overview.counts.answered;
   const none = overview.links.length === 0;
+  const closed = overview.round.status === 'closed';
 
   function onMade(links: readonly MadeLink[]) {
     setMade(links);
@@ -341,6 +353,37 @@ export function RatersPage({ overview, now }: { overview: RaterOverview; now: nu
     });
   }
 
+  function closeRound() {
+    setCloseError(null);
+    startTransition(async () => {
+      const outcome = await callAction(() => closeRaterRound());
+      if ('problem' in outcome) {
+        setCloseError('The round wasn’t closed: the connection failed. Try again.');
+        return;
+      }
+      if (outcome.error) {
+        setCloseError(outcome.error);
+        return;
+      }
+      setClosing(false);
+      router.refresh();
+    });
+  }
+
+  const enough = answered >= RATER_LIMITS.release;
+  const heading = closed
+    ? `Round closed: ${String(answered)} ${answered === 1 ? 'person' : 'people'} answered`
+    : enough
+      ? `${String(answered)} people answered`
+      : `${String(Math.min(answered, RATER_LIMITS.release))} of ${String(RATER_LIMITS.release)} answers so far`;
+  const status = closed
+    ? overview.released
+      ? CLOSED_RELEASED
+      : CLOSED_TOO_FEW
+    : enough
+      ? READY_TO_CLOSE
+      : UNDER_MINIMUM;
+
   return (
     <>
       <h1 className={s.title}>{RATERS_TITLE}</h1>
@@ -357,15 +400,17 @@ export function RatersPage({ overview, now }: { overview: RaterOverview; now: nu
       ) : (
         <section className={s.card} aria-labelledby="rater-progress">
           <h2 id="rater-progress" className={s.subtitle}>
-            {overview.released
-              ? `${String(answered)} people answered`
-              : `${String(Math.min(answered, RATER_LIMITS.release))} of ${String(RATER_LIMITS.release)} answers so far`}
+            {heading}
           </h2>
+          {closed && overview.round.closedAt && (
+            <p className={s.muted}>{`Closed on ${linkDay(overview.round.closedAt)}.`}</p>
+          )}
           <ProgressBar
             value={Math.min(answered / RATER_LIMITS.release, 1)}
             aria-label={`${String(answered)} of ${String(RATER_LIMITS.release)} answers needed`}
           />
-          <p className={s.text}>{overview.released ? RELEASED : UNDER_MINIMUM}</p>
+          <p className={s.text}>{status}</p>
+          {!closed && overview.released && <p className={s.muted}>{EARLIER_SHOWN}</p>}
           <ul className={r.counts} aria-label="Your links by state">
             {(['waiting', 'answered', 'expired', 'closed'] as const).map((state) => (
               <li key={state} style={{ listStyleType: 'none' }}>
@@ -375,6 +420,20 @@ export function RatersPage({ overview, now }: { overview: RaterOverview; now: nu
               </li>
             ))}
           </ul>
+          {canCloseRound(overview) && (
+            <div className={s.row}>
+              <Button
+                className={r.target}
+                appearance={enough ? 'primary' : 'secondary'}
+                onClick={() => {
+                  setCloseError(null);
+                  setClosing(true);
+                }}
+              >
+                Close the round
+              </Button>
+            </div>
+          )}
         </section>
       )}
 
@@ -392,7 +451,11 @@ export function RatersPage({ overview, now }: { overview: RaterOverview; now: nu
           <h2 id="rater-links" className={s.subtitle}>
             Your links
           </h2>
-          <p className={s.muted}>In the order you made them, oldest first.</p>
+          <p className={s.muted}>
+            {closed
+              ? 'The links of the round you closed, in the order you made them.'
+              : 'In the order you made them, oldest first.'}
+          </p>
           <ul className={r.links} aria-label="Your links">
             {overview.links.map((link) => (
               <LinkRow key={link.id} link={link} now={now} onRevoke={setRevoking} />
@@ -434,6 +497,30 @@ export function RatersPage({ overview, now }: { overview: RaterOverview; now: nu
               </Button>
               <Button appearance="primary" className={r.target} disabled={pending} onClick={revoke}>
                 {pending ? 'Revoking…' : 'Revoke the link'}
+              </Button>
+            </DialogActions>
+          </DialogBody>
+        </DialogSurface>
+      </Dialog>
+
+      <Dialog open={closing} onOpenChange={(_, data) => !data.open && setClosing(false)}>
+        <DialogSurface>
+          <DialogBody>
+            <DialogTitle>Close this round?</DialogTitle>
+            <DialogContent>
+              <p className={s.text}>{closeRoundText(answered)}</p>
+              {closeError && (
+                <MessageBar intent="error" role="alert" layout="multiline">
+                  <MessageBarBody>{closeError}</MessageBarBody>
+                </MessageBar>
+              )}
+            </DialogContent>
+            <DialogActions>
+              <Button appearance="secondary" className={r.target} onClick={() => setClosing(false)}>
+                Keep it open
+              </Button>
+              <Button appearance="primary" className={r.target} disabled={pending} onClick={closeRound}>
+                {pending ? 'Closing…' : 'Close the round'}
               </Button>
             </DialogActions>
           </DialogBody>

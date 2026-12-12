@@ -1,11 +1,11 @@
 -- Other people's view, invited by link, with no account (#619, ADR-0061): a rater reads nothing of the person and a
--- person never reads one rater's answer; nothing is released under three answers, and groups and options under three
--- are pooled; one answer per link; expired, revoked and withdrawn links; the limits on making links; other accounts and
--- visitors through Row Level Security; the person's delete and export; the super-admin's audited view. The form is a
--- synthetic one (apps/web/test/fixtures/brand-rater-form.json's shape): the real questions are private. Run with
--- `supabase test db`.
+-- person never reads one rater's answer; nothing is released under three answers, nor before the round is closed
+-- (#637), and groups and options under three are pooled; one answer per link; expired, revoked and withdrawn links; the
+-- limits on making links; other accounts and visitors through Row Level Security; the person's delete and export; the
+-- super-admin's audited view. The form is a synthetic one (apps/web/test/fixtures/brand-rater-form.json's shape): the
+-- real questions are private. Closing itself is brand_rater_rounds.test.sql's. Run with `supabase test db`.
 begin;
-select plan(81);
+select plan(83);
 
 insert into auth.users (id, email, aud, role)
 values
@@ -161,7 +161,7 @@ select throws_ok(format('select public.brand_rater_submit(%L, %L, true)', pg_tem
   'Pia can''t rate herself through her own link');
 
 -- ── Under three: nothing but a count ────────────────────────────────────────────────────────────
-select is(public.brand_rater_results(), '{"released": false, "responses": 1, "minimum": 3}'::jsonb,
+select is(public.brand_rater_results(), '{"round": "open", "released": false, "responses": 1, "minimum": 3}'::jsonb,
   'with one answer, Pia gets its count and nothing of it');
 select is(public.brand_rater_overview() -> 'counts', '{"waiting": 4, "answered": 1, "expired": 0, "closed": 0}'::jsonb,
   'and sees one link answered');
@@ -174,45 +174,48 @@ set local role authenticated;
 select pg_temp.session('00000000-0000-4000-b000-000000000c01');
 select is(public.brand_rater_results() ->> 'released', 'false', 'two answers still release nothing');
 
--- ── From three: pooled ──────────────────────────────────────────────────────────────────────────
+-- ── From three, while the round is open: still a count (#637) ───────────────────────────────────
 set local role anon;
 select pg_temp.visitor();
 select lives_ok(format('select public.brand_rater_submit(%L, %L, true)', pg_temp.token('pia-3'),
   pg_temp.answer('desk', 4, 2, 'Shipped the atlas')), 'a third rater answers');
 set local role authenticated;
 select pg_temp.session('00000000-0000-4000-b000-000000000c01');
-select is(public.brand_rater_results() ->> 'released', 'true', 'three answers release the pooled view');
-select is(public.brand_rater_results() #> '{questions,0}',
-  '{"key": "circle", "kind": "choice", "answered": 3, "options": [{"key": "desk", "count": 3}], "pooled": 0}'::jsonb,
-  'a group of three is named');
-select is(public.brand_rater_results() #> '{questions,3,items,0}',
-  '{"key": "glow", "rated": 3, "unknown": 0, "mean": 5.0, "lowest": 4, "highest": 6, "groups": [{"group": "desk", "rated": 3, "mean": 5.0}]}'::jsonb,
-  'a rating rated three times has its mean, range and the group''s mean');
-select is(public.brand_rater_results() #> '{questions,3,items,1}',
-  '{"key": "hum", "rated": 1, "unknown": 2, "groups": []}'::jsonb,
-  'one rated twice "can''t say" and once has no mean: one rating is never shown');
-select is((select array_agg(c order by c) from jsonb_array_elements_text(public.brand_rater_results() #> '{questions,4,comments}') c),
-  array['Calm under pressure', 'Kind to newcomers', 'Shipped the atlas'],
-  'the written answers, and nothing with them: no time, no link, no group');
-select is((select array_agg(k order by k) from jsonb_object_keys(public.brand_rater_results() #> '{questions,4}') k),
-  array['comments', 'key', 'kind'], 'a written question carries only its comments');
+select is(public.brand_rater_results(), '{"round": "open", "released": false, "responses": 3, "minimum": 3}'::jsonb,
+  'three answers release nothing while the round is open: the view would change answer by answer');
 set local role anon;
 select pg_temp.visitor();
 select lives_ok(format('select public.brand_rater_submit(%L, %L, true)', pg_temp.token('pia-4'),
   pg_temp.answer('market', 2, 3, 'Late to meetings')), 'a fourth rater answers, from another circle');
+
+-- ── Closed: pooled ──────────────────────────────────────────────────────────────────────────────
 set local role authenticated;
 select pg_temp.session('00000000-0000-4000-b000-000000000c01');
+select is(public.brand_rater_close_round() - 'closed_at', '{"answered": 4, "released": true}'::jsonb,
+  'Pia closes her round with four answers');
+select is(public.brand_rater_results() ->> 'released', 'true', 'and only then is the pooled view released');
+select is(public.brand_rater_results() ->> 'round', 'closed', 'from the closed round');
 select is(public.brand_rater_results() #> '{questions,0}',
   '{"key": "circle", "kind": "choice", "answered": 4, "options": [{"key": "desk", "count": 3}], "pooled": 1}'::jsonb,
-  'a group of one is pooled, with no label');
-select is(public.brand_rater_results() #> '{questions,3,items,0,groups}', '[{"group": "desk", "rated": 3, "mean": 5.0}]'::jsonb,
-  'and has no mean of its own');
+  'a group of three is named, a group of one pooled with no label');
+select is(public.brand_rater_results() ->> 'group_key', 'circle', 'the form''s relationship question is named');
+select is(public.brand_rater_results() #> '{questions,3,items,0}',
+  '{"key": "glow", "rated": 4, "unknown": 0, "mean": 4.3, "lowest": 2, "highest": 6, "groups": [{"group": "desk", "rated": 3, "mean": 5.0}]}'::jsonb,
+  'a rating rated four times has its mean, range and the group of three''s mean, and the group of one none');
+select is(public.brand_rater_results() #> '{questions,3,items,1}',
+  '{"key": "hum", "rated": 2, "unknown": 2, "groups": []}'::jsonb,
+  'one rated twice and twice "can''t say" has no mean: fewer than three ratings are never shown');
+select is((select array_agg(c order by c) from jsonb_array_elements_text(public.brand_rater_results() #> '{questions,4,comments}') c),
+  array['Calm under pressure', 'Kind to newcomers', 'Late to meetings', 'Shipped the atlas'],
+  'the written answers, and nothing with them: no time, no link, no group');
+select is((select array_agg(k order by k) from jsonb_object_keys(public.brand_rater_results() #> '{questions,4}') k),
+  array['comments', 'key', 'kind'], 'a written question carries only its comments');
 
 -- ── Revoking, expiring, withdrawing ─────────────────────────────────────────────────────────────
 select throws_ok(format('select public.brand_rater_revoke(%L)', (select id from links where name = 'pia-1')), 'P0001',
   'This link was answered. Only the person who answered can withdraw it.', 'an answered link can''t be revoked');
 select lives_ok(format('select public.brand_rater_revoke(%L)', (select id from links where name = 'pia-5')),
-  'Pia revokes a link that wasn''t answered');
+  'revoking a link the closing ended already changes nothing');
 reset role;
 update public.brand_rater_invites set created_at = now() - interval '20 days', expires_at = now() - interval '6 days'
 where id = (select id from links where name = 'pia-2');
@@ -232,7 +235,7 @@ set local role authenticated;
 select pg_temp.session('00000000-0000-4000-b000-000000000c01');
 select is(public.brand_rater_overview() -> 'counts', '{"waiting": 0, "answered": 2, "expired": 0, "closed": 3}'::jsonb,
   'a withdrawal and a revocation look the same to Pia: closed');
-select is(public.brand_rater_results(), '{"released": false, "responses": 2, "minimum": 3}'::jsonb,
+select is(public.brand_rater_results(), '{"round": "closed", "released": false, "responses": 2, "minimum": 3}'::jsonb,
   'and below three again, nothing is shown');
 
 -- ── The limit a day, the form frozen, the form's shape ──────────────────────────────────────────

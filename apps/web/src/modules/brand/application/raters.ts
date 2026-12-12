@@ -1,10 +1,11 @@
 // Other people's view, invited by link (#619, ADR-0061), as use cases: the person's (their links at a glance, making
-// links, revoking one) on a `RaterStore` bound to their session, and the rater's (opening a link, answering it once,
+// links, revoking one, closing the round, #637) on a `RaterStore` bound to their session, and the rater's (opening a link, answering it once,
 // withdrawing) on a `RaterLinkStore` that needs no account and knows nothing but the token. Each returns its value or
 // the problem to show; a store's failure becomes a problem here, never thrown at a page. The database checks every rule
 // again.
 import { type RaterAnswerProblem, raterAnswerProblems } from '../domain/rater-form';
 import {
+  type ClosedRound,
   type InviteField,
   type MadeLink,
   type RaterLinkView,
@@ -16,7 +17,10 @@ import {
 } from '../domain/raters';
 import type { RateLimiter } from './ports';
 
-/** The person's links, as the signed-in person (`brand_rater_overview`, `brand_rater_invite`, `brand_rater_revoke`). */
+/**
+ * The person's links, as the signed-in person (`brand_rater_overview`, `brand_rater_invite`, `brand_rater_revoke`,
+ * `brand_rater_close_round`).
+ */
 export interface RaterStore {
   /** Their links at a glance. */
   overview(): Promise<RaterOverview>;
@@ -24,6 +28,8 @@ export interface RaterStore {
   invite(count: number, shownName: string, labels: readonly (string | null)[]): Promise<MadeLink[]>;
   /** Revokes one of their links not answered. */
   revoke(linkId: string): Promise<void>;
+  /** Closes their open round: every link still waiting ends, and its answers are read once, pooled. */
+  closeRound(): Promise<ClosedRound>;
 }
 
 /** A link, by its token alone, as anyone holding it (`brand_rater_open`, `brand_rater_submit`, `brand_rater_withdraw`). */
@@ -107,6 +113,19 @@ export async function revokeRaterLink(
     await deps.store.revoke(linkId);
     return ok(null);
   });
+}
+
+/**
+ * Closes the person's open round (#637): their limit first (`allow`, by their id, shared with making and revoking
+ * links), then the database, which closes only the caller's own round and refuses with none open (`no_round`).
+ */
+export async function closeRaterRound(
+  deps: { readonly store: RaterStore; readonly allow: RateLimiter },
+  userId: string,
+): Promise<RaterResult<ClosedRound>> {
+  const limit = deps.allow(userId);
+  if (!limit.ok) return refused('rate_limited', { retryAfterMs: limit.retryAfterMs });
+  return guard(async () => ok(await deps.store.closeRound()));
 }
 
 /** What a token opens; a token of the wrong shape names no link and asks nothing of the database. */

@@ -16,6 +16,7 @@ import {
   populationPhrase,
   shownPercentile,
 } from './report-v2';
+import type { RaterPool, RaterRound } from './raters-release';
 import type { ResultInputV2 } from './results-v2';
 import { sampleResultInputV2 } from './sample-results-v2';
 
@@ -263,41 +264,64 @@ describe('the perception report', () => {
     expect(section(report('brand-perception', 'basic'), 'others')).toBeUndefined();
   });
 
-  it('shows others’ view, pooled, once a closed round has enough answers', () => {
-    const input = sampleResultInputV2('brand-perception', 'advanced');
-    const result = scoreTestV2(input, {
-      raters: {
-        status: 'closed',
+  /** A closed round's pooled view of three raters, its word and item keys the sample test's own. */
+  const POOL: RaterPool = {
+    responses: 3,
+    groupKey: 'circle',
+    groups: ['work'],
+    questions: [
+      { key: 'circle', kind: 'choice', answered: 3, options: [{ key: 'work', count: 3 }], pooled: 0 },
+      { key: 'closeness', kind: 'scale', answered: 3, mean: 4 },
+      {
+        key: 'words',
+        kind: 'pick',
         answered: 3,
-        result: {
-          released: true,
-          raters: 3,
-          confidence: 'early',
-          lowAcquaintance: false,
-          meanAcquaintance: null,
-          groups: [],
-          merged: 3,
-          wordThreshold: 2,
-          johari: {
-            open: [{ word: 'clear', count: 3 }],
-            blind: [{ word: 'kind', count: 2 }],
-            hidden: [],
-            desiredNotVisible: [],
-            desiredVisible: [{ word: 'clear', count: 3 }],
-          },
-          topWords: [],
-          evaluativeBlind: [],
-          prediction: null,
-          gapTable: [],
-          highestOthers: null,
-          basedOn: [],
-        },
+        options: [
+          { key: 'clear', count: 3 },
+          { key: 'kind', count: 2 },
+          { key: 'bold', count: 1 },
+        ],
       },
-    });
-    const others = JSON.stringify(section(buildReportV2(input.instrument, result), 'others'));
+      {
+        key: 'marks',
+        kind: 'rate',
+        items: [{ key: 'visible', rated: 3, unknown: 0, mean: 5.3, lowest: 4, highest: 7, groups: [] }],
+      },
+      { key: 'moment', kind: 'text', comments: ['One', 'Two', 'Three'] },
+    ],
+  };
+
+  /** The `others` section of the advanced perception report with the round `raters`. */
+  const othersWith = (raters: RaterRound) => {
+    const input = sampleResultInputV2('brand-perception', 'advanced');
+    return JSON.stringify(section(buildReportV2(input.instrument, scoreTestV2(input, { raters })), 'others'));
+  };
+
+  it('says how many answered while the round is open, and asks to close it, never showing a view', () => {
+    const others = othersWith({ status: 'open', answered: 4, pool: POOL });
+    expect(others).toContain('4 answered so far');
+    expect(others).toContain('once you close the round');
+    expect(others).not.toContain('Sample clear');
+  });
+
+  it('says a round closed with fewer than three shows nothing, so no answer can be picked out', () => {
+    const others = othersWith({ status: 'closed', answered: 2 });
+    expect(others).toContain('The round closed with 2 answers');
+    expect(others).toContain('no one answer can be picked out');
+    expect(others).not.toContain('read together');
+  });
+
+  it('shows others’ view, pooled, once a closed round has enough answers', () => {
+    const others = othersWith({ status: 'closed', answered: 3, pool: POOL });
     expect(others).toContain('From 3 people, read together');
-    expect(others).toContain('Sample clear');
-    expect(others).toContain('Sample kind');
+    // Clear is in her words and picked by all three; kind by two of three, not in her words; bold by one only.
+    expect(others).toContain('Seen as you see yourself: Sample clear.');
+    expect(others).toContain('Seen by others, not in your own words: Sample kind.');
+    expect(others).toContain('In your words, not seen yet: Sample steady.');
+    expect(others).toContain('Already landing: Sample clear.');
+    expect(others).not.toContain('Sample bold.');
+    // Nothing of one rater: no written answer reaches the report.
+    expect(others).not.toContain('Three');
   });
 });
 

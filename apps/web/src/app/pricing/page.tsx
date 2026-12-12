@@ -1,25 +1,20 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { currentPlan } from '@/modules/billing/server/plan';
+import { pricingMetadata } from '@/modules/billing/server/pricing';
 import { PricingPage } from '@/modules/billing/ui/pricing-page';
 import { billingPagesOn } from '@/shared/config/billing-pages';
-import { publicPage } from '@/shared/config/page-metadata';
 import { SiteFooter, SiteHeader } from '@/shared/ui/site-chrome';
 
-export const metadata: Metadata = publicPage({
-  path: '/pricing',
-  title: 'Plans',
-  description:
-    'Xomoni’s plans, Free, Plus and Pro, and what stays free on every plan. Everything runs on your computer, and we never see your X data. Payments by Polar.',
-});
+/** The page's title and description. */
+export const metadata: Metadata = pricingMetadata();
 
 /**
- * `/pricing`: Xomoni's plans (#422, ADR-0042). Shown only with the other pages for paid plans (`BILLING_PAGES=1`),
- * else not found. The person's plan, and whether sales are open, are read per request.
+ * `/pricing`: Xomoni's plans (#422, ADR-0042), public since #688, whatever `BILLING_PAGES` says: the header links to it.
+ * The terms of sale and the refund policy are linked only while those pages are shown. The person's plan, and whether
+ * sales are open, are read per request.
  */
 export default function PricingRoute() {
-  if (!billingPagesOn()) notFound();
   return (
     <>
       <SiteHeader />
@@ -32,5 +27,5 @@ export default function PricingRoute() {
 }
 
 async function Pricing() {
-  return <PricingPage plan={await currentPlan()} />;
+  return <PricingPage plan={await currentPlan()} legal={billingPagesOn()} />;
 }

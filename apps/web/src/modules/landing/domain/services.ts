@@ -1,16 +1,17 @@
-// Xomoni's services (#638, the founder's request of 2026-12-11): what Xomoni does for a person, told as three services,
-// each with its own landing page under `/services`. The three follow one journey: who you are (the brand book), what
-// you've left behind (the digital footprint), and how you show up next (*Planning*: the media strategy, the name that replaces
-// *content strategy*). Every promise carries where it stands, by the home page's own rule (`statusOf` in `home.ts`):
-// what opens with the brand book is open only while its switch is on, what comes after it says *Coming next*, and the
-// footprint tools work on X today. No prices: they aren't decided. Pure: the words and the rules, no React.
+// Xomoni's services (#638, the founder's request of 2026-12-11): what Xomoni does for a person, told as four services,
+// each with its own landing page under `/services`. The four follow one journey: what drives you (*Discovery*, the five
+// tests, first since #688), who you are (the brand book), what you've left behind (the digital footprint), and how you
+// show up next (*Planning*: the media strategy, the name that replaces *content strategy*). Every promise carries where
+// it stands, by the home page's own rule (`statusOf` in `home.ts`): what opens with the brand book is open only while its
+// switch is on, what opens with the five tests only while theirs is on too, what comes after it says *Coming next*, and
+// the footprint tools work on X today. No prices: they live on `/pricing` alone. Pure: the words and the rules, no React.
 import { type Opens, type ServiceStatus, statusOf } from './home';
 
 /** The address of the services' hub page. */
 export const SERVICES_PATH = '/services';
 
-/** The three services, in the journey's order. Each is also its page's address under `/services/`. */
-export const SERVICE_IDS = ['brand-book', 'footprint', 'planning'] as const;
+/** The four services, in the journey's order. Each is also its page's address under `/services/`. */
+export const SERVICE_IDS = ['discovery', 'brand-book', 'footprint', 'planning'] as const;
 
 /** One service's id, the last part of its page's address. */
 export type ServiceId = (typeof SERVICE_IDS)[number];
@@ -41,6 +42,12 @@ export interface Level {
   opens: Opens;
 }
 
+/**
+ * The hour of Sky material's day a service is painted in (ADR-0064): its wash and deep tone on its cards. Discovery's
+ * dawn comes with Sky material's next tokens (#687); its page asks for them with fallbacks until then.
+ */
+export type ServiceHour = 'dawn' | 'morning' | 'dusk' | 'noon';
+
 /** One service, everything its landing page and the hub say about it. */
 export interface Service {
   id: ServiceId;
@@ -52,6 +59,8 @@ export interface Service {
   journey: string;
   /** When the service as a whole is open, for its page's chip. */
   opens: Opens;
+  /** Its hour of the day, the colour of its emblem. */
+  hour: ServiceHour;
   headline: Headline;
   subline: string;
   /** The three problems it answers. */
@@ -73,12 +82,139 @@ export interface Service {
   description: string;
 }
 
+// Discovery (#688): the five tests of Phase 23 as a service, first in the journey. Every fact is the tests' own: their
+// five keys and names (`modules/brand`'s `FIVE_TEST_NAMES`), a basic level of about 35 minutes for all five and an
+// advanced one of about two hours that asks only what basic didn't (`START_LEAD_V2`, ADR-0060), the personality test's
+// public-domain items with published norms and its type lens, each test's sources on its results, the opt-in sections
+// for people 18 or over with a mood check (ADR-0063), and 3 to 10 raters by link, shown pooled once three answered
+// (ADR-0061). The advanced level is *Coming next* until its paid level is set up (#620).
+const DISCOVERY: Service = {
+  id: 'discovery',
+  name: 'Discovery',
+  tagline: 'Five tests to know yourself first',
+  journey: 'What drives you',
+  opens: 'with-five-tests',
+  hour: 'dawn',
+  headline: { lead: 'Know yourself first,', em: 'then your brand.' },
+  subline:
+    'Five tests on your personality, your values, your strengths, your archetype and how other people see you. A self-reflection, and the first step of your brand.',
+  pains: [
+    {
+      title: 'You reach for a job title',
+      body: 'Asked who you are, you say what you do. What drives you, and how you work best, rarely gets put into words.',
+    },
+    {
+      title: 'You only see yourself from the inside',
+      body: 'How you think you come across and how other people see you are not always the same.',
+    },
+    {
+      title: 'A label is not a plan',
+      body: 'Online quizzes give you a type for a day. They rarely say where it came from, or what to do with it.',
+    },
+  ],
+  gets: {
+    intro:
+      'Five tests, each with a free basic level and a deeper advanced one. Every test lists its scientific and research sources with your results.',
+    items: [
+      {
+        title: 'Personality',
+        body: 'The Big Five, from a public-domain set of questions, against published norms and against yourself, with a type lens read from your answers.',
+        opens: 'with-five-tests',
+      },
+      {
+        title: 'Values and why',
+        body: 'What matters most to you and the meaning behind your work, and at the advanced level, the life you haven’t lived yet.',
+        opens: 'with-five-tests',
+      },
+      {
+        title: 'Strengths and career',
+        body: 'What you are good at, what you are drawn to, and the paths where the two meet.',
+        opens: 'with-five-tests',
+      },
+      {
+        title: 'Archetype and shadow',
+        body: 'The archetypes that shape how people read you, and at the advanced level, their shadow side.',
+        opens: 'with-five-tests',
+      },
+      {
+        title: 'Brand perception',
+        body: 'How other people see you: 3 to 10 people who know your work answer by a personal link, with no account.',
+        opens: 'with-five-tests',
+      },
+    ],
+  },
+  steps: [
+    {
+      title: 'Take the basic level',
+      body: 'About 35 minutes for all five tests. Every answer is saved as you give it, so you can stop at any time.',
+    },
+    {
+      title: 'Ask the people who know you',
+      body: 'Send your links yourself. Nothing they say is shown until at least three have answered, and then only pooled.',
+    },
+    {
+      title: 'Go deeper when you like',
+      body: 'The advanced level asks only what the basic level didn’t: about two hours for all five.',
+    },
+  ],
+  levels: {
+    heading: 'Basic, and Advanced',
+    intro:
+      'Every test has a free basic level. The advanced level goes on from it and never asks again what you answered.',
+    items: [
+      {
+        title: 'Basic',
+        items: ['All five tests, about 35 minutes', 'Your results, with their sources', 'Free'],
+        opens: 'with-five-tests',
+      },
+      {
+        title: 'Advanced',
+        items: [
+          'Deeper questions in every test',
+          'Your shadow, your strengths and weaknesses',
+          'The unlived life, in an opt-in section',
+        ],
+        opens: 'later',
+      },
+    ],
+  },
+  privacy: [
+    'Your answers and results are kept on Xomoni’s server, and go to our AI processor only to write your analyses and your brand book. Never sold, never used for ads.',
+    'The sections on the shadow and the unlived life are opt-in, for people 18 or over, with a check on how you feel before and after.',
+    'The people you invite answer with no account. You never see what one person said.',
+    'Download or delete your answers and results at any time from your account.',
+  ],
+  faq: [
+    {
+      title: 'Is it a psychological test?',
+      body: 'No. It is a self-reflection tool for your brand, for people 18 or over: brand insight, not a psychological assessment or a diagnosis.',
+    },
+    {
+      title: 'How long does it take?',
+      body: 'About 35 minutes for the basic level of all five tests, and about two hours for the advanced level. Everything is saved as you go.',
+    },
+    {
+      title: 'Where do the questions come from?',
+      body: 'Most are Xomoni’s own. The personality test uses a public-domain set of questions, credited with its results, and every test lists its sources.',
+    },
+    {
+      title: 'Is it free?',
+      body: 'The basic level of every test is free. The advanced level, which goes deeper, is coming next.',
+    },
+  ],
+  closing: { lead: 'Start with', em: 'what drives you.' },
+  title: 'Discovery: five tests to know yourself first',
+  description:
+    'Five tests on your personality, values, strengths, archetype and how others see you: a free basic level, and an advanced one that goes deeper.',
+};
+
 const BRAND_BOOK: Service = {
   id: 'brand-book',
   name: 'Brand book',
   tagline: 'Your brand, written down',
   journey: 'Who you are',
   opens: 'with-brand-book',
+  hour: 'morning',
   headline: { lead: 'Know who you are,', em: 'in words you can use.' },
   subline:
     'Short tests and an interview become a 20-section brand book: your archetype, purpose, values, voice and story, yours to edit and download.',
@@ -181,6 +317,7 @@ const FOOTPRINT: Service = {
   tagline: 'What your online past says today',
   journey: 'What you’ve left behind',
   opens: 'x-today',
+  hour: 'dusk',
   headline: { lead: 'See what your past says,', em: 'and bring it in line.' },
   subline:
     'Years of posts, replies, reposts and likes still speak for you. On X, Xomoni’s browser extension lets you review them and tidy what no longer fits, from your own browser.',
@@ -284,6 +421,7 @@ const PLANNING: Service = {
   tagline: 'Where, what and how often you show up',
   journey: 'How you show up next',
   opens: 'with-brand-book',
+  hour: 'noon',
   headline: { lead: 'Show up on purpose,', em: 'not by accident.' },
   subline:
     'Your brand book turned into a plan for LinkedIn and X: the channels, your content pillars and key messages, bios that match, and a 90-day plan to start.',
@@ -382,19 +520,19 @@ const PLANNING: Service = {
     'Your brand book turned into a plan for LinkedIn and X: channels, content pillars, key messages, bios and a 90-day starter plan.',
 };
 
-/** The three services, in the journey's order. */
-export const SERVICES: readonly Service[] = [BRAND_BOOK, FOOTPRINT, PLANNING];
+/** The four services, in the journey's order. */
+export const SERVICES: readonly Service[] = [DISCOVERY, BRAND_BOOK, FOOTPRINT, PLANNING];
 
 /** The hub page's words. */
 export const SERVICES_HUB = {
   eyebrow: 'Services',
-  headline: { lead: 'Three services,', em: 'one brand.' } satisfies Headline,
+  headline: { lead: 'Four services,', em: 'one brand.' } satisfies Headline,
   subline:
-    'Xomoni works on your personal brand in three parts: who you are, what you’ve left behind, and how you show up next.',
+    'Xomoni works on your personal brand in four parts: what drives you, who you are, what you’ve left behind, and how you show up next.',
   closing: { lead: 'Begin with', em: 'who you are.' } satisfies Headline,
   title: 'Services',
   description:
-    'Xomoni’s services for your personal brand: a brand book, a review of your digital footprint, and a plan for LinkedIn and X.',
+    'Xomoni’s services for your personal brand: five tests, a brand book, a review of your digital footprint, and a plan for LinkedIn and X.',
 } as const;
 
 /** Whether `value` names a service. */
@@ -417,7 +555,10 @@ export function otherServices(id: ServiceId): Service[] {
   return SERVICES.filter((service) => service.id !== id);
 }
 
-/** Where a service, a deliverable or a level stands, with the brand book's switch on or off: `home.ts`' own rule. */
-export function serviceStatus(item: { opens: Opens }, brandBookOn: boolean): ServiceStatus {
-  return statusOf(item.opens, brandBookOn);
+/**
+ * Where a service, a deliverable or a level stands, with the brand book's switch on or off and the five tests'
+ * (`fiveTestsOn`, off unless given, #688): `home.ts`' own rule.
+ */
+export function serviceStatus(item: { opens: Opens }, brandBookOn: boolean, fiveTestsOn = false): ServiceStatus {
+  return statusOf(item.opens, brandBookOn, fiveTestsOn);
 }

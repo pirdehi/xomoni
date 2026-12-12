@@ -28,13 +28,27 @@ export interface ShareCardText {
 
 /**
  * The cards with words of their own: the home page's (also the site's), the four pages people share most, and the
- * services' hub and its three services (#638), each named by its page's id under `/services/`.
+ * services' hub and its four services (#638, Discovery since #688), each named by its page's id under `/services/`.
  */
 export type ShareCardName =
-  'home' | 'install' | 'risks' | 'privacy' | 'terms' | 'services' | 'brand-book' | 'footprint' | 'planning';
+  | 'home'
+  | 'install'
+  | 'risks'
+  | 'privacy'
+  | 'terms'
+  | 'services'
+  | 'discovery'
+  | 'brand-book'
+  | 'footprint'
+  | 'planning';
 
-/** The cards of the three services' pages, by the id in their address (`/services/<id>`). */
-export const SERVICE_CARD_NAMES = ['brand-book', 'footprint', 'planning'] as const satisfies readonly ShareCardName[];
+/** The cards of the four services' pages, by the id in their address (`/services/<id>`). */
+export const SERVICE_CARD_NAMES = [
+  'discovery',
+  'brand-book',
+  'footprint',
+  'planning',
+] as const satisfies readonly ShareCardName[];
 
 /** The card of `/services/<id>`, or `undefined` for an id that names no service. */
 export function serviceCard(id: string): ShareCardText | undefined {
@@ -97,17 +111,29 @@ export const SHARE_CARDS: Readonly<Record<ShareCardName, ShareCardText>> = {
       'use it on your own account. You decide what to delete and when, and Xomoni comes with no warranty. Free and open source, MIT license.',
     ),
   },
-  // The services' cards (#638): each page's own headline and its three parts, or its closing heading where the
-  // headline is too wide for the middle square (Footprint), and facts its page says with the brand book on or off.
+  // The services' cards (#638): each page's own headline and its parts, or its closing heading where the headline is
+  // too wide for the middle square (Footprint), and facts its page says with the brand book on or off. The hub's four
+  // names don't fit the middle square side by side, so its facts are its own headings' words (#688).
   services: {
     label: 'Services',
-    headline: 'Three services,',
+    headline: 'Four services,',
     accent: 'one brand.',
-    subline: 'Who you are, what you’ve left behind,\nand how you show up next.',
-    facts: ['Brand book', 'Footprint', 'Planning'],
+    subline: 'What drives you, who you are, what you’ve\nleft behind, and how you show up next.',
+    facts: ['Four services', 'One journey'],
     alt: altOf(
       'Services',
-      'three services, one brand. Who you are, what you’ve left behind, and how you show up next. Brand book, Footprint, Planning.',
+      'four services, one brand. What drives you, who you are, what you’ve left behind, and how you show up next. Four services, one journey.',
+    ),
+  },
+  discovery: {
+    label: 'Discovery',
+    headline: 'Know yourself first,',
+    accent: 'then your brand.',
+    subline: 'Five tests on your personality, values,\nstrengths, archetype and how you’re seen.',
+    facts: ['Five tests', 'A free basic level'],
+    alt: altOf(
+      'Discovery',
+      'know yourself first, then your brand. Five tests on your personality, values, strengths, archetype and how you’re seen. Five tests, with a free basic level.',
     ),
   },
   'brand-book': {

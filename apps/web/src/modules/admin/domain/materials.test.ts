@@ -155,8 +155,6 @@ describe('the material today (#643)', () => {
       'Cream',
       'Call to action',
       'Sky',
-      'Night',
-      'Gold medallion',
     ]);
     for (const colour of MATERIAL_COLOURS) {
       expect(colour.values.length).toBeGreaterThan(0);
@@ -171,14 +169,16 @@ describe('the material today (#643)', () => {
 
   it('matches what the home page is painted with', () => {
     const chrome = read('shared/ui/site-chrome.tsx');
+    const painted = read('shared/ui/painted-theme.tsx');
     const hero = read('modules/landing/ui/home-hero.module.css');
     const steps = read('modules/landing/ui/home-steps.module.css');
     const services = read('modules/landing/ui/services.module.css');
     for (const hex of ['#10302a', '#1f3f39', '#c24a1c', '#a83e15']) expect(hero).toContain(hex);
-    expect(chrome).toContain('#fff8ee');
-    expect(chrome).toContain('rgba(20, 26, 58');
-    expect(chrome).toContain('radial-gradient(circle at 40% 35%, #fff7e2, #f2cf8c)');
-    expect(chrome).toContain('#edd29a');
+    expect(painted).toContain('#fff8ee');
+    // The header is Sky material since #687: none of the glass it was painted with is left in it.
+    for (const old of ['#fff8ee', 'rgba(20, 26, 58', '#f2cf8c', '#edd29a', 'backdrop-filter']) {
+      expect(chrome).not.toContain(old);
+    }
     expect(steps).toContain('#bcd4f6');
     expect(steps).toContain('#77a2ea');
     expect(services).toContain('#fff7e2');

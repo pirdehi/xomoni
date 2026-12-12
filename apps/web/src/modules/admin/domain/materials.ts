@@ -180,8 +180,9 @@ export interface MaterialColour {
 }
 
 /**
- * The home page's colours today (`shared/ui/site-chrome.tsx`, `shared/ui/painted-theme.tsx` and the landing's
- * styles), to be replaced by the design system; `materials.test.ts` pins them to those files.
+ * The home page's colours today (`shared/ui/painted-theme.tsx` and the landing's styles), to be replaced by the
+ * design system; `materials.test.ts` pins them to those files. The header's smoked glass and the Services menu's gold
+ * medallions left with the header's move to Sky material (#687).
  */
 export const MATERIAL_COLOURS: readonly MaterialColour[] = [
   { name: 'Ink', values: ['#10302a'], paint: '#10302a', role: 'Headings and text on the painting.' },
@@ -190,7 +191,7 @@ export const MATERIAL_COLOURS: readonly MaterialColour[] = [
     name: 'Cream',
     values: ['#fff8ee'],
     paint: '#fff8ee',
-    role: 'The call to action’s text, and the light glass of cards and menus.',
+    role: 'The call to action’s text, and the light glass of the painted cards.',
   },
   {
     name: 'Call to action',
@@ -203,18 +204,6 @@ export const MATERIAL_COLOURS: readonly MaterialColour[] = [
     values: ['#bcd4f6', '#77a2ea'],
     paint: 'linear-gradient(to right, #bcd4f6, #77a2ea)',
     role: 'The hero’s sky, and How it works.',
-  },
-  {
-    name: 'Night',
-    values: ['rgba(20, 26, 58)'],
-    paint: 'rgb(20, 26, 58)',
-    role: 'The header’s smoked glass and the shadows, at part opacity.',
-  },
-  {
-    name: 'Gold medallion',
-    values: ['#fff7e2', '#f2cf8c', 'line #edd29a'],
-    paint: 'radial-gradient(circle at 40% 35%, #fff7e2, #f2cf8c)',
-    role: 'The medallion behind each icon in the Services menu.',
   },
 ];
 

@@ -1,133 +1,203 @@
 'use client';
-// The header's account corner on every page: "Sign in" for visitors, and for a sign-in that still owes its code
-// (#610); the dashboard and an account menu, with "Sign out", for signed-in people. Fluent UI (ADR-0019).
-import {
-  Avatar,
-  Button,
-  Menu,
-  MenuDivider,
-  MenuGroup,
-  MenuGroupHeader,
-  MenuItem,
-  MenuItemLink,
-  MenuList,
-  MenuPopover,
-  MenuTrigger,
-  makeStyles,
-  tokens,
-} from '@fluentui/react-components';
+// The header's account corner on every page, in Sky material (#687, ADR-0064): *Sign in* and *Create your account*
+// for visitors, and for a sign-in that still owes its code (#610); *Dashboard* and the account menu for signed-in
+// people, who are never offered an account they already have (#686). On a phone the corner is one button: *Create
+// account*, or the person's avatar; the rest is in the phone's menu.
 import { getInitials } from '@fluentui/react-avatar';
-import { Board20Regular, PersonSettings20Regular, SignOut20Regular } from '@fluentui/react-icons';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useRef } from 'react';
-import { ButtonLink } from './links';
-import { useSession } from './use-session';
+import { type ReactNode, useRef } from 'react';
+import { useBrandBookOn } from './brand-book-switch';
+import { HeaderMenu, MenuAction, MenuLink, MenuSeparator } from './header-menu';
+import css from './site-chrome.module.css';
+import { SkyIcon } from './sky-icon';
+import { type SessionPerson, useSession } from './use-session';
 
-/** The site's own paths this corner links to; the auth module owns them (`modules/auth/domain/routes.ts`). */
+/**
+ * The site's own paths this corner links to; the auth module owns them (`modules/auth/domain/routes.ts`), and the
+ * brand module the brand book's (`modules/brand/domain/routes.ts`).
+ */
 export const ACCOUNT_PATHS = {
   signIn: '/login',
+  signUp: '/signup',
   dashboard: '/dashboard',
   account: '/account',
+  brandBook: '/brand/book',
   signOut: '/auth/signout',
 } as const;
 
-const useStyles = makeStyles({
-  corner: { display: 'inline-flex', alignItems: 'center', gap: tokens.spacingHorizontalXS },
-  // Keeps the header from jumping while the session is read.
-  placeholder: { display: 'inline-block', width: '76px', height: '32px' },
-  dashboard: { display: 'none', '@media (min-width: 480px)': { display: 'inline-flex' } },
-  email: {
-    maxWidth: '240px',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
-    color: tokens.colorNeutralForeground1,
-    fontWeight: tokens.fontWeightSemibold,
-  },
-  hidden: { display: 'none' },
-});
-
 /**
- * "Sign in" for visitors; for signed-in people, a Dashboard button (except on the dashboard) and a menu named after
- * their email with the dashboard, the account page and "Sign out". The session comes from this browser's cookie (`watchSessionEmail`),
- * so it only decides what is shown; a placeholder holds the space until it is read. `buttonClassName` adds to the look
- * of "Sign in" and "Dashboard", such as the home page's glass at the top and its smoked glass below (#571, #612), so
- * neither is Fluent's blue on the painting.
- *
- * Until the code from the account's authenticator app is entered, the person is shown "Sign in" (#610): `/login` then
- * leads to the code, since the proxy sends a session that owes one there.
+ * How the header around the corner looks: `sky` over the home page's painting at its top, `paper` on the paper bar.
+ * On the sky the buttons are paper (on-sky); on paper, *Create your account* is the primary night button with the
+ * half sun and *Dashboard* the secondary.
  */
-export function HeaderAccount({ buttonClassName }: { buttonClassName?: string } = {}) {
-  const s = useStyles();
-  const pathname = usePathname();
-  const person = useSession();
+export type HeaderLook = 'sky' | 'paper';
 
-  if (person === undefined) return <span className={s.placeholder} aria-hidden data-testid="account-loading" />;
-  if (person === null) {
-    return (
-      <ButtonLink href={ACCOUNT_PATHS.signIn} appearance="primary" className={buttonClassName}>
-        Sign in
-      </ButtonLink>
-    );
-  }
+/** The half sun before the one main action's words (`sun-mark`, #645): decoration, its words say what it does. */
+export function SunMark({ size = 18 }: { size?: number }) {
   return (
-    <span className={s.corner}>
-      {pathname !== ACCOUNT_PATHS.dashboard && (
-        <span className={s.dashboard}>
-          <ButtonLink href={ACCOUNT_PATHS.dashboard} appearance="primary" className={buttonClassName}>
-            Dashboard
-          </ButtonLink>
-        </span>
-      )}
-      <AccountMenu email={person.email} name={person.name} />
+    <span className={css.sun} aria-hidden="true">
+      <SkyIcon name="sun-mark" size={size} />
+    </span>
+  );
+}
+
+/** The initials a person's avatar shows: the display name's, else the email's (Fluent's own rule, as the dashboard's). */
+export function initialsOf(person: SessionPerson): string {
+  return getInitials(person.name || person.email, false);
+}
+
+/** A person's avatar: their initials on noon, the account's hour; a person icon when there are none. Decorative. */
+export function Avatar({ initials }: { initials: string }) {
+  return (
+    <span className={`${css.avatar} sky-grain`} aria-hidden="true">
+      <span>{initials || <SkyIcon name="user" size={18} />}</span>
     </span>
   );
 }
 
 /**
- * The menu of a signed-in person. Its avatar takes the display name's initial and color, as the dashboard's does, and
- * the email's when there is no name (#239). Signing out posts the form the server expects, from this page (Origin
- * checked).
+ * The way to make an account: *Create your account* on the sky as the paper on-sky button, with no sun (the hero's
+ * own button has it); on the paper bar the primary night button with the half sun. `small` is the phone's.
  */
-function AccountMenu({ email, name: displayName }: { email: string; name: string }) {
-  const s = useStyles();
+function SignUpLink({
+  look,
+  href,
+  small = false,
+  className = '',
+  children,
+}: {
+  look: HeaderLook;
+  href: string;
+  small?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  const appearance = look === 'sky' ? 'on-sky' : 'primary';
+  return (
+    <Link
+      href={href}
+      className={`${css.button} ${look === 'sky' ? css.onSky : css.primary} ${small ? css.small : ''} ${className}`}
+      data-appearance={appearance}
+    >
+      {look === 'paper' && <SunMark size={small ? 14 : 18} />}
+      {children}
+    </Link>
+  );
+}
+
+/**
+ * The account corner. For a visitor: *Sign in*, a quiet link, and *Create your account* (`signUpHref`, `/signup` by
+ * default) on a computer, *Create account* alone on a phone. For a signed-in person: *Dashboard* (except on the
+ * dashboard) and the account menu on a computer, their avatar, leading to their account's settings, on a phone; never
+ * *Sign in* or *Create your account*. While the session is read, a placeholder holds the space and nothing is offered,
+ * so neither flashes. The session comes from this browser's cookie (`useSession`), so it only decides what is shown.
+ *
+ * Until the code from the account's authenticator app is entered, the person is a visitor here (#610): *Sign in* then
+ * leads to the code, since the proxy sends a session that owes one there.
+ */
+export function HeaderAccount({
+  look = 'paper',
+  signUpHref = ACCOUNT_PATHS.signUp,
+}: { look?: HeaderLook; signUpHref?: string } = {}) {
+  const pathname = usePathname();
+  const person = useSession();
+
+  if (person === undefined) return <span className={css.accountLoading} aria-hidden data-testid="account-loading" />;
+  if (person === null) {
+    return (
+      <span className={css.corner}>
+        <Link href={ACCOUNT_PATHS.signIn} className={css.quiet} data-appearance="quiet">
+          Sign in
+        </Link>
+        <SignUpLink look={look} href={signUpHref} className={css.wideOnly}>
+          Create your account
+        </SignUpLink>
+        <SignUpLink look={look} href={signUpHref} small className={`${css.phoneOnly} ${css.phoneCta}`}>
+          Create account
+        </SignUpLink>
+      </span>
+    );
+  }
+  const initials = initialsOf(person);
+  const name = person.email || 'your account';
+  return (
+    <span className={css.corner}>
+      {pathname !== ACCOUNT_PATHS.dashboard && (
+        <Link
+          href={ACCOUNT_PATHS.dashboard}
+          className={`${css.button} ${look === 'sky' ? css.onSky : css.secondary} ${css.wideOnly}`}
+          data-appearance={look === 'sky' ? 'on-sky' : 'secondary'}
+        >
+          Dashboard
+        </Link>
+      )}
+      <span className={css.wideOnly}>
+        <AccountMenu person={person} initials={initials} />
+      </span>
+      <Link
+        href={ACCOUNT_PATHS.account}
+        className={`${css.avatarLink} ${css.phoneOnly}`}
+        // The initials it shows are in its name too, so speech input can say them (WCAG 2.5.3, #342).
+        aria-label={`Account settings for ${name}${initials ? `, ${initials}` : ''}`}
+      >
+        <Avatar initials={initials} />
+      </Link>
+    </span>
+  );
+}
+
+/**
+ * The menu of a signed-in person, opened by their avatar: who they are, then the dashboard, their brand book (only
+ * while its pages are shown to everyone, `BRAND_BOOK=on`), the settings and *Sign out*. Its button's name carries the
+ * initials it shows, as a word of its own (WCAG 2.5.3, #342). Signing out posts the form the server expects, from this
+ * page (Origin checked).
+ */
+function AccountMenu({ person, initials }: { person: SessionPerson; initials: string }) {
   const signOut = useRef<HTMLFormElement>(null);
-  const name = email || 'your account';
-  // The initials the avatar shows (Fluent's own rule), also in the button's name, as a word of its own: speech input
-  // can then say what it sees (WCAG 2.5.3, #342).
-  const initials = getInitials(displayName || email, false);
+  const brandBook = useBrandBookOn();
+  const name = person.email || 'your account';
   return (
     <>
-      <Menu positioning="below-end">
-        <MenuTrigger disableButtonEnhancement>
-          <Button
-            appearance="subtle"
-            shape="circular"
-            aria-label={`Account menu for ${name}${initials ? `, ${initials}` : ''}`}
-            icon={<Avatar name={displayName || email || undefined} size={28} color="colorful" />}
-          />
-        </MenuTrigger>
-        <MenuPopover>
-          <MenuList>
-            <MenuGroup>
-              <MenuGroupHeader>
-                Signed in as <span className={s.email}>{name}</span>
-              </MenuGroupHeader>
-              <MenuItemLink href={ACCOUNT_PATHS.dashboard} icon={<Board20Regular />}>
-                Dashboard
-              </MenuItemLink>
-              <MenuItemLink href={ACCOUNT_PATHS.account} icon={<PersonSettings20Regular />}>
-                Account
-              </MenuItemLink>
-            </MenuGroup>
-            <MenuDivider />
-            <MenuItem icon={<SignOut20Regular />} onClick={() => signOut.current?.requestSubmit()}>
-              Sign out
-            </MenuItem>
-          </MenuList>
-        </MenuPopover>
-      </Menu>
-      <form ref={signOut} action={ACCOUNT_PATHS.signOut} method="post" className={s.hidden} aria-hidden>
+      <HeaderMenu
+        label={<Avatar initials={initials} />}
+        buttonName={`Account menu for ${name}${initials ? `, ${initials}` : ''}`}
+        buttonClassName={css.accountButton}
+        menuName="Your account"
+        panelClassName={css.accountPanel}
+        head={
+          <div className={css.who}>
+            <Avatar initials={initials} />
+            <div className={css.whoText}>
+              <span className={css.srOnly}>Signed in as </span>
+              {person.name || name}
+              {person.name && person.email && <small>{person.email}</small>}
+            </div>
+          </div>
+        }
+      >
+        <MenuSeparator />
+        <MenuLink href={ACCOUNT_PATHS.dashboard} className={`${css.row} ${css.accountRow}`}>
+          <SkyIcon name="home" size={20} />
+          Dashboard
+        </MenuLink>
+        {brandBook && (
+          <MenuLink href={ACCOUNT_PATHS.brandBook} className={`${css.row} ${css.accountRow}`}>
+            <SkyIcon name="book" size={20} />
+            Your brand book
+          </MenuLink>
+        )}
+        <MenuLink href={ACCOUNT_PATHS.account} className={`${css.row} ${css.accountRow}`}>
+          <SkyIcon name="settings" size={20} />
+          Settings
+        </MenuLink>
+        <MenuSeparator />
+        <MenuAction onSelect={() => signOut.current?.requestSubmit()} className={`${css.row} ${css.accountRow}`}>
+          <SkyIcon name="sign-out" size={20} />
+          Sign out
+        </MenuAction>
+      </HeaderMenu>
+      <form ref={signOut} action={ACCOUNT_PATHS.signOut} method="post" hidden aria-hidden>
         <button type="submit" tabIndex={-1}>
           Sign out
         </button>

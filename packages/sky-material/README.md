@@ -5,7 +5,7 @@ Sky material, Xomoni's own design system ([ADR-0064](../../docs/adr/0064-sky-mat
 | Export | What it is |
 | --- | --- |
 | `SKY_GROUND`, `SKY_TEXT` | Mist, paper and the two lines; ink, ink-soft, ink-faint (disabled only) and the link blue. |
-| `SKY_HOURS`, `SkyHour`, `SkyHourName` | The four hours, morning, noon, dusk and meadow, each a pale wash and the deep tone of what is on it. |
+| `SKY_HOURS`, `SkyHour`, `SkyHourName` | The five hours, dawn (Discovery, since #687), morning, noon, dusk and meadow, each a pale wash and the deep tone of what is on it. |
 | `SKY_NIGHT`, `SKY_SUN`, `SKY_DANGER`, `SKY_ARMS` | Night (the primary action) with its hover and pressed fills, the sun, the danger fill, and the logo's four arms (markers only). |
 | `SKY_DARK` | Dark, a signed-in person's choice only: ground, two surfaces, line, two text colours, the hours at night and the dark lift. |
 | `SKY_RADIUS`, `SKY_CORNER_SHAPE`, `SKY_SQUIRCLE_FALLBACK` | The three corners (4, 28, 44), the squircle, and the round corner that stands in where `corner-shape` is missing. |
@@ -13,7 +13,7 @@ Sky material, Xomoni's own design system ([ADR-0064](../../docs/adr/0064-sky-mat
 | `SKY_LIFT`, `SKY_SCRIM`, `SKY_FOCUS`, `SKY_MOTION` | The lift of a floating panel, the dialog's scrim, the sun ring of focus, and the durations of motion. |
 | `skyCustomProperties()` | Every token as the `--sky-*` property `sky.css` declares: the list the CSS is tested against. |
 | `SKY_TEXT_PAIRS`, `contrastRatio`, `relativeLuminance`, `WCAG_AA_TEXT` | Every documented text pair, and WCAG 2's contrast, which the tests compute for each. |
-| `SKY_ICONS`, `SKY_ICON_NAMES`, `SKY_ICON_GRID`, `isSkyIconName`, `SkyIconName`, `SkyIconPath` | The 46 icons as path data on a 24 grid, each path with its fill rule. The website draws them with `SkyIcon`. |
+| `SKY_ICONS`, `SKY_ICON_NAMES`, `SKY_ICON_GRID`, `isSkyIconName`, `SkyIconName`, `SkyIconPath` | The 47 icons as path data on a 24 grid, each path with its fill rule. The website draws them with `SkyIcon`. |
 
 `@xomoni/sky-material/sky.css` declares the same values as `--sky-*` custom properties on `:root`, and two helpers:
 

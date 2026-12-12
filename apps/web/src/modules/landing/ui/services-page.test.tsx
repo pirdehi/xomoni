@@ -88,11 +88,11 @@ describe('ServicesHubPage', () => {
     expect(main()).not.toHaveTextContent('Available now');
   });
 
-  it('puts the header over its sky, with the way in as the header’s call to action', async () => {
+  it('puts the header over its sky, with Create your account leading to the way in’s sign-up (#687)', async () => {
     render(<ServicesHubPage brandBook={ON} />);
     const banner = screen.getByRole('banner');
     expect(banner).toHaveAttribute('data-look', 'clear');
-    expect(await within(banner).findByRole('link', { name: 'Get your brand book' })).toHaveAttribute(
+    expect(await within(banner).findByRole('link', { name: 'Create your account' })).toHaveAttribute(
       'href',
       BRAND_BOOK_LINKS.signUp,
     );

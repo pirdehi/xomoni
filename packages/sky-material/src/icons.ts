@@ -10,6 +10,7 @@ export const SKY_ICON_GRID = 24;
  * the same style (24 grid, filled, cut-outs), never taken from a stock set.
  */
 export const SKY_ICON_NAMES = [
+  'door',
   'home',
   'book',
   'footprint',
@@ -74,9 +75,13 @@ export interface SkyIconPath {
 
 /**
  * Each icon's paths, in drawing order. An icon has no colour of its own: it is filled with `currentColor`, the text's
- * colour. `sun-mark` is the half disc of the sun, which only the one main action on a screen carries before its label.
+ * colour. `door` is Discovery's, the arched door of the home page's painting (#687). `sun-mark` is the half disc of the sun, which only the one main action on a screen carries before its label.
  */
 export const SKY_ICONS: Readonly<Record<SkyIconName, readonly SkyIconPath[]>> = {
+  door: [
+    { d: 'M4 20V9.5a8 8 0 0 1 16 0V20z M9 20v-9.6a3 3 0 0 1 6 0V20z', rule: 'evenodd' },
+    { d: 'M2 19.6h20V22H2z', rule: 'nonzero' },
+  ],
   home: [{ d: 'M12 3 3 10.5V21h6.5v-6h5v6H21V10.5z', rule: 'nonzero' }],
   book: [
     {

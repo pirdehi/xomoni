@@ -1,5 +1,6 @@
 import { SKY_PAGE_BACKGROUND } from '@xomoni/fluent-theme/sky';
 import type { Metadata, Viewport } from 'next';
+import { brandBookOn } from '@/modules/brand/server/flag';
 import { ExtensionSessionSync } from '@/modules/extension/ui/extension-session-sync';
 import { billingPagesOn } from '@/shared/config/billing-pages';
 import {
@@ -12,6 +13,7 @@ import {
   TITLE_TEMPLATE,
 } from '@/shared/config/page-metadata';
 import { BillingPagesProvider } from '@/shared/ui/billing-pages';
+import { BrandBookSwitchProvider } from '@/shared/ui/brand-book-switch';
 import { SiteFluentProvider } from '@/shared/ui/fluent-provider';
 import { SKY_FONT_CLASSES } from '@/shared/ui/sky-fonts';
 import { ThemeSession } from '@/shared/ui/theme-session';
@@ -44,7 +46,7 @@ export const viewport: Viewport = { themeColor: SKY_PAGE_BACKGROUND.light };
  * Root layout: Sky material's fonts and tokens (`sky.css`, ADR-0064), theme color, Fluent UI with server-rendered styles (ADR-0019) and the page shell, and one sign-in
  * with the Xomoni extension in this browser on every page (#232, ADR-0025). The sync comes first, so it keeps an
  * `#ext=` fragment before a page clears it. The footer learns from here whether the pages for paid plans are shown
- * (`BILLING_PAGES`, #420). The `auth` slot holds the sign-in window over whatever page a visitor is on, when the client
+ * (`BILLING_PAGES`, #420), and the header's account menu whether the brand book is on for everyone (`BRAND_BOOK=on`, #687). The `auth` slot holds the sign-in window over whatever page a visitor is on, when the client
  * router goes to one of the window's addresses: `/login`, `/signup`, `/forgot-password` or the code page (#605, #606,
  * #608, ADR-0059); otherwise it is empty. `data-scroll-behavior="smooth"` tells Next.js that the page scrolls smoothly
  * (`globals.css`), so a move to another page jumps to its top at once rather than gliding up (#617). The site is light
@@ -59,10 +61,12 @@ export default function RootLayout({ children, auth }: LayoutProps<'/'>) {
         <ExtensionSessionSync />
         <ThemeSession />
         <BillingPagesProvider on={billingPagesOn()}>
-          <SiteFluentProvider>
-            {children}
-            {auth}
-          </SiteFluentProvider>
+          <BrandBookSwitchProvider on={brandBookOn()}>
+            <SiteFluentProvider>
+              {children}
+              {auth}
+            </SiteFluentProvider>
+          </BrandBookSwitchProvider>
         </BillingPagesProvider>
       </body>
     </html>

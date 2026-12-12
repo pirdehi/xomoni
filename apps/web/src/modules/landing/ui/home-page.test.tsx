@@ -232,7 +232,8 @@ describe('HomePage', () => {
       expect(get).toHaveAttribute('href', SIGN_UP_TO_BRAND_BOOK);
       expect(get).toHaveAttribute('data-appearance', 'primary');
       expect(within(hero()).getByRole('link', { name: 'See how it works' })).toHaveAttribute('href', '#how');
-      expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Get your brand book' })).toHaveAttribute(
+      // The header's way in is Create your account (#687), leading to the same sign-up.
+      expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Create your account' })).toHaveAttribute(
         'href',
         SIGN_UP_TO_BRAND_BOOK,
       );
@@ -520,13 +521,11 @@ describe('HomePage', () => {
       expect(within(privacy).getByRole('link', { name: 'privacy policy' })).toHaveAttribute('href', '/privacy');
     });
 
-    it('names no price and no plan anywhere', () => {
-      const { container } = render(<HomePage brandBook={brandBook} />);
+    it('names no price and no plan anywhere on the page itself: only the site’s menu links Pricing (#687)', () => {
+      render(<HomePage brandBook={brandBook} />);
 
-      expect(container.textContent).not.toMatch(
-        /[$€£]|\bprices?\b|\bpricing\b|\bPlus\b|\bPro\b|subscription|per month/i,
-      );
-      expect(hrefs()).not.toContain('/pricing');
+      expect(main().textContent).not.toMatch(/[$€£]|\bprices?\b|\bpricing\b|\bPlus\b|\bPro\b|subscription|per month/i);
+      expect([...main().querySelectorAll('a')].map((a) => a.getAttribute('href'))).not.toContain('/pricing');
     });
 
     it('shows no platform’s logo: the dashboard is the page’s only picture, and no X glyph stands in for one', () => {

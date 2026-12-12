@@ -1,0 +1,980 @@
+/*
+  The site's header and footer in Sky material (#687, ADR-0064), as the founder approved them on 2026-12-12 (the design
+  library's Nav-Sky boards and its home-page preview). Matte: no glass, no blur, no blurred shadow, no pill. Night words,
+  Onest 600; a paper bar with a 1 px line under it; menus on paper with the lift; the sun marks where you are (a dot),
+  what is open (a line) and the one main action (the half sun). States change in 160 ms and panels rise in 200 ms;
+  reduced motion turns both off. Every value is a Sky token (`--sky-*`, `@xomoni/sky-material/sky.css`) but the type
+  sizes and spacings the boards measure.
+
+  The header has two looks (`data-look`): `clear` over the home page's painting at its top (no bar at all, the logotype
+  in its own ink, the paper on-sky button), and `paper` everywhere else. A page with a painted hero (`data-hero`) starts
+  its hero under the header, so the sky reaches the top. In the dark, which only a signed-in person chooses, the paper
+  turns to Sky's dark surfaces, except over a painting, which is the same in light and dark (ADR-0053).
+*/
+
+/* The page's top, before the sticky header (#617): in the page's flow, taking no room. */
+.top {
+  display: block;
+  height: 0;
+  overflow: hidden;
+}
+
+/* Skip to the content: hidden until the first Tab, then on paper with the sun ring, above everything. */
+.skip {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  height: var(--sky-control-m);
+  padding: 0 16px;
+  border-radius: var(--sky-radius-control);
+  background: var(--sky-paper);
+  color: var(--sky-night);
+  font: 600 15px/1 var(--sky-font-ui);
+  box-shadow: var(--sky-lift);
+  transform: translateY(-200%);
+}
+
+.skip:focus,
+.skip:focus-visible {
+  outline: none;
+  box-shadow: var(--sky-focus);
+  transform: none;
+}
+
+.header {
+  --gutter: clamp(16px, 5.6vw, 80px);
+  --bar: 64px;
+  --mark: 26px;
+
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  height: var(--bar);
+  background-color: var(--sky-paper);
+  box-shadow: 0 1px 0 var(--sky-line-soft);
+  color: var(--sky-night);
+  font-family: var(--sky-font-ui);
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1;
+  transition:
+    height var(--sky-motion-panel) var(--sky-ease),
+    margin var(--sky-motion-panel) var(--sky-ease),
+    background-color var(--sky-motion-panel) var(--sky-ease),
+    box-shadow var(--sky-motion-panel) var(--sky-ease);
+}
+
+/* Over a painted hero: the hero starts under the header. */
+.header[data-hero] {
+  margin-bottom: calc(-1 * var(--bar));
+}
+
+/* At the top of the painting: no bar at all, a taller header and a larger logotype. */
+.header[data-look='clear'] {
+  --bar: 76px;
+  --mark: 28px;
+
+  background-color: transparent;
+  box-shadow: none;
+}
+
+/* The phone's menu is open: the header, and its drawer, above everything on the page. */
+.header[data-drawer-open] {
+  z-index: 50;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 0 var(--gutter);
+}
+
+/*
+  The logotype (ADR-0054): the mark, then the letters "omoni" as `public/omoni.svg` used as a mask, in the text's colour.
+  `--mark` is the mark's picture: the letters are 0.672 of it tall and 2.5 times as wide, and the margins close the
+  picture's empty sides and line the letters up with the figure's feet.
+*/
+.logo {
+  display: inline-flex;
+  flex: none;
+  align-items: flex-end;
+  border-radius: var(--sky-radius-control);
+  color: var(--sky-ink);
+  text-decoration: none;
+}
+
+/* The picture's empty left side (about 0.14 of it) is taken back too, so the mark lines up with the hero's words. */
+.bar > .logo {
+  margin-left: calc(-4px - var(--mark) * 0.14);
+  padding: 4px;
+}
+
+.logo img {
+  width: var(--mark, 32px);
+  height: var(--mark, 32px);
+  transition:
+    width var(--sky-motion-panel) var(--sky-ease),
+    height var(--sky-motion-panel) var(--sky-ease);
+}
+
+.logoLetters {
+  display: block;
+  flex-shrink: 0;
+  width: calc(var(--mark, 32px) * 2.5);
+  height: calc(var(--mark, 32px) * 0.672);
+  margin-bottom: calc(var(--mark, 32px) * 0.031);
+  margin-left: calc(var(--mark, 32px) * -0.094);
+  background-color: currentColor;
+  mask-image: url('/omoni.svg');
+  mask-repeat: no-repeat;
+  mask-size: 100% 100%;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.logo:focus-visible,
+.link:focus-visible,
+.quiet:focus-visible,
+.button:focus-visible,
+.accountButton:focus-visible,
+.avatarLink:focus-visible,
+.iconButton:focus-visible,
+.row:focus-visible,
+.plain:focus-visible,
+.footerLink:focus-visible {
+  outline: none;
+  box-shadow: var(--sky-focus);
+}
+
+/* The section links, left with the logo: 56 from it (its 4 px of padding and 52), 30 between them. */
+.links {
+  display: none;
+  align-items: center;
+  gap: 30px;
+  margin: 0 0 0 52px;
+  padding: 0;
+  list-style: none;
+}
+
+.link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--sky-control-m);
+  padding: 0;
+  border: 0;
+  border-radius: var(--sky-radius-control);
+  background: none;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* Hover: a 2 px night line rises under the words. Open: the sun line, 3 px. */
+.link::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 8px;
+  left: 0;
+  height: 2px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--sky-motion-state) var(--sky-ease);
+}
+
+.link:hover::after {
+  transform: scaleX(1);
+}
+
+.link:active {
+  color: var(--sky-night-pressed);
+  transform: translateY(1px);
+}
+
+.link[aria-expanded='true']::after {
+  bottom: 6px;
+  height: 3px;
+  background: var(--sky-sun);
+  transform: scaleX(1);
+}
+
+/* Where you are: the sun dot under the word. */
+.link[aria-current='page']::before {
+  content: '';
+  position: absolute;
+  bottom: -2px;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  margin-left: -3.5px;
+  border-radius: 50%;
+  background: var(--sky-sun);
+}
+
+.chevron {
+  display: inline-flex;
+  transition: transform var(--sky-motion-state) var(--sky-ease);
+}
+
+[aria-expanded='true'] > .chevron {
+  transform: rotate(180deg);
+}
+
+.nav {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.corner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.accountLoading {
+  display: inline-block;
+  width: 96px;
+  height: var(--sky-control-m);
+}
+
+/* Sign in: a quiet link, the size of the menu's links, 44 px tall to press. */
+.quiet {
+  display: none;
+  align-items: center;
+  height: var(--sky-control-m);
+  padding: 0 14px;
+  border-radius: var(--sky-radius-control);
+  color: inherit;
+  text-decoration: none;
+}
+
+.quiet:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+
+/* Buttons (the kit's M, 44 px): on-sky over the painting, primary and secondary on paper. */
+.button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  box-sizing: border-box;
+  height: var(--sky-control-m);
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--sky-radius-control);
+  font: inherit;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--sky-motion-state) var(--sky-ease),
+    color var(--sky-motion-state) var(--sky-ease),
+    box-shadow var(--sky-motion-state) var(--sky-ease);
+}
+
+.button:active {
+  transform: translateY(1px);
+}
+
+.onSky {
+  background: var(--sky-paper);
+  color: var(--sky-night);
+}
+
+.onSky:hover {
+  background: var(--sky-mist);
+  box-shadow: inset 0 -2px 0 var(--sky-night);
+}
+
+.primary {
+  background: var(--sky-night);
+  color: var(--sky-mist);
+}
+
+.primary:hover {
+  background: var(--sky-night-hover);
+}
+
+.primary:active {
+  background: var(--sky-night-pressed);
+}
+
+.secondary {
+  background: var(--sky-paper);
+  color: var(--sky-night);
+  box-shadow: inset 0 0 0 1.5px var(--sky-night);
+}
+
+.secondary:hover {
+  background: var(--sky-mist);
+}
+
+/* The half sun before the one main action's words. */
+.sun {
+  display: inline-flex;
+  color: var(--sky-sun);
+}
+
+/* The phone's small button (the kit's S, 36 px here as the board draws it). */
+.small {
+  height: 36px;
+  padding: 0 12px;
+  font-size: 13.5px;
+  gap: 7px;
+}
+
+.big {
+  justify-content: center;
+  width: 100%;
+  height: var(--sky-control-l);
+  font-size: 16px;
+}
+
+/* The account button: the initial on its hour, then the chevron; on mist on paper. */
+.accountButton {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--sky-control-m);
+  margin-left: 2px;
+  padding: 0 8px 0 6px;
+  border: 0;
+  border-radius: var(--sky-radius-control);
+  background: var(--sky-paper);
+  color: var(--sky-night);
+  font: inherit;
+  cursor: pointer;
+}
+
+.header[data-look='paper'] .accountButton {
+  background: var(--sky-mist);
+}
+
+.accountButton[aria-expanded='true']::after {
+  content: '';
+  position: absolute;
+  right: 6px;
+  bottom: -9px;
+  left: 6px;
+  height: 3px;
+  background: var(--sky-sun);
+}
+
+.avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--sky-noon);
+  color: var(--sky-noon-deep);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.avatarLink {
+  display: inline-flex;
+  border-radius: 50%;
+}
+
+.avatarLink .avatar {
+  width: 36px;
+  height: 36px;
+}
+
+/* The phone's menu button: 44 px, paper on the sky, bare on the paper bar. */
+.iconButton {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--sky-control-m);
+  height: var(--sky-control-m);
+  padding: 0;
+  border: 0;
+  border-radius: var(--sky-radius-control);
+  background: transparent;
+  color: var(--sky-night);
+  cursor: pointer;
+}
+
+.menuButton {
+  margin-left: 8px;
+}
+
+.header[data-look='clear'] .menuButton {
+  margin-left: 8px;
+  background: var(--sky-paper);
+}
+
+/* Desktop from 960 px; the phone's bar below it, and under 360 px its button folds into the drawer too. */
+.wideOnly {
+  display: none;
+}
+
+.phoneOnly {
+  display: inline-flex;
+}
+
+@media (min-width: 960px) {
+  .links {
+    display: flex;
+  }
+
+  .wideOnly,
+  .quiet {
+    display: inline-flex;
+  }
+
+  .phoneOnly {
+    display: none;
+  }
+}
+
+@media (max-width: 959px) {
+  .header {
+    --bar: 60px;
+    --mark: 21.5px;
+  }
+
+  .header[data-look='clear'] {
+    --bar: 60px;
+    --mark: 21.5px;
+  }
+
+  .bar {
+    padding-right: max(10px, calc(var(--gutter) - 6px));
+  }
+}
+
+@media (max-width: 359px) {
+  .phoneCta {
+    display: none;
+  }
+}
+
+/* Panels: matte paper with the lift and the 28 squircle, rising 4 px as the light comes up. */
+.menuWrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 8px;
+  border-radius: var(--sky-radius-panel);
+  corner-shape: squircle;
+  background: var(--sky-paper);
+  color: var(--sky-ink);
+  box-shadow: var(--sky-lift);
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  animation: rise var(--sky-motion-panel) var(--sky-ease);
+}
+
+@supports not (corner-shape: squircle) {
+  .panel {
+    border-radius: calc(var(--sky-radius-panel) * var(--sky-squircle-fallback));
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--sky-motion-rise));
+  }
+}
+
+.menuList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.servicesPanel {
+  left: 0;
+  width: 260px;
+}
+
+.accountPanel {
+  right: 0;
+  width: 250px;
+  font-size: 15px;
+}
+
+/* A row: its hour's disc and its name; under the pointer it takes its hour's wash, and its disc turns paper. */
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--sky-radius-control);
+  background: transparent;
+  color: var(--sky-ink);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--sky-motion-state) var(--sky-ease);
+}
+
+.row:hover,
+.row:focus-visible,
+.row[aria-current='page'] {
+  background: var(--wash, var(--sky-mist));
+}
+
+.row:hover .disc,
+.row:focus-visible .disc,
+.row[aria-current='page'] .disc {
+  background: var(--sky-paper);
+}
+
+.row[aria-current='page']::after,
+.plain[aria-current='page']::after {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--sky-sun);
+}
+
+.disc {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--wash);
+  color: var(--deep);
+}
+
+.accountRow {
+  gap: 12px;
+}
+
+.accountRow svg {
+  color: var(--sky-ink-soft);
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px 12px;
+}
+
+.who .avatar {
+  width: 40px;
+  height: 40px;
+  font-size: 17px;
+}
+
+.whoText {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.whoText small,
+.me small {
+  display: block;
+  margin-top: 2px;
+  color: var(--sky-ink-soft);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.separator {
+  height: 1px;
+  margin: 4px;
+  background: var(--sky-line-soft);
+}
+
+/* The phone's drawer: paper from the right over the night scrim, its inner corners the 28 squircle. */
+.scrim {
+  position: fixed;
+  inset: 0;
+  background: var(--sky-scrim);
+  animation: fade var(--sky-motion-panel) var(--sky-ease);
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(300px, calc(100vw - 48px));
+  padding: 14px 12px 18px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--sky-radius-panel) 0 0 var(--sky-radius-panel);
+  corner-shape: squircle;
+  background: var(--sky-paper);
+  color: var(--sky-ink);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.25;
+  animation: slide var(--sky-motion-panel) var(--sky-ease);
+}
+
+@supports not (corner-shape: squircle) {
+  .drawer {
+    border-radius: calc(var(--sky-radius-panel) * var(--sky-squircle-fallback)) 0 0
+      calc(var(--sky-radius-panel) * var(--sky-squircle-fallback));
+  }
+}
+
+@keyframes slide {
+  from {
+    transform: translateX(105%);
+  }
+}
+
+.drawerHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 8px;
+  --mark: 21.5px;
+}
+
+.caption {
+  margin: 16px 12px 6px;
+  color: var(--sky-ink-soft);
+  font-size: 13px;
+}
+
+.drawerList {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.drawer .row {
+  padding: 8px 10px;
+}
+
+.drawer .disc {
+  width: 34px;
+  height: 34px;
+}
+
+.drawerRule {
+  height: 1px;
+  margin: 10px 8px;
+  background: var(--sky-line-soft);
+}
+
+.plain {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 11px 10px;
+  border: 0;
+  border-radius: var(--sky-radius-control);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--sky-motion-state) var(--sky-ease);
+}
+
+.plain:hover {
+  background: var(--sky-mist);
+}
+
+.signOut {
+  font-weight: 500;
+}
+
+.signOut svg {
+  color: var(--sky-ink-soft);
+}
+
+.me {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 4px 0;
+  padding: 10px;
+  border-radius: var(--sky-radius-control);
+  background: var(--sky-mist);
+  overflow-wrap: anywhere;
+}
+
+.me small {
+  font-size: 12.5px;
+}
+
+.drawerFoot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 14px;
+}
+
+/* The footer: mist, a line on top, the logotype and four columns, then the base row. */
+.footer {
+  --gutter: clamp(16px, 5.6vw, 80px);
+  --mark: 21.5px;
+
+  margin-top: auto;
+  border-top: 1px solid var(--sky-line);
+  background: var(--sky-mist);
+  color: var(--sky-ink);
+  font-family: var(--sky-font-ui);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.footerInner {
+  box-sizing: border-box;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 36px var(--gutter) 28px;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 4fr);
+  gap: 28px;
+}
+
+.footerNav {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 28px;
+}
+
+.about p {
+  max-width: 260px;
+  margin: 12px 0 0;
+  color: var(--sky-ink-soft);
+}
+
+.columnTitle {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.column ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.footerLink {
+  display: inline-block;
+  border-radius: var(--sky-radius-control);
+  color: var(--sky-ink-soft);
+  line-height: 24px;
+  text-decoration: none;
+}
+
+.footerLink:hover {
+  color: var(--sky-night);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+
+.base {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin: 26px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--sky-line-soft);
+  color: var(--sky-ink-soft);
+  font-size: 12.5px;
+}
+
+.base p {
+  margin: 0;
+}
+
+@media (max-width: 760px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .footerNav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/*
+  The dark, a signed-in person's choice (ADR-0065): Sky's dark surfaces for the paper bar, its menus, the drawer and
+  the footer. A page with a painted hero keeps its header as it is in light, as the painting does.
+*/
+:global(html[data-theme='dark']) .header:not([data-hero]) {
+  background-color: var(--sky-dark-surface);
+  box-shadow: 0 1px 0 var(--sky-dark-line);
+  color: var(--sky-dark-text);
+}
+
+:global(html[data-theme='dark']) .header:not([data-hero]) .logo,
+:global(html[data-theme='dark']) .header:not([data-hero]) .iconButton {
+  color: var(--sky-dark-text);
+}
+
+:global(html[data-theme='dark']) .header:not([data-hero]) .link:active {
+  color: var(--sky-dark-text-soft);
+}
+
+:global(html[data-theme='dark']) .header:not([data-hero]) .primary {
+  background: var(--sky-mist);
+  color: var(--sky-night);
+}
+
+:global(html[data-theme='dark']) .header:not([data-hero]) .secondary {
+  background: transparent;
+  color: var(--sky-dark-text);
+  box-shadow: inset 0 0 0 1.5px var(--sky-dark-text);
+}
+
+:global(html[data-theme='dark']) .header:not([data-hero]) .secondary:hover,
+:global(html[data-theme='dark']) .header:not([data-hero]) .accountButton {
+  background: var(--sky-dark-surface-2);
+  color: var(--sky-dark-text);
+}
+
+:global(html[data-theme='dark']) .header:not([data-hero]) .panel,
+:global(html[data-theme='dark']) .header:not([data-hero]) .drawer {
+  background: var(--sky-dark-surface);
+  color: var(--sky-dark-text);
+  box-shadow: var(--sky-dark-lift);
+}
+
+:global(html[data-theme='dark']) .header:not([data-hero]) .row {
+  color: var(--sky-dark-text);
+}
+
+:global(html[data-theme='dark']) .header:not([data-hero]) .row:hover,
+:global(html[data-theme='dark']) .header:not([data-hero]) .row:focus-visible,
+:global(html[data-theme='dark']) .header:not([data-hero]) .row[aria-current='page'],
+:global(html[data-theme='dark']) .header:not([data-hero]) .plain:hover,
+:global(html[data-theme='dark']) .header:not([data-hero]) .me {
+  background: var(--wash-dark, var(--sky-dark-surface-2));
+}
+
+:global(html[data-theme='dark']) .header:not([data-hero]) .disc,
+:global(html[data-theme='dark']) .header:not([data-hero]) .row:hover .disc,
+:global(html[data-theme='dark']) .header:not([data-hero]) .row:focus-visible .disc,
+:global(html[data-theme='dark']) .header:not([data-hero]) .row[aria-current='page'] .disc {
+  background: var(--wash-dark);
+  color: var(--wash);
+}
+
+:global(html[data-theme='dark']) .header:not([data-hero]) .caption,
+:global(html[data-theme='dark']) .header:not([data-hero]) .accountRow svg,
+:global(html[data-theme='dark']) .header:not([data-hero]) .signOut svg,
+:global(html[data-theme='dark']) .header:not([data-hero]) small {
+  color: var(--sky-dark-text-soft);
+}
+
+:global(html[data-theme='dark']) .header:not([data-hero]) .separator,
+:global(html[data-theme='dark']) .header:not([data-hero]) .drawerRule {
+  background: var(--sky-dark-line);
+}
+
+:global(html[data-theme='dark']) .footer {
+  border-top-color: var(--sky-dark-line);
+  background: var(--sky-dark-ground);
+  color: var(--sky-dark-text);
+}
+
+:global(html[data-theme='dark']) .footer .logo {
+  color: var(--sky-dark-text);
+}
+
+:global(html[data-theme='dark']) .about p,
+:global(html[data-theme='dark']) .footerLink,
+:global(html[data-theme='dark']) .base {
+  color: var(--sky-dark-text-soft);
+}
+
+:global(html[data-theme='dark']) .footerLink:hover {
+  color: var(--sky-dark-text);
+}
+
+:global(html[data-theme='dark']) .base {
+  border-top-color: var(--sky-dark-line);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .header,
+  .header *,
+  .header *::before,
+  .header *::after,
+  .footer * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

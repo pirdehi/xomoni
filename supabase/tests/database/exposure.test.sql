@@ -56,8 +56,9 @@ select is(
     || 'billing_live, brand_active_instruments, brand_ai_calls_today, brand_complete_test, brand_complete_test_v2, '
     || 'brand_continue_advanced, brand_delete_my_data, brand_export_my_data, brand_finish_book, brand_give_consent, '
     || 'brand_instrument, brand_kb_search, brand_log_ai_usage, brand_my_consents, brand_my_test_v2, brand_prompt, '
-    || 'brand_queue_book, brand_rater_invite, brand_rater_open, brand_rater_overview, brand_rater_results, '
-    || 'brand_rater_revoke, brand_rater_submit, brand_rater_withdraw, brand_record_event, brand_restore_book_version, '
+    || 'brand_queue_book, brand_rater_close_round, brand_rater_invite, brand_rater_open, brand_rater_overview, '
+    || 'brand_rater_results, brand_rater_revoke, brand_rater_submit, brand_rater_withdraw, brand_record_event, '
+    || 'brand_restore_book_version, '
     || 'brand_result_input_v2, brand_save_analysis, brand_save_book_version, brand_start, brand_start_test, '
     || 'brand_start_test_v2, brand_test_session, brand_tests_v2, brand_update_section_job, brand_withdraw_consent, '
     || 'create_pairing_code, delete_account, device_report, device_report_stats, device_set_daily_stats, '
@@ -67,8 +68,8 @@ select is(
     || 'the weekly email and the health alert (#407), asking whether their session verified a code where the account '
     || 'needs one (#173), reading their own plan (#420), asking whether they are a super-admin (ADR-0048), the '
     || 'console''s functions (#516), which refuse anyone but a super-admin at the right level, and the brand book''s '
-    || '(#539) with its five tests (#617), their results (#621) and their consents (#622), each on the caller''s own '
-    || 'data, and the super-admin''s view of it');
+    || '(#539) with its five tests (#617), their results (#621), their consents (#622) and closing the raters'' round '
+    || '(#637), each on the caller''s own data, and the super-admin''s view of it');
 
 -- ── Something created from now on is exposed to nobody ────────────────────────────────────────────
 create table public.exposure_probe (id integer primary key);

@@ -1,6 +1,6 @@
 import 'server-only';
 // Other people's view, invited by link (#619, ADR-0061), on the server: what the person's page reads and the work of
-// its two Server Actions (making links, revoking one), which `actions.ts` exposes; and what the rater's page reads by
+// its three Server Actions (making links, revoking one, closing the round, #637), which `actions.ts` exposes; and what the rater's page reads by
 // the token alone. The person's side is the brand book's, behind its switch and its session check; the rater's needs
 // no account, is on while the brand book is on or in preview (`raterLinksOpen`), and is limited per address.
 import { headers } from 'next/headers';
@@ -12,6 +12,7 @@ import { slidingWindowLimiter } from '../application/rate-limit';
 import {
   type RaterLinkStore,
   type RaterStore,
+  closeRaterRound,
   loadRaters,
   makeRaterLinks,
   openRaterLink,
@@ -20,6 +21,7 @@ import {
 import { loadProfile } from '../application/use-cases';
 import { LOAD_FAILED_MESSAGE } from '../domain/problems';
 import {
+  type ClosedRound,
   type InviteField,
   type MadeLink,
   RATER_PROBLEM_MESSAGES,
@@ -125,6 +127,21 @@ export async function revokeRaterLinkWork(linkId: unknown, deps: RaterDeps = rat
   const { viewer } = await requireBrandSession(BRAND_ROUTES.raters, deps.brand);
   const result = await revokeRaterLink({ store: await deps.raters(), allow: deps.allow }, viewer.id, linkId);
   return result.ok ? { revoked: true } : { error: messageFor(result.problem, 'revoke rater link', result.detail) };
+}
+
+/** What closing the round hands back: the round closed, or why not. */
+export interface CloseRoundState {
+  readonly closed?: ClosedRound;
+  readonly error?: string;
+}
+
+/** Closes the person's open round (#637); only theirs, since the database closes the caller's own. */
+export async function closeRaterRoundWork(deps: RaterDeps = raterDeps): Promise<CloseRoundState> {
+  const { viewer } = await requireBrandSession(BRAND_ROUTES.raters, deps.brand);
+  const result = await closeRaterRound({ store: await deps.raters(), allow: deps.allow }, viewer.id);
+  return result.ok
+    ? { closed: result.value }
+    : { error: messageFor(result.problem, 'close rater round', result.detail) };
 }
 
 // ── The rater's page ──────────────────────────────────────────────────────────────────────────

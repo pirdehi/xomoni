@@ -1,9 +1,10 @@
 import 'server-only';
 // Tests v2's results pages (#621, ADR-0062), on the server: the access check of the five tests' pages (the switches,
 // then the session, then the consent), the person's latest finished level of the test scored with the norm group they
-// picked, and its report. The raters' round comes through its port: until #619's tables are merged (PR #628), a stub
-// that says no round is open, so the perception report shows only the person's own view and says how others' opens.
+// picked, and its report. The raters' round comes through its port, on the request's session (#637): its state, and
+// once the person closed it with three answers or more, its pooled view.
 import { notFound, redirect } from 'next/navigation';
+import { createServerSupabase } from '@/shared/supabase/server';
 import { type RaterRoundPort, type ResultsV2Page, loadResultsV2 } from '../application/results-v2';
 import { scoreTestV2 } from '../application/score-v2';
 import { type Level, type TestKey, isTestKey } from '../domain/instrument-v2';
@@ -12,12 +13,13 @@ import { type ReportV2, buildReportV2 } from '../domain/report-v2';
 import { BRAND_ROUTES, testV2ResultsPath } from '../domain/routes';
 import { sampleResultInputV2 } from '../domain/sample-results-v2';
 import { hasCurrentConsent } from '../domain/start';
+import { supabaseRaterRound } from '../infrastructure/supabase-rater-store';
 import { type TestsV2Deps, type V2PageData, requireTestsV2, requireTestsV2Sample, testsV2Deps } from './tests-v2';
 
-/** The raters' round until #619's tables are merged: none, for everyone. */
-export const noRaterRound: RaterRoundPort = {
-  /** No round, whoever asks. */
-  round: () => Promise.resolve({ status: 'none', answered: 0 }),
+/** The signed-in person's raters' round, read on the request's Supabase session when the report asks for it. */
+export const requestRaterRound: RaterRoundPort = {
+  /** The caller's round: the database answers for whoever the session is. */
+  round: async (userId, sessionId) => supabaseRaterRound(await createServerSupabase()).round(userId, sessionId),
 };
 
 /** A norm group from the address (`?group=`): one short key, or none. The test's own groups are checked later. */
@@ -34,7 +36,7 @@ export async function resultsV2PageData(
   key: string,
   group: string | null,
   deps: TestsV2Deps = testsV2Deps,
-  raters: RaterRoundPort = noRaterRound,
+  raters: RaterRoundPort = requestRaterRound,
 ): Promise<V2PageData<ResultsV2Page>> {
   if (!isTestKey(key)) notFound();
   const { viewer, store } = await requireTestsV2(testV2ResultsPath(key), deps);

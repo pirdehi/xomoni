@@ -888,6 +888,10 @@
       "reason": "Other people's view for the brand perception test: personal links for 3 to 10 raters who answer with no account, their answers released to the person only pooled from three, behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
     },
     {
+      "issue": 637,
+      "reason": "Closing the raters' round, after which the brand perception report shows their pooled view from three answers, behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
+    },
+    {
       "issue": 630,
       "reason": "My brand's menu (My Brand Book, My Tests, My Analyses, and My Calendar and My Content marked Coming, with pages that hold nothing yet), behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
     },

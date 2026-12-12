@@ -30,6 +30,7 @@ import {
   type PerceptionKey,
   type SelfView,
   brandEquity,
+  ratersFromPool,
   selfView,
 } from '../domain/scoring-v2/perception';
 import { type PersonalityNorms, scorePersonality } from '../domain/scoring-v2/personality';
@@ -502,7 +503,9 @@ function perception(input: ResultInputV2, options: ScoreOptionsV2): PerceptionOu
     ...(input.level === 'advanced' && choiceItems[2] ? { predicted: picked(2) } : {}),
   };
   const form = test.parts.find((p) => p.kind === 'rater-form');
-  const raters = releaseRaters(options.raters ?? { status: 'none', answered: 0 }, form?.raters.showAfter);
+  const raters = releaseRaters(options.raters ?? { status: 'none', answered: 0 }, form?.raters.showAfter, (pooled) =>
+    ratersFromPool(key, self, pooled),
+  );
   const equityPart = likertParts(top, 'dimension')[0];
   const equity =
     input.level === 'advanced' && equityPart

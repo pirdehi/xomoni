@@ -201,15 +201,20 @@ function basicAnswer(test: PublicInstrumentV2, key: string, answers: AnswersV2):
 /**
  * Finishes the basic level of the five test `key` as the person whose own client is `client`, the way the test's
  * pages would, only quicker: starts (or opens) the take, answers every question the basic level asks, each answer
- * checked as the website checks it, and finishes the level. The take's id.
+ * checked as the website checks it, and finishes the level. `given` answers some questions as a test needs them, by
+ * key (#680: the archetype a person's answers lead to); the rest get the helper's own. The take's id.
  */
-export async function finishV2Basic(client: SupabaseClient, key: string): Promise<string> {
+export async function finishV2Basic(
+  client: SupabaseClient,
+  key: string,
+  given: Readonly<Record<string, JsonValue>> = {},
+): Promise<string> {
   const id = must('brand_start_test_v2', await client.rpc('brand_start_test_v2', { key })) as string;
   const mine = parseMyTestV2(must('brand_my_test_v2', await client.rpc('brand_my_test_v2', { key })));
   if (!mine) throw new Error(`brand_my_test_v2: no test "${key}"`);
   const answers: Record<string, JsonValue> = {};
   for (const item of levelKeysV2(mine.instrument, 'basic')) {
-    const value = basicAnswer(mine.instrument, item, answers);
+    const value = item in given ? given[item] : basicAnswer(mine.instrument, item, answers);
     if (value === undefined) continue;
     const problem = answerV2Problem(mine.instrument, 'basic', answers, item, value);
     if (problem) throw new Error(`${key}/${item}: ${problem}`);

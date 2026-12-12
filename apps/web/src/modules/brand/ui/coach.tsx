@@ -37,12 +37,12 @@ import {
   COACH_EMPTY,
   COACH_KEYS_HINT,
   COACH_LEAD,
-  COACH_NEXT_STEPS,
   COACH_STARTERS,
   COACH_THINKING,
   COACH_TITLE,
   REFUSAL_TAG,
   SAFETY_TAG,
+  coachNextStepCopy,
   questionsLeftText,
 } from './coach-content';
 import { ProblemBar } from './interview';
@@ -152,10 +152,13 @@ export function CoachChat({
   entries: initial,
   questionsLeft: initialLeft,
   nextStep,
+  testSet = 'four',
 }: {
   entries: readonly CoachEntry[];
   questionsLeft: number | null;
   nextStep: CoachNextStep;
+  /** Which tests the journey is on (#680): the tests' step leads to the five's page while it is `five`. */
+  testSet?: 'four' | 'five';
 }) {
   const s = useBrandStyles();
   const c = useCoachStyles();
@@ -178,7 +181,7 @@ export function CoachChat({
   const spent = left === 0;
   const length = charCount(draft);
   const tooLong = length > COACH_LIMITS.questionChars;
-  const step = nextStep ? COACH_NEXT_STEPS[nextStep] : null;
+  const step = coachNextStepCopy(nextStep, testSet);
 
   const ask = (question: string) => {
     const check = checkQuestion(question);

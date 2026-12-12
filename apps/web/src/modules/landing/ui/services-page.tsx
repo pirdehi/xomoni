@@ -16,6 +16,7 @@ import {
   SERVICES,
   SERVICES_HUB,
   SERVICES_PATH,
+  faqOf,
   otherServices,
   servicePath,
   serviceStatus,
@@ -209,6 +210,7 @@ export function ServicesHubPage({ brandBook, fiveTests = false }: { brandBook: b
  * `/services/<id>`: one service's landing page. Every deliverable and level carries its own chip, so what isn't live
  * says *Coming next*, and what opens with the brand book says *Opening soon* while its switch (`brandBook`) is off.
  * What opens with the five tests (Discovery, #688) is open only while their switch (`fiveTests`) is on too.
+ * Its questions count the brand book's tests as the five tests' switch says (`fiveTests`, #680).
  */
 export function ServicePage({
   service,
@@ -322,7 +324,7 @@ export function ServicePage({
 
         <Section id="questions" title="Questions">
           <div className={css.faq}>
-            {service.faq.map((question) => (
+            {faqOf(service, fiveTests).map((question) => (
               <details key={question.title} className={css.fold}>
                 <summary>{question.title}</summary>
                 <p>

@@ -64,6 +64,21 @@ export interface JourneyTests {
 /** The four first tests: the journey while the five tests are off, or show only their sample. */
 export const FOUR_TESTS: JourneyTests = { five: false, fiveDone: false };
 
+/**
+ * Whether the journey's tests step is done (#635): the stage the four first tests' last one records (`tested`) or a
+ * later one, or, on the five tests, each of the five with a finished level, as that stage never comes from the five.
+ * The one rule the roadmap, the dashboard's card, the coach's next step and the book's step before it read (#680).
+ */
+export function testsStepDone(stage: string, tests: JourneyTests = FOUR_TESTS): boolean {
+  if (tests.five && tests.fiveDone) return true;
+  return isBrandStage(stage) && stageRank(stage) >= stageRank('tested');
+}
+
+/** Where the journey's tests are (#680): the five tests' overview on the five, else the four first tests' page. */
+export function testsPathOf(tests: JourneyTests): string {
+  return tests.five ? BRAND_ROUTES.testsV2 : BRAND_ROUTES.tests;
+}
+
 /** A person's journey: their stage, each step, and the next one. */
 export interface Journey {
   /** The stage the database keeps; `signed_up` for a person without a profile. */
@@ -214,7 +229,7 @@ export function journey(
   const definitions = tests.five ? STEPS.map((step) => (step.id === 'tests' ? FIVE_TESTS_STEP : step)) : STEPS;
   const done = (step: StepDefinition) => {
     if (step.doneAt === null) return hasCurrentConsent(profile);
-    if (step.id === 'tests' && tests.five && tests.fiveDone) return true;
+    if (step.id === 'tests') return testsStepDone(stage, tests);
     return stageRank(stage) >= stageRank(step.doneAt);
   };
   const currentIndex = definitions.findIndex((step) => !done(step));
@@ -253,9 +268,11 @@ export function journey(
 export interface BrandCard {
   readonly started: boolean;
   readonly next: NextStep;
+  /** Which tests the journey is on (#680): what the card says a person who never started takes. */
+  readonly testSet: 'four' | 'five';
 }
 
 /** The dashboard's card for `journey`, or null once the brand book is ready, when the menu's entry is enough. */
 export function brandCard(of: Journey): BrandCard | null {
-  return of.complete ? null : { started: of.started, next: of.next };
+  return of.complete ? null : { started: of.started, next: of.next, testSet: of.testSet };
 }

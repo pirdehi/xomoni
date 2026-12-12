@@ -65,6 +65,16 @@ describe('every brand book page (#543)', () => {
     ).toBe('/brand/start');
   });
 
+  it.each(PAGES)('the %s page sends a person to the five tests while they are on (#680)', async (_, read) => {
+    // None of the five has a finished level yet.
+    const on = { results: vi.fn(() => Promise.resolve({ resultInput: vi.fn(() => Promise.resolve(null)) })) };
+    expect(await redirectOf(read(fakeBookDeps(on, at('started'), madeBookStore())))).toBe('/brand/tests/v2');
+    expect(await redirectOf(read(fakeBookDeps(on, at('tested'), madeBookStore())))).toBe('/brand/interview');
+    // Off or a sample: no store, the four's page as before.
+    const off = { results: vi.fn(() => Promise.resolve(undefined)) };
+    expect(await redirectOf(read(fakeBookDeps(off, at('started'), madeBookStore())))).toBe('/brand/tests');
+  });
+
   it.each(PAGES)('the %s page says calmly when it couldn’t read', async (_, read) => {
     const books = fakeBookStore({ latestBook: vi.fn(() => Promise.reject(new Error('down'))) });
     expect(await read(fakeBookDeps({}, analysedStore(), books))).toEqual({ ok: false, message: LOAD_FAILED_MESSAGE });

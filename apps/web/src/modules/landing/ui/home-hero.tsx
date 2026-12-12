@@ -65,11 +65,12 @@ function HeroLink({ action, appearance }: { action: Action; appearance: 'primary
 
 /**
  * The hero, for the brand book's switch (`BRAND_BOOK`, read on the server, #548). On: *Get your brand book* and that
- * Xomoni helps you answer the questions. Off: *Create your account*, that its brand book *will* help, and the line
- * that it opens soon. *See how it works* either way.
+ * Xomoni helps you answer the questions, its line counting the tests as the five tests' switch says (`fiveTests`,
+ * #680). Off: *Create your account*, that its brand book *will* help, and the line that it opens soon. *See how it
+ * works* either way.
  */
-export function HomeHero({ brandBook }: { brandBook: boolean }) {
-  const { primary, secondary, note } = heroActions(brandBook);
+export function HomeHero({ brandBook, fiveTests = false }: { brandBook: boolean; fiveTests?: boolean }) {
+  const { primary, secondary, note } = heroActions(brandBook, fiveTests);
   return (
     <HeroMotion
       className={`${css.hero} ${HERO_FONT_CLASSES}`}

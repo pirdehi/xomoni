@@ -30,6 +30,12 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Changed
 
+- **Everything that still pointed to the four tests follows the five, behind the switch** (#680). While the five tests are on:
+  - The brand coach's *Go to your tests*, the interview's *Finish later*, the start page's *Go to your tests* and your brand book's address before your tests lead to the five tests.
+  - *Your brand at a glance* shows the primary archetype from *Archetype and shadow*, and the brand AI looks up its notes on the archetypes, personality and values your five tests name. If you took only the four earlier tests, both keep using theirs.
+  - The home page, the brand book's page under *Services* and the dashboard's card say five tests and about 35 minutes, not four short tests.
+  - With the five tests shown only as a sample, or off, nothing changes.
+
 - **The website is light, and once signed in you can choose Dark** (#640, [ADR-0065](docs/adr/0065-the-website-opens-light-the-person-chooses.md)). xomoni.com is light, even when your computer is in dark mode.
   - Signed in, choose *Light*, *Dark* or *System* (to follow your computer) under *Appearance* on your account page. There is no theme control in the footer.
   - Your choice holds on every page and open tab while you are signed in, drawn from the first moment a page appears, with no flash of the other theme. When you sign out, or your session ends, the site is light again; your choice comes back when you sign in.

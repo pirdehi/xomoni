@@ -24,8 +24,9 @@ test.describe('the home page: Your Brand Management System (#548, #528, #313)', 
   test('names Xomoni, its title and description, and shares them as the page’s own', async ({ page }) => {
     await page.goto('/');
     await expect(page).toHaveTitle('Xomoni — Your Brand Management System');
-    // The end-to-end build has the brand book switched on, so the description says it is open.
-    const description = 'Design your personal brand with Xomoni: four short tests and an interview';
+    // The end-to-end build has the brand book switched on, so the description says it is open, and the five tests on
+    // (`BRAND_TESTS_V2=on`), so it counts five (#680).
+    const description = 'Design your personal brand with Xomoni: five tests and an interview';
     expect(await meta(page, 'description')).toContain(description);
     expect(await meta(page, 'description')).not.toContain('starting with X');
     expect(await meta(page, 'og:title')).toBe('Xomoni — Your Brand Management System');

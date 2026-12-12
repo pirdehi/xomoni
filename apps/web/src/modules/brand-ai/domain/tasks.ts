@@ -7,12 +7,14 @@ import type { Json, KnowledgeNote } from './prompt';
 /**
  * The person's data, in the envelope the brand AI's prompts read (#538): their start-page profile, their scores by
  * instrument key and dimension, their professional answers and a few strongly rated test items, the interview, and
- * for book sections the analyses and the sections written so far. Every field may be missing; the gateway adds the
- * knowledge notes (`knowledge`) itself.
+ * for book sections the analyses and the sections written so far, and the five tests' readings by test (`tests_v2`,
+ * #621), for the tests the person finished a level of while they are on. Every field may be missing; the gateway adds
+ * the knowledge notes (`knowledge`) itself.
  */
 export type PersonData = {
   profile?: { [key: string]: Json };
   scores?: { [instrument: string]: { [dimension: string]: number } };
+  tests_v2?: { [test: string]: Json };
   answers?: { professional?: { [key: string]: Json }; items?: { [key: string]: Json } };
   interview?: { question: string; answer: string }[];
   analyses?: { [kind: string]: Json };

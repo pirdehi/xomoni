@@ -29,7 +29,12 @@ export default function BrandCoachPage() {
 async function Coach() {
   const page = await coachPageData();
   return page.ok ? (
-    <CoachChat entries={page.data.entries} questionsLeft={page.data.questionsLeft} nextStep={page.data.nextStep} />
+    <CoachChat
+      entries={page.data.entries}
+      questionsLeft={page.data.questionsLeft}
+      nextStep={page.data.nextStep}
+      testSet={page.data.testSet}
+    />
   ) : (
     <BrandLoadError title="Your brand coach" message={page.message} />
   );

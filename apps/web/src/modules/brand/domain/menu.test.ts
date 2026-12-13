@@ -18,7 +18,7 @@ describe('My brand’s menu (#630)', () => {
     ]);
     expect(menu.places.map((tab) => [tab.label, tab.href])).toEqual([
       ['My Brand Book', '/brand/book'],
-      ['My Tests', '/brand/tests'],
+      ['My Discovery', '/brand/tests'],
       ['My Analyses', '/brand/analyses'],
       ['My Calendar', '/brand/calendar'],
       ['My Content', '/brand/content'],
@@ -39,7 +39,7 @@ describe('My brand’s menu (#630)', () => {
     expect(coming.map((tab) => tab.id)).toEqual(['calendar', 'content']);
   });
 
-  it('leads My Tests to the five tests only while BRAND_TESTS_V2 is on, and to the four otherwise', () => {
+  it('leads My Discovery to the five tests only while BRAND_TESTS_V2 is on, and to the four otherwise', () => {
     const tests = (testsV2: boolean) => brandMenu({ testsV2 }, ALL_BUILT).places.find((tab) => tab.id === 'tests');
     expect(tests(true)?.href).toBe('/brand/tests/v2');
     expect(tests(false)?.href).toBe('/brand/tests');

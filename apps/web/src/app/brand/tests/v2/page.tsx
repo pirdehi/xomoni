@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: 'Your five brand tests', robots: { in
 
 /**
  * `/brand/tests/v2`: the five tests of Phase 23 (#617), each one's level and progress, while `BRAND_TESTS_V2` is `on`
- * (the site's 404 otherwise): then *My brand*'s My Tests itself (#630). Before the brand book's consent, the start page;
+ * (the site's 404 otherwise): then *My brand*'s My Discovery itself (#630). Before the brand book's consent, the start page;
  * before the five tests' own to the current words (#622), their consent form, which says so when older words were
  * agreed to.
  */

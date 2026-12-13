@@ -93,12 +93,12 @@ test.describe('My Brand Book and the sign-up journey (#544)', { tag: ['@task-544
     await expect(steps(page).nth(1)).toHaveAttribute('aria-current', 'step');
     const next = page.getByRole('region', { name: 'Your next step' });
     await next.getByRole('link', { name: 'Continue your tests' }).click();
-    // The tests' build has the five tests on, so the tests step is the five (#635), and My Tests is their page (#630).
+    // The tests' build has the five tests on, so the tests step is the five (#635), and My Discovery is their page (#630).
     await expect(page).toHaveURL(/\/brand\/tests\/v2$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Before your five tests' })).toBeVisible();
-    // Inside the dashboard: its sidebar, brand first, with My Tests current (on a computer the sidebar lists the places
+    // Inside the dashboard: its sidebar, brand first, with My Discovery current (on a computer the sidebar lists the places
     // the phone shows as tabs, #565).
-    await expect(sidebar(page).getByRole('link', { name: 'My Tests' })).toHaveAttribute('aria-current', 'page');
+    await expect(sidebar(page).getByRole('link', { name: 'My Discovery' })).toHaveAttribute('aria-current', 'page');
     await expect(sidebar(page).getByRole('link', { name: 'Roadmap' })).not.toHaveAttribute('aria-current');
   });
 
@@ -416,7 +416,7 @@ test.describe('My Brand Book and the sign-up journey (#544)', { tag: ['@task-544
       await expect(bar.getByRole('link').first()).toHaveText('Roadmap');
       await expect(bar.getByRole('link', { name: 'Roadmap' })).toHaveAttribute('href', '/brand');
       await bar.getByRole('button', { name: 'More' }).tap();
-      // The bar holds Roadmap, My Brand Book, My Tests and My Analyses, so More starts with the brand coach (#630).
+      // The bar holds Roadmap, My Brand Book, My Discovery and My Analyses, so More starts with the brand coach (#630).
       const first = page.getByRole('menuitem').first();
       await expect(first).toHaveText('Brand coach');
       await page.keyboard.press('Escape');

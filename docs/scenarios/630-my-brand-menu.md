@@ -1,6 +1,6 @@
 ---
 task: 630
-title: 'My brand menu: My Brand Book, My Tests, My Analyses, My Calendar, My Content'
+title: 'My brand menu: My Brand Book, My Discovery, My Analyses, My Calendar, My Content'
 crud: none (a menu, and two pages that say what they will hold; nothing of a person's data is taken, saved or shown)
 ---
 
@@ -11,7 +11,7 @@ brand book is on, the sidebar opens with **Roadmap** (home after sign-in) and **
 in this order:
 
 1. **My Brand Book**: the book, its editor, versions and print view;
-2. **My Tests**: the tests with each one's level and progress (the five tests while `BRAND_TESTS_V2` is on, the four
+2. **My Discovery**: the tests with each one's level and progress (the five tests while `BRAND_TESTS_V2` is on, the four
    otherwise), and other people's view (#619), which both tests' pages lead to;
 3. **My Analyses**: every result, the four tests' and the five's, and the brand book's three analyses;
 4. **My Calendar**, marked *Coming*;
@@ -21,10 +21,10 @@ then *My Channels* ([676](676-my-channels.md), in *Tools for X*'s place since) a
 and *My Channels* are buttons that fold their groups (founder, 2026-12-13): *My brand* starts open and *My Channels*
 closed on every page, and the person's choice lasts for the tab, a new tab starting from those defaults. My Calendar and My Content each open a short page that says what it will
 hold, that it isn't open yet and holds nothing, and what there is today instead: no sample, no made-up data, no date. On
-a phone, the bottom bar holds Roadmap, My Brand Book, My Tests, My Analyses and More, with everything else in More by
+a phone, the bottom bar holds Roadmap, My Brand Book, My Discovery, My Analyses and More, with everything else in More by
 the same groups, and a brand page shows My brand's five as tabs. The page's place is marked current everywhere:
 `aria-current="page"` on its own page, `"true"` on a page under it (a result under My Analyses, the four tests under My
-Tests while it leads to the five, other people's view under My Tests). Where each place leads follows the server's switches, so no link answers 404; while
+Tests while it leads to the five, other people's view under My Discovery). Where each place leads follows the server's switches, so no link answers 404; while
 the brand book is off for the person, nothing of it shows.
 
 The menu takes, saves and shows nothing of a person's data, so `crud` is none; the pages it leads to keep their own
@@ -32,7 +32,7 @@ scenarios ([565](565-brand-first-website.md), [544](544-my-brand-book.md), [617]
 
 The tests run against the local stack. People are made through the database's own functions as themselves
 (`apps/web/e2e/support/`); `playwright.config.ts` turns the brand book and the five tests (`BRAND_TESTS_V2=on`) on, and
-a test turns the brand book off for its own browser with the tests' cookie. With the five tests off, My Tests leads to
+a test turns the brand book off for its own browser with the tests' cookie. With the five tests off, My Discovery leads to
 the four: the unit tests prove that state (`domain/menu.test.ts`, `ui/brand-menu.test.tsx`).
 
 ```bash
@@ -44,7 +44,7 @@ npm run test:e2e -w @xomoni/web -- --grep @task-630
 
 - Given a signed-in person on the dashboard, on a computer
 - When they look at the sidebar
-- Then it opens with Roadmap and Brand coach, then My brand, open, with My Brand Book, My Tests, My Analyses, My
+- Then it opens with Roadmap and Brand coach, then My brand, open, with My Brand Book, My Discovery, My Analyses, My
   Calendar and My Content in that order, the last two marked Coming
 - And then My Channels, closed, its places out of sight (#676), and Account with Browsers, Settings and Your account
 - Test: apps/web/e2e/my-brand-menu.spec.ts
@@ -52,7 +52,7 @@ npm run test:e2e -w @xomoni/web -- --grep @task-630
 ## S630-02 · happy
 
 - Given a person whose three analyses are made, who agreed to the five tests (#622)
-- When they follow each place of the menu in turn: Roadmap, Brand coach, My Brand Book, My Tests and My Analyses
+- When they follow each place of the menu in turn: Roadmap, Brand coach, My Brand Book, My Discovery and My Analyses
 - Then each opens its page (the roadmap, the coach, the brand book, the five tests and the analyses), and that place,
   and only it, is marked as the current page
 - Test: apps/web/e2e/my-brand-menu.spec.ts
@@ -85,9 +85,9 @@ npm run test:e2e -w @xomoni/web -- --grep @task-630
 
 ## S630-24 · happy
 
-- Given a person on My Tests, the five tests, which they agreed to (#622)
+- Given a person on My Discovery, the five tests, which they agreed to (#622)
 - When they follow Invite people to share their view, under Other people's view
-- Then other people's view opens under My Tests: My Tests is marked as the current place, not as the page
+- Then other people's view opens under My Discovery: My Discovery is marked as the current place, not as the page
 - Test: apps/web/e2e/my-brand-menu.spec.ts
 
 ## S630-06 · invalid
@@ -102,7 +102,7 @@ npm run test:e2e -w @xomoni/web -- --grep @task-630
 
 - Given a person who opens the four tests' old address while the five tests are on
 - When the page shows
-- Then the four tests are there with the way to the five, and My Tests is marked as the current place, not as the page,
+- Then the four tests are there with the way to the five, and My Discovery is marked as the current place, not as the page,
   leading to the five tests
 - Test: apps/web/e2e/my-brand-menu.spec.ts
 
@@ -162,7 +162,7 @@ npm run test:e2e -w @xomoni/web -- --grep @task-630
 - Given an account that never started its brand book
 - When it opens the menu's places
 - Then every place is there; My Calendar and My Content open at once, asking for nothing
-- And My Tests asks first for their goal and consent, on the start page
+- And My Discovery asks first for their goal and consent, on the start page
 - Test: apps/web/e2e/my-brand-menu.spec.ts
 
 ## S630-16 · empty
@@ -209,7 +209,7 @@ npm run test:e2e -w @xomoni/web -- --grep @task-630
 
 - Given a 390 px phone with a touch screen, then a 360 px one
 - When a person opens their roadmap, My Calendar and My Content
-- Then the bottom bar holds Roadmap, My Brand Book, My Tests, My Analyses and More, and the tabs My brand's five with
+- Then the bottom bar holds Roadmap, My Brand Book, My Discovery, My Analyses and More, and the tabs My brand's five with
   Coming on the last two
 - And the bar, the tabs, More's items and the pages' buttons are at least 44 px tall, and no page scrolls sideways
 - Test: apps/web/e2e/my-brand-menu.spec.ts

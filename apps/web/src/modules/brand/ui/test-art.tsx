@@ -184,7 +184,7 @@ function Path({ w, h, p }: { w: number; h: number; p: string }) {
     delay: random() * 3,
   }));
   const [fx, fy] = [w / TILE.w, h / TILE.h];
-  const star = [
+  const points: readonly (readonly [number, number])[] = [
     [sx, sy - r],
     [sx + 3 * k, sy - 3 * k],
     [sx + r, sy],
@@ -193,9 +193,8 @@ function Path({ w, h, p }: { w: number; h: number; p: string }) {
     [sx - 3 * k, sy + 3 * k],
     [sx - r, sy],
     [sx - 3 * k, sy - 3 * k],
-  ]
-    .map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${n(x!)} ${n(y!)}`)
-    .join('');
+  ];
+  const star = points.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${n(x)} ${n(y)}`).join('');
   return (
     <>
       <defs>
@@ -243,15 +242,19 @@ function Path({ w, h, p }: { w: number; h: number; p: string }) {
 
 /** The professional profile: a folded map whose route runs from where you are to the X you aim for. */
 function MapArt() {
-  const xs = [24, 85, 147, 208];
-  const tops = [44, 36, 44, 36];
+  // Three panels, each from x0 to x1, its top edge at t0 and t1, 156 high, so the map looks folded.
+  const panels = [
+    [24, 85, 44, 36],
+    [85, 147, 36, 44],
+    [147, 208, 44, 36],
+  ] as const;
   const route = 'M46 176C70 160 66 120 98 116S128 150 150 128 160 86 184 80';
   return (
     <>
-      {[0, 1, 2].map((i) => (
+      {panels.map(([x0, x1, t0, t1], i) => (
         <path
-          key={i}
-          d={`M${String(xs[i])} ${String(tops[i])}L${String(xs[i + 1])} ${String(tops[i + 1])}L${String(xs[i + 1])} ${String(tops[i + 1]! + 156)}L${String(xs[i])} ${String(tops[i]! + 156)}Z`}
+          key={x0}
+          d={`M${String(x0)} ${String(t0)}L${String(x1)} ${String(t1)}L${String(x1)} ${String(t1 + 156)}L${String(x0)} ${String(t0 + 156)}Z`}
           fill={i % 2 === 0 ? '#FFFDF8' : '#F1E8D4'}
           stroke="#E3C98A"
         />
@@ -265,13 +268,15 @@ function MapArt() {
         opacity={0.9}
       />
       <path d="M120 70c14-6 30-4 40 6" fill="none" stroke="#CFE2FB" strokeWidth={12} strokeLinecap="round" />
-      {[
-        [58, 88],
-        [70, 96],
-        [164, 140],
-        [176, 132],
-      ].map(([x, y]) => (
-        <path key={`${String(x)}`} d={`M${String(x)} ${String(y! - 12)}l7 12h-14z`} fill="#0B5C36" opacity={0.7} />
+      {(
+        [
+          [58, 88],
+          [70, 96],
+          [164, 140],
+          [176, 132],
+        ] as const
+      ).map(([x, y]) => (
+        <path key={x} d={`M${String(x)} ${String(y - 12)}l7 12h-14z`} fill="#0B5C36" opacity={0.7} />
       ))}
       <path d={route} fill="none" stroke="#161B3D" strokeWidth={2.4} strokeDasharray="5 5" data-route />
       <path className={styles.sweep} d={route} fill="none" stroke="#FFE6A8" strokeWidth={4} data-sweep />

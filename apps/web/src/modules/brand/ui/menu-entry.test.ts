@@ -31,13 +31,14 @@ describe('the person’s brand in the dashboard’s menus (#544, #565, #630)', (
     expect(new Set(icons).size).toBe(icons.length);
   });
 
-  it('marks My Calendar, My Content and My Cloud as coming', () => {
+  it('marks My Calendar and My Content as coming, and My Cloud as open (#698)', () => {
     expect(COMING_LABEL).toBe('Coming');
     expect(
       brandPlaces()
         .places.filter((place) => place.status === 'coming')
         .map((place) => place.label),
-    ).toEqual(['My Calendar', 'My Content', 'My Cloud']);
+    ).toEqual(['My Calendar', 'My Content']);
+    expect(brandPlaces().places.find((place) => place.id === 'cloud')?.status).toBe('open');
   });
 
   it('puts the roadmap, the brand book, the tests and the analyses in the phone’s bottom bar', () => {

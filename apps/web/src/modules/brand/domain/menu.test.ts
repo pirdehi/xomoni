@@ -36,9 +36,25 @@ describe('My brand’s menu (#630)', () => {
     ]);
   });
 
-  it('marks only My Calendar, My Content and My Cloud (#696) as coming', () => {
+  it('marks only My Calendar and My Content as coming: My Cloud is open since #698', () => {
     const coming = allPlaces(brandMenu()).filter((tab) => tab.status === 'coming');
-    expect(coming.map((tab) => tab.id)).toEqual(['calendar', 'content', 'cloud']);
+    expect(coming.map((tab) => tab.id)).toEqual(['calendar', 'content']);
+    expect(brandMenu().places.find((tab) => tab.id === 'cloud')).toEqual({
+      id: 'cloud',
+      label: 'My Cloud',
+      href: '/brand/cloud',
+      status: 'open',
+      reload: true,
+    });
+  });
+
+  it('loads only My Cloud as a new document, for its own Content-Security-Policy (#698, ADR-0067 §10)', () => {
+    for (const menu of [brandMenu(), brandMenu({ testsV2: true }, NONE_BUILT)])
+      expect(
+        allPlaces(menu)
+          .filter((tab) => tab.reload)
+          .map((tab) => tab.id),
+      ).toEqual(['cloud']);
   });
 
   it('leads My Tests to the five tests only while BRAND_TESTS_V2 is on, and to the four otherwise', () => {

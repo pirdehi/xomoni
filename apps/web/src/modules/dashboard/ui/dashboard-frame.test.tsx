@@ -196,7 +196,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
       ['My Analyses', '/brand/analyses'],
       ['My CalendarComing', '/brand/calendar'],
       ['My ContentComing', '/brand/content'],
-      ['My CloudComing', '/brand/cloud'],
+      ['My Cloud', '/brand/cloud'],
     ]);
     // My brand's six sit under its heading, in the founder's order.
     const group = foldList('My brand');
@@ -204,7 +204,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
       within(group)
         .getAllByRole('listitem')
         .map((item) => item.textContent),
-    ).toEqual(['My Brand Book', 'My Tests', 'My Analyses', 'My CalendarComing', 'My ContentComing', 'My CloudComing']);
+    ).toEqual(['My Brand Book', 'My Tests', 'My Analyses', 'My CalendarComing', 'My ContentComing', 'My Cloud']);
     expect(links.at(-3)).toHaveTextContent('Browsers');
     expect(links.at(-2)).toHaveTextContent('Settings');
     expect(links.at(-1)).toHaveTextContent('Your account');
@@ -408,7 +408,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
     expect(xButton()).toHaveAttribute('aria-expanded', 'true');
   });
 
-  it('marks only LinkedIn and Instagram Soon, and My Calendar, My Content and My Cloud Coming, all linked to their pages', async () => {
+  it('marks only LinkedIn and Instagram Soon, and My Calendar and My Content Coming, all linked to their pages', async () => {
     renderFrame('overview', '', ['ada'], true, true);
     await openChannels();
     const soon = within(sidebar())
@@ -421,12 +421,16 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
     const coming = within(sidebar())
       .getAllByText('Coming')
       .map((badge) => badge.closest('a'));
-    expect(coming.map((link) => link?.getAttribute('href'))).toEqual([
-      '/brand/calendar',
-      '/brand/content',
-      '/brand/cloud',
-    ]);
+    expect(coming.map((link) => link?.getAttribute('href'))).toEqual(['/brand/calendar', '/brand/content']);
     expect(within(sidebar()).getByRole('link', { name: 'My Calendar Coming' })).toBeInTheDocument();
+    // My Cloud is open since #698: a link to its page that loads it as a new document, for its own policy.
+    expect(within(sidebar()).getByRole('link', { name: 'My Cloud' })).toHaveAttribute('href', '/brand/cloud');
+    expect(
+      within(sidebar())
+        .getAllByRole('link')
+        .filter((link) => link.hasAttribute('data-full-load'))
+        .map((link) => link.getAttribute('href')),
+    ).toEqual(['/brand/cloud']);
     // The Soon badge is the Coming badge's own style.
     const [soonBadge] = within(sidebar()).getAllByText('Soon');
     const [comingBadge] = within(sidebar()).getAllByText('Coming');
@@ -510,7 +514,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
       'Brand coach',
       'My CalendarComing',
       'My ContentComing',
-      'My CloudComing',
+      'My Cloud',
       'ReportAll channels',
       'X',
       ...X_LABELS,
@@ -520,6 +524,10 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
       'Settings',
       'Your account',
     ]);
+    // More's items are plain anchors, so My Cloud loads as a new document there too, for its own policy (#698).
+    const cloud = items.find((item) => item.textContent === 'My Cloud');
+    expect(cloud?.tagName).toBe('A');
+    expect(cloud).toHaveAttribute('href', '/brand/cloud');
     expect(items.find((item) => item.textContent === 'Audience')).toHaveAttribute(
       'href',
       '/dashboard/audience?period=7d',

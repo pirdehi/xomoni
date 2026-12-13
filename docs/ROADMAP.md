@@ -11,6 +11,7 @@ What is done and what is left, phase by phase. Every task links its issue and, o
 Both roadmaps are updated together: a pull request that finishes a task ticks it here, and the same task is marked done on the Claude roadmap.
 
 **Current focus:**
+- Phase 24: My Cloud ([milestone](https://github.com/pirdehi/xomoni/milestone/17)), since 2026-12-13. The person's Telegram Saved Messages inside Xomoni, under My brand: their files with an icon for each kind, in folders, saved to a `memori` folder on their computer to open, and uploads from the computer and from Xomoni. The browser talks to Telegram and Xomoni's servers never do; the session is locked by the person's passphrase and again by the server ([ADR-0067](adr/0067-my-cloud-telegram-saved-messages-in-the-browser-behind-two-locks.md)).
 - Phase 23: five tests, basic and advanced ([milestone](https://github.com/pirdehi/xomoni/milestone/16)). Xomoni's five tests replace the brand book's four, each with a free basic level that is the first part of a paid advanced one ([ADR-0060](adr/0060-five-tests-basic-as-a-part-of-advanced.md)). The contract, its checker and the synthetic seed are in (#616), and the pages for every kind with pause and resume, behind `BRAND_TESTS_V2` (#617); next, scoring (#618).
 - Phase 22: a brand-first website ([milestone](https://github.com/pirdehi/xomoni/milestone/15)), first, since 2026-12-03. The website is the product, and later the mobile app. After sign-in, a person's first step is their brand book: a clear roadmap of the tests and steps, then a 20-section brand book with their personality, colour palette, fonts, goals and plan. X and LinkedIn come after it. The brand book's preview for super-admins in production (#564), its visual identity, with named fonts, the palette checked and the brand at a glance (#566), and the roadmap as home, with a brand-first menu, mobile first (#565), are in, and so are the home page's new hero, the threshold scene (#571), and How it works in the hero's sky, on glass cards (#577).
 - Phase 21: the brand book ([milestone](https://github.com/pirdehi/xomoni/milestone/14)), first. From sign-up, Xomoni works on the person's own brand: four tests and a short interview, three analyses, and an editable 20-section brand book made by Xomoni's brand AI, then a coach that answers only about their brand. It uses only what the person types, nothing from X or LinkedIn. The three decisions are in ([ADR-0050](adr/0050-brand-data-on-xomonis-server.md), [ADR-0051](adr/0051-a-trained-domain-only-brand-ai.md), [ADR-0052](adr/0052-non-clinical-psychometrics.md)), and so are the data foundation (#539), the brand AI's gateway (#540), the start, the consent and the four tests (#541), and My Brand Book in the dashboard with new accounts starting with the brand book (#544), behind the `BRAND_BOOK` switch. Next, side by side: the interview and the analyses (#542), and the tasks that need only the data.
@@ -407,6 +408,19 @@ Xomoni's five tests replace the brand book's four: personality, values and the w
 | ✅ | Tests v2: close the raters' round, then the perception report shows their pooled view | [#637](https://github.com/pirdehi/xomoni/issues/637) | [#677](https://github.com/pirdehi/xomoni/pull/677) |
 | ✅ | Tests v2: the roadmap, the interview and My Analyses read the five tests, with the four earlier tests' results kept | [#635](https://github.com/pirdehi/xomoni/issues/635) | [#679](https://github.com/pirdehi/xomoni/pull/679) |
 | ✅ | Tests v2: the brand AI, the glance, the links and the home page follow the five tests, the four earlier tests' results kept | [#680](https://github.com/pirdehi/xomoni/issues/680) | [#684](https://github.com/pirdehi/xomoni/pull/684) |
+
+## Phase 24 · My Cloud 🔄
+
+The person's own cloud on Telegram, Saved Messages, inside Xomoni as *My Cloud* under My brand. The browser talks to Telegram and Xomoni's servers never do; the session is locked by the person's passphrase in the browser and again by the server, so it opens on any device where they sign in, and nobody at Xomoni can open it ([ADR-0067](adr/0067-my-cloud-telegram-saved-messages-in-the-browser-behind-two-locks.md)). Milestone: [Phase 24 · My Cloud](https://github.com/pirdehi/xomoni/milestone/17).
+
+| | Task | Issue | Pull request |
+| --- | --- | --- | --- |
+| ⬜ | Connect Telegram behind two locks: QR sign-in, the person's passphrase, the server's seal, unlock on any device, disconnect | [#698](https://github.com/pirdehi/xomoni/issues/698) | |
+| ⬜ | The files in Saved Messages, with icons by kind | [#699](https://github.com/pirdehi/xomoni/issues/699) | |
+| ⬜ | Save to memori and open | [#700](https://github.com/pirdehi/xomoni/issues/700) | |
+| ⬜ | Upload from the computer and from Xomoni | [#701](https://github.com/pirdehi/xomoni/issues/701) | |
+| ⬜ | Folders, kept in Telegram | [#702](https://github.com/pirdehi/xomoni/issues/702) | |
+| ⬜ | Unlock with a passkey | [#703](https://github.com/pirdehi/xomoni/issues/703) | |
 
 ## Dropped
 

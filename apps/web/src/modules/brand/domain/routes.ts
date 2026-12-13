@@ -40,8 +40,8 @@ export const BRAND_ROUTES = {
   /** My Content (#630): not built yet, so its page says what it will hold, and holds nothing. */
   content: '/brand/content',
   /**
-   * My Cloud (#696): the person's files from their own cloud, later. Not built yet, so its page says what it will hold,
-   * and holds nothing.
+   * My Cloud (#696, #698): the person's Telegram Saved Messages, connected from their own browser behind two locks
+   * (ADR-0067). Its files come with #699.
    */
   cloud: '/brand/cloud',
   /**

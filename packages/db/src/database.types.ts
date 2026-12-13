@@ -1119,6 +1119,48 @@ export type Database = {
           },
         ];
       };
+      my_cloud_sessions: {
+        Row: {
+          created_at: string;
+          key_version: number;
+          sealed: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          key_version: number;
+          sealed: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          created_at?: string;
+          key_version?: number;
+          sealed?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      my_cloud_unlocks: {
+        Row: {
+          at: string;
+          id: number;
+          user_id: string;
+        };
+        Insert: {
+          at?: string;
+          id?: never;
+          user_id: string;
+        };
+        Update: {
+          at?: string;
+          id?: never;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       product_document_publications: {
         Row: {
           published_at: string;
@@ -1611,6 +1653,7 @@ export type Database = {
       is_superadmin: { Args: never; Returns: boolean };
       mask_email: { Args: { email: string }; Returns: string };
       mfa_satisfied: { Args: never; Returns: boolean };
+      my_cloud_take_unlock: { Args: never; Returns: boolean };
       my_entitlement: { Args: never; Returns: Json };
       normalize_pairing_code: { Args: { code: string }; Returns: string };
       pair_device: {

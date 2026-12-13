@@ -1,7 +1,7 @@
 'use client';
-// The page of a place that is coming (#630, #676, #696): My Calendar, My Content and My Cloud in My brand, and LinkedIn and Instagram in
-// the dashboard's *My Channels*. Short and honest: what the place will hold, that it isn't open yet and holds nothing,
-// and what there is today instead. No sample, no made-up data, and no date. On Fluent UI (ADR-0019).
+// The page of a place that is coming (#630, #676): My Calendar and My Content in My brand, and LinkedIn and Instagram
+// in the dashboard's *My Channels*. My Cloud was one too (#696) until it opened (#698). Short and honest: what the
+// place will hold, that it isn't open yet and holds nothing, and what there is today instead. No sample, no made-up data, and no date. On Fluent UI (ADR-0019).
 import { Badge, makeStyles, mergeClasses } from '@fluentui/react-components';
 import { ButtonLink } from '@/shared/ui/links';
 import type { ComingChannelId, ComingPageId } from '../domain/menu';
@@ -32,7 +32,7 @@ const X_CONTENT_PATH = '/dashboard/content';
 export const SEE_POSTS_ON_X = 'See your posts on X in My Channels';
 
 /**
- * The coming places' words: My brand's three and the two channels coming (#676). Nothing here says when they open: they
+ * The coming places' words: My brand's two and the two channels coming (#676). Nothing here says when they open: they
  * open when they are built. LinkedIn and Instagram only ever through their official exports and APIs.
  */
 export const COMING_PAGES: Readonly<Record<ComingPageId, ComingPage>> = {
@@ -60,20 +60,6 @@ export const COMING_PAGES: Readonly<Record<ComingPageId, ComingPage>> = {
     today: [
       { label: 'Read your content pillars in My Brand Book', href: BRAND_ROUTES.book },
       { label: SEE_POSTS_ON_X, href: X_CONTENT_PATH },
-    ],
-  },
-  cloud: {
-    title: 'My Cloud',
-    lead: 'Your brand’s files in your own cloud on Telegram: seen here, kept in folders, and opened on your computer.',
-    holds: [
-      'Your files from Telegram’s Saved Messages, each with its name and an icon for its kind',
-      'Folders you make, to keep your files in order',
-      'A file opens once it is saved to a folder named memori on your computer',
-      'Files you upload from your computer or from Xomoni',
-    ],
-    today: [
-      { label: 'Open My Brand Book', href: BRAND_ROUTES.book },
-      { label: 'Ask your brand coach', href: BRAND_ROUTES.coach },
     ],
   },
   linkedin: {
@@ -107,7 +93,6 @@ export const COMING_PAGES: Readonly<Record<ComingPageId, ComingPage>> = {
 const CHANNELS: Readonly<Record<ComingPageId, boolean>> = {
   calendar: false,
   content: false,
-  cloud: false,
   linkedin: true,
   instagram: true,
 };

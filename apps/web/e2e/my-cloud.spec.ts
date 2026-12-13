@@ -6,10 +6,12 @@ import { PASSWORD, expectRoadmap, passwordInput, signIn, signOut, submit } from 
 import { hydrated } from './support/hydration';
 import { expect, test } from './support/test';
 
-// My Cloud (#696, docs/scenarios/696-my-cloud.md), against the local stack: a place of My brand, last after My Content,
-// marked Coming, with a page that says what it will hold (the person's files from their own cloud on Telegram, folders,
-// the memori folder on their computer, and uploads) and holds nothing. No connection to Telegram is made: the page
-// takes, saves and shows none of a person's data. playwright.config.ts turns the brand book on.
+// My Cloud in My brand (#696, docs/scenarios/696-my-cloud.md), against the local stack: an open place of My brand, last
+// after My Content, not marked Coming. Its page connects the person's Telegram Saved Messages from their own browser
+// (#698, ADR-0067; that flow is my-cloud-connect.spec.ts's subject); here, the place itself: where it sits in the menus,
+// that every link to it loads it as a new document (its own Content-Security-Policy, ADR-0067 §10), and that its page is
+// behind the brand book's switch and a session. Nothing is asked of Telegram until the person connects. The page uses
+// the fake Telegram (XOMONI_E2E_FAKE_TELEGRAM=1, e2e/support/site-env.ts); playwright.config.ts turns the brand book on.
 
 /** The dashboard's sidebar (exact: the phone's bar is "Dashboard, on a phone"). */
 const sidebar = (page: Page) => page.getByRole('navigation', { name: 'Dashboard', exact: true });
@@ -20,82 +22,97 @@ const phoneBar = (page: Page) => page.getByRole('navigation', { name: 'Dashboard
 /** My brand's places as tabs above a brand page, on a phone. */
 const tabs = (page: Page) => page.getByRole('navigation', { name: 'My brand' });
 
-/** My Cloud's link in the sidebar: its name, then its Coming badge. */
-const myCloud = (page: Page) => sidebar(page).getByRole('link', { name: /^My Cloud/ });
+/** My Cloud's link in the sidebar. */
+const myCloud = (page: Page) => sidebar(page).getByRole('link', { name: 'My Cloud', exact: true });
 
-/** What My Cloud's page says it will hold, in order. */
-const HOLDS = [
-  'Your files from Telegram’s Saved Messages, each with its name and an icon for its kind',
-  'Folders you make, to keep your files in order',
-  'A file opens once it is saved to a folder named memori on your computer',
-  'Files you upload from your computer or from Xomoni',
-];
+/** The introduction's heading, what a person who never connected sees. */
+const introduction = (page: Page) =>
+  page.getByRole('heading', { level: 2, name: 'Your Telegram Saved Messages, here', exact: true });
 
-/** Expects My Cloud's page: its title, Coming, that it holds nothing yet, and what it will hold. */
+/** Expects My Cloud's page: its address, its title and, for a person who never connected, its introduction. */
 async function expectMyCloud(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/brand\/cloud$/);
   await expect(page.getByRole('heading', { level: 1, name: 'My Cloud' })).toBeVisible();
-  const main = page.getByRole('main');
-  await expect(main.getByText('Coming', { exact: true }).last()).toBeVisible();
-  await expect(main.getByText('It isn’t open yet, so there is nothing here today.')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'What it will hold' }).getByRole('listitem')).toHaveText(HOLDS);
+  await expect(introduction(page)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Connect Telegram', exact: true })).toBeVisible();
 }
 
-/** Expects the page to hold nothing of a person's: no field, no file, no folder, no table, no date and no number. */
-async function expectNothingHeld(page: Page): Promise<void> {
+/** Expects the page to show nothing of a person's files: no field, no file, no folder, no table and no date. */
+async function expectNoFiles(page: Page): Promise<void> {
   const main = page.getByRole('main');
   for (const role of ['textbox', 'combobox', 'checkbox', 'table', 'article', 'tree', 'grid'] as const)
     await expect(main.getByRole(role), role).toHaveCount(0);
   await expect(main.locator('input, time')).toHaveCount(0);
-  const column = page.getByRole('region', { name: 'What it will hold' }).locator('xpath=..');
-  expect(await column.innerText()).not.toMatch(/\d/);
+  await expect(page.getByRole('region', { name: 'Your files' })).toHaveCount(0);
 }
 
+/** Marks the page's window, so a test can tell a new document (the mark gone) from a move inside the page. */
+async function markWindow(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    (window as Window & { __xomoniSameDocument?: boolean }).__xomoniSameDocument = true;
+  });
+}
+
+/** Whether the page's window still carries `markWindow`'s mark. */
+const sameDocument = (page: Page) =>
+  page.evaluate(() => (window as Window & { __xomoniSameDocument?: boolean }).__xomoniSameDocument === true);
+
 /** Presses Tab until `target` has the focus, at most `max` times. */
-async function tabTo(page: Page, name: RegExp, max = 60): Promise<void> {
+async function tabTo(page: Page, max = 60): Promise<void> {
   const target = myCloud(page);
   for (let presses = 1; presses <= max; presses++) {
     await page.keyboard.press('Tab');
     if (await target.evaluate((element) => element === document.activeElement)) return;
   }
-  throw new Error(`Tab never reached ${name.source}`);
+  throw new Error('Tab never reached My Cloud');
 }
 
 test.describe('My Cloud (#696)', { tag: ['@task-696'] }, () => {
-  test('S696-01 My Cloud is last in My brand, after My Content, marked Coming', async ({ page }) => {
+  test('S696-01 My Cloud is last in My brand, after My Content, open, and loads as a new document', async ({
+    page,
+  }) => {
     await existingAccount(page, 'cloud-menu');
     const group = sidebar(page).getByRole('button', { name: 'My brand', exact: true });
     await expect(group).toHaveAttribute('aria-expanded', 'true');
     const places = group.locator('xpath=following-sibling::ul[1]').getByRole('link');
-    await expect(places.last()).toHaveText('My CloudComing');
+    await expect(places.last()).toHaveText('My Cloud');
     await expect(places.nth(-2)).toHaveText('My ContentComing');
     await expect(myCloud(page)).toHaveAttribute('href', '/brand/cloud');
+    await expect(myCloud(page)).toHaveAttribute('data-full-load', '');
+    await expect(sidebar(page).locator('[data-full-load]')).toHaveCount(1);
   });
 
-  test('S696-02 its page says what it will hold, holds nothing yet, and is marked current', async ({ page }) => {
+  test('S696-02 choosing it loads its page whole, shows the introduction, and marks it current', async ({ page }) => {
     await existingAccount(page, 'cloud-page');
-    await (await hydrated(myCloud(page))).click();
+    await hydrated(myCloud(page));
+    await markWindow(page);
+    await myCloud(page).click();
     await expectMyCloud(page);
+    expect(await sameDocument(page)).toBe(false);
     await expect(myCloud(page)).toHaveAttribute('aria-current', 'page');
     await expect(sidebar(page).locator('[aria-current]')).toHaveCount(1);
-    await expectNothingHeld(page);
+    await expectNoFiles(page);
   });
 
-  test('S696-03 Until then leads to the brand book and to the brand coach', async ({ page }) => {
-    await existingAccount(page, 'cloud-today');
-    await page.goto('/brand/cloud');
+  test('S696-03 from another brand page, My Cloud arrives with its own policy, which reaches Telegram', async ({
+    page,
+  }) => {
+    await existingAccount(page, 'cloud-policy');
+    await page.goto('/brand/calendar');
+    await expect(page.getByRole('heading', { level: 1, name: 'My Calendar' })).toBeVisible();
+    await hydrated(myCloud(page));
+    const document = page.waitForResponse(
+      (response) => response.request().isNavigationRequest() && new URL(response.url()).pathname === '/brand/cloud',
+    );
+    await myCloud(page).click();
+    const policy = (await document).headers()['content-security-policy'] ?? '';
+    expect(policy).toContain('wss://*.web.telegram.org');
+    expect(policy).toContain("'wasm-unsafe-eval'");
     await expectMyCloud(page);
-    const today = page.getByRole('region', { name: 'Until then' });
-    await expect(today.getByRole('link')).toHaveText(['Open My Brand Book', 'Ask your brand coach']);
-    await today.getByRole('link', { name: 'Open My Brand Book' }).click();
-    // An account that hasn't started its brand is asked to start it there, on the brand book's own page.
-    await expect(page).toHaveURL(/\/brand\/book$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Start your brand book' })).toBeVisible();
-    await page.goBack();
-    await expectMyCloud(page);
-    await page.getByRole('region', { name: 'Until then' }).getByRole('link', { name: 'Ask your brand coach' }).click();
-    await expect(page).toHaveURL(/\/brand\/coach$/);
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    // And back to another place, which works as before.
+    await (await hydrated(sidebar(page).getByRole('link', { name: /^My Content/ }))).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'My Content' })).toBeVisible();
+    await expect(sidebar(page).getByRole('link', { name: /^My Content/ })).toHaveAttribute('aria-current', 'page');
   });
 
   test('S696-04 an address under My Cloud that names nothing is not found', async ({ page }) => {
@@ -111,10 +128,11 @@ test.describe('My Cloud (#696)', { tag: ['@task-696'] }, () => {
     await existingAccount(page, 'cloud-query');
     await page.goto('/brand/cloud?folder=Invoices&file=report.pdf');
     await expect(page.getByRole('heading', { level: 1, name: 'My Cloud' })).toBeVisible();
+    await expect(introduction(page)).toBeVisible();
     const main = page.getByRole('main');
     await expect(main).not.toContainText('Invoices');
     await expect(main).not.toContainText('report.pdf');
-    await expectNothingHeld(page);
+    await expectNoFiles(page);
   });
 
   test('S696-06 the address in other letters is not found', async ({ page }) => {
@@ -139,7 +157,7 @@ test.describe('My Cloud (#696)', { tag: ['@task-696'] }, () => {
   });
 
   test.describe('with the site’s scripts failing', () => {
-    test('S696-08 the menu the server sent still opens My Cloud', async ({ page }) => {
+    test('S696-08 the menu the server sent still opens My Cloud, marked current', async ({ page }) => {
       await existingAccount(page, 'cloud-no-scripts');
       await page.route('**/_next/static/chunks/**', (route) => route.abort());
       await page.goto('/brand/calendar');
@@ -157,12 +175,17 @@ test.describe('My Cloud (#696)', { tag: ['@task-696'] }, () => {
     await existingAccount(page, 'cloud-rsc');
     await hydrated(myCloud(page));
     // Next.js asks for a page's contents alone (an `RSC` request) to move between pages; refuse them all.
-    await page.route('**/*', (route) =>
-      route.request().headers().rsc === '1' ? route.abort('internetdisconnected') : route.continue(),
-    );
+    const quick: string[] = [];
+    await page.route('**/*', (route) => {
+      if (route.request().headers().rsc !== '1') return route.continue();
+      quick.push(route.request().url());
+      return route.abort('internetdisconnected');
+    });
     await myCloud(page).click();
     await expectMyCloud(page);
     await expect(myCloud(page)).toHaveAttribute('aria-current', 'page');
+    // My Cloud never asks for its contents alone: its link loads it whole.
+    expect(quick.filter((url) => new URL(url).pathname === '/brand/cloud')).toEqual([]);
   });
 
   test('S696-10 a visitor is sent to sign in first, and back to My Cloud', async ({ page }) => {
@@ -196,6 +219,7 @@ test.describe('My Cloud (#696)', { tag: ['@task-696'] }, () => {
       const url = request.url();
       if (!url.startsWith(origin) && !url.startsWith('data:') && !url.startsWith('blob:')) elsewhere.push(url);
     });
+    page.on('websocket', (socket) => elsewhere.push(socket.url()));
     await page.goto('/brand/cloud');
     await expectMyCloud(page);
     await page.waitForLoadState('networkidle');
@@ -204,22 +228,22 @@ test.describe('My Cloud (#696)', { tag: ['@task-696'] }, () => {
     expect(elsewhere.filter((url) => !/127\.0\.0\.1:54321|localhost:54321/.test(url))).toEqual([]);
   });
 
-  test('S696-13 an account that never started its brand sees My Cloud the same, with nothing in it', async ({
-    page,
-  }) => {
+  test('S696-13 an account that never started its brand sees My Cloud the same, with no files', async ({ page }) => {
     const { email } = await freshAccount('cloud-new');
     await signIn(page, email, PASSWORD, '/login?next=%2Fbrand%2Fcloud');
     await expectMyCloud(page);
-    await expectNothingHeld(page);
+    await expectNoFiles(page);
   });
 
-  test('S696-14 My Cloud offers nothing to upload, open or sort while it is coming', async ({ page }) => {
+  test('S696-14 before connecting, My Cloud offers nothing to upload, open or sort: only Connect Telegram', async ({
+    page,
+  }) => {
     await existingAccount(page, 'cloud-no-actions');
     await page.goto('/brand/cloud');
     await expectMyCloud(page);
     const main = page.getByRole('main');
     // The sidebar sits in the page's <main>: its only buttons are the headings that fold My brand and My Channels.
-    await expect(main.getByRole('button')).toHaveText(['My brand', 'My Channels']);
+    await expect(main.getByRole('button')).toHaveText(['My brand', 'My Channels', 'Connect Telegram']);
     for (const words of [/upload/i, /new folder/i, /download/i])
       await expect(main.getByRole('link', { name: words })).toHaveCount(0);
   });
@@ -243,7 +267,7 @@ test.describe('My Cloud (#696)', { tag: ['@task-696'] }, () => {
     await page.goto('/brand');
     await expectRoadmap(page);
     await hydrated(myCloud(page));
-    await tabTo(page, /^My Cloud/);
+    await tabTo(page);
     await page.keyboard.press('Enter');
     await expectMyCloud(page);
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
@@ -281,26 +305,34 @@ test.describe('My Cloud (#696)', { tag: ['@task-696'] }, () => {
       await expectRoadmap(page);
       const more = await hydrated(phoneBar(page).getByRole('button', { name: 'More' }));
       await more.tap();
-      await expect(page.getByRole('menuitem', { name: /^My Cloud/ })).toBeVisible();
+      await expect(page.getByRole('menuitem', { name: 'My Cloud', exact: true })).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(page.getByRole('menu')).toBeHidden();
       await expect(more).toBeFocused();
       await expectRoadmap(page);
     });
 
-    test('S696-18 on a phone, More names My Cloud as Coming, opens it, and has no serious violation', async ({
+    test('S696-18 on a phone, More names My Cloud, not Coming, opens it whole, with no serious violation', async ({
       page,
     }) => {
       await existingAccount(page, 'cloud-phone-a11y');
       await page.goto('/brand');
       await (await hydrated(phoneBar(page).getByRole('button', { name: 'More' }))).tap();
-      const item = page.getByRole('menuitem', { name: /^My Cloud/ });
-      await expect(item).toHaveText('My CloudComing');
+      const item = page.getByRole('menuitem', { name: 'My Cloud', exact: true });
+      await expect(item).toHaveText('My Cloud');
+      await expect(item).toHaveAttribute('href', '/brand/cloud');
+      await markWindow(page);
       await item.tap();
       await expectMyCloud(page);
-      await expect(tabs(page).getByRole('link', { name: /^My Cloud/ })).toHaveAttribute('aria-current', 'page');
+      expect(await sameDocument(page)).toBe(false);
+      const tab = tabs(page).getByRole('link', { name: 'My Cloud', exact: true });
+      await expect(tab).toHaveAttribute('aria-current', 'page');
+      await expect(tab).toHaveAttribute('data-full-load', '');
       await (await hydrated(phoneBar(page).getByRole('button', { name: 'More' }))).tap();
-      await expect(page.getByRole('menuitem', { name: /^My Cloud/ })).toHaveAttribute('aria-current', 'page');
+      await expect(page.getByRole('menuitem', { name: 'My Cloud', exact: true })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
       await expectNoSeriousA11yViolations(page);
       await page.keyboard.press('Escape');
     });
@@ -314,11 +346,12 @@ test.describe('My Cloud (#696)', { tag: ['@task-696'] }, () => {
       await page.setViewportSize({ width, height: 800 });
       await page.goto('/brand/cloud');
       await expectMyCloud(page);
-      await expect(tabs(page).getByRole('link', { name: /^My Cloud/ })).toBeVisible();
+      await expect(tabs(page).getByRole('link', { name: 'My Cloud', exact: true })).toBeVisible();
       const heights = await page
-        .getByRole('region', { name: 'Until then' })
-        .getByRole('link')
-        .evaluateAll((links) => links.map((link) => link.getBoundingClientRect().height));
+        .getByRole('main')
+        .getByRole('button', { name: 'Connect Telegram', exact: true })
+        .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().height));
+      expect(heights).toHaveLength(1);
       for (const height of heights) expect(height, `${String(width)} px`).toBeGreaterThanOrEqual(43.5);
       const sideways = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(sideways, `${String(width)} px`).toBeLessThanOrEqual(0);

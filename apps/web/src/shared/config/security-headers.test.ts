@@ -7,8 +7,11 @@ import {
   CSP_REPORT_PATH,
   EMBEDDABLE_PATHS,
   GOOGLE_AVATARS,
+  MY_CLOUD_PATHS,
   contentSecurityPolicy,
   embeddableHeaders,
+  myCloudHeaders,
+  myCloudPolicy,
   PRIVATE_DOCUMENT_PATHS,
   privateDocumentHeaders,
   privateDocumentPolicy,
@@ -242,5 +245,48 @@ describe('private documents (ADR-0048)', () => {
     expect(directives.get('style-src')).toEqual(["'unsafe-inline'", 'https://fonts.googleapis.com']);
     expect(directives.get('font-src')).toEqual(['https://fonts.gstatic.com']);
     expect(directives.get('img-src')).toEqual(['data:']);
+  });
+});
+
+describe('My Cloud’s page (ADR-0067 §10)', () => {
+  const site = directives(contentSecurityPolicy(PRODUCTION));
+  const page = directives(myCloudPolicy(PRODUCTION));
+
+  /** Whether Next.js gives `pathname` My Cloud's headers. */
+  const matches = (pathname: string) =>
+    MY_CLOUD_PATHS.some((source) => getPathMatch(source, { strict: true, removeUnnamedParams: true })(pathname));
+
+  it('replaces the site’s policy on /brand/cloud alone', () => {
+    expect(MY_CLOUD_PATHS).toEqual(['/brand/cloud']);
+    expect(myCloudHeaders(PRODUCTION)).toEqual([{ key: 'Content-Security-Policy', value: myCloudPolicy(PRODUCTION) }]);
+    expect(matches('/brand/cloud')).toBe(true);
+    for (const other of ['/', '/brand', '/brand/book', '/brand/cloud/extra', '/brand/clouds', '/dashboard'])
+      expect(matches(other), other).toBe(false);
+  });
+
+  it('adds Telegram’s WebSockets, WebAssembly and blob: previews to the site’s policy', () => {
+    expect(page.get('connect-src')).toEqual([...(site.get('connect-src') ?? []), 'wss://*.web.telegram.org']);
+    expect(page.get('script-src')).toEqual([...(site.get('script-src') ?? []), "'wasm-unsafe-eval'"]);
+    expect(page.get('img-src')).toEqual([...(site.get('img-src') ?? []), 'blob:']);
+    expect(page.get('media-src')).toEqual(["'self'", 'blob:']);
+    expect(page.get('frame-src')).toEqual([...(site.get('frame-src') ?? []), 'blob:']);
+  });
+
+  it('keeps every other directive exactly as the site’s, Trusted Types and reports included', () => {
+    const changed = new Set(['connect-src', 'script-src', 'img-src', 'media-src', 'frame-src']);
+    expect([...page.keys()].filter((name) => !changed.has(name))).toEqual(
+      [...site.keys()].filter((name) => !changed.has(name)),
+    );
+    for (const [name, sources] of site) if (!changed.has(name)) expect(page.get(name), name).toEqual(sources);
+    expect(page.get('require-trusted-types-for')).toEqual(["'script'"]);
+    expect(page.get('trusted-types')).toEqual(['default']);
+  });
+
+  it('allows no JavaScript eval outside development, and leaves the site’s policy without My Cloud’s additions', () => {
+    expect(myCloudPolicy(PRODUCTION)).not.toContain("'unsafe-eval'");
+    expect(directives(myCloudPolicy(LOCAL)).get('script-src')).toContain("'unsafe-eval'");
+    const policy = contentSecurityPolicy(PRODUCTION);
+    for (const addition of ['telegram', 'wasm-unsafe-eval', 'blob:', 'media-src'])
+      expect(policy).not.toContain(addition);
   });
 });

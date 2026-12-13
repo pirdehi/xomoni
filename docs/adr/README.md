@@ -70,3 +70,4 @@ Why Xomoni is built the way it is. Each record captures one decision; see [ADR-0
 | [0064](0064-sky-material-xomonis-own-design-system.md) | Sky material: Xomoni's own design system | Accepted |
 | [0065](0065-the-website-opens-light-the-person-chooses.md) | The website is light; a signed-in person chooses Light, Dark or System on their account page, kept in this browser and drawn before the first paint only while they are signed in | Accepted |
 | [0066](0066-raters-in-rounds-pooled-once-closed.md) | Raters answer in rounds, pooled only once a round is closed: only the person closes theirs, a closed round takes no answer, each round pooled on its own | Proposed |
+| [0067](0067-my-cloud-telegram-saved-messages-in-the-browser-behind-two-locks.md) | My Cloud: Telegram's Saved Messages in the browser, behind two locks: the browser talks to Telegram, Xomoni's servers never do; the session locked by the person's passphrase and again by the server | Accepted |

@@ -73,11 +73,11 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a signed-in person on the dashboard
 - When they look at the sidebar
-- Then it is brand first: Roadmap and Brand coach, then My brand (My Brand Book, My Tests, My Analyses, My Calendar and
-  My Content, #630), then My Channels (#676: Report, X, which holds every other place of the dashboard about X,
-  LinkedIn and Instagram), then Account (Browsers, Settings, Your account)
-- And every old address of the dashboard still answers, and each place opens, X's after opening X, and is marked
-  current
+- Then it is brand first: Roadmap and Brand coach, then My brand, open (My Brand Book, My Tests, My Analyses, My
+  Calendar and My Content, #630), then My Channels, closed until opened (#676: Report, X, which holds every other place
+  of the dashboard about X, LinkedIn and Instagram), then Account (Browsers, Settings, Your account)
+- And every old address of the dashboard still answers, and each place opens, X's after opening My Channels and X, and
+  is marked current
 - Test: apps/web/e2e/brand-roadmap.spec.ts
 
 ## S565-05 · happy

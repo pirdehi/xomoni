@@ -370,7 +370,8 @@ test.describe('your jobs, live on xomoni.com: what the website shows', { tag: '@
     await openPlace(page, 'Activity');
     await expect(jobsList(page).getByRole('listitem')).toHaveCount(3);
     await expect(jobsList(page).getByRole('progressbar', { name: 'Progress' })).toHaveCount(2);
-    // The menu's Activity is reached and opened with the keyboard alone.
+    // The menu's Activity is reached and opened with the keyboard alone: My Channels and X, opened above to reach
+    // Activity, stay open for the tab (#676).
     await page.goto('/dashboard');
     const activity = page.getByRole('navigation', { name: 'Dashboard' }).getByRole('link', { name: 'Activity' });
     for (let i = 0; i < 40 && !(await activity.evaluate((el) => el === document.activeElement)); i++)

@@ -1,22 +1,24 @@
 import type { Locator, Page } from '@playwright/test';
-import { X_PLACES as X_PLACE_IDS } from '../src/modules/dashboard/domain/channels';
 import { SECTIONS } from '../src/modules/dashboard/domain/sections';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { brandBookOff, brandEventsOf, brandStageOf, existingAccount } from './support/brand';
 import { analysedPerson } from './support/brand-book';
 import { freshAccount, midwayPerson } from './support/brand-roadmap';
 import { giveV2Consent } from './support/brand-v2';
+import { openFold } from './support/channels';
 import { PASSWORD, expectBrandStart, expectRoadmap, passwordInput, signIn, signOut, submit } from './support/flows';
 import { hydrated } from './support/hydration';
 import { expect, test } from './support/test';
 
 // My brand's menu (#630, docs/scenarios/630-my-brand-menu.md), against the local stack: the roadmap and the brand
 // coach, then My brand in the founder's order (My Brand Book, My Tests, My Analyses, My Calendar and My Content, the
-// last two Coming, each with an honest page that holds nothing), then My Channels (#676) and Account. Mobile first: the phone's
-// bar and More, and My brand's tabs. The current page is marked, every link answers its page, and the keyboard and a
-// screen reader reach it all. playwright.config.ts turns the brand book and the five tests (BRAND_TESTS_V2=on) on. Where
-// a test opens My Tests for the five tests themselves, the person agreed to them already (#622), whose consent form
-// stands in their place otherwise: that form is brand-tests-v2-consent.spec.ts's subject.
+// last two Coming, each with an honest page that holds nothing), then My Channels (#676) and Account. My brand and My
+// Channels fold under their headings, My brand open and My Channels closed until the person changes them, for the tab
+// (founder, 2026-12-13). Mobile first: the phone's bar and More, and My brand's tabs. The current page is marked, every
+// link answers its page, and the keyboard and a screen reader reach it all. playwright.config.ts turns the brand book
+// and the five tests (BRAND_TESTS_V2=on) on. Where a test opens My Tests for the five tests themselves, the person
+// agreed to them already (#622), whose consent form stands in their place otherwise: that form is
+// brand-tests-v2-consent.spec.ts's subject.
 
 /** The dashboard's sidebar (exact: the phone's bar is "Dashboard, on a phone"). */
 const sidebar = (page: Page) => page.getByRole('navigation', { name: 'Dashboard', exact: true });
@@ -43,24 +45,19 @@ const BRAND_LINKS = [
 ];
 
 /**
- * The sidebar's links on a brand page: the brand's, then My Channels' with X closed (Report, LinkedIn and Instagram,
- * #676), then Account's.
+ * The sidebar's links as a tab starts, on any page: the brand's, then Account's, My Channels closed under its heading
+ * (#676, founder 2026-12-13).
  */
-const SIDEBAR_LINKS = [
-  ...BRAND_LINKS,
-  'Report All channels',
-  'LinkedInSoon',
-  'InstagramSoon',
-  'Browsers',
-  'Settings',
-  'Your account',
-];
+const SIDEBAR_LINKS = [...BRAND_LINKS, 'Browsers', 'Settings', 'Your account'];
 
-/** X's places under its disclosure in My Channels (#676), as the sidebar names them. */
-const X_PLACES = X_PLACE_IDS.map((id) => SECTIONS.find((section) => section.id === id)?.label ?? id);
-
-/** X's disclosure in My Channels (#676). */
+/** X's disclosure in My Channels (#676), found only while My Channels is open. */
 const xButton = (page: Page) => sidebar(page).getByRole('button', { name: 'X', exact: true });
+
+/** A group's heading that folds it: My brand or My Channels. */
+const fold = (page: Page, name: 'My brand' | 'My Channels') => sidebar(page).getByRole('button', { name, exact: true });
+
+/** The sidebar's group headings in order: the two folds' buttons, then Account's. */
+const headings = (page: Page) => sidebar(page).locator(':scope > div > :first-child');
 
 /** The not-found page's words. */
 const notFoundText = (page: Page) => page.getByText('This page could not be found.');
@@ -101,9 +98,11 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     await existingAccount(page, 'menu-order');
     await page.goto('/brand');
     await expectRoadmap(page);
-    await expect(sidebar(page).locator('p')).toHaveText(['My brand', 'My Channels', 'Account']);
+    await expect(headings(page)).toHaveText(['My brand', 'My Channels', 'Account']);
+    await expect(fold(page, 'My brand')).toHaveAttribute('aria-expanded', 'true');
+    await expect(fold(page, 'My Channels')).toHaveAttribute('aria-expanded', 'false');
     await expect(sidebar(page).getByRole('link')).toHaveText(SIDEBAR_LINKS);
-    const group = sidebar(page).locator('p', { hasText: 'My brand' }).locator('xpath=following-sibling::ul[1]');
+    const group = fold(page, 'My brand').locator('xpath=following-sibling::ul[1]');
     await expect(group.getByRole('link')).toHaveText(BRAND_LINKS.slice(2));
     await expect(sidebar(page).getByText('Coming', { exact: true })).toHaveCount(2);
     await expect(place(page, /^My Calendar/)).toHaveAttribute('href', '/brand/calendar');
@@ -161,7 +160,11 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
       .click();
     await expect(page).toHaveURL(/\/dashboard\/content$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Content', exact: true })).toBeVisible();
-    await expect(xButton(page)).toHaveAttribute('aria-expanded', 'true');
+    // My Channels and X are as the person left them, closed; opened, X shows Content marked current.
+    await expect(fold(page, 'My Channels')).toHaveAttribute('aria-expanded', 'false');
+    await openFold(sidebar(page), 'My Channels');
+    await expect(xButton(page)).toHaveAttribute('aria-expanded', 'false');
+    await openFold(sidebar(page), 'X');
     await expect(place(page, 'Content')).toHaveAttribute('aria-current', 'page');
     await expect(place(page, /^My Content/)).not.toHaveAttribute('aria-current');
   });
@@ -233,6 +236,9 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
         hrefs.add(href);
     };
     await page.goto('/brand');
+    // My Channels and X opened first, so every link of the sidebar, and X's places in More, are there.
+    await openFold(sidebar(page), 'My Channels');
+    await openFold(sidebar(page), 'X');
     await collect(sidebar(page).getByRole('link'));
     await page.setViewportSize({ width: 390, height: 844 });
     await collect(phoneBar(page).getByRole('link'));
@@ -240,7 +246,16 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     await phoneBar(page).getByRole('button', { name: 'More' }).click();
     await collect(page.getByRole('menuitem'));
     await page.keyboard.press('Escape');
-    for (const href of ['/brand/calendar', '/brand/content', '/brand/tests/v2', '/brand/analyses', '/brand/coach'])
+    for (const href of [
+      '/brand/calendar',
+      '/brand/content',
+      '/brand/tests/v2',
+      '/brand/analyses',
+      '/brand/coach',
+      '/dashboard/reports',
+      '/dashboard/audience',
+      '/brand/channels/linkedin',
+    ])
       expect([...hrefs], href).toContain(href);
     for (const href of hrefs) {
       const response = await page.request.get(href);
@@ -364,8 +379,9 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
       const main = page.getByRole('main');
       // The only digits are the brand book's 90-day plan, a section's name.
       expect((await main.innerText()).replace('90-day', ''), path).not.toMatch(/\d/);
-      // The sidebar sits in the page's <main>: its one button is X's disclosure in My Channels (#676).
-      await expect(main.getByRole('button'), `${path} button`).toHaveText(['X']);
+      // The sidebar sits in the page's <main>: its only buttons are the headings that fold My brand and My Channels,
+      // X's disclosure out of sight in My Channels, closed (#676).
+      await expect(main.getByRole('button'), `${path} button`).toHaveText(['My brand', 'My Channels']);
       for (const role of ['textbox', 'combobox', 'checkbox', 'table', 'article'] as const)
         await expect(main.getByRole(role), `${path} ${role}`).toHaveCount(0);
       await expect(main.locator('time'), path).toHaveCount(0);
@@ -395,12 +411,14 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     await existingAccount(page, 'menu-keyboard');
     await hydrated(place(page, 'Roadmap'));
     await tabTo(page, place(page, 'Roadmap'));
+    // My brand's heading, which folds the group, sits between the guides and its five places.
+    const order = [...BRAND_LINKS.slice(0, 2), 'My brand', ...BRAND_LINKS.slice(2)];
     const reached = [await page.evaluate(() => document.activeElement?.textContent ?? '')];
-    for (let i = 1; i < BRAND_LINKS.length; i++) {
+    for (let i = 1; i < order.length; i++) {
       await page.keyboard.press('Tab');
       reached.push(await page.evaluate(() => document.activeElement?.textContent ?? ''));
     }
-    expect(reached).toEqual(BRAND_LINKS);
+    expect(reached).toEqual(order);
     await expect(place(page, /^My Content/)).toBeFocused();
     await page.keyboard.press('Shift+Tab');
     await expect(place(page, /^My Calendar/)).toBeFocused();
@@ -435,8 +453,11 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
       ['Audience', 'Audience'],
       ['Roadmap', 'Your brand roadmap'],
     ] as const) {
-      // Audience is one of X's places, under X, closed on a brand page (#676).
-      if (name === 'Audience') await (await hydrated(xButton(page))).click();
+      // Audience is one of X's places, under X in My Channels, both closed until the person opens them (#676).
+      if (name === 'Audience') {
+        await openFold(sidebar(page), 'My Channels');
+        await openFold(sidebar(page), 'X');
+      }
       await place(page, name).click();
       await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
       await expectWide(heading);
@@ -453,18 +474,12 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     const second = await context.newPage();
     await second.goto('/dashboard');
     await expect(sidebar(second).getByRole('link').first()).toHaveText('Roadmap');
-    // The dashboard's Overview is one of X's places: X is open there (#676).
-    await expect(xButton(second)).toHaveAttribute('aria-expanded', 'true');
-    await expect(sidebar(second).getByRole('link')).toHaveText([
-      ...BRAND_LINKS,
-      'Report All channels',
-      ...X_PLACES,
-      'LinkedInSoon',
-      'InstagramSoon',
-      'Browsers',
-      'Settings',
-      'Your account',
-    ]);
+    // A new tab starts from the folds' defaults, even on the dashboard's Overview, one of X's places (#676): My brand
+    // open, My Channels closed.
+    await hydrated(fold(second, 'My Channels'));
+    await expect(fold(second, 'My brand')).toHaveAttribute('aria-expanded', 'true');
+    await expect(fold(second, 'My Channels')).toHaveAttribute('aria-expanded', 'false');
+    await expect(sidebar(second).getByRole('link')).toHaveText(SIDEBAR_LINKS);
     await second.close();
     await signOut(page);
     await signIn(page, email, PASSWORD);

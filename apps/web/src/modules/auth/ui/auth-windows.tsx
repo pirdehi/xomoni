@@ -3,8 +3,10 @@
 // email and password; then the way to the other window. *Forgot password?* is the third: it asks for an email. The code
 // from an authenticator app is the fourth, after a password. The routes put them in the dialog over a page (`modal`)
 // or on a page of their own (`app/login`, `app/signup`, `app/forgot-password`); the code's, opened directly, in a
-// dialog over the hero's painting (`app/login/two-factor`).
+// dialog over the hero's painting (`app/login/two-factor`). The sign-in and the sign-up reset the dashboard sidebar's
+// folds, so a sign-in, in the same tab too, finds them as they start (#694).
 import { type ReactNode, Suspense } from 'react';
+import { ResetMenuFolds } from '@/modules/dashboard/ui/menu-folds';
 import { ROUTES } from '../domain/routes';
 import { AuthLegalNote, AuthLink, AuthSwitchLink, FormSkeleton, NoScriptNote, OrDivider } from './auth-parts';
 import { AuthWindow, AuthWindowNote, type AuthWindowPlace } from './auth-window';
@@ -32,6 +34,7 @@ export function SignInWindow({ modal = false }: Placement) {
       place={modal ? 'dialog' : 'page'}
     >
       {!modal && <NoScriptNote />}
+      <ResetMenuFolds />
       <Suspense fallback={<FormSkeleton />}>
         <CallbackError />
         <GoogleButton />
@@ -62,6 +65,7 @@ export function SignUpWindow({ modal = false }: Placement) {
       place={modal ? 'dialog' : 'page'}
     >
       {!modal && <NoScriptNote />}
+      <ResetMenuFolds />
       <Suspense fallback={<FormSkeleton />}>
         <GoogleButton label="Sign up with Google" />
         <OrDivider />

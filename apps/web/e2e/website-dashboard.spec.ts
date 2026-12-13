@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { addDevice, createConfirmedUser } from './support/admin';
 import { brandBookOff } from './support/brand';
+import { sidebarPlace } from './support/channels';
 import { PASSWORD, signIn, uniqueEmail, signInToDashboard } from './support/flows';
 import { hydrated } from './support/hydration';
 import { expect, test } from './support/test';
@@ -149,7 +150,8 @@ test.describe('the dashboard on xomoni.com', { tag: '@task-245' }, () => {
     await expect(page).toHaveURL(/\/dashboard\/activity\?account=ada&period=90d$/);
     await expect(jobs(page)).toHaveCount(2);
     await expect(jobs(page).nth(1)).toContainText('Unlike before 2022');
-    await sidebar(page).getByRole('link', { name: 'Audience' }).click();
+    // With the brand book on, Audience is under X in My Channels, both closed until the person opens them (#676).
+    await (await sidebarPlace(page, 'Audience')).click();
     await expect(page).toHaveURL(/\/dashboard\/audience\?account=ada&period=90d$/);
     await expect(accountPicker(page)).toHaveValue('ada');
     await expect(periodPicker(page)).toHaveValue('90d');

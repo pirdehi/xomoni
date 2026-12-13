@@ -54,6 +54,11 @@ const TWEETS = () =>
   ]);
 const LIKES = () => likeJs([{ tweetId: '1100000000000000001', fullText: 'Liked it' }]);
 
+/** A pattern that finds `text` anywhere in a string, its characters taken literally. */
+function containing(text: string) {
+  return new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+}
+
 /** The two hidden file inputs: the unzipped-folder picker and the ZIP picker for browsers without a better one. */
 function fileInputs() {
   const [folder, zip] = document.querySelectorAll<HTMLInputElement>('input[type="file"]');
@@ -218,7 +223,7 @@ describe('Library page (#185)', () => {
         await openOtherWays();
         const trigger = readOnePart();
         await waitFor(() => expect(trigger).toHaveAttribute('aria-disabled', 'true'));
-        expect(trigger).toHaveAccessibleDescription(expect.stringContaining(ONE_AT_A_TIME));
+        expect(trigger).toHaveAccessibleDescription(containing(ONE_AT_A_TIME));
 
         await userEvent.click(trigger);
         expect(screen.queryByRole('menu')).not.toBeInTheDocument();

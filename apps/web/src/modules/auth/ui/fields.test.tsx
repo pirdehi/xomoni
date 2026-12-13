@@ -5,6 +5,11 @@ import { describe, expect, it } from 'vitest';
 import { PASSWORD_REQUIREMENTS } from '../domain/credentials';
 import { PasswordField, SubmitButton, TextField } from './fields';
 
+/** A pattern that finds `text` anywhere in a string, its characters taken literally. */
+function containing(text: string) {
+  return new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+}
+
 /** The live checklist's items, as screen readers read them. */
 function checklist() {
   const list = screen.getByRole('list', { name: 'Password requirements' });
@@ -89,7 +94,7 @@ describe('PasswordField', () => {
       `${PASSWORD_REQUIREMENTS.needs_letter}(met)`,
       `${PASSWORD_REQUIREMENTS.needs_digit}(met)`,
     ]);
-    expect(input).toHaveAccessibleDescription(expect.stringContaining(PASSWORD_REQUIREMENTS.too_short));
+    expect(input).toHaveAccessibleDescription(containing(PASSWORD_REQUIREMENTS.too_short));
   });
 
   it('adds the length limit once the password is too long', async () => {
@@ -106,9 +111,7 @@ describe('PasswordField', () => {
 
     const input = screen.getByLabelText('New password');
     expect(input).toHaveAttribute('aria-invalid', 'true');
-    expect(input).toHaveAccessibleDescription(
-      expect.stringMatching(/^Password needs: at least one number \(0–9\) At least/),
-    );
+    expect(input).toHaveAccessibleDescription(/^Password needs: at least one number \(0–9\) At least/);
   });
 });
 

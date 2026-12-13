@@ -297,12 +297,7 @@ describe('the browser tests, in parts behind the e2e and e2e-edge gates (#412, #
     // A push to main never cancels another merge's run: each merge's run has a group of its own, ending in its
     // commit, since it tests only what that merge can affect (ADR-0068). Every other run still cancels its older self.
     assert.ok(lines('concurrency:').includes(`  cancel-in-progress: \${{ !${onMain} }}`));
-    assert.match(
-      block(ci, 'concurrency:'),
-      new RegExp(
-        `\\$\\{\\{ ${onMain.replace(/[()]/g, '\\$&')} && format\\('-\\{0\\}', github\\.sha\\) \\|\\| '' \\}\\}`,
-      ),
-    );
+    assert.ok(block(ci, 'concurrency:').includes(`\${{ ${onMain} && format('-{0}', github.sha) || '' }}`));
   });
 
   it('never skips a gate, and gives it the plan and the parts’ result', () => {

@@ -390,7 +390,7 @@ The website is the product, and later the mobile app. After sign-in, a person's 
 | ✅ | Discovery, the five tests as a service, first in Services; a public Pricing page with placeholder plans (Free, Plus $9, Pro $19) until the founder decides them; and a Resources landing page for the blog, the podcast and videos, each Coming soon | [#688](https://github.com/pirdehi/xomoni/issues/688) | [#689](https://github.com/pirdehi/xomoni/pull/689) |
 | ✅ | My brand's menu: My Tests is now My Discovery, after the Discovery service; addresses unchanged | [#704](https://github.com/pirdehi/xomoni/issues/704) | [#705](https://github.com/pirdehi/xomoni/pull/705) |
 | ✅ | Sidebar folds: My brand and My Channels fold under their headings; on arrival My brand is open and My Channels and X closed, on every page, X's included; the person's choice kept for the tab | [#694](https://github.com/pirdehi/xomoni/issues/694) | [#695](https://github.com/pirdehi/xomoni/pull/695) |
-| ✅ | My Cloud in My brand, after My Content, marked Coming, with a page that says what it will hold (the person's files from their own cloud on Telegram, folders, the memori folder, uploads) and holds nothing yet | [#696](https://github.com/pirdehi/xomoni/issues/696) | [#697](https://github.com/pirdehi/xomoni/pull/697) |
+| ✅ | My Cloud in My brand, after My Content (first a Coming place; open since #698) | [#696](https://github.com/pirdehi/xomoni/issues/696) | [#710](https://github.com/pirdehi/xomoni/pull/710) |
 
 ## Phase 23 · Five tests, basic and advanced 🔄
 
@@ -416,7 +416,7 @@ The person's own cloud on Telegram, Saved Messages, inside Xomoni as *My Cloud* 
 
 | | Task | Issue | Pull request |
 | --- | --- | --- | --- |
-| ⬜ | Connect Telegram behind two locks: QR sign-in, the person's passphrase, the server's seal, unlock on any device, disconnect | [#698](https://github.com/pirdehi/xomoni/issues/698) | |
+| ✅ | Connect Telegram behind two locks: QR sign-in, the person's passphrase, the server's seal, unlock on any device, disconnect | [#698](https://github.com/pirdehi/xomoni/issues/698) | [#710](https://github.com/pirdehi/xomoni/pull/710) |
 | ⬜ | The files in Saved Messages, with icons by kind | [#699](https://github.com/pirdehi/xomoni/issues/699) | |
 | ⬜ | Save to memori and open | [#700](https://github.com/pirdehi/xomoni/issues/700) | |
 | ⬜ | Upload from the computer and from Xomoni | [#701](https://github.com/pirdehi/xomoni/issues/701) | |

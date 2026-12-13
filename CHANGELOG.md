@@ -260,6 +260,7 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Fixed
 
+- *Your brand coach* no longer says, for a moment, that it is thinking beside the note that today's questions are used, or beside the answer that just came: the thinking goes in the moment the answer or the note shows (#546).
 - On a phone, a note on any page wraps to the screen's width instead of running off its right edge and widening the page, such as on *Your brand coach* and the form for other people's view (#681).
 - The share card of /install writes the name as Xomoni's logotype in its headline, as every title does (#613), and `sitemap.xml` lists the services and each service's page, so search engines find them (#681).
 - Signing in again after your session ended now always opens the page you were going to. If that page had stayed open while you were signed out, signing in could land you on the dashboard instead (#630).

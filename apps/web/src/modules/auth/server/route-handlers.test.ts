@@ -170,7 +170,9 @@ describe('POST /auth/signout', () => {
   it('still removes the marker once Next.js re-reads the response’s cookies, as it does to add Supabase’s (#640)', async () => {
     // Next.js parses the Set-Cookie headers again and drops a zero Max-Age; an expiry in the past survives it.
     const response = await signOut('');
-    const reread = new ResponseCookies(new Headers(response.headers.getSetCookie().map((c) => ['set-cookie', c])));
+    const reread = new ResponseCookies(
+      new Headers(response.headers.getSetCookie().map((c): [string, string] => ['set-cookie', c])),
+    );
     const marker = reread.get('xomoni-signed-in');
     expect(marker?.value ?? '').toBe('');
     expect(marker?.expires).toEqual(new Date(0));

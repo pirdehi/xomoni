@@ -75,7 +75,7 @@ const BRAND_LINKS = [
   'Roadmap',
   'Brand coach',
   'My Brand Book',
-  'My Tests',
+  'My Discovery',
   'My Analyses',
   'My CalendarComing',
   'My ContentComing',

@@ -164,7 +164,7 @@ export function TestsOverview({ cards, allDone }: { cards: readonly TestCard[]; 
 }
 
 /**
- * The way to other people's view (#619), under My Tests (#630): on the four tests' page and on the five's, which My
+ * The way to other people's view (#619), under My Discovery (#630): on the four tests' page and on the five's, which My
  * Tests leads to while they are on.
  */
 export function RatersEntry() {

@@ -294,10 +294,10 @@ describe('the browser tests, in parts behind the e2e and e2e-edge gates (#412, #
     const lines = (start) => block(ci, start).split('\n');
     assert.ok(lines('  e2e-parts:').includes(`      max-parallel: \${{ ${onMain} && 6 || 16 }}`));
     assert.ok(lines('  e2e-edge-parts:').includes(`      max-parallel: \${{ ${onMain} && 3 || 16 }}`));
-    // A push to main never cancels another merge's run: each merge's run has a group of its own, ending in its
-    // commit, since it tests only what that merge can affect (ADR-0068). Every other run still cancels its older self.
+    // A new push to main waits for the run in progress instead of cancelling it; every other run still cancels its
+    // older self. One run at a time: the next run covers what a replaced one would have tested (ADR-0068).
     assert.ok(lines('concurrency:').includes(`  cancel-in-progress: \${{ !${onMain} }}`));
-    assert.ok(block(ci, 'concurrency:').includes(`\${{ ${onMain} && format('-{0}', github.sha) || '' }}`));
+    assert.doesNotMatch(block(ci, 'concurrency:'), /github\.sha/);
   });
 
   it('never skips a gate, and gives it the plan and the parts’ result', () => {
@@ -696,6 +696,8 @@ describe('the release gate (#340, ADR-0037)', () => {
         '    name: ci',
         '    permissions:',
         '      contents: read',
+        "      # ci.yml's `changes` reads main's earlier CI runs on a push (ADR-0068); a called workflow gets no more than this.",
+        '      actions: read',
         '    uses: ./.github/workflows/ci.yml',
       ].join('\n'),
       'the ci job calls ci.yml with read-only permissions, and passes it nothing else',
@@ -707,13 +709,16 @@ describe('the release gate (#340, ADR-0037)', () => {
     assert.match(jobs.build, /^ {4}needs: ci$/m);
   });
 
+  it("gives the changes job read access to CI's runs, and its token only on a push (ADR-0068)", () => {
+    const changes = block(ci, '  changes:');
+    assert.match(changes, /^ {4}permissions:\n {6}contents: read\n(?: {6}#.*\n)? {6}actions: read$/m);
+    assert.match(changes, /GITHUB_TOKEN: \$\{\{ github\.event_name == 'push' && github\.token \|\| '' \}\}/);
+  });
+
   it('keeps its own concurrency group apart from the CI it calls, which would otherwise cancel one of them', () => {
     // Called by the release, ci.yml's group is ci-push-<the tag's ref>; called by the nightly, ci-schedule-refs/heads/main.
     // No pull request or push to main shares either, so none cancels the other (#343).
-    assert.match(
-      block(ci, 'concurrency:'),
-      /^ {2}group: ci-\$\{\{ github\.event_name \}\}-\$\{\{ github\.ref \}\}\$\{\{ \(github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'\) && format\('-\{0\}', github\.sha\) \|\| '' \}\}$/m,
-    );
+    assert.match(block(ci, 'concurrency:'), /^ {2}group: ci-\$\{\{ github\.event_name \}\}-\$\{\{ github\.ref \}\}$/m);
     for (const { name, text } of workflows.filter((w) => w.name !== 'ci.yml'))
       assert.doesNotMatch(text, /group: ci-/, `${name} takes a group of ci.yml's`);
   });
@@ -1228,6 +1233,8 @@ describe('the nightly run (#343, R18 of docs/QUALITY-GATES.md)', () => {
         '    name: ci',
         '    permissions:',
         '      contents: read',
+        "      # ci.yml's `changes` reads main's earlier CI runs on a push (ADR-0068); a called workflow gets no more than this.",
+        '      actions: read',
         '    uses: ./.github/workflows/ci.yml',
       ].join('\n'),
       'the ci job calls ci.yml with read-only permissions, and passes it nothing else',

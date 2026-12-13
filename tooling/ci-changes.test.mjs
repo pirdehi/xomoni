@@ -2,8 +2,9 @@
 // the selected files, and tooling/ci-changes.mjs run as the job runs it, on a pull request in a throwaway git repository
 // holding the small apps/web of tooling/fixtures/e2e-affected/site.json.
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
@@ -19,6 +20,7 @@ import {
   WORKERS,
   balanceOptions,
   isDocumentation,
+  lastTested,
   outputs,
   partCount,
   plan,
@@ -428,6 +430,31 @@ describe('the parts, sized to the files', () => {
   });
 });
 
+describe("the commit main's previous CI run tested (ADR-0068)", () => {
+  const [a, b, c, after] = ['a', 'b', 'c', 'f'].map((x) => x.repeat(40));
+  const ancestors = new Set([a, b, c]);
+  const isAncestor = (sha) => ancestors.has(sha);
+
+  it('takes the newest run that tested an ancestor, passing over cancelled, skipped and foreign runs', () => {
+    const runs = [
+      { head_sha: after, conclusion: 'success' },
+      { head_sha: b, conclusion: 'cancelled' },
+      { head_sha: 'e'.repeat(40), conclusion: 'success' },
+      { head_sha: c, conclusion: 'skipped' },
+      { head_sha: a, conclusion: 'failure' },
+      { head_sha: b, conclusion: 'success' },
+    ];
+    assert.equal(lastTested(runs, after, isAncestor), a, 'a failed run still tested its commit');
+  });
+
+  it('gives null when no run tested an ancestor, or the list is odd', () => {
+    assert.equal(lastTested([], after, isAncestor), null);
+    assert.equal(lastTested(null, after, isAncestor), null);
+    assert.equal(lastTested([{ head_sha: 'not a sha', conclusion: 'success' }, {}], after, isAncestor), null);
+    assert.equal(lastTested([{ head_sha: 'e'.repeat(40), conclusion: 'success' }], after, isAncestor), null);
+  });
+});
+
 describe('reading the push to main from the event', () => {
   it('takes the commits before and after', () => {
     const [before, after] = ['a'.repeat(40), 'b'.repeat(40)];
@@ -573,6 +600,103 @@ describe('tooling/ci-changes.mjs, as the changes job runs it', () => {
       assert.equal(values.site, 'true');
       assert.match(values.note, /With the e2e label, set before a push, it would run 3 of the website's/);
     } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+
+  /** Runs the script as `run` does, but without blocking, so a fake GitHub API in this process can answer it. */
+  function runAsync(cwd, payload, env) {
+    const dir = mkdtempSync(join(tmpdir(), 'xomoni-ci-changes-'));
+    const eventPath = join(dir, 'event.json');
+    writeFileSync(eventPath, JSON.stringify(payload));
+    const outputPath = join(dir, 'output');
+    return new Promise((done) => {
+      let stdout = '';
+      const child = spawn(process.execPath, [SCRIPT], {
+        cwd,
+        env: {
+          PATH: process.env.PATH,
+          GITHUB_EVENT_NAME: 'push',
+          GITHUB_REF: 'refs/heads/main',
+          GITHUB_EVENT_PATH: eventPath,
+          GITHUB_OUTPUT: outputPath,
+          GITHUB_REPOSITORY: 'pirdehi/xomoni',
+          ...env,
+        },
+      });
+      child.stdout.on('data', (chunk) => (stdout += chunk));
+      child.on('close', (status) => {
+        let output = '';
+        try {
+          output = readFileSync(outputPath, 'utf8');
+        } catch {
+          // No outputs written.
+        }
+        rmSync(dir, { recursive: true, force: true });
+        const values = Object.fromEntries(
+          output
+            .split('\n')
+            .filter(Boolean)
+            .map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]),
+        );
+        done({ status, stdout, values });
+      });
+    });
+  }
+
+  /** A fake GitHub API on localhost that answers CI's runs with `status` and `body`, and records each request. */
+  async function fakeGitHub(status, body) {
+    const requests = [];
+    const server = createServer((request, response) => {
+      requests.push({ url: request.url, auth: request.headers.authorization });
+      response.writeHead(status, { 'content-type': 'application/json' });
+      response.end(JSON.stringify(body));
+    });
+    await new Promise((ready) => server.listen(0, '127.0.0.1', ready));
+    const { port } = server.address();
+    return { url: `http://127.0.0.1:${String(port)}`, requests, close: () => server.close() };
+  }
+
+  it("starts a push to main from the commit main's previous run tested, so a replaced run's merge is tested", async () => {
+    // main: base (tested) → hero change (its run was replaced while it waited) → docs only (this push).
+    const { cwd, head } = repository(['apps/web/src/modules/landing/ui/hero.tsx']);
+    const git = (...args) => spawnSync('git', args, { cwd, encoding: 'utf8', env: withoutGitVars() }).stdout.trim();
+    const tested = git('rev-parse', `${head}~1`);
+    writeFileSync(join(cwd, 'docs-only.md'), 'docs\n');
+    git('add', '.');
+    git('commit', '-q', '-m', 'docs only');
+    const after = git('rev-parse', 'HEAD');
+    const github = await fakeGitHub(200, { workflow_runs: [{ head_sha: tested, conclusion: 'success' }] });
+    try {
+      const pushed = { before: head, after };
+      const { status, stdout, values } = await runAsync(cwd, pushed, {
+        GITHUB_TOKEN: 'a-token',
+        GITHUB_API_URL: github.url,
+      });
+      assert.equal(status, 0, stdout);
+      assert.match(stdout, /From the commit main's previous CI run tested, \w{7}, to \w{7}\./);
+      const files = JSON.parse(values.parts).flatMap((row) => row.files.split(','));
+      assert.deepEqual(files.sort(), ['headers.spec.ts', 'home.spec.ts', 'sign-out.spec.ts']);
+      assert.equal(github.requests.length, 1);
+      assert.match(
+        github.requests[0].url,
+        /^\/repos\/pirdehi\/xomoni\/actions\/workflows\/ci\.yml\/runs\?branch=main&event=push&status=completed/,
+      );
+      assert.equal(github.requests[0].auth, 'Bearer a-token');
+
+      // When GitHub can't tell, it starts from the push's own before, and says so: here, documentation only.
+      github.close();
+      const failing = await fakeGitHub(500, { message: 'down' });
+      const fallback = await runAsync(cwd, pushed, { GITHUB_TOKEN: 'a-token', GITHUB_API_URL: failing.url });
+      failing.close();
+      assert.equal(fallback.status, 0);
+      assert.match(
+        fallback.stdout,
+        /::warning title=changes::Can't read main's earlier CI runs \(Error: GitHub answered 500\)/,
+      );
+      assert.equal(fallback.values.parts, '[]');
+    } finally {
+      github.close();
       rmSync(cwd, { recursive: true, force: true });
     }
   });

@@ -27,11 +27,12 @@ permissions:
 # (`ci-merge_group-refs/heads/gh-readonly-queue/main/…`) or push to main (`ci-push-refs/heads/main`) shares them, so none of them cancels the release's or the nightly's CI or is cancelled by
 # it (#343). A caller must never take a `ci-` group for itself: GitHub would then cancel one run for the other.
 #
-# On main, every merge has a group of its own, ending in its commit (ADR-0068): each run tests only what its own merge
-# can affect, so a merge's run that a later one cancelled or replaced would leave that merge untested. Each run goes to
-# its end (#660), and its parts are capped (max-parallel) so pull requests keep most of the runners.
+# On main, a new push never cancels the run in progress (#660): the run goes on to the end, and the newest push waits
+# behind it, pending, taking no runner; a later push replaces the pending one. Nothing goes untested: each run on main
+# tests what the commits since the previous tested run can affect (ADR-0068, `changes`), so the next run covers a merge
+# whose run was replaced. One run at a time, with its parts capped (max-parallel), leaves pull requests most runners.
 concurrency:
-  group: ci-${{ github.event_name }}-${{ github.ref }}${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') && format('-{0}', github.sha) || '' }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
 
 jobs:
@@ -178,6 +179,10 @@ jobs:
     name: changes
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      # On a push to main, to find the commit main's previous CI run tested (ADR-0068).
+      actions: read
     outputs:
       parts: ${{ steps.plan.outputs.parts }}
       edge-parts: ${{ steps.plan.outputs.edge-parts }}
@@ -201,6 +206,9 @@ jobs:
           node-version: 22
       - name: Browser tests this run needs
         id: plan
+        env:
+          # Read-only, and only for a push, where it reads main's earlier CI runs; a pull request's run gets none.
+          GITHUB_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
         run: node tooling/ci-changes.mjs
 
   # The website, built once for every website shard in both browsers (#590, #649), with the variables the browser tests

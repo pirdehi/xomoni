@@ -20,6 +20,7 @@ import { join } from 'node:path';
 import {
   E2E_LABEL,
   MAIN,
+  lastTested,
   PULL_REQUEST,
   outputs,
   plan,
@@ -45,18 +46,62 @@ function eventFile() {
   }
 }
 
+/** Whether `sha` is an ancestor of `after` in this checkout's history. */
+function isAncestorOf(after) {
+  return (sha) => {
+    try {
+      execFileSync('git', ['merge-base', '--is-ancestor', sha, after], { stdio: 'ignore' });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+}
+
 /**
- * The files the pull request changes since it left its base, or the push to main changes, or null, with a warning,
- * when git can't tell.
+ * Where a push to main's range starts (ADR-0068): the commit main's previous CI run tested, from GitHub's API with the
+ * job's read-only token (GITHUB_TOKEN), so the merges whose own runs were replaced while they waited are tested too.
+ * When the API can't tell, the push's own `before`, with a warning: the nightly run then covers the rest.
  */
-function changedFiles(mode, payload) {
+async function mainBase({ before, after }) {
+  const { GITHUB_TOKEN: token, GITHUB_API_URL: api = 'https://api.github.com', GITHUB_REPOSITORY: repo } = process.env;
+  try {
+    if (!token || !repo) throw new Error('GITHUB_TOKEN or GITHUB_REPOSITORY is not set');
+    const url = `${api}/repos/${repo}/actions/workflows/ci.yml/runs?branch=main&event=push&status=completed&per_page=30`;
+    const response = await fetch(url, {
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' },
+    });
+    if (!response.ok) throw new Error(`GitHub answered ${String(response.status)}`);
+    const { workflow_runs: runs } = await response.json();
+    const base = lastTested(runs, after, isAncestorOf(after));
+    if (base) {
+      console.log(`From the commit main's previous CI run tested, ${base.slice(0, 7)}, to ${after.slice(0, 7)}.`);
+      return base;
+    }
+    console.log(
+      `::notice title=changes::No earlier tested run on main: from the push's own before, ${before.slice(0, 7)}.`,
+    );
+  } catch (error) {
+    console.log(
+      `::warning title=changes::Can't read main's earlier CI runs (${String(error)}); from the push's own before.`,
+    );
+  }
+  return before;
+}
+
+/**
+ * The files the pull request changes since it left its base, or main changed since its previous tested run, or null,
+ * with a warning, when git can't tell.
+ */
+async function changedFiles(mode, payload) {
   try {
     // Three dots: what the pull request changes since it left its base, whatever landed on the base since. Two for a
-    // push: what the merged commits change.
-    const range =
-      mode === MAIN
-        ? (({ before, after }) => `${before}..${after}`)(pushCommits(payload))
-        : (({ base, head }) => `${base}...${head}`)(pullRequestCommits(payload));
+    // push: what main's commits change since the last tested one.
+    let range;
+    if (mode === MAIN) {
+      const pushed = pushCommits(payload);
+      range = `${await mainBase(pushed)}..${pushed.after}`;
+    } else range = (({ base, head }) => `${base}...${head}`)(pullRequestCommits(payload));
     const diff = execFileSync('git', ['diff', '--name-only', '--no-renames', '-z', range], {
       encoding: 'utf8',
       maxBuffer: 64 * 1024 * 1024,
@@ -88,7 +133,7 @@ const files =
     ? null
     : given !== -1
       ? (process.argv[given + 1] ?? '').split(',').filter(Boolean)
-      : changedFiles(mode, payload);
+      : await changedFiles(mode, payload);
 const labels = (payload?.pull_request?.labels ?? []).map((label) => (typeof label === 'string' ? label : label?.name));
 const optIn = mode === PULL_REQUEST && (labels.includes(E2E_LABEL) || process.argv.includes('--e2e'));
 const graph = buildGraph(readWebTree(process.cwd()));

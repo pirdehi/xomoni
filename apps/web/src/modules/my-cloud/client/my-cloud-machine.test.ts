@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import type { CloudFile, FilesPage } from '../domain/files';
 import {
+  FIRST_FILES,
+  type FilesState,
   type MyCloudEvent,
   type MyCloudState,
   type MyCloudView,
+  canReadMore,
   initialMyCloudState,
   myCloudReducer,
 } from './my-cloud-machine';
@@ -39,6 +43,10 @@ const ALL_EVENTS: MyCloudEvent[] = [
   { type: 'disconnect-start' },
   { type: 'disconnected', loggedOut: true },
   { type: 'disconnect-failed', loggedOut: true },
+  { type: 'files-start' },
+  { type: 'files-page', page: { files: [], next: null } },
+  { type: 'files-failed', problem: { kind: 'network' } },
+  { type: 'files-ended' },
   { type: 'closed' },
 ];
 
@@ -126,7 +134,7 @@ describe('choosing a passphrase (#698)', () => {
   it('waits while locking and saving, then is connected with a kept session', () => {
     const saving = run(passphrase, { type: 'save-start' });
     expect(saving.view).toEqual({ step: 'passphrase', busy: true, problem: null });
-    expect(connected).toEqual({ saved: true, view: { step: 'connected', busy: false } });
+    expect(connected).toEqual({ saved: true, view: { step: 'connected', busy: false, files: FIRST_FILES } });
   });
 
   it('says why saving failed, and lets the person try again', () => {
@@ -142,7 +150,10 @@ describe('unlocking (#698)', () => {
   it('waits while unlocking, then is connected', () => {
     const unlocking = run(unlock, { type: 'unlock-start' });
     expect(unlocking.view).toEqual({ step: 'unlock', busy: true, problem: null, notice: null });
-    expect(run(unlocking, { type: 'unlocked' })).toEqual({ saved: true, view: { step: 'connected', busy: false } });
+    expect(run(unlocking, { type: 'unlocked' })).toEqual({
+      saved: true,
+      view: { step: 'connected', busy: false, files: FIRST_FILES },
+    });
   });
 
   it('stays on the form with the problem the person can act on', () => {
@@ -195,7 +206,7 @@ describe('connected (#698)', () => {
 
   it('disconnects to the introduction, saying whether Telegram ended the session', () => {
     const disconnecting = run(connected, { type: 'disconnect-start' });
-    expect(disconnecting.view).toEqual({ step: 'connected', busy: true });
+    expect(disconnecting.view).toEqual({ step: 'connected', busy: true, files: { ...FIRST_FILES, loading: false } });
     expect(run(disconnecting, { type: 'lock' })).toBe(disconnecting);
     expect(run(disconnecting, { type: 'disconnected', loggedOut: true })).toEqual({
       saved: false,
@@ -217,6 +228,115 @@ describe('connected (#698)', () => {
       step: 'intro',
       notice: 'disconnected',
     });
+  });
+});
+
+/** A file with `id`, as Telegram's adapter gives it. */
+function file(id: number): CloudFile {
+  return {
+    id,
+    name: `file-${String(id)}.pdf`,
+    size: id * 100,
+    mime: 'application/pdf',
+    kind: 'pdf',
+    date: '2026-12-14T09:05:00Z',
+  };
+}
+
+/** `count` files from `top` down, as a page holds them, newest first. */
+function files(top: number, count: number): CloudFile[] {
+  return Array.from({ length: count }, (_, index) => file(top - index));
+}
+
+/** The files state of `state`, which must be connected. */
+function filesOf(state: MyCloudState): FilesState {
+  if (state.view.step !== 'connected') throw new Error(`not connected: ${state.view.step}`);
+  return state.view.files;
+}
+
+const page = (list: CloudFile[], next: number | null): MyCloudEvent => ({
+  type: 'files-page',
+  page: { files: list, next } satisfies FilesPage,
+});
+
+describe('the files (#699)', () => {
+  it('opens a connection reading its first page, which is neither listed nor empty yet', () => {
+    expect(filesOf(connected)).toEqual({ files: [], next: null, loaded: false, loading: true, problem: null });
+    expect(canReadMore(filesOf(connected))).toBe(false);
+  });
+
+  it('lists a page, then adds the next one after it, newest first, and stops at the end', () => {
+    const first = run(connected, { type: 'files-start' }, page(files(120, 50), 71));
+    expect(filesOf(first)).toMatchObject({ next: 71, loaded: true, loading: false, problem: null });
+    expect(filesOf(first).files.map((f) => f.id)[0]).toBe(120);
+    expect(canReadMore(filesOf(first))).toBe(true);
+    const loadingMore = run(first, { type: 'files-start' });
+    expect(filesOf(loadingMore).loading).toBe(true);
+    expect(canReadMore(filesOf(loadingMore))).toBe(false);
+    const second = run(loadingMore, page(files(70, 50), 21));
+    const last = run(second, { type: 'files-start' }, page(files(20, 20), null));
+    const ids = filesOf(last).files.map((f) => f.id);
+    expect(ids).toHaveLength(120);
+    expect(ids).toEqual([...ids].sort((a, b) => b - a));
+    expect(filesOf(last).next).toBeNull();
+    expect(canReadMore(filesOf(last))).toBe(false);
+  });
+
+  it('lists a file only once when a page repeats it, or holds it twice', () => {
+    const first = run(connected, page(files(10, 5), 6));
+    const twice = run(first, { type: 'files-start' }, page([file(6), file(6), file(7), file(5)], null));
+    expect(filesOf(twice).files.map((f) => f.id)).toEqual([10, 9, 8, 7, 6, 5]);
+  });
+
+  it('is empty once a last page holds no file', () => {
+    expect(filesOf(run(connected, page([], null)))).toEqual({
+      files: [],
+      next: null,
+      loaded: true,
+      loading: false,
+      problem: null,
+    });
+  });
+
+  it('keeps what is listed when a read fails, says why, and clears the problem when it reads again', () => {
+    const first = run(connected, page(files(60, 50), 10));
+    for (const problem of [{ kind: 'network' }, { kind: 'flood', waitSeconds: 90 }] as const) {
+      const failed = run(first, { type: 'files-start' }, { type: 'files-failed', problem });
+      expect(filesOf(failed)).toMatchObject({ problem, loading: false, next: 10 });
+      expect(filesOf(failed).files).toHaveLength(50);
+      expect(canReadMore(filesOf(failed))).toBe(false);
+      expect(filesOf(run(failed, { type: 'files-start' }))).toMatchObject({ problem: null, loading: true });
+    }
+  });
+
+  it('fails a first page with nothing listed', () => {
+    const failed = run(connected, { type: 'files-failed', problem: { kind: 'network' } });
+    expect(filesOf(failed)).toMatchObject({ files: [], loaded: false, loading: false, problem: { kind: 'network' } });
+  });
+
+  it('goes back to the introduction, the copy deleted, when Telegram ended the session', () => {
+    expect(run(connected, { type: 'files-ended' })).toEqual({ saved: false, view: { step: 'intro', notice: 'ended' } });
+  });
+
+  it('drops the list when locked, even while a page is read, and a late page changes nothing', () => {
+    const listed = run(connected, page(files(10, 10), 1), { type: 'files-start' });
+    const locked = run(listed, { type: 'lock' });
+    expect(locked).toEqual({ saved: true, view: { step: 'unlock', busy: false, problem: null, notice: 'locked' } });
+    expect(run(locked, page(files(1, 1), null))).toBe(locked);
+    expect(run(locked, { type: 'files-failed', problem: { kind: 'network' } })).toBe(locked);
+  });
+
+  it('stops the reading when disconnecting: a late page or failure isn’t taken, and reading can’t start', () => {
+    const disconnecting = run(connected, { type: 'disconnect-start' });
+    expect(run(disconnecting, page(files(3, 3), null))).toBe(disconnecting);
+    expect(run(disconnecting, { type: 'files-failed', problem: { kind: 'network' } })).toBe(disconnecting);
+    expect(run(disconnecting, { type: 'files-start' })).toBe(disconnecting);
+    expect(run(disconnecting, { type: 'files-ended' })).toBe(disconnecting);
+  });
+
+  it('takes no page it didn’t ask for', () => {
+    const listed = run(connected, page(files(10, 10), 1));
+    expect(run(listed, page(files(1, 1), null))).toBe(listed);
   });
 });
 
@@ -244,7 +364,17 @@ describe('late answers (#698)', () => {
     password: ['ask-password', 'password-sent', 'signed-in', 'sign-in-failed', 'cancel', 'closed'],
     passphrase: ['save-start', 'saved', 'save-failed', 'cancel', 'closed'],
     unlock: ['connect', 'unlock-start', 'unlocked', 'unlock-failed'],
-    connected: ['lock', 'disconnect-start', 'disconnected', 'disconnect-failed', 'closed'],
+    connected: [
+      'lock',
+      'disconnect-start',
+      'disconnected',
+      'disconnect-failed',
+      'files-start',
+      'files-page',
+      'files-failed',
+      'files-ended',
+      'closed',
+    ],
     'disconnect-failed': ['disconnect-start', 'disconnected', 'disconnect-failed'],
   };
   const failed = run(connected, { type: 'disconnect-failed', loggedOut: false });

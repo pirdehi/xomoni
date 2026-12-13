@@ -5,6 +5,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FAKE_SESSION, fakeCloud, fakeConnector, fakeLock, fakeVault } from '@test/fakes/my-cloud';
+import { ListFilesError } from '../domain/files';
 import type { MyCloudConnection } from '../domain/settings';
 import type { MyCloudServices } from '../client/use-my-cloud';
 import { myCloudServices } from '../client/services';
@@ -14,6 +15,7 @@ import {
   CONNECTED,
   DISCONNECT_DIALOG,
   DISCONNECT_FAILED,
+  FILES,
   INTRO,
   NOTICES,
   NOT_AFFILIATED,
@@ -315,7 +317,7 @@ describe('choosing a passphrase (#698)', () => {
     await focusedOn(CONNECTED.heading);
     expect(page.lock.lock).toHaveBeenCalledWith(FAKE_SESSION, PASS, USER);
     expect(page.vault.save).toHaveBeenCalledWith('envelope-1');
-    expect(screen.getByTestId('my-cloud-status')).toHaveTextContent(CONNECTED.status);
+    await waitFor(() => expect(screen.getByTestId('my-cloud-status')).toHaveTextContent(FILES.empty));
   });
 
   it('says how long it must be, and saves nothing', async () => {
@@ -527,14 +529,49 @@ describe('unlocking a kept session (#698)', () => {
 });
 
 describe('connected (#698)', () => {
-  it('says it is connected, and holds the place of the files without inventing any', async () => {
+  it('says it is connected, reads the files, and with none says so without inventing any', async () => {
     const page = await setup();
-    await connect(page);
+    const cloud = await connect(page);
     expect(screen.getByText(CONNECTED.text)).toBeInTheDocument();
-    const files = screen.getByRole('region', { name: CONNECTED.filesHeading });
-    expect(within(files).getByText(CONNECTED.filesNext)).toBeInTheDocument();
+    const files = screen.getByRole('region', { name: FILES.heading });
+    expect(await within(files).findByText(FILES.empty)).toBeInTheDocument();
+    expect(cloud.listFiles).toHaveBeenCalledExactlyOnceWith(null);
     expect(files.querySelectorAll('li, table, img, time, a')).toHaveLength(0);
     expect(files.textContent).not.toMatch(/\d/);
+    expect(within(files).queryByRole('button', { name: FILES.more })).not.toBeInTheDocument();
+  });
+
+  it('lists the files it read once unlocked, with Show more while more follow', async () => {
+    const page = await setup({ saved: true });
+    const cloud = fakeCloud();
+    cloud.listFiles.mockResolvedValueOnce({
+      files: [
+        { id: 3, name: 'plan.pdf', size: 2048, mime: 'application/pdf', kind: 'pdf', date: '2026-12-14T09:05:00Z' },
+      ],
+      next: 3,
+    });
+    page.telegram.resumeWith({ ok: true, cloud });
+    await unlockWith(PASS);
+    const list = await screen.findByRole('list', { name: FILES.heading });
+    expect(within(list).getByText('plan.pdf')).toBeInTheDocument();
+    cloud.listFiles.mockResolvedValueOnce({ files: [], next: null });
+    await userEvent.click(screen.getByRole('button', { name: FILES.more }));
+    expect(await screen.findByText(FILES.end)).toBeInTheDocument();
+    expect(cloud.listFiles).toHaveBeenLastCalledWith(3);
+    expect(screen.getByTestId('my-cloud-status')).toHaveTextContent(FILES.listed(1, true));
+  });
+
+  it('when reading the files finds the session ended in Telegram, deletes the copy and offers to connect again', async () => {
+    const page = await setup({ saved: true });
+    const cloud = fakeCloud();
+    cloud.listFiles.mockRejectedValueOnce(new ListFilesError({ kind: 'session-ended' }));
+    page.telegram.resumeWith({ ok: true, cloud });
+    await unlockWith(PASS);
+    await focusedOn(INTRO.heading);
+    expect(screen.getByText(NOTICES.ended)).toBeInTheDocument();
+    expect(page.vault.forget).toHaveBeenCalledTimes(1);
+    expect(page.state.envelope).toBeNull();
+    expect(screen.getByRole('button', { name: INTRO.connect })).toBeInTheDocument();
   });
 
   it('Lock closes the connection, keeps the session, and asks for the passphrase again', async () => {
@@ -750,8 +787,16 @@ describe('the live region (#698)', () => {
     expect(statusText({ step: 'passphrase', busy: true, problem: null })).toBe(PASSPHRASE.saving);
     expect(statusText({ step: 'unlock', busy: false, problem: null, notice: null })).toBe('');
     expect(statusText({ step: 'unlock', busy: true, problem: null, notice: null })).toBe(UNLOCK.unlocking);
-    expect(statusText({ step: 'connected', busy: false })).toBe(CONNECTED.status);
-    expect(statusText({ step: 'connected', busy: true })).toBe(CONNECTED.disconnecting);
+    const reading = { files: [], next: null, loaded: false, loading: true, problem: null };
+    expect(statusText({ step: 'connected', busy: false, files: reading })).toBe(`${CONNECTED.status} ${FILES.loading}`);
+    expect(statusText({ step: 'connected', busy: true, files: reading })).toBe(CONNECTED.disconnecting);
+    const failed = { ...reading, loading: false, problem: { kind: 'network' } } as const;
+    expect(statusText({ step: 'connected', busy: false, files: failed })).toBe(CONNECTED.status);
+    const empty = { ...reading, loading: false, loaded: true };
+    expect(statusText({ step: 'connected', busy: false, files: empty })).toBe(FILES.empty);
+    const one = { ...empty, files: [{ id: 1, name: 'a', size: 1, mime: '', kind: 'other', date: '' }] } as const;
+    expect(statusText({ step: 'connected', busy: false, files: { ...one, next: 1 } })).toBe(FILES.listed(1, false));
+    expect(statusText({ step: 'connected', busy: false, files: { ...one, loading: true } })).toBe(FILES.loadingMore);
     expect(statusText({ step: 'disconnect-failed', loggedOut: true, busy: false })).toBe('');
   });
 });

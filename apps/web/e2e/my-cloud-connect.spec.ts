@@ -1,10 +1,37 @@
-import type { BrowserContext, Locator, Page, Route } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { existingAccount, rest } from './support/brand';
 import { PASSWORD, passwordInput, signInToDashboard } from './support/flows';
 import { hydrated } from './support/hydration';
 import { apiSignIn } from './support/two-factor';
 import { expect, test } from './support/test';
+import {
+  PASSPHRASE,
+  FAKE_STORAGE,
+  fakeTelegram,
+  steer,
+  scanNow,
+  heading,
+  intro,
+  qrStep,
+  passwordStep,
+  passphraseStep,
+  unlockStep,
+  connected,
+  qrCode,
+  alert,
+  openCloud,
+  startConnect,
+  choosePassphrase,
+  connect,
+  unlock,
+  person,
+  rowOf,
+  fakeMemory,
+  failServerActions,
+  tabTo,
+  overflow,
+  keptInBrowser,
+} from './support/my-cloud';
 
 // My Cloud: connect Telegram behind two locks (#698, docs/scenarios/698-my-cloud-connect.md, ADR-0067), against the
 // local stack, with the in-memory Telegram that XOMONI_E2E_FAKE_TELEGRAM=1 selects (e2e/support/site-env.ts): no test
@@ -14,181 +41,9 @@ import { expect, test } from './support/test';
 // issued in the page's own storage, as Telegram's servers would. Rows are read with the tests' service role only to
 // prove what was saved, changed or deleted. Each lock and unlock derives the key with 600,000 PBKDF2 rounds.
 
-/** The person's My Cloud passphrase in these tests. */
-const PASSPHRASE = 'blue kettle at dawn';
-
 /** The fake account's cloud password and hint (`FAKE_CLOUD_PASSWORD`, `FAKE_PASSWORD_HINT`). */
 const CLOUD_PASSWORD = 'cloud-pass';
 const CLOUD_HINT = 'the fake hint';
-
-/** The fake Telegram's own storage, where it keeps how many sessions it issued and which ended. */
-const FAKE_STORAGE = 'xomoni-e2e-fake-telegram';
-
-/** What a test can tell the fake Telegram, as `FakeTelegramControl` reads it. */
-interface FakeControl {
-  scan?: 'auto' | 'manual';
-  cloudPassword?: boolean;
-  unreachable?: boolean;
-  sessionsEnded?: boolean;
-}
-
-/** The page's window, with the fake's controls. */
-type FakeWindow = Window & { __xomoniFakeTelegram?: FakeControl & { scanNow?: () => void } };
-
-/** Sets the fake Telegram's controls for every page `page` loads from now on. */
-async function fakeTelegram(page: Page, control: FakeControl): Promise<void> {
-  await page.addInitScript((value) => {
-    (window as FakeWindow).__xomoniFakeTelegram = { ...value };
-  }, control);
-}
-
-/** Changes the fake Telegram's controls in the page as it is. */
-async function steer(page: Page, control: FakeControl): Promise<void> {
-  await page.evaluate((value) => {
-    const fake = window as FakeWindow;
-    fake.__xomoniFakeTelegram = Object.assign(fake.__xomoniFakeTelegram ?? {}, value);
-  }, control);
-}
-
-/** "Scans" the QR code the fake shows while `scan` is `manual`. */
-async function scanNow(page: Page): Promise<void> {
-  await expect
-    .poll(() => page.evaluate(() => typeof (window as FakeWindow).__xomoniFakeTelegram?.scanNow === 'function'))
-    .toBe(true);
-  await page.evaluate(() => (window as FakeWindow).__xomoniFakeTelegram?.scanNow?.());
-}
-
-const heading = (page: Page, name: string) => page.getByRole('heading', { level: 2, name, exact: true });
-const intro = (page: Page) => heading(page, 'Your Telegram Saved Messages, here');
-const qrStep = (page: Page) => heading(page, 'Scan the code with Telegram');
-const passwordStep = (page: Page) => heading(page, 'Your Telegram cloud password');
-const passphraseStep = (page: Page) => heading(page, 'Choose a My Cloud passphrase');
-const unlockStep = (page: Page) => heading(page, 'Unlock My Cloud');
-const connected = (page: Page) => heading(page, 'Connected');
-const qrCode = (page: Page) => page.getByRole('img', { name: 'QR code to sign in to Telegram' });
-const alert = (page: Page) => page.getByRole('main').getByRole('alert');
-
-/** Opens My Cloud, its title shown. */
-async function openCloud(page: Page): Promise<void> {
-  await page.goto('/brand/cloud');
-  await expect(page.getByRole('heading', { level: 1, name: 'My Cloud' })).toBeVisible();
-}
-
-/** Chooses *Connect Telegram* once React drives it. */
-async function startConnect(page: Page): Promise<void> {
-  await (await hydrated(page.getByRole('button', { name: 'Connect Telegram', exact: true }))).click();
-}
-
-/** Types a passphrase and its confirmation, and submits them. */
-async function choosePassphrase(page: Page, passphrase: string, confirm = passphrase): Promise<void> {
-  await expect(passphraseStep(page)).toBeVisible();
-  await passwordInput(page, 'Passphrase').fill(passphrase);
-  await passwordInput(page, 'Confirm passphrase').fill(confirm);
-  await page.getByRole('button', { name: 'Lock and save', exact: true }).click();
-}
-
-/** Connects from the introduction: the QR code (scanned by the fake), the passphrase, connected. */
-async function connect(page: Page, passphrase = PASSPHRASE): Promise<void> {
-  await startConnect(page);
-  await choosePassphrase(page, passphrase);
-  await expect(connected(page)).toBeVisible();
-}
-
-/** Types a passphrase into the unlock form and submits it. */
-async function unlock(page: Page, passphrase: string): Promise<void> {
-  await expect(unlockStep(page)).toBeVisible();
-  const field = await hydrated(passwordInput(page, 'Passphrase'));
-  await field.fill(passphrase);
-  await page.getByRole('button', { name: 'Unlock', exact: true }).click();
-}
-
-/** A signed-in person on My Cloud, with the fake Telegram set to `control`; their id and email. */
-async function person(page: Page, label: string, control: FakeControl = {}) {
-  await fakeTelegram(page, control);
-  const account = await existingAccount(page, `cloud-${label}`);
-  await openCloud(page);
-  return account;
-}
-
-/** The person's sealed row, read with the tests' service role, or null. */
-async function rowOf(userId: string): Promise<{ sealed: string; key_version: number; updated_at: string } | null> {
-  const rows = await rest<{ sealed: string; key_version: number; updated_at: string }[]>(
-    `my_cloud_sessions?user_id=eq.${userId}&select=sealed,key_version,updated_at`,
-    { method: 'GET' },
-  );
-  return rows[0] ?? null;
-}
-
-/** The fake Telegram's memory in this page: the sessions it issued and those ended. */
-async function fakeMemory(page: Page): Promise<{ issued: number; ended: string[] }> {
-  return page.evaluate(
-    (key) => JSON.parse(localStorage.getItem(key) ?? '{"issued":0,"ended":[]}') as { issued: number; ended: string[] },
-    FAKE_STORAGE,
-  );
-}
-
-/** Fails every Server Action the page posts while `on()` is true, as a network gone would. */
-async function failServerActions(page: Page, on: () => boolean): Promise<void> {
-  await page.route('**/brand/cloud', (route: Route) => {
-    const request = route.request();
-    if (on() && request.method() === 'POST' && request.headers()['next-action'])
-      return route.abort('internetdisconnected');
-    return route.continue();
-  });
-}
-
-/** Presses Tab until `target` has the focus, at most `max` times. */
-async function tabTo(page: Page, target: Locator, max = 80): Promise<void> {
-  for (let presses = 1; presses <= max; presses++) {
-    await page.keyboard.press('Tab');
-    if (await target.evaluate((element) => element === document.activeElement)) return;
-  }
-  throw new Error('Tab never reached the target');
-}
-
-/** The page's width beyond the screen's: more than 0 scrolls sideways. */
-const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-
-/** Everything the page's origin keeps in the browser: localStorage, sessionStorage, IndexedDB and cookies, as text. */
-async function keptInBrowser(page: Page, context: BrowserContext): Promise<string> {
-  const stored = await page.evaluate(async () => {
-    const dump = (storage: Storage) =>
-      Object.fromEntries(Object.keys(storage).map((key) => [key, storage.getItem(key)]));
-    const databases: Record<string, unknown> = {};
-    for (const info of await indexedDB.databases()) {
-      if (!info.name) continue;
-      const name = info.name;
-      databases[name] = await new Promise((resolve) => {
-        const opening = indexedDB.open(name);
-        opening.onerror = () => resolve('unreadable');
-        opening.onsuccess = () => {
-          const db = opening.result;
-          const stores = [...db.objectStoreNames];
-          if (stores.length === 0) {
-            db.close();
-            resolve({});
-            return;
-          }
-          const tx = db.transaction(stores, 'readonly');
-          const out: Record<string, unknown> = {};
-          for (const store of stores) {
-            const all = tx.objectStore(store).getAll();
-            all.onsuccess = () => {
-              out[store] = all.result;
-            };
-          }
-          tx.oncomplete = () => {
-            db.close();
-            resolve(out);
-          };
-        };
-      });
-    }
-    return { local: dump(localStorage), session: dump(sessionStorage), databases };
-  });
-  const cookies = (await context.cookies()).map((cookie) => `${cookie.name}=${cookie.value}`);
-  return JSON.stringify({ ...stored, cookies });
-}
 
 test.describe('My Cloud: connect Telegram behind two locks (#698)', { tag: ['@task-698'] }, () => {
   test('S698-01 connecting by QR code and a passphrase saves one sealed row, holding neither', async ({ page }) => {
@@ -509,13 +364,16 @@ test.describe('My Cloud: connect Telegram behind two locks (#698)', { tag: ['@ta
     await expect(page.getByRole('region', { name: 'Your files' })).toHaveCount(0);
   });
 
-  test('S698-20 connected: the place for the files says they come next, with no sample file', async ({ page }) => {
-    await person(page, 'files-next');
+  test('S698-20 connected with no file in Saved Messages: the files say there are none yet, with no sample file', async ({
+    page,
+  }) => {
+    await person(page, 'files-none', { savedMessages: [{ kind: 'text' }] });
     await connect(page);
     const files = page.getByRole('region', { name: 'Your files' });
-    await expect(files).toContainText('Your files arrive in the next step of My Cloud.');
+    await expect(files).toContainText('No files in your Saved Messages yet');
     for (const role of ['listitem', 'table', 'img', 'link', 'row'] as const)
       await expect(files.getByRole(role), role).toHaveCount(0);
+    await expect(files.getByRole('button', { name: 'Show more', exact: true })).toHaveCount(0);
     expect(await files.innerText()).not.toMatch(/\d/);
   });
 

@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { QrSignInHandlers } from '../application/ports';
-import { RESUME_TIMEOUT_MS, mtcuteConnector } from './mtcute-telegram';
+import { FILES_PER_PAGE, FOLDER_INDEX_NAME, ListFilesError, type CloudFile } from '../domain/files';
+import { HISTORY_PAGE, HISTORY_REQUESTS_PER_CALL } from './files-paging';
+import { FLOOD_WAIT_MAX_SECONDS, RESUME_TIMEOUT_MS, mtcuteConnector } from './mtcute-telegram';
 
 // mtcute is replaced by a scripted client: these tests never open a connection to Telegram.
 const h = vi.hoisted(() => {
@@ -15,6 +17,9 @@ const h = vi.hoisted(() => {
     logOutFails: boolean;
     premium: boolean;
   };
+
+  /** A message as the adapter reads it from mtcute: id, date and media (or null for text). */
+  type FakeMessage = { id: number; date: Date; media: Record<string, unknown> | null };
 
   class RpcLikeError extends Error {
     constructor(
@@ -104,6 +109,15 @@ const h = vi.hoisted(() => {
       return {};
     }
 
+    async getHistory(peer: unknown, params: { offset: { id: number; date: number }; limit: number }) {
+      this.calls.push('getHistory');
+      state.historyCalls.push({ peer, offsetId: params.offset.id, limit: params.limit });
+      const error = state.historyErrors.shift();
+      if (error) throw error;
+      const below = state.history.filter((message) => params.offset.id === 0 || message.id < params.offset.id);
+      return below.slice(0, params.limit);
+    }
+
     async destroy() {
       this.calls.push('destroy');
       this.destroyed += 1;
@@ -115,12 +129,25 @@ const h = vi.hoisted(() => {
     script: {} as Script,
     RpcLikeError,
     FakeStorage,
+    /** Saved Messages, newest first. */
+    history: [] as FakeMessage[],
+    /** Errors the next history requests throw, in order. */
+    historyErrors: [] as Error[],
+    historyCalls: [] as { peer: unknown; offsetId: number; limit: number }[],
     reset() {
       state.clients.length = 0;
+      state.history = [];
+      state.historyErrors = [];
+      state.historyCalls = [];
       state.script = { signIn: 'success', getMe: 'ok', importFails: false, logOutFails: false, premium: false };
     },
   };
-  return { state, FakeBase, FakeClient, FakeStorage };
+  class FloodError extends RpcLikeError {
+    constructor(readonly seconds: number) {
+      super(420, 'FLOOD_WAIT_%d');
+    }
+  }
+  return { state, FakeBase, FakeClient, FakeStorage, FloodError };
 });
 
 vi.mock('@mtcute/web', () => ({
@@ -312,6 +339,304 @@ describe('mtcuteConnector: the cloud', () => {
     await cloud.close();
     expect(client().calls).not.toContain('logOut');
     expect(client().destroyed).toBe(1);
+  });
+});
+
+describe('mtcuteConnector: listFiles', () => {
+  const DATE = new Date('2026-12-14T09:05:00Z');
+  const doc = (fileName: string | null, mimeType = 'application/octet-stream', fileSize = 1000) => ({
+    type: 'document',
+    fileName,
+    mimeType,
+    fileSize,
+  });
+  /** A Saved Messages history, newest first: message `id` holds `media(id)`. */
+  function history(ids: number[], media: (id: number) => Record<string, unknown> | null) {
+    state.history = [...ids].sort((a, b) => b - a).map((id) => ({ id, date: DATE, media: media(id) }));
+  }
+  const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+  async function cloud(sleep = vi.fn((_ms: number) => Promise.resolve())) {
+    const result = await mtcuteConnector(SETTINGS, { sleep }).resume('s');
+    if (!result.ok) throw new Error('resume failed');
+    return { cloud: result.cloud, sleep };
+  }
+
+  /** Every page from the newest to the end, as one list, checking each page's size. */
+  async function everything(listing: Awaited<ReturnType<typeof cloud>>['cloud']) {
+    const all: CloudFile[] = [];
+    let cursor: number | null = null;
+    for (let call = 0; call < 100; call += 1) {
+      const page = await listing.listFiles(cursor);
+      expect(page.files.length).toBeLessThanOrEqual(FILES_PER_PAGE);
+      all.push(...page.files);
+      if (page.next === null) return all;
+      cursor = page.next;
+    }
+    throw new Error('listFiles never ended');
+  }
+
+  it('maps each kind of file message, newest first', async () => {
+    state.history = [
+      { id: 9, date: DATE, media: { type: 'photo', fileSize: 2048 } },
+      {
+        id: 8,
+        date: DATE,
+        media: {
+          type: 'video',
+          isAnimation: false,
+          isRound: false,
+          fileName: 'trip.mp4',
+          mimeType: 'video/mp4',
+          fileSize: 5,
+        },
+      },
+      {
+        id: 7,
+        date: DATE,
+        media: { type: 'video', isAnimation: false, isRound: true, fileName: null, mimeType: 'video/mp4', fileSize: 6 },
+      },
+      {
+        id: 6,
+        date: DATE,
+        media: {
+          type: 'video',
+          isAnimation: true,
+          isRound: false,
+          fileName: 'cat.mp4',
+          mimeType: 'video/mp4',
+          fileSize: 7,
+        },
+      },
+      { id: 5, date: DATE, media: { type: 'audio', fileName: 'song.mp3', mimeType: 'audio/mpeg', fileSize: 8 } },
+      { id: 4, date: DATE, media: { type: 'voice', fileName: null, mimeType: 'audio/ogg', fileSize: 9 } },
+      { id: 3, date: DATE, media: doc('report.pdf', 'application/pdf', 10) },
+      { id: 2, date: DATE, media: doc('', 'application/zip', 11) },
+      { id: 1, date: DATE, media: { type: 'document', fileName: 'no-size.txt', mimeType: 'text/plain' } },
+    ];
+    const { cloud: listing } = await cloud();
+    const page = await listing.listFiles(null);
+    expect(page.next).toBeNull();
+    expect(page.files).toEqual<CloudFile[]>([
+      {
+        id: 9,
+        name: 'Photo 2026-12-14 09.05',
+        size: 2048,
+        mime: 'image/jpeg',
+        kind: 'picture',
+        date: DATE.toISOString(),
+      },
+      { id: 8, name: 'trip.mp4', size: 5, mime: 'video/mp4', kind: 'video', date: DATE.toISOString() },
+      { id: 7, name: 'Video 2026-12-14 09.05', size: 6, mime: 'video/mp4', kind: 'video', date: DATE.toISOString() },
+      { id: 6, name: 'cat.mp4', size: 7, mime: 'video/mp4', kind: 'video', date: DATE.toISOString() },
+      { id: 5, name: 'song.mp3', size: 8, mime: 'audio/mpeg', kind: 'audio', date: DATE.toISOString() },
+      {
+        id: 4,
+        name: 'Voice message 2026-12-14 09.05',
+        size: 9,
+        mime: 'audio/ogg',
+        kind: 'audio',
+        date: DATE.toISOString(),
+      },
+      { id: 3, name: 'report.pdf', size: 10, mime: 'application/pdf', kind: 'pdf', date: DATE.toISOString() },
+      {
+        id: 2,
+        name: 'File 2026-12-14 09.05',
+        size: 11,
+        mime: 'application/zip',
+        kind: 'other',
+        date: DATE.toISOString(),
+      },
+      { id: 1, name: 'no-size.txt', size: 0, mime: 'text/plain', kind: 'text', date: DATE.toISOString() },
+    ]);
+  });
+
+  it('names a GIF without a name as a GIF', async () => {
+    history([1], () => ({
+      type: 'video',
+      isAnimation: true,
+      isRound: false,
+      fileName: null,
+      mimeType: 'video/mp4',
+      fileSize: 1,
+    }));
+    const { cloud: listing } = await cloud();
+    expect((await listing.listFiles(null)).files[0]?.name).toBe('GIF 2026-12-14 09.05');
+  });
+
+  it('skips text and media that are not files, and the folder index', async () => {
+    const notFiles = [
+      'sticker',
+      'contact',
+      'location',
+      'live_location',
+      'venue',
+      'poll',
+      'dice',
+      'webpage',
+      'game',
+      'invoice',
+      'story',
+      'paid_media',
+      'todo',
+      'widget',
+    ];
+    state.history = [
+      { id: 100, date: DATE, media: doc('keep.pdf') },
+      { id: 99, date: DATE, media: null },
+      ...notFiles.map((type, index) => ({ id: 98 - index, date: DATE, media: { type } })),
+      { id: 50, date: DATE, media: doc(FOLDER_INDEX_NAME, 'application/json') },
+      { id: 49, date: DATE, media: doc('XOMONI-MY-CLOUD.json.bak') },
+    ];
+    const { cloud: listing } = await cloud();
+    const page = await listing.listFiles(null);
+    expect(page.files.map((file) => file.id)).toEqual([100, 49]);
+  });
+
+  it('asks only for Saved Messages, 100 messages a request, from the cursor', async () => {
+    history(range(1, 10), (id) => doc(`f${id}.txt`));
+    const { cloud: listing } = await cloud();
+    await listing.listFiles(null);
+    await listing.listFiles(6);
+    expect(state.historyCalls[0]).toEqual({ peer: 'me', offsetId: 0, limit: HISTORY_PAGE });
+    expect(state.historyCalls.every((call) => call.peer === 'me' && call.limit === HISTORY_PAGE)).toBe(true);
+    expect(state.historyCalls.map((call) => call.offsetId)).toContain(6);
+  });
+
+  it('pages 120 files as 50, 50 and 20, with no file twice and none lost', async () => {
+    history(range(1, 120), (id) => doc(`f${id}.txt`));
+    const { cloud: listing } = await cloud();
+    const first = await listing.listFiles(null);
+    expect(first.files.map((file) => file.id)).toEqual(range(71, 120).reverse());
+    expect(first.next).toBe(71);
+    const second = await listing.listFiles(first.next);
+    expect(second.files.map((file) => file.id)).toEqual(range(21, 70).reverse());
+    const third = await listing.listFiles(second.next);
+    expect(third.files.map((file) => file.id)).toEqual(range(1, 20).reverse());
+    expect(third.next).toBeNull();
+  });
+
+  it('keeps the files of one history request that do not fit for the next call', async () => {
+    // 100 files in one history request: the first 50 fit, the next call starts after the 50th.
+    history(range(1, 100), (id) => doc(`f${id}.txt`));
+    const { cloud: listing } = await cloud();
+    const first = await listing.listFiles(null);
+    expect(state.historyCalls).toHaveLength(1);
+    expect(first.files).toHaveLength(FILES_PER_PAGE);
+    expect(first.next).toBe(51);
+    expect(await everything(listing)).toHaveLength(100);
+  });
+
+  it('lists every file exactly once across many pages of mixed messages', async () => {
+    // 1,000 messages: a file in every third, a sticker in every seventh, text otherwise, and the index once.
+    history(range(1, 1000), (id) => {
+      if (id === 500) return doc(FOLDER_INDEX_NAME, 'application/json');
+      if (id % 3 === 0) return doc(`f${id}.bin`);
+      return id % 7 === 0 ? { type: 'sticker' } : null;
+    });
+    const { cloud: listing } = await cloud();
+    const ids = (await everything(listing)).map((file) => file.id);
+    const expected = range(1, 1000)
+      .filter((id) => id % 3 === 0)
+      .reverse();
+    expect(ids).toEqual(expected);
+  });
+
+  it(`reads at most ${HISTORY_REQUESTS_PER_CALL} history requests a call, then says where to go on`, async () => {
+    // 700 text messages and one file at the very bottom.
+    state.history = [
+      ...range(2, 701)
+        .reverse()
+        .map((id) => ({ id, date: DATE, media: null })),
+      { id: 1, date: DATE, media: doc('bottom.txt') },
+    ];
+    const { cloud: listing } = await cloud();
+    const first = await listing.listFiles(null);
+    expect(state.historyCalls).toHaveLength(HISTORY_REQUESTS_PER_CALL);
+    expect(first).toEqual({ files: [], next: 702 - HISTORY_REQUESTS_PER_CALL * HISTORY_PAGE });
+    const second = await listing.listFiles(first.next);
+    expect(second.files.map((file) => file.id)).toEqual([1]);
+    expect(second.next).toBeNull();
+  });
+
+  it('ends with an empty page for an empty Saved Messages', async () => {
+    const { cloud: listing } = await cloud();
+    await expect(listing.listFiles(null)).resolves.toEqual({ files: [], next: null });
+  });
+
+  it('ends exactly at 50 files when they are the last, with one empty page after', async () => {
+    history(range(1, FILES_PER_PAGE), (id) => doc(`f${id}.txt`));
+    const { cloud: listing } = await cloud();
+    const first = await listing.listFiles(null);
+    expect(first.files).toHaveLength(FILES_PER_PAGE);
+    await expect(listing.listFiles(first.next)).resolves.toEqual({ files: [], next: null });
+  });
+
+  it(`sits out a FLOOD_WAIT of up to ${FLOOD_WAIT_MAX_SECONDS} s once, then asks again`, async () => {
+    history([1], () => doc('a.txt'));
+    state.historyErrors = [new h.FloodError(FLOOD_WAIT_MAX_SECONDS)];
+    const { cloud: listing, sleep } = await cloud();
+    await expect(listing.listFiles(null)).resolves.toMatchObject({ files: [{ id: 1 }], next: null });
+    expect(sleep).toHaveBeenCalledWith(FLOOD_WAIT_MAX_SECONDS * 1000);
+  });
+
+  it('says flood, with the wait, for a longer FLOOD_WAIT, without waiting', async () => {
+    state.historyErrors = [new h.FloodError(FLOOD_WAIT_MAX_SECONDS + 1)];
+    const { cloud: listing, sleep } = await cloud();
+    const error = await listing.listFiles(null).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ListFilesError);
+    expect((error as ListFilesError).failure).toEqual({ kind: 'flood', waitSeconds: FLOOD_WAIT_MAX_SECONDS + 1 });
+    expect(sleep).not.toHaveBeenCalled();
+  });
+
+  it('waits only once a call: a second FLOOD_WAIT says flood', async () => {
+    state.historyErrors = [new h.FloodError(5), new h.FloodError(7)];
+    const { cloud: listing, sleep } = await cloud();
+    await expect(listing.listFiles(null)).rejects.toMatchObject({ failure: { kind: 'flood', waitSeconds: 7 } });
+    expect(sleep).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the wait of a flood error mtcute left unparsed', async () => {
+    state.historyErrors = [new h.state.RpcLikeError(420, 'FLOOD_PREMIUM_WAIT_300')];
+    const { cloud: listing } = await cloud();
+    await expect(listing.listFiles(null)).rejects.toMatchObject({ failure: { kind: 'flood', waitSeconds: 300 } });
+  });
+
+  it.each([
+    [401, 'AUTH_KEY_UNREGISTERED'],
+    [401, 'SESSION_REVOKED'],
+    [406, 'AUTH_KEY_DUPLICATED'],
+  ])('says session-ended when Telegram answers %i %s', async (code, text) => {
+    state.historyErrors = [new h.state.RpcLikeError(code, text)];
+    const { cloud: listing } = await cloud();
+    await expect(listing.listFiles(null)).rejects.toMatchObject({ failure: { kind: 'session-ended' } });
+  });
+
+  it('says network for anything else', async () => {
+    for (const error of [
+      new Error('WebSocket closed'),
+      new h.state.RpcLikeError(500, 'INTERNAL'),
+      new h.state.RpcLikeError(400, 'PEER_ID_INVALID'),
+    ]) {
+      state.historyErrors = [error];
+      const { cloud: listing } = await cloud();
+      await expect(listing.listFiles(null)).rejects.toMatchObject({
+        name: 'ListFilesError',
+        failure: { kind: 'network' },
+      });
+    }
+  });
+
+  it('says network when a later history request fails, returning nothing of the first', async () => {
+    history(range(1, 300), () => null);
+    state.historyErrors = [];
+    const { cloud: listing } = await cloud();
+    const getHistory = vi.spyOn(client(), 'getHistory');
+    getHistory.mockImplementationOnce(async (peer, params) => {
+      getHistory.mockRejectedValueOnce(new Error('dropped'));
+      return h.FakeClient.prototype.getHistory.call(client(), peer, params);
+    });
+    await expect(listing.listFiles(null)).rejects.toMatchObject({ failure: { kind: 'network' } });
   });
 });
 

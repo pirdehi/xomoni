@@ -6,7 +6,7 @@
 - **Only Saved Messages.** The Telegram adapter acts only on the person's own chat (`'me'`). A unit test reads its source and fails on any other client method or chat.
 - **Two locks.** The session is locked in the browser with a key from the person's passphrase. The server then seals it again with its own key. Nobody at Xomoni can open it, and the passphrase opens it on any device where the person signs in.
 
-Connecting (#698) is built. The files (#699), saving to `memori` and opening (#700), uploads (#701), folders (#702) and passkeys (#703) follow. Nothing here touches X (ADR-0004, ADR-0006).
+Connecting (#698) and the list of files (#699) are built. Saving to `memori` and opening (#700), uploads (#701), folders (#702) and passkeys (#703) follow. Nothing here touches X (ADR-0004, ADR-0006).
 
 ## Connecting, locking and unlocking
 
@@ -17,6 +17,24 @@ Connecting (#698) is built. The files (#699), saving to `memori` and opening (#7
 5. **Lock** closes the connection in this browser. **Disconnect** logs the session out at Telegram and deletes the row (`forgetMyCloudSession()`). A session ended from Telegram's *Devices* is noticed at the next unlock: the row is deleted and the page offers to connect again. *Delete my brand data* deletes the row too.
 
 The session and the passphrase live only in the page's memory. They are never written to `localStorage`, `sessionStorage`, IndexedDB or cookies, and never logged. mtcute runs on a `MemoryStorage`, because its web default is IndexedDB. The connection closes on `pagehide`.
+
+## The files
+
+Once connected, the page lists the files in Saved Messages (#699): newest first, 50 a page (`FILES_PER_PAGE`), more as the person scrolls or chooses *Show more*.
+
+- **Each row** shows the name, an icon for its kind, the size and the date (`domain/files.ts`).
+- **The kind** comes from Telegram's media type first, then the extension, then the MIME type: picture, video, audio, PDF, document, spreadsheet, presentation, archive, code, text or other.
+- **A file Telegram gives no name**, such as a photo or a voice message, is named by its kind and the time it was sent.
+- **What isn't listed:** text messages, stickers, contacts, locations, polls and the rest, and My Cloud's own folder index (`xomoni-my-cloud.json`, #702).
+
+**How the adapter reads.** It reads the history of `'me'` in pages of 100 messages, at most five a call, so a page of files may be short while more remain. Its cursor is a message id, so no file is read twice or skipped.
+
+**When Telegram pushes back:**
+- If Telegram asks it to wait a minute or less (`FLOOD_WAIT`), it waits once.
+- If Telegram asks for longer, the page says how long and offers *Try again* after it.
+- A session ended from Telegram is forgotten as at unlock.
+
+The list lives only in the page's state. No name, size or date is sent to Xomoni or kept in the browser's storage.
 
 ## The browser policy
 
@@ -44,12 +62,12 @@ These variables are documented in `apps/web/.env.example`. Without them, the pag
 
 | Layer | What |
 | --- | --- |
-| `domain/` | The envelope's format and the passphrase's rules (`envelope.ts`), the settings from the environment (`settings.ts`), the unlock limit (`limits.ts`). Pure. |
-| `application/` | The ports (`ports.ts`). The server's use cases for keeping, opening and forgetting an envelope (`session-vault.ts`). The browser's use cases for locking and saving, unlocking and resuming, and disconnecting, with every failure a named problem (`connect.ts`). |
-| `infrastructure/` | Telegram through mtcute (`mtcute-telegram.ts`), loaded lazily (`load-telegram.ts`). The fake Telegram (`fake-telegram.ts`). The person's lock (`session-lock.ts`, WebCrypto). The server's lock (`seal.ts`, `node:crypto`). The rows (`supabase-sessions.ts`). |
+| `domain/` | The files, their kinds, fallback names and sizes, and the listing's failures (`files.ts`). The envelope's format and the passphrase's rules (`envelope.ts`), the settings from the environment (`settings.ts`), the unlock limit (`limits.ts`). Pure. |
+| `application/` | The ports (`ports.ts`). The server's use cases for keeping, opening and forgetting an envelope (`session-vault.ts`). The browser's use cases for locking and saving, unlocking and resuming, and disconnecting, with every failure a named problem (`connect.ts`). Reading a page of files, past pages that hold none, with unknown errors as network failures (`files.ts`). |
+| `infrastructure/` | The paging both Telegram adapters share, so the fake pages as the real one does (`files-paging.ts`). Telegram through mtcute (`mtcute-telegram.ts`), loaded lazily (`load-telegram.ts`). The fake Telegram (`fake-telegram.ts`). The person's lock (`session-lock.ts`, WebCrypto). The server's lock (`seal.ts`, `node:crypto`). The rows (`supabase-sessions.ts`). |
 | `server/` | The settings (`config.ts`), the page's state (`page-state.ts`), the Server Actions' work (`vault.ts`) and the actions (`actions.ts`). Save and open answer the site's 404 while `BRAND_BOOK` is off; forget only needs a sign-in, so a person can always remove their data. |
 | `client/` | The page's state machine (`my-cloud-machine.ts`, which never holds a secret), its hook (`use-my-cloud.ts`) and the browser's composition root (`services.ts`). |
-| `ui/` | The page (`my-cloud.tsx`), the QR code drawn as React SVG elements from `uqr`'s matrix, never as HTML (`qr-code.tsx`), and the page's text (`my-cloud-content.ts`). |
+| `ui/` | The page (`my-cloud.tsx`), the list of files with an icon per kind, *Show more* and reading on scroll (`my-cloud-files.tsx`), the QR code drawn as React SVG elements from `uqr`'s matrix, never as HTML (`qr-code.tsx`), and the page's text (`my-cloud-content.ts`). |
 
 ## Tests
 
@@ -68,4 +86,4 @@ The database's rules are proven in `supabase/tests/database/my_cloud.test.sql`:
 - ten unlocks an hour;
 - deleted with the brand data.
 
-The end-to-end scenarios are [698](../../../../../docs/scenarios/698-my-cloud-connect.md), on the fake Telegram. The real adapter is tried by hand with a test account before each release that changes it.
+The end-to-end scenarios are [698](../../../../../docs/scenarios/698-my-cloud-connect.md) and [699](../../../../../docs/scenarios/699-my-cloud-files.md), on the fake Telegram, whose Saved Messages each test fills itself. The real adapter is tried by hand with a test account before each release that changes it.

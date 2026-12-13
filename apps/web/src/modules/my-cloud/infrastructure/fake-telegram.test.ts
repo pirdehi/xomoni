@@ -1,12 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { QrSignInHandlers, TelegramCloud } from '../application/ports';
+import { FILE_KINDS, FILES_PER_PAGE, FOLDER_INDEX_NAME, ListFilesError, type CloudFile } from '../domain/files';
 import {
   FAKE_CLOUD_PASSWORD,
+  FAKE_DEFAULT_SAVED_MESSAGES,
   FAKE_PASSWORD_HINT,
   FAKE_SCAN_DELAY_MS,
   FAKE_TELEGRAM_CONTROL,
   FAKE_TELEGRAM_STORAGE_KEY,
+  fakeFiles,
   fakeTelegramConnector,
+  type FakeMessage,
   type FakeTelegramControl,
   type FakeTelegramStorage,
 } from './fake-telegram';
@@ -207,5 +211,157 @@ describe('fakeTelegramConnector: defaults', () => {
     await expect(cloud.account()).resolves.toEqual({ premium: true });
     await expect(connector.resume(await cloud.exportSession())).resolves.toMatchObject({ ok: true });
     await expect(fakeTelegramConnector().resume(await cloud.exportSession())).resolves.toMatchObject({ ok: false });
+  });
+});
+
+describe('fakeTelegramConnector: listFiles', () => {
+  async function cloudWith(controls: FakeTelegramControl) {
+    const { connector, handlers } = setup(controls);
+    return connector.signInWithQr(handlers);
+  }
+
+  async function everything(cloud: TelegramCloud) {
+    const files: CloudFile[] = [];
+    let cursor: number | null = null;
+    const sizes: number[] = [];
+    for (let call = 0; call < 100; call += 1) {
+      const page = await cloud.listFiles(cursor);
+      sizes.push(page.files.length);
+      files.push(...page.files);
+      if (page.next === null) return { files, sizes };
+      cursor = page.next;
+    }
+    throw new Error('never ended');
+  }
+
+  it('shows a few files of different kinds by default, without the text, sticker or index', async () => {
+    const page = await (await cloudWith({})).listFiles(null);
+    expect(page.next).toBeNull();
+    expect(page.files.map((file) => file.name)).toEqual([
+      'Brand book.pdf',
+      'Photo 2026-12-14 07.05',
+      'Launch teaser.mp4',
+      'Content plan.xlsx',
+      'Voice message 2026-12-11 08.05',
+    ]);
+    expect(page.files.map((file) => file.kind)).toEqual(['pdf', 'picture', 'video', 'spreadsheet', 'audio']);
+    expect(FAKE_DEFAULT_SAVED_MESSAGES.some((m) => m.kind === 'file' && m.name === FOLDER_INDEX_NAME)).toBe(true);
+  });
+
+  it('numbers the messages newest first and lists only files', async () => {
+    const savedMessages: FakeMessage[] = [
+      {
+        kind: 'file',
+        media: 'document',
+        name: 'a.pdf',
+        size: 10,
+        mime: 'application/pdf',
+        date: '2026-12-14T10:00:00Z',
+      },
+      { kind: 'text' },
+      { kind: 'sticker' },
+      { kind: 'contact' },
+      { kind: 'location' },
+      { kind: 'poll' },
+      {
+        kind: 'file',
+        media: 'document',
+        name: FOLDER_INDEX_NAME,
+        size: 1,
+        mime: 'application/json',
+        date: '2026-12-14T09:00:00Z',
+      },
+      { kind: 'file', media: 'voice', size: 20, mime: 'audio/ogg', date: '2026-12-14T09:05:00Z' },
+    ];
+    const page = await (await cloudWith({ savedMessages })).listFiles(null);
+    expect(page).toEqual({
+      files: [
+        { id: 8, name: 'a.pdf', size: 10, mime: 'application/pdf', kind: 'pdf', date: '2026-12-14T10:00:00.000Z' },
+        {
+          id: 1,
+          name: 'Voice message 2026-12-14 09.05',
+          size: 20,
+          mime: 'audio/ogg',
+          kind: 'audio',
+          date: '2026-12-14T09:05:00.000Z',
+        },
+      ],
+      next: null,
+    });
+  });
+
+  it('gives fileCount files as 50, 50 and 20, each once, newest first', async () => {
+    const { files, sizes } = await everything(await cloudWith({ fileCount: 120 }));
+    expect(sizes).toEqual([FILES_PER_PAGE, FILES_PER_PAGE, 20]);
+    expect(files.map((file) => file.id)).toEqual(Array.from({ length: 120 }, (_, i) => 120 - i));
+    expect(new Set(files.map((file) => file.name)).size).toBe(120);
+  });
+
+  it('makes deterministic files of every kind', () => {
+    expect(fakeFiles(24)).toEqual(fakeFiles(24));
+    expect(fakeFiles(0)).toEqual([]);
+    expect(fakeFiles(-3)).toEqual([]);
+  });
+
+  it('covers every kind My Cloud draws within a dozen files', async () => {
+    const page = await (await cloudWith({ fileCount: 12 })).listFiles(null);
+    expect(new Set(page.files.map((file) => file.kind))).toEqual(new Set(FILE_KINDS));
+  });
+
+  it('prefers savedMessages over fileCount', async () => {
+    const page = await (await cloudWith({ savedMessages: [{ kind: 'text' }], fileCount: 5 })).listFiles(null);
+    expect(page).toEqual({ files: [], next: null });
+  });
+
+  it('fails once with listFails, then lists again', async () => {
+    const controls: FakeTelegramControl = { listFails: 'network' };
+    const cloud = await cloudWith(controls);
+    await expect(cloud.listFiles(null)).rejects.toMatchObject({ failure: { kind: 'network' } });
+    expect(controls.listFails).toBeUndefined();
+    await expect(cloud.listFiles(null)).resolves.toMatchObject({ next: null });
+  });
+
+  it.each([
+    ['session-ended', { kind: 'session-ended' }],
+    [{ flood: 120 }, { kind: 'flood', waitSeconds: 120 }],
+  ] as const)('fails as %j', async (failure, expected) => {
+    const cloud = await cloudWith({ listFails: failure });
+    const error = await cloud.listFiles(null).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ListFilesError);
+    expect((error as ListFilesError).failure).toEqual(expected);
+  });
+
+  it('fails every time with listFailsAlways, until it is removed', async () => {
+    const controls: FakeTelegramControl = { listFailsAlways: 'network', listFails: 'session-ended' };
+    const cloud = await cloudWith(controls);
+    for (let i = 0; i < 3; i += 1) {
+      await expect(cloud.listFiles(null)).rejects.toMatchObject({ failure: { kind: 'network' } });
+    }
+    delete controls.listFailsAlways;
+    await expect(cloud.listFiles(null)).rejects.toMatchObject({ failure: { kind: 'session-ended' } });
+    await expect(cloud.listFiles(null)).resolves.toMatchObject({ next: null });
+  });
+
+  it('fails as network while Telegram is unreachable, and once closed', async () => {
+    const controls: FakeTelegramControl = {};
+    const cloud = await cloudWith(controls);
+    controls.unreachable = true;
+    await expect(cloud.listFiles(null)).rejects.toMatchObject({ failure: { kind: 'network' } });
+    controls.unreachable = false;
+    await cloud.close();
+    await expect(cloud.listFiles(null)).rejects.toMatchObject({ failure: { kind: 'network' } });
+  });
+
+  it('waits listDelayMs before answering', async () => {
+    const controls: FakeTelegramControl = {};
+    const cloud = await cloudWith(controls);
+    vi.useFakeTimers();
+    controls.listDelayMs = 1000;
+    const done = vi.fn();
+    void cloud.listFiles(null).then(done);
+    await vi.advanceTimersByTimeAsync(999);
+    expect(done).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(done).toHaveBeenCalled();
   });
 });

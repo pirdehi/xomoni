@@ -3,6 +3,7 @@
 // that Xomoni isn't Telegram (the Telegram API's terms). No promise of a date, and no made-up data.
 import { PASSPHRASE_MAX, PASSPHRASE_MIN, type PassphraseProblem } from '../domain/envelope';
 import { UNLOCKS_PER_HOUR } from '../domain/limits';
+import type { FileKind } from '../domain/files';
 import type { MyCloudNotice, SaveProblem, UnlockFormProblem } from '../client/my-cloud-machine';
 
 /** The page's title: Xomoni's own name for the place, never Telegram's (the Telegram API's terms, 2.3). */
@@ -130,8 +131,6 @@ export const NOTICES: Readonly<Record<MyCloudNotice, string>> = {
 export const CONNECTED = {
   heading: 'Connected',
   text: 'My Cloud is connected to your Telegram Saved Messages in this browser.',
-  filesHeading: 'Your files',
-  filesNext: 'Your files arrive in the next step of My Cloud. Until then, nothing is shown here.',
   lock: 'Lock',
   lockNote: 'Lock closes the connection in this browser. Your passphrase opens it again.',
   disconnect: 'Disconnect',
@@ -159,3 +158,51 @@ export const DISCONNECT_FAILED = {
 
 /** The cancel button of the sign-in and passphrase steps. */
 export const CANCEL = 'Cancel';
+
+/** A count with its noun, singular for one: `1 minute`, `3 minutes`. */
+function counted(count: number, noun: string): string {
+  return `${String(count)} ${noun}${count === 1 ? '' : 's'}`;
+}
+
+/**
+ * How long Telegram asked My Cloud to wait, as people say it: seconds under a minute, else minutes under two hours,
+ * else hours, each rounded up so the wait is never said shorter than it is.
+ */
+export function waitText(seconds: number): string {
+  const whole = Math.max(1, Math.ceil(seconds));
+  if (whole < 60) return counted(whole, 'second');
+  if (whole < 7200) return counted(Math.ceil(whole / 60), 'minute');
+  return counted(Math.ceil(whole / 3600), 'hour');
+}
+
+/** The list of files in the connected step (#699). Only the person's own files: never a sample one. */
+export const FILES = {
+  heading: 'Your files',
+  text: 'The files in your Telegram Saved Messages, newest first. My Cloud reads them straight from Telegram; Xomoni never receives them.',
+  loading: 'Reading your files from Telegram…',
+  loadingMore: 'Reading more files…',
+  more: 'Show more',
+  end: 'That’s all your files.',
+  empty: 'No files in your Saved Messages yet',
+  emptyNote: 'Files you send to your Saved Messages in Telegram show here.',
+  network: 'My Cloud couldn’t read your files from Telegram. Check your internet connection and try again.',
+  flood: (seconds: number) => `Telegram asks to wait ${waitText(seconds)} before My Cloud reads your files again.`,
+  floodOver: 'You can try again now.',
+  retry: 'Try again',
+  listed: (count: number, end: boolean) => `${counted(count, 'file')} listed.${end ? ' That’s all.' : ''}`,
+} as const;
+
+/** Each kind of file as a screen reader names its icon. */
+export const FILE_KIND_LABELS: Readonly<Record<FileKind, string>> = {
+  picture: 'Picture',
+  video: 'Video',
+  audio: 'Audio',
+  pdf: 'PDF',
+  document: 'Document',
+  spreadsheet: 'Spreadsheet',
+  presentation: 'Presentation',
+  archive: 'Archive',
+  code: 'Code',
+  text: 'Text',
+  other: 'Other file',
+};

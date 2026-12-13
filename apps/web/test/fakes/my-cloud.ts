@@ -14,6 +14,7 @@ import type {
   SaveSessionResult,
   SessionVault,
 } from '@/modules/my-cloud/application/connect';
+import type { FilesCursor, FilesPage } from '@/modules/my-cloud/domain/files';
 
 /** The session string the fake Telegram issues. */
 export const FAKE_SESSION = 'fake-telegram-session-string';
@@ -25,6 +26,8 @@ export function fakeCloud(session: string = FAKE_SESSION) {
     exportSession: vi.fn(() => Promise.resolve(session)),
     logOut: vi.fn(() => Promise.resolve()),
     close: vi.fn(() => Promise.resolve()),
+    /** An empty Saved Messages by default; a test sets the pages it needs with `mockResolvedValueOnce`. */
+    listFiles: vi.fn((_cursor: FilesCursor) => Promise.resolve<FilesPage>({ files: [], next: null })),
   } satisfies TelegramCloud;
 }
 

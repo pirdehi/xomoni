@@ -5,10 +5,9 @@ What is done and what is left, phase by phase. Every task links its issue and, o
 | Where | Link | Language |
 | --- | --- | --- |
 | Repository roadmap (this page) | [github.com/pirdehi/xomoni · docs/ROADMAP.md](https://github.com/pirdehi/xomoni/blob/main/docs/ROADMAP.md) | English |
-| Maintainer's roadmap and checklist (Xomoni on Claude) | [claude.ai · Xomoni roadmap](https://claude.ai/artifact/JEcfuYGBHhSL17oLEtm9a2) | Persian, with the why, steps and exit criteria of every task. Only the maintainer can open it. |
 | GitHub milestones | [github.com/pirdehi/xomoni/milestones](https://github.com/pirdehi/xomoni/milestones) | English |
 
-Both roadmaps are updated together: a pull request that finishes a task ticks it here, and the same task is marked done on the Claude roadmap.
+This page is the one roadmap: a pull request that finishes a task ticks it here, with its number.
 
 **Current focus:**
 - Phase 23: five tests, basic and advanced ([milestone](https://github.com/pirdehi/xomoni/milestone/16)). Xomoni's five tests replace the brand book's four, each with a free basic level that is the first part of a paid advanced one ([ADR-0060](adr/0060-five-tests-basic-as-a-part-of-advanced.md)). The contract, its checker and the synthetic seed are in (#616), and the pages for every kind with pause and resume, behind `BRAND_TESTS_V2` (#617); next, scoring (#618).

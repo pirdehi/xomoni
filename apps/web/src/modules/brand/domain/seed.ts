@@ -78,7 +78,7 @@ export const kbFrontmatterSchema = z
 
 /** A prompt's frontmatter. */
 export const promptFrontmatterSchema = z.strictObject({
-  key: z.string().refine(isPromptKey, { message: 'Not one of the brand AI’s prompt keys.' }),
+  key: z.string().refine(isPromptKey, { error: 'Not one of the brand AI’s prompt keys.' }),
   version,
 });
 

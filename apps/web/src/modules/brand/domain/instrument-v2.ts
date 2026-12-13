@@ -367,7 +367,7 @@ const option = z.strictObject({ key, text: plainText(200), dimension: key.option
 
 const pick = z
   .strictObject({ min: z.int().min(1, 'Pick at least one.').max(V2_LIMITS.options), max: z.int().min(1) })
-  .refine((value) => value.min <= value.max, { message: 'min is at most max.', path: ['min'] });
+  .refine((value) => value.min <= value.max, { error: 'min is at most max.', path: ['min'] });
 
 const choiceItem = z.strictObject({
   key,
@@ -591,7 +591,7 @@ const gated = z
     mood: z
       .strictObject({ scale, before: moodQuestion, after: moodQuestion, lowAt: point })
       .refine((m) => m.lowAt >= m.scale.min && m.lowAt <= m.scale.max, {
-        message: 'The low mark is a point of the mood’s scale.',
+        error: 'The low mark is a point of the mood’s scale.',
         path: ['lowAt'],
       }),
     parts: z.array(gatedPart).min(1).max(V2_LIMITS.nestedParts),

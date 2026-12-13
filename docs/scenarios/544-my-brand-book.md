@@ -203,7 +203,8 @@ scenarios are [565-brand-first-website.md](565-brand-first-website.md), and the 
 
 - Given a person on the dashboard using the keyboard only
 - When they press Tab through the page
-- Then Roadmap comes before Overview in the sidebar, and Enter opens it (#565)
+- Then Roadmap comes before Overview in the sidebar, Overview reached once My Channels and X are open (#676), and
+  Enter on Roadmap opens it (#565)
 - And Tab reaches Start your brand book, and Enter opens the start
 - Test: apps/web/e2e/my-brand-book.spec.ts
 

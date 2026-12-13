@@ -42,6 +42,7 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Changed
 
+- **A calmer sidebar after you sign in** (#694). *My brand* and *My Channels* now fold under their headings, like *X*. When you arrive, on every page, *My brand* is open and *My Channels* and *X* are closed; what you open or close stays that way while the tab is open, and the next sign-in starts fresh. A closed group that holds the page you are on shows its heading in colour.
 - **Your tests' cards, in Sky material** (#690). On *My Tests*, each of the four tests now has its own painted picture inside its card:
   - The archetypes have a dial of the twelve signs, the personality test five rays of a rising sun, the values a path under a star at dusk, and the professional questionnaire a folded map whose route draws itself. On a phone, the picture sits above the text.
   - The titles have no numbers. A small sun marks the test to take next: *Start here* before your first test, *Your next test* after. Its *Start* or *Continue* is the one dark button on the page; the others are plain.

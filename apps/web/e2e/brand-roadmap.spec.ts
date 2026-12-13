@@ -13,6 +13,7 @@ import {
 import { takeTest } from './support/brand-ai';
 import { analysedPerson, bookPerson } from './support/brand-book';
 import { agree, beginTest, freshAccount, midwayPerson, sessionsOf, setConsentVersion } from './support/brand-roadmap';
+import { openFold } from './support/channels';
 import {
   PASSWORD,
   expectBrandStart,
@@ -161,10 +162,21 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
     await existingAccount(page, 'roadmap-menu');
     await page.goto('/brand');
     await expectRoadmap(page);
-    await expect(sidebar(page).locator('p')).toHaveText(['My brand', 'My Channels', 'Account']);
-    // The roadmap and the brand coach, then My brand's five (#630), then My Channels with X closed on a brand page
-    // (#676), then Account.
-    await expect(sidebar(page).getByRole('link')).toHaveText([
+    // My brand and My Channels head their groups as buttons that fold them (founder, 2026-12-13); Account's is a
+    // heading.
+    await expect(sidebar(page).locator(':scope > div > :first-child')).toHaveText([
+      'My brand',
+      'My Channels',
+      'Account',
+    ]);
+    const myChannels = sidebar(page).getByRole('button', { name: 'My Channels', exact: true });
+    await expect(sidebar(page).getByRole('button', { name: 'My brand', exact: true })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    await expect(myChannels).toHaveAttribute('aria-expanded', 'false');
+    // The roadmap and the brand coach, then My brand's five (#630), My Channels closed (#676), then Account.
+    const brandLinks = [
       'Roadmap',
       'Brand coach',
       'My Brand Book',
@@ -172,19 +184,24 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
       'My Analyses',
       'My CalendarComing',
       'My ContentComing',
+    ];
+    const accountLinks = ['Browsers', 'Settings', 'Your account'];
+    await expect(sidebar(page).getByRole('link')).toHaveText([...brandLinks, ...accountLinks]);
+    // Opened, My Channels holds Report, X (closed) and the two channels coming.
+    await openFold(sidebar(page), 'My Channels');
+    await expect(sidebar(page).getByRole('link')).toHaveText([
+      ...brandLinks,
       'Report All channels',
       'LinkedInSoon',
       'InstagramSoon',
-      'Browsers',
-      'Settings',
-      'Your account',
+      ...accountLinks,
     ]);
     for (const section of SECTIONS) {
       const path = section.id === 'overview' ? '/dashboard' : `/dashboard/${section.id}`;
       expect((await page.request.get(path)).status(), path).toBe(200);
     }
     // Activity is one of X's places, under X (#676).
-    await (await hydrated(sidebar(page).getByRole('button', { name: 'X', exact: true }))).click();
+    await openFold(sidebar(page), 'X');
     await sidebar(page).getByRole('link', { name: 'Activity' }).click();
     await expect(page).toHaveURL(/\/dashboard\/activity$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Activity' })).toBeVisible();

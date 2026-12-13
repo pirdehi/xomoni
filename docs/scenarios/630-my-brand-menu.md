@@ -17,7 +17,9 @@ in this order:
 4. **My Calendar**, marked *Coming*;
 5. **My Content**, marked *Coming*;
 
-then *My Channels* ([676](676-my-channels.md), in *Tools for X*'s place since) and *Account*. My Calendar and My Content each open a short page that says what it will
+then *My Channels* ([676](676-my-channels.md), in *Tools for X*'s place since) and *Account*. The headings *My brand*
+and *My Channels* are buttons that fold their groups (founder, 2026-12-13): *My brand* starts open and *My Channels*
+closed on every page, and the person's choice lasts for the tab, a new tab starting from those defaults. My Calendar and My Content each open a short page that says what it will
 hold, that it isn't open yet and holds nothing, and what there is today instead: no sample, no made-up data, no date. On
 a phone, the bottom bar holds Roadmap, My Brand Book, My Tests, My Analyses and More, with everything else in More by
 the same groups, and a brand page shows My brand's five as tabs. The page's place is marked current everywhere:
@@ -42,10 +44,9 @@ npm run test:e2e -w @xomoni/web -- --grep @task-630
 
 - Given a signed-in person on the dashboard, on a computer
 - When they look at the sidebar
-- Then it opens with Roadmap and Brand coach, then My brand with My Brand Book, My Tests, My Analyses, My Calendar and
-  My Content in that order, the last two marked Coming
-- And then My Channels with Report, X (closed, its places under it), LinkedIn and Instagram (#676), and Account with
-  Browsers, Settings and Your account
+- Then it opens with Roadmap and Brand coach, then My brand, open, with My Brand Book, My Tests, My Analyses, My
+  Calendar and My Content in that order, the last two marked Coming
+- And then My Channels, closed, its places out of sight (#676), and Account with Browsers, Settings and Your account
 - Test: apps/web/e2e/my-brand-menu.spec.ts
 
 ## S630-02 · happy
@@ -70,7 +71,8 @@ npm run test:e2e -w @xomoni/web -- --grep @task-630
 - Given a signed-in person
 - When they open My Content from the menu, then See your posts on X in My Channels
 - Then My Content says what it will hold, drafts and published posts, and that it isn't open yet
-- And the link opens X's Content in My Channels, a place of its own with its own name, marked current there, X open
+- And the link opens X's Content in My Channels, a place of its own with its own name; My Channels and X are as the
+  person left them, closed, and opened, X shows Content marked current
 - Test: apps/web/e2e/my-brand-menu.spec.ts
 
 ## S630-05 · happy
@@ -106,8 +108,9 @@ npm run test:e2e -w @xomoni/web -- --grep @task-630
 
 ## S630-08 · invalid
 
-- Given a signed-in person, on a computer and on a phone
-- When every link of the sidebar, the phone's bar, More and My brand's tabs is asked for
+- Given a signed-in person, on a computer and on a phone, who opened My Channels and X
+- When every link of the sidebar, the phone's bar, More and My brand's tabs is asked for, the report, X's places and
+  the channels' pages among them
 - Then each answers its page, never a 404
 - Test: apps/web/e2e/my-brand-menu.spec.ts
 
@@ -167,7 +170,7 @@ npm run test:e2e -w @xomoni/web -- --grep @task-630
 - Given a signed-in person on My Calendar, then My Content
 - When the page shows
 - Then it holds nothing made up: no post, no date, no number but the brand book's 90-day plan, no field and no button
-  but the ways to what there is today
+  but the two headings that fold My brand and My Channels in the sidebar, and the ways to what there is today
 - Test: apps/web/e2e/my-brand-menu.spec.ts
 
 ## S630-17 · cancel
@@ -188,8 +191,9 @@ npm run test:e2e -w @xomoni/web -- --grep @task-630
 
 - Given a person on a computer, with the keyboard alone
 - When they press Tab from the top of the dashboard
-- Then the focus goes through Roadmap, Brand coach, My Brand Book, My Tests, My Analyses, My Calendar and My Content in
-  that order, each link named by its words (My Calendar Coming), and Enter on My Calendar opens it, marked current
+- Then the focus goes through Roadmap, Brand coach, the My brand heading that folds the group, My Brand Book, My
+  Tests, My Analyses, My Calendar and My Content in that order, each link named by its words (My Calendar Coming), and
+  Enter on My Calendar opens it, marked current
 - And My Calendar and My Content have no serious accessibility violation, in light and dark mode
 - Test: apps/web/e2e/my-brand-menu.spec.ts
 
@@ -213,7 +217,8 @@ npm run test:e2e -w @xomoni/web -- --grep @task-630
 ## S630-22 · browser
 
 - Given a computer's screen
-- When a person moves between brand pages and the dashboard through the sidebar
+- When a person moves between brand pages and the dashboard through the sidebar, opening My Channels and X to reach
+  Audience
 - Then the sidebar shows, and the phone's bar and tabs stay hidden, page after page
 - Test: apps/web/e2e/my-brand-menu.spec.ts
 
@@ -221,6 +226,7 @@ npm run test:e2e -w @xomoni/web -- --grep @task-630
 
 - Given a person on My Content
 - When they reload, open the dashboard in a second tab, then sign out and in again
-- Then the menu is the same each time, My Content still marked current after the reload, and the sign-in lands home on
-  the roadmap with Roadmap marked current
+- Then the menu is the same each time, My Content still marked current after the reload; the second tab starts from
+  the folds' defaults, My brand open and My Channels closed even on the dashboard's Overview; and the sign-in lands
+  home on the roadmap with Roadmap marked current
 - Test: apps/web/e2e/my-brand-menu.spec.ts

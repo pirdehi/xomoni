@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { addDailyNumbers, addDevice, addJobs, createConfirmedUser, updateJob, weeklyEmailOf } from './support/admin';
 import { PASSWORD, uniqueEmail, signInToDashboard, liveStatus } from './support/flows';
-import { sidebarPlace } from './support/channels';
+import { openFold, sidebarPlace } from './support/channels';
 import { hydrated } from './support/hydration';
 import { expect, test } from './support/test';
 
@@ -83,7 +83,8 @@ test.describe('dashboard (#41)', () => {
 
     // Exact: the phone's bar is named "Dashboard, on a phone", which a part match would find too.
     const sidebar = page.getByRole('navigation', { name: 'Dashboard', exact: true });
-    // Brand first, Reports is My Channels' Report, across every channel (#676).
+    // Brand first, Reports is My Channels' Report, across every channel (#676), in My Channels, closed until opened.
+    await openFold(sidebar, 'My Channels');
     await sidebar.getByRole('link', { name: /^Report/ }).click();
     await expect(page).toHaveURL(/\/dashboard\/reports$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Report', exact: true })).toBeVisible();

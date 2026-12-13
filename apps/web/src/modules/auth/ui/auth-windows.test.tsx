@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetNavigation, setLocation } from '@test/fakes/navigation';
 import { resetTurnstile } from '@test/fakes/turnstile';
 import { browserAuth } from '../client/auth';
+import { menuFoldKey, readMenuFold } from '@/modules/dashboard/ui/menu-folds';
 import { ForgotPasswordWindow, SignInWindow, SignUpWindow, TwoFactorWindow } from './auth-windows';
 
 vi.mock('../client/auth', () => ({
@@ -34,6 +35,14 @@ describe('the sign-in windows (#605, ADR-0059)', () => {
   });
 
   describe('SignInWindow', () => {
+    it('resets the dashboard sidebar’s folds, so the next sign-in finds My brand open and My Channels closed (#694)', () => {
+      window.sessionStorage.setItem(menuFoldKey('channels'), '1');
+      window.sessionStorage.setItem(menuFoldKey('brand'), '0');
+      render(<SignInWindow modal />);
+      expect(readMenuFold('channels')).toBe(false);
+      expect(readMenuFold('brand')).toBe(true);
+    });
+
     it('offers Google first, then email and password, then the way to an account', async () => {
       const { container } = render(<SignInWindow />);
       const w = win(container);
@@ -110,6 +119,12 @@ describe('the sign-in windows (#605, ADR-0059)', () => {
 
   describe('SignUpWindow', () => {
     beforeEach(() => setLocation('/signup'));
+
+    it('resets the dashboard sidebar’s folds too (#694)', () => {
+      window.sessionStorage.setItem(menuFoldKey('x'), '1');
+      render(<SignUpWindow />);
+      expect(readMenuFold('x')).toBe(false);
+    });
 
     it('offers Google first, then a name, an email and a password, then the way to sign in', async () => {
       const { container } = render(<SignUpWindow />);

@@ -4,6 +4,8 @@
 // brand book is on, the menus are brand first (#565, #630, #676): the roadmap and the brand coach, then *My brand* (My
 // Brand Book, My Tests, My Analyses, My Calendar and My Content, the last two coming), then *My Channels* (Report across
 // every channel, X as a disclosure that holds X's places, then LinkedIn and Instagram, marked *Soon*), then *Account*;
+// *My brand* and *My Channels* fold under their headings, *My brand* open and *My Channels* and X closed until the
+// person changes them (`menu-folds.ts`);
 // the phone's bar holds Roadmap, My Brand Book, My Tests, My Analyses and More, and the brand's pages sit in the same
 // menus. While it is off, the menus are as they were. On Fluent UI (ADR-0019).
 import {
@@ -26,7 +28,9 @@ import {
 } from '@fluentui/react-components';
 import {
   Chat20Regular,
+  ChevronDown16Regular,
   ChevronDown20Regular,
+  ChevronRight16Regular,
   ChevronRight20Regular,
   Comment20Regular,
   DataBarVertical20Regular,
@@ -49,7 +53,7 @@ import {
 } from '@fluentui/react-icons';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useId } from 'react';
 import { useBrandPlaces } from '@/modules/brand/ui/brand-menu';
 import {
   type BrandPlace,
@@ -71,6 +75,7 @@ import {
 } from '../domain/channels';
 import { PERIODS, type Period, type Scope, parseScope, scopeQuery } from '../domain/scope';
 import { GROUPS, SECTIONS, type Section, type SectionId, sectionHref } from '../domain/sections';
+import { useMenuFold } from './menu-folds';
 
 /** Each place's icon. */
 export const SECTION_ICON: Record<SectionId, FluentIcon> = {
@@ -299,6 +304,24 @@ const useStyles = makeStyles({
   hint: { ...typographyStyles.caption1, color: tokens.colorNeutralForeground3 },
   // In More, on a phone: X's places, indented under it.
   menuNested: { paddingInlineStart: '40px' },
+  // A group's heading that folds it: the heading's own look, as a button the width of the sidebar, with a chevron.
+  foldHeading: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: tokens.spacingHorizontalXS,
+    width: '100%',
+    paddingBlock: tokens.spacingVerticalXXS,
+    border: 'none',
+    borderRadius: tokens.borderRadiusMedium,
+    backgroundColor: 'transparent',
+    cursor: 'pointer',
+    textAlign: 'start',
+    fontFamily: 'inherit',
+    ':hover': { backgroundColor: tokens.colorSubtleBackgroundHover, color: tokens.colorNeutralForeground1 },
+    ':focus-visible': { outline: `${tokens.strokeWidthThick} solid ${tokens.colorStrokeFocus2}` },
+  },
+  // A folded group that holds the current page: its heading in the brand's colour, so the person sees where they are.
+  foldHolds: { color: tokens.colorBrandForeground2 },
 });
 
 /**
@@ -342,20 +365,48 @@ function channelCurrent(current: FramePlace, id: ComingChannelId): 'page' | unde
   return typeof current === 'object' && 'channel' in current && current.channel === id ? 'page' : undefined;
 }
 
+/** Whether the page is one of X's places (#676), which X's disclosure holds. */
+function holdsX(current: FramePlace): boolean {
+  return typeof current === 'string' && isXPlace(current);
+}
+
+/** Whether the page is one *My Channels* holds: the report, one of X's places, or a channel coming. */
+function holdsChannel(current: FramePlace): boolean {
+  return (
+    current === CHANNELS_REPORT.section || holdsX(current) || (typeof current === 'object' && 'channel' in current)
+  );
+}
+
 /**
- * Whether X's disclosure is open, and the way to toggle it (#676): open from the start when the page is one of X's
- * places and closed otherwise; opened again when the page becomes one of them, and left as the person set it while it
- * stays one or none.
+ * A group's heading that folds it (founder, 2026-12-13): a native button, so a click, Enter or Space opens or closes
+ * the group in place. Closed while it holds the current page, it shows in the brand's colour.
  */
-function useXOpen(current: FramePlace): { open: boolean; holdsCurrent: boolean; toggle: () => void } {
-  const holdsCurrent = typeof current === 'string' && isXPlace(current);
-  const [open, setOpen] = useState(holdsCurrent);
-  const [held, setHeld] = useState(holdsCurrent);
-  if (held !== holdsCurrent) {
-    setHeld(holdsCurrent);
-    if (holdsCurrent) setOpen(true);
-  }
-  return { open, holdsCurrent, toggle: () => setOpen((was) => !was) };
+function FoldHeading({
+  label,
+  open,
+  holdsCurrent,
+  controls,
+  onToggle,
+}: {
+  label: string;
+  open: boolean;
+  holdsCurrent: boolean;
+  controls: string;
+  onToggle: () => void;
+}) {
+  const s = useStyles();
+  return (
+    <button
+      type="button"
+      className={mergeClasses(s.groupLabel, s.foldHeading, !open && holdsCurrent && s.foldHolds)}
+      aria-expanded={open}
+      aria-controls={controls}
+      onClick={onToggle}
+    >
+      <span className={s.linkLabel}>{label}</span>
+      {open ? <ChevronDown16Regular aria-hidden /> : <ChevronRight16Regular aria-hidden />}
+    </button>
+  );
 }
 
 /** `aria-current` for a brand place: the page itself, or `true` for a page under it. */
@@ -499,9 +550,10 @@ function sectionsOf(ids: readonly SectionId[]): Section[] {
 }
 
 /**
- * *My Channels* in the sidebar (#676): Report, across every channel; X, a disclosure button that shows X's places
- * indented under it (open when the page is one of them, closed otherwise, toggled by a click, Enter or Space, never
- * leaving the page); then the channels coming, LinkedIn and Instagram, marked *Soon*, each linking to its page.
+ * *My Channels* in the sidebar (#676), folded under its heading and closed until the person opens it: Report, across
+ * every channel; X, a disclosure button that shows X's places indented under it (closed until the person opens it,
+ * toggled by a click, Enter or Space, never leaving the page); then the channels coming, LinkedIn and Instagram, marked
+ * *Soon*, each linking to its page. Both folds keep the person's choice for the tab (`menu-folds.ts`).
  */
 function ChannelsGroup({
   current,
@@ -513,13 +565,23 @@ function ChannelsGroup({
   channels: readonly ChannelPlace[];
 }) {
   const s = useStyles();
-  const x = useXOpen(current);
+  const group = useMenuFold('channels');
+  const x = useMenuFold('x');
+  const xHolds = holdsX(current);
+  const groupId = useId();
   const placesId = useId();
   const reportCurrent = current === CHANNELS_REPORT.section;
   return (
     <div>
-      <p className={s.groupLabel}>{MY_CHANNELS_LABEL}</p>
-      <ul className={s.group}>
+      <FoldHeading
+        label={MY_CHANNELS_LABEL}
+        open={group.open}
+        holdsCurrent={holdsChannel(current)}
+        controls={groupId}
+        onToggle={group.toggle}
+      />
+      {/* Hidden by the attribute alone: a class's `display` would show it again. */}
+      <ul id={groupId} className={group.open ? s.group : undefined} hidden={!group.open}>
         <li className={s.item}>
           <Link
             href={sectionHref(CHANNELS_REPORT.section, query)}
@@ -535,12 +597,7 @@ function ChannelsGroup({
         <li className={s.item}>
           <button
             type="button"
-            className={mergeClasses(
-              s.link,
-              s.disclosure,
-              x.open && s.disclosureOpen,
-              x.holdsCurrent && s.disclosureHolds,
-            )}
+            className={mergeClasses(s.link, s.disclosure, x.open && s.disclosureOpen, xHolds && s.disclosureHolds)}
             aria-expanded={x.open}
             aria-controls={placesId}
             onClick={x.toggle}
@@ -578,7 +635,8 @@ function ChannelsGroup({
 
 /**
  * *My Channels* in the phone's *More* (#676), in the sidebar's order: Report; X, an item that shows or hides X's places
- * under it without closing the menu (open when the page is one of them); then LinkedIn and Instagram, marked *Soon*.
+ * under it without closing the menu (the sidebar's X fold: closed until the person opens it); then LinkedIn and
+ * Instagram, marked *Soon*.
  */
 function ChannelsMenuGroup({
   current,
@@ -590,7 +648,7 @@ function ChannelsMenuGroup({
   channels: readonly ChannelPlace[];
 }) {
   const s = useStyles();
-  const x = useXOpen(current);
+  const x = useMenuFold('x');
   const placesId = useId();
   return (
     <MenuGroup>
@@ -650,8 +708,9 @@ function ChannelsMenuGroup({
 
 /**
  * The brand-first menus (#565, #630, #676). In the sidebar: the roadmap and the brand coach; *My brand* (My Brand Book,
- * My Tests, My Analyses, My Calendar and My Content, the last two marked *Coming*); *My Channels* (Report, X with its
- * places, LinkedIn and Instagram); then *Account* (Browsers, Settings and the account page). On a phone, the bar holds
+ * My Tests, My Analyses, My Calendar and My Content, the last two marked *Coming*), open until folded; *My Channels*
+ * (Report, X with its places, LinkedIn and Instagram), closed until opened; then *Account* (Browsers, Settings and the
+ * account page). On a phone, the bar holds
  * Roadmap, My Brand Book, My Tests and My Analyses, and *More* everything else by the same groups, its current place
  * marked, and *More* itself marked while the page is one it holds. Where each brand place leads is the server's
  * switches' (`useBrandPlaces`).
@@ -661,6 +720,9 @@ function BrandFirstMenus({ current, query }: { current: FramePlace; query: strin
   const { guides, places, phoneBar, channels } = useBrandPlaces();
   const inBar = phoneBar.some((place) => brandCurrent(current, place.id));
   const inMore = [...guides, ...places].filter((place) => place.href && !phoneBar.some((bar) => bar.id === place.id));
+  const brand = useMenuFold('brand');
+  const brandId = useId();
+  const brandHolds = places.some((place) => brandCurrent(current, place.id));
   return (
     <>
       <nav className={mergeClasses(s.sidebar, s.sidebarScroll)} aria-label="Dashboard" data-print="hide">
@@ -670,8 +732,14 @@ function BrandFirstMenus({ current, query }: { current: FramePlace; query: strin
           ))}
         </ul>
         <div>
-          <p className={s.groupLabel}>{MY_BRAND_GROUP}</p>
-          <ul className={s.group}>
+          <FoldHeading
+            label={MY_BRAND_GROUP}
+            open={brand.open}
+            holdsCurrent={brandHolds}
+            controls={brandId}
+            onToggle={brand.toggle}
+          />
+          <ul id={brandId} className={brand.open ? s.group : undefined} hidden={!brand.open}>
             {places.map((place) => (
               <BrandLink key={place.id} place={place} current={current} />
             ))}

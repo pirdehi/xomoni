@@ -21,7 +21,11 @@ function renderFrame(id: SectionId, query = '', accounts = ['ada', 'bob'], live 
   );
 }
 
-beforeEach(() => resetNavigation());
+beforeEach(() => {
+  resetNavigation();
+  // The sidebar's folds last for the tab (menu-folds.ts): each test starts from the defaults.
+  window.sessionStorage.clear();
+});
 
 describe('DashboardFrame (#245)', () => {
   it('lists every place in the sidebar by group, marks the current one and the ones not built yet', () => {
@@ -146,6 +150,13 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
   const xButton = () => within(sidebar()).getByRole('button', { name: 'X' });
   /** The list X's disclosure shows and hides, by its `aria-controls`. */
   const xList = () => document.getElementById(xButton().getAttribute('aria-controls') ?? '') as HTMLElement;
+  /** A group's heading that folds it: My brand or My Channels. */
+  const fold = (name: string) => within(sidebar()).getByRole('button', { name });
+  /** The list a group's heading shows and hides. */
+  const foldList = (name: string) =>
+    document.getElementById(fold(name).getAttribute('aria-controls') ?? '') as HTMLElement;
+  /** Opens My Channels, as the person would, to see what it holds. */
+  const openChannels = () => userEvent.click(fold('My Channels'));
   /** The brand's links in the sidebar: the two guides and the five places of My brand. */
   const BRAND_LINKS = 7;
   /** X's eleven places, under its disclosure, in order. */
@@ -163,15 +174,19 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
     'Account health',
   ];
 
-  it('opens with the roadmap and the brand coach, then My brand, My Channels and Account', () => {
+  it('opens with the roadmap and the brand coach, then My brand, My Channels and Account', async () => {
     renderFrame('audience', 'period=7d', ['ada'], true, true);
 
     const labels = within(sidebar())
       .getAllByText(/^(My brand|My Channels|Tools for X|Account|Insights|Manage|History & account)$/)
       .map((label) => label.textContent);
     expect(labels).toEqual(['My brand', 'My Channels', 'Account']);
+    // My Channels is closed, even on one of X's places: the brand's places, then the account's.
+    expect(within(sidebar()).getAllByRole('link')).toHaveLength(BRAND_LINKS + 3);
+    await openChannels();
+    await userEvent.click(xButton());
     const links = within(sidebar()).getAllByRole('link');
-    // The brand's places, the report, X's eleven (open on one of them), the two channels coming, and the account's.
+    // The brand's places, the report, X's eleven, the two channels coming, and the account's.
     expect(links).toHaveLength(BRAND_LINKS + 1 + X_LABELS.length + 2 + 3);
     expect(links.slice(0, BRAND_LINKS).map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['Roadmap', '/brand'],
@@ -183,7 +198,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
       ['My ContentComing', '/brand/content'],
     ]);
     // My brand's five sit under its heading, in the founder's order.
-    const group = within(sidebar()).getByText('My brand').nextElementSibling as HTMLElement;
+    const group = foldList('My brand');
     expect(
       within(group)
         .getAllByRole('listitem')
@@ -196,10 +211,11 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
     expect(within(sidebar()).getByRole('link', { current: 'page' })).toHaveTextContent('Audience');
   });
 
-  it('lists My Channels in the founder’s order: Report, X, LinkedIn and Instagram', () => {
+  it('lists My Channels in the founder’s order: Report, X, LinkedIn and Instagram', async () => {
     renderFrame('overview', 'period=7d', ['ada'], true, true);
+    await openChannels();
 
-    const channels = within(sidebar()).getByText('My Channels').nextElementSibling as HTMLElement;
+    const channels = foldList('My Channels');
     const rows = [...channels.children].map((item) => item.firstElementChild as HTMLElement);
     expect(rows.map((row) => [row.tagName, row.textContent])).toEqual([
       ['A', 'Report All channels'],
@@ -213,8 +229,56 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
     expect(rows[3]).toHaveAttribute('href', '/brand/channels/instagram');
   });
 
-  it('opens X on one of its places: its eleven places under it, the current one marked, the report not among them', () => {
+  it('opens My brand and closes My Channels and X on every page, even one of X’s, after sign-in', () => {
+    renderFrame('overview', '', ['ada'], true, true);
+    expect(fold('My brand')).toHaveAttribute('aria-expanded', 'true');
+    expect(fold('My brand')).toHaveAttribute('type', 'button');
+    expect(foldList('My brand')).not.toHaveAttribute('hidden');
+    expect(fold('My Channels')).toHaveAttribute('aria-expanded', 'false');
+    expect(foldList('My Channels')).toHaveAttribute('hidden');
+    expect(within(sidebar()).queryByRole('button', { name: 'X' })).not.toBeInTheDocument();
+    expect(within(sidebar()).getByRole('button', { name: 'X', hidden: true })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(within(sidebar()).queryByRole('link', { name: 'Overview' })).not.toBeInTheDocument();
+    expect(within(sidebar()).queryByRole('link', { name: 'Report All channels' })).not.toBeInTheDocument();
+  });
+
+  it('marks a closed group that holds the page in the brand’s colour, and an open one not', async () => {
+    renderFrame('audience', '', ['ada'], true, true);
+    const holding = fold('My Channels').className;
+    expect(holding).not.toBe(fold('My brand').className);
+    await openChannels();
+    expect(fold('My Channels').className).not.toBe(holding);
+    expect(fold('My Channels').className).toBe(fold('My brand').className);
+  });
+
+  it('marks My brand when folded on one of its places, and not on a guide’s page', async () => {
+    setLocation('/brand/book');
+    const { rerender } = render(
+      <DashboardLayout current={{ brand: 'book' }} brandBook>
+        <h1>Your brand book</h1>
+      </DashboardLayout>,
+    );
+    await userEvent.click(fold('My brand'));
+    expect(fold('My brand')).toHaveAttribute('aria-expanded', 'false');
+    expect(within(sidebar()).queryByRole('link', { name: 'My Brand Book' })).not.toBeInTheDocument();
+    const holding = fold('My brand').className;
+    rerender(
+      <DashboardLayout current={{ brand: 'roadmap' }} brandBook>
+        <h1>Roadmap</h1>
+      </DashboardLayout>,
+    );
+    expect(fold('My brand').className).not.toBe(holding);
+    expect(fold('My brand').className).toBe(fold('My Channels').className);
+  });
+
+  it('opens X on a click: its eleven places under it, the current one marked, the report not among them', async () => {
     renderFrame('audience', 'period=7d', ['ada'], true, true);
+    await openChannels();
+    expect(xButton()).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(xButton());
 
     expect(xButton()).toHaveAttribute('aria-expanded', 'true');
     expect(xButton()).toHaveAttribute('type', 'button');
@@ -232,17 +296,37 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
     expect(within(list).queryByRole('link', { name: /^Reports?/ })).not.toBeInTheDocument();
   });
 
-  it.each(['overview', 'activity', 'health'] as const)('opens X on %s, one of its places', (id) => {
-    renderFrame(id, '', ['ada'], true, true);
+  it('keeps the person’s folds on the next page: a place picked under X shows with X open', async () => {
+    const first = renderFrame('overview', '', ['ada'], true, true);
+    await openChannels();
+    await userEvent.click(xButton());
+    await userEvent.click(fold('My brand'));
+    first.unmount();
+    // The next page draws a new frame, as Next.js does between the dashboard and the brand's pages.
+    renderFrame('activity', '', ['ada'], true, true);
+    expect(fold('My brand')).toHaveAttribute('aria-expanded', 'false');
+    expect(fold('My Channels')).toHaveAttribute('aria-expanded', 'true');
     expect(xButton()).toHaveAttribute('aria-expanded', 'true');
-    expect(within(xList()).getByRole('link', { current: 'page' })).toHaveAttribute(
-      'href',
-      id === 'overview' ? '/dashboard' : `/dashboard/${id}`,
-    );
+    expect(within(xList()).getByRole('link', { current: 'page' })).toHaveAttribute('href', '/dashboard/activity');
   });
 
-  it.each(['reports', 'browsers', 'settings'] as const)('keeps X closed on %s, which is not one of X’s', (id) => {
+  it('opens and closes My brand and My Channels with the keyboard alone, the focus staying put', async () => {
+    renderFrame('reports', '', ['ada'], true, true);
+    fold('My Channels').focus();
+    await userEvent.keyboard('{Enter}');
+    expect(fold('My Channels')).toHaveAttribute('aria-expanded', 'true');
+    expect(fold('My Channels')).toHaveFocus();
+    expect(within(sidebar()).getByRole('link', { current: 'page' })).toHaveAttribute('href', '/dashboard/reports');
+    fold('My brand').focus();
+    await userEvent.keyboard(' ');
+    expect(fold('My brand')).toHaveAttribute('aria-expanded', 'false');
+    expect(fold('My brand')).toHaveFocus();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it.each(['reports', 'browsers', 'settings'] as const)('keeps X closed on %s, which is not one of X’s', async (id) => {
     renderFrame(id, '', ['ada'], true, true);
+    await openChannels();
     expect(xButton()).toHaveAttribute('aria-expanded', 'false');
     expect(xList()).toHaveAttribute('hidden');
     expect(within(sidebar()).queryByRole('link', { name: 'Audience' })).not.toBeInTheDocument();
@@ -256,6 +340,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
         <h1>Your brand roadmap</h1>
       </DashboardLayout>,
     );
+    await openChannels();
     expect(xButton()).toHaveAttribute('aria-expanded', 'false');
     expect(within(sidebar()).queryByRole('link', { name: 'Library' })).not.toBeInTheDocument();
 
@@ -279,6 +364,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
         <h1>Your brand book</h1>
       </DashboardLayout>,
     );
+    await openChannels();
     // A native button: Enter and Space work, and the focus stays on it. (Which hidden links Tab skips is the browser's
     // to prove: e2e/my-channels.spec.ts.)
     xButton().focus();
@@ -296,31 +382,23 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
-  it('opens X when the page becomes one of its places, and leaves it as the person set it otherwise', async () => {
+  it('leaves X as the person set it when the page changes, on X’s places or not', async () => {
     setLocation('/brand');
     const { rerender } = render(
       <DashboardLayout current={{ brand: 'roadmap' }} brandBook>
         <h1>Roadmap</h1>
       </DashboardLayout>,
     );
+    await openChannels();
     expect(xButton()).toHaveAttribute('aria-expanded', 'false');
     rerender(
       <DashboardLayout current="content" brandBook>
         <h1>Content</h1>
       </DashboardLayout>,
     );
-    expect(xButton()).toHaveAttribute('aria-expanded', 'true');
-    expect(within(xList()).getByRole('link', { current: 'page' })).toHaveTextContent('Content');
-    // Closed by the person on an X place, it stays closed while they stay on X's places…
-    await userEvent.click(xButton());
-    rerender(
-      <DashboardLayout current="engagement" brandBook>
-        <h1>Engagement</h1>
-      </DashboardLayout>,
-    );
     expect(xButton()).toHaveAttribute('aria-expanded', 'false');
-    // …and on the report, which isn't X's, it stays as it was.
     await userEvent.click(xButton());
+    expect(within(xList()).getByRole('link', { current: 'page' })).toHaveTextContent('Content');
     rerender(
       <DashboardLayout current="reports" brandBook>
         <h1>Report</h1>
@@ -329,8 +407,9 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
     expect(xButton()).toHaveAttribute('aria-expanded', 'true');
   });
 
-  it('marks only LinkedIn and Instagram Soon, and My Calendar and My Content Coming, all linked to their pages', () => {
+  it('marks only LinkedIn and Instagram Soon, and My Calendar and My Content Coming, all linked to their pages', async () => {
     renderFrame('overview', '', ['ada'], true, true);
+    await openChannels();
     const soon = within(sidebar())
       .getAllByText('Soon')
       .map((badge) => badge.closest('a'));
@@ -356,6 +435,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
         <h1>Instagram</h1>
       </DashboardLayout>,
     );
+    await openChannels();
     expect(
       within(sidebar())
         .getAllByRole('link', { current: 'page' })
@@ -370,8 +450,9 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
     ]);
   });
 
-  it('heads Reports as Report, across all channels, with no row of X’s places on a phone', () => {
+  it('heads Reports as Report, across all channels, with no row of X’s places on a phone', async () => {
     renderFrame('reports', '', ['ada'], true, true);
+    await openChannels();
     expect(screen.getByRole('heading', { level: 1, name: 'Report' })).toBeInTheDocument();
     expect(screen.getByText(/all your channels/)).toHaveTextContent('Today only X has data');
     expect(within(sidebar()).getByRole('link', { current: 'page' })).toHaveTextContent('Report');
@@ -415,6 +496,10 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
       ['My Analyses', '/brand/analyses'],
     ]);
     await userEvent.click(within(bar()).getByRole('button', { name: 'More' }));
+    // X is closed in More as in the sidebar, whose fold it shares, until the person opens it.
+    const x = await screen.findByRole('menuitem', { name: 'X' });
+    expect(x).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(x);
     const items = await screen.findAllByRole('menuitem');
     expect(items.map((item) => item.textContent)).toEqual([
       'Brand coach',

@@ -12,6 +12,7 @@ import {
   signUpAndConfirm,
   userIdOf,
 } from './support/brand';
+import { openFold } from './support/channels';
 import {
   PASSWORD,
   expectBrandStart,
@@ -382,9 +383,13 @@ test.describe('My Brand Book and the sign-up journey (#544)', { tag: ['@task-544
   test('S544-21 the keyboard reaches the brand first in the menu, and its next step', async ({ page }) => {
     await existingAccount(page, 'keyboard');
     await page.goto('/dashboard');
-    await hydrated(sidebar(page).getByRole('link', { name: 'Overview' }));
+    await hydrated(sidebar(page).getByRole('button', { name: 'My Channels', exact: true }));
     const brand = sidebar(page).getByRole('link', { name: 'Roadmap' });
     const toBrand = await tabTo(page, brand);
+    // Overview is one of X's places, under X in My Channels, both closed until the person opens them, for the tab
+    // (#676, founder 2026-12-13).
+    await openFold(sidebar(page), 'My Channels');
+    await openFold(sidebar(page), 'X');
     await page.goto('/dashboard');
     await hydrated(sidebar(page).getByRole('link', { name: 'Overview' }));
     expect(await tabTo(page, sidebar(page).getByRole('link', { name: 'Overview' }))).toBeGreaterThan(toBrand);

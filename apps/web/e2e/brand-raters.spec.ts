@@ -485,10 +485,16 @@ test.describe('other people’s view (#619)', { tag: ['@task-619'] }, () => {
       const rater = await context.newPage();
       await openLink(rater, link?.token ?? '');
       await expect(raterForm(rater)).toBeVisible();
+      const glow = raterForm(rater).getByRole('radiogroup', { name: /^Glow:/ });
+      // The form is measured as a person sees it drawn. It comes in a Suspense boundary streamed after the page's first
+      // flush, and Griffel puts Fluent's styles into the server's HTML once, at that first flush (fluent-provider.tsx),
+      // so until React hydrates the form its radios are the browser's bare 13 px inputs (#723: Edge, slower to hydrate,
+      // was measured then). Fluent's styles make each radio's input the transparent layer over its whole point, the
+      // touch target; its opacity of 0 says they have arrived, all in the same commit.
+      await expect(glow.getByRole('radio', { name: '1 · Fixture low', exact: true })).toHaveCSS('opacity', '0');
       expect(await rater.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
       // A rated item's seven points on one row, under the scale's end words, *Can't say* on a line of its own; still
       // one radio group, each radio with its whole name.
-      const glow = raterForm(rater).getByRole('radiogroup', { name: /^Glow:/ });
       const names = ['1 · Fixture low', '2', '3', '4', '5', '6', '7 · Fixture high'];
       const points = await Promise.all(
         names.map(async (name) => (await glow.getByRole('radio', { name, exact: true }).boundingBox())!),

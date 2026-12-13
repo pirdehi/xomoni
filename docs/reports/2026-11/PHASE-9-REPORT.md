@@ -2,7 +2,7 @@
 
 # Phase 9 report: security hardening
 
-> What came of the security review of 2026-11-04: what changed in the extension, on xomoni.com, in the database and in the release pipeline, what is live, what was found along the way, and what is left. None of it uses X's API. The tasks are in [ROADMAP.md](../../ROADMAP.md#phase-9--security-hardening).
+> What came of the security review of 2026-11-04: what changed in the extension, on xomoni.com, in the database and in the release pipeline, what is live, what was found along the way, and what is left. None of it uses X's API. The tasks are in ROADMAP.md (`docs/ROADMAP.md`, deleted on 2026-12-13).
 >
 > Date: 5 November 2026 · Code: `main` after [#174](https://github.com/pirdehi/xomoni/pull/174)
 

@@ -2,7 +2,7 @@
 
 # Phase 11 report: the X archive without the chores
 
-> How getting X's archive into Xomoni went from more than ten steps by hand to one press, plus the password X asks for, typed on X. Covers what changed, how the archive job behaves, what keeps it safe, what was found along the way and what is left. None of it uses X's API. The tasks are in [ROADMAP.md](../../ROADMAP.md#phase-11--the-x-archive-without-the-chores), and the decision in [ADR-0022](../../adr/0022-get-the-x-archive-without-leaving-xomoni.md).
+> How getting X's archive into Xomoni went from more than ten steps by hand to one press, plus the password X asks for, typed on X. Covers what changed, how the archive job behaves, what keeps it safe, what was found along the way and what is left. None of it uses X's API. The tasks are in ROADMAP.md (`docs/ROADMAP.md`, deleted on 2026-12-13), and the decision in [ADR-0022](../../adr/0022-get-the-x-archive-without-leaving-xomoni.md).
 >
 > Date: 9 November 2026 · Code: `main` after [#191](https://github.com/pirdehi/xomoni/pull/191)
 

@@ -92,7 +92,7 @@ For a website change that is ready, the target is **live in under 10 minutes** w
 
 A documentation-only pull request runs no browser test and takes about 5 minutes (`verify` decides; about 11 before #662).
 
-**Merge the moment it is green.** The repository allows auto-merge since 2026-12-11: `gh pr merge <n> --squash --auto` arms a pull request, and GitHub squash-merges it as soon as its required checks pass, with no one watching for the last check. Approve the preview early, while CI runs, then arm it.
+**Merge the moment it is green.** The repository allows auto-merge since 2026-12-11, and since 2026-12-14 every pull request is armed as soon as it is opened (the founder's default): `gh pr merge <n> --squash --auto`, and GitHub squash-merges it as soon as its required checks pass, with no one watching for the last check and no approval first, a visual change included. Work in progress stays a draft, which can't be armed. A workflow can't arm it instead: a merge GitHub's own token made would start no CI on `main`, so the run after the merge would never happen.
 
 ## Checking where the time went
 

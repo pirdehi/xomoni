@@ -23,6 +23,7 @@ These rules apply to any AI assistant working in this repository. They restate t
 ## Always
 
 - Link the task in the pull request: `Closes #N`, `Fixes #N` or `Part of #N`.
+- Arm auto-merge on every pull request as soon as it is opened: `gh pr merge <n> --squash --auto` (the founder's default since 2026-12-14). GitHub merges it the moment its required checks pass; no one approves it first, a visual change included. Open a draft while the work is still going, and mark it ready and arm it only when it is done: a pushed fix to a red check merges too.
 - Publish first, test after ([ADR-0068](docs/adr/0068-publish-first-test-after.md)): a green pull request has run no browser test. For a risky change (sign-in, the database, the extension's actions on X) add the `e2e` label before you push. An open issue *Main failing after a merge* (label `main-red`) is fixed next, before new work.
 - Put code in the right layer (website modules: `domain` → `application` → `infrastructure` / `server` / `client` / `ui`). `npm run arch` checks it.
 - Write a TSDoc comment on every export: purpose and non-obvious facts, not a restatement of the name.

@@ -113,8 +113,7 @@ export async function startBrand(page: Page): Promise<void> {
 }
 
 /** The overview's card of the test called `title`. */
-export const testCard = (page: Page, title: string) =>
-  page.getByRole('region', { name: new RegExp(`\\d\\. ${title}$`) });
+export const testCard = (page: Page, title: string) => page.getByRole('region', { name: title, exact: true });
 
 /** Starts (or retakes, through its dialog) the test `title` from the overview; ends on its page, returning the session id. */
 export async function openTest(page: Page, title: string, how: 'start' | 'retake' = 'start'): Promise<string> {

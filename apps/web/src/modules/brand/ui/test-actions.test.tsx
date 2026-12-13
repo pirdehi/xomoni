@@ -24,6 +24,14 @@ describe('the test buttons (#541)', () => {
     expect(start).toHaveBeenCalledWith('values');
   });
 
+  it('Start is primary unless the page makes another action primary (#690)', () => {
+    const { unmount } = render(<StartTestButton testKey="values" title="Values" />);
+    expect(screen.getByRole('button', { name: 'Start Values' })).toHaveAttribute('data-appearance', 'primary');
+    unmount();
+    render(<StartTestButton testKey="values" title="Values" appearance="secondary" />);
+    expect(screen.getByRole('button', { name: 'Start Values' })).toHaveAttribute('data-appearance', 'secondary');
+  });
+
   it('Start says why the test didn’t open', async () => {
     start.mockResolvedValue({ error: BRAND_PROBLEM_MESSAGES.no_such_test });
     render(<StartTestButton testKey="values" title="Values" />);

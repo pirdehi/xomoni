@@ -1,0 +1,329 @@
+/*
+  The tests' overview in Sky material (#690): each test's card with its painted picture inside, on the right, or as a
+  band on top when the card is narrow (a container query on the card, so the sidebar's width counts, not the window's).
+  The pictures move slowly; with prefers-reduced-motion they stand still.
+*/
+.card {
+  container: test-card / inline-size;
+}
+
+.layout {
+  display: flex;
+  gap: var(--sky-space-5);
+  align-items: stretch;
+}
+
+.body {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--sky-space-3);
+  min-width: 0;
+}
+
+/* The tile keeps its drawing's size, centred beside a taller text, so nothing of the picture is ever cropped. */
+.art {
+  position: relative;
+  flex: none;
+  align-self: center;
+  width: 232px;
+  height: 236px;
+  overflow: hidden;
+  border-radius: var(--sky-radius-panel);
+  corner-shape: squircle;
+}
+
+.art svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.band {
+  display: none;
+}
+
+@container test-card (max-width: 560px) {
+  .layout {
+    flex-direction: column-reverse;
+    gap: var(--sky-space-4);
+  }
+
+  .art {
+    align-self: stretch;
+    width: auto;
+    height: 140px;
+  }
+
+  .tile {
+    display: none;
+  }
+
+  .band {
+    display: block;
+  }
+}
+
+/* The sun that marks the next test: Start here, or Your next test. */
+.marker {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sky-space-2);
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sky-ink-soft);
+}
+
+.sun {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--sky-sun);
+}
+
+/* The note before any test, on the morning wash, with the traveller beside it. */
+.note {
+  display: flex;
+  align-items: center;
+  gap: var(--sky-space-4);
+  padding: var(--sky-space-3) var(--sky-space-5) var(--sky-space-3) var(--sky-space-3);
+  border-radius: var(--sky-radius-panel);
+  corner-shape: squircle;
+  background: var(--sky-morning);
+}
+
+.noteText {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--sky-morning-deep);
+}
+
+.noteArt {
+  flex: none;
+  width: 56px;
+  height: 56px;
+}
+
+/* Motion. Each moving part draws its still frame without the animation, which is what reduced motion shows. */
+.tick {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tick 14s ease-in-out infinite;
+}
+
+.ray {
+  animation: ray 5s ease-in-out infinite;
+}
+
+.breathe {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: breathe 4s ease-in-out infinite;
+}
+
+.twinkle {
+  animation: twinkle 3s ease-in-out infinite;
+}
+
+/* The map's route, uncovered as a pale stroke slides off it; still, the stroke is off and the route shows whole. */
+.sweep {
+  stroke-dasharray: 300;
+  stroke-dashoffset: -300;
+  animation: sweep 6s linear infinite;
+}
+
+.scarf {
+  transform-box: fill-box;
+  transform-origin: 100% 40%;
+  animation: scarf 3.2s ease-in-out infinite;
+}
+
+.scratch {
+  transform-box: fill-box;
+  transform-origin: 40% 90%;
+  animation: scratch 2.6s ease-in-out infinite;
+}
+
+.tilt {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: tilt 2.6s ease-in-out infinite;
+}
+
+.wonder {
+  animation: wonder 2.6s ease-in-out infinite;
+}
+
+@keyframes tick {
+  0%,
+  6.67% {
+    transform: rotate(0deg);
+  }
+  8.33%,
+  15% {
+    transform: rotate(30deg);
+  }
+  16.67%,
+  23.33% {
+    transform: rotate(60deg);
+  }
+  25%,
+  31.67% {
+    transform: rotate(90deg);
+  }
+  33.33%,
+  40% {
+    transform: rotate(120deg);
+  }
+  41.67%,
+  48.33% {
+    transform: rotate(150deg);
+  }
+  50%,
+  56.67% {
+    transform: rotate(180deg);
+  }
+  58.33%,
+  65% {
+    transform: rotate(210deg);
+  }
+  66.67%,
+  73.33% {
+    transform: rotate(240deg);
+  }
+  75%,
+  81.67% {
+    transform: rotate(270deg);
+  }
+  83.33%,
+  90% {
+    transform: rotate(300deg);
+  }
+  91.67%,
+  98.33% {
+    transform: rotate(330deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ray {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  14% {
+    opacity: 0.95;
+  }
+  28% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    transform: scale(0.88);
+  }
+  50% {
+    transform: scale(1.12);
+  }
+}
+
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 0.8;
+  }
+}
+
+@keyframes sweep {
+  0% {
+    stroke-dashoffset: 0;
+  }
+  70%,
+  100% {
+    stroke-dashoffset: -300;
+  }
+}
+
+@keyframes scarf {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  33% {
+    transform: rotate(-9deg);
+  }
+  66% {
+    transform: rotate(3deg);
+  }
+}
+
+@keyframes scratch {
+  0%,
+  30%,
+  100% {
+    transform: rotate(0deg);
+  }
+  15%,
+  45% {
+    transform: rotate(-7deg);
+  }
+}
+
+@keyframes tilt {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0deg);
+  }
+  30% {
+    transform: rotate(-5deg);
+  }
+}
+
+@keyframes wonder {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  15%,
+  70% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tick,
+  .ray,
+  .breathe,
+  .twinkle,
+  .sweep,
+  .scarf,
+  .scratch,
+  .tilt,
+  .wonder {
+    animation: none;
+  }
+}
+
+/* Dark, a signed-in person's choice: the note on the morning hour at night; the pictures stay as painted. */
+:global(html[data-theme='dark']) .note {
+  background: var(--sky-dark-morning);
+}
+
+:global(html[data-theme='dark']) .noteText {
+  color: var(--sky-morning);
+}
+
+:global(html[data-theme='dark']) .marker {
+  color: var(--sky-dark-text-soft);
+}

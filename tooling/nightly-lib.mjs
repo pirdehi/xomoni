@@ -9,6 +9,15 @@ export const NIGHTLY_LABEL = 'nightly';
 /** The title of the one issue that says the nightly run on main is failing. Only an exact match counts. */
 export const NIGHTLY_TITLE = 'Nightly run failing';
 
+/**
+ * The label of the issue that says main's CI failed after a merge (ADR-0068: publish first, test after). The report
+ * after a merge creates it the first time; nothing else needs it.
+ */
+export const MAIN_LABEL = 'main-red';
+
+/** The title of the one issue that says main's CI failed after a merge. Only an exact match counts. */
+export const MAIN_TITLE = 'Main failing after a merge';
+
 /** The only branch the nightly run reports on. A run by hand from another branch leaves the issue alone. */
 export const NIGHTLY_REF = 'refs/heads/main';
 
@@ -50,20 +59,20 @@ export function verdict(jobs) {
 
 /**
  * The open nightly issues among `issues`, as GitHub's REST API lists them (`GET /repos/{owner}/{repo}/issues`), oldest
- * first: not pull requests, open, labelled `nightly` and titled exactly "Nightly run failing". The label is the proof
- * of origin: only the workflow and people with triage access can label an issue, so an issue someone else opens with
- * the same title never counts.
+ * first: not pull requests, open, labelled `nightly` and titled exactly "Nightly run failing" (or, with `kind`, the
+ * title and label given, such as `MAIN_TITLE` and `MAIN_LABEL`). The label is the proof of origin: only the workflows
+ * and people with triage access can label an issue, so an issue someone else opens with the same title never counts.
  */
-export function openNightlyIssues(issues) {
+export function openNightlyIssues(issues, { title = NIGHTLY_TITLE, label: wanted = NIGHTLY_LABEL } = {}) {
   return issues
     .filter(
       (issue) =>
         issue.pull_request == null &&
         Number.isInteger(issue.number) &&
         issue.number > 0 &&
-        issue.title === NIGHTLY_TITLE &&
+        issue.title === title &&
         String(issue.state).toLowerCase() === 'open' &&
-        (issue.labels ?? []).some((label) => (typeof label === 'string' ? label : label?.name) === NIGHTLY_LABEL),
+        (issue.labels ?? []).some((label) => (typeof label === 'string' ? label : label?.name) === wanted),
     )
     .sort((a, b) => a.number - b.number);
 }
@@ -152,6 +161,54 @@ export function stillFailingComment({ jobs, run, date }) {
 export function greenComment({ run, date }) {
   return [
     `Green again on ${day(date)} (UTC), at ${commitLink(run)}: every job of the nightly run passed. Closing.`,
+    '',
+    `Run: ${run.url}`,
+    '',
+  ].join('\n');
+}
+
+/** A job's name as GitHub shows it, made safe for a Markdown table cell: no backtick, bar or line break. */
+const cell = (name) =>
+  String(name)
+    .replace(/[`|\r\n]/g, ' ')
+    .slice(0, 120);
+
+/** The failed jobs, as a Markdown table, or a line when GitHub listed none. */
+function failedTable(jobs) {
+  if (!jobs.length) return 'GitHub listed no failed job: see the run.';
+  return [
+    '| Job | Result |',
+    '| --- | --- |',
+    ...jobs.map(({ job, result }) => `| \`${cell(job)}\` | ${result} |`),
+  ].join('\n');
+}
+
+/**
+ * The body of a new issue for main's CI failing after a merge (ADR-0068): when, which commit, the failed jobs and the
+ * run, and what to do.
+ */
+export function mainIssueBody({ jobs, run, date }) {
+  return [
+    `CI failed on \`main\` after a merge on ${day(date)} (UTC), at ${commitLink(run)}.`,
+    '',
+    failedTable(jobs),
+    '',
+    `Run: ${run.url}`,
+    '',
+    'Pull requests run no browser test before the merge (ADR-0068, publish first, test after), so this is where a ' +
+      'broken test or page shows up. Re-run the failed jobs once: a pass means a flaky test, still worth fixing. ' +
+      'Fix it next, before new work. Each failure after a merge comments here, and the first green nightly run of ' +
+      'the whole suite closes this issue.',
+    '',
+  ].join('\n');
+}
+
+/** The comment for another failure after a merge, on the issue that is already open. */
+export function mainStillFailingComment({ jobs, run, date }) {
+  return [
+    `Failed again after a merge on ${day(date)} (UTC), at ${commitLink(run)}.`,
+    '',
+    failedTable(jobs),
     '',
     `Run: ${run.url}`,
     '',

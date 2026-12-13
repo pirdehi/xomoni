@@ -141,3 +141,7 @@ Not chosen:
 ### Amendment (#672, 2026-12-11): the website's build leaves the pre-push hook
 
 24. **`verify:changed` no longer builds the website.** Since #656 the fast mode ran `next build` and the browser-bundle check whenever anything the website is built from changed. On a developer's computer that took about 7 minutes a push, and the heavy-run lock (decision 11) made pushes wait in line: three pull requests pushed together on 2026-12-11 waited about 20 minutes before CI started. CI's `build-site` (decision 8) builds the site once for every pull request and checks its bundle, so the founder chose to leave both to CI. The fast mode still type-checks every workspace a change reaches, the website's end-to-end tests included, so a type error still stops the push. `npm run verify` and `XOMONI_FULL_VERIFY=1 git push` still build it.
+
+## Amendment, 2026-12-14 (ADR-0068)
+
+[ADR-0068](0068-publish-first-test-after.md) moves the browser tests after the merge. A pull request runs none, unless it carries the `e2e` label; then it runs the files its change can affect, as above. A push to `main` runs the files the merged commits can affect, in Chromium and Edge, instead of every file. The nightly run, a release and a merge queue still run everything in both browsers. `build-site` runs for every change that reaches the website, and `e2e` fails when it fails. A failed CI on `main` opens the *Main failing after a merge* issue (`main-report.yml`).

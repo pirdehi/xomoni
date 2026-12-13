@@ -39,7 +39,8 @@ const pr = (overrides = {}) => ({
 const modified = (...paths) => paths.map((path) => ({ status: 'M', path }));
 const added = (...paths) => paths.map((path) => ({ status: 'A', path }));
 const deleted = (...paths) => paths.map((path) => ({ status: 'D', path }));
-const rules = (result) => result.violations.map((violation) => violation.rule);
+/** Every rule the policy flags, in order: a violation, which fails the check, or a reminder (P3), which warns. */
+const rules = (result) => [...result.violations, ...result.reminders].map((flagged) => flagged.rule).sort();
 
 const PAGE = 'apps/web/src/app/install/page.tsx';
 const CHANGELOG = 'CHANGELOG.md';
@@ -201,7 +202,7 @@ describe('P2 · the changelog (#339)', () => {
   it('needs nothing for a docs-only, tooling or workflow pull request', () => {
     const changes = modified('docs/ROADMAP.md', 'README.md', 'tooling/check-pr.mjs', '.github/workflows/pr-policy.yml');
     const result = checkPullRequest(pr(), changes);
-    assert.deepEqual(result, { userFacing: [], violations: [], notes: [] });
+    assert.deepEqual(result, { userFacing: [], violations: [], reminders: [], notes: [] });
     assert.match(formatReport(result), /No user-facing file changed/);
   });
 
@@ -214,10 +215,17 @@ describe('P2 · the changelog (#339)', () => {
 });
 
 describe('P3 · the scenarios (#339)', () => {
-  it('fails a user-facing change without a scenarios file, and passes with one added or changed', () => {
+  it('reminds a user-facing change without a scenarios file, passing it (ADR-0068), and not one with a file', () => {
     const result = checkPullRequest(pr(), modified(PAGE, CHANGELOG));
     assert.deepEqual(rules(result), ['P3']);
-    assert.match(result.violations[0].fix, /docs\/scenarios\/<issue>-<slug>\.md.*no-scenarios.*No scenarios: <why>/);
+    assert.deepEqual(result.violations, [], 'a reminder, not a failure');
+    assert.match(result.reminders[0].problem, /may merge: under ADR-0068 they can follow the merge/);
+    assert.match(
+      result.reminders[0].fix,
+      /docs\/scenarios\/<issue>-<slug>\.md.*after this one.*no-scenarios.*No scenarios: <why>/,
+    );
+    assert.match(formatReport(result), /Pull request policy passed\./);
+    assert.match(formatReport(result), /^Reminder, P3 · scenarios: /m);
     assert.deepEqual(rules(checkPullRequest(pr(), [...modified(PAGE, CHANGELOG), ...added(SCENARIOS)])), []);
     assert.deepEqual(rules(checkPullRequest(pr(), modified(PAGE, CHANGELOG, SCENARIOS))), []);
   });
@@ -499,13 +507,28 @@ describe('tooling/check-pr.mjs (#339)', () => {
       assert.equal(plain.status, 1);
       assert.match(plain.out, /P1 · task link: The description links no task\./);
       assert.match(plain.out, /P2 · changelog:/);
-      assert.match(plain.out, /P3 · scenarios:/);
-      assert.equal((plain.out.match(/How to fix:/g) ?? []).length, 3);
-      assert.doesNotMatch(plain.out, /::error/, 'no workflow commands outside GitHub Actions');
+      assert.match(plain.out, /Reminder, P3 · scenarios:/);
+      assert.equal((plain.out.match(/How to fix:/g) ?? []).length, 2);
+      assert.doesNotMatch(plain.out, /::(error|warning)/, 'no workflow commands outside GitHub Actions');
       const actions = run(repo.dir, { event: repo.event, env: { GITHUB_ACTIONS: 'true' } });
       assert.equal(actions.status, 1);
       assert.match(actions.out, /^::error title=P1 task link::The description links no task\./m);
-      assert.match(actions.out, /^::error title=P3 scenarios::/m);
+      // The missing scenarios warn and never fail the check (ADR-0068).
+      assert.match(actions.out, /^::warning title=P3 scenarios::/m);
+      assert.doesNotMatch(actions.out, /^::error title=P3/m);
+    } finally {
+      repo.cleanup();
+    }
+  });
+
+  it('passes a change whose only gap is its scenarios, with a warning (ADR-0068)', () => {
+    const files = { 'apps/extension/src/ui/App.tsx': 'app', 'CHANGELOG.md': 'line' };
+    const repo = repository(files, { body: 'Closes #1' });
+    try {
+      const actions = run(repo.dir, { event: repo.event, env: { GITHUB_ACTIONS: 'true' } });
+      assert.equal(actions.status, 0, actions.out);
+      assert.match(actions.out, /^::warning title=P3 scenarios::/m);
+      assert.match(actions.out, /Pull request policy passed\./);
     } finally {
       repo.cleanup();
     }

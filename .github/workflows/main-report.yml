@@ -1,0 +1,55 @@
+# Publish first, test after (ADR-0068): pull requests run no browser test before the merge, so main's CI after a merge
+# is where a failure shows up, and this keeps it from going unseen. When CI fails on a push to main it opens the issue
+# "Main failing after a merge", labelled `main-red`, or comments on it with the failed jobs; a green nightly run, which
+# tests everything, closes it (tooling/main-report.mjs). It runs no npm code and can write to issues only.
+# GitHub runs `workflow_run` from main's copy of this file, after a run of CI or Nightly on main ends.
+name: Main report
+
+on:
+  workflow_run:
+    workflows: [CI, Nightly]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+# One report at a time, in order, so two failures close together never open two issues.
+concurrency:
+  group: main-report
+  cancel-in-progress: false
+
+jobs:
+  report:
+    name: report
+    # A failed CI on a push to main, or a green night. Never a pull request's run.
+    if: >-
+      ${{ (github.event.workflow_run.name == 'CI' && github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'failure')
+      || (github.event.workflow_run.name == 'Nightly' && github.event.workflow_run.conclusion == 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      # To check out the report script.
+      contents: read
+      # To list the failed run's jobs.
+      actions: read
+      # To open, comment on and close the main-red issue, and create its label once.
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          sparse-checkout: tooling
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+      - name: Open, update or close the main-red issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_WORKFLOW: ${{ github.event.workflow_run.name }}
+          RUN_EVENT: ${{ github.event.workflow_run.event }}
+          RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: node tooling/main-report.mjs

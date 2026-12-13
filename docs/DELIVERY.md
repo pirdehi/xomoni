@@ -1,6 +1,6 @@
 # From a commit to xomoni.com
 
-How a change reaches the live site: each stage, where it runs, how long it takes, what it gates, and the rules that keep the whole path short. The CI jobs themselves are described in [TECHNICAL.md §11](TECHNICAL.md#11-cicd), the gates in [QUALITY-GATES.md](QUALITY-GATES.md), and the decisions behind them in [ADR-0055](adr/0055-faster-ci-changed-areas-edge-on-main-merge-queue.md).
+How a change reaches the live site: each stage, where it runs, how long it takes, what it gates, and the rules that keep the whole path short. The CI jobs themselves are described in [TECHNICAL.md §11](TECHNICAL.md#11-cicd), the gates in [QUALITY-GATES.md](QUALITY-GATES.md), and the decisions behind them in [ADR-0055](adr/0055-faster-ci-changed-areas-edge-on-main-merge-queue.md) and [ADR-0068](adr/0068-publish-first-test-after.md) (publish first, test after: since 2026-12-14 the browser tests and the scenarios follow the merge).
 
 ## The path
 
@@ -8,16 +8,17 @@ How a change reaches the live site: each stage, where it runs, how long it takes
  commit ─▶ git push ─▶ pre-push hook (verify:changed)                         seconds to ~1 min
                 │
                 ▼
-          pull request ─▶ CI on GitHub (verify, database, build-site, e2e)     ~7–25 min: the e2e parts its change needs (#664)
+          pull request ─▶ CI on GitHub (verify, database, build-site, e2e)     ~5 min: no browser test unless labelled e2e (ADR-0068)
                 │       └▶ Vercel preview of the branch (website changes)       ~1–2 min
                 ▼
           review: the code, and for a visual change the preview               people's time
                 │
                 ▼
           squash merge to main ─▶ Vercel production build                     ~0.5–2 min ─▶ live on xomoni.com
-                               └▶ CI on main: everything, both browsers        ~1 h, gates nothing, the safety net
+                               └▶ CI on main: what the merge can affect,       minutes, gates nothing; a failure opens
+                                  both browsers                                the main-red issue (main-report.yml)
                                                     ▼
-                                  nightly: full CI + audit, an issue while red
+                                  nightly: full CI + audit, an issue while red; green closes main-red
 ```
 
 **Vercel is not the slow part.** Measured on every `main` commit from 2026-12-09 to 2026-12-11 (the *Vercel* commit status): production was ready 30 seconds to 2 minutes after the merge. A commit that changes nothing the website is built from (`apps/web/`, `packages/`, the root package files, `tsconfig.base.json`) is skipped by `apps/web/vercel.json`'s `ignoreCommand`, which compares with the branch's last deployed commit (#654). Nothing on Vercel waits for GitHub's checks: **a merge is a deploy**.
@@ -80,12 +81,12 @@ Seen on the pull requests of 2026-12-04 to 2026-12-11:
 
 ## The budget
 
-For a website change that is ready, the target is **live in under 10 minutes** with free runners (the wider effort since 2026-12-11: #651, #662, #664, #665); until every part of it has landed, under 30:
+For a website change that is ready, the target is **live in under 10 minutes** with free runners (the wider effort since 2026-12-11: #651, #662, #664, #665; since 2026-12-14, [ADR-0068](adr/0068-publish-first-test-after.md)):
 
 | Step | Budget |
 | --- | --- |
 | Pre-push hook | 1 min |
-| Pull request CI (the slowest part decides) | ~7 min for a change that reaches a few pages: ~3 min of setup, then a part of 4 to 5 minutes of tests (#664); up to 20 min for one that runs a whole suite |
+| Pull request CI (the slowest part decides) | ~5 min: `verify`'s four parts and `build-site` side by side, no browser test (ADR-0068). With the `e2e` label, ~7 min for a change that reaches a few pages, up to 20 for a whole suite (#664) |
 | Review of the preview (visual changes) | people's time |
 | Merge to live | 2 min |
 
@@ -117,6 +118,7 @@ No *Vercel* status on a `main` commit means the `ignoreCommand` skipped it: noth
 | Lever | Gain | Cost |
 | --- | --- | --- |
 | Only the related browser tests on a pull request ([#664](https://github.com/pirdehi/xomoni/issues/664), ADR-0055 decision 17) | A change to one page runs the few spec files that visit it, in parts of about 4.5 minutes, instead of the whole suite's eight shards of 12 to 20: fewer jobs, and the slowest part much shorter | A test that reaches a page only by clicking a link to it, without naming its path, waits for `main`'s full run after the merge. The founder approved the trade-off on 2026-12-11. |
+| Publish first, test after ([ADR-0068](adr/0068-publish-first-test-after.md), 2026-12-14) | A pull request's checks take about 5 minutes instead of 11, and never wait on a flaky browser test; `main`'s run after a merge is a few parts, not 32 jobs, so the runners stay free | A broken page can reach xomoni.com; main's run shows it minutes later, as the main-red issue, fixed next. The scenarios may follow the merge. The founder chose this on 2026-12-13, with few users. |
 
 ## Levers not pulled yet
 

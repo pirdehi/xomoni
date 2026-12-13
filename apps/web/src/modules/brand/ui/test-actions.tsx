@@ -41,13 +41,24 @@ function ActionError({ error }: { error: string | undefined }) {
   );
 }
 
-/** *Start* a first take of the test `key`, named `title` for screen readers. */
-export function StartTestButton({ testKey, title }: { testKey: string; title: string }) {
+/**
+ * *Start* a first take of the test `key`, named `title` for screen readers. Primary by default; the tests' overview
+ * makes only the next test's *Start* primary, so a page has one primary action (#690).
+ */
+export function StartTestButton({
+  testKey,
+  title,
+  appearance = 'primary',
+}: {
+  testKey: string;
+  title: string;
+  appearance?: 'primary' | 'secondary';
+}) {
   const s = useBrandStyles();
   const { pending, error, start } = useStartTest(testKey);
   return (
     <>
-      <Button appearance="primary" disabled={pending} onClick={start}>
+      <Button appearance={appearance} data-appearance={appearance} disabled={pending} onClick={start}>
         {pending ? 'Opening…' : 'Start'}
         <span className={s.visuallyHidden}> {title}</span>
       </Button>

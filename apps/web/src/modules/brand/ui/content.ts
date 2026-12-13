@@ -38,6 +38,9 @@ export const CONSENT_POINTS: readonly string[] = [
 export const TESTS_LEAD =
   'Four tests, about 25 minutes in all. Each answer is saved as you give it, so you can stop and come back where you left off.';
 
+/** The sun's words beside the next test on the overview (#690): before any test is begun, and once one is. */
+export const NEXT_MARKS = { 'start-here': 'Start here', next: 'Your next test' } as const;
+
 /** The overview before any test is begun. */
 export const NO_TEST_BEGUN = 'You haven’t started a test yet. Begin with the first one; you can stop at any time.';
 

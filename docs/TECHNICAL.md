@@ -853,7 +853,7 @@ To try the console locally, sign up, then make yourself a super-admin in the loc
 4. **Documentation as you go**: a TSDoc comment on every export (what it is for and anything non-obvious, never a restatement of the name); the unit's README; `docs/ARCHITECTURE.md` and an ADR (copy [`adr/template.md`](adr/template.md)) when structure or a decision changes; `apps/web/.env.example` for a new variable; `docs/features.json` and `npm run readme` for a feature people see; this document when a layer, the stack or a workflow changes.
 5. **Tests on both sides**, with the failure and security cases; for a user-facing change, a `CHANGELOG.md` line under `## [Unreleased]` and 20 scenarios with their Playwright tests.
 6. **`npm run verify`** passes; push; open a pull request whose description links the task and fills in the template's safety checklist.
-7. **Tick the task** in [ROADMAP.md](ROADMAP.md) with the pull request's number, in the same pull request.
+7. **Link the task**: the issue is in its phase's milestone, and merging the pull request closes it ([ADR-0067](adr/0067-the-plan-lives-in-the-product-console.md)).
 8. Green checks, review, **squash merge**. For a visual change, approval on the Vercel preview first. After merge: `supabase db push` / `config push` if the backend changed.
 
 **Never** ([AGENTS.md](../AGENTS.md)): forge X headers, solve captchas, use proxies, spoof fingerprints or hide automation; ask for, store or read X passwords or cookies; send X content to any server; let the website start, resume or approve work on X; commit secrets; disable a lint, architecture or documentation rule to make a check pass.
@@ -889,7 +889,7 @@ To try the console locally, sign up, then make yourself a super-admin in the loc
 | Setting up and contributing | [CONTRIBUTING.md](../CONTRIBUTING.md) |
 | How Xomoni behaves toward X, and why | [PLAYBOOK.md](PLAYBOOK.md) · [فارسی](PLAYBOOK.fa.md), [RESEARCH.md](RESEARCH.md) |
 | Releasing the extension and the stores | [RELEASING.md](RELEASING.md), [STORE-LISTING.md](STORE-LISTING.md) |
-| What is done and what is next | [ROADMAP.md](ROADMAP.md) |
+| What is done and what is next | The [milestones](https://github.com/pirdehi/xomoni/milestones); the plan in the product console ([ADR-0067](adr/0067-the-plan-lives-in-the-product-console.md)) |
 | A unit's own rules and files | Its `README.md`: [website](../apps/web/README.md), [extension](../apps/extension/README.md), [supabase](../supabase/README.md), each module and area |
 | Every document in `docs/` | [The docs map](README.md) |
 | Security reports | [SECURITY.md](../SECURITY.md) |

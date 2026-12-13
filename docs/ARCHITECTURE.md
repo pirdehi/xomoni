@@ -5,7 +5,7 @@ This document describes how Xomoni is built, the rules that keep it that way, an
 - Why things are the way they are: [decision records](adr/README.md).
 - What Xomoni must never do toward X: [safety playbook](PLAYBOOK.md).
 - How to contribute: [CONTRIBUTING.md](../CONTRIBUTING.md).
-- What is done and what is left: [roadmap](ROADMAP.md).
+- What is done and what is left: the [milestones](https://github.com/pirdehi/xomoni/milestones); the plan lives in the product console ([ADR-0067](adr/0067-the-plan-lives-in-the-product-console.md)).
 
 ## Architecture at a glance
 

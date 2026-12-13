@@ -93,7 +93,7 @@ Several sessions and agents often share one laptop. Two heavy runs at once (a fu
 
 ## Making a change
 
-1. Open or pick an issue. The plan is in [docs/ROADMAP.md](docs/ROADMAP.md), phase by phase, and in [milestones](https://github.com/pirdehi/xomoni/milestones).
+1. Open or pick an issue. Each phase is a [milestone](https://github.com/pirdehi/xomoni/milestones); the plan itself lives in the product console ([ADR-0067](docs/adr/0067-the-plan-lives-in-the-product-console.md)).
 2. Branch from `main`.
 3. Keep to the architecture: put code in the right layer, and let `npm run arch` tell you when you didn't.
 4. Document as you go:
@@ -107,7 +107,7 @@ Several sessions and agents often share one laptop. Two heavy runs at once (a fu
    - add a line under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md) that says what changes for people;
    - add the task's user scenarios in `docs/scenarios/<issue>-<slug>.md`: at least 20, across the nine categories, each proven by a Playwright test whose title starts with the scenario's id and that carries `@task-<issue>` ([docs/scenarios/README.md](docs/scenarios/README.md)). A fix to an existing feature adds its scenario to that feature's file (ADR-0038). This applies to pull requests opened from 2026-11-22 on.
 7. Run `npm run verify` (or let the pre-push hook run the fast mode), push, and open a pull request. Link its task in the description: `Closes #N` (or `Fixes #N`, `Resolves #N`) when it finishes the issue, `Part of #N` when it is one step of it. Fill in the template's safety checklist.
-8. When the pull request finishes a roadmap task, tick it in [docs/ROADMAP.md](docs/ROADMAP.md) with the pull request number, in the same pull request.
+8. Put the issue in its phase's milestone. Merging the pull request closes the issue; there is no roadmap file to tick.
 
 **User-facing** means a change to what a person sees or does: xomoni.com's pages, layouts and components (`apps/web/src/app/` except its route handlers, `apps/web/src/modules/*/ui/`, `apps/web/src/shared/ui/`, `apps/web/public/`), and in the extension the dashboard (`apps/extension/dashboard.html`, `apps/extension/src/ui/`), what runs in the X page (`apps/extension/src/content/`, `apps/extension/src/inject/`), and the manifest and icons (`apps/extension/public/`). Tests and docs never are. The exact list is `USER_FACING` in [`tooling/pr-policy-lib.mjs`](tooling/pr-policy-lib.mjs).
 

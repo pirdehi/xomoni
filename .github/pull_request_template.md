@@ -19,7 +19,7 @@ The [definition of done](https://github.com/pirdehi/xomoni/blob/main/docs/QUALIT
 - [ ] End-to-end test added when the change crosses the browser, the website and Supabase
 - [ ] User-facing change: at least 20 scenarios, each with its browser test (ADR-0038); for a form or data the person owns, create, read, update and delete proven, each succeeding and refused, with `crud:` (ADR-0057); a `CHANGELOG.md` line; the feature in `docs/features.json` and `npm run readme` (ADR-0039). Or the `no-changelog` / `no-scenarios` label, with the reason written here
 - [ ] New environment variables documented in `apps/web/.env.example` and set in Vercel
-- [ ] The finished task is ticked in `docs/ROADMAP.md`
+- [ ] The task's issue is linked above and is in its phase's milestone
 
 ## Safety (see [docs/PLAYBOOK.md](https://github.com/pirdehi/xomoni/blob/main/docs/PLAYBOOK.md))
 

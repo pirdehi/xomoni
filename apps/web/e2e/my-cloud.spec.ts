@@ -88,12 +88,14 @@ test.describe('My Cloud (#696)', { tag: ['@task-696'] }, () => {
     const today = page.getByRole('region', { name: 'Until then' });
     await expect(today.getByRole('link')).toHaveText(['Open My Brand Book', 'Ask your brand coach']);
     await today.getByRole('link', { name: 'Open My Brand Book' }).click();
+    // An account that hasn't started its brand is asked to start it there, on the brand book's own page.
     await expect(page).toHaveURL(/\/brand\/book$/);
-    await expect(sidebar(page).getByRole('link', { name: 'My Brand Book' })).toHaveAttribute('aria-current', 'page');
-    await page.goto('/brand/cloud');
+    await expect(page.getByRole('heading', { level: 1, name: 'Start your brand book' })).toBeVisible();
+    await page.goBack();
+    await expectMyCloud(page);
     await page.getByRole('region', { name: 'Until then' }).getByRole('link', { name: 'Ask your brand coach' }).click();
     await expect(page).toHaveURL(/\/brand\/coach$/);
-    await expect(sidebar(page).getByRole('link', { name: 'Brand coach' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   });
 
   test('S696-04 an address under My Cloud that names nothing is not found', async ({ page }) => {

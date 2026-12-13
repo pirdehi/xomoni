@@ -414,7 +414,7 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     await existingAccount(page, 'menu-keyboard');
     await hydrated(place(page, 'Roadmap'));
     await tabTo(page, place(page, 'Roadmap'));
-    // My brand's heading, which folds the group, sits between the guides and its five places.
+    // My brand's heading, which folds the group, sits between the guides and its six places.
     const order = [...BRAND_LINKS.slice(0, 2), 'My brand', ...BRAND_LINKS.slice(2)];
     const reached = [await page.evaluate(() => document.activeElement?.textContent ?? '')];
     for (let i = 1; i < order.length; i++) {
@@ -422,6 +422,8 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
       reached.push(await page.evaluate(() => document.activeElement?.textContent ?? ''));
     }
     expect(reached).toEqual(order);
+    await expect(place(page, /^My Cloud/)).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
     await expect(place(page, /^My Content/)).toBeFocused();
     await page.keyboard.press('Shift+Tab');
     await expect(place(page, /^My Calendar/)).toBeFocused();
@@ -430,7 +432,7 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     await expect(place(page, /^My Calendar/)).toHaveAttribute('aria-current', 'page');
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme });
-      for (const path of ['/brand/calendar', '/brand/content']) {
+      for (const path of ['/brand/calendar', '/brand/content', '/brand/cloud']) {
         await page.goto(path);
         await expect(page.getByRole('heading', { level: 1 }), path).toBeVisible();
         await expectNoSeriousA11yViolations(page);

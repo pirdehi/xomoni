@@ -17,6 +17,8 @@ const generate = vi.mocked(generateAnalysis);
 const regenerate = vi.mocked(regenerateAnalysis);
 
 const card = (name: string) => screen.getByRole('region', { name });
+// After a Fluent dialog closes, the page stays hidden from assistive technology a moment (#674): find it again.
+const cardShown = (name: string) => screen.findByRole('region', { name });
 const made = (kind: AnalysisSummary['kind'], id: string = ANALYSES[kind]) => ({
   analysis: analysisSummary(kind, { id, createdAt: '2026-12-02T10:00:00Z' }),
 });
@@ -132,7 +134,7 @@ describe('the analyses’ page (#542): after a retake', () => {
     expect(regenerate).not.toHaveBeenCalled();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Update my analyses' }));
     await waitFor(() => expect(regenerate).toHaveBeenCalledTimes(3));
-    const archetype = card('Archetype analysis');
+    const archetype = await cardShown('Archetype analysis');
     expect(await within(archetype).findByRole('link', { name: 'Read your archetype analysis' })).toHaveAttribute(
       'href',
       `/brand/analyses/${ANALYSES.older}`,
@@ -164,12 +166,15 @@ describe('the analyses’ page (#542): after a retake', () => {
       <AnalysesOverview cards={analysisCards([analysisSummary('archetype')], RETAKEN)} interviewOutdated={false} />,
     );
     await waitFor(() => expect(generate).toHaveBeenCalledTimes(2));
+    // The button is disabled until the two first ones are made, which can be a render after the second call.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Update my analyses' })).toBeEnabled());
     await userEvent.click(screen.getByRole('button', { name: 'Update my analyses' }));
     await userEvent.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Update my analyses' }),
     );
-    expect(await within(card('Archetype analysis')).findByRole('alert')).toHaveTextContent('Try again');
-    await userEvent.click(within(card('Archetype analysis')).getByRole('button', { name: 'Try again' }));
+    const archetype = await cardShown('Archetype analysis');
+    expect(await within(archetype).findByRole('alert')).toHaveTextContent('Try again');
+    await userEvent.click(within(archetype).getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(regenerate).toHaveBeenCalledTimes(2));
   });
 });

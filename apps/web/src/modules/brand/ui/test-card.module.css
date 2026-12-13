@@ -169,6 +169,18 @@
   animation: wonder 2.6s ease-in-out infinite;
 }
 
+/* The mirror (#712): three people appear in turn, two seconds apart; still, all three stand half seen. */
+.glimpse {
+  opacity: 0.55;
+  animation: glimpse 6s ease-in-out infinite both;
+}
+
+/* A light crossing the glass, then a long rest; still, it rests outside the glass. */
+.glint {
+  transform: translateX(-60px);
+  animation: glint 5s ease-in-out infinite;
+}
+
 @keyframes tick {
   0%,
   6.67% {
@@ -313,6 +325,28 @@
   }
 }
 
+@keyframes glimpse {
+  0%,
+  45%,
+  100% {
+    opacity: 0.15;
+  }
+  15%,
+  30% {
+    opacity: 0.9;
+  }
+}
+
+@keyframes glint {
+  0% {
+    transform: translateX(-60px);
+  }
+  35%,
+  100% {
+    transform: translateX(220px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tick,
   .ray,
@@ -322,7 +356,9 @@
   .scarf,
   .scratch,
   .tilt,
-  .wonder {
+  .wonder,
+  .glimpse,
+  .glint {
     animation: none;
   }
 }

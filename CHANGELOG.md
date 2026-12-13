@@ -42,6 +42,11 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Changed
 
+- **My Discovery's five tests, in Sky material** (#712). The five tests' page gets the same cards as your four tests:
+  - Each test has its painted picture inside its card: the five rays for personality, the path under a star for values and the why, the map for strengths and career, the dial of the twelve signs for archetype and shadow, and, for brand perception, a new one: a mirror you look into, where other people appear one after another. On a phone, the picture sits above the text.
+  - The titles have no numbers. A small sun marks the test to take next, and its *Start* or *Continue* is the one dark button on the page.
+  - The pictures move gently, stay still if your system asks for less motion, and screen readers skip them.
+
 - **My Tests is now *My Discovery*** (#704). While the brand book is on, the place in *My brand* that holds your tests is called *My Discovery*, after the Discovery service, in the sidebar, the phone's bar, *More* and the brand pages' tabs. Its pages and addresses are unchanged.
 
 - **A calmer sidebar after you sign in** (#694). *My brand* and *My Channels* now fold under their headings, like *X*. When you arrive, on every page, *My brand* is open and *My Channels* and *X* are closed; what you open or close stays that way while the tab is open, and the next sign-in starts fresh. A closed group that holds the page you are on shows its heading in colour.

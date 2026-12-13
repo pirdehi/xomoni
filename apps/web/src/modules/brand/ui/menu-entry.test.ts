@@ -4,6 +4,7 @@ import {
   CalendarLtr20Regular,
   Camera20Regular,
   ClipboardTaskListLtr20Regular,
+  Cloud20Regular,
   DataPie20Regular,
   Map20Regular,
 } from '@fluentui/react-icons';
@@ -21,20 +22,22 @@ describe('the person’s brand in the dashboard’s menus (#544, #565, #630)', (
       'My Analyses',
       'My Calendar',
       'My Content',
+      'My Cloud',
     ]);
     expect(guides[0]?.icon).toBe(Map20Regular);
     expect(places[3]?.icon).toBe(CalendarLtr20Regular);
+    expect(places[5]?.icon).toBe(Cloud20Regular);
     const icons = [...guides, ...places].map((place) => place.icon);
     expect(new Set(icons).size).toBe(icons.length);
   });
 
-  it('marks My Calendar and My Content as coming', () => {
+  it('marks My Calendar, My Content and My Cloud as coming', () => {
     expect(COMING_LABEL).toBe('Coming');
     expect(
       brandPlaces()
         .places.filter((place) => place.status === 'coming')
         .map((place) => place.label),
-    ).toEqual(['My Calendar', 'My Content']);
+    ).toEqual(['My Calendar', 'My Content', 'My Cloud']);
   });
 
   it('puts the roadmap, the brand book, the tests and the analyses in the phone’s bottom bar', () => {

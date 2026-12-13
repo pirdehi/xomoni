@@ -2,7 +2,7 @@
 // The dashboard's frame (#245, docs/reports/2026-11/DASHBOARD-PLAN-2026-11-19.md): every place in a sidebar on a
 // computer, a bottom bar on a phone, and the account and period pickers on every page, kept in the address. While the
 // brand book is on, the menus are brand first (#565, #630, #676): the roadmap and the brand coach, then *My brand* (My
-// Brand Book, My Tests, My Analyses, My Calendar and My Content, the last two coming), then *My Channels* (Report across
+// Brand Book, My Tests, My Analyses, My Calendar, My Content and My Cloud, the last three coming), then *My Channels* (Report across
 // every channel, X as a disclosure that holds X's places, then LinkedIn and Instagram, marked *Soon*), then *Account*;
 // *My brand* and *My Channels* fold under their headings, *My brand* open and *My Channels* and X closed until the
 // person changes them (`menu-folds.ts`);
@@ -708,7 +708,7 @@ function ChannelsMenuGroup({
 
 /**
  * The brand-first menus (#565, #630, #676). In the sidebar: the roadmap and the brand coach; *My brand* (My Brand Book,
- * My Tests, My Analyses, My Calendar and My Content, the last two marked *Coming*), open until folded; *My Channels*
+ * My Tests, My Analyses, My Calendar, My Content and My Cloud, the last three marked *Coming*), open until folded; *My Channels*
  * (Report, X with its places, LinkedIn and Instagram), closed until opened; then *Account* (Browsers, Settings and the
  * account page). On a phone, the bar holds
  * Roadmap, My Brand Book, My Tests and My Analyses, and *More* everything else by the same groups, its current place

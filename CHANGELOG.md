@@ -6,6 +6,8 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Added
 
+- **My Cloud, a new place in *My brand*, behind the switch** (#696). While the brand book is on, *My brand* ends with *My Cloud*, after *My Content*, marked *Coming*, in the sidebar, the phone's *More* and the brand pages' tabs. Its short page says what it will hold: your files from Telegram's Saved Messages, each with its name and an icon for its kind; folders you make; a file opened once it is saved to a folder named *memori* on your computer; and files you upload from your computer or from Xomoni. Nothing is in it yet and nothing connects to Telegram: no sample and no made-up data.
+
 - **A new header and footer, in Sky material** (#687). The header now reads *How it works*, *Services*, *Pricing* and *Resources*, then *Sign in* and *Create your account*, or, once you are signed in, *Dashboard* and your account menu:
   - *Services* opens the four services in the order you meet them: **Discovery**, **Brand book**, **Footprint** and **Planning**, each with its own colour of the day.
   - The part of the site you are in is marked with a small sun.

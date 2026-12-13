@@ -79,6 +79,7 @@ const BRAND_LINKS = [
   'My Analyses',
   'My CalendarComing',
   'My ContentComing',
+  'My CloudComing',
 ];
 
 /** The not-found page's words. */

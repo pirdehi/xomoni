@@ -388,6 +388,7 @@ The website is the product, and later the mobile app. After sign-in, a person's 
 | ✅ | My Tests' cards in Sky material: each test's painted picture inside its card (the ticking dial, the five rays, the path and star, the map; a band above the text on a phone), no numbers in the titles, the sun marking the next test as the page's one primary action, and the wondering traveller before the first test; still for less motion | [#690](https://github.com/pirdehi/xomoni/issues/690) | [#691](https://github.com/pirdehi/xomoni/pull/691) |
 | ✅ | Discovery, the five tests as a service, first in Services; a public Pricing page with placeholder plans (Free, Plus $9, Pro $19) until the founder decides them; and a Resources landing page for the blog, the podcast and videos, each Coming soon | [#688](https://github.com/pirdehi/xomoni/issues/688) | [#689](https://github.com/pirdehi/xomoni/pull/689) |
 | ✅ | Sidebar folds: My brand and My Channels fold under their headings; on arrival My brand is open and My Channels and X closed, on every page, X's included; the person's choice kept for the tab | [#694](https://github.com/pirdehi/xomoni/issues/694) | [#695](https://github.com/pirdehi/xomoni/pull/695) |
+| ✅ | My Cloud in My brand, after My Content, marked Coming, with a page that says what it will hold (the person's files from their own cloud on Telegram, folders, the memori folder, uploads) and holds nothing yet | [#696](https://github.com/pirdehi/xomoni/issues/696) | PR_PLACEHOLDER |
 
 ## Phase 23 · Five tests, basic and advanced 🔄
 

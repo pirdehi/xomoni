@@ -158,7 +158,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
   /** Opens My Channels, as the person would, to see what it holds. */
   const openChannels = () => userEvent.click(fold('My Channels'));
   /** The brand's links in the sidebar: the two guides and the five places of My brand. */
-  const BRAND_LINKS = 7;
+  const BRAND_LINKS = 8;
   /** X's eleven places, under its disclosure, in order. */
   const X_LABELS = [
     'Overview',
@@ -196,14 +196,15 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
       ['My Analyses', '/brand/analyses'],
       ['My CalendarComing', '/brand/calendar'],
       ['My ContentComing', '/brand/content'],
+      ['My CloudComing', '/brand/cloud'],
     ]);
-    // My brand's five sit under its heading, in the founder's order.
+    // My brand's six sit under its heading, in the founder's order.
     const group = foldList('My brand');
     expect(
       within(group)
         .getAllByRole('listitem')
         .map((item) => item.textContent),
-    ).toEqual(['My Brand Book', 'My Tests', 'My Analyses', 'My CalendarComing', 'My ContentComing']);
+    ).toEqual(['My Brand Book', 'My Tests', 'My Analyses', 'My CalendarComing', 'My ContentComing', 'My CloudComing']);
     expect(links.at(-3)).toHaveTextContent('Browsers');
     expect(links.at(-2)).toHaveTextContent('Settings');
     expect(links.at(-1)).toHaveTextContent('Your account');
@@ -407,7 +408,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
     expect(xButton()).toHaveAttribute('aria-expanded', 'true');
   });
 
-  it('marks only LinkedIn and Instagram Soon, and My Calendar and My Content Coming, all linked to their pages', async () => {
+  it('marks only LinkedIn and Instagram Soon, and My Calendar, My Content and My Cloud Coming, all linked to their pages', async () => {
     renderFrame('overview', '', ['ada'], true, true);
     await openChannels();
     const soon = within(sidebar())
@@ -420,7 +421,11 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
     const coming = within(sidebar())
       .getAllByText('Coming')
       .map((badge) => badge.closest('a'));
-    expect(coming.map((link) => link?.getAttribute('href'))).toEqual(['/brand/calendar', '/brand/content']);
+    expect(coming.map((link) => link?.getAttribute('href'))).toEqual([
+      '/brand/calendar',
+      '/brand/content',
+      '/brand/cloud',
+    ]);
     expect(within(sidebar()).getByRole('link', { name: 'My Calendar Coming' })).toBeInTheDocument();
     // The Soon badge is the Coming badge's own style.
     const [soonBadge] = within(sidebar()).getAllByText('Soon');
@@ -505,6 +510,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
       'Brand coach',
       'My CalendarComing',
       'My ContentComing',
+      'My CloudComing',
       'ReportAll channels',
       'X',
       ...X_LABELS,

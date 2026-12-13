@@ -47,6 +47,7 @@ describe('the switches handed to My brand’s menus (#630)', () => {
       'My Analyses /brand/analyses',
       'My Calendar /brand/calendar',
       'My Content /brand/content',
+      'My Cloud /brand/cloud',
       'bar /brand /brand/book /brand/tests /brand/analyses',
     ]);
   });

@@ -896,6 +896,10 @@
       "reason": "My brand's menu (My Brand Book, My Tests, My Analyses, and My Calendar and My Content marked Coming, with pages that hold nothing yet), behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
     },
     {
+      "issue": 696,
+      "reason": "My Cloud in My brand's menu, marked Coming, with a page that says what it will hold (the person's files from their own cloud on Telegram, folders, the memori folder, uploads) and holds nothing yet, behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
+    },
+    {
       "issue": 676,
       "reason": "My Channels in the brand-first menu (Report across all channels, X's places under a disclosure, and LinkedIn and Instagram marked Soon, with pages that hold nothing yet), behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
     },

@@ -36,7 +36,7 @@ describe('MyBrandBookSection (#544, #565, #630)', () => {
     expect(within(bar).getAllByRole('link')[0]).toHaveTextContent('Roadmap');
   });
 
-  it('shows My brand’s five places as tabs, in order, the coming ones marked, and the current one', () => {
+  it('shows My brand’s six places as tabs, in order, the coming ones marked, and the current one', () => {
     render(
       <MyBrandBookSection tab="tests">
         <p>Tests</p>
@@ -54,11 +54,13 @@ describe('MyBrandBookSection (#544, #565, #630)', () => {
       `My Analyses${BUILT_PAGES.analyses ? '' : 'Soon'}`,
       'My CalendarComing',
       'My ContentComing',
+      'My CloudComing',
     ]);
     expect(within(tabs).getByRole('link', { name: 'My Tests' })).toHaveAttribute('aria-current', 'page');
     expect(tabs.querySelectorAll('[aria-current]')).toHaveLength(1);
     expect(within(tabs).getByRole('link', { name: 'My Calendar Coming' })).toHaveAttribute('href', '/brand/calendar');
     expect(within(tabs).getByRole('link', { name: 'My Content Coming' })).toHaveAttribute('href', '/brand/content');
+    expect(within(tabs).getByRole('link', { name: 'My Cloud Coming' })).toHaveAttribute('href', '/brand/cloud');
     if (!BUILT_PAGES.book) expect(within(tabs).queryByRole('link', { name: /Brand Book/ })).not.toBeInTheDocument();
     else expect(within(tabs).getByRole('link', { name: 'My Brand Book' })).toHaveAttribute('href', '/brand/book');
     // The roadmap and the coach are the bar's and More's, not tabs.

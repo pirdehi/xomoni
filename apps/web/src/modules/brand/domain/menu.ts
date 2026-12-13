@@ -1,7 +1,8 @@
 // My brand's menu (#630, the founder's structure of 2026-12-07): the person's brand in the dashboard's menus, one
 // place for each thing. First the two guides that are not things a person owns, the roadmap (home after sign-in) and
-// the brand coach; then the *My brand* group in the founder's order: My Brand Book, My Tests, My Analyses, My Calendar
-// and My Content. Calendar and Content are coming: each has a page that says what it will hold, and holds nothing.
+// the brand coach; then the *My brand* group in the founder's order: My Brand Book, My Tests, My Analyses, My Calendar,
+// My Content and My Cloud (#696). Calendar, Content and Cloud are coming: each has a page that says what it will hold,
+// and holds nothing.
 // Where a place leads depends on the server's switches (`BRAND_TESTS_V2` for My Tests), so the menu never links to a
 // page that answers 404 for them; a place whose page this build lacks (`BUILT_PAGES`) is never a link. Since #676 it
 // also names the channels that are coming in the dashboard's *My Channels* group, LinkedIn and Instagram, each with a
@@ -14,18 +15,18 @@ import { BRAND_ROUTES } from './routes';
  * under My Analyses, other people's view (#619) under My Tests, and the brand book's editor, versions and print view
  * under My Brand Book.
  */
-export type BrandTabId = 'roadmap' | 'coach' | 'book' | 'tests' | 'analyses' | 'calendar' | 'content';
+export type BrandTabId = 'roadmap' | 'coach' | 'book' | 'tests' | 'analyses' | 'calendar' | 'content' | 'cloud';
 
 /** Whether a place is open, or coming: it has a page that says what it will hold, with nothing in it yet. */
 export type BrandPlaceStatus = 'open' | 'coming';
 
-/** The places that are coming: My Calendar and My Content. */
-export type ComingPlaceId = Extract<BrandTabId, 'calendar' | 'content'>;
+/** The places that are coming: My Calendar, My Content and My Cloud (#696). */
+export type ComingPlaceId = Extract<BrandTabId, 'calendar' | 'content' | 'cloud'>;
 
 /** The channels of *My Channels* whose tools aren't built yet (#676): each has a page that says they will live there. */
 export type ComingChannelId = 'linkedin' | 'instagram';
 
-/** A page that says what is coming and holds nothing: My Calendar's, My Content's, or a channel's (#676). */
+/** A page that says what is coming and holds nothing: My Calendar's, My Content's, My Cloud's, or a channel's (#676). */
 export type ComingPageId = ComingPlaceId | ComingChannelId;
 
 /** A channel that is coming, in the dashboard's *My Channels* group: its name and its page, which says so. */
@@ -62,7 +63,7 @@ export const SWITCHES_OFF: BrandMenuSwitches = { testsV2: false };
 export interface BrandMenu {
   /** Roadmap and Brand coach, before *My brand*. */
   readonly guides: readonly BrandTab[];
-  /** My Brand Book, My Tests, My Analyses, My Calendar and My Content, in that order. */
+  /** My Brand Book, My Tests, My Analyses, My Calendar, My Content and My Cloud, in that order. */
   readonly places: readonly BrandTab[];
   /** LinkedIn, then Instagram: the channels coming, last in *My Channels* after X (#676). */
   readonly channels: readonly ComingChannel[];
@@ -81,8 +82,9 @@ function builtOr(built: Readonly<Record<LaterPage, boolean>>, page: LaterPage, h
 
 /**
  * The menu for `switches`, with `built` saying which later pages this build has. My Tests leads to the five tests
- * while `BRAND_TESTS_V2` is on and to the four otherwise (the five's pages answer 404 then, sample or not). My Calendar
- * and My Content lead to their pages, which say they are coming, as LinkedIn and Instagram, the channels coming, do.
+ * while `BRAND_TESTS_V2` is on and to the four otherwise (the five's pages answer 404 then, sample or not). My Calendar,
+ * My Content and My Cloud lead to their pages, which say they are coming, as LinkedIn and Instagram, the channels
+ * coming, do.
  */
 export function brandMenu(
   switches: BrandMenuSwitches = SWITCHES_OFF,
@@ -109,6 +111,7 @@ export function brandMenu(
       },
       { id: 'calendar', label: 'My Calendar', href: BRAND_ROUTES.calendar, status: 'coming' },
       { id: 'content', label: 'My Content', href: BRAND_ROUTES.content, status: 'coming' },
+      { id: 'cloud', label: 'My Cloud', href: BRAND_ROUTES.cloud, status: 'coming' },
     ],
     channels: COMING_CHANNELS,
   };

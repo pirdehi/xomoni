@@ -1,4 +1,4 @@
-// The pieces the tests' pictures are painted from (#690): the paper grain, a gouache cloud, the traveller seen from
+// The pieces the tests' pictures are painted from (#690): a gouache cloud, the traveller seen from
 // behind (the home page's, in his camel coat and red scarf), and the glyphs of the twelve archetypes and the five
 // traits, Xomoni's own on a 24 grid. Drawn in SVG user units; each picture places them.
 import type { ReactNode } from 'react';
@@ -59,24 +59,6 @@ export function Glyph({
       opacity={opacity}
       transform={`translate(${(cx - 12 * s).toFixed(1)} ${(cy - 12 * s).toFixed(1)}) scale(${s.toFixed(3)})`}
     />
-  );
-}
-
-/**
- * Sky material's paper grain as an SVG filter, `id` for `filter="url(#id)"`: fractal noise kept to what the filtered
- * shapes cover and laid over them, so a picture's edges stay clean.
- */
-export function Grain({ id }: { id: string }) {
-  return (
-    <filter id={id} x="0" y="0" width="100%" height="100%">
-      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves={2} result="noise" />
-      <feColorMatrix in="noise" values="0 0 0 0 .35  0 0 0 0 .28  0 0 0 0 .2  0 0 0 .22 0" result="grain" />
-      <feComposite in="grain" in2="SourceGraphic" operator="in" result="kept" />
-      <feMerge>
-        <feMergeNode in="SourceGraphic" />
-        <feMergeNode in="kept" />
-      </feMerge>
-    </filter>
   );
 }
 

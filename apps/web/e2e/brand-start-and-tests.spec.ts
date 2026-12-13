@@ -399,6 +399,9 @@ test.describe('the brand book’s start and tests (#541)', { tag: ['@task-541'] 
   test('S541-21 no serious accessibility violation on the start, a test and a result, light and dark', async ({
     page,
   }) => {
+    // Many axe scans in a row (light and dark, several pages): each takes about 5 s in Edge on CI's runners, so this
+    // ran at the 60 s limit and timed out now and then (#706).
+    test.slow();
     await brandPerson(page, 'axe');
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });

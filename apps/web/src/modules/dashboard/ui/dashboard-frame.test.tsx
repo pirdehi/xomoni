@@ -192,7 +192,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
       ['Roadmap', '/brand'],
       ['Brand coach', '/brand/coach'],
       ['My Brand Book', '/brand/book'],
-      ['My Tests', '/brand/tests'],
+      ['My Discovery', '/brand/tests'],
       ['My Analyses', '/brand/analyses'],
       ['My CalendarComing', '/brand/calendar'],
       ['My ContentComing', '/brand/content'],
@@ -203,7 +203,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
       within(group)
         .getAllByRole('listitem')
         .map((item) => item.textContent),
-    ).toEqual(['My Brand Book', 'My Tests', 'My Analyses', 'My CalendarComing', 'My ContentComing']);
+    ).toEqual(['My Brand Book', 'My Discovery', 'My Analyses', 'My CalendarComing', 'My ContentComing']);
     expect(links.at(-3)).toHaveTextContent('Browsers');
     expect(links.at(-2)).toHaveTextContent('Settings');
     expect(links.at(-1)).toHaveTextContent('Your account');
@@ -469,7 +469,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
     ).toEqual(['Audience', 'Content', 'Engagement', 'Reach']);
   });
 
-  it('leads My Tests to the five tests while the server says BRAND_TESTS_V2 is on', () => {
+  it('leads My Discovery to the five tests while the server says BRAND_TESTS_V2 is on', () => {
     setLocation('/dashboard');
     render(
       <BrandMenuProvider switches={{ testsV2: true }}>
@@ -478,11 +478,11 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
         </DashboardLayout>
       </BrandMenuProvider>,
     );
-    expect(within(sidebar()).getByRole('link', { name: 'My Tests' })).toHaveAttribute('href', '/brand/tests/v2');
-    expect(within(bar()).getByRole('link', { name: 'My Tests' })).toHaveAttribute('href', '/brand/tests/v2');
+    expect(within(sidebar()).getByRole('link', { name: 'My Discovery' })).toHaveAttribute('href', '/brand/tests/v2');
+    expect(within(bar()).getByRole('link', { name: 'My Discovery' })).toHaveAttribute('href', '/brand/tests/v2');
   });
 
-  it('gives a phone Roadmap, My Brand Book, My Tests, My Analyses and More, with the rest in More by group', async () => {
+  it('gives a phone Roadmap, My Brand Book, My Discovery, My Analyses and More, with the rest in More by group', async () => {
     renderFrame('audience', 'period=7d', ['ada'], true, true);
 
     expect(
@@ -492,7 +492,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
     ).toEqual([
       ['Roadmap', '/brand'],
       ['My Brand Book', '/brand/book'],
-      ['My Tests', '/brand/tests'],
+      ['My Discovery', '/brand/tests'],
       ['My Analyses', '/brand/analyses'],
     ]);
     await userEvent.click(within(bar()).getByRole('button', { name: 'More' }));
@@ -556,7 +556,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
 
   it('is nowhere while the brand book is off: the menus exactly as before, Reports and all', () => {
     renderFrame('reports');
-    for (const word of ['My brand', 'Roadmap', 'My Channels', 'Your account', 'Brand coach', 'My Tests', 'Coming'])
+    for (const word of ['My brand', 'Roadmap', 'My Channels', 'Your account', 'Brand coach', 'My Discovery', 'Coming'])
       expect(screen.queryByText(word)).not.toBeInTheDocument();
     for (const word of ['LinkedIn', 'Instagram', 'All channels'])
       expect(screen.queryByText(word)).not.toBeInTheDocument();

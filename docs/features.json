@@ -893,7 +893,7 @@
     },
     {
       "issue": 630,
-      "reason": "My brand's menu (My Brand Book, My Tests, My Analyses, and My Calendar and My Content marked Coming, with pages that hold nothing yet), behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
+      "reason": "My brand's menu (My Brand Book, My Discovery, My Analyses, and My Calendar and My Content marked Coming, with pages that hold nothing yet), behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
     },
     {
       "issue": 676,

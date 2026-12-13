@@ -11,12 +11,12 @@ import { hydrated } from './support/hydration';
 import { expect, test } from './support/test';
 
 // My brand's menu (#630, docs/scenarios/630-my-brand-menu.md), against the local stack: the roadmap and the brand
-// coach, then My brand in the founder's order (My Brand Book, My Tests, My Analyses, My Calendar and My Content, the
+// coach, then My brand in the founder's order (My Brand Book, My Discovery, My Analyses, My Calendar and My Content, the
 // last two Coming, each with an honest page that holds nothing), then My Channels (#676) and Account. My brand and My
 // Channels fold under their headings, My brand open and My Channels closed until the person changes them, for the tab
 // (founder, 2026-12-13). Mobile first: the phone's bar and More, and My brand's tabs. The current page is marked, every
 // link answers its page, and the keyboard and a screen reader reach it all. playwright.config.ts turns the brand book
-// and the five tests (BRAND_TESTS_V2=on) on. Where a test opens My Tests for the five tests themselves, the person
+// and the five tests (BRAND_TESTS_V2=on) on. Where a test opens My Discovery for the five tests themselves, the person
 // agreed to them already (#622), whose consent form stands in their place otherwise: that form is
 // brand-tests-v2-consent.spec.ts's subject.
 
@@ -38,7 +38,7 @@ const BRAND_LINKS = [
   'Roadmap',
   'Brand coach',
   'My Brand Book',
-  'My Tests',
+  'My Discovery',
   'My Analyses',
   'My CalendarComing',
   'My ContentComing',
@@ -117,7 +117,7 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
       ['Roadmap', /\/brand$/, 'Your brand roadmap'],
       ['Brand coach', /\/brand\/coach$/, 'Your brand coach'],
       ['My Brand Book', /\/brand\/book$/, 'Your brand book'],
-      ['My Tests', /\/brand\/tests\/v2$/, 'Your five brand tests'],
+      ['My Discovery', /\/brand\/tests\/v2$/, 'Your five brand tests'],
       ['My Analyses', /\/brand\/analyses$/, 'Your analyses'],
     ];
     for (const [name, url, heading] of places) {
@@ -180,22 +180,22 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     await expect(page).toHaveURL(new RegExp(`/brand/tests/${done}/results$`));
     await expect(page.getByRole('heading', { level: 1, name: /: your results$/ })).toBeVisible();
     await expect(place(page, 'My Analyses')).toHaveAttribute('aria-current', 'true');
-    await expect(place(page, 'My Tests')).not.toHaveAttribute('aria-current');
+    await expect(place(page, 'My Discovery')).not.toHaveAttribute('aria-current');
     await expect(sidebar(page).locator('[aria-current="page"]')).toHaveCount(0);
   });
 
-  test('S630-24 other people’s view sits under My Tests, reached from the five tests', async ({ page }) => {
+  test('S630-24 other people’s view sits under My Discovery, reached from the five tests', async ({ page }) => {
     const { id } = await midwayPerson(page, 'menu-raters');
     await giveV2Consent(id, 'tests');
     await expectRoadmap(page);
-    await place(page, 'My Tests').click();
+    await place(page, 'My Discovery').click();
     await expect(page).toHaveURL(/\/brand\/tests\/v2$/);
-    await expect(place(page, 'My Tests')).toHaveAttribute('aria-current', 'page');
+    await expect(place(page, 'My Discovery')).toHaveAttribute('aria-current', 'page');
     const raters = page.getByRole('region', { name: 'Other people’s view' });
     await (await hydrated(raters.getByRole('link', { name: 'Invite people to share their view' }))).click();
     await expect(page).toHaveURL(/\/brand\/raters$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Other people’s view' })).toBeVisible();
-    await expect(place(page, 'My Tests')).toHaveAttribute('aria-current', 'true');
+    await expect(place(page, 'My Discovery')).toHaveAttribute('aria-current', 'true');
     await expect(sidebar(page).locator('[aria-current="page"]')).toHaveCount(0);
   });
 
@@ -214,7 +214,7 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     await expect(page.getByRole('main').locator('time')).toHaveCount(0);
   });
 
-  test('S630-07 the four tests’ old address, while the five are on, sits under My Tests, which leads to the five', async ({
+  test('S630-07 the four tests’ old address, while the five are on, sits under My Discovery, which leads to the five', async ({
     page,
   }) => {
     await midwayPerson(page, 'menu-four');
@@ -222,8 +222,8 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     await page.goto('/brand/tests');
     await expect(page.getByRole('heading', { level: 1, name: 'Your brand tests' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'See your five tests' })).toHaveAttribute('href', '/brand/tests/v2');
-    await expect(place(page, 'My Tests')).toHaveAttribute('aria-current', 'true');
-    await expect(place(page, 'My Tests')).toHaveAttribute('href', '/brand/tests/v2');
+    await expect(place(page, 'My Discovery')).toHaveAttribute('aria-current', 'true');
+    await expect(place(page, 'My Discovery')).toHaveAttribute('href', '/brand/tests/v2');
     await expect(sidebar(page).locator('[aria-current="page"]')).toHaveCount(0);
   });
 
@@ -329,7 +329,7 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     await brandBookOff(context);
     await existingAccount(page, 'menu-off');
     await expect(sidebar(page).getByText('My brand', { exact: true })).toHaveCount(0);
-    for (const name of ['Roadmap', 'Brand coach', /^My Calendar/, /^My Content/, 'My Tests'])
+    for (const name of ['Roadmap', 'Brand coach', /^My Calendar/, /^My Content/, 'My Discovery'])
       await expect(place(page, name)).toHaveCount(0);
     await expect(sidebar(page).getByText('My Channels', { exact: true })).toHaveCount(0);
     await expect(sidebar(page).getByRole('link')).toHaveCount(SECTIONS.length);
@@ -352,7 +352,7 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     expect(await brandEventsOf(id)).toEqual([]);
   });
 
-  test('S630-15 an account that never started sees every place; the coming ones ask for nothing, My Tests for consent', async ({
+  test('S630-15 an account that never started sees every place; the coming ones ask for nothing, My Discovery for consent', async ({
     page,
   }) => {
     const { email } = await freshAccount('menu-new');
@@ -367,7 +367,7 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     await expectComing(page, 'My Calendar');
     await place(page, /^My Content/).click();
     await expectComing(page, 'My Content');
-    await place(page, 'My Tests').click();
+    await place(page, 'My Discovery').click();
     await expectBrandStart(page);
   });
 
@@ -548,13 +548,13 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
         await expect(phoneBar(page).getByRole('link')).toHaveText([
           'Roadmap',
           'My Brand Book',
-          'My Tests',
+          'My Discovery',
           'My Analyses',
         ]);
         await expect(phoneBar(page).getByRole('link', { name: 'Roadmap' })).toHaveAttribute('aria-current', 'page');
         await expect(tabs(page).getByRole('listitem')).toHaveText([
           'My Brand Book',
-          'My Tests',
+          'My Discovery',
           'My Analyses',
           'My CalendarComing',
           'My ContentComing',

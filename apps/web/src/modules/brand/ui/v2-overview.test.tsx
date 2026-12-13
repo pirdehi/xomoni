@@ -22,7 +22,7 @@ describe('TestsV2Overview (#617)', () => {
     expect(screen.queryByText(/Available with|locked/i)).toBeNull();
   });
 
-  it('ends with the way to other people’s view, which My Tests holds (#619, #630)', () => {
+  it('ends with the way to other people’s view, which My Discovery holds (#619, #630)', () => {
     render(<TestsV2Overview cards={sampleCards()} />);
     const raters = screen.getByRole('region', { name: 'Other people’s view' });
     expect(within(raters).getByRole('link', { name: 'Invite people to share their view' })).toHaveAttribute(

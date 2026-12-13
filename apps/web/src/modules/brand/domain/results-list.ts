@@ -35,7 +35,7 @@ export interface TestResultLink {
 
 /**
  * Every result in order: the five tests finished, in the order they are taken, then the four first tests finished, in
- * theirs. A test with no finished level or take is left out: My Tests holds the tests themselves.
+ * theirs. A test with no finished level or take is left out: My Discovery holds the tests themselves.
  */
 export function testResultLinks(five: readonly FinishedLevelV2[], takes: LatestTakes): TestResultLink[] {
   const fives = TEST_KEYS.flatMap((key): TestResultLink[] => {

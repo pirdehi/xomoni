@@ -1,8 +1,8 @@
 // My brand's menu (#630, the founder's structure of 2026-12-07): the person's brand in the dashboard's menus, one
 // place for each thing. First the two guides that are not things a person owns, the roadmap (home after sign-in) and
-// the brand coach; then the *My brand* group in the founder's order: My Brand Book, My Tests, My Analyses, My Calendar
+// the brand coach; then the *My brand* group in the founder's order: My Brand Book, My Discovery, My Analyses, My Calendar
 // and My Content. Calendar and Content are coming: each has a page that says what it will hold, and holds nothing.
-// Where a place leads depends on the server's switches (`BRAND_TESTS_V2` for My Tests), so the menu never links to a
+// Where a place leads depends on the server's switches (`BRAND_TESTS_V2` for My Discovery), so the menu never links to a
 // page that answers 404 for them; a place whose page this build lacks (`BUILT_PAGES`) is never a link. Since #676 it
 // also names the channels that are coming in the dashboard's *My Channels* group, LinkedIn and Instagram, each with a
 // page under `/brand` that says its tools will live there; X's places and the report are the dashboard's. Pure.
@@ -11,7 +11,7 @@ import { BRAND_ROUTES } from './routes';
 
 /**
  * A place of the person's brand: a link of the menus, and the place a brand page marks as current. Results pages sit
- * under My Analyses, other people's view (#619) under My Tests, and the brand book's editor, versions and print view
+ * under My Analyses, other people's view (#619) under My Discovery, and the brand book's editor, versions and print view
  * under My Brand Book.
  */
 export type BrandTabId = 'roadmap' | 'coach' | 'book' | 'tests' | 'analyses' | 'calendar' | 'content';
@@ -48,7 +48,7 @@ export interface BrandTab {
  * and handed to the menus.
  */
 export interface BrandMenuSwitches {
-  /** `BRAND_TESTS_V2` is exactly `on`: My Tests opens the five tests (#617) instead of the four. */
+  /** `BRAND_TESTS_V2` is exactly `on`: My Discovery opens the five tests (#617) instead of the four. */
   readonly testsV2: boolean;
 }
 
@@ -62,7 +62,7 @@ export const SWITCHES_OFF: BrandMenuSwitches = { testsV2: false };
 export interface BrandMenu {
   /** Roadmap and Brand coach, before *My brand*. */
   readonly guides: readonly BrandTab[];
-  /** My Brand Book, My Tests, My Analyses, My Calendar and My Content, in that order. */
+  /** My Brand Book, My Discovery, My Analyses, My Calendar and My Content, in that order. */
   readonly places: readonly BrandTab[];
   /** LinkedIn, then Instagram: the channels coming, last in *My Channels* after X (#676). */
   readonly channels: readonly ComingChannel[];
@@ -80,7 +80,7 @@ function builtOr(built: Readonly<Record<LaterPage, boolean>>, page: LaterPage, h
 }
 
 /**
- * The menu for `switches`, with `built` saying which later pages this build has. My Tests leads to the five tests
+ * The menu for `switches`, with `built` saying which later pages this build has. My Discovery leads to the five tests
  * while `BRAND_TESTS_V2` is on and to the four otherwise (the five's pages answer 404 then, sample or not). My Calendar
  * and My Content lead to their pages, which say they are coming, as LinkedIn and Instagram, the channels coming, do.
  */
@@ -97,7 +97,7 @@ export function brandMenu(
       { id: 'book', label: 'My Brand Book', href: builtOr(built, 'book', BRAND_ROUTES.book), status: 'open' },
       {
         id: 'tests',
-        label: 'My Tests',
+        label: 'My Discovery',
         href: switches.testsV2 ? BRAND_ROUTES.testsV2 : BRAND_ROUTES.tests,
         status: 'open',
       },

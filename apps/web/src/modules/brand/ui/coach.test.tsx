@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Component, type ReactNode } from 'react';
+import { Component, Profiler, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { COACH_ANSWER, DEFAULT_REFUSAL, SAFE_FALLBACK } from '@test/fakes/brand';
 import { COACH_PROBLEM_MESSAGES, type CoachEntry, coachProblemMessage } from '../domain/coach';
@@ -157,6 +157,27 @@ describe('the coach’s page (#546): a question', () => {
     expect(ask).toHaveBeenCalledTimes(1);
     await act(async () => resolve?.(exchange('My brand?', COACH_ANSWER)));
     expect(await screen.findByText(COACH_ANSWER)).toBeInTheDocument();
+  });
+
+  it('takes the spinner away in the frame the answer is drawn', async () => {
+    const framesWithBoth: number[] = [];
+    let frame = 0;
+    render(
+      <Profiler
+        id="coach"
+        onRender={() => {
+          frame++;
+          if (screen.queryByText(COACH_THINKING) && screen.queryByText(COACH_ANSWER)) framesWithBoth.push(frame);
+        }}
+      >
+        <CoachChat entries={[]} questionsLeft={20} nextStep={null} />
+      </Profiler>,
+    );
+    await userEvent.type(box(), 'How do I position my brand?');
+    await userEvent.click(askButton());
+    expect(await screen.findByText(COACH_ANSWER)).toBeInTheDocument();
+    expect(screen.queryByText(COACH_THINKING)).not.toBeInTheDocument();
+    expect(framesWithBoth).toEqual([]);
   });
 });
 
@@ -324,6 +345,26 @@ describe('the coach’s page (#546): the day’s questions', () => {
     expect(box()).toHaveValue('My brand?');
     expect(box()).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  });
+
+  it('never says the coach is thinking beside come back tomorrow, in any frame', async () => {
+    // State set after the action's await is drawn at once unless it joins the transition, which would leave the spinner's
+    // status up beside the day's end for a frame: two statuses saying opposite things (S546-11 caught it in CI).
+    ask.mockResolvedValueOnce({ error: COACH_PROBLEM_MESSAGES.ai_tomorrow, problem: 'ai_tomorrow' });
+    const statusesPerFrame: string[][] = [];
+    render(
+      <Profiler
+        id="coach"
+        onRender={() => statusesPerFrame.push(screen.queryAllByRole('status').map((s) => s.textContent))}
+      >
+        <CoachChat entries={[]} questionsLeft={1} nextStep={null} />
+      </Profiler>,
+    );
+    await userEvent.type(box(), 'My brand?');
+    await userEvent.click(askButton());
+    expect(await screen.findByRole('status')).toHaveTextContent('Come back tomorrow');
+    expect(statusesPerFrame.some((frame) => frame.some((text) => text.includes(COACH_THINKING)))).toBe(true);
+    expect(statusesPerFrame.filter((frame) => frame.length > 1)).toEqual([]);
   });
 
   it('says nothing of the count when it can’t be told', () => {

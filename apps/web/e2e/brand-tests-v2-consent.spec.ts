@@ -362,7 +362,7 @@ test.describe('the five tests’ consent and safety (#622)', { tag: ['@task-622'
     await v2Person(page, 'first', { testsConsent: false });
     await page.goto('/brand/tests/v2');
     await expect(consentForm(page)).toBeVisible();
-    await expect(page.getByRole('region', { name: /^\d\. Fixture / })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: /^Fixture / })).toHaveCount(0);
     await page.goto('/brand/tests/v2/archetype-shadow');
     await expect(page).toHaveURL(/\/brand\/tests\/v2$/);
     await expect(consentForm(page)).toBeVisible();

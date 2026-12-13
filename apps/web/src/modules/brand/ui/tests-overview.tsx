@@ -37,8 +37,11 @@ function StateBadge({ card }: { card: TestCard }) {
   );
 }
 
-/** The sun beside the next test's title: *Start here* before any test is begun, *Your next test* after. */
-function NextMarker({ mark }: { mark: NextMark }) {
+/**
+ * The sun beside the next test's title: *Start here* before any test is begun, *Your next test* after. The five tests'
+ * overview uses it too (#712).
+ */
+export function NextMarker({ mark }: { mark: NextMark }) {
   return (
     <span className={styles.marker} data-next-test={mark}>
       <span className={styles.sun} aria-hidden="true" />

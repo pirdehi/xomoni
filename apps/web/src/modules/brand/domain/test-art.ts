@@ -1,9 +1,13 @@
-// The tests' overview in Sky material (#690): which painted picture each test's card carries, and which card is the
-// next one to take, the one the sun marks and the only one whose action is primary. Pure.
+// The tests' overviews in Sky material (#690, #712): which painted picture each test's card carries, on the four tests'
+// page and on the five's, and which card is the next one to take, the one the sun marks and the only one whose action is
+// primary. Pure.
 import type { TestState } from './history';
 
-/** The pictures the founder chose for the four tests' cards (2026-12-13), one per test. */
-export const TEST_ART_NAMES = ['dial', 'rays', 'path', 'map'] as const;
+/**
+ * The cards' pictures: the four the founder chose for the four tests (2026-12-13), and the mirror for the five tests'
+ * brand perception (#712).
+ */
+export const TEST_ART_NAMES = ['dial', 'rays', 'path', 'map', 'mirror'] as const;
 
 /** One of the cards' pictures. */
 export type TestArtName = (typeof TEST_ART_NAMES)[number];
@@ -13,12 +17,20 @@ const ART_BY_TEST: Readonly<Record<string, TestArtName>> = {
   'big-five': 'rays',
   values: 'path',
   professional: 'map',
+  // The five tests (#712): each takes the picture of the test it grew from; brand perception, other people's view, the
+  // mirror.
+  personality: 'rays',
+  'values-why': 'path',
+  'strengths-career': 'map',
+  'archetype-shadow': 'dial',
+  'brand-perception': 'mirror',
 };
 
 /**
- * The picture of the test `key`: the dial of the twelve signs for the archetypes, the five rays for the Big Five, the
- * path under a star for values, and the map for the professional profile. A test with no picture of its own, such as
- * one added later, gets `null` and its card stays as it was.
+ * The picture of the test `key`: the dial of the twelve signs for the archetypes (and archetype and shadow), the five
+ * rays for the Big Five (and personality), the path under a star for values (and values and the why), the map for the
+ * professional profile (and strengths and career), and the mirror for brand perception. A test with no picture of its
+ * own, such as one added later, gets `null` and its card stays as it was.
  */
 export function testArtFor(key: string): TestArtName | null {
   return Object.hasOwn(ART_BY_TEST, key) ? (ART_BY_TEST[key] ?? null) : null;

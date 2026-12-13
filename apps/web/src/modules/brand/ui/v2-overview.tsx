@@ -2,13 +2,19 @@
 // /brand/tests/v2 (#617): the five tests in the order they are taken, each with its state at each level, its progress,
 // how long each level takes, and one way in: *Start*, *Continue* where it stopped, or *Open* once done. The advanced
 // level is open to everyone after basic until the payment task (#620). Then the way to other people's view (#619, #630).
+// In Sky material (#712), as the four tests' cards (#690): each card carries its painted picture, the sun marks the next
+// test, and only that test's action is primary.
 import { Badge, MessageBar, ProgressBar } from '@fluentui/react-components';
 import { ButtonLink, TextLink } from '@/shared/ui/links';
 import { NoteBody } from '@/shared/ui/note-body';
 import { BRAND_ROUTES, testV2Path } from '../domain/routes';
+import type { TestState } from '../domain/history';
 import type { MyTestV2, TakeProgress, TestV2Listing } from '../domain/session-v2';
+import { type NextMark, nextCard } from '../domain/test-art';
 import { useBrandStyles } from './brand-page';
-import { RatersEntry } from './tests-overview';
+import { TestArt } from './test-art';
+import styles from './test-card.module.css';
+import { NextMarker, RatersEntry } from './tests-overview';
 import { V2_WORDS } from './v2-content';
 
 /** One test on the overview. */
@@ -27,8 +33,26 @@ export function standing(card: V2OverviewCard): { label: string; color: 'informa
   return { label: `${level} in progress`, color: 'warning' };
 }
 
-/** One test: what it is, where the person is with it, and the way in. */
-function Card({ card, index, hrefOf }: { card: V2OverviewCard; index: number; hrefOf: (key: string) => string }) {
+/** A test's state as the next card counts it: done once its take is finished, at whichever level. */
+export function v2State(card: V2OverviewCard): TestState {
+  const take = card.test?.take;
+  if (!take) return 'not_started';
+  return take.status === 'completed' ? 'completed' : 'in_progress';
+}
+
+/**
+ * One test: what it is, where the person is with it, and the way in, beside its picture. `next` marks the next test to
+ * take, whose *Start* or *Continue* is the page's one primary action; every other card's are secondary.
+ */
+function Card({
+  card,
+  next,
+  hrefOf,
+}: {
+  card: V2OverviewCard;
+  next: NextMark | null;
+  hrefOf: (key: string) => string;
+}) {
   const s = useBrandStyles();
   const { listing, progress } = card;
   const take = card.test?.take ?? null;
@@ -38,49 +62,55 @@ function Card({ card, index, hrefOf }: { card: V2OverviewCard; index: number; hr
   const action = !take ? 'Start' : take.status === 'completed' ? 'Open' : 'Continue';
   const basicDone = progress?.basic.done ?? 0;
   return (
-    <section className={s.card} aria-labelledby={id}>
-      <div className={s.row}>
-        <h2 id={id} className={s.subtitle}>
-          {String(index + 1)}. {listing.title}
-        </h2>
-        <Badge appearance="tint" color={state.color}>
-          {state.label}
-        </Badge>
-      </div>
-      <p className={s.text}>{listing.intro}</p>
-      <p className={s.muted}>
-        Basic: {String(listing.questions.basic)} questions
-        {listing.minutes ? `, about ${String(listing.minutes.basic)} minutes` : ''}. Advanced:{' '}
-        {String(listing.questions.advanced)} questions
-        {listing.minutes ? `, about ${String(listing.minutes.advanced)} minutes` : ''}.
-      </p>
-      {take && progress && (
-        <>
+    <section className={`${s.card} ${styles.card}`} aria-labelledby={id} data-test-card={listing.key}>
+      <div className={styles.layout}>
+        <div className={styles.body}>
+          <div className={s.row}>
+            <h2 id={id} className={s.subtitle}>
+              {listing.title}
+            </h2>
+            <Badge appearance="tint" color={state.color}>
+              {state.label}
+            </Badge>
+            {next && <NextMarker mark={next} />}
+          </div>
+          <p className={s.text}>{listing.intro}</p>
           <p className={s.muted}>
-            Basic: {String(basicDone)} of {String(progress.basic.total)} answered
+            Basic: {String(listing.questions.basic)} questions
+            {listing.minutes ? `, about ${String(listing.minutes.basic)} minutes` : ''}. Advanced:{' '}
+            {String(listing.questions.advanced)} questions
+            {listing.minutes ? `, about ${String(listing.minutes.advanced)} minutes` : ''}.
           </p>
-          <ProgressBar
-            aria-label={`${listing.title}, basic level`}
-            value={basicDone / Math.max(1, progress.basic.total)}
-          />
-          {atAdvanced && (
+          {take && progress && (
             <>
               <p className={s.muted}>
-                Advanced: {String(progress.advanced.done)} of {String(progress.advanced.total)} answered
+                Basic: {String(basicDone)} of {String(progress.basic.total)} answered
               </p>
               <ProgressBar
-                aria-label={`${listing.title}, advanced level`}
-                value={progress.advanced.done / Math.max(1, progress.advanced.total)}
+                aria-label={`${listing.title}, basic level`}
+                value={basicDone / Math.max(1, progress.basic.total)}
               />
+              {atAdvanced && (
+                <>
+                  <p className={s.muted}>
+                    Advanced: {String(progress.advanced.done)} of {String(progress.advanced.total)} answered
+                  </p>
+                  <ProgressBar
+                    aria-label={`${listing.title}, advanced level`}
+                    value={progress.advanced.done / Math.max(1, progress.advanced.total)}
+                  />
+                </>
+              )}
             </>
           )}
-        </>
-      )}
-      <div className={s.row}>
-        <ButtonLink href={hrefOf(listing.key)} appearance={take?.status === 'completed' ? 'secondary' : 'primary'}>
-          {action}
-          <span className={s.visuallyHidden}> {listing.title}</span>
-        </ButtonLink>
+          <div className={s.row}>
+            <ButtonLink href={hrefOf(listing.key)} appearance={next ? 'primary' : 'secondary'}>
+              {action}
+              <span className={s.visuallyHidden}> {listing.title}</span>
+            </ButtonLink>
+          </div>
+        </div>
+        <TestArt testKey={listing.key} />
       </div>
     </section>
   );
@@ -100,6 +130,7 @@ export function TestsV2Overview({
   raters?: boolean;
 }) {
   const s = useBrandStyles();
+  const next = nextCard(cards.map((card) => ({ state: v2State(card) })));
   return (
     <>
       <h1 className={s.title}>{V2_WORDS.overviewTitle}</h1>
@@ -107,7 +138,9 @@ export function TestsV2Overview({
       {cards.length === 0 ? (
         <p className={s.text}>No tests are open just now. Come back soon.</p>
       ) : (
-        cards.map((card, index) => <Card key={card.listing.key} card={card} index={index} hrefOf={hrefOf} />)
+        cards.map((card, index) => (
+          <Card key={card.listing.key} card={card} next={next?.index === index ? next.mark : null} hrefOf={hrefOf} />
+        ))
       )}
       {raters && <RatersEntry />}
     </>

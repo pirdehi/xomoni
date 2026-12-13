@@ -12,6 +12,7 @@ describe('the tests’ pictures (#690)', () => {
     ['big-five', 'rays'],
     ['values', 'path'],
     ['professional', 'map'],
+    ['brand-perception', 'mirror'],
   ])('draws %s’s picture (%s), hidden from screen readers', (key, name) => {
     const { container } = render(<TestArt testKey={key} />);
     const art = container.querySelector(`[data-test-art="${name}"]`);
@@ -47,6 +48,8 @@ describe('the tests’ pictures (#690)', () => {
         <TestArt testKey="values" />
         <TestArt testKey="professional" />
         <TestArt testKey="archetypes" />
+        <TestArt testKey="brand-perception" />
+        <TestArt testKey="brand-perception" />
         <WonderingTraveller />
       </>,
     );
@@ -70,5 +73,15 @@ describe('the tests’ pictures (#690)', () => {
     const svg = container.querySelector('[data-test-art="wonder"]');
     expect(svg).toHaveAttribute('aria-hidden', 'true');
     expect(svg!.querySelector('[data-traveller="wonder"]')).not.toBeNull();
+  });
+
+  it('the mirror (#712) shows three people in its glass, clipped to it, and every url(#…) stays inside it', () => {
+    const { container } = render(<TestArt testKey="brand-perception" />);
+    const tile = container.querySelectorAll('svg')[0]!;
+    expect(tile.querySelectorAll('[data-glimpse]')).toHaveLength(3);
+    const clip = tile.querySelector('clipPath')!;
+    expect(tile.querySelector(`[clip-path="url(#${clip.id})"]`)).not.toBeNull();
+    const own = new Set(ids(container));
+    for (const [, id] of container.innerHTML.matchAll(/url\(#([^)]+)\)/g)) expect(own.has(id!)).toBe(true);
   });
 });

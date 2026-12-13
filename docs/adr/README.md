@@ -71,3 +71,4 @@ Why Xomoni is built the way it is. Each record captures one decision; see [ADR-0
 | [0065](0065-the-website-opens-light-the-person-chooses.md) | The website is light; a signed-in person chooses Light, Dark or System on their account page, kept in this browser and drawn before the first paint only while they are signed in | Accepted |
 | [0066](0066-raters-in-rounds-pooled-once-closed.md) | Raters answer in rounds, pooled only once a round is closed: only the person closes theirs, a closed round takes no answer, each round pooled on its own | Proposed |
 | [0067](0067-the-plan-lives-in-the-product-console.md) | The plan lives in the product console, not in the repository: `docs/ROADMAP.md` deleted, tasks are issues, phases are milestones, no roadmap tick in pull requests | Accepted |
+| [0068](0068-publish-first-test-after.md) | Publish first, test after: browser tests and scenarios follow the merge | Accepted |

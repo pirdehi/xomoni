@@ -114,6 +114,8 @@ describe('GitHub workflows (#142)', () => {
       'release.yml': ['publish', 'after-release'],
       'nightly.yml': ['report'],
       'release-check.yml': ['report'],
+      // The report after a merge (ADR-0068): it opens the main-red issue when CI fails on main.
+      'main-report.yml': ['report'],
     };
     for (const { name, text } of workflows) {
       const jobs = writers[name] ?? [];
@@ -137,7 +139,7 @@ describe('the browser tests, in parts behind the e2e and e2e-edge gates (#412, #
     const [script] = runScripts(block(ci, `  ${gate}:`));
     const result = spawnSync('bash', ['-e', '-c', script], {
       encoding: 'utf8',
-      env: { PATH: process.env.PATH, NOTE: 'the plan', ...env },
+      env: { PATH: process.env.PATH, NOTE: 'the plan', BUILD: 'skipped', ...env },
     });
     return { status: result.status, output: result.stdout + result.stderr };
   }
@@ -207,10 +209,12 @@ describe('the browser tests, in parts behind the e2e and e2e-edge gates (#412, #
     const job = block(ci, '  build-site:');
     assert.match(job, /^ {4}name: build-site$/m);
     assert.match(job, /^ {4}needs: changes$/m);
+    // Whenever the change reaches the website, browser tests or not (ADR-0068): Vercel publishes what merges.
     assert.match(
       job,
-      /^ {4}if: \$\{\{ contains\(needs\.changes\.outputs\.parts, '"website"'\) \|\| contains\(needs\.changes\.outputs\.edge-parts, '"website"'\) \}\}$/m,
+      /^ {4}if: \$\{\{ needs\.changes\.outputs\.site == 'true' \|\| contains\(needs\.changes\.outputs\.parts, '"website"'\) \|\| contains\(needs\.changes\.outputs\.edge-parts, '"website"'\) \}\}$/m,
     );
+    assert.match(block(ci, '  changes:'), /^ {6}site: \$\{\{ steps\.plan\.outputs\.site \}\}$/m);
     assert.deepEqual(runScripts(job), [
       'npm ci',
       'npx playwright test -c playwright.build.config.ts',
@@ -275,10 +279,8 @@ describe('the browser tests, in parts behind the e2e and e2e-edge gates (#412, #
     const failed = runGate('e2e-edge', { CHANGES: 'success', PARTS: SOME, RESULT: 'failure', EVENT: 'push' });
     assert.notEqual(failed.status, 0);
     assert.match(failed.output, /::error title=Edge failed on main after the merge::/);
-    assert.match(
-      failed.output,
-      /if they fail again, fix main before anything else merges; if they pass, the test is flaky/,
-    );
+    assert.match(failed.output, /The issue "Main failing after a merge" \(label main-red\) records it \(ADR-0068\)/);
+    assert.match(failed.output, /if they fail again, fix it next; if they pass, the test is flaky in Edge/);
     for (const env of [
       { CHANGES: 'success', PARTS: SOME, RESULT: 'failure', EVENT: 'schedule' },
       { CHANGES: 'success', PARTS: SOME, RESULT: 'success', EVENT: 'push' },
@@ -301,7 +303,9 @@ describe('the browser tests, in parts behind the e2e and e2e-edge gates (#412, #
     for (const [gate, { parts, matrix, note }] of Object.entries(gates)) {
       const job = block(ci, `  ${gate}:`);
       assert.match(job, new RegExp(`^ {4}name: ${gate}$`, 'm'), `${gate} keeps the name branch protection requires`);
-      assert.match(job, new RegExp(`^ {4}needs: \\[changes, ${parts}\\]$`, 'm'));
+      // e2e also waits for the website's build, whose failure it reports (ADR-0068: it may run with no browser test).
+      const needs = gate === 'e2e' ? `changes, build-site, ${parts}` : `changes, ${parts}`;
+      assert.match(job, new RegExp(`^ {4}needs: \\[${needs}\\]$`, 'm'));
       // A skipped check counts as passed: the gate runs even when a part failed or was cancelled.
       assert.match(job, /^ {4}if: \$\{\{ always\(\) \}\}$/m);
       assert.match(job, /CHANGES: \$\{\{ needs\.changes\.result \}\}/);
@@ -309,6 +313,17 @@ describe('the browser tests, in parts behind the e2e and e2e-edge gates (#412, #
       assert.match(job, new RegExp(`PARTS: \\$\\{\\{ needs\\.changes\\.outputs\\.${matrix} \\}\\}`));
       assert.match(job, new RegExp(`NOTE: \\$\\{\\{ needs\\.changes\\.outputs\\.${note} \\}\\}`));
     }
+  });
+
+  it('fails e2e when the website was to build and did not, browser tests or not (#421, ADR-0068)', () => {
+    assert.match(block(ci, '  e2e:'), /BUILD: \$\{\{ needs\.build-site\.result \}\}/);
+    for (const BUILD of ['failure', 'cancelled']) {
+      const failed = runGate('e2e', { CHANGES: 'success', PARTS: '[]', RESULT: 'skipped', BUILD });
+      assert.notEqual(failed.status, 0, BUILD);
+      assert.match(failed.output, new RegExp(`::error::build-site ended ${BUILD}`));
+    }
+    for (const BUILD of ['success', 'skipped'])
+      assert.equal(runGate('e2e', { CHANGES: 'success', PARTS: '[]', RESULT: 'skipped', BUILD }).status, 0, BUILD);
   });
 
   it('passes a gate when every part it asked for passed, or when it asked for none, with a note', () => {

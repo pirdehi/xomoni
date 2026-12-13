@@ -42,6 +42,12 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Changed
 
+- **Your tests' cards, in Sky material** (#690). On *My Tests*, each of the four tests now has its own painted picture inside its card:
+  - The archetypes have a dial of the twelve signs, the personality test five rays of a rising sun, the values a path under a star at dusk, and the professional questionnaire a folded map whose route draws itself. On a phone, the picture sits above the text.
+  - The titles have no numbers. A small sun marks the test to take next: *Start here* before your first test, *Your next test* after. Its *Start* or *Continue* is the one dark button on the page; the others are plain.
+  - Before your first test, a traveller scratching their head sits beside the note.
+  - The pictures move gently, and stay still if your system asks for less motion. Screen readers skip them.
+
 - **Everything that still pointed to the four tests follows the five, behind the switch** (#680). While the five tests are on:
   - The brand coach's *Go to your tests*, the interview's *Finish later*, the start page's *Go to your tests* and your brand book's address before your tests lead to the five tests.
   - *Your brand at a glance* shows the primary archetype from *Archetype and shadow*, and the brand AI looks up its notes on the archetypes, personality and values your five tests name. If you took only the four earlier tests, both keep using theirs.

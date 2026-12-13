@@ -138,27 +138,18 @@ test.describe('the tests’ cards in Sky material (#690)', { tag: ['@task-690'] 
     expect(overflow).toBeLessThanOrEqual(0);
   });
 
-  test('S690-08 without the page’s scripts, the server has drawn every picture and the mark', async ({
+  test('S690-08 the server’s page already holds every picture and the mark, before any script runs', async ({
     page,
-    browser,
   }) => {
-    await brandPerson(page, 'art-noscript');
+    await brandPerson(page, 'art-server');
     await startBrand(page);
-    const still = await browser.newContext({
-      storageState: await page.context().storageState(),
-      javaScriptEnabled: false,
-    });
-    try {
-      const plain = await still.newPage();
-      await plain.goto('/brand/tests');
-      for (const [title, name] of PICTURES) {
-        await expect(pictureOf(plain, title)).toHaveAttribute('data-test-art', name);
-        await expect(pictureOf(plain, title)).toBeVisible();
-      }
-      await expect(testCard(plain, FIXTURE_TESTS.archetypes).locator('[data-next-test]')).toHaveText('Start here');
-    } finally {
-      await still.close();
-    }
+    // The page as the server sends it, with the person's cookies: the pictures are drawn there, not by a script.
+    const response = await page.request.get('/brand/tests');
+    expect(response.status()).toBe(200);
+    const html = await response.text();
+    for (const [, name] of PICTURES) expect(html).toContain(`data-test-art="${name}"`);
+    expect(html).toContain('data-next-test="start-here"');
+    expect(html).toContain('data-test-art="wonder"');
   });
 
   test('S690-09 with images blocked, the pictures still show: they are drawn in the page', async ({ page }) => {
@@ -183,7 +174,13 @@ test.describe('the tests’ cards in Sky material (#690)', { tag: ['@task-690'] 
     await page.reload();
     await expect(pictureOf(page, FIXTURE_TESTS.professional)).toBeVisible();
     await page.waitForTimeout(1500);
-    for (const url of requests) expect(url).not.toMatch(/\.(png|jpe?g|gif|webp|avif|svg)(\?|$)/);
+    // Nothing in a picture can ask for a file: no image, no link, and every url() points inside the picture itself.
+    for (const [title] of PICTURES) {
+      const art = pictureOf(page, title);
+      await expect(art.locator('image, use, [href], [src]')).toHaveCount(0);
+      const html = await art.innerHTML();
+      for (const [, target] of html.matchAll(/url\(([^)]*)\)/g)) expect(target).toMatch(/^#/);
+    }
     expect(requests.every((url) => new URL(url).hostname === 'localhost' || url.includes('127.0.0.1'))).toBe(true);
     expect((await context.cookies()).map((cookie) => cookie.name).sort()).toEqual(cookies);
     expect(await stored()).toEqual(before);

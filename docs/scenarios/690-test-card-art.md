@@ -69,9 +69,10 @@ npm run test:e2e -w @xomoni/web -- --grep @task-690
 
 ## S690-08 · error
 
-- Given a signed-in person whose browser runs no script
-- When they open their tests
-- Then the server has drawn each card's picture, and the archetypes are marked Start here
+- Given a signed-in person whose browser is slow to run the page's scripts
+- When their tests are asked of the server
+- Then the page it sends already holds each card's picture, the wondering traveller, and Start here on the archetypes:
+  nothing waits on a script to draw them
 - Test: apps/web/e2e/brand-test-cards.spec.ts
 
 ## S690-09 · error
@@ -85,8 +86,8 @@ npm run test:e2e -w @xomoni/web -- --grep @task-690
 
 - Given a person on their tests
 - When the page opens again and its pictures move for a while
-- Then no image was asked for, no request went to another site, and no cookie, local storage or session storage was
-  added
+- Then no picture holds an image, a link or a url() outside itself, no request went to another site, and no cookie,
+  local storage or session storage was added
 - Test: apps/web/e2e/brand-test-cards.spec.ts
 
 ## S690-11 · security

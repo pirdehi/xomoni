@@ -675,7 +675,7 @@ Steps 15 and 16 run with CI's public placeholders (`NEXT_PUBLIC_SUPABASE_URL`, `
 
 ### 11.3 `ci.yml`: the checks on every pull request and on `main`
 
-Triggers: every pull request, every push to `main`, a merge queue (inactive: a user-owned repository can't have one), and calls from `release.yml` and `nightly.yml`. Concurrency cancels a superseded run of the same ref, except on `main`, where each merge's run has a group of its own, ending in its commit, so every merge is tested (#660, ADR-0068).
+Triggers: every pull request, every push to `main`, a merge queue (inactive: a user-owned repository can't have one), and calls from `release.yml` and `nightly.yml`. Concurrency cancels a superseded run of the same ref, except on `main`, where a newer push waits behind the run in progress (#660); each run on `main` tests what the commits since the previous tested run can affect, so a replaced run's merge is covered by the next (ADR-0068).
 
 | Job | What it does |
 | --- | --- |
@@ -693,7 +693,7 @@ Required checks on `main`: `verify`, `database`, `e2e`, `e2e-edge`, `pr-policy`,
 
 ### 11.4 Which browser tests a pull request runs
 
-Publish first, test after ([ADR-0068](adr/0068-publish-first-test-after.md)): a pull request runs no browser test unless it carries the `e2e` label, and then only the spec files its change can affect (#664, ADR-0055 decision 17); a push to `main` runs the files the merged commits can affect, in both browsers; the nightly run and a release run every file of both suites in both browsers. `build-site` runs whenever a change reaches the website, and `e2e` fails when it fails. A failed CI on `main` opens the issue *Main failing after a merge* (`main-report.yml`, `tooling/main-report.mjs`); the next green night closes it. `tooling/ci-changes.mjs` reads the changed files (`git diff <base>...<head>` for a pull request, `<before>..<after>` for a push to `main`) and the graph of `apps/web` (`tooling/e2e-affected-lib.mjs`):
+Publish first, test after ([ADR-0068](adr/0068-publish-first-test-after.md)): a pull request runs no browser test unless it carries the `e2e` label, and then only the spec files its change can affect (#664, ADR-0055 decision 17); a push to `main` runs the files the merged commits can affect, in both browsers; the nightly run and a release run every file of both suites in both browsers. `build-site` runs whenever a change reaches the website, and `e2e` fails when it fails. A failed CI on `main` opens the issue *Main failing after a merge* (`main-report.yml`, `tooling/main-report.mjs`); the next green night closes it. `tooling/ci-changes.mjs` reads the changed files (`git diff <base>...<head>` for a pull request, `<last tested>..<after>` for a push to `main`, from the commit main's previous CI run tested) and the graph of `apps/web` (`tooling/e2e-affected-lib.mjs`):
 
 - **The import graph.** Every file under `apps/web/src`, `e2e` and `test` (not `fixtures/`) and the configs at `apps/web`'s top, with their `import`, `export … from`, `import()`, `require()` and CSS `@import`, through the `@/` and `@test/` aliases and relative paths. A changed file reaches every file that imports it, directly or not.
 - **Routes.** From the App Router's files: `page` and `route` (and `sitemap`, `robots`) at their address, route groups and slots left out, an intercepting route (`@auth/(.)login`) at the address it shows. A `layout`, `template`, `loading`, `error`, `not-found`, `default` or icon reaches every page in its folder.

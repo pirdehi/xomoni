@@ -329,3 +329,23 @@ export function pushCommits(event) {
     throw new Error('the event has no push with a before and an after commit');
   return { before: event.before, after: event.after };
 }
+
+/** A CI run's conclusions that mean its tests ran: a cancelled or skipped run tested nothing. */
+const TESTED = new Set(['success', 'failure']);
+
+/**
+ * The commit main's previous CI run tested, from GitHub's list of CI's completed push runs on main
+ * (`GET /repos/{owner}/{repo}/actions/workflows/ci.yml/runs`, newest first), or null: the newest run that tested
+ * (succeeded or failed) a commit other than `after` that is an ancestor of it (`isAncestor(sha)`). A push to main runs
+ * what the commits since then can affect (ADR-0068), so a merge whose own run was replaced while it waited, or was
+ * cancelled, is tested by the next run.
+ */
+export function lastTested(runs, after, isAncestor) {
+  for (const run of runs ?? []) {
+    const sha = run?.head_sha;
+    if (typeof sha !== 'string' || !/^[0-9a-f]{40}$/.test(sha) || sha === after) continue;
+    if (!TESTED.has(run.conclusion)) continue;
+    if (isAncestor(sha)) return sha;
+  }
+  return null;
+}

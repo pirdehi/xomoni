@@ -70,7 +70,7 @@ describe('saveSession', () => {
     ['text that isn’t JSON', 'session-in-the-clear'],
     ['an envelope of another version', ENVELOPE.replace('"v":1', '"v":2')],
     ['an envelope with fewer rounds', ENVELOPE.replace(String(PBKDF2_ITERATIONS), '1000')],
-    ['an envelope with an extra field', ENVELOPE.replace('{', '{"session":"x",')],
+    ['an envelope with an extra field', JSON.stringify({ session: 'x', ...(JSON.parse(ENVELOPE) as object) })],
   ])('refuses %s as invalid, storing nothing', async (_name, input) => {
     const memory = memoryStore();
     await expect(saveSession({ sealer, store: memory.store }, ANA, input)).resolves.toEqual({

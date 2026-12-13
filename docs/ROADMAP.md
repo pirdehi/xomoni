@@ -417,7 +417,7 @@ The person's own cloud on Telegram, Saved Messages, inside Xomoni as *My Cloud* 
 | | Task | Issue | Pull request |
 | --- | --- | --- | --- |
 | ✅ | Connect Telegram behind two locks: QR sign-in, the person's passphrase, the server's seal, unlock on any device, disconnect | [#698](https://github.com/pirdehi/xomoni/issues/698) | [#710](https://github.com/pirdehi/xomoni/pull/710) |
-| ⬜ | The files in Saved Messages, with icons by kind | [#699](https://github.com/pirdehi/xomoni/issues/699) | |
+| ✅ | The files in Saved Messages, with icons by kind | [#699](https://github.com/pirdehi/xomoni/issues/699) | [#726](https://github.com/pirdehi/xomoni/pull/726) |
 | ⬜ | Save to memori and open | [#700](https://github.com/pirdehi/xomoni/issues/700) | |
 | ⬜ | Upload from the computer and from Xomoni | [#701](https://github.com/pirdehi/xomoni/issues/701) | |
 | ⬜ | Folders, kept in Telegram | [#702](https://github.com/pirdehi/xomoni/issues/702) | |

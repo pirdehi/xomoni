@@ -360,6 +360,9 @@ test.describe('My Brand Book and the sign-up journey (#544)', { tag: ['@task-544
   test('S544-20 no serious accessibility violation on My Brand Book, its tests and the dashboard, light and dark', async ({
     page,
   }) => {
+    // Many axe scans in a row (light and dark, several pages): each takes about 5 s in Edge on CI's runners, so this
+    // ran at the 60 s limit and timed out now and then (#706).
+    test.slow();
     const { id } = await existingAccount(page, 'axe');
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });

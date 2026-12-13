@@ -5,7 +5,7 @@
 // Ids are made per picture with `useId`, since a page Next.js keeps hidden stays in the document (ADR-0059).
 import { type ReactNode, useId } from 'react';
 import { type TestArtName, testArtFor } from '../domain/test-art';
-import { ARCHETYPE_GLYPHS, Cloud, Glyph, Grain, TRAIT_GLYPHS, Traveller } from './test-art-parts';
+import { ARCHETYPE_GLYPHS, Cloud, Glyph, TRAIT_GLYPHS, Traveller } from './test-art-parts';
 import styles from './test-card.module.css';
 
 /** The tile's size, and the band's: the band is drawn wide and cropped at its sides to the card's width. */
@@ -34,32 +34,14 @@ function seeded(seed: number): () => number {
 const n = (value: number) => value.toFixed(1);
 
 /** Draws a picture made at the tile's size centred in any frame, its ground filling the rest. */
-function Fitted({
-  w,
-  h,
-  ground,
-  p,
-  children,
-}: {
-  w: number;
-  h: number;
-  ground: string;
-  p: string;
-  children: ReactNode;
-}) {
+function Fitted({ w, h, ground, children }: { w: number; h: number; ground: string; children: ReactNode }) {
   const s = w / h > 1.4 ? (h / TILE.h) * 1.05 : Math.min(w / TILE.w, h / TILE.h);
   const tx = (w - TILE.w * s) / 2;
   const ty = (h - TILE.h * s) / 2;
   return (
     <>
-      <defs>
-        <Grain id={`${p}ground`} />
-        <Grain id={`${p}grain`} />
-      </defs>
-      <rect width={w} height={h} fill={ground} filter={`url(#${p}ground)`} />
-      <g transform={`translate(${n(tx)} ${n(ty)}) scale(${s.toFixed(3)})`}>
-        <g filter={`url(#${p}grain)`}>{children}</g>
-      </g>
+      <rect width={w} height={h} fill={ground} />
+      <g transform={`translate(${n(tx)} ${n(ty)}) scale(${s.toFixed(3)})`}>{children}</g>
     </>
   );
 }
@@ -126,9 +108,8 @@ function Rays({ w, h, p }: { w: number; h: number; p: string }) {
           <stop offset="0" stopColor="#FDB022" stopOpacity={0.55} />
           <stop offset="1" stopColor="#FDB022" stopOpacity={0} />
         </radialGradient>
-        <Grain id={`${p}grain`} />
       </defs>
-      <g filter={`url(#${p}grain)`}>
+      <g>
         <rect width={w} height={h} fill={`url(#${p}sky)`} />
         <Cloud x={-30 * s} y={70 * s} w={100 * s} opacity={0.7} />
         <Cloud x={w - 70 * s} y={56 * s} w={96 * s} opacity={0.65} />
@@ -207,9 +188,8 @@ function Path({ w, h, p }: { w: number; h: number; p: string }) {
           <stop offset="0" stopColor="#FFF4D6" stopOpacity={0.9} />
           <stop offset="1" stopColor="#FFF4D6" stopOpacity={0} />
         </radialGradient>
-        <Grain id={`${p}grain`} />
       </defs>
-      <g filter={`url(#${p}grain)`}>
+      <g>
         <rect width={w} height={h} fill={`url(#${p}sky)`} />
         {stars.map((dot) => (
           <circle
@@ -292,7 +272,7 @@ function draw(name: TestArtName, w: number, h: number, p: string): ReactNode {
   switch (name) {
     case 'dial':
       return (
-        <Fitted w={w} h={h} ground={GROUND.dial} p={p}>
+        <Fitted w={w} h={h} ground={GROUND.dial}>
           <Dial />
         </Fitted>
       );
@@ -302,7 +282,7 @@ function draw(name: TestArtName, w: number, h: number, p: string): ReactNode {
       return <Path w={w} h={h} p={p} />;
     case 'map':
       return (
-        <Fitted w={w} h={h} ground={GROUND.map} p={p}>
+        <Fitted w={w} h={h} ground={GROUND.map}>
           <MapArt />
         </Fitted>
       );

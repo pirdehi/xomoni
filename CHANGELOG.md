@@ -48,6 +48,7 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
   - The titles have no numbers. A small sun marks the test to take next: *Start here* before your first test, *Your next test* after. Its *Start* or *Continue* is the one dark button on the page; the others are plain.
   - Before your first test, a traveller scratching their head sits beside the note.
   - The pictures move gently, and stay still if your system asks for less motion. Screen readers skip them.
+  - Their paper grain is drawn once and laid over them, so they are lighter for slower computers and phones (#706).
 
 - **Everything that still pointed to the four tests follows the five, behind the switch** (#680). While the five tests are on:
   - The brand coach's *Go to your tests*, the interview's *Finish later*, the start page's *Go to your tests* and your brand book's address before your tests lead to the five tests.

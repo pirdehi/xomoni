@@ -49,7 +49,7 @@ export type BlockType = Block['type'];
 
 /** One section: its key, its title and up to 40 blocks. */
 export const sectionSchema = z.strictObject({
-  key: z.custom<BookSectionKey>(isBookSectionKey, { message: 'No such section.' }),
+  key: z.custom<BookSectionKey>(isBookSectionKey, { error: 'No such section.' }),
   title: plainText(BLOCK_LIMITS.titleLength),
   blocks: z.array(blockSchema).max(BLOCK_LIMITS.blocksPerSection),
 });

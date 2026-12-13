@@ -33,9 +33,9 @@ export function hasMarkup(text: string): boolean {
 export function plainText(max: number) {
   return z
     .string()
-    .refine((text) => text.trim() !== '', { message: 'Write something here.' })
-    .refine((text) => charCount(text) <= max, { message: `At most ${max} characters.` })
-    .refine((text) => !hasMarkup(text), { message: 'Plain text only, with no HTML tags.' });
+    .refine((text) => text.trim() !== '', { error: 'Write something here.' })
+    .refine((text) => charCount(text) <= max, { error: `At most ${max} characters.` })
+    .refine((text) => !hasMarkup(text), { error: 'Plain text only, with no HTML tags.' });
 }
 
 /** The problems zod found, one line each, with where: `items.3.dimension: No dimension "x".` */

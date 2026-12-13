@@ -31,7 +31,7 @@ const SCROLLED_FROM = 8;
 export function Logo({ className, decorative = false }: { className?: string; decorative?: boolean } = {}) {
   const art = (
     <>
-      <Image src="/logo.png" alt="" width={32} height={32} priority={!decorative} />
+      <Image src="/logo.png" alt="" width={32} height={32} preload={!decorative} />
       <span className={css.logoLetters} aria-hidden="true" data-logo-letters="" />
     </>
   );

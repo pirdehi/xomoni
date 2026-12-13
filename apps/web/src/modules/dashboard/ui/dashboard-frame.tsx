@@ -2,11 +2,11 @@
 // The dashboard's frame (#245, docs/reports/2026-11/DASHBOARD-PLAN-2026-11-19.md): every place in a sidebar on a
 // computer, a bottom bar on a phone, and the account and period pickers on every page, kept in the address. While the
 // brand book is on, the menus are brand first (#565, #630, #676): the roadmap and the brand coach, then *My brand* (My
-// Brand Book, My Tests, My Analyses, My Calendar, My Content and My Cloud, Calendar and Content coming), then *My Channels* (Report across
+// Brand Book, My Discovery, My Analyses, My Calendar, My Content and My Cloud, Calendar and Content coming), then *My Channels* (Report across
 // every channel, X as a disclosure that holds X's places, then LinkedIn and Instagram, marked *Soon*), then *Account*;
 // *My brand* and *My Channels* fold under their headings, *My brand* open and *My Channels* and X closed until the
 // person changes them (`menu-folds.ts`);
-// the phone's bar holds Roadmap, My Brand Book, My Tests, My Analyses and More, and the brand's pages sit in the same
+// the phone's bar holds Roadmap, My Brand Book, My Discovery, My Analyses and More, and the brand's pages sit in the same
 // menus. While it is off, the menus are as they were. On Fluent UI (ADR-0019).
 import {
   Badge,
@@ -260,7 +260,7 @@ const useStyles = makeStyles({
     cursor: 'pointer',
   },
   phoneCurrent: { color: tokens.colorBrandForeground1, fontWeight: tokens.fontWeightSemibold },
-  // Brand first (#630): five columns, Roadmap, My Brand Book, My Tests, My Analyses and More, whose names may take two
+  // Brand first (#630): five columns, Roadmap, My Brand Book, My Discovery, My Analyses and More, whose names may take two
   // lines on a narrow phone.
   phoneBarFive: { gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' },
   phoneItemWrap: { minWidth: 0, textAlign: 'center', paddingInline: '2px', overflowWrap: 'anywhere' },
@@ -714,10 +714,10 @@ function ChannelsMenuGroup({
 
 /**
  * The brand-first menus (#565, #630, #676). In the sidebar: the roadmap and the brand coach; *My brand* (My Brand Book,
- * My Tests, My Analyses, My Calendar, My Content and My Cloud, Calendar and Content marked *Coming*), open until folded; *My Channels*
+ * My Discovery, My Analyses, My Calendar, My Content and My Cloud, Calendar and Content marked *Coming*), open until folded; *My Channels*
  * (Report, X with its places, LinkedIn and Instagram), closed until opened; then *Account* (Browsers, Settings and the
  * account page). On a phone, the bar holds
- * Roadmap, My Brand Book, My Tests and My Analyses, and *More* everything else by the same groups, its current place
+ * Roadmap, My Brand Book, My Discovery and My Analyses, and *More* everything else by the same groups, its current place
  * marked, and *More* itself marked while the page is one it holds. Where each brand place leads is the server's
  * switches' (`useBrandPlaces`).
  */

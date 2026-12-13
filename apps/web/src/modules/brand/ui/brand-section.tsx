@@ -1,7 +1,7 @@
 'use client';
 // The person's brand as the first section of the dashboard (#544, #565, #630): its pages sit in the dashboard's own
 // menus, brand first, with the page's place marked current, and, on a phone or a small tablet, where the sidebar isn't
-// shown, the *My brand* group's places as tabs above the page (My Brand Book, My Tests, My Analyses, My Calendar, My
+// shown, the *My brand* group's places as tabs above the page (My Brand Book, My Discovery, My Analyses, My Calendar, My
 // Content and My Cloud, My Calendar and My Content marked *Coming*), each at least 44 px tall. A place whose page isn't
 // in this build yet is shown, as *Soon*, but is never a link. The start page, a test in progress and the interview keep their own focused page,
 // without the menus. The pages of the channels coming in *My Channels* (#676) sit in the same menus with their channel
@@ -118,7 +118,7 @@ function BrandTabs({ current, within }: { current: BrandTabId; within: boolean }
  * A page of the person's brand inside the dashboard: the dashboard's `<main>` and brand-first menus with `tab`'s place
  * current, the tabs on a phone with `tab` current, and the page, which brings its own heading. `within` is for a page
  * under a place that isn't the place's own page, such as a test's results under My Analyses, or the four tests under
- * My Tests while it leads to the five. Where each place leads comes from the nearest `BrandMenuProvider`.
+ * My Discovery while it leads to the five. Where each place leads comes from the nearest `BrandMenuProvider`.
  */
 export function MyBrandBookSection({
   tab,

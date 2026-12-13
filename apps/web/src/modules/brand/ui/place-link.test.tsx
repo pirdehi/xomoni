@@ -13,10 +13,10 @@ describe('a place’s link in the menus (#698)', () => {
   it('is Next.js’s client-side link for an ordinary place', () => {
     render(
       <PlaceLink href="/brand/tests" className="tab" aria-current="page">
-        My Tests
+        My Discovery
       </PlaceLink>,
     );
-    const link = screen.getByRole('link', { name: 'My Tests' });
+    const link = screen.getByRole('link', { name: 'My Discovery' });
     expect(link).toHaveAttribute('data-client-link');
     expect(link).not.toHaveAttribute('data-full-load');
     expect(link).toHaveAttribute('href', '/brand/tests');

@@ -50,13 +50,13 @@ describe('MyBrandBookSection (#544, #565, #630)', () => {
         .map((item) => item.textContent),
     ).toEqual([
       `My Brand Book${BUILT_PAGES.book ? '' : 'Soon'}`,
-      'My Tests',
+      'My Discovery',
       `My Analyses${BUILT_PAGES.analyses ? '' : 'Soon'}`,
       'My CalendarComing',
       'My ContentComing',
       'My Cloud',
     ]);
-    expect(within(tabs).getByRole('link', { name: 'My Tests' })).toHaveAttribute('aria-current', 'page');
+    expect(within(tabs).getByRole('link', { name: 'My Discovery' })).toHaveAttribute('aria-current', 'page');
     expect(tabs.querySelectorAll('[aria-current]')).toHaveLength(1);
     expect(within(tabs).getByRole('link', { name: 'My Calendar Coming' })).toHaveAttribute('href', '/brand/calendar');
     expect(within(tabs).getByRole('link', { name: 'My Content Coming' })).toHaveAttribute('href', '/brand/content');
@@ -74,7 +74,7 @@ describe('MyBrandBookSection (#544, #565, #630)', () => {
     expect(within(tabs).queryByRole('link', { name: /Roadmap|coach/ })).not.toBeInTheDocument();
     // The sidebar marks the same place.
     const sidebar = screen.getByRole('navigation', { name: 'Dashboard' });
-    expect(within(sidebar).getByRole('link', { name: 'My Tests' })).toHaveAttribute('aria-current', 'page');
+    expect(within(sidebar).getByRole('link', { name: 'My Discovery' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('marks the tab and the place of a page under it as current, not as the page', () => {
@@ -85,7 +85,7 @@ describe('MyBrandBookSection (#544, #565, #630)', () => {
     );
     const tabs = screen.getByRole('navigation', { name: 'My brand' });
     expect(within(tabs).getByRole('link', { name: 'My Analyses' })).toHaveAttribute('aria-current', 'true');
-    expect(within(tabs).getByRole('link', { name: 'My Tests' })).not.toHaveAttribute('aria-current');
+    expect(within(tabs).getByRole('link', { name: 'My Discovery' })).not.toHaveAttribute('aria-current');
     const sidebar = screen.getByRole('navigation', { name: 'Dashboard' });
     expect(within(sidebar).getByRole('link', { name: 'My Analyses' })).toHaveAttribute('aria-current', 'true');
     expect(within(sidebar).queryByRole('link', { current: 'page' })).not.toBeInTheDocument();
@@ -103,10 +103,12 @@ describe('MyBrandBookSection (#544, #565, #630)', () => {
     expect(within(sidebar).getByRole('link', { current: 'page' })).toHaveTextContent('My Calendar');
   });
 
-  it('leads My Tests where the server’s switch says, in the tabs, the sidebar and the bar alike', () => {
+  it('leads My Discovery where the server’s switch says, in the tabs, the sidebar and the bar alike', () => {
     const hrefs = () =>
       ['My brand', 'Dashboard', 'Dashboard, on a phone'].map((name) =>
-        within(screen.getByRole('navigation', { name })).getByRole('link', { name: 'My Tests' }).getAttribute('href'),
+        within(screen.getByRole('navigation', { name }))
+          .getByRole('link', { name: 'My Discovery' })
+          .getAttribute('href'),
       );
     const { unmount } = render(
       <BrandMenuProvider switches={{ testsV2: true }}>

@@ -32,7 +32,7 @@ import { expect, test } from './support/test';
 // shows each step with what it gives, how long it takes and its status, the tests and the three analyses as
 // sub-steps, and one primary button; once the book is ready, the brand at a glance and what comes next. The menu is
 // brand first (My brand, My Channels, Account), every old address still works, and a phone gets its bar and More with
-// touch targets of 44 px (#630 named the places: Roadmap, My Brand Book, My Tests, My Analyses and More). While the
+// touch targets of 44 px (#630 named the places: Roadmap, My Brand Book, My Discovery, My Analyses and More). While the
 // brand book is off, the dashboard is as it was.
 // playwright.config.ts turns the brand book and the five tests on (BRAND_TESTS_V2=on), so step 2 is the five tests
 // (#635): the four first tests a person began are listed under it as their earlier tests, with their results and no
@@ -180,7 +180,7 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
       'Roadmap',
       'Brand coach',
       'My Brand Book',
-      'My Tests',
+      'My Discovery',
       'My Analyses',
       'My CalendarComing',
       'My ContentComing',
@@ -538,7 +538,7 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
       await expect(phoneBar(page).getByRole('link')).toHaveText([
         'Roadmap',
         'My Brand Book',
-        'My Tests',
+        'My Discovery',
         'My Analyses',
       ]);
       await expect(phoneBar(page).getByRole('link', { name: 'Roadmap' })).toHaveAttribute('aria-current', 'page');

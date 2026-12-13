@@ -25,6 +25,9 @@ const COLOURS = {
 } as const;
 const INK_RGB = [16, 48, 42] as const;
 
+/** The line under a form's button while its security check runs (`captcha.tsx`). */
+const SECURITY_CHECK = 'Running a quick security check…';
+
 const MARK_FILE = '**/brand-kit/xomoni-mark-colour.svg';
 const LETTERS_FILE = '**/omoni.svg';
 
@@ -74,6 +77,12 @@ async function pixelsNear(
   targets: Record<string, readonly [number, number, number]>,
   near = 60,
 ): Promise<Record<string, number> & { total: number }> {
+  // The sign-in form says its security check is running until Cloudflare answers; then the line goes, and the window,
+  // centred on the screen, moves down by half of it (14 px). A screenshot taken across that move holds the wrong part
+  // of the page: its clip is where the element was, its pixels where it is. S613-20 read 0.117 of ink that way, the
+  // letters' top half, whenever the check ended during the screenshot: in a worker's first browser, where Cloudflare's
+  // script comes slower than after the file's earlier tests.
+  await expect(page.getByText(SECURITY_CHECK)).toHaveCount(0);
   const png = [...(await locator.screenshot({ animations: 'disabled' }))];
   return page.evaluate(
     async ({ bytes, colours, distance }) => {
@@ -184,10 +193,6 @@ async function expectLogotypeDrawnRight(title: Locator): Promise<void> {
 }
 
 test.describe('the name in the painted titles is the logotype (#613)', { tag: '@task-613' }, () => {
-  // In order, in one worker (#651): spread over the workers, S613-20 read 0.117 of ink in CI's Chromium, the same at
-  // every attempt, where it passes after the file's earlier tests, as on one worker; why is not yet known.
-  test.describe.configure({ mode: 'default' });
-
   test('S613-01 the sign-in window’s title shows the logotype for the name: the four-colour mark, then omoni in the title’s ink', async ({
     page,
   }) => {

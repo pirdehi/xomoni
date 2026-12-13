@@ -107,6 +107,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 - When they ask a question
 - Then the page says calmly to come back tomorrow, that the conversation is kept, and the question box keeps their
   question and becomes unavailable
+- And that is the page's only status: it no longer says the coach is thinking, not even for a moment
 - And nothing is stored
 - Test: apps/web/e2e/brand-coach.spec.ts
 

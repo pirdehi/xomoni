@@ -675,7 +675,7 @@ Steps 15 and 16 run with CI's public placeholders (`NEXT_PUBLIC_SUPABASE_URL`, `
 
 ### 11.3 `ci.yml`: the checks on every pull request and on `main`
 
-Triggers: every pull request, every push to `main`, a merge queue (inactive: a user-owned repository can't have one), and calls from `release.yml` and `nightly.yml`. Concurrency cancels a superseded run of the same ref, except on `main`, where a newer push waits behind the run in progress (#660).
+Triggers: every pull request, every push to `main`, a merge queue (inactive: a user-owned repository can't have one), and calls from `release.yml` and `nightly.yml`. Concurrency cancels a superseded run of the same ref, except on `main`, where each merge's run has a group of its own, ending in its commit, so every merge is tested (#660, ADR-0068).
 
 | Job | What it does |
 | --- | --- |

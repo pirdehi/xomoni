@@ -294,9 +294,10 @@ describe('the browser tests, in parts behind the e2e and e2e-edge gates (#412, #
     const lines = (start) => block(ci, start).split('\n');
     assert.ok(lines('  e2e-parts:').includes(`      max-parallel: \${{ ${onMain} && 6 || 16 }}`));
     assert.ok(lines('  e2e-edge-parts:').includes(`      max-parallel: \${{ ${onMain} && 3 || 16 }}`));
-    // A new push to main waits for the run in progress instead of cancelling it; every other run still cancels its
-    // older self.
+    // A push to main never cancels another merge's run: each merge's run has a group of its own, ending in its
+    // commit, since it tests only what that merge can affect (ADR-0068). Every other run still cancels its older self.
     assert.ok(lines('concurrency:').includes(`  cancel-in-progress: \${{ !${onMain} }}`));
+    assert.ok(block(ci, 'concurrency:').includes(`\${{ ${onMain} && format('-{0}', github.sha) || '' }}`));
   });
 
   it('never skips a gate, and gives it the plan and the parts’ result', () => {
@@ -709,7 +710,10 @@ describe('the release gate (#340, ADR-0037)', () => {
   it('keeps its own concurrency group apart from the CI it calls, which would otherwise cancel one of them', () => {
     // Called by the release, ci.yml's group is ci-push-<the tag's ref>; called by the nightly, ci-schedule-refs/heads/main.
     // No pull request or push to main shares either, so none cancels the other (#343).
-    assert.match(block(ci, 'concurrency:'), /^ {2}group: ci-\$\{\{ github\.event_name \}\}-\$\{\{ github\.ref \}\}$/m);
+    assert.match(
+      block(ci, 'concurrency:'),
+      /^ {2}group: ci-\$\{\{ github\.event_name \}\}-\$\{\{ github\.ref \}\}\$\{\{ \(github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'\) && format\('-\{0\}', github\.sha\) \|\| '' \}\}$/m,
+    );
     for (const { name, text } of workflows.filter((w) => w.name !== 'ci.yml'))
       assert.doesNotMatch(text, /group: ci-/, `${name} takes a group of ci.yml's`);
   });

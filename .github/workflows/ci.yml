@@ -27,11 +27,11 @@ permissions:
 # (`ci-merge_group-refs/heads/gh-readonly-queue/main/…`) or push to main (`ci-push-refs/heads/main`) shares them, so none of them cancels the release's or the nightly's CI or is cancelled by
 # it (#343). A caller must never take a `ci-` group for itself: GitHub would then cancel one run for the other.
 #
-# On main, a new push never cancels the run in progress (#660): the run goes on to the end, and the newest push waits
-# behind it, pending, taking no runner; a later push replaces the pending one. So main's state is checked after every
-# quiet spell, instead of each merge throwing away the previous merge's half-run while it held most of the runners.
+# On main, every merge has a group of its own, ending in its commit (ADR-0068): each run tests only what its own merge
+# can affect, so a merge's run that a later one cancelled or replaced would leave that merge untested. Each run goes to
+# its end (#660), and its parts are capped (max-parallel) so pull requests keep most of the runners.
 concurrency:
-  group: ci-${{ github.event_name }}-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') && format('-{0}', github.sha) || '' }}
   cancel-in-progress: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
 
 jobs:

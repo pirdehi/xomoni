@@ -1,9 +1,10 @@
-// What the journey's two layouts take (#736): the chart on a computer (`journey-chart.tsx`, D3, the archipelago) and
-// the pocket atlas on a phone (`journey-cards.tsx`, M3, the cards), as the founder chose them on 2026-12-14. Both draw
-// the same map (`domain/journey-map.ts`) and move by the same contract (the design library's round4/MOTION.md).
+// What the journey's two layouts take (#736): the pocket atlas on every screen (`journey-cards.tsx`, M3, the cards) and
+// the chart in the whole map's window (`journey-chart.tsx`, D3, the archipelago), as the founder chose them on
+// 2026-12-14. Both draw the same map (`domain/journey-map.ts`) and move by the same contract (the design library's
+// round4/MOTION.md).
 import type { JourneyMap, JourneyPosition } from '../domain/journey-map';
 
-/** The width from which the chart shows instead of the cards: a computer, or a tablet held wide. */
+/** A wide screen, where the chart's motion runs (the atlas is the map on every screen; the chart, the whole map's). */
 export const JOURNEY_WIDE_QUERY = '(min-width: 1024px)';
 
 /** The media query of a person who asked their system for less motion. */

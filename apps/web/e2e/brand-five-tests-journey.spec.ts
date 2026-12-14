@@ -25,7 +25,7 @@ import { expect, test } from './support/test';
 const FIVE = ['Personality', 'Values and why', 'Strengths and career', 'Archetype and shadow', 'Brand perception'];
 
 /** The roadmap's steps, without their sub-steps. */
-const steps = (page: Page) => page.getByRole('region', { name: 'Your roadmap' }).locator('ol > li');
+const steps = (page: Page) => page.getByRole('region', { name: 'Your journey, step by step' }).locator('ol > li');
 
 /** Step 2, the five tests. */
 const testsStep = (page: Page) =>
@@ -358,7 +358,7 @@ test.describe('The roadmap, the interview and My Analyses on the five tests (#63
     for (const path of ['/brand', '/brand/interview', '/brand/analyses']) {
       await page.goto(path);
       await expect(page).toHaveURL(new RegExp(`/login\\?next=${encodeURIComponent(path)}$`));
-      await expect(page.getByRole('region', { name: 'Your roadmap' })).toHaveCount(0);
+      await expect(page.getByRole('region', { name: 'Your journey, step by step' })).toHaveCount(0);
       await expect(page.getByRole('region', { name: 'Your test results' })).toHaveCount(0);
     }
   });

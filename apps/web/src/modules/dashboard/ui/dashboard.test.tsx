@@ -199,7 +199,7 @@ describe('Dashboard', () => {
       renderWithBrand({ active: true, card: NOT_STARTED }, 'overview');
 
       const sidebar = screen.getByRole('navigation', { name: 'Dashboard' });
-      expect(within(sidebar).getAllByRole('link')[0]).toHaveTextContent('Roadmap');
+      expect(within(sidebar).getAllByRole('link')[0]).toHaveTextContent('Journey');
       expect(sidebar).toHaveTextContent('My Channels');
       expect(sidebar).not.toHaveTextContent('Tools for X');
       const card = screen.getByRole('region', { name: 'Get your brand book' });
@@ -213,7 +213,7 @@ describe('Dashboard', () => {
       renderWithBrand({ active: true, card: NOT_STARTED }, 'activity');
       expect(screen.queryByRole('region', { name: 'Get your brand book' })).not.toBeInTheDocument();
       expect(within(screen.getByRole('navigation', { name: 'Dashboard' })).getAllByRole('link')[0]).toHaveTextContent(
-        'Roadmap',
+        'Journey',
       );
     });
 
@@ -221,14 +221,14 @@ describe('Dashboard', () => {
       renderWithBrand({ active: true, card: null }, 'overview');
       expect(screen.queryByRole('region', { name: /brand book/i })).not.toBeInTheDocument();
       expect(
-        within(screen.getByRole('navigation', { name: 'Dashboard' })).getByRole('link', { name: 'Roadmap' }),
+        within(screen.getByRole('navigation', { name: 'Dashboard' })).getByRole('link', { name: 'Journey' }),
       ).toHaveAttribute('href', '/brand');
     });
 
     it('shows nothing of the brand book while it is off, as before', () => {
       renderWithBrand({ active: false, card: NOT_STARTED }, 'overview');
       expect(screen.queryByText(/brand book/i)).not.toBeInTheDocument();
-      expect(screen.queryByRole('link', { name: 'Roadmap' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Journey' })).not.toBeInTheDocument();
       expect(screen.queryByText('My Channels')).not.toBeInTheDocument();
     });
 

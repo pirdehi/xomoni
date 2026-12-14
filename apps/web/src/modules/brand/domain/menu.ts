@@ -98,7 +98,7 @@ export function brandMenu(
 ): BrandMenu {
   return {
     guides: [
-      { id: 'roadmap', label: 'Roadmap', href: BRAND_ROUTES.root, status: 'open' },
+      { id: 'roadmap', label: 'Journey', href: BRAND_ROUTES.root, status: 'open' },
       { id: 'coach', label: 'Brand coach', href: builtOr(built, 'coach', BRAND_ROUTES.coach), status: 'open' },
     ],
     places: [

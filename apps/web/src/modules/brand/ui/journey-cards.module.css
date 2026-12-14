@@ -1,0 +1,617 @@
+/*
+  Your journey on a phone (#736), M3, the pocket atlas, as the founder approved the board on 2026-12-14 (the design
+  library's journey/project/Final-Phone.dc.html, 390 px wide). The road strip in its parchment box, the carousel of
+  eleven leaning cards (a scroller that snaps a card to the middle; the cards stand on a track as wide as the scroller
+  plus ten pitches, placed in container units so the middle is the middle at any width), the dots with the hint or the
+  back link, and the note's one button. Sizes, colours and fonts are the board's: Onest for the page's words, IM Fell
+  English and its small capitals for the atlas's. The motion (`journey-cards-motion.ts`) writes the inline styles.
+*/
+.root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 520px;
+  min-width: 0;
+  margin-inline: auto;
+  color: var(--sky-ink, #121514);
+  font-family: var(--sky-font-ui), sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The shared filters and gradients: drawn nowhere, referred to by every card. */
+.defs {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+/* The atlas's faces: on the component's own words, and on the art's, whose trees name them by attribute. */
+.fell,
+.root [font-family^='IM Fell English,'] {
+  font-family: var(--font-journey-fell), Georgia, serif;
+}
+
+.fellSc,
+.root [font-family^='IM Fell English SC'] {
+  font-family: var(--font-journey-fell-sc), Georgia, serif;
+}
+
+.multiply,
+.root [data-part~='multiply'] {
+  mix-blend-mode: multiply;
+}
+
+/* ---------------------------------------------------------------- the road strip */
+.road {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 12px;
+  padding: 6px 0;
+  border-radius: 3px;
+  background-color: #f1dfb2;
+  box-shadow:
+    0 0 0 1px #3d2918,
+    0 0 0 4px #f1dfb2,
+    0 0 0 5px #3d2918;
+}
+
+.roadPaper {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  clip-path: inset(0 round 3px);
+  pointer-events: none;
+}
+
+.roadHead {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 14px;
+  color: #3d2918;
+}
+
+.roadTitle {
+  font-family: var(--font-journey-fell-sc), Georgia, serif;
+  font-size: 13px;
+  letter-spacing: 1.4px;
+}
+
+.roadCount {
+  font-family: var(--font-journey-fell), Georgia, serif;
+  font-size: 15px;
+  font-style: italic;
+  white-space: nowrap;
+}
+
+/* Every count the step can show, stacked; the motion fades one out and the next in. */
+.counter {
+  display: inline-grid;
+  justify-items: end;
+  vertical-align: baseline;
+}
+
+.counter > span {
+  grid-area: 1 / 1;
+}
+
+.stripRow {
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+
+/* 366 px as drawn; narrower on a 360 px phone, where the box is 336 px. */
+.strip {
+  display: block;
+  width: 100%;
+  max-width: 366px;
+  height: auto;
+  overflow: visible;
+}
+
+/* ---------------------------------------------------------------- the carousel */
+.scroller {
+  position: relative;
+  height: 316px;
+  margin: 10px calc(-1 * var(--journey-cards-bleed, 12px)) 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  container-type: inline-size;
+  cursor: grab;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.scroller::-webkit-scrollbar {
+  display: none;
+}
+
+.scroller[data-dragging] {
+  cursor: grabbing;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.scroller:focus-visible,
+.scroller:has(.card:focus-visible) {
+  box-shadow: inset 0 0 0 2px #161b3d;
+}
+
+.track {
+  position: relative;
+  display: flex;
+  width: calc(100cqw + 970px);
+  height: 316px;
+}
+
+.lead {
+  flex: none;
+  width: calc(50cqw - 48.5px);
+  height: 1px;
+}
+
+.snap {
+  flex: none;
+  width: 97px;
+  height: 1px;
+  scroll-snap-align: center;
+}
+
+.list {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  position: absolute;
+  top: 4px;
+  width: 236px;
+  transform-origin: 50% 146px;
+  outline: none;
+  will-change: transform, opacity;
+}
+
+.lift {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  pointer-events: none;
+  will-change: opacity;
+}
+
+.sheet {
+  position: absolute;
+  inset: 0;
+  filter: drop-shadow(0 4px 6px rgba(61, 41, 24, 0.22));
+}
+
+.page {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 10px 10px 0;
+  background-color: #f1dfb2;
+}
+
+.paper {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.window {
+  position: relative;
+  width: 216px;
+  height: 170px;
+  overflow: hidden;
+  background-color: #ddbc80;
+  box-shadow: 0 0 0 1px #3d2918;
+}
+
+/* The chart through a window wider than the card's: it slides when the card goes to a side. */
+.shift {
+  position: absolute;
+  top: 0;
+  left: -86.4px;
+  width: 345.6px;
+  height: 170px;
+  will-change: transform;
+}
+
+.mapSvg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+}
+
+/* No will-change: a layer of its own would keep the raster of the card's scale when the step began, and the traveller
+   would stay soft once his card has come to the middle. The step's animations promote him while they run. */
+.trav {
+  position: absolute;
+  overflow: visible;
+}
+
+/* The middle card's words, under the window. */
+.big {
+  position: absolute;
+  top: 180px;
+  right: 10px;
+  left: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  align-items: flex-start;
+  padding: 10px 4px 0;
+  color: #3d2918;
+  will-change: opacity;
+}
+
+.bigTwo {
+  gap: 4px;
+  padding-top: 8px;
+}
+
+.head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  align-self: stretch;
+  justify-content: space-between;
+}
+
+.label {
+  font-family: var(--font-journey-fell-sc), Georgia, serif;
+  font-size: 14px;
+  letter-spacing: 1.3px;
+}
+
+.chips {
+  display: grid;
+}
+
+/* A chip in its slot: the slot is the grid's item, a line of the card's 15 px text, the chip sitting on it. */
+.chipSlot {
+  grid-area: 1 / 1;
+  justify-self: end;
+  transform-origin: 100% 50%;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 4px;
+  font-family: var(--sky-font-ui), sans-serif;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.chipDone {
+  background-color: #cdedd9;
+  color: #0b5c36;
+}
+
+.chipNow {
+  gap: 6px;
+  background-color: #161b3d;
+  color: #f3f5f8;
+}
+
+.chipAhead {
+  background-color: #f3f5f8;
+  box-shadow: inset 0 0 0 1px #c9cfda;
+  color: #4a5260;
+}
+
+.chipDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: #fdb022;
+}
+
+.title {
+  font-family: var(--font-journey-fell), Georgia, serif;
+  font-size: 25px;
+  font-style: italic;
+  line-height: 1.1;
+}
+
+.bigTwo .title {
+  line-height: 1;
+}
+
+/* The title's link covers the words' whole box, so a tap anywhere under the window opens the stop. */
+.titleLink {
+  color: inherit;
+  text-decoration: none;
+}
+
+.titleLink::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.titleLink:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.titleLink:focus-visible {
+  border-radius: 4px;
+  outline: none;
+  box-shadow:
+    0 0 0 2px #f1dfb2,
+    0 0 0 4px #161b3d;
+}
+
+.detail {
+  color: #5a4630;
+  font-size: 14px;
+}
+
+.bigTwo .detail {
+  line-height: 18px;
+}
+
+/* A side card's shorter words, toward the side that shows. */
+.side {
+  position: absolute;
+  top: 180px;
+  right: 10px;
+  left: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3.5px;
+  align-items: flex-start;
+  padding: 8.3px 4.7px 0;
+  color: #3d2918;
+  text-align: left;
+  pointer-events: none;
+  will-change: opacity;
+}
+
+.sideAfter {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.sideLabel {
+  font-family: var(--font-journey-fell-sc), Georgia, serif;
+  font-size: 14.2px;
+  letter-spacing: 1.4px;
+}
+
+.sideTitle {
+  font-family: var(--font-journey-fell), Georgia, serif;
+  font-size: 20px;
+  font-style: italic;
+  line-height: 1.1;
+}
+
+.sideWords {
+  display: grid;
+  color: #6b5a44;
+  font-size: 14.2px;
+}
+
+.sideWords > span {
+  grid-area: 1 / 1;
+  justify-self: start;
+}
+
+.sideAfter .sideWords > span {
+  justify-self: end;
+}
+
+/* ---------------------------------------------------------------- under the cards */
+/* Over the carousel's lowest band (the shadows' tail), so the dots stay clear of every page; taps pass through. */
+.below {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+  margin-top: -10px;
+  pointer-events: none;
+}
+
+.dots {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  width: 138px;
+  height: 7px;
+  contain: strict;
+}
+
+.dot {
+  flex: none;
+  height: 7px;
+  border-radius: 4px;
+}
+
+.hintRow {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  min-height: 18px;
+  line-height: 18px;
+}
+
+.hint {
+  grid-area: 1 / 1;
+  color: #4a5260;
+  font-size: 13px;
+}
+
+/* The back link: a 44 px target over its one line, shown (and reachable) only when the person is away from their stop. */
+.back {
+  position: relative;
+  grid-area: 1 / 1;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #1d3f78;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.back::after {
+  position: absolute;
+  inset: -13px -8px;
+  content: '';
+}
+
+.back:focus-visible {
+  border-radius: 4px;
+  outline: none;
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 4px #161b3d;
+}
+
+/* ---------------------------------------------------------------- the note */
+.note {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.root a.cta {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 52px;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 4px;
+  background: #161b3d;
+  color: #f3f5f8;
+  font-family: var(--sky-font-ui), sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.root a.cta:hover {
+  background: #232a5c;
+  color: #f3f5f8;
+}
+
+.root a.cta:active {
+  background: #0f1330;
+  color: #f3f5f8;
+}
+
+.root a.cta:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 4px #161b3d,
+    0 0 0 7px #fdb022;
+}
+
+.soon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  margin: 0;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px #c9cfda;
+  color: #4a5260;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.noteText {
+  margin: 0;
+  color: #4a5260;
+  font-size: 14px;
+  line-height: 18px;
+  text-align: center;
+}
+
+/* Dark, a signed-in person's choice: the parchment stays as painted; the words on the page's ground turn light. */
+:global(html[data-theme='dark']) .hint,
+:global(html[data-theme='dark']) .noteText,
+:global(html[data-theme='dark']) .soon {
+  color: var(--sky-dark-text-soft, #b9c0d6);
+}
+
+:global(html[data-theme='dark']) .back {
+  color: var(--sky-dark-text, #f3f5f8);
+}
+
+:global(html[data-theme='dark']) .soon {
+  box-shadow: inset 0 0 0 1px var(--sky-dark-line, #3a4378);
+}
+
+:global(html[data-theme='dark']) .dots {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+:global(html[data-theme='dark']) .root a.cta {
+  background: var(--sky-dark-text, #f3f5f8);
+  color: #161b3d;
+}
+
+:global(html[data-theme='dark']) .root a.cta:hover {
+  background: #ffffff;
+  color: #161b3d;
+}
+
+:global(html[data-theme='dark']) .scroller:focus-visible,
+:global(html[data-theme='dark']) .scroller:has(.card:focus-visible) {
+  box-shadow: inset 0 0 0 2px var(--sky-dark-text, #f3f5f8);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroller {
+    scroll-behavior: auto;
+  }
+}

@@ -519,7 +519,7 @@ describe('leaving by a link while files are on their way (#701)', () => {
       <>
         <nav aria-label="Dashboard">
           <a href="/brand" onClick={follow}>
-            Roadmap
+            Journey
           </a>
           <a href="/brand/coach" target="_blank" onClick={follow}>
             Brand coach
@@ -538,7 +538,7 @@ describe('leaving by a link while files are on their way (#701)', () => {
     };
   }
 
-  const roadmap = () => screen.getByRole('link', { name: 'Roadmap' });
+  const roadmap = () => screen.getByRole('link', { name: 'Journey' });
 
   it('finds the page of the site a plain click on a link would show, from the link or from inside it', () => {
     const link = linkTo('/brand/coach');

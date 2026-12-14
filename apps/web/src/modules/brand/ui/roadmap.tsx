@@ -1,5 +1,7 @@
 'use client';
-// /brand, Your brand roadmap (#565): the home of xomoni.com after sign-in while the brand book is on. Every step from
+// /brand, Your journey (#565; Your brand roadmap until #736): the home of xomoni.com after sign-in while the brand book
+// is on. First the map (#736, `journey.tsx`), where the traveller stands at the next stop with its one button; on the
+// five tests, which have no map yet, the step to do now in its card instead. Then every step from
 // the goal and consent to the brand book and what it gives, each with what it gives, how long it takes and its status
 // (Done, Now, Next, or Not open yet), the tests and the three analyses as sub-steps, and one primary button for the
 // step to do now. The tests are the four first ones, or, while the five tests are on, the five with each one's level
@@ -508,18 +510,21 @@ function WhatComesNext() {
 }
 
 /**
- * Your brand roadmap for `roadmap`; `incomplete` says part of it couldn't be read and offers to load it again. `glance`,
- * once the book is ready, is the brand at a glance card (#566, `ui/glance.tsx`), shown first; without it, the roadmap's
- * own glance stands in.
+ * Your journey for `roadmap`; `incomplete` says part of it couldn't be read and offers to load it again. `journey` is
+ * the map (#736, `journey.tsx`, drawn by the server's page), first, with the step to do now and its button: while it is
+ * there, the card of the step to do now isn't. `glance`, once the book is ready, is the brand at a glance card (#566,
+ * `ui/glance.tsx`), after the map; without it, the roadmap's own glance stands in.
  */
 export function BrandRoadmap({
   roadmap,
   incomplete = false,
   glance,
+  journey,
 }: {
   roadmap: Roadmap;
   incomplete?: boolean;
   glance?: ReactNode;
+  journey?: ReactNode;
 }) {
   const b = useBrandStyles();
   const s = useStyles();
@@ -539,6 +544,9 @@ export function BrandRoadmap({
         </MessageBar>
       )}
 
+      {/* The map comes from the server's page (#736): keyed, as the glance is. */}
+      {journey && <Fragment key="journey-map">{journey}</Fragment>}
+
       {roadmap.glance ? (
         <>
           {/* The card comes from the server's page (#566): keyed, so React never takes it for a list's child. */}
@@ -550,13 +558,13 @@ export function BrandRoadmap({
           <WhatComesNext />
         </>
       ) : (
-        <NowCard roadmap={roadmap} />
+        !journey && <NowCard roadmap={roadmap} />
       )}
 
       <section className={b.stack} aria-labelledby="roadmap-steps-title">
         <div className={s.head}>
           <h2 id="roadmap-steps-title" className={b.subtitle}>
-            Your roadmap
+            Your journey, step by step
           </h2>
           <p className={b.muted}>
             {done} of {taken.length} steps done

@@ -83,10 +83,10 @@ export const STEP_SOON = 'This step opens soon. We’ll show it here as soon as 
 export const EXTENSION_OPTIONAL =
   'Optional. Xomoni’s browser extension cleans up and watches your X account. Your brand book doesn’t need it, so add it whenever you like.';
 
-// ── Your brand roadmap (#565) ─────────────────────────────────────────────────────────────────
+// ── Your journey (#565; Your brand roadmap until #736) ──────────────────────────────────────────────
 
-/** The roadmap's title: the home after sign-in while the brand book is on. */
-export const ROADMAP_TITLE = 'Your brand roadmap';
+/** The journey's title (#736, *Your brand roadmap* before): the home after sign-in while the brand book is on. */
+export const ROADMAP_TITLE = 'Your journey';
 
 /** The roadmap's lead, until the book is ready. */
 export const ROADMAP_LEAD =
@@ -96,7 +96,7 @@ export const ROADMAP_LEAD =
 export const ROADMAP_READY_LEAD = 'Your brand book is ready. Here is your brand at a glance, and what comes next.';
 
 /** When part of the roadmap couldn't be read: the steps still show, without the parts missing. */
-export const ROADMAP_INCOMPLETE = 'Part of your roadmap couldn’t be loaded. Reload the page to see all of it.';
+export const ROADMAP_INCOMPLETE = 'Part of your journey couldn’t be loaded. Reload the page to see all of it.';
 
 /** What comes next, once the book is ready: honest that content help isn't open, and what there is today. */
 export const ROADMAP_WHAT_NEXT =

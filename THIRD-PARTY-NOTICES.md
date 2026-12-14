@@ -14,6 +14,12 @@ The site's own typefaces, on every page (`apps/web/src/app/layout.tsx`):
 | Onest | Copyright 2021 The Onest Project Authors | [Onest-OFL.txt](licenses/fonts/Onest-OFL.txt) |
 | Vazirmatn | Copyright 2015 The Vazirmatn Project Authors | [Vazirmatn-OFL.txt](licenses/fonts/Vazirmatn-OFL.txt) |
 
+The journey map's lettering (#736), loaded only on Your journey (`apps/web/src/modules/brand/ui/journey-fonts.ts`): IM Fell English, roman and italic, and IM Fell English SC, its small capitals.
+
+| Family | Copyright | License file |
+| --- | --- | --- |
+| IM Fell English, IM Fell English SC | Copyright (c) 2010, Igino Marini | [IM-Fell-English-OFL.txt](licenses/fonts/IM-Fell-English-OFL.txt) |
+
 The brand book's fifteen fonts (#566), a person's heading and body fonts, loaded only on the pages that show a brand book (`apps/web/src/modules/brand/ui/fonts.ts`, the list in `apps/web/src/modules/brand/domain/fonts.ts`):
 
 | Family | Copyright | License file |

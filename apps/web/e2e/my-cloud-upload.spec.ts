@@ -591,7 +591,7 @@ test.describe('My Cloud: upload from the computer (#701)', { tag: ['@task-701'] 
     // A link to another page of the site, which Next.js follows without unloading the page, asks too.
     await page
       .getByRole('navigation', { name: 'Dashboard', exact: true })
-      .getByRole('link', { name: 'Roadmap', exact: true })
+      .getByRole('link', { name: 'Journey', exact: true })
       .click();
     const all = ['beforeunload', 'beforeunload', `confirm: ${LEAVE}`];
     await expect.poll(() => asked).toEqual(all);

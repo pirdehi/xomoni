@@ -27,8 +27,10 @@ describe('the traveller’s figure, as data (#595)', () => {
         expect(typeof value).toBe('string');
       }
     }
-    // Every kind of element on the list is used, so the list holds nothing the figure doesn't need.
-    expect(new Set(nodes.map((node) => node.tag))).toEqual(new Set(SVG_TAGS));
+    // Every kind of element on the list is used, by the figure or by the journey map (#736), so the list holds
+    // nothing neither needs.
+    const journeyOnly = ['circle', 'rect', 'text', 'tspan', 'radialGradient', 'feDisplacementMap'];
+    expect(new Set([...nodes.map((node) => node.tag), ...journeyOnly])).toEqual(new Set(SVG_TAGS));
   });
 
   it('defines each id once, all under hero-trav-, and refers only to ids it defines', () => {

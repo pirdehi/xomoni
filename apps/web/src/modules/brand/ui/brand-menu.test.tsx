@@ -40,7 +40,7 @@ describe('the switches handed to My brand’s menus (#630)', () => {
     render(<Places />);
     expect(screen.getByText('My Discovery /brand/tests')).toBeInTheDocument();
     expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      'Roadmap /brand',
+      'Journey /brand',
       'Brand coach /brand/coach',
       'My Brand Book /brand/book',
       'My Discovery /brand/tests',

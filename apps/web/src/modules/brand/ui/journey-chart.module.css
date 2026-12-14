@@ -1,0 +1,293 @@
+/*
+  Your journey's chart on a computer (#736), D3, the archipelago, as the founder approved the board on 2026-12-14
+  (the design library's journey/project/Final-Desktop.dc.html). The chart is a stack of SVG layers of one viewBox,
+  scaled to the column's width: the base art in flow, the fog, the marks that move, the names, the aged paper
+  (multiplied over everything under it) and the traveller with his banderole on top. The note is pinned on the sea, at
+  the board's place and size, while the chart is 840 px wide or more (from 1064 px down to 958 px it shrinks with the
+  chart, never below 90%, so its button stays 44 px tall); narrower, it sits under the chart at full size, where it
+  covers nothing. Colours, sizes and fonts are the board's: Onest for the page's words, IM Fell English for the chart's.
+*/
+.chart {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+  color: var(--sky-ink, #121514);
+  font-family: var(--sky-font-ui), sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* The page's title and lead on the left, the counter at the row's end, on the lead's last line. */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.heading {
+  max-width: 720px;
+  min-width: 0;
+}
+
+.counter {
+  margin: 0 0 0 auto;
+  color: var(--sky-ink-soft, #4a5260);
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.counter strong {
+  color: var(--sky-ink, #121514);
+  font-weight: 700;
+}
+
+:global(html[data-theme='dark']) .counter,
+:global(html[data-theme='dark']) .counter strong {
+  color: var(--sky-dark-text, #f3f5f8);
+}
+
+/* Eleven numbers stacked in one box; the counter's tick moves the old one up and the new one in from below. */
+.digits {
+  position: relative;
+  display: inline-block;
+  width: 1.25em;
+  height: 1.5em;
+  vertical-align: bottom;
+}
+
+.digit {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.stage {
+  position: relative;
+  container: journey-chart / inline-size;
+}
+
+/* The layers' stack. It clips: the fog drifts 8 px, and nothing may widen the page. */
+.map {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.base {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* The aged paper: its blot, grain and vignette multiply with each other and with the chart under them. */
+.paper,
+.paper rect {
+  mix-blend-mode: multiply;
+}
+
+/* A stop's wash tints its island's colours, as watercolour does. */
+.wash path {
+  mix-blend-mode: multiply;
+}
+
+/* The chart's lettering: the trees name the board's faces; the page's self-hosted ones are these variables. */
+.map [font-family^='IM Fell English,'] {
+  font-family: var(--font-journey-fell, 'IM Fell English'), Georgia, serif;
+}
+
+.map [font-family^='IM Fell English SC'] {
+  font-family: var(--font-journey-fell-sc, 'IM Fell English SC'), Georgia, serif;
+}
+
+/* The dyers' cloths of stop 8 take their colours once the visual identity is done. */
+.chart[data-cloth='1'] [data-part='cloth'] {
+  opacity: 1;
+}
+
+/* ---------------------------------------------------------------- the pinned note */
+.notes {
+  --u: 1px;
+  position: relative;
+  display: grid;
+  width: min(100%, 308px);
+  margin: 20px auto 0;
+}
+
+@container journey-chart (min-width: 840px) {
+  .notes {
+    --u: clamp(0.9px, 0.094cqw, 1px);
+    position: absolute;
+    top: 43.6%;
+    left: 44.2%;
+    width: calc(var(--u) * 308);
+    margin: 0;
+  }
+}
+
+/* Both cards lie in one cell, the new one on top; each keeps its own height. */
+.note {
+  position: relative;
+  grid-area: 1 / 1;
+  align-self: start;
+  box-sizing: border-box;
+  padding: calc(var(--u) * 22) calc(var(--u) * 18) calc(var(--u) * 18);
+  border-radius: 2px;
+  background-color: #fbf4e0;
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 50%), rgb(255 255 255 / 0%) 40%);
+  box-shadow:
+    0 1px 0 #e2cb98,
+    0 2px 0 #f6ebcf,
+    0 14px 24px rgb(61 41 24 / 30%);
+  color: #121514;
+  transform: rotate(-1.8deg);
+}
+
+/* The lifted card's deeper shadow, faded in and out rather than animated. */
+.lift {
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
+  box-shadow: 0 24px 34px rgb(61 41 24 / 26%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pin {
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  margin-left: -9px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #e0786a, #8f2417 60%, #5e140b);
+  box-shadow: 0 3px 3px rgb(61 41 24 / 35%);
+}
+
+.body {
+  position: relative;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--u) * 10);
+  align-items: center;
+}
+
+.chip {
+  display: inline-flex;
+  gap: calc(var(--u) * 6);
+  align-items: center;
+  padding: calc(var(--u) * 2) calc(var(--u) * 9);
+  border-radius: 4px;
+  background: #161b3d;
+  color: #f3f5f8;
+  font-size: calc(var(--u) * 12.5);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dot {
+  width: calc(var(--u) * 7);
+  height: calc(var(--u) * 7);
+  border-radius: 50%;
+  background: #fdb022;
+}
+
+.eyebrow {
+  color: #4a5260;
+  font-size: calc(var(--u) * 13);
+}
+
+.title {
+  margin: calc(var(--u) * 10) 0 calc(var(--u) * 4);
+  color: #121514;
+  font-size: calc(var(--u) * 21);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.text {
+  margin: 0 0 calc(var(--u) * 14);
+  color: #4a5260;
+  font-size: calc(var(--u) * 15);
+  line-height: 1.5;
+}
+
+/* The one button, the board's: night with the sun before the label, never under 44 px. */
+.notes .button {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  height: max(44px, calc(var(--u) * 48));
+  gap: calc(var(--u) * 10);
+  align-items: center;
+  justify-content: center;
+  padding: 0 calc(var(--u) * 22) 0 calc(var(--u) * 18);
+  border: 0;
+  border-radius: 4px;
+  background-color: #161b3d;
+  color: #f3f5f8;
+  font-family: var(--sky-font-ui), sans-serif;
+  font-size: calc(var(--u) * 16);
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.notes .button:hover {
+  background-color: var(--sky-night-hover, #222a55);
+  color: #f3f5f8;
+}
+
+.notes .button:active {
+  background-color: var(--sky-night-pressed, #0e1230);
+  color: #f3f5f8;
+}
+
+.notes .button:focus-visible {
+  outline: none;
+  box-shadow: var(--sky-focus, 0 0 0 2px #ffffff, 0 0 0 4px #161b3d, 0 0 0 7px #fdb022);
+}
+
+/* While the step's page isn't open: the button's place, said calmly. */
+.soon {
+  display: flex;
+  box-sizing: border-box;
+  min-height: max(44px, calc(var(--u) * 48));
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: calc(var(--u) * 8) calc(var(--u) * 14);
+  border: 1px dashed #a98a55;
+  border-radius: 4px;
+  color: #4a5260;
+  font-size: calc(var(--u) * 15);
+  font-weight: 600;
+  text-align: center;
+}

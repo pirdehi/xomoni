@@ -60,3 +60,7 @@ export const Gloock = loader('Gloock');
 export const Onest = loader('Onest');
 /** Vazirmatn, Sky material's Persian font. */
 export const Vazirmatn = loader('Vazirmatn');
+/** IM Fell English, the journey map's lettering (#736). */
+export const IM_Fell_English = loader('IM Fell English');
+/** IM Fell English SC, its small capitals (#736). */
+export const IM_Fell_English_SC = loader('IM Fell English SC');

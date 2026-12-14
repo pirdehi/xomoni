@@ -13,7 +13,7 @@ describe('My brand’s menu (#630)', () => {
   it('lists the founder’s six places in order, after the roadmap and the brand coach', () => {
     const menu = brandMenu(SWITCHES_OFF, ALL_BUILT);
     expect(menu.guides.map((tab) => [tab.label, tab.href])).toEqual([
-      ['Roadmap', '/brand'],
+      ['Journey', '/brand'],
       ['Brand coach', '/brand/coach'],
     ]);
     expect(menu.places.map((tab) => [tab.label, tab.href])).toEqual([

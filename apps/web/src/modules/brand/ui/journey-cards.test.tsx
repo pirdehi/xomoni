@@ -431,13 +431,12 @@ describe('the pocket atlas’s first frame and its move (#736)', () => {
     expect(onSettled).toHaveBeenCalledTimes(1);
   });
 
-  it('jumps to the end at once, and settles once, when the cards aren’t the layout on screen', () => {
+  it('moves on a wide screen too: the atlas is the map on every screen since 2026-12-14', () => {
     withAnimations();
     media.wide = true;
-    const { onSettled, card } = cards(mapAt(T2), T1);
-    expect(animations).toHaveLength(0);
-    expect(onSettled).toHaveBeenCalledTimes(1);
-    expect(card(3).querySelector('[data-chip="now"]')).toHaveStyle({ opacity: '1' });
+    const { onSettled } = cards(mapAt(T2), T1);
+    expect(animations.length).toBeGreaterThan(0);
+    expect(onSettled).not.toHaveBeenCalled();
   });
 
   it('ends a step at once when the page is hidden', async () => {

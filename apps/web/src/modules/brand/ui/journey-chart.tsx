@@ -89,6 +89,11 @@ export interface JourneyChartProps extends JourneyViewProps {
    * the lead's last line). Without it the counter stands alone above the chart, at its right.
    */
   readonly heading?: ReactNode;
+  /**
+   * The map alone, without the counter above it and the note under it: the whole map's window (`journey-whole-map.tsx`),
+   * whose page already says both.
+   */
+  readonly mapOnly?: boolean;
 }
 
 /** `position` as the chart draws it: `at` within 0 to 9, the seals of 0 to 9 once each and in order, progress 0 to 1. */
@@ -238,7 +243,15 @@ function NoteCard({ side, eyebrow, title, text, action, soon, look }: NoteCardPr
  * `JOURNEY_WIDE_QUERY`), while the page is hidden it waits, and a focus inside it ends the move. `onSettled` is called
  * once per position it settles at. After a settle, idle life plays once, at most 5 s. `from` is read at mount only.
  */
-export function JourneyChart({ map, from, direction, onSettled, art: given, heading }: JourneyChartProps) {
+export function JourneyChart({
+  map,
+  from,
+  direction,
+  onSettled,
+  art: given,
+  heading,
+  mapOnly = false,
+}: JourneyChartProps) {
   const provided = useContext(ChartArt);
   const art = given ?? provided;
   if (!art) throw new Error('JourneyChart draws its still art from the server: mount it inside <WithJourneyChartArt>.');
@@ -400,6 +413,7 @@ export function JourneyChart({ map, from, direction, onSettled, art: given, head
       ref={rootRef}
       className={s.chart}
       data-journey-chart=""
+      data-map-only={mapOnly ? '' : undefined}
       data-cloth={clothOn(first.start) ? '1' : '0'}
       onFocus={() => finishRef.current?.()}
     >

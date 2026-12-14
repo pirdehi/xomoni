@@ -50,7 +50,7 @@ import {
   titleLines,
 } from './journey-cards-motion';
 import styles from './journey-cards.module.css';
-import { JOURNEY_WIDE_QUERY, type JourneyViewProps, REDUCED_MOTION_QUERY } from './journey-view';
+import { type JourneyViewProps, REDUCED_MOTION_QUERY } from './journey-view';
 
 /** The cards' props: a layout's (`JourneyViewProps`), and the chart's art when no `JourneyCardsArtProvider` gives it. */
 export interface JourneyCardsProps extends JourneyViewProps {
@@ -691,11 +691,10 @@ function Card({
 }
 
 /**
- * The pocket atlas (M3) for a phone or a tablet held upright: the road strip, the carousel of eleven leaning cards
+ * The pocket atlas (M3), on every screen since the founder chose it for computers too (2026-12-14): the road strip, the carousel of eleven leaning cards
  * (swipe, drag, click a side card, or the arrow keys), the dots, the *Back to stop N* link when the person is away from
  * their stop, and the note's one button. It draws `from` (else `map.position`) first, on the server too, then moves to
- * `map.position` on mount: the whole step forward, or a 240 ms cross-fade back and for less motion, at once when the
- * cards aren't the layout on screen (`JOURNEY_WIDE_QUERY`). `onSettled` is called once the map shows where the person
+ * `map.position` on mount: the whole step forward, or a 240 ms cross-fade back and for less motion. `onSettled` is called once the map shows where the person
  * is. Needs `JOURNEY_FONT_CLASSES` (`journey-fonts.ts`) on an ancestor, and the art from the server: under
  * `WithJourneyCardsArt`, or as `art`.
  */
@@ -734,12 +733,12 @@ function Atlas({ map, from, direction, onSettled, art }: JourneyViewProps & { re
     const root = rootRef.current;
     if (!root) return;
     const media = (query: string) => (typeof window.matchMedia === 'function' ? window.matchMedia(query) : null);
-    const wide = media(JOURNEY_WIDE_QUERY);
     const reduced = media(REDUCED_MOTION_QUERY);
     const key = targetKey;
     const engine = new CardsMotion(root, {
       reduced: () => reduced?.matches ?? false,
-      shown: () => !(wide?.matches ?? false),
+      // The atlas is the map on every screen since 2026-12-14 (the founder's choice): it is always the one shown.
+      shown: () => true,
       onView: setActive,
       onSettle: (stage) => {
         shownRef.current = stage;
@@ -755,20 +754,17 @@ function Atlas({ map, from, direction, onSettled, art }: JourneyViewProps & { re
     if (!target) return () => engine.destroy();
     const to = stageOf(target);
     const { from: was, direction: way } = move.current;
-    if (firstRef.current && was && !samePosition(was, target) && !(wide?.matches ?? false))
+    if (firstRef.current && was && !samePosition(was, target))
       engine.go(to, way === 'back' || reduced?.matches ? 'fade' : 'forward');
     else engine.jumpTo(to);
 
     const onVisibility = () => engine.visibility(document.hidden);
     const onReduced = () => engine.reducedChanged();
-    const onWide = () => engine.shownChanged();
     document.addEventListener('visibilitychange', onVisibility);
     reduced?.addEventListener('change', onReduced);
-    wide?.addEventListener('change', onWide);
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
       reduced?.removeEventListener('change', onReduced);
-      wide?.removeEventListener('change', onWide);
       engine.destroy();
       engineRef.current = null;
     };

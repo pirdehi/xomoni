@@ -33,9 +33,7 @@ What the site already decided constrains how they are built:
    - Once the book is ready, stops 7 to 9 are sealed together, and the traveller rests at stop 9.
    - The map's note carries the roadmap's one button, so the card of the step to do now isn't drawn while the map is.
    - The step-by-step list stays below the map, with every test, analysis and link it had.
-3. **Two layouts, both drawn on the server.**
-   - The chart (`ui/journey-chart.tsx`) shows from 1024 px wide, and the cards (`ui/journey-cards.tsx`) below that. CSS picks one, and the one hidden jumps to its end.
-   - Their art is static SVG data, generated from the approved boards by the design library's scripts and rendered by `SvgTree`. Their words are real HTML: the note's heading and its button, the cards' titles and chips.
+3. **The pocket atlas on every screen, the chart in a window under a magnifier.** The atlas (`ui/journey-cards.tsx`) is the map on every screen. The founder first approved the chart for computers, then, after seeing it live on 2026-12-14, chose the atlas everywhere, with the whole chart on demand. *See the whole map* opens the chart (`ui/journey-chart.tsx`, without its counter and note) in a window (`ui/journey-whole-map.tsx`). There, a magnifier (`ui/journey-magnifier.tsx`) draws it 2.5 times larger around the point pressed and follows the pointer or the arrow keys. Escape or a second press puts it down. Both layouts' art is static SVG data, generated from the approved boards by the design library's scripts, made on the server and rendered by `SvgTree`. Their words are real HTML: the note's heading and its button, the cards' titles and chips.
 4. **The SVG whitelist grows by what the map needs, and nothing that runs or loads.**
    - New elements: `text` and `tspan` (their words as plain text, which React escapes), `circle`, `rect` and `feDisplacementMap`.
    - New attributes: the font, dash, fill-rule and paint-order attributes, and one hook for motion, `data-part`.

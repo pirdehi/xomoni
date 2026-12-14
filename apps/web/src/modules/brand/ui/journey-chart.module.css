@@ -121,6 +121,12 @@
   font-family: var(--font-journey-fell-sc, 'IM Fell English SC'), Georgia, serif;
 }
 
+/* The whole map's window shows the map alone: the page around it says where the person is and holds the button. */
+.chart[data-map-only] .head,
+.chart[data-map-only] .notes {
+  display: none;
+}
+
 /* The dyers' cloths of stop 8 take their colours once the visual identity is done. */
 .chart[data-cloth='1'] [data-part='cloth'] {
   opacity: 1;

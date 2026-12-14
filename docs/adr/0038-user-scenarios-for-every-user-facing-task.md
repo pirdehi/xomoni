@@ -55,3 +55,7 @@ The maintainer asked that every task be tested by at least 20 scenarios in the b
 - **A count with no categories.** Twenty near-identical tests would pass it.
 - **Gherkin with Cucumber.** It adds a framework and step definitions. A Markdown file plus Playwright test titles and tags gives the same traceability with the tools we have.
 - **Manual QA scripts.** They aren't repeated on every change, and nothing checks that they were.
+
+## Amendment, 2026-12-14 (ADR-0068)
+
+The scenarios may follow the merge. `pr-policy` now warns when a user-facing pull request adds no scenarios file, and lets it merge ([ADR-0068](0068-publish-first-test-after.md), publish first, test after). The scenarios and their browser tests come in the same pull request or a later one. A scenarios file, once written, still needs its 20 scenarios, each proven by its test, and `npm run scenarios:check` still enforces that.

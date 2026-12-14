@@ -8,13 +8,13 @@ crud: none (a place in the menu and its page; the connection the page saves is #
 
 The founder's request of 2026-12-13 (#696): a place under *My brand*, **My Cloud**, last after My Content, for the
 person's files from their own cloud on Telegram (Saved Messages). It opened with #698
-([ADR-0067](../adr/0067-my-cloud-telegram-saved-messages-in-the-browser-behind-two-locks.md)): its page connects the
+([ADR-0069](../adr/0069-my-cloud-telegram-saved-messages-in-the-browser-behind-two-locks.md)): its page connects the
 person's Telegram from their own browser, behind two locks. That flow is [698](698-my-cloud-connect.md)'s; this file
 proves the place itself.
 
 My Cloud is an open place, not marked *Coming*: in the sidebar, the phone's *More* and the brand pages' tabs it leads to
 `/brand/cloud`. Every link to it loads the page as a new document, never by a move inside the page, because the page has
-a Content-Security-Policy of its own (ADR-0067 §10) that only a full load applies. A person who never connected sees
+a Content-Security-Policy of its own (ADR-0069 §10) that only a full load applies. A person who never connected sees
 what My Cloud is and *Connect Telegram*, and no files: they come with #699. Nothing is asked of Telegram until the person
 connects. Behind the `BRAND_BOOK` switch and a session, like every brand page.
 

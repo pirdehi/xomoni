@@ -1,4 +1,4 @@
-// The server's side of the two locks (ADR-0067 §4): keeping, opening and forgetting a person's locked Telegram
+// The server's side of the two locks (ADR-0069 §4): keeping, opening and forgetting a person's locked Telegram
 // session. The browser sends an envelope it locked with the person's passphrase; this seals it again with the server's
 // key and stores it, opens it again for its owner within the unlock limit, and deletes it. Nothing here can read the
 // session itself: it only ever holds the envelope, and it never logs it or the sealed value. Pure use cases over the

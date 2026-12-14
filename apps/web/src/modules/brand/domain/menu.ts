@@ -2,7 +2,7 @@
 // place for each thing. First the two guides that are not things a person owns, the roadmap (home after sign-in) and
 // the brand coach; then the *My brand* group in the founder's order: My Brand Book, My Discovery, My Analyses, My Calendar,
 // My Content and My Cloud (#696). Calendar and Content are coming: each has a page that says what it will hold, and
-// holds nothing. My Cloud is open since #698: it connects the person's Telegram Saved Messages (ADR-0067).
+// holds nothing. My Cloud is open since #698: it connects the person's Telegram Saved Messages (ADR-0069).
 // Where a place leads depends on the server's switches (`BRAND_TESTS_V2` for My Discovery), so the menu never links to a
 // page that answers 404 for them; a place whose page this build lacks (`BUILT_PAGES`) is never a link. Since #676 it
 // also names the channels that are coming in the dashboard's *My Channels* group, LinkedIn and Instagram, each with a
@@ -44,7 +44,7 @@ export interface BrandTab {
   readonly status: BrandPlaceStatus;
   /**
    * True when every link to the place must load its page as a new document, never by a client-side navigation: My
-   * Cloud (#698), whose page has a Content-Security-Policy of its own (ADR-0067 §10). A policy belongs to the document
+   * Cloud (#698), whose page has a Content-Security-Policy of its own (ADR-0069 §10). A policy belongs to the document
    * first loaded, so a client-side move into the page would keep the previous page's and block Telegram.
    */
   readonly reload?: true;

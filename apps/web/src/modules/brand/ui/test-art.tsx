@@ -5,7 +5,7 @@
 // Ids are made per picture with `useId`, since a page Next.js keeps hidden stays in the document (ADR-0059).
 import { type ReactNode, useId } from 'react';
 import { type TestArtName, testArtFor } from '../domain/test-art';
-import { ARCHETYPE_GLYPHS, Cloud, Glyph, Grain, TRAIT_GLYPHS, Traveller } from './test-art-parts';
+import { ARCHETYPE_GLYPHS, Cloud, Glyph, TRAIT_GLYPHS, Traveller } from './test-art-parts';
 import styles from './test-card.module.css';
 
 /** The tile's size, and the band's: the band is drawn wide and cropped at its sides to the card's width. */
@@ -18,6 +18,7 @@ const GROUND: Readonly<Record<TestArtName, string>> = {
   rays: '#F6E3C0',
   path: '#161B3D',
   map: '#FFE6A8',
+  mirror: '#D6E4FA',
 };
 
 /** A seeded random number generator (mulberry32), so a picture's stars fall in the same places on every render. */
@@ -34,32 +35,14 @@ function seeded(seed: number): () => number {
 const n = (value: number) => value.toFixed(1);
 
 /** Draws a picture made at the tile's size centred in any frame, its ground filling the rest. */
-function Fitted({
-  w,
-  h,
-  ground,
-  p,
-  children,
-}: {
-  w: number;
-  h: number;
-  ground: string;
-  p: string;
-  children: ReactNode;
-}) {
+function Fitted({ w, h, ground, children }: { w: number; h: number; ground: string; children: ReactNode }) {
   const s = w / h > 1.4 ? (h / TILE.h) * 1.05 : Math.min(w / TILE.w, h / TILE.h);
   const tx = (w - TILE.w * s) / 2;
   const ty = (h - TILE.h * s) / 2;
   return (
     <>
-      <defs>
-        <Grain id={`${p}ground`} />
-        <Grain id={`${p}grain`} />
-      </defs>
-      <rect width={w} height={h} fill={ground} filter={`url(#${p}ground)`} />
-      <g transform={`translate(${n(tx)} ${n(ty)}) scale(${s.toFixed(3)})`}>
-        <g filter={`url(#${p}grain)`}>{children}</g>
-      </g>
+      <rect width={w} height={h} fill={ground} />
+      <g transform={`translate(${n(tx)} ${n(ty)}) scale(${s.toFixed(3)})`}>{children}</g>
     </>
   );
 }
@@ -126,9 +109,8 @@ function Rays({ w, h, p }: { w: number; h: number; p: string }) {
           <stop offset="0" stopColor="#FDB022" stopOpacity={0.55} />
           <stop offset="1" stopColor="#FDB022" stopOpacity={0} />
         </radialGradient>
-        <Grain id={`${p}grain`} />
       </defs>
-      <g filter={`url(#${p}grain)`}>
+      <g>
         <rect width={w} height={h} fill={`url(#${p}sky)`} />
         <Cloud x={-30 * s} y={70 * s} w={100 * s} opacity={0.7} />
         <Cloud x={w - 70 * s} y={56 * s} w={96 * s} opacity={0.65} />
@@ -207,9 +189,8 @@ function Path({ w, h, p }: { w: number; h: number; p: string }) {
           <stop offset="0" stopColor="#FFF4D6" stopOpacity={0.9} />
           <stop offset="1" stopColor="#FFF4D6" stopOpacity={0} />
         </radialGradient>
-        <Grain id={`${p}grain`} />
       </defs>
-      <g filter={`url(#${p}grain)`}>
+      <g>
         <rect width={w} height={h} fill={`url(#${p}sky)`} />
         {stars.map((dot) => (
           <circle
@@ -287,12 +268,78 @@ function MapArt() {
   );
 }
 
+/** A door's outline: `w` wide and `h` high, standing on `base`, centred on `cx`, its top a half circle. */
+function doorPath(cx: number, base: number, w: number, h: number): string {
+  const r = w / 2;
+  return `M${n(cx - r)} ${n(base)}V${n(base - h + r)}A${n(r)} ${n(r)} 0 0 1 ${n(cx + r)} ${n(base - h + r)}V${n(base)}Z`;
+}
+
+/** Three people as the mirror shows them, standing side by side: a head and shoulders each, their placing in the glass. */
+const GLIMPSES = [
+  { x: 88, y: 128, s: 0.9 },
+  { x: 116, y: 116, s: 1.05 },
+  { x: 144, y: 128, s: 0.9 },
+] as const;
+
+/**
+ * Brand perception (#712): a door-shaped mirror the traveller looks into. Other people appear in it in turn, as they see
+ * the person, and a light glints across the glass. Still, all three stand in it.
+ */
+function Mirror({ p }: { p: string }) {
+  const cx = 116;
+  return (
+    <>
+      <defs>
+        <linearGradient id={`${p}glass`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#E9F1FD" />
+          <stop offset="1" stopColor="#BCD3F5" />
+        </linearGradient>
+        <radialGradient id={`${p}glow`}>
+          <stop offset="0" stopColor="#FFFFFF" stopOpacity={0.8} />
+          <stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
+        </radialGradient>
+        <clipPath id={`${p}glassclip`}>
+          <path d={doorPath(cx, 176, 92, 150)} />
+        </clipPath>
+      </defs>
+      <circle cx={cx} cy={96} r={110} fill={`url(#${p}glow)`} />
+      <path d={doorPath(cx + 5, 182, 112, 166)} fill="#0E1230" />
+      <path d={doorPath(cx, 180, 112, 166)} fill="#161B3D" />
+      <path d={doorPath(cx, 176, 92, 150)} fill={`url(#${p}glass)`} />
+      <g clipPath={`url(#${p}glassclip)`}>
+        {GLIMPSES.map((g, i) => (
+          <g
+            key={g.x}
+            className={styles.glimpse}
+            style={{ animationDelay: `${String(i * 2)}s` }}
+            transform={`translate(${String(g.x)} ${String(g.y)}) scale(${String(g.s)})`}
+            data-glimpse={i}
+          >
+            <circle cx={0} cy={-26} r={9} fill="#1D3F78" />
+            <path d="M-17 4C-17 -10 -9 -15 0 -15S17 -10 17 4Z" fill="#1D3F78" />
+          </g>
+        ))}
+        <path
+          className={styles.glint}
+          d={`M${String(cx - 80)} 30L${String(cx - 56)} 30L${String(cx - 104)} 190L${String(cx - 128)} 190Z`}
+          fill="#FFFFFF"
+          opacity={0.45}
+        />
+      </g>
+      <path d={doorPath(cx, 176, 102, 158)} fill="none" stroke="#FDB022" strokeWidth={1.2} />
+      <Cloud x={-20} y={TILE.h + 4} w={110} />
+      <Cloud x={140} y={TILE.h + 6} w={120} />
+      <Traveller x={cx - 2} y={TILE.h - 10} scale={0.5} />
+    </>
+  );
+}
+
 /** Draws the picture `name` at `w` × `h` user units, its ids prefixed with `p`. */
 function draw(name: TestArtName, w: number, h: number, p: string): ReactNode {
   switch (name) {
     case 'dial':
       return (
-        <Fitted w={w} h={h} ground={GROUND.dial} p={p}>
+        <Fitted w={w} h={h} ground={GROUND.dial}>
           <Dial />
         </Fitted>
       );
@@ -302,8 +349,14 @@ function draw(name: TestArtName, w: number, h: number, p: string): ReactNode {
       return <Path w={w} h={h} p={p} />;
     case 'map':
       return (
-        <Fitted w={w} h={h} ground={GROUND.map} p={p}>
+        <Fitted w={w} h={h} ground={GROUND.map}>
           <MapArt />
+        </Fitted>
+      );
+    case 'mirror':
+      return (
+        <Fitted w={w} h={h} ground={GROUND.mirror}>
+          <Mirror p={p} />
         </Fitted>
       );
   }

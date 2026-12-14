@@ -495,6 +495,9 @@ test.describe('My Channels (#676)', { tag: ['@task-676'] }, () => {
   test('S676-20 no serious violation with My Channels and X closed and open, and on the channels’ pages, in light and dark', async ({
     page,
   }) => {
+    // Many axe scans in a row (light and dark, several pages): each takes about 5 s in Edge on CI's runners, so this
+    // ran at the 60 s limit and timed out now and then (#706).
+    test.slow();
     await existingAccount(page, 'channels-a11y');
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme });

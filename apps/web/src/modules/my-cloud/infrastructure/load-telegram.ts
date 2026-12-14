@@ -1,5 +1,5 @@
 // Picks My Cloud's Telegram adapter for the connection the server chose (`domain/settings.ts`). mtcute is imported
-// dynamically, so its code and WebAssembly (about 310 KB gzipped, ADR-0067) load only on the My Cloud page, and only
+// dynamically, so its code and WebAssembly (about 310 KB gzipped, ADR-0069) load only on the My Cloud page, and only
 // when Telegram is live there; the fake is small and imported statically.
 import type { TelegramConnector } from '../application/ports';
 import type { MyCloudConnection } from '../domain/settings';

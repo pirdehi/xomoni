@@ -1,4 +1,4 @@
-// My Cloud's settings on the server (ADR-0067 §11, §12): the environment read by name, and the seal keys, with the
+// My Cloud's settings on the server (ADR-0069 §11, §12): the environment read by name, and the seal keys, with the
 // end-to-end tests' key only while the fake Telegram is on.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { E2E_FAKE_SEAL_KEY, currentMyCloudConnection, currentSealKeys, myCloudEnv } from './config';

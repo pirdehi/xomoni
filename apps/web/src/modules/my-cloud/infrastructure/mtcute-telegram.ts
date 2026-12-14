@@ -1,4 +1,4 @@
-// My Cloud's Telegram adapter (ADR-0067 §1, §2), with mtcute in the person's browser. The only code in Xomoni that
+// My Cloud's Telegram adapter (ADR-0069 §1, §2), with mtcute in the person's browser. The only code in Xomoni that
 // calls Telegram. It reaches nothing but the person's own account and, from #699, their own Saved Messages ('me'):
 // `mtcute-telegram.test.ts` reads this file and fails on any client method outside its allowlist or any peer but 'me'.
 // So keep every Telegram call written as `client.<method>(…)` on a client made by `newClient`.
@@ -8,7 +8,7 @@
 import { BaseTelegramClient, MemoryStorage, TelegramClient } from '@mtcute/web';
 import type { ResumeFailure, TelegramCloud, TelegramConnector } from '../application/ports';
 
-/** Xomoni's own Telegram app (ADR-0067 §11): its `api_id` and `api_hash` from my.telegram.org. */
+/** Xomoni's own Telegram app (ADR-0069 §11): its `api_id` and `api_hash` from my.telegram.org. */
 export interface MtcuteSettings {
   apiId: number;
   apiHash: string;
@@ -44,7 +44,7 @@ function abortError(): DOMException {
 
 /**
  * A client whose session lives only in this page's memory (`MemoryStorage`; mtcute's web default is IndexedDB, which
- * ADR-0067 §4 forbids). The updates manager stays off, so the client never catches up on the account's other chats.
+ * ADR-0069 §4 forbids). The updates manager stays off, so the client never catches up on the account's other chats.
  * `pushed` keeps Telegram's pushed updates on, which the QR sign-in needs (`updateLoginToken`); a resumed session
  * turns them off, so Telegram doesn't push the account's other chats to the page.
  */

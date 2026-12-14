@@ -24,7 +24,7 @@ describe('a place’s link in the menus (#698)', () => {
     expect(link).toHaveClass('tab');
   });
 
-  it('is a plain anchor, a full page load, for a place with a policy of its own (My Cloud, ADR-0067 §10)', () => {
+  it('is a plain anchor, a full page load, for a place with a policy of its own (My Cloud, ADR-0069 §10)', () => {
     render(
       <PlaceLink href="/brand/cloud" reload className="tab">
         My Cloud

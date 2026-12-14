@@ -1,6 +1,6 @@
 'use client';
 // A link to one of My brand's places in the menus (#698): Next.js's client-side link, or, for a place whose page must
-// load as a new document (`BrandTab.reload`, My Cloud with its own Content-Security-Policy, ADR-0067 §10), a plain
+// load as a new document (`BrandTab.reload`, My Cloud with its own Content-Security-Policy, ADR-0069 §10), a plain
 // anchor, so the browser loads the page and applies its policy.
 import Link from 'next/link';
 import type { ComponentProps } from 'react';

@@ -64,6 +64,7 @@ export class Runner {
     return () => this.listeners.delete(listener);
   };
 
+  /** The current state snapshot (for `useSyncExternalStore`); the same object until the next change. */
   getState = () => this.state;
 
   private set(patch: Partial<RunnerState>) {

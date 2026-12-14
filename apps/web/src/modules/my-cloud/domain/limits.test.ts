@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { UNLOCKS_PER_HOUR } from './limits';
 
 describe('UNLOCKS_PER_HOUR', () => {
-  it('is ADR-0067 §4’s ten unlocks an hour', () => {
+  it('is ADR-0069 §4’s ten unlocks an hour', () => {
     expect(UNLOCKS_PER_HOUR).toBe(10);
   });
 

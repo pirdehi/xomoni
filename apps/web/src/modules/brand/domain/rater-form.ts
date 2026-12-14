@@ -22,10 +22,10 @@ const KEY = /^[a-z0-9][a-z0-9_-]{0,39}$/;
 const words = (max: number) =>
   z
     .string()
-    .refine((text) => /\S/.test(text), { message: 'Write something here.' })
-    .refine((text) => charCount(text) <= max, { message: `At most ${max} characters.` });
+    .refine((text) => /\S/.test(text), { error: 'Write something here.' })
+    .refine((text) => charCount(text) <= max, { error: `At most ${max} characters.` });
 
-const key = z.string().regex(KEY, { message: 'A key is lower-case letters, digits, - or _, at most 40.' });
+const key = z.string().regex(KEY, { error: 'A key is lower-case letters, digits, - or _, at most 40.' });
 
 const option = z.object({ key, label: words(200), helper: words(300).optional() }).strict();
 
@@ -35,7 +35,7 @@ const options = (low: number, high: number) =>
     .array(option)
     .min(low)
     .max(high)
-    .refine((list) => new Set(list.map((o) => o.key)).size === list.length, { message: 'Option keys are unique.' });
+    .refine((list) => new Set(list.map((o) => o.key)).size === list.length, { error: 'Option keys are unique.' });
 
 const point = z.number().int();
 
@@ -47,10 +47,10 @@ const scale = z
     anchors: z.record(z.string().regex(/^\d{1,2}$/), words(60)).optional(),
   })
   .strict()
-  .refine((s) => s.min < s.max, { message: 'A scale goes up.' })
-  .refine((s) => !s.labels || s.labels.length === s.max - s.min + 1, { message: 'One label for each point.' })
+  .refine((s) => s.min < s.max, { error: 'A scale goes up.' })
+  .refine((s) => !s.labels || s.labels.length === s.max - s.min + 1, { error: 'One label for each point.' })
   .refine((s) => Object.keys(s.anchors ?? {}).every((k) => Number(k) >= s.min && Number(k) <= s.max), {
-    message: 'An anchor names a point of the scale.',
+    error: 'An anchor names a point of the scale.',
   });
 
 const common = { key, text: words(600), helper: words(600).optional(), required: z.boolean() };
@@ -62,7 +62,7 @@ const scaleQuestion = z.object({ ...common, kind: z.literal('scale'), scale }).s
 const pickQuestion = z
   .object({ ...common, kind: z.literal('pick'), options: options(2, 100), min: point.min(1), max: point.min(1) })
   .strict()
-  .refine((q) => q.min <= q.max && q.max <= q.options.length, { message: 'Pick between min and max of the options.' });
+  .refine((q) => q.min <= q.max && q.max <= q.options.length, { error: 'Pick between min and max of the options.' });
 const rateItem = z
   .object({
     key,
@@ -83,7 +83,7 @@ const rateQuestion = z
       .array(rateItem)
       .min(1)
       .max(30)
-      .refine((list) => new Set(list.map((i) => i.key)).size === list.length, { message: 'Item keys are unique.' }),
+      .refine((list) => new Set(list.map((i) => i.key)).size === list.length, { error: 'Item keys are unique.' }),
     allowUnknown: z.boolean().optional(),
     unknownLabel: words(60).optional(),
   })
@@ -115,9 +115,9 @@ export const raterFormSchema = z
       .array(question)
       .min(1)
       .max(30)
-      .refine((list) => new Set(list.map((q) => q.key)).size === list.length, { message: 'Question keys are unique.' })
+      .refine((list) => new Set(list.map((q) => q.key)).size === list.length, { error: 'Question keys are unique.' })
       .refine((list) => list.filter((q) => q.kind === 'choice' && q.group).length <= 1, {
-        message: 'At most one question is the relationship group.',
+        error: 'At most one question is the relationship group.',
       }),
   })
   .strict();

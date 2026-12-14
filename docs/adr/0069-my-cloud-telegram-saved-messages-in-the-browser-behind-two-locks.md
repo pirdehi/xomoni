@@ -1,4 +1,4 @@
-# ADR-0067: My Cloud: Telegram's Saved Messages in the browser, behind two locks
+# ADR-0069: My Cloud: Telegram's Saved Messages in the browser, behind two locks
 
 - Status: Accepted
 - Date: 2026-12-13

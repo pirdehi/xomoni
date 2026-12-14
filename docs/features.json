@@ -897,7 +897,7 @@
     },
     {
       "issue": 698,
-      "reason": "My Cloud connects the person's Telegram Saved Messages from their browser, the session locked by their passphrase and sealed again by the server (ADR-0067), behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches, and unavailable until Xomoni's own Telegram app is configured. The brand book becomes a feature when it ships (#548)."
+      "reason": "My Cloud connects the person's Telegram Saved Messages from their browser, the session locked by their passphrase and sealed again by the server (ADR-0069), behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches, and unavailable until Xomoni's own Telegram app is configured. The brand book becomes a feature when it ships (#548)."
     },
     {
       "issue": 696,

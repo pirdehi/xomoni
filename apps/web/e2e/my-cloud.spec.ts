@@ -8,8 +8,8 @@ import { expect, test } from './support/test';
 
 // My Cloud in My brand (#696, docs/scenarios/696-my-cloud.md), against the local stack: an open place of My brand, last
 // after My Content, not marked Coming. Its page connects the person's Telegram Saved Messages from their own browser
-// (#698, ADR-0067; that flow is my-cloud-connect.spec.ts's subject); here, the place itself: where it sits in the menus,
-// that every link to it loads it as a new document (its own Content-Security-Policy, ADR-0067 §10), and that its page is
+// (#698, ADR-0069; that flow is my-cloud-connect.spec.ts's subject); here, the place itself: where it sits in the menus,
+// that every link to it loads it as a new document (its own Content-Security-Policy, ADR-0069 §10), and that its page is
 // behind the brand book's switch and a session. Nothing is asked of Telegram until the person connects. The page uses
 // the fake Telegram (XOMONI_E2E_FAKE_TELEGRAM=1, e2e/support/site-env.ts); playwright.config.ts turns the brand book on.
 

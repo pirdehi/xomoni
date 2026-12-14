@@ -40,6 +40,18 @@
   height: 100%;
 }
 
+/* Sky's paper grain over the picture: one small noise image, drawn once and tiled, the same as .sky-grain's, laid over
+   the moving parts rather than filtering them, which would redraw the noise on every frame. */
+.art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.4;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.4  0 0 0 0 0.35  0 0 0 0 0.3  0 0 0 .16 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
 .band {
   display: none;
 }
@@ -155,6 +167,18 @@
 
 .wonder {
   animation: wonder 2.6s ease-in-out infinite;
+}
+
+/* The mirror (#712): three people appear in turn, two seconds apart; still, all three stand half seen. */
+.glimpse {
+  opacity: 0.55;
+  animation: glimpse 6s ease-in-out infinite both;
+}
+
+/* A light crossing the glass, then a long rest; still, it rests outside the glass. */
+.glint {
+  transform: translateX(-60px);
+  animation: glint 5s ease-in-out infinite;
 }
 
 @keyframes tick {
@@ -301,6 +325,28 @@
   }
 }
 
+@keyframes glimpse {
+  0%,
+  45%,
+  100% {
+    opacity: 0.15;
+  }
+  15%,
+  30% {
+    opacity: 0.9;
+  }
+}
+
+@keyframes glint {
+  0% {
+    transform: translateX(-60px);
+  }
+  35%,
+  100% {
+    transform: translateX(220px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tick,
   .ray,
@@ -310,7 +356,9 @@
   .scarf,
   .scratch,
   .tilt,
-  .wonder {
+  .wonder,
+  .glimpse,
+  .glint {
     animation: none;
   }
 }

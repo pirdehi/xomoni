@@ -63,7 +63,6 @@ const REQUIRED_DOCS = [
   'AGENTS.md',
   'docs/ARCHITECTURE.md',
   'docs/PLAYBOOK.md',
-  'docs/ROADMAP.md',
   'docs/TESTING.md',
   'docs/QUALITY-GATES.md',
   'docs/RELEASING.md',

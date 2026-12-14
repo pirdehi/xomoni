@@ -6,7 +6,7 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Added
 
-- **My Cloud connects your Telegram, behind two locks, behind the switch** (#698, ADR-0067). My Cloud is no longer *Coming*: you scan a QR code with Telegram on your phone (and type your cloud password if you have one), then choose a My Cloud passphrase. Your browser locks the connection with it, and Xomoni's server locks it again before keeping it, so nobody at Xomoni can open it. On any device where you sign in, your passphrase opens it again; *Lock* closes it in this browser, and *Disconnect* ends it at Telegram and deletes what Xomoni kept. Your browser talks to Telegram directly: no file, name or message of yours reaches Xomoni's servers. Your files come in the next step.
+- **My Cloud connects your Telegram, behind two locks, behind the switch** (#698, ADR-0069). My Cloud is no longer *Coming*: you scan a QR code with Telegram on your phone (and type your cloud password if you have one), then choose a My Cloud passphrase. Your browser locks the connection with it, and Xomoni's server locks it again before keeping it, so nobody at Xomoni can open it. On any device where you sign in, your passphrase opens it again; *Lock* closes it in this browser, and *Disconnect* ends it at Telegram and deletes what Xomoni kept. Your browser talks to Telegram directly: no file, name or message of yours reaches Xomoni's servers. Your files come in the next step.
 - **My Cloud, a new place in *My brand*, behind the switch** (#696). While the brand book is on, *My brand* ends with *My Cloud*, after *My Content*, marked *Coming*, in the sidebar, the phone's *More* and the brand pages' tabs. Its short page says what it will hold: your files from Telegram's Saved Messages, each with its name and an icon for its kind; folders you make; a file opened once it is saved to a folder named *memori* on your computer; and files you upload from your computer or from Xomoni. Nothing is in it yet and nothing connects to Telegram: no sample and no made-up data.
 
 - **A new header and footer, in Sky material** (#687). The header now reads *How it works*, *Services*, *Pricing* and *Resources*, then *Sign in* and *Create your account*, or, once you are signed in, *Dashboard* and your account menu:
@@ -45,6 +45,11 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Changed
 
+- **My Discovery's five tests, in Sky material** (#712). The five tests' page gets the same cards as your four tests:
+  - Each test has its painted picture inside its card: the five rays for personality, the path under a star for values and the why, the map for strengths and career, the dial of the twelve signs for archetype and shadow, and, for brand perception, a new one: a mirror you look into, where other people appear one after another. On a phone, the picture sits above the text.
+  - The titles have no numbers. A small sun marks the test to take next, and its *Start* or *Continue* is the one dark button on the page.
+  - The pictures move gently, stay still if your system asks for less motion, and screen readers skip them.
+
 - **My Tests is now *My Discovery*** (#704). While the brand book is on, the place in *My brand* that holds your tests is called *My Discovery*, after the Discovery service, in the sidebar, the phone's bar, *More* and the brand pages' tabs. Its pages and addresses are unchanged.
 
 - **A calmer sidebar after you sign in** (#694). *My brand* and *My Channels* now fold under their headings, like *X*. When you arrive, on every page, *My brand* is open and *My Channels* and *X* are closed; what you open or close stays that way while the tab is open, and the next sign-in starts fresh. A closed group that holds the page you are on shows its heading in colour.
@@ -53,6 +58,7 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
   - The titles have no numbers. A small sun marks the test to take next: *Start here* before your first test, *Your next test* after. Its *Start* or *Continue* is the one dark button on the page; the others are plain.
   - Before your first test, a traveller scratching their head sits beside the note.
   - The pictures move gently, and stay still if your system asks for less motion. Screen readers skip them.
+  - Their paper grain is drawn once and laid over them, so they are lighter for slower computers and phones (#706).
 
 - **Everything that still pointed to the four tests follows the five, behind the switch** (#680). While the five tests are on:
   - The brand coach's *Go to your tests*, the interview's *Finish later*, the start page's *Go to your tests* and your brand book's address before your tests lead to the five tests.
@@ -262,6 +268,7 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Fixed
 
+- *Your brand coach* no longer says, for a moment, that it is thinking beside the note that today's questions are used, or beside the answer that just came: the thinking goes in the moment the answer or the note shows (#546).
 - On a phone, a note on any page wraps to the screen's width instead of running off its right edge and widening the page, such as on *Your brand coach* and the form for other people's view (#681).
 - The share card of /install writes the name as Xomoni's logotype in its headline, as every title does (#613), and `sitemap.xml` lists the services and each service's page, so search engines find them (#681).
 - Signing in again after your session ended now always opens the page you were going to. If that page had stayed open while you were signed out, signing in could land you on the dashboard instead (#630).

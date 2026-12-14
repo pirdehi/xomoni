@@ -1,4 +1,4 @@
-// The person's lock on their Telegram session (ADR-0067 §4, layer 1), with the browser's WebCrypto. The passphrase
+// The person's lock on their Telegram session (ADR-0069 §4, layer 1), with the browser's WebCrypto. The passphrase
 // and the key derived from it stay in this file's local variables: nothing is stored, logged or sent. The format and
 // its checks are the domain's (`domain/envelope.ts`); this file only does the cryptography.
 import type { SessionLock } from '../application/ports';

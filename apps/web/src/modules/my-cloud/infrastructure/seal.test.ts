@@ -1,4 +1,4 @@
-// The server's lock (ADR-0067 §4, layer 2): AES-256-GCM bound to the account, with key versions for rotation.
+// The server's lock (ADR-0069 §4, layer 2): AES-256-GCM bound to the account, with key versions for rotation.
 import { describe, expect, it } from 'vitest';
 import type { SealKey, SealKeys } from '../domain/settings';
 import { createSealer } from './seal';
@@ -13,7 +13,7 @@ const keysOf = (...list: SealKey[]): SealKeys => ({
   byVersion: new Map(list.map((k) => [k.version, k])),
 });
 
-describe('the server’s lock (ADR-0067 §4)', () => {
+describe('the server’s lock (ADR-0069 §4)', () => {
   const sealer = createSealer(keysOf(key(1, 7)));
 
   it('seals with the current key and opens for the same account', () => {

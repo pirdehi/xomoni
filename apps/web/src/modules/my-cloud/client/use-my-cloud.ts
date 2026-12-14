@@ -1,5 +1,5 @@
 'use client';
-// My Cloud's page in the browser (ADR-0067, #698): the state machine (`my-cloud-machine.ts`) driven by Telegram, the
+// My Cloud's page in the browser (ADR-0069, #698): the state machine (`my-cloud-machine.ts`) driven by Telegram, the
 // person's lock and the server's sealed copy, each injected (`MyCloudServices`), so the page's tests run on fakes.
 // The open connection to Telegram is held in a ref, never in state. The passphrase and the cloud password come in as
 // arguments and go straight on to the lock or to Telegram; the session string never leaves `application/connect.ts`.

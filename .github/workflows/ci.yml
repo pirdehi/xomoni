@@ -28,8 +28,9 @@ permissions:
 # it (#343). A caller must never take a `ci-` group for itself: GitHub would then cancel one run for the other.
 #
 # On main, a new push never cancels the run in progress (#660): the run goes on to the end, and the newest push waits
-# behind it, pending, taking no runner; a later push replaces the pending one. So main's state is checked after every
-# quiet spell, instead of each merge throwing away the previous merge's half-run while it held most of the runners.
+# behind it, pending, taking no runner; a later push replaces the pending one. Nothing goes untested: each run on main
+# tests what the commits since the previous tested run can affect (ADR-0068, `changes`), so the next run covers a merge
+# whose run was replaced. One run at a time, with its parts capped (max-parallel), leaves pull requests most runners.
 concurrency:
   group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
@@ -63,7 +64,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           cache: npm
@@ -111,7 +112,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         id: node
         with:
           node-version: 22
@@ -178,6 +179,10 @@ jobs:
     name: changes
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      # On a push to main, to find the commit main's previous CI run tested (ADR-0068).
+      actions: read
     outputs:
       parts: ${{ steps.plan.outputs.parts }}
       edge-parts: ${{ steps.plan.outputs.edge-parts }}
@@ -185,6 +190,7 @@ jobs:
       edge-note: ${{ steps.plan.outputs.edge-note }}
       database: ${{ steps.plan.outputs.database }}
       database-note: ${{ steps.plan.outputs.database-note }}
+      site: ${{ steps.plan.outputs.site }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -195,11 +201,14 @@ jobs:
           sparse-checkout: |
             tooling
             apps/web
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
       - name: Browser tests this run needs
         id: plan
+        env:
+          # Read-only, and only for a push, where it reads main's earlier CI runs; a pull request's run gets none.
+          GITHUB_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
         run: node tooling/ci-changes.mjs
 
   # The website, built once for every website shard in both browsers (#590, #649), with the variables the browser tests
@@ -210,14 +219,16 @@ jobs:
   build-site:
     name: build-site
     needs: changes
-    if: ${{ contains(needs.changes.outputs.parts, '"website"') || contains(needs.changes.outputs.edge-parts, '"website"') }}
+    # Whenever the change reaches the website, browser tests or not (ADR-0068): Vercel publishes what merges, so the check
+    # of its browser bundle (#421) runs before the merge.
+    if: ${{ needs.changes.outputs.site == 'true' || contains(needs.changes.outputs.parts, '"website"') || contains(needs.changes.outputs.edge-parts, '"website"') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         id: node
         with:
           node-version: 22
@@ -266,9 +277,11 @@ jobs:
   # (apps/web/e2e/support/parallel.ts); and the built
   # extension on x.com pages served from synthetic fixtures with no network (ADR-0040), which needs neither the site
   # nor Supabase. Each part fails on a failed flow, a blocked policy or a serious accessibility violation (axe). The
-  # parts are the `changes` job's: on a push to main, the website's tests in thirteen shards (#423, #548, #563, #619, #622, #651)
-  # and the extension's in three, with four workers each (playwright.extension.config.ts, ADR-0055); on a pull request,
-  # the files its change can affect, in as many parts as they need (#664). Each part's files are chosen so that the
+  # parts are the `changes` job's (ADR-0068, publish first, test after): every night and for a release, the website's
+  # tests in thirteen shards (#423, #548, #563, #619, #622, #651) and the extension's in three, with four workers each
+  # (playwright.extension.config.ts, ADR-0055); on a push to main, the files the merge can affect; on a pull request,
+  # none, unless it carries the `e2e` label, and then the files its change can affect (#664), in as many parts as they
+  # need. Each part's files are chosen so that the
   # parts take about the same time (#657). The gate below, `e2e`, is what branch protection requires.
   e2e-parts:
     name: e2e (${{ matrix.part }})
@@ -320,7 +333,7 @@ jobs:
             date -u +"%T supabase start $result"
             echo "$result" > "$RUNNER_TEMP/supabase.done"
           ) > "$RUNNER_TEMP/supabase.log" 2>&1 < /dev/null &
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         id: node
         with:
           node-version: 22
@@ -397,12 +410,13 @@ jobs:
           path: apps/web/playwright-report
           retention-days: 7
 
-  # The merge gate of the browser tests. It runs even when a part failed or was cancelled, so the check is never
-  # skipped, which branch protection would count as passed. It passes when `changes` decided and every part it asked for
-  # passed, or when it asked for none (a pull request that changes only documentation); it fails on anything else.
+  # The merge gate of the browser tests, and of the website's build. It runs even when a part failed or was cancelled,
+  # so the check is never skipped, which branch protection would count as passed. It passes when `changes` decided, the
+  # website built when it had to (with no server secret in its browser bundle, #421), and every part it asked for
+  # passed, or it asked for none (a pull request without the e2e label, ADR-0068); it fails on anything else.
   e2e:
     name: e2e
-    needs: [changes, e2e-parts]
+    needs: [changes, build-site, e2e-parts]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -410,18 +424,21 @@ jobs:
       - name: Every part this run needs passed
         env:
           CHANGES: ${{ needs.changes.result }}
+          BUILD: ${{ needs.build-site.result }}
           RESULT: ${{ needs.e2e-parts.result }}
           PARTS: ${{ needs.changes.outputs.parts }}
           NOTE: ${{ needs.changes.outputs.note }}
         run: |
           if [ "$CHANGES" != success ]; then echo "::error::changes ended $CHANGES: no plan of the browser tests"; exit 1; fi
+          if [ "$BUILD" != success ] && [ "$BUILD" != skipped ]; then echo "::error::build-site ended $BUILD: the website didn't build, or its browser bundle holds a server secret"; exit 1; fi
           if [ "$PARTS" = '[]' ] && [ "$RESULT" = skipped ]; then echo "::notice::$NOTE"; exit 0; fi
           echo "$NOTE"
           test "$PARTS" != '[]' && test "$RESULT" = success
 
   # The same tests in Microsoft Edge (#342): the website's, and the extension's, which Edge installs the way its
   # developer tools do. GitHub's Ubuntu runners come with Edge; it is installed only when one doesn't. On a push to
-  # main, every night, for a release and in a merge queue; never on a pull request (ADR-0055).
+  # main (the files the merge can affect, ADR-0068), every night, for a release and in a merge queue; never on a pull
+  # request (ADR-0055).
   e2e-edge-parts:
     name: e2e-edge (${{ matrix.part }})
     needs: [changes, build-site]
@@ -472,7 +489,7 @@ jobs:
             date -u +"%T supabase start $result"
             echo "$result" > "$RUNNER_TEMP/supabase.done"
           ) > "$RUNNER_TEMP/supabase.log" 2>&1 < /dev/null &
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         id: node
         with:
           node-version: 22
@@ -556,6 +573,6 @@ jobs:
           if [ "$PARTS" = '[]' ] && [ "$RESULT" = skipped ]; then echo "::notice::$NOTE"; exit 0; fi
           echo "$NOTE"
           if [ "$EVENT" = push ] && [ "$RESULT" = failure ]; then
-            echo "::error title=Edge failed on main after the merge::Edge's browser tests failed on main at $GITHUB_SHA, which pull requests don't run in Edge (ADR-0055). Re-run the failed e2e-edge parts: if they fail again, fix main before anything else merges; if they pass, the test is flaky in Edge: open an issue for it, labelled bug, with the test and its error (as #650)."
+            echo "::error title=Edge failed on main after the merge::Edge's browser tests failed on main at $GITHUB_SHA, which pull requests don't run in Edge (ADR-0055). The issue \"Main failing after a merge\" (label main-red) records it (ADR-0068). Re-run the failed e2e-edge parts: if they fail again, fix it next; if they pass, the test is flaky in Edge: say so in that issue, with the test and its error."
           fi
           test "$PARTS" != '[]' && test "$RESULT" = success

@@ -1,5 +1,5 @@
 'use server';
-// My Cloud's Server Actions (ADR-0067 §4, §5): keeping, opening and forgetting the person's Telegram session under the
+// My Cloud's Server Actions (ADR-0069 §4, §5): keeping, opening and forgetting the person's Telegram session under the
 // server's lock. The browser locks the session with the person's passphrase first; these actions only ever see that
 // envelope, never the session or the passphrase, and never talk to Telegram. Each checks the session again; keeping
 // and opening also check the brand book's switch and that My Cloud is set up. Their work is in `vault.ts`; they are

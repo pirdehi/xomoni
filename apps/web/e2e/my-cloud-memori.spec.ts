@@ -1,5 +1,4 @@
 import { readFile } from 'node:fs/promises';
-import { crc32, deflateSync } from 'node:zlib';
 import type { Page, Request } from '@playwright/test';
 import type { FakeMessage } from '../src/modules/my-cloud/infrastructure/fake-control';
 import { expectNoSeriousA11yViolations } from './support/a11y';
@@ -9,8 +8,10 @@ import {
   PASSPHRASE,
   connect,
   fakeTelegram,
+  folderFiles,
   openCloud,
   person,
+  png,
   steer,
   tabTo,
   unlock,
@@ -28,31 +29,6 @@ import { expect, test } from './support/test';
 // themselves (`downloads`). No test reaches Telegram.
 
 // ——— Files made here, so the tests need none on disk ———
-
-/** A PNG of `width` × `height` grey pixels. */
-function png(width: number, height: number): Buffer {
-  const chunk = (type: string, data: Buffer) => {
-    const length = Buffer.alloc(4);
-    length.writeUInt32BE(data.length);
-    const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
-    const sum = Buffer.alloc(4);
-    sum.writeUInt32BE(crc32(body));
-    return Buffer.concat([length, body, sum]);
-  };
-  const header = Buffer.alloc(13);
-  header.writeUInt32BE(width, 0);
-  header.writeUInt32BE(height, 4);
-  header[8] = 8; // bits per sample
-  header[9] = 2; // RGB
-  const row = Buffer.alloc(1 + width * 3, 0x9a);
-  row[0] = 0; // no filter
-  return Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk('IHDR', header),
-    chunk('IDAT', deflateSync(Buffer.concat(Array.from({ length: height }, () => row)))),
-    chunk('IEND', Buffer.alloc(0)),
-  ]);
-}
 
 /** A WAV of `ms` milliseconds of silence: 8 kHz, mono, 8-bit. */
 function wav(ms: number): Buffer {
@@ -151,33 +127,6 @@ async function closeViewer(page: Page, name: string): Promise<void> {
 }
 
 // ——— The browser's private file system ———
-
-/**
- * The files in the folder at `path` of the browser's private file system, each name with its bytes in base64, or null
- * when there is no such folder. Folders inside are listed as `name/`.
- */
-async function folderFiles(page: Page, ...path: string[]): Promise<Record<string, string> | null> {
-  return page.evaluate(async (parts) => {
-    let folder = await navigator.storage.getDirectory();
-    try {
-      for (const part of parts) folder = await folder.getDirectoryHandle(part);
-    } catch {
-      return null;
-    }
-    const files: Record<string, string> = {};
-    for await (const [name, handle] of folder.entries()) {
-      if (handle.kind === 'directory') {
-        files[`${name}/`] = '';
-        continue;
-      }
-      const bytes = new Uint8Array(await (await handle.getFile()).arrayBuffer());
-      let binary = '';
-      for (const byte of bytes) binary += String.fromCharCode(byte);
-      files[name] = btoa(binary);
-    }
-    return files;
-  }, path);
-}
 
 /** Writes `content` as `name` in the folder at `path` of the browser's private file system, making the folders. */
 async function writeFile(page: Page, path: string[], name: string, content: Buffer): Promise<void> {

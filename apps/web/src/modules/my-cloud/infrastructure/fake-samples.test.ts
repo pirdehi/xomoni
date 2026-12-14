@@ -1,7 +1,7 @@
 import { crc32 } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import type { TelegramMediaType } from '../domain/files';
-import { contentBytes, fromBase64, sampleBytes, type FakeBytes, type SampleFile } from './fake-samples';
+import { contentBytes, fromBase64, sampleBytes, toBase64, type FakeBytes, type SampleFile } from './fake-samples';
 
 const DATE = '2026-12-14T09:05:00.000Z';
 const ascii = (bytes: Uint8Array) => new TextDecoder('latin1').decode(bytes);
@@ -189,5 +189,25 @@ describe('contentBytes', () => {
       Uint8Array.of(0, 1, 2, 255),
     );
     expect(contentBytes({})).toBeNull();
+  });
+});
+
+describe('toBase64', () => {
+  it('writes base64 as btoa does, which fromBase64 reads back', () => {
+    expect(toBase64(Uint8Array.of(0, 1, 2, 255))).toBe('AAEC/w==');
+    expect(toBase64(new TextEncoder().encode('Xomoni'))).toBe(btoa('Xomoni'));
+    expect(toBase64(new Uint8Array(0))).toBe('');
+  });
+
+  it('carries every byte value, and more bytes than a call takes arguments, there and back', () => {
+    const every = Uint8Array.from({ length: 256 }, (_, i) => i);
+    expect(fromBase64(toBase64(every))).toEqual(every);
+    const big = Uint8Array.from({ length: 3 * 0x8000 + 7 }, (_, i) => (i * 31) % 256);
+    expect(fromBase64(toBase64(big))).toEqual(big);
+  });
+
+  it('writes only the bytes of a view, not the whole buffer under it', () => {
+    const buffer = Uint8Array.of(9, 1, 2, 3, 9);
+    expect(toBase64(buffer.subarray(1, 4))).toBe(toBase64(Uint8Array.of(1, 2, 3)));
   });
 });

@@ -34,7 +34,7 @@ The founder approved the model below on 2026-12-13.
    - sign in by QR code, and send the cloud password (two-step verification) when Telegram asks for it;
    - list the files in Saved Messages, newest first, 50 at a time;
    - download one of those files;
-   - upload a file to Saved Messages;
+   - upload a file to Saved Messages, and delete that same message when the upload was cancelled or stalled while Telegram was already creating it (#701);
    - read and write the folder index (item 6);
    - log out.
 
@@ -87,10 +87,17 @@ The founder approved the model below on 2026-12-13.
      - A partial file is removed when its download fails or is cancelled.
      - Names are made safe for every system, and bidirectional controls are removed.
    - Without a folder of its own, the browser saves a normal download of at most 512 MiB, gathered in memory.
-8. **Uploads.**
+8. **Uploads** (detailed in #701).
    - The person chooses files or drops them on the page.
-   - A file over 2 GB (4 GB with Premium) is refused before anything is sent.
-   - Files are sent in parts, with progress, and can be cancelled.
+   - Refused before anything is sent:
+     - an empty file;
+     - a folder;
+     - a file over 2 GB (4 GB with Premium), that is 4,000 (8,000) parts of 512 KiB.
+   - A file goes to `'me'` only, as a document with Telegram's `force_file` flag. Telegram then never converts or recompresses it, and it keeps its name and its bytes.
+   - Its name loses control, bidirectional and zero-width characters. A file named as the folder index (item 6) is sent as `xomoni-my-cloud (2).json`, so it can't take the index's place.
+   - Files are sent one at a time, in parts of up to 512 KiB read from the disk as they go, with progress. No progress for 90 seconds counts as a broken connection.
+   - Each file can be cancelled, and a cancelled upload leaves nothing in Saved Messages. A cancel or a stall that comes while Telegram is already creating the message deletes that message, and only that one, once it exists.
+   - While the page is open, a drop that misses the list doesn't replace the page, and leaving during an upload asks to confirm.
 9. **Telegram data stays between the browser and Telegram.**
    - File names, sizes, kinds and contents are not sent to Xomoni's servers, Supabase, analytics, error reporting or the CSP report.
    - They are never given to the brand AI (Telegram's Terms, section 1.5).

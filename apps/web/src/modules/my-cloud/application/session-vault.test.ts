@@ -130,7 +130,10 @@ describe('openSession', () => {
     const { sealed } = sealedFor(ANA);
     const gone = memoryStore({ row: { sealed, keyVersion: 9 } });
     await expect(openSession({ sealer, store: gone.store }, ANA)).resolves.toMatchObject({ error: 'unreadable' });
-    const damaged = memoryStore({ row: { sealed: `A${sealed.slice(1)}`, keyVersion: 1 } });
+    // Another first character, whatever the random value starts with: `A…` alone left one value in 64 unchanged.
+    const changed = `${sealed.startsWith('A') ? 'B' : 'A'}${sealed.slice(1)}`;
+    expect(changed).not.toBe(sealed);
+    const damaged = memoryStore({ row: { sealed: changed, keyVersion: 1 } });
     await expect(openSession({ sealer, store: damaged.store }, ANA)).resolves.toMatchObject({ error: 'unreadable' });
   });
 

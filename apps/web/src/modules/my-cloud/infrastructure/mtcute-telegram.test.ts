@@ -1,11 +1,20 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { InputMedia, Long, MtArgumentError, tl, type ITelegramClient, type UploadedFile } from '@mtcute/core';
+import * as mtcuteMethods from '@mtcute/core/methods.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { QrSignInHandlers } from '../application/ports';
 import { FILES_PER_PAGE, FOLDER_INDEX_NAME, ListFilesError, type CloudFile } from '../domain/files';
 import { SaveError } from '../domain/saving';
+import { UPLOAD_PART_BYTES, UploadError } from '../domain/upload';
 import { HISTORY_PAGE, HISTORY_REQUESTS_PER_CALL } from './files-paging';
-import { DOWNLOAD_STALL_MS, FLOOD_WAIT_MAX_SECONDS, RESUME_TIMEOUT_MS, mtcuteConnector } from './mtcute-telegram';
+import {
+  DOWNLOAD_STALL_MS,
+  FLOOD_WAIT_MAX_SECONDS,
+  RESUME_TIMEOUT_MS,
+  UPLOAD_STALL_MS,
+  mtcuteConnector,
+} from './mtcute-telegram';
 
 // mtcute is replaced by a scripted client: these tests never open a connection to Telegram.
 const h = vi.hoisted(() => {
@@ -32,8 +41,42 @@ const h = vi.hoisted(() => {
     hang?: boolean;
   };
 
+  /** What the adapter gives mtcute's `uploadFile`. */
+  type UploadParams = {
+    file: ReadableStream<Uint8Array>;
+    fileName?: string;
+    fileMime?: string;
+    fileSize?: number;
+    partSize?: number;
+    abortSignal?: AbortSignal;
+    progressCallback?: (uploaded: number, total: number) => void;
+  };
+
+  /** What one `uploadFile` call does; with none left, it takes the whole stream and answers. */
+  type UploadScript = {
+    /** Waits this long before each part, so a test can follow the parts with fake timers. */
+    partDelayMs?: number;
+    /** Never answers, and ignores the abort signal, once it has taken this many parts: mtcute stuck connecting. */
+    hangAfterParts?: number;
+    /** Rejects with `error` instead of taking part number `part` (0 first). */
+    failAt?: { part: number; error: Error };
+    /** Reports one more part a moment after it rejects, as mtcute's other parts still running do. */
+    lateProgress?: boolean;
+    /** The type mtcute's uploaded file says, as mtcute puts `audio/ogg` for `audio/opus`. */
+    mime?: string;
+  };
+
+  /**
+   * What one `sendMedia` call does; with none left, it answers with the new message: rejects, never answers, waits for
+   * `gate` (then rejects with `error` when set), or answers with a message of this `media`.
+   */
+  type SendScript = Error | 'hang' | { gate: Promise<void>; error?: Error } | { media: Record<string, unknown> };
+
+  /** When the fake Telegram makes a message. */
+  const SENT_AT = new Date('2026-12-14T10:00:00Z');
+
   /** The bytes of a fake file from `offset`, the same whichever call reads them. */
-  function bytes(offset: number, length: number): Uint8Array {
+  function bytes(offset: number, length: number): Uint8Array<ArrayBuffer> {
     return Uint8Array.from({ length }, (_, i) => (offset + i) % 251);
   }
 
@@ -166,6 +209,71 @@ const h = vi.hoisted(() => {
       })();
     }
 
+    async uploadFile(params: UploadParams) {
+      this.calls.push('uploadFile');
+      state.uploadCalls.push(params);
+      const script = state.uploads.shift() ?? {};
+      const reader = params.file.getReader();
+      const parts: Uint8Array[] = [];
+      let sent = 0;
+      for (let part = 0; ; part += 1) {
+        if (script.partDelayMs) await new Promise((resolve) => setTimeout(resolve, script.partDelayMs));
+        if (script.hangAfterParts === part) await new Promise<never>(() => undefined);
+        // mtcute rejects with the signal's reason; the adapter must turn any of them into AbortError.
+        if (params.abortSignal?.aborted) throw new Error('aborted inside mtcute');
+        if (script.failAt?.part === part) {
+          const late = sent + 1;
+          if (script.lateProgress) setTimeout(() => params.progressCallback?.(late, params.fileSize ?? -1), 0);
+          throw script.failAt.error;
+        }
+        const { value, done } = await reader.read();
+        if (done) break;
+        parts.push(value);
+        sent += value.length;
+        params.progressCallback?.(sent, params.fileSize ?? -1);
+      }
+      state.received.push(parts);
+      return {
+        inputFile: { _: 'inputFile', id: state.uploadCalls.length, parts: parts.length, name: params.fileName },
+        size: sent,
+        mime: script.mime ?? params.fileMime,
+      };
+    }
+
+    async sendMedia(...args: unknown[]) {
+      this.calls.push('sendMedia');
+      state.sendCalls.push(args);
+      const script = state.sends.shift();
+      if (script === 'hang') return new Promise<never>(() => undefined);
+      if (script instanceof Error) throw script;
+      if (script && 'gate' in script) {
+        await script.gate;
+        if (script.error) throw script.error;
+      }
+      const media = args[1] as { fileName?: string; file: { size: number; mime: string } };
+      const message: FakeMessage = {
+        id: Math.max(0, ...state.history.map((each) => each.id)) + 1,
+        date: SENT_AT,
+        media:
+          script && 'media' in script
+            ? script.media
+            : {
+                type: 'document',
+                fileName: media.fileName ?? null,
+                mimeType: media.file.mime,
+                fileSize: media.file.size,
+              },
+      };
+      state.history.unshift(message);
+      return message;
+    }
+
+    async deleteMessagesById(peer: unknown, ids: number[]) {
+      this.calls.push('deleteMessagesById');
+      state.deleteCalls.push({ peer, ids });
+      state.history = state.history.filter((message) => !ids.includes(message.id));
+    }
+
     async destroy() {
       this.calls.push('destroy');
       this.destroyed += 1;
@@ -190,6 +298,15 @@ const h = vi.hoisted(() => {
     downloadCalls: [] as { media: unknown; offset: number; abortSignal?: AbortSignal; stallTimeout?: number }[],
     /** How many of the downloads mtcute ran have stopped. */
     partsClosed: 0,
+    /** What the next `uploadFile` calls do, in order. */
+    uploads: [] as UploadScript[],
+    uploadCalls: [] as UploadParams[],
+    /** The parts each finished `uploadFile` call took from its stream, in order. */
+    received: [] as Uint8Array[][],
+    /** What the next `sendMedia` calls do, in order. */
+    sends: [] as SendScript[],
+    sendCalls: [] as unknown[][],
+    deleteCalls: [] as { peer: unknown; ids: number[] }[],
     reset() {
       state.clients.length = 0;
       state.history = [];
@@ -200,6 +317,12 @@ const h = vi.hoisted(() => {
       state.downloads = [];
       state.downloadCalls = [];
       state.partsClosed = 0;
+      state.uploads = [];
+      state.uploadCalls = [];
+      state.received = [];
+      state.sends = [];
+      state.sendCalls = [];
+      state.deleteCalls = [];
       state.script = { signIn: 'success', getMe: 'ok', importFails: false, logOutFails: false, premium: false };
     },
   };
@@ -211,11 +334,17 @@ const h = vi.hoisted(() => {
   return { state, FakeBase, FakeClient, FakeStorage, FloodError, bytes };
 });
 
-vi.mock('@mtcute/web', () => ({
-  BaseTelegramClient: h.FakeBase,
-  TelegramClient: h.FakeClient,
-  MemoryStorage: h.FakeStorage,
-}));
+vi.mock('@mtcute/web', async () => {
+  // mtcute's own `InputMedia` factories and `MtArgumentError`, so the adapter builds what mtcute takes.
+  const core: Record<string, unknown> = await vi.importActual('@mtcute/core');
+  return {
+    BaseTelegramClient: h.FakeBase,
+    TelegramClient: h.FakeClient,
+    MemoryStorage: h.FakeStorage,
+    InputMedia: core.InputMedia,
+    MtArgumentError: core.MtArgumentError,
+  };
+});
 
 const SETTINGS = { apiId: 1234567, apiHash: '0123456789abcdef0123456789abcdef' };
 const { state } = h;
@@ -239,6 +368,10 @@ function handlers() {
 
 beforeEach(() => state.reset());
 afterEach(() => vi.useRealTimers());
+
+/** A FLOOD_PREMIUM_WAIT of `seconds`, parsed as mtcute parses it: text `FLOOD_PREMIUM_WAIT_%d`, the wait in `seconds`. */
+const premiumFlood = (seconds: number) =>
+  tl.RpcError.fromTl({ errorCode: 420, errorMessage: `FLOOD_PREMIUM_WAIT_${String(seconds)}` });
 
 describe('mtcuteConnector: signInWithQr', () => {
   it('keeps the session in memory only, with the updates manager off and pushed updates on for the QR', async () => {
@@ -676,6 +809,19 @@ describe('mtcuteConnector: listFiles', () => {
     await expect(listing.listFiles(null)).rejects.toMatchObject({ failure: { kind: 'flood', waitSeconds: 300 } });
   });
 
+  it('treats a FLOOD_PREMIUM_WAIT as mtcute gives it as a FLOOD_WAIT: a short one sat out, a longer one flood', async () => {
+    history([1], () => doc('a.txt'));
+    state.historyErrors = [premiumFlood(5)];
+    const { cloud: listing, sleep } = await cloud();
+    await expect(listing.listFiles(null)).resolves.toMatchObject({ files: [{ id: 1 }] });
+    expect(sleep).toHaveBeenCalledWith(5_000);
+    state.historyErrors = [premiumFlood(FLOOD_WAIT_MAX_SECONDS + 1)];
+    await expect(listing.listFiles(null)).rejects.toMatchObject({
+      failure: { kind: 'flood', waitSeconds: FLOOD_WAIT_MAX_SECONDS + 1 },
+    });
+    expect(sleep).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     [401, 'AUTH_KEY_UNREGISTERED'],
     [401, 'SESSION_REVOKED'],
@@ -887,6 +1033,16 @@ describe('mtcuteConnector: downloadFile', () => {
     expect(sleep).not.toHaveBeenCalled();
   });
 
+  it('treats a FLOOD_PREMIUM_WAIT as mtcute gives it as a FLOOD_WAIT: sat out on the message, flood on the file', async () => {
+    state.messageErrors = [premiumFlood(5)];
+    state.downloads = [{ sizes: [4096], error: premiumFlood(3600) }];
+    const { cloud: files, sleep } = await cloud();
+    const { chunks, error } = await drain(files.downloadFile(5, { signal: signal() }));
+    expect(sleep).toHaveBeenCalledWith(5_000);
+    expect(chunks).toHaveLength(1);
+    expect(failureOf(error)).toEqual({ kind: 'flood', waitSeconds: 3600 });
+  });
+
   it.each([
     ['reading the message', () => (state.messageErrors = [new h.state.RpcLikeError(401, 'AUTH_KEY_UNREGISTERED')])],
     ['downloading', () => (state.downloads = [{ sizes: [], error: new h.state.RpcLikeError(401, 'SESSION_REVOKED') }])],
@@ -981,6 +1137,426 @@ describe('mtcuteConnector: downloadFile', () => {
   });
 });
 
+describe('mtcuteConnector: uploadFile', () => {
+  const PART = UPLOAD_PART_BYTES;
+
+  async function cloud(sleep = vi.fn((_ms: number) => Promise.resolve())) {
+    const result = await mtcuteConnector(SETTINGS, { sleep }).resume('s');
+    if (!result.ok) throw new Error('resume failed');
+    return { cloud: result.cloud, sleep };
+  }
+
+  /** A file of `size` bytes (`bytes(0, size)`) from the computer. */
+  const blob = (size: number, type = '') => new Blob([h.bytes(0, size)], { type });
+
+  /**
+   * A file on the disk as the browser reads it: counts the parts read, and can fail one, as when the file is deleted
+   * (`NotFoundError`) or changed (`NotReadableError`) on the way, or come back short.
+   */
+  class DiskFile extends Blob {
+    reads = 0;
+
+    constructor(
+      size: number,
+      readonly trouble: { part: number; error?: Error; short?: boolean } | null = null,
+    ) {
+      super([h.bytes(0, size)]);
+    }
+
+    override slice(start?: number, end?: number, type?: string): Blob {
+      const part = this.reads;
+      this.reads += 1;
+      const trouble = this.trouble?.part === part ? this.trouble : null;
+      if (trouble?.short) return super.slice(start, (end ?? this.size) - 1, type);
+      const error = trouble?.error;
+      if (error) {
+        return new (class extends Blob {
+          override arrayBuffer(): Promise<ArrayBuffer> {
+            return Promise.reject(error);
+          }
+        })();
+      }
+      return super.slice(start, end, type);
+    }
+  }
+
+  /** A promise the test opens. */
+  function gate() {
+    let open: () => void = () => undefined;
+    const promise = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    return { promise, open };
+  }
+
+  /** The failure an upload rejected with, checking it is an `UploadError`. */
+  function failureOf(error: unknown) {
+    expect(error).toBeInstanceOf(UploadError);
+    return (error as UploadError).failure;
+  }
+
+  const signal = () => new AbortController().signal;
+  const rpc = (code: number, text: string) => new h.state.RpcLikeError(code, text);
+  /** An error as mtcute makes it from Telegram's answer. */
+  const telegram = (code: number, message: string) => tl.RpcError.fromTl({ errorCode: code, errorMessage: message });
+
+  function joined(parts: readonly Uint8Array[]): Uint8Array {
+    const all = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+    let at = 0;
+    for (const part of parts) {
+      all.set(part, at);
+      at += part.length;
+    }
+    return all;
+  }
+
+  it('sends the file to Saved Messages as a document, and gives it back as the list shows it', async () => {
+    const { cloud: files } = await cloud();
+    const file = await files.uploadFile(blob(3 * PART + 1000, 'application/pdf'), 'Plan.pdf', { signal: signal() });
+    expect(file).toEqual({
+      id: 1,
+      name: 'Plan.pdf',
+      size: 3 * PART + 1000,
+      mime: 'application/pdf',
+      kind: 'pdf',
+      date: '2026-12-14T10:00:00.000Z',
+    });
+    const page = await files.listFiles(null);
+    expect(page.files[0]).toEqual(file);
+  });
+
+  it('uploads the parts first, then sends one message to `me`: the uploaded file as a document, with no option', async () => {
+    const { cloud: files } = await cloud();
+    await files.uploadFile(blob(10, 'image/jpeg'), 'Photo.jpg', { signal: signal() });
+    expect(client().calls.filter((call) => call !== 'getMe')).toEqual(['importSession', 'uploadFile', 'sendMedia']);
+    expect(state.sendCalls).toEqual([
+      [
+        'me',
+        {
+          type: 'document',
+          fileName: 'Photo.jpg',
+          file: { inputFile: { _: 'inputFile', id: 1, parts: 1, name: 'Photo.jpg' }, size: 10, mime: 'image/jpeg' },
+        },
+      ],
+    ]);
+  });
+
+  it('gives mtcute the file as a stream, with its size and type and the name it is sent under', async () => {
+    const { cloud: files } = await cloud();
+    const person = new AbortController();
+    await files.uploadFile(blob(PART + 1, 'image/jpeg'), 'photo\u202E\u200Bgpj.exe', { signal: person.signal });
+    const [params] = state.uploadCalls;
+    expect(params?.file).toBeInstanceOf(ReadableStream);
+    expect(params).toMatchObject({ fileName: 'photogpj.exe', fileMime: 'image/jpeg', fileSize: PART + 1 });
+    // mtcute picks the part size for the file's size.
+    expect(params?.partSize).toBeUndefined();
+    // Its own signal, which stops the parts once the upload is over too.
+    expect(params?.abortSignal).toBeInstanceOf(AbortSignal);
+    expect(params?.abortSignal).not.toBe(person.signal);
+    expect(state.sendCalls[0]?.[1]).toMatchObject({ fileName: 'photogpj.exe' });
+  });
+
+  it('sends a file with no type as application/octet-stream', async () => {
+    const { cloud: files } = await cloud();
+    const file = await files.uploadFile(blob(10), 'data.bin', { signal: signal() });
+    expect(state.uploadCalls[0]?.fileMime).toBe('application/octet-stream');
+    expect(file).toMatchObject({ mime: 'application/octet-stream', kind: 'other' });
+  });
+
+  it('keeps the file’s own type where mtcute would put another (audio/opus as audio/ogg)', async () => {
+    state.uploads = [{ mime: 'audio/ogg' }];
+    const { cloud: files } = await cloud();
+    const file = await files.uploadFile(blob(10, 'audio/opus'), 'talk.opus', { signal: signal() });
+    expect(state.sendCalls[0]?.[1]).toMatchObject({ file: { mime: 'audio/opus' } });
+    expect(file.mime).toBe('audio/opus');
+  });
+
+  it('sends a file named as the folder index as its second copy, which the list shows (S701-14)', async () => {
+    const { cloud: files } = await cloud();
+    const file = await files.uploadFile(blob(2, 'application/json'), FOLDER_INDEX_NAME, { signal: signal() });
+    expect(file.name).toBe('xomoni-my-cloud (2).json');
+    expect((await files.listFiles(null)).files).toEqual([file]);
+  });
+
+  it('reads the file from the disk one part at a time, as mtcute takes them, and sends its bytes as they are', async () => {
+    const { cloud: files } = await cloud();
+    const file = new DiskFile(3 * PART + 5);
+    const readsAtProgress: number[] = [];
+    await files.uploadFile(file, 'big.bin', {
+      signal: signal(),
+      onProgress: () => readsAtProgress.push(file.reads),
+    });
+    expect(readsAtProgress).toEqual([1, 2, 3, 4]);
+    const [parts = []] = state.received;
+    expect(parts.map((part) => part.length)).toEqual([PART, PART, PART, 5]);
+    expect(joined(parts)).toEqual(h.bytes(0, 3 * PART + 5));
+  });
+
+  it('reports the bytes Telegram has taken, as mtcute counts them', async () => {
+    const { cloud: files } = await cloud();
+    const onProgress = vi.fn();
+    await files.uploadFile(blob(2 * PART + 7), 'a.bin', { signal: signal(), onProgress });
+    expect(onProgress.mock.calls).toEqual([[PART], [2 * PART], [2 * PART + 7]]);
+  });
+
+  it('describes the file from what was sent should Telegram make it something the list doesn’t show', async () => {
+    state.sends = [{ media: { type: 'sticker' } }];
+    const { cloud: files } = await cloud();
+    const file = await files.uploadFile(blob(4, 'image/webp'), 'cat.webp', { signal: signal() });
+    expect(file).toEqual({
+      id: 1,
+      name: 'cat.webp',
+      size: 4,
+      mime: 'image/webp',
+      kind: 'picture',
+      date: '2026-12-14T10:00:00.000Z',
+    });
+  });
+
+  it('refuses an empty file without sending anything', async () => {
+    const { cloud: files } = await cloud();
+    const error = await files.uploadFile(blob(0), 'empty.txt', { signal: signal() }).catch((e: unknown) => e);
+    expect(failureOf(error)).toEqual({ kind: 'refused' });
+    expect(state.uploadCalls).toHaveLength(0);
+    expect(state.sendCalls).toHaveLength(0);
+  });
+
+  describe('cancelling', () => {
+    it('rejects with AbortError and sends nothing when cancelled before it starts', async () => {
+      const { cloud: files } = await cloud();
+      await expect(files.uploadFile(blob(10), 'a.bin', { signal: AbortSignal.abort() })).rejects.toMatchObject({
+        name: 'AbortError',
+      });
+      expect(state.uploadCalls).toHaveLength(0);
+      expect(state.sendCalls).toHaveLength(0);
+    });
+
+    it('stops the parts at once and sends no message, even with mtcute stuck', async () => {
+      state.uploads = [{ hangAfterParts: 1 }];
+      const { cloud: files } = await cloud();
+      const controller = new AbortController();
+      const onProgress = vi.fn();
+      const uploading = files.uploadFile(blob(3 * PART), 'a.bin', { signal: controller.signal, onProgress });
+      await vi.waitFor(() => expect(onProgress).toHaveBeenCalledWith(PART));
+      controller.abort();
+      await expect(uploading).rejects.toMatchObject({ name: 'AbortError', message: 'The upload was cancelled.' });
+      expect(state.uploadCalls[0]?.abortSignal?.aborted).toBe(true);
+      expect(state.sendCalls).toHaveLength(0);
+    });
+
+    it('sends no message when cancelled as the last part goes', async () => {
+      const { cloud: files } = await cloud();
+      const controller = new AbortController();
+      const uploading = files.uploadFile(blob(2 * PART), 'a.bin', {
+        signal: controller.signal,
+        onProgress: (sent) => {
+          if (sent === 2 * PART) controller.abort();
+        },
+      });
+      await expect(uploading).rejects.toMatchObject({ name: 'AbortError' });
+      expect(state.sendCalls).toHaveLength(0);
+    });
+
+    it('rejects at once while Telegram makes the message, then deletes it when it comes', async () => {
+      const sending = gate();
+      state.sends = [{ gate: sending.promise }];
+      const { cloud: files } = await cloud();
+      const controller = new AbortController();
+      const uploading = files.uploadFile(blob(10), 'a.bin', { signal: controller.signal });
+      await vi.waitFor(() => expect(state.sendCalls).toHaveLength(1));
+      controller.abort();
+      await expect(uploading).rejects.toMatchObject({ name: 'AbortError' });
+      expect(state.deleteCalls).toEqual([]);
+      sending.open();
+      await vi.waitFor(() => expect(state.deleteCalls).toEqual([{ peer: 'me', ids: [1] }]));
+      expect(state.history).toEqual([]);
+    });
+
+    it('deletes nothing when the message it gave up on fails after all', async () => {
+      const sending = gate();
+      state.sends = [{ gate: sending.promise, error: rpc(400, 'MEDIA_INVALID') }];
+      const { cloud: files } = await cloud();
+      const controller = new AbortController();
+      const uploading = files.uploadFile(blob(10), 'a.bin', { signal: controller.signal });
+      await vi.waitFor(() => expect(state.sendCalls).toHaveLength(1));
+      controller.abort();
+      await expect(uploading).rejects.toMatchObject({ name: 'AbortError' });
+      sending.open();
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      expect(state.deleteCalls).toEqual([]);
+    });
+
+    it('rejects at once and sends nothing more when cancelled while it sits out a FLOOD_WAIT', async () => {
+      state.sends = [new h.FloodError(30)];
+      const { cloud: files, sleep } = await cloud(vi.fn(() => new Promise<void>(() => undefined)));
+      const controller = new AbortController();
+      const uploading = files.uploadFile(blob(10), 'a.bin', { signal: controller.signal });
+      await vi.waitFor(() => expect(sleep).toHaveBeenCalledWith(30_000));
+      controller.abort();
+      await expect(uploading).rejects.toMatchObject({ name: 'AbortError' });
+      expect(state.sendCalls).toHaveLength(1);
+    });
+  });
+
+  describe('a stalled upload', () => {
+    it(`stops as network after ${UPLOAD_STALL_MS / 1000} s without a part taken, and stops mtcute’s parts`, async () => {
+      state.uploads = [{ hangAfterParts: 1 }];
+      const { cloud: files } = await cloud();
+      vi.useFakeTimers();
+      let settled = false;
+      const uploading = files
+        .uploadFile(blob(2 * PART), 'a.bin', { signal: signal() })
+        .catch((error: unknown) => error)
+        .finally(() => (settled = true));
+      await vi.advanceTimersByTimeAsync(UPLOAD_STALL_MS - 1);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(failureOf(await uploading)).toEqual({ kind: 'network' });
+      expect(state.uploadCalls[0]?.abortSignal?.aborted).toBe(true);
+      expect(state.sendCalls).toHaveLength(0);
+    });
+
+    it('waits as long as parts keep coming, however long the whole takes', async () => {
+      state.uploads = [{ partDelayMs: UPLOAD_STALL_MS - 1000 }];
+      const { cloud: files } = await cloud();
+      vi.useFakeTimers();
+      const uploading = files.uploadFile(blob(3 * PART + 1), 'a.bin', { signal: signal() });
+      await vi.advanceTimersByTimeAsync(5 * UPLOAD_STALL_MS);
+      await expect(uploading).resolves.toMatchObject({ name: 'a.bin', size: 3 * PART + 1 });
+    });
+
+    it('stops as network when Telegram doesn’t answer the message, and deletes it should it come later', async () => {
+      const sending = gate();
+      state.sends = [{ gate: sending.promise }];
+      const { cloud: files } = await cloud();
+      vi.useFakeTimers();
+      const uploading = files.uploadFile(blob(10), 'a.bin', { signal: signal() }).catch((error: unknown) => error);
+      await vi.advanceTimersByTimeAsync(UPLOAD_STALL_MS);
+      expect(failureOf(await uploading)).toEqual({ kind: 'network' });
+      sending.open();
+      await vi.waitFor(() => expect(state.deleteCalls).toEqual([{ peer: 'me', ids: [1] }]));
+    });
+  });
+
+  describe('when Telegram pushes back', () => {
+    it(`sits out a FLOOD_WAIT of up to ${FLOOD_WAIT_MAX_SECONDS} s on the message once, then sends it again, the parts kept`, async () => {
+      state.sends = [new h.FloodError(FLOOD_WAIT_MAX_SECONDS)];
+      const { cloud: files, sleep } = await cloud();
+      await expect(files.uploadFile(blob(10), 'a.bin', { signal: signal() })).resolves.toMatchObject({ id: 1 });
+      expect(sleep).toHaveBeenCalledWith(FLOOD_WAIT_MAX_SECONDS * 1000);
+      expect(state.uploadCalls).toHaveLength(1);
+      expect(state.sendCalls).toHaveLength(2);
+    });
+
+    it.each([
+      ['a longer FLOOD_WAIT', [new h.FloodError(FLOOD_WAIT_MAX_SECONDS + 1)], FLOOD_WAIT_MAX_SECONDS + 1, 0],
+      ['a second FLOOD_WAIT', [new h.FloodError(5), new h.FloodError(7)], 7, 1],
+      ['a longer FLOOD_PREMIUM_WAIT, as mtcute gives it', [telegram(420, 'FLOOD_PREMIUM_WAIT_90')], 90, 0],
+    ])('says flood, with the wait, for %s on the message', async (_, errors, waitSeconds, sleeps) => {
+      state.sends = errors;
+      const { cloud: files, sleep } = await cloud();
+      const error = await files.uploadFile(blob(10), 'a.bin', { signal: signal() }).catch((e: unknown) => e);
+      expect(failureOf(error)).toEqual({ kind: 'flood', waitSeconds });
+      expect(sleep).toHaveBeenCalledTimes(sleeps);
+      expect(state.history).toEqual([]);
+    });
+
+    it('sits out a short FLOOD_PREMIUM_WAIT as mtcute gives it', async () => {
+      state.sends = [telegram(420, 'FLOOD_PREMIUM_WAIT_5')];
+      const { cloud: files, sleep } = await cloud();
+      await expect(files.uploadFile(blob(10), 'a.bin', { signal: signal() })).resolves.toMatchObject({ id: 1 });
+      expect(sleep).toHaveBeenCalledWith(5000);
+    });
+
+    it('says flood for a flood that stops the parts', async () => {
+      state.uploads = [{ failAt: { part: 1, error: new h.FloodError(3600) } }];
+      const { cloud: files, sleep } = await cloud();
+      const error = await files.uploadFile(blob(2 * PART), 'a.bin', { signal: signal() }).catch((e: unknown) => e);
+      expect(failureOf(error)).toEqual({ kind: 'flood', waitSeconds: 3600 });
+      expect(sleep).not.toHaveBeenCalled();
+      expect(state.sendCalls).toHaveLength(0);
+    });
+
+    it.each([
+      ['the parts', 'upload', rpc(401, 'AUTH_KEY_UNREGISTERED')],
+      ['the message', 'send', rpc(401, 'SESSION_REVOKED')],
+      ['the message (406)', 'send', rpc(406, 'AUTH_KEY_DUPLICATED')],
+      ['the message, as mtcute gives it', 'send', telegram(401, 'AUTH_KEY_UNREGISTERED')],
+    ] as const)('says session-ended when Telegram ends the session during %s', async (_, where, error) => {
+      if (where === 'upload') state.uploads = [{ failAt: { part: 0, error } }];
+      else state.sends = [error];
+      const { cloud: files } = await cloud();
+      const rejected = await files.uploadFile(blob(10), 'a.bin', { signal: signal() }).catch((e: unknown) => e);
+      expect(failureOf(rejected)).toEqual({ kind: 'session-ended' });
+    });
+
+    it.each([
+      ['FILE_PARTS_INVALID', 'send', rpc(400, 'FILE_PARTS_INVALID')],
+      ['FILE_PART_3_MISSING', 'send', rpc(400, 'FILE_PART_3_MISSING')],
+      ['FILE_PART_0_INVALID', 'upload', rpc(400, 'FILE_PART_0_INVALID')],
+      ['FILE_PART_TOO_BIG', 'upload', rpc(400, 'FILE_PART_TOO_BIG')],
+      ['FILE_PART_SIZE_INVALID', 'upload', rpc(400, 'FILE_PART_SIZE_INVALID')],
+      ['MEDIA_EMPTY', 'send', rpc(400, 'MEDIA_EMPTY')],
+      ['MEDIA_INVALID, as mtcute gives it', 'send', telegram(400, 'MEDIA_INVALID')],
+      ['PREMIUM_ACCOUNT_REQUIRED', 'send', rpc(403, 'PREMIUM_ACCOUNT_REQUIRED')],
+      [
+        'mtcute’s own “File is too large”',
+        'upload',
+        new MtArgumentError('File is too large (max 4000 parts, got 4001)'),
+      ],
+    ] as const)('says refused for %s', async (_, where, error) => {
+      if (where === 'upload') state.uploads = [{ failAt: { part: 0, error } }];
+      else state.sends = [error];
+      const { cloud: files } = await cloud();
+      const rejected = await files.uploadFile(blob(10), 'a.bin', { signal: signal() }).catch((e: unknown) => e);
+      expect(failureOf(rejected)).toEqual({ kind: 'refused' });
+    });
+
+    it.each([
+      ['a closed connection during the parts', 'upload', new Error('WebSocket closed')],
+      ['an internal error on the message', 'send', rpc(500, 'INTERNAL')],
+      ['a timeout on the message', 'send', rpc(-503, 'Timeout')],
+      ['anything else', 'send', new TypeError('x is undefined')],
+    ] as const)('says network for %s', async (_, where, error) => {
+      if (where === 'upload') state.uploads = [{ failAt: { part: 0, error } }];
+      else state.sends = [error];
+      const { cloud: files } = await cloud();
+      const rejected = await files.uploadFile(blob(10), 'a.bin', { signal: signal() }).catch((e: unknown) => e);
+      expect(failureOf(rejected)).toEqual({ kind: 'network' });
+    });
+
+    it('stops mtcute’s other parts once one fails, and reports no more progress', async () => {
+      state.uploads = [{ failAt: { part: 1, error: rpc(400, 'FILE_PART_1_MISSING') }, lateProgress: true }];
+      const { cloud: files } = await cloud();
+      const onProgress = vi.fn();
+      const error = await files
+        .uploadFile(blob(3 * PART), 'a.bin', { signal: signal(), onProgress })
+        .catch((e: unknown) => e);
+      expect(failureOf(error)).toEqual({ kind: 'refused' });
+      expect(state.uploadCalls[0]?.abortSignal?.aborted).toBe(true);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      expect(onProgress.mock.calls).toEqual([[PART]]);
+    });
+  });
+
+  describe('a file the browser can’t read', () => {
+    it.each([
+      [
+        'deleted from the computer on the way (NotFoundError)',
+        { part: 1, error: new DOMException('x', 'NotFoundError') },
+      ],
+      ['changed on the way (NotReadableError)', { part: 0, error: new DOMException('x', 'NotReadableError') }],
+      ['read back short', { part: 2, short: true }],
+    ])('says unreadable for a file %s, and sends no message', async (_, trouble) => {
+      const { cloud: files } = await cloud();
+      const file = new DiskFile(3 * PART, trouble);
+      const error = await files.uploadFile(file, 'a.bin', { signal: signal() }).catch((e: unknown) => e);
+      expect(failureOf(error)).toEqual({ kind: 'unreadable' });
+      expect(state.sendCalls).toHaveLength(0);
+    });
+  });
+});
+
 // ADR-0069 §2: the adapter reaches only the person's own account and Saved Messages. This reads the source, so a new
 // Telegram call has to be added to these lists on purpose, in review.
 const ALLOWED = new Set([
@@ -997,6 +1573,7 @@ const ALLOWED = new Set([
 /** Methods that take a chat first: allowed only with the literal `'me'` (Saved Messages). */
 const SAVED_MESSAGES_ONLY = new Set([
   'deleteMessages',
+  'deleteMessagesById',
   'editMessage',
   'getHistory',
   'getMessages',
@@ -1011,10 +1588,28 @@ const SAVED_MESSAGES_ONLY = new Set([
 const SAVED_FILE_ONLY = new Set(['downloadAsIterable', 'downloadAsStream', 'downloadAsBuffer']);
 /** Methods that send no chat at all but are needed for files (#701). */
 const NO_CHAT = new Set(['uploadFile']);
+/**
+ * mtcute's send options that name another chat, or send as or for someone else: a reply or comment elsewhere, a
+ * quote, a story, a monoforum, another sender, a quick reply, a business connection, a thread, a schedule, the peer
+ * an upload is made for. Saved Messages needs none of them.
+ */
+const ELSEWHERE =
+  /\b(replyTo|commentTo|replyToStory|toMonoforumPeer|quote|quoteRich|sendAs|quickReply|businessConnectionId|threadId|schedule|uploadPeer)\b/g;
+
+/** `source` without its comments, which may name anything. */
+function codeOf(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+}
 
 /** Every way `source` reaches beyond ADR-0069 §2, as readable lines; empty when it doesn't. */
 function outsideAllowlist(source: string): string[] {
   const problems: string[] = [];
+  const code = codeOf(source);
+  for (const match of code.matchAll(ELSEWHERE)) problems.push(`${match[0]} reaches another chat`);
+  // A message is sent only as a document; other media (a story, a forward…) can name another chat.
+  for (const match of code.matchAll(/\bInputMedia\s*\.\s*(\w+)/g)) {
+    if (match[1] !== 'document') problems.push(`InputMedia.${match[1] ?? ''} is not allowed`);
+  }
   for (const match of source.matchAll(/\bclient\s*\.\s*([A-Za-z_$][\w$]*)\s*\(\s*([^,)]*)/g)) {
     const [, method = '', first = ''] = match;
     if (ALLOWED.has(method) || NO_CHAT.has(method)) continue;
@@ -1068,7 +1663,32 @@ describe('ADR-0069 §2: only the person’s own chat', () => {
     expect('const parts = client.downloadAsIterable(media);').not.toMatch(alias);
   });
 
+  it('sends a file only as the document it uploaded, to Saved Messages, with no option', () => {
+    expect(source.match(/\bclient\.sendMedia\([^;]*\);/g)).toEqual(["client.sendMedia('me', document);"]);
+    expect(source).toMatch(
+      /const document = InputMedia\.document\(\{ \.\.\.uploaded, mime \}, \{ fileName: name \}\);/,
+    );
+    expect(source).toMatch(/const uploaded = await Promise\.race\(\[uploading, abort\.aborted, watch\.stalled\]\);/);
+    expect(source).toMatch(/const uploading = client\.uploadFile\(\{/);
+  });
+
+  it('deletes only the message it has just sent, when the upload was given up on', () => {
+    expect(source.match(/\bclient\.deleteMessages\w*\([^)]*\)/g)).toEqual([
+      "client.deleteMessagesById('me', [sent.id])",
+    ]);
+    expect(source).toMatch(/void sending\.then\(\(sent\) => client\.deleteMessagesById\('me', \[sent\.id\]\)\)/);
+    expect(source).toMatch(/const sending = client\.sendMedia\('me', document\);/);
+  });
+
   it('catches calls that reach further', () => {
+    expect(outsideAllowlist("client.sendMedia('me', document, { sendAs: '@channel' })")).toHaveLength(1);
+    expect(outsideAllowlist("client.sendMedia('me', document, { replyTo: message })")).toHaveLength(1);
+    expect(outsideAllowlist("client.sendMedia('me', document, { businessConnectionId })")).toHaveLength(1);
+    expect(outsideAllowlist("client.sendMedia('me', InputMedia.story(peer, 1))")).toHaveLength(1);
+    expect(outsideAllowlist("client.sendMedia('me', InputMedia.document(file))")).toEqual([]);
+    expect(outsideAllowlist("// sendAs is never used\nclient.sendMedia('me', file)")).toEqual([]);
+    expect(outsideAllowlist('client.deleteMessagesById(peer, [1])')).toHaveLength(1);
+    expect(outsideAllowlist("client.deleteMessagesById('me', [sent.id])")).toEqual([]);
     expect(outsideAllowlist("client.sendText('durov', 'hi')")).toHaveLength(1);
     expect(outsideAllowlist('client.iterHistory(peer)')).toHaveLength(1);
     expect(outsideAllowlist("client.sendMedia( 'me' , file)")).toEqual([]);
@@ -1080,5 +1700,210 @@ describe('ADR-0069 §2: only the person’s own chat', () => {
     expect(outsideAllowlist('client.downloadAsIterable(media, { offset })')).toEqual([]);
     expect(outsideAllowlist('client.downloadAsIterable(location)')).toHaveLength(1);
     expect(outsideAllowlist("client.downloadAsStream({ _: 'inputDocumentFileLocation', id })")).toHaveLength(1);
+  });
+});
+
+// What the adapter's upload counts on in mtcute 0.32.9, checked against mtcute's own code (no connection is made), so
+// an update that changes it fails here: the file goes as a document with `force_file`, to `inputPeerSelf`; the parts
+// are read from the stream as they go; the parts' floods are sat out; a cancel and a read error come out as they are.
+describe('mtcute, as the upload uses it', () => {
+  const KIB = 1024;
+
+  /** Just enough of a client for mtcute's `uploadFile` and `sendMedia`: every Telegram call goes to `call`. */
+  function mtcuteClient(call: (request: Record<string, unknown>, params: Record<string, unknown>) => Promise<unknown>) {
+    const client = {
+      platform: {},
+      storage: { self: { getCached: () => ({ isPremium: false, userId: 1 }) } },
+      getPoolSize: () => Promise.resolve(1),
+      log: { debug: () => undefined, warn: () => undefined },
+      timers: { cancel: () => Promise.resolve() },
+      call,
+    };
+    return client as unknown as ITelegramClient;
+  }
+
+  /** `bytes` as a stream of `chunk`-byte pieces, counting the pieces read. */
+  function streamOf(bytes: Uint8Array, chunk: number, fail?: { at: number; error: Error }) {
+    const counter = { pulls: 0 };
+    let offset = 0;
+    const stream = new ReadableStream<Uint8Array>(
+      {
+        pull(controller) {
+          if (fail?.at === counter.pulls) throw fail.error;
+          if (offset >= bytes.length) {
+            controller.close();
+            return;
+          }
+          counter.pulls += 1;
+          controller.enqueue(bytes.slice(offset, offset + chunk));
+          offset += chunk;
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    return { stream, counter };
+  }
+
+  const uploaded: UploadedFile = {
+    inputFile: { _: 'inputFile', id: Long.fromNumber(1), parts: 1, name: 'x.jpg', md5Checksum: '' },
+    size: 3,
+    mime: 'image/jpeg',
+  };
+
+  it('sends InputMedia.document as inputMediaUploadedDocument with force_file, the given type and the name', async () => {
+    const media = await mtcuteMethods._normalizeInputMedia(
+      mtcuteClient(() => Promise.reject(new Error('no call expected'))),
+      InputMedia.document(uploaded, { fileName: 'Photo.jpg' }),
+    );
+    expect(media).toMatchObject({
+      _: 'inputMediaUploadedDocument',
+      forceFile: true,
+      nosoundVideo: false,
+      mimeType: 'image/jpeg',
+      file: uploaded.inputFile,
+      attributes: [{ _: 'documentAttributeFilename', fileName: 'Photo.jpg' }],
+    });
+  });
+
+  it('sends a message to `me` as messages.sendMedia to inputPeerSelf, the file as a document', async () => {
+    const requests: Record<string, unknown>[] = [];
+    const sent = mtcuteMethods.sendMedia(
+      mtcuteClient((request) => {
+        requests.push(request);
+        return Promise.reject(new Error('stop'));
+      }),
+      'me',
+      InputMedia.document(uploaded, { fileName: 'Photo.jpg' }),
+    );
+    await expect(sent).rejects.toThrow('stop');
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toMatchObject({
+      _: 'messages.sendMedia',
+      peer: { _: 'inputPeerSelf' },
+      media: { _: 'inputMediaUploadedDocument', forceFile: true },
+    });
+  });
+
+  it('reads the stream as the parts go, sits out every flood of them, and counts the bytes taken', async () => {
+    const size = 3 * 512 * KIB + 1000;
+    const bytes = h.bytes(0, size);
+    const { stream, counter } = streamOf(bytes, 512 * KIB);
+    const calls: { method: unknown; part: unknown; bytes: Uint8Array; pulls: number; params: unknown }[] = [];
+    const file = await mtcuteMethods.uploadFile(
+      mtcuteClient((request, params) => {
+        calls.push({
+          method: request._,
+          part: request.filePart,
+          bytes: request.bytes as Uint8Array,
+          pulls: counter.pulls,
+          params,
+        });
+        return Promise.resolve(true);
+      }),
+      { file: stream, fileSize: size, fileName: 'given.bin', fileMime: 'application/x-given' },
+    );
+    // A small file goes in parts of 128 KiB, the last one shorter.
+    expect(calls.map((call) => call.bytes.length)).toEqual([...Array<number>(12).fill(128 * KIB), 1000]);
+    expect(new Set(calls.map((call) => call.method))).toEqual(new Set(['upload.saveFilePart']));
+    // Read as they go: one piece of the stream before the first part, all four only by the end.
+    expect(calls[0]?.pulls).toBe(1);
+    expect(counter.pulls).toBe(4);
+    for (const call of calls) {
+      expect(call.params).toMatchObject({ floodSleepThreshold: Infinity, maxRetryCount: Infinity });
+    }
+    const sorted = [...calls].sort((a, b) => Number(a.part) - Number(b.part));
+    const all = new Uint8Array(size);
+    let at = 0;
+    for (const call of sorted) {
+      all.set(call.bytes, at);
+      at += call.bytes.length;
+    }
+    expect(all).toEqual(bytes);
+    expect(file).toMatchObject({ size, mime: 'application/x-given', inputFile: { name: 'given.bin', parts: 13 } });
+  });
+
+  it('calls progressCallback with the bytes taken so far, and the size', async () => {
+    const size = 300 * KIB;
+    const { stream } = streamOf(h.bytes(0, size), 512 * KIB);
+    const progress: number[][] = [];
+    await mtcuteMethods.uploadFile(
+      mtcuteClient(() => Promise.resolve(true)),
+      { file: stream, fileSize: size, progressCallback: (sent, total) => progress.push([sent, total]) },
+    );
+    expect(progress).toHaveLength(3);
+    expect(progress.map(([, total]) => total)).toEqual([size, size, size]);
+    const sent = progress.map(([bytes = 0]) => bytes);
+    expect(sent).toEqual([...sent].sort((a, b) => a - b));
+    expect(sent.at(-1)).toBe(size);
+  });
+
+  it('takes a File’s own name and type over those given, which is why the adapter gives it a stream', async () => {
+    const own = new File([h.bytes(0, 10)], 'own.txt', { type: 'text/plain' });
+    const file = await mtcuteMethods.uploadFile(
+      mtcuteClient(() => Promise.resolve(true)),
+      { file: own, fileName: 'given.pdf', fileMime: 'application/pdf' },
+    );
+    expect(file).toMatchObject({ mime: 'text/plain', inputFile: { name: 'own.txt' } });
+  });
+
+  it('rejects with the stream’s own error, and sends no part after it', async () => {
+    const unreadable = new Error('the file is gone');
+    const { stream } = streamOf(h.bytes(0, 4 * 512 * KIB), 512 * KIB, { at: 1, error: unreadable });
+    let calls = 0;
+    const uploading = mtcuteMethods.uploadFile(
+      mtcuteClient(async () => {
+        calls += 1;
+        await new Promise((resolve) => setTimeout(resolve, 1));
+        return true;
+      }),
+      { file: stream, fileSize: 4 * 512 * KIB },
+    );
+    await expect(uploading).rejects.toBe(unreadable);
+    const after = calls;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(calls).toBe(after);
+  });
+
+  it('rejects with the signal’s reason when cancelled, and sends no part after it', async () => {
+    const controller = new AbortController();
+    const { stream } = streamOf(h.bytes(0, 4 * 512 * KIB), 512 * KIB);
+    let calls = 0;
+    const uploading = mtcuteMethods.uploadFile(
+      mtcuteClient(async () => {
+        calls += 1;
+        if (calls === 1) controller.abort();
+        await new Promise((resolve) => setTimeout(resolve, 1));
+        return true;
+      }),
+      { file: stream, fileSize: 4 * 512 * KIB, abortSignal: controller.signal },
+    );
+    await expect(uploading).rejects.toMatchObject({ name: 'AbortError' });
+    const after = calls;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(calls).toBe(after);
+  });
+
+  it('refuses a file over the account’s parts itself, before sending any, with MtArgumentError', async () => {
+    const { stream, counter } = streamOf(h.bytes(0, 1), 1);
+    const calls: unknown[] = [];
+    const uploading = mtcuteMethods.uploadFile(
+      mtcuteClient((request) => {
+        calls.push(request);
+        return Promise.resolve(true);
+      }),
+      { file: stream, fileSize: 2_097_152_001 },
+    );
+    await expect(uploading).rejects.toBeInstanceOf(MtArgumentError);
+    await expect(uploading).rejects.toThrow('File is too large (max 4000 parts, got 4001)');
+    expect(calls).toEqual([]);
+    expect(counter.pulls).toBe(0);
+  });
+
+  it.each([
+    ['FLOOD_WAIT_42', 'FLOOD_WAIT_%d'],
+    ['FLOOD_PREMIUM_WAIT_42', 'FLOOD_PREMIUM_WAIT_%d'],
+  ])('gives Telegram’s %s as %s with the seconds', (message, text) => {
+    const error = tl.RpcError.fromTl({ errorCode: 420, errorMessage: message });
+    expect(error).toMatchObject({ code: 420, text, seconds: 42 });
   });
 });

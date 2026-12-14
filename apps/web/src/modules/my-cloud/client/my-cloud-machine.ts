@@ -1,11 +1,13 @@
 // My Cloud's page as a state machine (ADR-0069, #698): which step the person is on, and what each event moves it to.
 // Pure: no React, no browser and no secret. The QR link is public for the minute it lives; the passphrase, the cloud
 // password and the session never enter the state, so nothing that renders or logs it can leak them. Once connected,
-// the state holds the files read so far (#699) and what opening one came to (#700): the `memori` folder, the file
-// being saved, and the file shown. Only here, in memory, and gone with the connected step. The effects that cause the
-// events are `use-my-cloud.ts`'s.
+// the state holds the files read so far (#699), what opening one came to (#700): the `memori` folder, the file being
+// saved, and the file shown, and the files being uploaded (#701), one at a time, each with its progress and how it
+// ended. Only here, in memory, and gone with the connected step. The files' bytes are never in the state: the hook
+// keeps them. The effects that cause the events are `use-my-cloud.ts`'s.
 import type { CloudFile, FilesCursor, FilesPage, ListFilesFailure } from '../domain/files';
 import type { SaveFailure } from '../domain/saving';
+import { type UploadFailure, uploadProblem } from '../domain/upload';
 import type { MyCloudConnection } from '../domain/settings';
 import type { SaveProblem, UnlockProblem } from '../application/connect';
 import type { FolderProblem, OpenedFile } from '../application/open-file';
@@ -125,6 +127,85 @@ export function savingPercent(saving: Saving): number | null {
   return Math.min(100, Math.max(0, Math.floor((saving.received / saving.total) * 100)));
 }
 
+/**
+ * Why a file was refused before a byte was sent: it is empty (Telegram keeps no empty file), it is over the account's
+ * limit (`premium` true when the 4 GB limit of Telegram Premium applied, false when it was 2 GB or not known), or it is
+ * a folder dropped on the list (#702 brings folders).
+ */
+export type UploadRefusalReason =
+  | { readonly reason: 'empty' }
+  | { readonly reason: 'too-large'; readonly premium: boolean }
+  | { readonly reason: 'folder' };
+
+/**
+ * Why a file didn't finish sending, as its item says it: an `UploadFailure` but `session-ended`, which leaves the
+ * connected step as it does when listing.
+ */
+export type UploadItemFailure = Exclude<UploadFailure, { kind: 'session-ended' }>;
+
+/** Where a file to upload is: waiting its turn, being sent, sent (as file `fileId`), refused, failed or cancelled. */
+export type UploadStatus =
+  | { readonly kind: 'waiting' }
+  | { readonly kind: 'sending' }
+  | { readonly kind: 'sent'; readonly fileId: number }
+  | { readonly kind: 'refused'; readonly refusal: UploadRefusalReason }
+  | { readonly kind: 'failed'; readonly failure: UploadItemFailure }
+  | { readonly kind: 'cancelled' };
+
+/** One file the person chose or dropped to upload. */
+export interface UploadItem {
+  /** The page's own id for it, in the order the files were chosen; not a Telegram id. */
+  readonly id: number;
+  /** The name it is sent under (`uploadName`), which the list will show. */
+  readonly name: string;
+  /** Its size in bytes (0 for a folder). */
+  readonly size: number;
+  /** The bytes sent so far in this try. */
+  readonly sent: number;
+  /** Which try this is: 1, then one more for each *Try again*. */
+  readonly tries: number;
+  readonly status: UploadStatus;
+}
+
+/** A file just chosen or dropped, as the page adds it: refused at once, or waiting its turn. */
+export interface UploadAdded {
+  readonly id: number;
+  readonly name: string;
+  readonly size: number;
+  readonly refusal: UploadRefusalReason | null;
+}
+
+/** True while `item` may still be sent: waiting or being sent. */
+export function uploadPending(item: UploadItem): boolean {
+  return item.status.kind === 'waiting' || item.status.kind === 'sending';
+}
+
+/**
+ * True when `failure` may pass if the file is sent again (*Try again*): the upload broke off, or Telegram asked to
+ * wait. A file Telegram refused, or one the browser couldn't read, would fail the same way.
+ */
+export function uploadRetryable(failure: UploadItemFailure): boolean {
+  return failure.kind === 'network' || failure.kind === 'flood';
+}
+
+/**
+ * Why a file of `size` bytes is refused before a byte is sent, or null to send it: empty, or over the account's limit.
+ * While `premium` isn't known (null), only a file over the 4 GB limit of Telegram Premium is refused here, said as the
+ * 2 GB one with Premium's beside it; a file between the two waits until the account says.
+ */
+export function uploadRefusal(size: number, premium: boolean | null): UploadRefusalReason | null {
+  const problem = uploadProblem(size, premium ?? true);
+  if (problem === 'empty') return { reason: 'empty' };
+  if (problem === 'too-large') return { reason: 'too-large', premium: premium === true };
+  return null;
+}
+
+/** How much of `item` is sent, in whole percent (0 to 100). */
+export function uploadPercent(item: UploadItem): number {
+  if (item.size <= 0) return 0;
+  return Math.min(100, Math.max(0, Math.floor((item.sent / item.size) * 100)));
+}
+
 /** One step of the page. `busy` is true while the step waits on Telegram, the lock or the server. */
 export type MyCloudView =
   /** The server has no Telegram app or seal key: My Cloud isn't available yet. */
@@ -140,10 +221,10 @@ export type MyCloudView =
   /** A session is kept but not open in this page: the passphrase opens it. */
   | { step: 'unlock'; busy: boolean; problem: UnlockFormProblem | null; notice: MyCloudNotice | null }
   /**
-   * Open: the person's Saved Messages are reachable from this page, `files` are the files read so far, and `open` is
-   * what opening them came to.
+   * Open: the person's Saved Messages are reachable from this page, `files` are the files read so far, `open` is what
+   * opening them came to, and `uploads` the files the person chose to upload, in the order chosen.
    */
-  | { step: 'connected'; busy: boolean; files: FilesState; open: OpenState }
+  | { step: 'connected'; busy: boolean; files: FilesState; open: OpenState; uploads: readonly UploadItem[] }
   /** Disconnecting left the sealed copy in place: `loggedOut` says whether Telegram ended the session. */
   | { step: 'disconnect-failed'; loggedOut: boolean; busy: boolean };
 
@@ -216,6 +297,24 @@ export type MyCloudEvent =
   | { type: 'open-cancelled'; id: number }
   /** The person closed the viewer. */
   | { type: 'viewer-closed' }
+  /** The person chose or dropped files to upload: each refused at once, or waiting its turn. */
+  | { type: 'uploads-added'; items: readonly UploadAdded[] }
+  /** File `id` is refused before a byte of it is sent, at its turn, now that the account's limit is known. */
+  | { type: 'upload-refused'; id: number; refusal: UploadRefusalReason }
+  /** Sending file `id` started. */
+  | { type: 'upload-start'; id: number }
+  /** File `id`'s bytes go to Telegram. */
+  | { type: 'upload-progress'; id: number; sent: number }
+  /** File `id` is in Saved Messages, as `file`: it goes to the top of the list. */
+  | { type: 'upload-sent'; id: number; file: CloudFile }
+  /** File `id` didn't finish sending. */
+  | { type: 'upload-failed'; id: number; failure: UploadItemFailure }
+  /** The person cancelled file `id`, being sent or waiting: nothing of it is in Saved Messages. */
+  | { type: 'upload-cancelled'; id: number }
+  /** *Try again* on failed file `id`: it waits its turn again. */
+  | { type: 'upload-retry'; id: number }
+  /** The person cleared the files that are done (sent, refused, failed or cancelled). */
+  | { type: 'uploads-cleared' }
   /** The page is going away (hidden into the back-forward cache): its connection, or an unlock under way, is let go. */
   | { type: 'closed' };
 
@@ -232,9 +331,9 @@ export function initialMyCloudState(connection: MyCloudConnection, saved: boolea
   return home(saved);
 }
 
-/** The connected step as it opens: its first page of files is being read, and its folder looked up. */
+/** The connected step as it opens: its first page of files is being read, its folder looked up, nothing uploaded. */
 function connectedView(): MyCloudView {
-  return { step: 'connected', busy: false, files: FIRST_FILES, open: FIRST_OPEN };
+  return { step: 'connected', busy: false, files: FIRST_FILES, open: FIRST_OPEN, uploads: [] };
 }
 
 /** `open` after file `id` opened: shown in the viewer when the browser can show it, else said on its row. */
@@ -254,6 +353,31 @@ function withOpen(state: MyCloudState, change: (open: OpenState) => OpenState | 
   if (view.step !== 'connected' || view.busy) return state;
   const open = change(view.open);
   return open ? { saved: state.saved, view: { ...view, open } } : state;
+}
+
+/**
+ * The connected step with upload `id` changed by `change` (null: unchanged), or `state` itself when it isn't connected,
+ * is disconnecting, or has no such upload.
+ */
+function withUpload(
+  state: MyCloudState,
+  id: number,
+  change: (item: UploadItem) => UploadItem | null,
+  files?: (files: FilesState) => FilesState,
+): MyCloudState {
+  const { view } = state;
+  if (view.step !== 'connected' || view.busy) return state;
+  const item = view.uploads.find((upload) => upload.id === id);
+  if (!item) return state;
+  const changed = change(item);
+  if (!changed) return state;
+  const uploads = view.uploads.map((upload) => (upload === item ? changed : upload));
+  return { saved: state.saved, view: { ...view, uploads, files: files ? files(view.files) : view.files } };
+}
+
+/** `file`, just sent, at the top of `files`, and only there. */
+function withSent(files: FilesState, file: CloudFile): FilesState {
+  return { ...files, files: [file, ...files.files.filter((listed) => listed.id !== file.id)] };
 }
 
 /** True while a QR sign-in runs: the QR code or the cloud password is shown. */
@@ -309,11 +433,19 @@ export function myCloudReducer(state: MyCloudState, event: MyCloudEvent): MyClou
     case 'lock':
       return view.step === 'connected' && !view.busy ? home(true, 'locked') : state;
     case 'disconnect-start':
-      // Disconnecting stops the reading and the saving: a page or a file that arrives late isn't taken.
+      // Disconnecting stops the reading, the saving and the uploads: a page or a file that arrives late isn't taken.
       if (view.step === 'connected') {
         return {
           saved,
-          view: { ...view, busy: true, files: { ...view.files, loading: false }, open: { ...view.open, saving: null } },
+          view: {
+            ...view,
+            busy: true,
+            files: { ...view.files, loading: false },
+            open: { ...view.open, saving: null },
+            uploads: view.uploads.map((item) =>
+              uploadPending(item) ? { ...item, sent: 0, status: { kind: 'cancelled' } } : item,
+            ),
+          },
         };
       }
       return view.step === 'disconnect-failed' ? { saved, view: { ...view, busy: true } } : state;
@@ -367,6 +499,60 @@ export function myCloudReducer(state: MyCloudState, event: MyCloudEvent): MyClou
       return withOpen(state, (open) => (open.saving?.id === event.id ? { ...open, saving: null, note: null } : null));
     case 'viewer-closed':
       return withOpen(state, (open) => (open.viewing ? { ...open, viewing: null } : null));
+    case 'uploads-added': {
+      if (view.step !== 'connected' || view.busy || event.items.length === 0) return state;
+      const added = event.items.map(({ id, name, size, refusal }): UploadItem => ({
+        id,
+        name,
+        size,
+        sent: 0,
+        tries: 1,
+        status: refusal ? { kind: 'refused', refusal } : { kind: 'waiting' },
+      }));
+      return { saved, view: { ...view, uploads: [...view.uploads, ...added] } };
+    }
+    case 'upload-refused':
+      return withUpload(state, event.id, (item) =>
+        uploadPending(item) ? { ...item, sent: 0, status: { kind: 'refused', refusal: event.refusal } } : null,
+      );
+    case 'upload-start':
+      return withUpload(state, event.id, (item) =>
+        item.status.kind === 'waiting' ? { ...item, sent: 0, status: { kind: 'sending' } } : null,
+      );
+    case 'upload-progress':
+      return withUpload(state, event.id, (item) =>
+        item.status.kind === 'sending' ? { ...item, sent: Math.min(item.size, Math.max(0, event.sent)) } : null,
+      );
+    case 'upload-sent': {
+      const { file } = event;
+      return withUpload(
+        state,
+        event.id,
+        (item) =>
+          item.status.kind === 'sending'
+            ? { ...item, sent: item.size, status: { kind: 'sent', fileId: file.id } }
+            : null,
+        (files) => withSent(files, file),
+      );
+    }
+    case 'upload-failed':
+      return withUpload(state, event.id, (item) =>
+        item.status.kind === 'sending' ? { ...item, status: { kind: 'failed', failure: event.failure } } : null,
+      );
+    case 'upload-cancelled':
+      return withUpload(state, event.id, (item) =>
+        uploadPending(item) ? { ...item, sent: 0, status: { kind: 'cancelled' } } : null,
+      );
+    case 'upload-retry':
+      return withUpload(state, event.id, (item) =>
+        item.status.kind === 'failed' && uploadRetryable(item.status.failure)
+          ? { ...item, sent: 0, tries: item.tries + 1, status: { kind: 'waiting' } }
+          : null,
+      );
+    case 'uploads-cleared':
+      return view.step === 'connected' && !view.busy && view.uploads.some((item) => !uploadPending(item))
+        ? { saved, view: { ...view, uploads: view.uploads.filter(uploadPending) } }
+        : state;
     case 'closed':
       return signingIn(view) ||
         view.step === 'passphrase' ||

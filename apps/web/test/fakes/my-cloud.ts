@@ -1,6 +1,7 @@
-// Fakes for My Cloud's page tests (#698, #700): a Telegram connector whose sign-in the test drives step by step, a lock
-// that "encrypts" by wrapping, a server vault in memory, and the `memori` folder and the browser's download in memory.
-// Every call is recorded, so a test can prove what was sent where.
+// Fakes for My Cloud's page tests (#698, #700, #701): a Telegram connector whose sign-in the test drives step by step, a
+// lock that "encrypts" by wrapping, a server vault in memory, the `memori` folder and the browser's download in memory,
+// and uploads that the test can follow, hold, fail or cancel. Every call is recorded, so a test can prove what was sent
+// where.
 import { vi } from 'vitest';
 import type {
   DeviceDownload,
@@ -12,6 +13,7 @@ import type {
   SessionLock,
   TelegramCloud,
   TelegramConnector,
+  UploadOptions,
 } from '@/modules/my-cloud/application/ports';
 import type {
   ForgetSessionResult,
@@ -19,8 +21,9 @@ import type {
   SaveSessionResult,
   SessionVault,
 } from '@/modules/my-cloud/application/connect';
-import type { FilesCursor, FilesPage } from '@/modules/my-cloud/domain/files';
+import { type CloudFile, type FilesCursor, type FilesPage, fileKind } from '@/modules/my-cloud/domain/files';
 import { SaveError, type SaveFailure, copyName } from '@/modules/my-cloud/domain/saving';
+import { UploadError, type UploadFailure } from '@/modules/my-cloud/domain/upload';
 
 /** The session string the fake Telegram issues. */
 export const FAKE_SESSION = 'fake-telegram-session-string';
@@ -36,7 +39,44 @@ export function fakeCloud(session: string = FAKE_SESSION) {
     listFiles: vi.fn((_cursor: FilesCursor) => Promise.resolve<FilesPage>({ files: [], next: null })),
     /** An empty file by default; a test sets the bytes with `mockImplementation(download(…))`. */
     downloadFile: vi.fn(download([])),
+    /** Sends at once by default; a test holds, fails or follows it with `mockImplementation(upload(…))`. */
+    uploadFile: vi.fn(upload()),
   } satisfies TelegramCloud;
+}
+
+/** The id the next file sent to a fake cloud gets: above any a test lists, and new for each. */
+let nextSentId = 9000;
+
+/**
+ * An `uploadFile` that reports its progress in `parts` equal steps (the bytes sent so far), then resolves with the new
+ * file as the list shows it: a new id, the name it was sent under, the blob's size, its kind by the name. With `wait`,
+ * it waits on it before each part after the first, so a test can look at the progress, cancel, or leave; `failure`
+ * then rejects instead (an `UploadFailure` as an `UploadError`). It rejects with an `AbortError` once the signal aborts.
+ */
+export function upload({
+  wait,
+  failure,
+  parts = 2,
+}: { wait?: () => Promise<void>; failure?: UploadFailure | Error; parts?: number } = {}) {
+  return async (file: Blob, name: string, { signal, onProgress }: UploadOptions): Promise<CloudFile> => {
+    for (let part = 1; part <= parts; part += 1) {
+      if (part > 1 && wait) await wait();
+      if (signal.aborted) throw new DOMException('The upload was cancelled.', 'AbortError');
+      onProgress?.(Math.round((file.size * part) / parts));
+    }
+    if (wait && failure) await wait();
+    if (signal.aborted) throw new DOMException('The upload was cancelled.', 'AbortError');
+    if (failure) throw failure instanceof Error ? failure : new UploadError(failure);
+    nextSentId += 1;
+    return {
+      id: nextSentId,
+      name,
+      size: file.size,
+      mime: '',
+      kind: fileKind('document', name, ''),
+      date: '2026-12-14T10:00:00.000Z',
+    };
+  };
 }
 
 /** `text` as UTF-8 bytes. */

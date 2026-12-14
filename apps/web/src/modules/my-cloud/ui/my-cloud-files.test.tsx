@@ -1,15 +1,17 @@
 // @vitest-environment happy-dom
-// My Cloud's list of files (#699, #700): each state drawn from the page's files state, each file's icon named by its
-// kind, its name only ever text, the end of the list reading more, and nothing invented; each file's *Open*, its
-// progress and *Cancel*, what its row says after, and the `memori` line. No Telegram here: the state is given.
+// My Cloud's list of files (#699, #700, #701): each state drawn from the page's files state, each file's icon named by
+// its kind, its name only ever text, the end of the list reading more, and nothing invented; each file's *Open*, its
+// progress and *Cancel*, what its row says after, and the `memori` line; *Upload files*, the files on their way, and
+// the list taking files dropped on it. No Telegram here: the state is given.
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FIRST_FILES, FIRST_OPEN, type FilesState, type OpenState } from '../client/my-cloud-machine';
+import { FIRST_FILES, FIRST_OPEN, type FilesState, type OpenState, type UploadItem } from '../client/my-cloud-machine';
 import { type CloudFile, FILE_KINDS, type FileKind, formatSize } from '../domain/files';
 import { DEVICE_DOWNLOAD_MAX } from '../domain/saving';
-import { FILES, FILE_KIND_LABELS, MEMORI, OPEN, openProblemText, waitText } from './my-cloud-content';
+import { FILES, FILE_KIND_LABELS, MEMORI, OPEN, UPLOAD, openProblemText, waitText } from './my-cloud-content';
 import { CloudFiles, type FileOpening, fileDate } from './my-cloud-files';
+import type { FileUploading } from './my-cloud-uploads';
 
 const DATE = '2026-12-14T09:05:00Z';
 
@@ -36,12 +38,26 @@ function openingWith(open: Partial<OpenState> = {}, busy = false) {
   } satisfies FileOpening;
 }
 
-/** Renders the list with `files` and opening as `open` says, and spies for reading more and opening. */
-function draw(files: FilesState, open: Partial<OpenState> = {}, busy = false) {
+/** Uploading with nothing on its way, each action a spy. */
+function uploadingWith(more: Partial<FileUploading> = {}) {
+  return {
+    uploads: [],
+    busy: false,
+    onAdd: vi.fn(),
+    onCancel: vi.fn(),
+    onRetry: vi.fn(),
+    onClear: vi.fn(),
+    ...more,
+  } satisfies FileUploading;
+}
+
+/** Renders the list with `files`, opening as `open` says and `uploads` on their way, with spies for every action. */
+function draw(files: FilesState, open: Partial<OpenState> = {}, busy = false, uploads: readonly UploadItem[] = []) {
   const onMore = vi.fn();
   const opening = openingWith(open, busy);
-  const view = render(<CloudFiles files={files} onMore={onMore} opening={opening} />);
-  return { ...view, onMore, opening };
+  const uploading = uploadingWith({ busy, uploads });
+  const view = render(<CloudFiles files={files} onMore={onMore} opening={opening} uploading={uploading} />);
+  return { ...view, onMore, opening, uploading };
 }
 
 const list = () => screen.getByRole('list', { name: FILES.heading });
@@ -139,7 +155,7 @@ describe('My Cloud with no files (#699)', () => {
     const { container } = draw(listed([]));
     expect(screen.getByText(FILES.empty)).toBeInTheDocument();
     expect(screen.queryByRole('list')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([UPLOAD.button]);
     expect(container.querySelectorAll('li, time, [role="img"]')).toHaveLength(0);
     expect(screen.queryByText(FILES.end)).not.toBeInTheDocument();
   });
@@ -426,13 +442,17 @@ describe('the viewer from the list (#700)', () => {
   it('shows the opened file, and on close gives the focus back to that file’s Open', async () => {
     const onMore = vi.fn();
     const opening = openingWith({ viewing });
-    const view = render(<CloudFiles files={listed([file(2), file(1)])} onMore={onMore} opening={opening} />);
+    const uploading = uploadingWith();
+    const view = render(
+      <CloudFiles files={listed([file(2), file(1)])} onMore={onMore} opening={opening} uploading={uploading} />,
+    );
     opening.onCloseViewer.mockImplementation(() =>
       view.rerender(
         <CloudFiles
           files={listed([file(2), file(1)])}
           onMore={onMore}
           opening={{ ...opening, open: { ...opening.open, viewing: null } }}
+          uploading={uploading}
         />,
       ),
     );
@@ -442,5 +462,70 @@ describe('the viewer from the list (#700)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(opening.onCloseViewer).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(openButton('file-1.pdf')).toHaveFocus());
+  });
+});
+
+/** A drag carrying `files`, as the list reads it. */
+function carryingFiles(...files: File[]) {
+  return {
+    types: ['Files'],
+    items: files.map((dropped) => ({
+      kind: 'file',
+      getAsFile: () => dropped,
+      webkitGetAsEntry: () => ({ isDirectory: false, name: dropped.name }),
+    })),
+    files,
+  };
+}
+
+describe('uploading on the list (#701)', () => {
+  it('offers Upload files above the list, and says files can be dropped; the empty list says it too', () => {
+    draw(listed([]));
+    const region = screen.getByRole('region', { name: FILES.heading });
+    expect(within(region).getByRole('button', { name: UPLOAD.button })).toBeInTheDocument();
+    expect(within(region).getByText(UPLOAD.dropHint)).toBeInTheDocument();
+    expect(within(region).getByText(UPLOAD.empty)).toBeInTheDocument();
+  });
+
+  it('shows the files on their way above the files', () => {
+    draw(listed([file(1)]), {}, false, [
+      { id: 1, name: 'notes.txt', size: 10, sent: 5, tries: 1, status: { kind: 'sending' } },
+    ]);
+    const uploads = screen.getByRole('list', { name: UPLOAD.list });
+    expect(within(uploads).getByText('notes.txt')).toBeInTheDocument();
+    expect(uploads.compareDocumentPosition(list()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('takes files dropped anywhere on the list, and shows it takes them while they are dragged over it', () => {
+    const { uploading } = draw(listed([file(2), file(1)]));
+    const region = screen.getByRole('region', { name: FILES.heading });
+    const photo = new File(['png'], 'photo.png');
+    const drag = carryingFiles(photo);
+    fireEvent.dragEnter(within(list()).getByText('file-1.pdf'), { dataTransfer: drag });
+    expect(region).toHaveAttribute('data-dropping', 'true');
+    expect(within(region).getByText(UPLOAD.dropping)).toBeInTheDocument();
+    expect(fireEvent.drop(within(list()).getByText('file-1.pdf'), { dataTransfer: drag })).toBe(false);
+    expect(uploading.onAdd).toHaveBeenCalledExactlyOnceWith([{ kind: 'file', file: photo }]);
+    expect(region).not.toHaveAttribute('data-dropping');
+    expect(within(region).getByText(UPLOAD.dropHint)).toBeInTheDocument();
+  });
+
+  it('takes nothing dropped while the page disconnects', () => {
+    const { uploading } = draw(listed([file(1)]), {}, true);
+    const region = screen.getByRole('region', { name: FILES.heading });
+    const drag = carryingFiles(new File(['png'], 'photo.png'));
+    fireEvent.dragEnter(region, { dataTransfer: drag });
+    expect(region).not.toHaveAttribute('data-dropping');
+    fireEvent.drop(region, { dataTransfer: drag });
+    expect(uploading.onAdd).not.toHaveBeenCalled();
+  });
+
+  it('Clear finished gives the focus to Upload files, as its button goes with the files it cleared', async () => {
+    const { uploading } = draw(listed([file(1)]), {}, false, [
+      { id: 1, name: 'notes.txt', size: 10, sent: 10, tries: 1, status: { kind: 'sent', fileId: 9 } },
+    ]);
+    await userEvent.click(screen.getByRole('button', { name: UPLOAD.clear }));
+    expect(uploading.onClear).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: UPLOAD.button })).toHaveFocus();
   });
 });

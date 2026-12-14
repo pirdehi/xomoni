@@ -47,6 +47,14 @@ export function fromBase64(base64: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
+/** Encodes bytes as base64 (standard alphabet), as `btoa` writes it; `fromBase64` reads it back. */
+export function toBase64(bytes: Uint8Array): string {
+  let binary = '';
+  // In slices, as a call takes only so many arguments.
+  for (let at = 0; at < bytes.length; at += 0x8000) binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
+  return btoa(binary);
+}
+
 /** Part of a file: `length` bytes, of which `fill` writes `count` from `from` into `out` at `at`. */
 interface Segment {
   length: number;

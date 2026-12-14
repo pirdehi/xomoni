@@ -5,7 +5,14 @@ import { PASSPHRASE_MAX, PASSPHRASE_MIN, type PassphraseProblem } from '../domai
 import { UNLOCKS_PER_HOUR } from '../domain/limits';
 import { type FileKind, formatSize } from '../domain/files';
 import { MEMORI_FOLDER, TEXT_PREVIEW_MAX } from '../domain/saving';
-import type { FileProblem, MyCloudNotice, SaveProblem, UnlockFormProblem } from '../client/my-cloud-machine';
+import type {
+  FileProblem,
+  MyCloudNotice,
+  SaveProblem,
+  UnlockFormProblem,
+  UploadItemFailure,
+  UploadRefusalReason,
+} from '../client/my-cloud-machine';
 
 /** The page's title: Xomoni's own name for the place, never Telegram's (the Telegram API's terms, 2.3). */
 export const MY_CLOUD_TITLE = 'My Cloud';
@@ -283,3 +290,65 @@ export const VIEWER = {
   badPicture: 'This browser can’t show this picture.',
   textCut: `This shows the first ${formatSize(TEXT_PREVIEW_MAX)} of the file.`,
 } as const;
+
+/** Uploading files from the computer to Saved Messages (#701): *Upload files*, dropping, and each file on its way. */
+export const UPLOAD = {
+  button: 'Upload files',
+  dropHint: 'You can also drop files on this list.',
+  /** Said in place of the hint while files are dragged over the list. */
+  dropping: 'Drop the files here to upload them to your Saved Messages.',
+  /** The empty list's line: it offers *Upload files*, and says files can be dropped there. */
+  empty: 'Choose Upload files, or drop files here, to send them from this computer to your Saved Messages.',
+  list: 'Uploads',
+  waiting: 'Waiting…',
+  /** The progress bar's accessible name. */
+  sending: (name: string) => `Sending ${name}`,
+  /** How much is sent, shown beside the progress bar and read as its value. */
+  progress: (sent: number, size: number) => `${formatSize(sent)} of ${formatSize(size)}`,
+  /** The live region while a file is sent, in steps of ten. */
+  sendingStatus: (name: string, percent: number) => `Sending ${name}: ${String(percent)}%`,
+  sent: 'Sent to your Saved Messages.',
+  cancelled: 'Cancelled. Nothing was sent.',
+  cancel: 'Cancel',
+  /** *Cancel*'s accessible name, which starts with the word it shows. */
+  cancelLabel: (name: string) => `Cancel ${name}`,
+  retry: 'Try again',
+  /** *Try again*'s accessible name, which starts with the words it shows. */
+  retryLabel: (name: string) => `Try again ${name}`,
+  clear: 'Clear finished',
+  /** One line the live log says when a file is done: its name and what became of it. */
+  result: (name: string, text: string) => `${name}: ${text}`,
+  /**
+   * Asked before a link to another page of the site is followed while a file is sent or waits; *OK* leaves, *Cancel*
+   * stays. The browser's own question, on a reload or a close, has the browser's words: no page can set them.
+   */
+  leave: 'Leave My Cloud? The files still on their way to your Saved Messages won’t be sent.',
+} as const;
+
+/** Why a file was refused before a byte of it was sent (#701), and what the person can do instead. */
+export function uploadRefusalText(refusal: UploadRefusalReason): string {
+  switch (refusal.reason) {
+    case 'empty':
+      return 'This file is empty. Telegram keeps no empty file, so it wasn’t sent.';
+    case 'too-large':
+      return refusal.premium
+        ? 'This file is too large. Telegram takes files of up to 4 GB, so it wasn’t sent.'
+        : 'This file is too large. Telegram takes files of up to 2 GB, or 4 GB with Telegram Premium, so it wasn’t sent.';
+    case 'folder':
+      return 'This is a folder. Choose the files inside it to upload them.';
+  }
+}
+
+/** Why a file didn't finish sending (#701), and what the person can do next. */
+export function uploadFailureText(failure: UploadItemFailure): string {
+  switch (failure.kind) {
+    case 'network':
+      return 'The upload broke off. Check your internet connection and try again. Nothing was sent.';
+    case 'flood':
+      return `Telegram asks to wait ${waitText(failure.waitSeconds)} before My Cloud sends this file. Nothing was sent; try again after that.`;
+    case 'refused':
+      return 'Telegram refused this file, so it wasn’t sent.';
+    case 'unreadable':
+      return 'The browser couldn’t read this file from your computer, so it wasn’t sent. It may have been moved, changed or deleted.';
+  }
+}

@@ -9,7 +9,10 @@
 // the state only: locking, disconnecting or leaving stops the reading, and a page that arrives late is let go of.
 // Opening a file (#700) saves it to the person's `memori` folder, one file at a time, then shows it: the folder
 // picker, or the browser asking for access again, opens first thing in the person's click, as the browser requires.
-// Locking, disconnecting or leaving cancels a save under way.
+// Locking, disconnecting or leaving cancels a save under way. Uploading (#701) sends the files the person chose or
+// dropped, one at a time and in order, each refused before a byte is sent when Telegram wouldn't take it; the files'
+// bytes stay in a ref, read from the disk only as they are sent. Locking, disconnecting or leaving cancels the file
+// being sent and lets go of those waiting.
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 import {
   type SessionVault,
@@ -22,6 +25,7 @@ import {
 } from '../application/connect';
 import { readFilesPage } from '../application/files';
 import { currentFolder, folderAnswer, openCloudFile } from '../application/open-file';
+import { type UploadOutcome, uploadCloudFile } from '../application/upload';
 import type {
   DeviceDownload,
   MemoriFolder,
@@ -32,7 +36,15 @@ import type {
 } from '../application/ports';
 import type { CloudFile, FilesCursor } from '../domain/files';
 import type { MyCloudConnection } from '../domain/settings';
-import { type MyCloudState, initialMyCloudState, myCloudReducer } from './my-cloud-machine';
+import { uploadMaxBytes, uploadName } from '../domain/upload';
+import {
+  type MyCloudState,
+  type UploadAdded,
+  initialMyCloudState,
+  myCloudReducer,
+  uploadRefusal,
+  uploadRetryable,
+} from './my-cloud-machine';
 
 export type { SessionVault } from '../application/connect';
 
@@ -49,6 +61,9 @@ export interface MyCloudServices {
   /** The browser's own download, where it keeps no folder. */
   device: DeviceDownload;
 }
+
+/** What the person chose or dropped to upload: a file, or a folder (refused: folders come with #702). */
+export type UploadPick = { kind: 'file'; file: File } | { kind: 'folder'; name: string };
 
 /** What the page can do, step by step, and where it is. */
 export interface MyCloudControls {
@@ -89,6 +104,18 @@ export interface MyCloudControls {
   changeFolder: () => void;
   /** *Allow access*: asks the browser for access to the remembered folder again, straight from the click. */
   allowFolder: () => void;
+  /**
+   * Uploads the files the person chose (*Upload files*) or dropped on the list, after those already waiting: each is
+   * refused at once when it is empty, over the account's limit or a folder, else it waits its turn. One file is sent
+   * at a time. Does nothing unless connected.
+   */
+  addUploads: (picks: readonly UploadPick[]) => void;
+  /** *Cancel* on file `id`: stops it while it is sent, or takes it from the line while it waits. Nothing of it stays. */
+  cancelUpload: (id: number) => void;
+  /** *Try again* on file `id` after it broke off or Telegram asked to wait: it waits its turn again. */
+  retryUpload: (id: number) => void;
+  /** Clears the uploads that are done (sent, refused, failed or cancelled) from the page. */
+  clearUploads: () => void;
 }
 
 /** The connection this page has open, and whether its session is kept (so leaving closes it rather than ending it). */
@@ -107,6 +134,54 @@ interface FilesReading {
 /** The reading of a connection just opened: from the newest file. */
 function freshReading(): FilesReading {
   return { next: null, done: false, reading: false };
+}
+
+/** A file to send: its bytes, read from the disk only as they are sent, and its own name. */
+interface UploadJob {
+  readonly id: number;
+  readonly file: Blob;
+  readonly name: string;
+}
+
+/**
+ * The uploads of the connection open now: the files waiting their turn (by id, in order), each file that may still be
+ * sent (waiting, being sent, or failed with *Try again*), the one being sent, and whether the account has Telegram
+ * Premium (null until Telegram says). Replaced, not changed, when the page lets go, so nothing more is sent after
+ * locking, disconnecting or leaving.
+ */
+interface UploadQueue {
+  readonly waiting: number[];
+  readonly jobs: Map<number, UploadJob>;
+  sending: { id: number; controller: AbortController } | null;
+  running: boolean;
+  premium: boolean | null;
+  asking: Promise<boolean | null> | null;
+}
+
+/** The uploads of a connection just opened: none. */
+function freshUploads(): UploadQueue {
+  return { waiting: [], jobs: new Map(), sending: null, running: false, premium: null, asking: null };
+}
+
+/**
+ * Whether the account has Telegram Premium, which sets its upload limit: asked once per connection, and asked again
+ * only after Telegram couldn't say (null).
+ */
+function premiumOf(queue: UploadQueue, cloud: TelegramCloud): Promise<boolean | null> {
+  if (queue.premium !== null) return Promise.resolve(queue.premium);
+  queue.asking ??= cloud
+    .account()
+    .then(
+      ({ premium }) => {
+        queue.premium = premium;
+        return premium;
+      },
+      () => null,
+    )
+    .finally(() => {
+      queue.asking = null;
+    });
+  return queue.asking;
 }
 
 /** Waits for the person's cloud password; `reject` when they cancel. */
@@ -155,6 +230,9 @@ export function useMyCloud({
   const saving = useRef<AbortController | null>(null);
   // Bumped each time the person is asked for the folder, so the first look-up answering late doesn't undo the answer.
   const folderAsks = useRef(0);
+  // The files to upload, replaced when the page lets go; and the next upload's id, new for each file on the page.
+  const uploads = useRef<UploadQueue>(freshUploads());
+  const uploadIds = useRef(0);
 
   const loadConnector = useCallback(async () => {
     connector.current ??= services.loadConnector().catch(() => null);
@@ -175,6 +253,8 @@ export function useMyCloud({
     reading.current = freshReading();
     saving.current?.abort();
     saving.current = null;
+    uploads.current.sending?.controller.abort();
+    uploads.current = freshUploads();
   }, []);
 
   const moreFiles = useCallback(async () => {
@@ -269,6 +349,7 @@ export function useMyCloud({
         current.kept = true;
         dispatch({ type: 'saved' });
         void moreFiles();
+        void premiumOf(uploads.current, current.cloud);
       } else dispatch({ type: 'save-failed', problem: outcome.problem });
     },
     [moreFiles, services, userId],
@@ -293,6 +374,7 @@ export function useMyCloud({
         open.current = { cloud: outcome.cloud, kept: true };
         dispatch({ type: 'unlocked' });
         void moreFiles();
+        void premiumOf(uploads.current, outcome.cloud);
       } else dispatch({ type: 'unlock-failed', problem: outcome.problem });
     },
     [loadConnector, moreFiles, services, userId],
@@ -307,11 +389,13 @@ export function useMyCloud({
     const current = open.current;
     if (!current) return;
     open.current = null;
-    // The reading and the saving stop: a page or a file still on its way is let go of.
+    // The reading, the saving and the uploads stop: a page or a file still on its way is let go of.
     generation.current += 1;
     reading.current = freshReading();
     saving.current?.abort();
     saving.current = null;
+    uploads.current.sending?.controller.abort();
+    uploads.current = freshUploads();
     dispatch({ type: 'disconnect-start' });
     const outcome = await disconnectCloud(services.vault, current.cloud);
     loggedOut.current = outcome.loggedOut;
@@ -410,6 +494,134 @@ export function useMyCloud({
     void askFolder(services.folder.allow());
   }, [askFolder, services]);
 
+  /**
+   * Sends file `job` of `queue` and says what it came to: sent (at the top of the list), refused, failed or cancelled.
+   * The account's limit is asked first for a file over 2 GB, if Telegram hasn't said it yet. Resolves `ended` when
+   * Telegram ended the session, which ends the uploads with the connection.
+   */
+  const sendUpload = useCallback(
+    async (queue: UploadQueue, cloud: TelegramCloud, job: UploadJob): Promise<'ended' | null> => {
+      const { id, file, name } = job;
+      const controller = new AbortController();
+      queue.sending = { id, controller };
+      dispatch({ type: 'upload-start', id });
+      const premium = file.size > uploadMaxBytes(false) ? await premiumOf(queue, cloud) : false;
+      let outcome: UploadOutcome;
+      if (controller.signal.aborted) outcome = { kind: 'cancelled' };
+      else if (premium === null) outcome = { kind: 'failed', failure: { kind: 'network' } };
+      else {
+        outcome = await uploadCloudFile(cloud, file, name, {
+          premium,
+          signal: controller.signal,
+          onProgress: (sent) => {
+            if (queue === uploads.current) dispatch({ type: 'upload-progress', id, sent });
+          },
+        });
+      }
+      queue.sending = null;
+      if (queue !== uploads.current) return null;
+      if (outcome.kind === 'failed') {
+        const { failure } = outcome;
+        if (failure.kind === 'session-ended') {
+          await sessionEnded();
+          return 'ended';
+        }
+        // A file that broke off, or that Telegram asked to wait for, is kept for *Try again*.
+        if (!uploadRetryable(failure)) queue.jobs.delete(id);
+        dispatch({ type: 'upload-failed', id, failure });
+        return null;
+      }
+      queue.jobs.delete(id);
+      if (outcome.kind === 'sent') dispatch({ type: 'upload-sent', id, file: outcome.file });
+      else if (outcome.kind === 'cancelled') dispatch({ type: 'upload-cancelled', id });
+      else {
+        const { refusal } = outcome;
+        dispatch({
+          type: 'upload-refused',
+          id,
+          refusal: refusal === 'empty' ? { reason: 'empty' } : { reason: 'too-large', premium: premium === true },
+        });
+      }
+      return null;
+    },
+    [sessionEnded],
+  );
+
+  /** Sends the files waiting in `queue`, one at a time and in order, until none is left or the page lets go of them. */
+  const sendUploads = useCallback(
+    async (queue: UploadQueue, cloud: TelegramCloud) => {
+      if (queue.running) return;
+      queue.running = true;
+      try {
+        for (let id = queue.waiting.shift(); id !== undefined; id = queue.waiting.shift()) {
+          if (queue !== uploads.current) return;
+          const job = queue.jobs.get(id);
+          if (job && (await sendUpload(queue, cloud, job)) === 'ended') return;
+        }
+      } finally {
+        queue.running = false;
+      }
+    },
+    [sendUpload],
+  );
+
+  const addUploads = useCallback(
+    (picks: readonly UploadPick[]) => {
+      const current = open.current;
+      if (!current?.kept || picks.length === 0) return;
+      const queue = uploads.current;
+      const items = picks.map((pick): UploadAdded => {
+        uploadIds.current += 1;
+        const id = uploadIds.current;
+        if (pick.kind === 'folder') return { id, name: uploadName(pick.name), size: 0, refusal: { reason: 'folder' } };
+        const { file } = pick;
+        const refusal = uploadRefusal(file.size, queue.premium);
+        if (!refusal) {
+          queue.jobs.set(id, { id, file, name: file.name });
+          queue.waiting.push(id);
+        }
+        return { id, name: uploadName(file.name), size: file.size, refusal };
+      });
+      dispatch({ type: 'uploads-added', items });
+      void sendUploads(queue, current.cloud);
+    },
+    [sendUploads],
+  );
+
+  const cancelUpload = useCallback((id: number) => {
+    const queue = uploads.current;
+    // The file being sent stops at its next part; what it came to is said once it stopped (or finished after all).
+    if (queue.sending?.id === id) {
+      queue.sending.controller.abort();
+      return;
+    }
+    const at = queue.waiting.indexOf(id);
+    if (at === -1) return;
+    queue.waiting.splice(at, 1);
+    queue.jobs.delete(id);
+    dispatch({ type: 'upload-cancelled', id });
+  }, []);
+
+  const retryUpload = useCallback(
+    (id: number) => {
+      const current = open.current;
+      const queue = uploads.current;
+      if (!current?.kept || !queue.jobs.has(id) || queue.sending?.id === id || queue.waiting.includes(id)) return;
+      queue.waiting.push(id);
+      dispatch({ type: 'upload-retry', id });
+      void sendUploads(queue, current.cloud);
+    },
+    [sendUploads],
+  );
+
+  const clearUploads = useCallback(() => {
+    const queue = uploads.current;
+    for (const id of [...queue.jobs.keys()]) {
+      if (queue.sending?.id !== id && !queue.waiting.includes(id)) queue.jobs.delete(id);
+    }
+    dispatch({ type: 'uploads-cleared' });
+  }, []);
+
   // Once connected, the folder this browser remembers, if any: until it is known, *Open* waits.
   const connectedNow = state.view.step === 'connected';
   useEffect(() => {
@@ -450,5 +662,9 @@ export function useMyCloud({
     closeViewer,
     changeFolder,
     allowFolder,
+    addUploads,
+    cancelUpload,
+    retryUpload,
+    clearUploads,
   };
 }

@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
-// My Cloud's hook (#698, #699, #700): the effects behind the state machine, on fakes. The page's tests
+// My Cloud's hook (#698, #699, #700, #701): the effects behind the state machine, on fakes. The page's tests
 // (`ui/my-cloud.test.tsx`) walk every step through the screen; these check what the screen can't reach: calls out of
-// turn change nothing, the folder is asked for first thing in the click, and late answers are let go of.
+// turn change nothing, the folder is asked for first thing in the click, late answers are let go of, and uploads go
+// one at a time, in order, refused before a byte is sent when Telegram wouldn't take them.
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -15,12 +16,14 @@ import {
   fakeFolder,
   fakeLock,
   fakeVault,
+  upload,
 } from '@test/fakes/my-cloud';
 import type { MemoriState } from '../application/ports';
 import { type CloudFile, type FilesPage, ListFilesError } from '../domain/files';
 import { SaveError } from '../domain/saving';
-import type { FilesState, OpenState } from './my-cloud-machine';
-import { type MyCloudControls, type MyCloudServices, useMyCloud } from './use-my-cloud';
+import { uploadMaxBytes } from '../domain/upload';
+import type { FilesState, OpenState, UploadItem } from './my-cloud-machine';
+import { type MyCloudControls, type MyCloudServices, type UploadPick, useMyCloud } from './use-my-cloud';
 
 const USER = 'user-ana';
 const LIVE = { mode: 'live', apiId: 12345, apiHash: 'a'.repeat(32) } as const;
@@ -594,5 +597,315 @@ describe('My Cloud’s hook: opening files (#700)', () => {
     await waitFor(() => expect(openOf(page.hook.result.current).memori).toEqual({ kind: 'ready', name: 'memori' }));
     await act(async () => answer({ kind: 'none' }));
     expect(openOf(page.hook.result.current).memori).toEqual({ kind: 'ready', name: 'memori' });
+  });
+});
+
+/** The uploads of the hook's state, which must be connected. */
+function uploadsOf(controls: MyCloudControls): readonly UploadItem[] {
+  const { view } = controls.state;
+  if (view.step !== 'connected') throw new Error(`not connected: ${view.step}`);
+  return view.uploads;
+}
+
+/** Where each upload is, by name. */
+function statuses(controls: MyCloudControls): Record<string, UploadItem['status']> {
+  return Object.fromEntries(uploadsOf(controls).map((item) => [item.name, item.status]));
+}
+
+/** A file from the computer named `name`, holding `text`, or of `size` bytes (its bytes never made). */
+function picked(name: string, text = `the bytes of ${name}`, size?: number): UploadPick {
+  const file = new File([text], name, { type: 'text/plain' });
+  if (size !== undefined) Object.defineProperty(file, 'size', { value: size });
+  return { kind: 'file', file };
+}
+
+/** The hook connected onto `cloud`, its first page listed: one file. */
+async function connectedTo(cloud: FakeCloud = fakeCloud()) {
+  const page = await setup(true);
+  cloud.listFiles.mockResolvedValueOnce({ files: [file(1)], next: null });
+  page.telegram.resumeWith({ ok: true, cloud });
+  await act(() => page.hook.result.current.unlock('a passphrase'));
+  await waitFor(() => expect(filesOf(page.hook.result.current).loaded).toBe(true));
+  return { ...page, cloud };
+}
+
+/** An upload the test holds before each part after the first, until it lets it go on with `go`. */
+function heldUpload() {
+  let gate = deferred<undefined>();
+  return {
+    send: upload({ wait: () => gate.promise }),
+    go: () => {
+      gate.resolve(undefined);
+      gate = deferred<undefined>();
+    },
+  };
+}
+
+describe('My Cloud’s hook: uploading (#701)', () => {
+  it('asks Telegram once whether the account has Premium, then sends a file under its name to the top of the list', async () => {
+    const { hook, cloud } = await connectedTo();
+    expect(cloud.account).toHaveBeenCalledTimes(1);
+    const pick = picked('Brand book.pdf');
+    act(() => hook.result.current.addUploads([pick]));
+    await waitFor(() => expect(statuses(hook.result.current)['Brand book.pdf']?.kind).toBe('sent'));
+    expect(cloud.uploadFile).toHaveBeenCalledExactlyOnceWith(
+      pick.kind === 'file' ? pick.file : null,
+      'Brand book.pdf',
+      expect.objectContaining({ signal: expect.any(AbortSignal) as AbortSignal }),
+    );
+    expect(filesOf(hook.result.current).files.map((listed) => listed.name)).toEqual(['Brand book.pdf', 'f1.txt']);
+    expect(uploadsOf(hook.result.current)[0]).toMatchObject({ sent: pick.kind === 'file' ? pick.file.size : 0 });
+    expect(cloud.account).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps only names and sizes in the state, never the files themselves', async () => {
+    const { hook } = await connectedTo();
+    act(() => hook.result.current.addUploads([picked('a.txt'), picked('b.txt')]));
+    await waitFor(() => expect(statuses(hook.result.current)['b.txt']?.kind).toBe('sent'));
+    for (const item of uploadsOf(hook.result.current))
+      expect(Object.values(item).some((value) => value instanceof Blob)).toBe(false);
+  });
+
+  it('sends one file at a time, in the order chosen, with the progress of the one being sent', async () => {
+    const cloud = fakeCloud();
+    const held = heldUpload();
+    cloud.uploadFile.mockImplementation(held.send);
+    const { hook } = await connectedTo(cloud);
+    act(() => hook.result.current.addUploads([picked('one.txt', 'x'.repeat(10)), picked('two.txt')]));
+    await waitFor(() => expect(uploadsOf(hook.result.current)[0]).toMatchObject({ sent: 5 }));
+    expect(statuses(hook.result.current)).toEqual({ 'one.txt': { kind: 'sending' }, 'two.txt': { kind: 'waiting' } });
+    expect(cloud.uploadFile).toHaveBeenCalledTimes(1);
+    act(() => held.go());
+    await waitFor(() => expect(cloud.uploadFile).toHaveBeenCalledTimes(2));
+    expect(cloud.uploadFile.mock.calls[1]?.[1]).toBe('two.txt');
+    act(() => held.go());
+    await waitFor(() => expect(statuses(hook.result.current)['two.txt']?.kind).toBe('sent'));
+    expect(filesOf(hook.result.current).files.map((listed) => listed.name)).toEqual(['two.txt', 'one.txt', 'f1.txt']);
+  });
+
+  it('refuses an empty file, a folder and a file over 2 GB at once, sending nothing of them, and sends the rest', async () => {
+    const { hook, cloud } = await connectedTo();
+    act(() =>
+      hook.result.current.addUploads([
+        picked('empty.txt', ''),
+        { kind: 'folder', name: 'Photos' },
+        picked('film.mp4', 'x', uploadMaxBytes(false) + 1),
+        picked('notes.txt'),
+      ]),
+    );
+    expect(statuses(hook.result.current)).toMatchObject({
+      'empty.txt': { kind: 'refused', refusal: { reason: 'empty' } },
+      Photos: { kind: 'refused', refusal: { reason: 'folder' } },
+      'film.mp4': { kind: 'refused', refusal: { reason: 'too-large', premium: false } },
+    });
+    await waitFor(() => expect(statuses(hook.result.current)['notes.txt']?.kind).toBe('sent'));
+    expect(cloud.uploadFile).toHaveBeenCalledExactlyOnceWith(expect.any(File), 'notes.txt', expect.anything());
+  });
+
+  it('with Premium, sends a file over 2 GB and refuses one over 4 GB, saying the 4 GB limit', async () => {
+    const cloud = fakeCloud();
+    cloud.account.mockResolvedValue({ premium: true });
+    const { hook } = await connectedTo(cloud);
+    await waitFor(() => expect(cloud.account).toHaveBeenCalled());
+    act(() =>
+      hook.result.current.addUploads([
+        picked('big.mov', 'x', uploadMaxBytes(false) + 1),
+        picked('huge.mov', 'x', uploadMaxBytes(true) + 1),
+      ]),
+    );
+    expect(statuses(hook.result.current)['huge.mov']).toEqual({
+      kind: 'refused',
+      refusal: { reason: 'too-large', premium: true },
+    });
+    await waitFor(() => expect(statuses(hook.result.current)['big.mov']?.kind).toBe('sent'));
+    expect(cloud.uploadFile).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks the account again at its turn for a file over 2 GB, and says the upload broke off if Telegram still can’t say', async () => {
+    const cloud = fakeCloud();
+    cloud.account.mockRejectedValue(new Error('unreachable'));
+    const { hook } = await connectedTo(cloud);
+    act(() => hook.result.current.addUploads([picked('big.mov', 'x', uploadMaxBytes(false) + 1), picked('small.txt')]));
+    await waitFor(() => expect(statuses(hook.result.current)['small.txt']?.kind).toBe('sent'));
+    expect(statuses(hook.result.current)['big.mov']).toEqual({ kind: 'failed', failure: { kind: 'network' } });
+    expect(cloud.uploadFile).toHaveBeenCalledTimes(1);
+    // Telegram answers now: Try again asks once more, and the file goes.
+    cloud.account.mockResolvedValue({ premium: true });
+    const id = uploadsOf(hook.result.current)[0]?.id ?? 0;
+    act(() => hook.result.current.retryUpload(id));
+    await waitFor(() => expect(statuses(hook.result.current)['big.mov']?.kind).toBe('sent'));
+    expect(cloud.account).toHaveBeenCalledTimes(3);
+  });
+
+  it('sends the name uploadName gives: no hidden direction or zero-width characters, and never the index’s', async () => {
+    const { hook, cloud } = await connectedTo();
+    act(() =>
+      hook.result.current.addUploads([picked('photo\u202E\u200Bgpj.exe'), picked('xomoni-my-cloud.json', '{}')]),
+    );
+    await waitFor(() => expect(cloud.uploadFile).toHaveBeenCalledTimes(2));
+    expect(uploadsOf(hook.result.current).map((item) => item.name)).toEqual([
+      'photogpj.exe',
+      'xomoni-my-cloud (2).json',
+    ]);
+    expect(cloud.uploadFile.mock.calls.map((call) => call[1])).toEqual(['photogpj.exe', 'xomoni-my-cloud (2).json']);
+  });
+
+  it('Cancel stops the file being sent: nothing of it is listed, and the waiting one goes next', async () => {
+    const cloud = fakeCloud();
+    const held = heldUpload();
+    cloud.uploadFile.mockImplementation(held.send);
+    const { hook } = await connectedTo(cloud);
+    act(() => hook.result.current.addUploads([picked('one.txt'), picked('two.txt')]));
+    await waitFor(() => expect(statuses(hook.result.current)['one.txt']?.kind).toBe('sending'));
+    const [one] = uploadsOf(hook.result.current);
+    act(() => hook.result.current.cancelUpload(one?.id ?? 0));
+    const signal = cloud.uploadFile.mock.calls[0]?.[2].signal;
+    expect(signal?.aborted).toBe(true);
+    act(() => held.go());
+    await waitFor(() => expect(statuses(hook.result.current)['one.txt']).toEqual({ kind: 'cancelled' }));
+    await waitFor(() => expect(cloud.uploadFile).toHaveBeenCalledTimes(2));
+    act(() => held.go());
+    await waitFor(() => expect(statuses(hook.result.current)['two.txt']?.kind).toBe('sent'));
+    expect(filesOf(hook.result.current).files.map((listed) => listed.name)).toEqual(['two.txt', 'f1.txt']);
+  });
+
+  it('Cancel on a waiting file takes it from the line: it is never sent', async () => {
+    const cloud = fakeCloud();
+    const held = heldUpload();
+    cloud.uploadFile.mockImplementation(held.send);
+    const { hook } = await connectedTo(cloud);
+    act(() => hook.result.current.addUploads([picked('one.txt'), picked('two.txt')]));
+    await waitFor(() => expect(statuses(hook.result.current)['one.txt']?.kind).toBe('sending'));
+    act(() => hook.result.current.cancelUpload(uploadsOf(hook.result.current)[1]?.id ?? 0));
+    expect(statuses(hook.result.current)['two.txt']).toEqual({ kind: 'cancelled' });
+    act(() => held.go());
+    await waitFor(() => expect(statuses(hook.result.current)['one.txt']?.kind).toBe('sent'));
+    expect(cloud.uploadFile).toHaveBeenCalledTimes(1);
+    // A cancel for a file done, or none, changes nothing.
+    const before = hook.result.current.state;
+    act(() => hook.result.current.cancelUpload(uploadsOf(hook.result.current)[0]?.id ?? 0));
+    act(() => hook.result.current.cancelUpload(99));
+    expect(hook.result.current.state).toBe(before);
+  });
+
+  it('says why a file broke off, and Try again sends it again whole', async () => {
+    const cloud = fakeCloud();
+    cloud.uploadFile.mockImplementationOnce(upload({ failure: { kind: 'network' } }));
+    const { hook } = await connectedTo(cloud);
+    const pick = picked('report.pdf');
+    act(() => hook.result.current.addUploads([pick]));
+    await waitFor(() =>
+      expect(statuses(hook.result.current)['report.pdf']).toEqual({ kind: 'failed', failure: { kind: 'network' } }),
+    );
+    expect(filesOf(hook.result.current).files.map((listed) => listed.name)).toEqual(['f1.txt']);
+    act(() => hook.result.current.retryUpload(uploadsOf(hook.result.current)[0]?.id ?? 0));
+    await waitFor(() => expect(statuses(hook.result.current)['report.pdf']?.kind).toBe('sent'));
+    expect(cloud.uploadFile).toHaveBeenCalledTimes(2);
+    expect(cloud.uploadFile.mock.calls[1]?.[0]).toBe(pick.kind === 'file' ? pick.file : null);
+    expect(uploadsOf(hook.result.current)[0]?.tries).toBe(2);
+  });
+
+  it('says how long Telegram asked to wait, and keeps the file for Try again', async () => {
+    const cloud = fakeCloud();
+    cloud.uploadFile.mockImplementationOnce(upload({ failure: { kind: 'flood', waitSeconds: 120 } }));
+    const { hook } = await connectedTo(cloud);
+    act(() => hook.result.current.addUploads([picked('a.txt')]));
+    await waitFor(() =>
+      expect(statuses(hook.result.current)['a.txt']).toEqual({
+        kind: 'failed',
+        failure: { kind: 'flood', waitSeconds: 120 },
+      }),
+    );
+    act(() => hook.result.current.retryUpload(uploadsOf(hook.result.current)[0]?.id ?? 0));
+    await waitFor(() => expect(statuses(hook.result.current)['a.txt']?.kind).toBe('sent'));
+  });
+
+  it('a file Telegram refused or the browser couldn’t read can’t be tried again, and the next one still goes', async () => {
+    const cloud = fakeCloud();
+    cloud.uploadFile
+      .mockImplementationOnce(upload({ failure: { kind: 'unreadable' } }))
+      .mockImplementationOnce(upload({ failure: { kind: 'refused' } }));
+    const { hook } = await connectedTo(cloud);
+    act(() => hook.result.current.addUploads([picked('gone.txt'), picked('odd.bin'), picked('next.txt')]));
+    await waitFor(() => expect(statuses(hook.result.current)['next.txt']?.kind).toBe('sent'));
+    expect(statuses(hook.result.current)).toMatchObject({
+      'gone.txt': { kind: 'failed', failure: { kind: 'unreadable' } },
+      'odd.bin': { kind: 'failed', failure: { kind: 'refused' } },
+    });
+    for (const item of uploadsOf(hook.result.current)) act(() => hook.result.current.retryUpload(item.id));
+    expect(cloud.uploadFile).toHaveBeenCalledTimes(3);
+  });
+
+  it('when Telegram ended the session while sending: the copy is deleted, nothing more is sent', async () => {
+    const cloud = fakeCloud();
+    cloud.uploadFile.mockImplementationOnce(upload({ failure: { kind: 'session-ended' } }));
+    const { hook, vault, state } = await connectedTo(cloud);
+    act(() => hook.result.current.addUploads([picked('one.txt'), picked('two.txt')]));
+    await waitFor(() => expect(hook.result.current.state.view).toEqual({ step: 'intro', notice: 'ended' }));
+    expect(vault.forget).toHaveBeenCalledTimes(1);
+    expect(state.envelope).toBeNull();
+    expect(cloud.uploadFile).toHaveBeenCalledTimes(1);
+  });
+
+  it('Lock while a file is sent cancels it and lets go of the waiting ones: unlocked again, nothing is sent', async () => {
+    const cloud = fakeCloud();
+    const held = heldUpload();
+    cloud.uploadFile.mockImplementation(held.send);
+    const { hook, telegram } = await connectedTo(cloud);
+    act(() => hook.result.current.addUploads([picked('one.txt'), picked('two.txt')]));
+    await waitFor(() => expect(statuses(hook.result.current)['one.txt']?.kind).toBe('sending'));
+    act(() => hook.result.current.lock());
+    expect(cloud.uploadFile.mock.calls[0]?.[2].signal.aborted).toBe(true);
+    act(() => held.go());
+    const again = fakeCloud();
+    again.listFiles.mockResolvedValueOnce({ files: [], next: null });
+    telegram.resumeWith({ ok: true, cloud: again });
+    await act(() => hook.result.current.unlock('a passphrase'));
+    expect(uploadsOf(hook.result.current)).toEqual([]);
+    expect(cloud.uploadFile).toHaveBeenCalledTimes(1);
+    expect(again.uploadFile).not.toHaveBeenCalled();
+    expect(again.account).toHaveBeenCalledTimes(1);
+  });
+
+  it('Disconnect or leaving the page while a file is sent cancels it', async () => {
+    for (const leave of ['disconnect', 'pagehide'] as const) {
+      const cloud = fakeCloud();
+      const held = heldUpload();
+      cloud.uploadFile.mockImplementation(held.send);
+      const { hook } = await connectedTo(cloud);
+      act(() => hook.result.current.addUploads([picked('one.txt'), picked('two.txt')]));
+      await waitFor(() => expect(statuses(hook.result.current)['one.txt']?.kind).toBe('sending'));
+      if (leave === 'disconnect') await act(() => hook.result.current.disconnect());
+      else act(() => void window.dispatchEvent(new Event('pagehide')));
+      expect(cloud.uploadFile.mock.calls[0]?.[2].signal.aborted).toBe(true);
+      act(() => held.go());
+      await waitFor(() => expect(hook.result.current.state.view.step).not.toBe('connected'));
+      expect(cloud.uploadFile).toHaveBeenCalledTimes(1);
+      hook.unmount();
+    }
+  });
+
+  it('uploads nothing unless connected', async () => {
+    const { hook } = await setup(true);
+    act(() => hook.result.current.addUploads([picked('a.txt')]));
+    act(() => hook.result.current.retryUpload(1));
+    act(() => hook.result.current.cancelUpload(1));
+    expect(hook.result.current.state.view).toEqual({ step: 'unlock', busy: false, problem: null, notice: null });
+  });
+
+  it('Clear finished keeps the files on their way, and a cleared file can’t be tried again', async () => {
+    const cloud = fakeCloud();
+    const held = heldUpload();
+    cloud.uploadFile.mockImplementationOnce(upload({ failure: { kind: 'network' } })).mockImplementation(held.send);
+    const { hook } = await connectedTo(cloud);
+    act(() => hook.result.current.addUploads([picked('broke.txt'), picked('slow.txt')]));
+    await waitFor(() => expect(statuses(hook.result.current)['slow.txt']?.kind).toBe('sending'));
+    const broke = uploadsOf(hook.result.current)[0]?.id ?? 0;
+    act(() => hook.result.current.clearUploads());
+    expect(uploadsOf(hook.result.current).map((item) => item.name)).toEqual(['slow.txt']);
+    act(() => hook.result.current.retryUpload(broke));
+    act(() => held.go());
+    await waitFor(() => expect(statuses(hook.result.current)['slow.txt']?.kind).toBe('sent'));
+    expect(cloud.uploadFile).toHaveBeenCalledTimes(2);
   });
 });

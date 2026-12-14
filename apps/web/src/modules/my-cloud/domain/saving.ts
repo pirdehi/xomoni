@@ -7,6 +7,7 @@
 // - A file's bytes are never shown as a page. Its preview's type comes from `previewOf`, by the extension, never from
 //   the type Telegram reports: an HTML or SVG file could carry script that would run as xomoni.com.
 import { extensionOf, fileKind, type FileKind } from './files';
+import { withoutHiddenCharacters } from './names';
 
 /** The folder My Cloud saves into, and the name it looks for or makes inside the folder the person chooses. */
 export const MEMORI_FOLDER = 'memori';
@@ -31,11 +32,20 @@ export const DISK_NAME_MAX_BYTES = 200;
 const FORBIDDEN = /[<>:"/\\|?*~\p{Cc}\p{Cs}\p{Noncharacter_Code_Point}]/gu;
 
 /**
- * Format characters, removed: the bidirectional controls, which can make `photo` + U+202E + `gpj.exe` read as
- * `photoexe.jpg`, and the zero-width and other invisible characters that hide inside a name (zero-width spaces and
- * joiners, the word joiner, soft hyphens, byte order marks, tags). Chromium refuses every one of them in a file's name.
+ * The zero-width non-joiner (U+200C) that `withoutHiddenCharacters` keeps between two letters: Persian's half-space.
+ * Chromium refuses it in a file's name, as its illegal-anywhere set includes `[:Cf:]`, every format character
+ * (`base::i18n::IsFilenameLegal`, which the File System Access API applies to every folder the person picks). On disk
+ * it becomes an ordinary space, which Persian readers use when a half-space can't be had and which keeps the letters
+ * unjoined: `گزارش` + U+200C + `ها.pdf` is saved as `گزارش ها.pdf`.
  */
-const INVISIBLE = /\p{Cf}/gu;
+const HALF_SPACE = /\u200C/gu;
+
+/**
+ * The zero-width joiner (U+200D) that `withoutHiddenCharacters` keeps, in an emoji or an Indic conjunct: refused by
+ * Chromium for the same reason, and removed, so man + U+200D + woman + U+200D + girl is saved as three emoji side by
+ * side.
+ */
+const JOINER = /\u200D/gu;
 
 /**
  * Windows' reserved device names. Windows takes a name for the device whatever follows its first dot (`NUL.txt` and
@@ -44,10 +54,12 @@ const INVISIBLE = /\p{Cf}/gu;
 const RESERVED = /^(con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³])$/i;
 
 /**
- * Extensions Chromium's File System Access API refuses to write: `.lnk` (a Windows shortcut can run code) and a CLSID
- * such as `.{20D04FE0-3AEA-1069-A2D8-08002B30309D}` (it can hide a file's real type). A saved name gets `_` after them.
+ * Shell-integrated extensions, which Chromium's File System Access API refuses to write on every platform: `.lnk` and
+ * `.scf` (a Windows shortcut or shell command file can run code), `.url` (an Internet shortcut can read any file), and
+ * a CLSID such as `.{20D04FE0-3AEA-1069-A2D8-08002B30309D}` (it can hide a file's real type). A saved name gets `_`
+ * after them.
  */
-const REFUSED_EXTENSION = /^(lnk|\{.*\})$/i;
+const REFUSED_EXTENSION = /^(lnk|scf|url|\{.*\})$/i;
 
 /** The most UTF-8 bytes of an extension kept when a long name is cut. */
 const EXTENSION_MAX_BYTES = 16;
@@ -79,18 +91,21 @@ function splitExtension(name: string): [string, string] {
 
 /**
  * The name a file is saved under on any system, from its name in Telegram:
- * - forbidden and control characters become `_` (`FORBIDDEN`), and bidirectional, zero-width and other format
- *   characters are removed (`INVISIBLE`);
+ * - the characters that hide in a name are removed (`withoutHiddenCharacters`: bidirectional, zero-width and other
+ *   format characters, and line separators); of the joiners it keeps, which Chromium refuses, a half-space becomes a
+ *   space (`HALF_SPACE`) and a zero-width joiner is removed (`JOINER`);
+ * - forbidden and control characters become `_` (`FORBIDDEN`);
  * - leading spaces and trailing spaces and dots are trimmed, and a leading run of dots becomes one (`.bashrc` stays);
  * - a Windows device name (`CON`, `nul.txt`, `COM1.tar.gz`, …) gets a leading `_`;
- * - an extension Chromium refuses to write (`.lnk`, a CLSID) gets a trailing `_`;
+ * - an extension Chromium refuses to write (`.lnk`, `.scf`, `.url`, a CLSID) gets a trailing `_`;
  * - at most `DISK_NAME_MAX_BYTES` UTF-8 bytes, cut in the stem so the extension stays (cut to 16 bytes if longer);
  * - `file` when nothing is left.
  * The list still shows the file's own name; only the copy on disk carries this one.
  */
 export function diskName(name: string): string {
-  let safe = name
-    .replace(INVISIBLE, '')
+  let safe = withoutHiddenCharacters(name)
+    .replace(HALF_SPACE, ' ')
+    .replace(JOINER, '')
     .replace(FORBIDDEN, '_')
     .replace(/^\s+/, '')
     .replace(/[\s.]+$/, '')

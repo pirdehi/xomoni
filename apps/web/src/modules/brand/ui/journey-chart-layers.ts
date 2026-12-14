@@ -42,11 +42,13 @@ export function journeyChartLayers(idPrefix: string = CHART_ID_PREFIX): JourneyC
   if (!/^[A-Za-z][\w-]*-$/.test(idPrefix)) throw new Error(`The chart's id prefix "${idPrefix}" isn't one.`);
   const kept = made.get(idPrefix);
   if (kept) return kept;
-  const tree = (nodes: readonly SvgNode[]) => createElement(SvgTree, { nodes: renamed(nodes, idPrefix) });
+  const tree = (nodes: readonly SvgNode[], key?: number) =>
+    createElement(SvgTree, { nodes: renamed(nodes, idPrefix), ...(key === undefined ? {} : { key: String(key) }) });
   const art: JourneyChartArt = {
     idPrefix,
     under: tree(CHART_ART.under),
-    washes: CHART_ART.washes.map(tree),
+    // A list handed to a client component: each keyed, as React's payload checks.
+    washes: CHART_ART.washes.map((nodes, k) => tree(nodes, k)),
     over: tree(CHART_ART.over),
     fog: tree(CHART_ART.fog),
     labels: tree(CHART_ART.labels),

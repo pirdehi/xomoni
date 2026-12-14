@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { QrSignInHandlers, TelegramCloud } from '../application/ports';
 import { FILE_KINDS, FILES_PER_PAGE, FOLDER_INDEX_NAME, ListFilesError, type CloudFile } from '../domain/files';
+import { FOLDER_INDEX_MAX_BYTES, FolderError, readFolderIndex } from '../domain/folders';
 import { SaveError } from '../domain/saving';
 import { UPLOAD_PART_BYTES, UploadError, uploadMaxBytes } from '../domain/upload';
 import {
@@ -532,15 +533,6 @@ describe('fakeTelegramConnector: downloadFile', () => {
     ['a message deleted after it was listed', { fileCount: 3, deletedIds: [2] }, 2],
     ['an id it never had', { fileCount: 3 }, 9],
     ['a text message', { savedMessages: [{ kind: 'text' }] }, 1],
-    [
-      'the folder index',
-      {
-        savedMessages: [
-          { kind: 'file', media: 'document', name: FOLDER_INDEX_NAME, size: 5, mime: 'application/json', date: DATE },
-        ],
-      },
-      1,
-    ],
   ] as [string, FakeTelegramControl, number][])('says not-found for %s', async (_, controls, id) => {
     const { error, chunks } = await drain(await cloudWith(controls), id);
     expect(failureOf(error)).toEqual({ kind: 'not-found' });
@@ -790,6 +782,7 @@ describe('fakeTelegramConnector: uploadFile', () => {
         mime: 'image/png',
         date: sent?.date,
         contentBase64: expect.any(String) as string,
+        id: 4,
       },
     ]);
     expect(fromBase64(controls.uploaded?.[0]?.contentBase64 ?? '')).toEqual(bytesOf(PART + 3));
@@ -1074,5 +1067,421 @@ describe('fakeTelegramConnector: uploadFile', () => {
     const error = await cloud.uploadFile(blob(1), 'a.bin', { signal: AbortSignal.abort() }).catch((e: unknown) => e);
     expect(error).toMatchObject({ name: 'AbortError' });
     expect(controls.uploads).toBeUndefined();
+  });
+});
+
+describe('fakeTelegramConnector: message ids and savedNow (#702)', () => {
+  const DATE = '2026-12-14T09:05:00Z';
+  const file = (name: string, extra: Partial<FakeFileMessage> = {}): FakeFileMessage => ({
+    kind: 'file',
+    media: 'document',
+    name,
+    mime: 'application/pdf',
+    date: DATE,
+    content: name,
+    ...extra,
+  });
+
+  async function cloudWith(controls: FakeTelegramControl, storage = store()) {
+    const { connector, handlers } = setup(controls, storage);
+    return connector.signInWithQr(handlers);
+  }
+
+  const upload = (cloud: TelegramCloud, name: string) =>
+    cloud.uploadFile(new Blob([name], { type: 'text/plain' }), name, { signal: new AbortController().signal });
+
+  it('numbers messages from the last, each one more than the largest after it, unless it has its own id', async () => {
+    const savedMessages: FakeMessage[] = [
+      file('a.pdf', { id: 50 }),
+      file('b.pdf'),
+      file('c.pdf', { id: 10 }),
+      file('d.pdf'),
+    ];
+    const page = await (await cloudWith({ savedMessages })).listFiles(null);
+    expect(page.files.map((each) => [each.id, each.name])).toEqual([
+      [50, 'a.pdf'],
+      [11, 'b.pdf'],
+      [10, 'c.pdf'],
+      [1, 'd.pdf'],
+    ]);
+  });
+
+  it('lists messages by id, newest first, whatever their order', async () => {
+    const savedMessages: FakeMessage[] = [file('old.pdf', { id: 2 }), file('new.pdf', { id: 7 })];
+    const page = await (await cloudWith({ savedMessages })).listFiles(null);
+    expect(page.files.map((each) => each.name)).toEqual(['new.pdf', 'old.pdf']);
+  });
+
+  it('sets savedNow once a cloud connects: Saved Messages as they are, newest first, each with its id', async () => {
+    const controls: FakeTelegramControl = {
+      savedMessages: [file('a.pdf'), { kind: 'text' }, file('c.pdf', { size: 9, content: undefined })],
+      deletedIds: [2],
+    };
+    await cloudWith(controls);
+    expect(controls.savedNow).toEqual([
+      { ...file('a.pdf'), id: 3 },
+      { ...file('c.pdf', { size: 9, content: undefined }), id: 1 },
+    ]);
+  });
+
+  it('sets savedNow after each change, which a fake given it as savedMessages takes up as it was, ids and all', async () => {
+    const controls: FakeTelegramControl = { savedMessages: [file('a.pdf'), file('b.pdf')] };
+    const storage = store();
+    const cloud = await cloudWith(controls, storage);
+    const uploaded = await upload(cloud, 'note.txt');
+    expect(controls.savedNow?.map((message) => message.id)).toEqual([3, 2, 1]);
+    const first = await cloud.saveFolderIndex('{"first":1}', null);
+    const second = await cloud.saveFolderIndex('{"second":2}', first);
+    expect([uploaded.id, first, second]).toEqual([3, 4, 5]);
+    expect(controls.savedNow?.map((message) => message.id)).toEqual([5, 3, 2, 1]);
+
+    const later: FakeTelegramControl = { savedMessages: controls.savedNow ?? [] };
+    const reloaded = await fakeTelegramConnector({ control: () => later, storage }).resume(await cloud.exportSession());
+    if (!reloaded.ok) throw new Error('resume failed');
+    expect(await reloaded.cloud.listFiles(null)).toEqual(await cloud.listFiles(null));
+    expect(await reloaded.cloud.loadFolderIndex()).toEqual({ id: 5, text: '{"second":2}' });
+    expect(await reloaded.cloud.filesById([3])).toEqual([uploaded]);
+    // A new message goes above them all.
+    await expect(reloaded.cloud.saveFolderIndex('{"third":3}', 5)).resolves.toBe(6);
+  });
+
+  it('keeps an index sent in controls of its own when it is given none, and reads it back', async () => {
+    const connector = fakeTelegramConnector({ control: () => undefined, storage: store(), scanDelayMs: 0 });
+    const cloud = await connector.signInWithQr({
+      onQr: vi.fn(),
+      askPassword: vi.fn(),
+      signal: new AbortController().signal,
+    });
+    const id = await cloud.saveFolderIndex('{"folders":[]}', null);
+    await expect(cloud.loadFolderIndex()).resolves.toEqual({ id, text: '{"folders":[]}' });
+  });
+});
+
+describe('fakeTelegramConnector: the folder index (#702)', () => {
+  const DATE = '2026-12-14T09:05:00Z';
+  const INDEX =
+    '{"app":"xomoni-my-cloud","version":1,"folders":[{"id":"f00000000001","name":"گزارش\u200Cها","files":[1]}]}';
+  const OLDER = '{"app":"xomoni-my-cloud","version":1,"folders":[]}';
+  const MAX = FOLDER_INDEX_MAX_BYTES;
+  const pdf: FakeFileMessage = {
+    kind: 'file',
+    media: 'document',
+    name: 'a.pdf',
+    size: 10,
+    mime: 'application/pdf',
+    date: DATE,
+  };
+  const index = (content: string, extra: Partial<FakeFileMessage> = {}): FakeFileMessage => ({
+    kind: 'file',
+    media: 'document',
+    name: FOLDER_INDEX_NAME,
+    mime: 'application/json',
+    date: DATE,
+    content,
+    ...extra,
+  });
+
+  async function cloudWith(controls: FakeTelegramControl) {
+    const { connector, handlers } = setup(controls);
+    return connector.signInWithQr(handlers);
+  }
+
+  function failureOf(error: unknown) {
+    expect(error).toBeInstanceOf(FolderError);
+    return (error as FolderError).failure;
+  }
+
+  async function downloaded(cloud: TelegramCloud, id: number): Promise<string> {
+    const chunks: Uint8Array[] = [];
+    for await (const chunk of cloud.downloadFile(id, { signal: new AbortController().signal })) chunks.push(chunk);
+    return chunks.map((chunk) => new TextDecoder().decode(chunk)).join('');
+  }
+
+  describe('loadFolderIndex', () => {
+    it('answers null when Saved Messages hold no index', async () => {
+      await expect((await cloudWith({ savedMessages: [pdf, { kind: 'text' }] })).loadFolderIndex()).resolves.toBeNull();
+    });
+
+    it('reads the newest index left in Saved Messages, as text', async () => {
+      const controls: FakeTelegramControl = { savedMessages: [index(INDEX), pdf, index(OLDER)] };
+      const cloud = await cloudWith(controls);
+      await expect(cloud.loadFolderIndex()).resolves.toEqual({ id: 3, text: INDEX });
+      controls.deletedIds = [3];
+      await expect(cloud.loadFolderIndex()).resolves.toEqual({ id: 1, text: OLDER });
+    });
+
+    it.each([
+      ['that name in another case', index(INDEX, { name: 'XOMONI-MY-CLOUD.json' })],
+      ['a longer name', index(INDEX, { name: `${FOLDER_INDEX_NAME}.bak` })],
+      ['a video of that name', index(INDEX, { media: 'video' })],
+    ])('takes no file of %s for the index', async (_, message) => {
+      await expect((await cloudWith({ savedMessages: [message] })).loadFolderIndex()).resolves.toBeNull();
+    });
+
+    it(`gives an index over ${String(MAX)} bytes, or not UTF-8, no text`, async () => {
+      const controls: FakeTelegramControl = { savedMessages: [index('', { content: undefined, size: MAX + 1 })] };
+      const cloud = await cloudWith(controls);
+      await expect(cloud.loadFolderIndex()).resolves.toEqual({ id: 1, text: null });
+      controls.savedMessages = [index('', { content: undefined, contentBase64: '/w==' })];
+      await expect(cloud.loadFolderIndex()).resolves.toEqual({ id: 1, text: null });
+      controls.savedMessages = [index(' '.repeat(MAX))];
+      await expect(cloud.loadFolderIndex()).resolves.toEqual({ id: 1, text: ' '.repeat(MAX) });
+    });
+
+    it('reads the newest index below message `before`, stepping back past a newer file of that name', async () => {
+      const foreign = '{"app":"another-app"}';
+      const cloud = await cloudWith({ savedMessages: [index(foreign), pdf, index(INDEX), index(OLDER)] });
+      await expect(cloud.loadFolderIndex()).resolves.toEqual({ id: 4, text: foreign });
+      await expect(cloud.loadFolderIndex(4)).resolves.toEqual({ id: 2, text: INDEX });
+      await expect(cloud.loadFolderIndex(2)).resolves.toEqual({ id: 1, text: OLDER });
+      await expect(cloud.loadFolderIndex(1)).resolves.toBeNull();
+      await expect(cloud.loadFolderIndex(1000)).resolves.toEqual({ id: 4, text: foreign });
+    });
+
+    it.each([0, -5, 1.5, 2 ** 31, Number.NaN, Number.POSITIVE_INFINITY])(
+      'finds none below %s, which is no message id, before Telegram is asked anything',
+      async (before) => {
+        const controls: FakeTelegramControl = { savedMessages: [index(INDEX)] };
+        const cloud = await cloudWith(controls);
+        await expect(cloud.loadFolderIndex(before)).resolves.toBeNull();
+        controls.unreachable = true;
+        await expect(cloud.loadFolderIndex(before)).resolves.toBeNull();
+        expect(failureOf(await cloud.loadFolderIndex(2).catch((e: unknown) => e))).toEqual({ kind: 'network' });
+      },
+    );
+
+    it('gives the default file of that name as its text, another app’s file and not My Cloud’s index', async () => {
+      const cloud = await cloudWith({});
+      const at = FAKE_DEFAULT_SAVED_MESSAGES.findIndex((m) => m.kind === 'file' && m.name === FOLDER_INDEX_NAME);
+      const stored = await cloud.loadFolderIndex();
+      expect(stored).toEqual({ id: FAKE_DEFAULT_SAVED_MESSAGES.length - at, text: expect.any(String) as string });
+      expect(readFolderIndex(stored?.text ?? '')).toEqual({ kind: 'foreign' });
+    });
+  });
+
+  describe('saveFolderIndex', () => {
+    it('makes the index Saved Messages’ newest message, kept in foldersSent, which the list never shows', async () => {
+      const controls: FakeTelegramControl = { savedMessages: [pdf] };
+      const cloud = await cloudWith(controls);
+      const before = Date.now();
+      await expect(cloud.saveFolderIndex(INDEX, null)).resolves.toBe(2);
+      expect(controls.foldersSent).toEqual([{ ...index(INDEX), date: expect.any(String) as string, id: 2 }]);
+      expect(Date.parse(controls.foldersSent?.[0]?.date ?? '')).toBeGreaterThanOrEqual(before);
+      await expect(cloud.loadFolderIndex()).resolves.toEqual({ id: 2, text: INDEX });
+      expect((await cloud.listFiles(null)).files.map((file) => file.id)).toEqual([1]);
+      // Telegram gives a file's bytes, the index's too.
+      await expect(downloaded(cloud, 2)).resolves.toBe(INDEX);
+    });
+
+    it('deletes the index it replaces', async () => {
+      const controls: FakeTelegramControl = { savedMessages: [index(OLDER), pdf] };
+      const cloud = await cloudWith(controls);
+      await expect(cloud.saveFolderIndex(INDEX, 2)).resolves.toBe(3);
+      expect(controls.deletedIds).toEqual([2]);
+      expect(controls.savedNow?.map((message) => message.id)).toEqual([3, 1]);
+    });
+
+    it('never deletes a message that isn’t an index, one already gone, or the one it has just sent', async () => {
+      const controls: FakeTelegramControl = { savedMessages: [index(OLDER), pdf], deletedIds: [2] };
+      const cloud = await cloudWith(controls);
+      await cloud.saveFolderIndex(INDEX, 1);
+      await cloud.saveFolderIndex(INDEX, 2);
+      await cloud.saveFolderIndex(INDEX, 99);
+      await cloud.saveFolderIndex(INDEX, 6);
+      expect(controls.deletedIds).toEqual([2]);
+      expect(controls.savedNow?.map((message) => message.id)).toEqual([6, 5, 4, 3, 1]);
+    });
+
+    it('puts the indexes and the uploads in the order they were sent', async () => {
+      const controls: FakeTelegramControl = { savedMessages: [pdf] };
+      const cloud = await cloudWith(controls);
+      const signal = new AbortController().signal;
+      await cloud.uploadFile(new Blob(['x']), 'x.txt', { signal });
+      await cloud.saveFolderIndex(INDEX, null);
+      await cloud.uploadFile(new Blob(['y']), 'y.txt', { signal });
+      expect(controls.savedNow?.map((message) => (message.kind === 'file' ? message.name : null))).toEqual([
+        'y.txt',
+        FOLDER_INDEX_NAME,
+        'x.txt',
+        'a.pdf',
+      ]);
+      expect((await cloud.listFiles(null)).files.map((file) => file.id)).toEqual([4, 2, 1]);
+    });
+
+    it(`refuses an index that is empty or over ${String(MAX)} bytes in UTF-8, before asking Telegram`, async () => {
+      const controls: FakeTelegramControl = { savedMessages: [index(OLDER)] };
+      const cloud = await cloudWith(controls);
+      // Refused even while Telegram can't be reached: the real adapter sends nothing for it.
+      controls.unreachable = true;
+      // Persian letters take two bytes each: fewer characters than the limit, more bytes.
+      for (const text of ['', 'x'.repeat(MAX + 1), 'ن'.repeat(MAX / 2 + 1)]) {
+        expect(failureOf(await cloud.saveFolderIndex(text, 1).catch((e: unknown) => e))).toEqual({ kind: 'refused' });
+      }
+      expect(controls.foldersSent).toBeUndefined();
+      expect(controls.deletedIds).toBeUndefined();
+    });
+  });
+
+  describe('what a test can make it do', () => {
+    it.each([
+      ['network', { kind: 'network' }],
+      ['session-ended', { kind: 'session-ended' }],
+      [{ flood: 90 }, { kind: 'flood', waitSeconds: 90 }],
+    ] as const)('fails a load once as %j with folderLoadFails, then reads', async (failure, expected) => {
+      const controls: FakeTelegramControl = { savedMessages: [index(INDEX)], folderLoadFails: failure };
+      const cloud = await cloudWith(controls);
+      expect(failureOf(await cloud.loadFolderIndex().catch((e: unknown) => e))).toEqual(expected);
+      expect(controls.folderLoadFails).toBeUndefined();
+      await expect(cloud.loadFolderIndex()).resolves.toEqual({ id: 1, text: INDEX });
+    });
+
+    it('fails every load with folderLoadFailsAlways, until it is removed', async () => {
+      const controls: FakeTelegramControl = {
+        savedMessages: [index(INDEX)],
+        folderLoadFailsAlways: 'network',
+        folderLoadFails: 'session-ended',
+      };
+      const cloud = await cloudWith(controls);
+      for (let i = 0; i < 3; i += 1) {
+        expect(failureOf(await cloud.loadFolderIndex().catch((e: unknown) => e))).toEqual({ kind: 'network' });
+      }
+      delete controls.folderLoadFailsAlways;
+      expect(failureOf(await cloud.loadFolderIndex().catch((e: unknown) => e))).toEqual({ kind: 'session-ended' });
+      await expect(cloud.loadFolderIndex()).resolves.toEqual({ id: 1, text: INDEX });
+    });
+
+    it.each([
+      ['network', { kind: 'network' }],
+      ['session-ended', { kind: 'session-ended' }],
+      ['refused', { kind: 'refused' }],
+      [{ flood: 30 }, { kind: 'flood', waitSeconds: 30 }],
+    ] as const)(
+      'fails a save once as %j with folderSaveFails, sending and deleting nothing',
+      async (failure, expected) => {
+        const controls: FakeTelegramControl = { savedMessages: [index(OLDER)], folderSaveFails: failure };
+        const cloud = await cloudWith(controls);
+        expect(failureOf(await cloud.saveFolderIndex(INDEX, 1).catch((e: unknown) => e))).toEqual(expected);
+        expect(controls.folderSaveFails).toBeUndefined();
+        expect(controls.foldersSent).toBeUndefined();
+        expect(controls.deletedIds).toBeUndefined();
+        await expect(cloud.saveFolderIndex(INDEX, 1)).resolves.toBe(2);
+      },
+    );
+
+    it('fails every save with folderSaveFailsAlways, until it is removed', async () => {
+      const controls: FakeTelegramControl = { folderSaveFailsAlways: 'refused', folderSaveFails: { flood: 5 } };
+      const cloud = await cloudWith(controls);
+      for (let i = 0; i < 3; i += 1) {
+        expect(failureOf(await cloud.saveFolderIndex(INDEX, null).catch((e: unknown) => e))).toEqual({
+          kind: 'refused',
+        });
+      }
+      delete controls.folderSaveFailsAlways;
+      expect(failureOf(await cloud.saveFolderIndex(INDEX, null).catch((e: unknown) => e))).toEqual({
+        kind: 'flood',
+        waitSeconds: 5,
+      });
+      await expect(cloud.saveFolderIndex(INDEX, null)).resolves.toBeGreaterThan(0);
+    });
+
+    it.each([
+      ['while Telegram is unreachable', 'unreachable', { kind: 'network' }],
+      ['once the sessions were ended from Telegram', 'sessionsEnded', { kind: 'session-ended' }],
+      ['once the cloud is closed', 'closed', { kind: 'network' }],
+    ] as const)('fails a load and a save %s', async (_, what, expected) => {
+      const controls: FakeTelegramControl = { savedMessages: [index(INDEX)] };
+      const cloud = await cloudWith(controls);
+      if (what === 'closed') await cloud.close();
+      else controls[what] = true;
+      expect(failureOf(await cloud.loadFolderIndex().catch((e: unknown) => e))).toEqual(expected);
+      expect(failureOf(await cloud.saveFolderIndex(OLDER, 1).catch((e: unknown) => e))).toEqual(expected);
+      expect(controls.foldersSent).toBeUndefined();
+    });
+
+    it('waits folderDelayMs before a load and a save answer', async () => {
+      const controls: FakeTelegramControl = { savedMessages: [index(INDEX)] };
+      const cloud = await cloudWith(controls);
+      vi.useFakeTimers();
+      controls.folderDelayMs = 1000;
+      const loaded = vi.fn();
+      const saved = vi.fn();
+      void cloud.loadFolderIndex().then(loaded);
+      void cloud.saveFolderIndex(OLDER, 1).then(saved);
+      await vi.advanceTimersByTimeAsync(999);
+      expect(loaded).not.toHaveBeenCalled();
+      expect(saved).not.toHaveBeenCalled();
+      expect(controls.foldersSent).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(loaded).toHaveBeenCalledWith({ id: 1, text: INDEX });
+      expect(saved).toHaveBeenCalledWith(2);
+    });
+  });
+});
+
+describe('fakeTelegramConnector: filesById (#702)', () => {
+  const DATE = '2026-12-14T09:05:00Z';
+
+  async function cloudWith(controls: FakeTelegramControl) {
+    const { connector, handlers } = setup(controls);
+    return connector.signInWithQr(handlers);
+  }
+
+  it('gives the files among the ids, once each, newest first, as listFiles shows them', async () => {
+    const cloud = await cloudWith({ fileCount: 10 });
+    const listed = (await cloud.listFiles(null)).files;
+    const files = await cloud.filesById([2, 9, 5, 9]);
+    expect(files.map((file) => file.id)).toEqual([9, 5, 2]);
+    expect(files).toEqual(listed.filter((file) => [2, 5, 9].includes(file.id)));
+  });
+
+  it('leaves out a message that is gone, deleted, not a file, or the folder index', async () => {
+    const savedMessages: FakeMessage[] = [
+      { kind: 'file', media: 'document', name: FOLDER_INDEX_NAME, mime: 'application/json', date: DATE, content: '{}' },
+      { kind: 'text' },
+      { kind: 'file', media: 'document', name: 'kept.pdf', size: 3, mime: 'application/pdf', date: DATE },
+      { kind: 'sticker' },
+      { kind: 'file', media: 'document', name: 'deleted.pdf', size: 3, mime: 'application/pdf', date: DATE },
+    ];
+    const cloud = await cloudWith({ savedMessages, deletedIds: [1] });
+    const files = await cloud.filesById([1, 2, 3, 4, 5, 6]);
+    expect(files.map((file) => file.name)).toEqual(['kept.pdf']);
+  });
+
+  it('answers no file for no id', async () => {
+    await expect((await cloudWith({ fileCount: 3 })).filesById([])).resolves.toEqual([]);
+  });
+
+  it.each([
+    ['listFails, once', { listFails: 'session-ended' }, { kind: 'session-ended' }, true],
+    ['listFailsAlways', { listFailsAlways: { flood: 40 } }, { kind: 'flood', waitSeconds: 40 }, false],
+    ['unreachable', { unreachable: true }, { kind: 'network' }, false],
+    ['sessionsEnded', { sessionsEnded: true }, { kind: 'session-ended' }, false],
+  ] as const)('fails as listFiles does with %s', async (_, set, expected, once) => {
+    const controls: FakeTelegramControl = { fileCount: 3 };
+    const cloud = await cloudWith(controls);
+    Object.assign(controls, set);
+    const error = await cloud.filesById([1]).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ListFilesError);
+    expect((error as ListFilesError).failure).toEqual(expected);
+    if (once) await expect(cloud.filesById([1])).resolves.toHaveLength(1);
+  });
+
+  it('fails as network once the cloud is closed', async () => {
+    const cloud = await cloudWith({ fileCount: 3 });
+    await cloud.close();
+    await expect(cloud.filesById([1])).rejects.toMatchObject({ failure: { kind: 'network' } });
+  });
+
+  it('waits listDelayMs before answering', async () => {
+    const controls: FakeTelegramControl = { fileCount: 3 };
+    const cloud = await cloudWith(controls);
+    vi.useFakeTimers();
+    controls.listDelayMs = 500;
+    const done = vi.fn();
+    void cloud.filesById([1]).then(done);
+    await vi.advanceTimersByTimeAsync(499);
+    expect(done).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(done).toHaveBeenCalled();
   });
 });

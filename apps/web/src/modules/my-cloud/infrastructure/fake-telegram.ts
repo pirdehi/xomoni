@@ -2,7 +2,13 @@
 // settings say `fake` (`XOMONI_E2E_FAKE_TELEGRAM=1`, never on Vercel's production), through `load-telegram.ts`, which
 // imports it only then. It makes no network request and holds no real session.
 
-import type { DownloadOptions, TelegramCloud, TelegramConnector, UploadOptions } from '../application/ports';
+import type {
+  DownloadOptions,
+  StoredFolderIndex,
+  TelegramCloud,
+  TelegramConnector,
+  UploadOptions,
+} from '../application/ports';
 import {
   FOLDER_INDEX_NAME,
   ListFilesError,
@@ -12,6 +18,7 @@ import {
   type FilesPage,
   type ListFilesFailure,
 } from '../domain/files';
+import { FOLDER_INDEX_MAX_BYTES, FolderError, isMessageId, type FolderFailure } from '../domain/folders';
 import { SaveError, type SaveFailure } from '../domain/saving';
 import { UPLOAD_PART_BYTES, UploadError, uploadMaxBytes, uploadName, type UploadFailure } from '../domain/upload';
 import {
@@ -19,6 +26,7 @@ import {
   fakeTelegramControl,
   type FakeDownloadFailure,
   type FakeFileMessage,
+  type FakeFolderSaveFailure,
   type FakeListFailure,
   type FakeMessage,
   type FakeTelegramControl,
@@ -32,6 +40,7 @@ export {
   fakeTelegramControl,
   type FakeDownloadFailure,
   type FakeFileMessage,
+  type FakeFolderSaveFailure,
   type FakeListFailure,
   type FakeMessage,
   type FakeTelegramControl,
@@ -159,24 +168,57 @@ function uploadFailure(failure: FakeUploadFailure): UploadFailure {
   return failure === 'refused' ? { kind: 'refused' } : listFailure(failure);
 }
 
+function folderFailure(failure: FakeFolderSaveFailure): FolderFailure {
+  return failure === 'refused' ? { kind: 'refused' } : listFailure(failure);
+}
+
+/** A message of the fake Saved Messages with its id. */
+type NumberedMessage = FakeMessage & { id: number };
+
+/** `messages` (newest first), each with its id: its own `id`, else one more than the largest id after it. */
+function numbered(messages: readonly FakeMessage[]): NumberedMessage[] {
+  let largest = 0;
+  const oldestFirst = [...messages].reverse().map((message) => {
+    const id = message.id ?? largest + 1;
+    largest = Math.max(largest, id);
+    return { ...message, id };
+  });
+  return oldestFirst.reverse();
+}
+
 /**
- * Every message Saved Messages ever held, as the controls set them, newest first: the files uploaded, then
- * `savedMessages` (or the defaults, or `fileCount`'s files). The oldest has id 1, the newest the list's length.
+ * Every message Saved Messages ever held, as the controls set them, newest first by id: the folder indexes sent and
+ * the files uploaded, then `savedMessages` (or the defaults, or `fileCount`'s files), numbered in that order.
  */
-function everyMessageOf(controls: FakeTelegramControl): readonly FakeMessage[] {
+function everyMessageOf(controls: FakeTelegramControl): NumberedMessage[] {
   const saved =
     controls.savedMessages ??
     (controls.fileCount === undefined ? FAKE_DEFAULT_SAVED_MESSAGES : fakeFiles(controls.fileCount));
-  return [...(controls.uploaded ?? []), ...saved];
+  return numbered([...(controls.foldersSent ?? []), ...(controls.uploaded ?? []), ...saved]).sort(
+    (a, b) => b.id - a.id,
+  );
 }
 
 /** Saved Messages as the controls set them, newest first, with their ids, less the deleted ones. */
-function messagesOf(controls: FakeTelegramControl): (FakeMessage & { id: number })[] {
-  const source = everyMessageOf(controls);
+function messagesOf(controls: FakeTelegramControl): NumberedMessage[] {
   const deleted = new Set(controls.deletedIds ?? []);
-  return source
-    .map((message, index) => ({ ...message, id: source.length - index }))
-    .filter((message) => !deleted.has(message.id));
+  return everyMessageOf(controls).filter((message) => !deleted.has(message.id));
+}
+
+/** The id of the next message: one more than the largest Saved Messages ever had, deleted ones counted. */
+function nextIdOf(controls: FakeTelegramControl): number {
+  const ids = [...everyMessageOf(controls).map((message) => message.id), ...(controls.deletedIds ?? [])];
+  return ids.reduce((largest, id) => Math.max(largest, id), 0) + 1;
+}
+
+/** Sets `savedNow` to Saved Messages as they are now, each with its id, for a test to give back as `savedMessages`. */
+function remember(controls: FakeTelegramControl): void {
+  controls.savedNow = messagesOf(controls);
+}
+
+/** True for My Cloud's folder index: a document named exactly `FOLDER_INDEX_NAME`. */
+function isFolderIndex<Message extends FakeMessage>(message: Message): message is Message & FakeFileMessage {
+  return message.kind === 'file' && message.media === 'document' && message.name === FOLDER_INDEX_NAME;
 }
 
 /** A fake file message as the real adapter maps a file. */
@@ -193,9 +235,8 @@ function describeFile(message: FakeFileMessage & { id: number }): CloudFile {
 }
 
 /** The file a fake message holds, as the real adapter maps it; null for any other message and for the index. */
-function fakeFileOf(message: FakeMessage & { id: number }): CloudFile | null {
-  if (message.kind !== 'file') return null;
-  if (message.media === 'document' && message.name === FOLDER_INDEX_NAME) return null;
+function fakeFileOf(message: NumberedMessage): CloudFile | null {
+  if (message.kind !== 'file' || isFolderIndex(message)) return null;
   return describeFile(message);
 }
 
@@ -217,7 +258,8 @@ export type FakeTelegramStorage = Pick<Storage, 'getItem' | 'setItem'>;
 export interface FakeTelegramOptions {
   /**
    * Where the controls come from. Default: `globalThis.__xomoniFakeTelegram`. While it gives none, the fake keeps what
-   * it sets (`downloads`, `uploads`, `uploaded`) in controls of its own, so a file uploaded is still listed.
+   * it sets (`downloads`, `uploads`, `uploaded`, `foldersSent`, `deletedIds`, `savedNow`) in controls of its own, so a
+   * file uploaded is still listed and a folder index sent is read back.
    */
   control?: () => FakeTelegramControl | undefined;
   /** Where the issued and logged-out sessions are kept. Default: `localStorage` in a browser, else memory. */
@@ -302,9 +344,17 @@ function sessionNumber(session: string): number | null {
  * - `uploadFile` reads the file in parts of `UPLOAD_PART_BYTES` (`Blob.slice`, `arrayBuffer`), counting each upload
  *   in `uploads`, and on success makes it Saved Messages' newest message, a `document` under `uploadName`'s name with
  *   the file's type and bytes, kept in the control's `uploaded`; it fails as the real one does (`UploadError`, or
- *   `AbortError` once cancelled), refusing an empty file or one over the account's limit before reading any.
+ *   `AbortError` once cancelled), refusing an empty file or one over the account's limit before reading any;
+ * - `loadFolderIndex` reads the newest `document` named `FOLDER_INDEX_NAME` left in Saved Messages, below message
+ *   `before` when given (none for a `before` that is no message id, as with the real one, which then asks nothing), an
+ *   ordinary message whose bytes are the index's text (no text when over `FOLDER_INDEX_MAX_BYTES` or not UTF-8);
+ *   `saveFolderIndex` makes a new one Saved Messages' newest message, kept in `foldersSent`, and deletes the one it
+ *   replaces while that is still an index; both fail as the real ones do (`FolderError`). `listFiles` never shows an
+ *   index; `downloadFile` gives its bytes, as Telegram would;
+ * - `filesById` gives the files among given messages, newest first, as `listFiles` shows them, failing as it does.
  *
- * See `FakeTelegramControl` for what a test can change.
+ * Every change (an upload, an index sent) sets `savedNow`, as does connecting. See `FakeTelegramControl` for what a
+ * test can change.
  */
 export function fakeTelegramConnector(options: FakeTelegramOptions = {}): TelegramConnector {
   const given = options.control ?? fakeTelegramControl;
@@ -321,6 +371,7 @@ export function fakeTelegramConnector(options: FakeTelegramOptions = {}): Telegr
   };
 
   function cloudOf(session: string): TelegramCloud {
+    remember(control());
     let closed = false;
     const open = () => {
       if (closed) throw new Error('This Telegram connection is closed (fake).');
@@ -353,10 +404,14 @@ export function fakeTelegramConnector(options: FakeTelegramOptions = {}): Telegr
       listFiles: (cursor) => listFiles(cursor, () => closed),
       downloadFile: (id, downloadOptions) => downloadFile(id, downloadOptions, () => closed),
       uploadFile: (file, name, uploadOptions) => uploadFile(file, name, uploadOptions, () => closed),
+      loadFolderIndex: (before) => loadFolderIndex(before, () => closed),
+      saveFolderIndex: (text, replaces) => saveFolderIndex(text, replaces, () => closed),
+      filesById: (ids) => filesById(ids, () => closed),
     };
   }
 
-  async function listFiles(cursor: number | null, isClosed: () => boolean): Promise<FilesPage> {
+  /** What Telegram answers before a listing (`listFiles`, `filesById`): waits `listDelayMs`, then fails if so set. */
+  async function listing(isClosed: () => boolean): Promise<FakeTelegramControl> {
     const delayMs = control().listDelayMs ?? 0;
     if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
     const controls = control();
@@ -367,10 +422,84 @@ export function fakeTelegramConnector(options: FakeTelegramOptions = {}): Telegr
       if (controls.listFailsAlways === undefined) delete controls.listFails;
       throw new ListFilesError(listFailure(failure));
     }
-    const messages = messagesOf(controls);
+    return controls;
+  }
+
+  async function listFiles(cursor: number | null, isClosed: () => boolean): Promise<FilesPage> {
+    const messages = messagesOf(await listing(isClosed));
     const history = (offsetId: number) =>
       Promise.resolve(messages.filter((m) => offsetId === 0 || m.id < offsetId).slice(0, HISTORY_PAGE));
     return collectFiles(cursor, history, fakeFileOf);
+  }
+
+  async function filesById(ids: readonly number[], isClosed: () => boolean): Promise<CloudFile[]> {
+    const wanted = new Set(ids);
+    return messagesOf(await listing(isClosed))
+      .filter((message) => wanted.has(message.id))
+      .map(fakeFileOf)
+      .filter((file) => file !== null);
+  }
+
+  /** What Telegram answers before a folder index call: waits `folderDelayMs`, then fails while it can't be reached. */
+  async function folderCall(isClosed: () => boolean): Promise<FakeTelegramControl> {
+    const delayMs = control().folderDelayMs ?? 0;
+    if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
+    const controls = control();
+    if (isClosed() || controls.unreachable) throw new FolderError({ kind: 'network' });
+    if (controls.sessionsEnded) throw new FolderError({ kind: 'session-ended' });
+    return controls;
+  }
+
+  async function loadFolderIndex(
+    before: number | undefined,
+    isClosed: () => boolean,
+  ): Promise<StoredFolderIndex | null> {
+    if (before !== undefined && !isMessageId(before)) return null;
+    const controls = await folderCall(isClosed);
+    const failure = controls.folderLoadFailsAlways ?? controls.folderLoadFails;
+    if (failure !== undefined) {
+      if (controls.folderLoadFailsAlways === undefined) delete controls.folderLoadFails;
+      throw new FolderError(listFailure(failure));
+    }
+    const index = messagesOf(controls).find(
+      (message): message is NumberedMessage & FakeFileMessage =>
+        isFolderIndex(message) && (before === undefined || message.id < before),
+    );
+    if (!index) return null;
+    const bytes = fakeFileBytes(index);
+    if (bytes.size > FOLDER_INDEX_MAX_BYTES) return { id: index.id, text: null };
+    try {
+      return { id: index.id, text: new TextDecoder('utf-8', { fatal: true }).decode(bytes.read(0, bytes.size)) };
+    } catch {
+      return { id: index.id, text: null };
+    }
+  }
+
+  async function saveFolderIndex(text: string, replaces: number | null, isClosed: () => boolean): Promise<number> {
+    const size = new TextEncoder().encode(text).length;
+    if (size === 0 || size > FOLDER_INDEX_MAX_BYTES) throw new FolderError({ kind: 'refused' });
+    const controls = await folderCall(isClosed);
+    const failure = controls.folderSaveFailsAlways ?? controls.folderSaveFails;
+    if (failure !== undefined) {
+      if (controls.folderSaveFailsAlways === undefined) delete controls.folderSaveFails;
+      throw new FolderError(folderFailure(failure));
+    }
+    const id = nextIdOf(controls);
+    const index: FakeFileMessage = {
+      kind: 'file',
+      media: 'document',
+      name: FOLDER_INDEX_NAME,
+      mime: 'application/json',
+      date: new Date().toISOString(),
+      content: text,
+      id,
+    };
+    controls.foldersSent = [index, ...(controls.foldersSent ?? [])];
+    // The index the change was made from, deleted only while it is still an index (as the real adapter checks).
+    const replaced = messagesOf(controls).find((message) => message.id === replaces && message.id !== id);
+    if (replaced && isFolderIndex(replaced)) controls.deletedIds = [...(controls.deletedIds ?? []), replaced.id];
+    remember(controls);
+    return id;
   }
 
   async function* downloadFile(
@@ -390,8 +519,9 @@ export function fakeTelegramConnector(options: FakeTelegramOptions = {}): Telegr
       if (controls.downloadFailsAlways === undefined) delete controls.downloadFails;
       throw new SaveError(downloadFailure(failure));
     }
+    // Any file, the folder index too: Telegram gives the bytes of every file it holds.
     const message = messagesOf(controls).find((candidate) => candidate.id === id);
-    if (!message || message.kind !== 'file' || !fakeFileOf(message)) throw new SaveError({ kind: 'not-found' });
+    if (!message || message.kind !== 'file') throw new SaveError({ kind: 'not-found' });
     const bytes = fakeFileBytes(message);
     const breakAt = controls.downloadBreaksAfterBytes;
     delete controls.downloadBreaksAfterBytes;
@@ -462,6 +592,8 @@ export function fakeTelegramConnector(options: FakeTelegramOptions = {}): Telegr
     }
     step(sent);
     const received = control();
+    // The newest message: one more than the largest id before it.
+    const id = nextIdOf(received);
     const message: FakeFileMessage = {
       kind: 'file',
       media: 'document',
@@ -470,10 +602,11 @@ export function fakeTelegramConnector(options: FakeTelegramOptions = {}): Telegr
       mime: file.type || 'application/octet-stream',
       date: new Date().toISOString(),
       contentBase64: toBase64(concatenated(parts, file.size)),
+      id,
     };
     received.uploaded = [message, ...(received.uploaded ?? [])];
-    // The newest message: one more than the largest id before it.
-    return describeFile({ ...message, id: everyMessageOf(received).length });
+    remember(received);
+    return describeFile({ ...message, id });
   }
 
   async function waitForScan(signal: AbortSignal): Promise<void> {

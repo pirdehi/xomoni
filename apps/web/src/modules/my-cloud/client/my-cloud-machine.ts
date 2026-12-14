@@ -1,11 +1,15 @@
 // My Cloud's page as a state machine (ADR-0069, #698): which step the person is on, and what each event moves it to.
 // Pure: no React, no browser and no secret. The QR link is public for the minute it lives; the passphrase, the cloud
 // password and the session never enter the state, so nothing that renders or logs it can leak them. Once connected,
-// the state holds the files read so far (#699): only here, in memory, and gone with the connected step. The effects
-// that cause the events are `use-my-cloud.ts`'s.
+// the state holds the files read so far (#699) and what opening one came to (#700): the `memori` folder, the file
+// being saved, and the file shown. Only here, in memory, and gone with the connected step. The effects that cause the
+// events are `use-my-cloud.ts`'s.
 import type { CloudFile, FilesCursor, FilesPage, ListFilesFailure } from '../domain/files';
+import type { SaveFailure } from '../domain/saving';
 import type { MyCloudConnection } from '../domain/settings';
 import type { SaveProblem, UnlockProblem } from '../application/connect';
+import type { FolderProblem, OpenedFile } from '../application/open-file';
+import type { MemoriState } from '../application/ports';
 
 export type { SaveProblem, UnlockProblem } from '../application/connect';
 
@@ -68,6 +72,59 @@ function withPage(state: FilesState, page: FilesPage): FilesState {
   return { files: [...state.files, ...added], next: page.next, loaded: true, loading: false, problem: null };
 }
 
+/** The `memori` folder as the page knows it: being looked up (`checking`), or what the browser said. */
+export type MemoriView = { kind: 'checking' } | MemoriState;
+
+/**
+ * Why a file didn't open, as its row says it: a `SaveFailure` but `session-ended` (which leaves the connected step),
+ * or why asking for the folder gave none (`FolderProblem`: the picker closed, access refused).
+ */
+export type FileProblem = Exclude<SaveFailure, { kind: 'session-ended' }> | FolderProblem;
+
+/** The one file being saved: its id, its name in the list, the bytes received and its size. */
+export interface Saving {
+  readonly id: number;
+  readonly title: string;
+  readonly received: number;
+  readonly total: number;
+}
+
+/** What a file's row says once its file is saved but not shown (a kind the browser can't show, or empty), or failed. */
+export type OpenNote =
+  | {
+      readonly id: number;
+      readonly kind: 'saved';
+      readonly name: string;
+      readonly where: OpenedFile['where'];
+      readonly fromCopy: boolean;
+      readonly empty: boolean;
+    }
+  | { readonly id: number; readonly kind: 'problem'; readonly problem: FileProblem };
+
+/** The file the viewer shows: its row's id, its name in the list, and the saved file with its preview. */
+export interface Viewing {
+  readonly id: number;
+  readonly title: string;
+  readonly opened: OpenedFile & { preview: NonNullable<OpenedFile['preview']> };
+}
+
+/** Opening files in the connected step: the folder, the one file being saved, the last row's note, and the viewer. */
+export interface OpenState {
+  readonly memori: MemoriView;
+  readonly saving: Saving | null;
+  readonly note: OpenNote | null;
+  readonly viewing: Viewing | null;
+}
+
+/** Opening files as a connection opens: the folder is being looked up, and nothing is open. */
+export const FIRST_OPEN: OpenState = { memori: { kind: 'checking' }, saving: null, note: null, viewing: null };
+
+/** How much of `saving` is saved, in whole percent (0 to 100), or null for a file of 0 bytes. */
+export function savingPercent(saving: Saving): number | null {
+  if (saving.total <= 0) return null;
+  return Math.min(100, Math.max(0, Math.floor((saving.received / saving.total) * 100)));
+}
+
 /** One step of the page. `busy` is true while the step waits on Telegram, the lock or the server. */
 export type MyCloudView =
   /** The server has no Telegram app or seal key: My Cloud isn't available yet. */
@@ -82,8 +139,11 @@ export type MyCloudView =
   | { step: 'passphrase'; busy: boolean; problem: SaveProblem | null }
   /** A session is kept but not open in this page: the passphrase opens it. */
   | { step: 'unlock'; busy: boolean; problem: UnlockFormProblem | null; notice: MyCloudNotice | null }
-  /** Open: the person's Saved Messages are reachable from this page, and `files` are the files read so far. */
-  | { step: 'connected'; busy: boolean; files: FilesState }
+  /**
+   * Open: the person's Saved Messages are reachable from this page, `files` are the files read so far, and `open` is
+   * what opening them came to.
+   */
+  | { step: 'connected'; busy: boolean; files: FilesState; open: OpenState }
   /** Disconnecting left the sealed copy in place: `loggedOut` says whether Telegram ended the session. */
   | { step: 'disconnect-failed'; loggedOut: boolean; busy: boolean };
 
@@ -137,8 +197,25 @@ export type MyCloudEvent =
   | { type: 'files-page'; page: FilesPage }
   /** A page of files couldn't be read. */
   | { type: 'files-failed'; problem: FilesProblem }
-  /** Reading the files found Telegram ended the session: the sealed copy is deleted, and the page starts again. */
-  | { type: 'files-ended' }
+  /**
+   * Reading the files or downloading one found Telegram ended the session: the sealed copy is deleted, and the page
+   * starts again.
+   */
+  | { type: 'session-ended' }
+  /** The browser said what `memori` folder it has, at first or after the person chose one or allowed access. */
+  | { type: 'memori'; state: MemoriState }
+  /** Saving file `id` started (or finding its copy in `memori`). */
+  | { type: 'open-start'; id: number; title: string; total: number }
+  /** File `id`'s bytes arrive. */
+  | { type: 'open-progress'; id: number; received: number }
+  /** File `id` is saved (or was found) and can be shown or pointed to. */
+  | { type: 'opened'; id: number; opened: OpenedFile }
+  /** File `id` didn't open. */
+  | { type: 'open-failed'; id: number; problem: FileProblem }
+  /** The person cancelled saving file `id`: its row is as it was. */
+  | { type: 'open-cancelled'; id: number }
+  /** The person closed the viewer. */
+  | { type: 'viewer-closed' }
   /** The page is going away (hidden into the back-forward cache): its connection, or an unlock under way, is let go. */
   | { type: 'closed' };
 
@@ -155,9 +232,28 @@ export function initialMyCloudState(connection: MyCloudConnection, saved: boolea
   return home(saved);
 }
 
-/** The connected step as it opens: its first page of files is being read. */
+/** The connected step as it opens: its first page of files is being read, and its folder looked up. */
 function connectedView(): MyCloudView {
-  return { step: 'connected', busy: false, files: FIRST_FILES };
+  return { step: 'connected', busy: false, files: FIRST_FILES, open: FIRST_OPEN };
+}
+
+/** `open` after file `id` opened: shown in the viewer when the browser can show it, else said on its row. */
+function withOpened(open: OpenState, id: number, opened: OpenedFile): OpenState {
+  const { preview } = opened;
+  if (preview) {
+    const title = open.saving?.id === id ? open.saving.title : opened.name;
+    return { ...open, saving: null, note: null, viewing: { id, title, opened: { ...opened, preview } } };
+  }
+  const { name, where, fromCopy, empty } = opened;
+  return { ...open, saving: null, viewing: null, note: { id, kind: 'saved', name, where, fromCopy, empty } };
+}
+
+/** The connected step's `open` changed by `change`, or `state` itself when it isn't connected or is disconnecting. */
+function withOpen(state: MyCloudState, change: (open: OpenState) => OpenState | null): MyCloudState {
+  const { view } = state;
+  if (view.step !== 'connected' || view.busy) return state;
+  const open = change(view.open);
+  return open ? { saved: state.saved, view: { ...view, open } } : state;
 }
 
 /** True while a QR sign-in runs: the QR code or the cloud password is shown. */
@@ -213,9 +309,12 @@ export function myCloudReducer(state: MyCloudState, event: MyCloudEvent): MyClou
     case 'lock':
       return view.step === 'connected' && !view.busy ? home(true, 'locked') : state;
     case 'disconnect-start':
-      // Disconnecting stops the reading: a page that arrives late isn't added.
+      // Disconnecting stops the reading and the saving: a page or a file that arrives late isn't taken.
       if (view.step === 'connected') {
-        return { saved, view: { ...view, busy: true, files: { ...view.files, loading: false } } };
+        return {
+          saved,
+          view: { ...view, busy: true, files: { ...view.files, loading: false }, open: { ...view.open, saving: null } },
+        };
       }
       return view.step === 'disconnect-failed' ? { saved, view: { ...view, busy: true } } : state;
     case 'disconnected':
@@ -238,8 +337,36 @@ export function myCloudReducer(state: MyCloudState, event: MyCloudEvent): MyClou
       return view.step === 'connected' && view.files.loading
         ? { saved, view: { ...view, files: { ...view.files, loading: false, problem: event.problem } } }
         : state;
-    case 'files-ended':
+    case 'session-ended':
       return view.step === 'connected' && !view.busy ? home(false, 'ended') : state;
+    case 'memori':
+      return withOpen(state, (open) => ({ ...open, memori: event.state }));
+    case 'open-start':
+      // One file at a time: another can't start while one is saved, or while the viewer shows one.
+      return withOpen(state, (open) =>
+        open.saving || open.viewing
+          ? null
+          : { ...open, saving: { id: event.id, title: event.title, received: 0, total: event.total }, note: null },
+      );
+    case 'open-progress':
+      return withOpen(state, (open) =>
+        open.saving?.id === event.id ? { ...open, saving: { ...open.saving, received: event.received } } : null,
+      );
+    case 'opened':
+      return withOpen(state, (open) =>
+        open.saving?.id === event.id ? withOpened(open, event.id, event.opened) : null,
+      );
+    case 'open-failed':
+      // Also before saving starts: the folder picker closed, or access refused.
+      return withOpen(state, (open) =>
+        open.viewing || (open.saving && open.saving.id !== event.id)
+          ? null
+          : { ...open, saving: null, note: { id: event.id, kind: 'problem', problem: event.problem } },
+      );
+    case 'open-cancelled':
+      return withOpen(state, (open) => (open.saving?.id === event.id ? { ...open, saving: null, note: null } : null));
+    case 'viewer-closed':
+      return withOpen(state, (open) => (open.viewing ? { ...open, viewing: null } : null));
     case 'closed':
       return signingIn(view) ||
         view.step === 'passphrase' ||

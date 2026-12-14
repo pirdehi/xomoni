@@ -43,6 +43,77 @@ export interface TelegramCloud {
    * is not null. Rejects with `ListFilesError` (`domain/files.ts`).
    */
   listFiles(cursor: FilesCursor): Promise<FilesPage>;
+  /**
+   * The bytes of the file in Saved Messages message `id`, in order, as Telegram sends them (#700). The message is read
+   * again by id from the person's own chat, so a file listed earlier still downloads after Telegram renews its
+   * reference. `onProgress` gets the bytes received so far. Rejects with `SaveError` (`domain/saving.ts`):
+   * `not-found` when the message or its file is gone, `flood`, `session-ended` or `network`; with an `AbortError`
+   * when `signal` aborts.
+   */
+  downloadFile(id: number, options: DownloadOptions): AsyncIterable<Uint8Array>;
+}
+
+/** How a download is followed and cancelled. */
+export interface DownloadOptions {
+  signal: AbortSignal;
+  onProgress?: (receivedBytes: number) => void;
+}
+
+/**
+ * The person's `memori` folder in this browser (#700, ADR-0069 §7), through the File System Access API. Only the
+ * folder's handle is kept, in this site's IndexedDB on this computer; never a file's name or bytes. Nothing in the
+ * folder is ever overwritten or deleted, except a partial file this adapter itself was writing when it failed.
+ */
+export interface MemoriFolder {
+  /** Whether this browser can keep a folder at all (Chromium on a computer). Without it, files are downloads. */
+  supported(): boolean;
+  /**
+   * The folder this browser remembers: `none` before one is chosen; `needs-permission` when the browser must ask the
+   * person again (after a restart), which only a click may do; `ready` with its name.
+   */
+  current(): Promise<MemoriState>;
+  /**
+   * Asks the person to choose a folder. Call it first in a click handler, before any other `await`: the browser
+   * allows the picker only right after a click. A folder named `memori` is used as it is; inside any other, `memori`
+   * is found or made. Rejects with an `AbortError` when the person closes the picker, and with `SaveError`
+   * `folder-denied` when they refuse access.
+   */
+  choose(): Promise<MemoriState>;
+  /** Asks the person again for access to the remembered folder; like `choose`, only right after a click. */
+  allow(): Promise<MemoriState>;
+  /** The saved copy of a file: the file of exactly `name` and `size` bytes in the folder, or null. */
+  find(name: string, size: number): Promise<File | null>;
+  /**
+   * Writes `chunks` to a new file named `name`, or `copyName(name, n)` for the first free `n` when the name is taken,
+   * and returns the saved file and the name it got. The file appears only once complete: on a failure or an abort it
+   * is removed, and the error passes on (`SaveError` `folder-failed` or `folder-denied` for the folder's own).
+   */
+  save(name: string, chunks: AsyncIterable<Uint8Array>, signal: AbortSignal): Promise<SavedFile>;
+  /** Forgets the remembered folder in this browser, so the next save asks for one (*Change folder*). */
+  forget(): Promise<void>;
+}
+
+/** The `memori` folder's state in this browser. */
+export type MemoriState =
+  | { kind: 'unsupported' }
+  | { kind: 'none' }
+  | { kind: 'needs-permission'; name: string }
+  | { kind: 'ready'; name: string };
+
+/** A file saved to `memori`: the name it was saved under and the file itself, read back from the disk. */
+export interface SavedFile {
+  name: string;
+  file: File;
+}
+
+/**
+ * Saving where the browser keeps no folder (Safari, Firefox, phones): the bytes are gathered in memory, at most
+ * `DEVICE_DOWNLOAD_MAX`, then handed to the browser as a normal download under `name`. Returns the gathered file, so
+ * the page can still show it.
+ */
+export interface DeviceDownload {
+  /** Gathers `chunks` and starts the download. Rejects with `AbortError` when `signal` aborts. */
+  download(name: string, chunks: AsyncIterable<Uint8Array>, signal: AbortSignal): Promise<File>;
 }
 
 /** Why opening a stored session failed. */

@@ -22,11 +22,11 @@ import {
   mergeClasses,
   tokens,
 } from '@fluentui/react-components';
-import { type Ref, type SubmitEvent, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { type Ref, type SubmitEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { PasswordField, SubmitButton } from '@/modules/auth/ui/fields';
 import { useBrandStyles } from '@/modules/brand/ui/brand-page';
 import { SkyIcon } from '@/shared/ui/sky-icon';
-import type { FilesState, MyCloudView } from '../client/my-cloud-machine';
+import { type FilesState, type MyCloudView, type OpenState, savingPercent } from '../client/my-cloud-machine';
 import { myCloudServices } from '../client/services';
 import { type MyCloudControls, type MyCloudServices, useMyCloud } from '../client/use-my-cloud';
 import { passphraseProblem } from '../domain/envelope';
@@ -42,6 +42,7 @@ import {
   MY_CLOUD_TITLE,
   NOTICES,
   NOT_AFFILIATED,
+  OPEN,
   PASSPHRASE,
   PASSPHRASE_PROBLEMS,
   PASSWORD,
@@ -87,10 +88,23 @@ export function statusText(view: MyCloudView): string {
     case 'unlock':
       return view.busy ? UNLOCK.unlocking : '';
     case 'connected':
-      return view.busy ? CONNECTED.disconnecting : filesStatus(view.files);
+      return view.busy ? CONNECTED.disconnecting : (openStatus(view.open) ?? filesStatus(view.files));
     default:
       return '';
   }
+}
+
+/**
+ * What the live region says of opening a file: its progress in steps of ten while it is saved, that it opened, nothing
+ * while its row says what happened (the row says it itself), or null when no file is being opened.
+ */
+function openStatus(open: OpenState): string | null {
+  if (open.saving) {
+    const percent = savingPercent(open.saving) ?? 0;
+    return OPEN.savingStatus(open.saving.title, Math.floor(percent / 10) * 10);
+  }
+  if (open.viewing) return OPEN.opened(open.viewing.title);
+  return open.note ? '' : null;
 }
 
 /** What the live region says of the files: being read, how many are listed, or that there are none. */
@@ -396,23 +410,41 @@ function UnlockStep({
   );
 }
 
-function Connected({ headingRef, controls, busy, files }: StepProps & { busy: boolean; files: FilesState }) {
+function Connected({
+  headingRef,
+  controls,
+  busy,
+  files,
+  open,
+}: StepProps & { busy: boolean; files: FilesState; open: OpenState }) {
   const s = useBrandStyles();
   const own = useStyles();
   const id = useId();
   const [confirming, setConfirming] = useState(false);
-  const { moreFiles } = controls;
+  const { moreFiles, openFile, cancelOpen, closeViewer, changeFolder, allowFolder } = controls;
   // Stable while the page lives, so the list's scroll watcher isn't set up again on every render.
   const onMore = useCallback(() => {
     void moreFiles();
   }, [moreFiles]);
+  const opening = useMemo(
+    () => ({
+      open,
+      busy,
+      onOpen: openFile,
+      onCancel: cancelOpen,
+      onCloseViewer: closeViewer,
+      onChangeFolder: changeFolder,
+      onAllowFolder: allowFolder,
+    }),
+    [open, busy, openFile, cancelOpen, closeViewer, changeFolder, allowFolder],
+  );
   return (
     <section className={s.card} aria-labelledby={id}>
       <StepHeading id={id} headingRef={headingRef}>
         {CONNECTED.heading}
       </StepHeading>
       <p className={s.text}>{CONNECTED.text}</p>
-      <CloudFiles files={files} onMore={onMore} />
+      <CloudFiles files={files} onMore={onMore} opening={opening} />
       <p className={s.muted}>{CONNECTED.lockNote}</p>
       <div className={s.row}>
         <Button className={own.touch} onClick={controls.lock} disabled={busy}>
@@ -490,7 +522,7 @@ function Step({ view, ...props }: StepProps & { view: MyCloudView }) {
     case 'unlock':
       return <UnlockStep {...props} busy={view.busy} problem={view.problem} notice={view.notice} />;
     case 'connected':
-      return <Connected {...props} busy={view.busy} files={view.files} />;
+      return <Connected {...props} busy={view.busy} files={view.files} open={view.open} />;
     case 'disconnect-failed':
       return <DisconnectFailed {...props} loggedOut={view.loggedOut} busy={view.busy} />;
   }

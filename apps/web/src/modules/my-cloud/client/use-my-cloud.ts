@@ -7,6 +7,9 @@
 // closed when the page is hidden into the back-forward cache or the component goes; a session never kept is logged out
 // so it doesn't linger in Telegram's list of devices. Once connected, the files are read a page at a time (#699) into
 // the state only: locking, disconnecting or leaving stops the reading, and a page that arrives late is let go of.
+// Opening a file (#700) saves it to the person's `memori` folder, one file at a time, then shows it: the folder
+// picker, or the browser asking for access again, opens first thing in the person's click, as the browser requires.
+// Locking, disconnecting or leaving cancels a save under way.
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 import {
   type SessionVault,
@@ -18,8 +21,16 @@ import {
   unlockAndResume,
 } from '../application/connect';
 import { readFilesPage } from '../application/files';
-import type { SessionLock, TelegramCloud, TelegramConnector } from '../application/ports';
-import type { FilesCursor } from '../domain/files';
+import { currentFolder, folderAnswer, openCloudFile } from '../application/open-file';
+import type {
+  DeviceDownload,
+  MemoriFolder,
+  MemoriState,
+  SessionLock,
+  TelegramCloud,
+  TelegramConnector,
+} from '../application/ports';
+import type { CloudFile, FilesCursor } from '../domain/files';
 import type { MyCloudConnection } from '../domain/settings';
 import { type MyCloudState, initialMyCloudState, myCloudReducer } from './my-cloud-machine';
 
@@ -33,6 +44,10 @@ export interface MyCloudServices {
   lock: SessionLock;
   /** The server's sealed copy, through its Server Actions. */
   vault: SessionVault;
+  /** The person's `memori` folder in this browser. */
+  folder: MemoriFolder;
+  /** The browser's own download, where it keeps no folder. */
+  device: DeviceDownload;
 }
 
 /** What the page can do, step by step, and where it is. */
@@ -60,6 +75,20 @@ export interface MyCloudControls {
    * it failed (*Try again*). Does nothing while a page is being read or once the last one is read.
    */
   moreFiles: () => Promise<void>;
+  /**
+   * Opens `file` (*Open*): asks for the folder first when none is chosen, access is needed or `chooseFolder` says so
+   * (*Choose folder* after a refusal), then saves it to `memori` and shows it. Call it straight from the click. Does
+   * nothing while another file is saved or before the folder is known.
+   */
+  openFile: (file: CloudFile, options?: { chooseFolder?: boolean }) => void;
+  /** Cancels the save under way: nothing is left in `memori`, and its row is as it was. */
+  cancelOpen: () => void;
+  /** Closes the viewer. */
+  closeViewer: () => void;
+  /** *Change folder*: asks for another folder, straight from the click. Closing the picker changes nothing. */
+  changeFolder: () => void;
+  /** *Allow access*: asks the browser for access to the remembered folder again, straight from the click. */
+  allowFolder: () => void;
 }
 
 /** The connection this page has open, and whether its session is kept (so leaving closes it rather than ending it). */
@@ -122,6 +151,10 @@ export function useMyCloud({
   const loggedOut = useRef(false);
   // Replaced, not changed, when the page lets go, so a read still under way only changes its own.
   const reading = useRef<FilesReading>(freshReading());
+  // The one save under way, cancelled by Cancel, Lock, Disconnect or leaving.
+  const saving = useRef<AbortController | null>(null);
+  // Bumped each time the person is asked for the folder, so the first look-up answering late doesn't undo the answer.
+  const folderAsks = useRef(0);
 
   const loadConnector = useCallback(async () => {
     connector.current ??= services.loadConnector().catch(() => null);
@@ -140,6 +173,8 @@ export function useMyCloud({
     release(open.current);
     open.current = null;
     reading.current = freshReading();
+    saving.current?.abort();
+    saving.current = null;
   }, []);
 
   const moreFiles = useCallback(async () => {
@@ -160,7 +195,7 @@ export function useMyCloud({
       // As when unlocking finds it ended: the connection is let go of and the sealed copy deleted, as it opens nothing.
       letGo();
       await forgetSealedCopy(services.vault);
-      dispatch({ type: 'files-ended' });
+      dispatch({ type: 'session-ended' });
     } else dispatch({ type: 'files-failed', problem: outcome.failure });
   }, [letGo, services]);
 
@@ -272,9 +307,11 @@ export function useMyCloud({
     const current = open.current;
     if (!current) return;
     open.current = null;
-    // The reading stops: a page still on its way is let go of.
+    // The reading and the saving stop: a page or a file still on its way is let go of.
     generation.current += 1;
     reading.current = freshReading();
+    saving.current?.abort();
+    saving.current = null;
     dispatch({ type: 'disconnect-start' });
     const outcome = await disconnectCloud(services.vault, current.cloud);
     loggedOut.current = outcome.loggedOut;
@@ -286,6 +323,103 @@ export function useMyCloud({
     const forgotten = await forgetSealedCopy(services.vault);
     dispatch({ type: forgotten ? 'disconnected' : 'disconnect-failed', loggedOut: loggedOut.current });
   }, [services]);
+
+  const memori = state.view.step === 'connected' ? state.view.open.memori : null;
+
+  /** The connection lets go after Telegram ended the session, and the sealed copy, which opens nothing now, goes. */
+  const sessionEnded = useCallback(async () => {
+    letGo();
+    await forgetSealedCopy(services.vault);
+    dispatch({ type: 'session-ended' });
+  }, [letGo, services]);
+
+  /** Asks for the folder with `asking` (already called, in the click) and says what the browser has now. */
+  const askFolder = useCallback((asking: Promise<MemoriState>) => {
+    folderAsks.current += 1;
+    const run = generation.current;
+    return folderAnswer(asking).then((answer) => {
+      if (run === generation.current && answer.state) dispatch({ type: 'memori', state: answer.state });
+      return run === generation.current ? answer : null;
+    });
+  }, []);
+
+  const openFile = useCallback(
+    (file: CloudFile, { chooseFolder = false }: { chooseFolder?: boolean } = {}) => {
+      const current = open.current;
+      if (!current || saving.current || !memori || memori.kind === 'checking') return;
+      const { folder, device } = services;
+      // The browser shows its picker, or asks for access again, only right after a click: ask before any await.
+      let asking: Promise<MemoriState> | null = null;
+      if (folder.supported()) {
+        if (chooseFolder || memori.kind === 'none') asking = folder.choose();
+        else if (memori.kind === 'needs-permission') asking = folder.allow();
+      }
+      const controller = new AbortController();
+      saving.current = controller;
+      const run = generation.current;
+      const done = () => {
+        if (saving.current === controller) saving.current = null;
+      };
+      void (async () => {
+        if (asking) {
+          const answer = await askFolder(asking);
+          if (!answer) return;
+          if (!answer.ok) {
+            done();
+            dispatch({ type: 'open-failed', id: file.id, problem: answer.problem });
+            return;
+          }
+        }
+        dispatch({ type: 'open-start', id: file.id, title: file.name, total: file.size });
+        const outcome = await openCloudFile(
+          file,
+          { cloud: current.cloud, folder, device },
+          {
+            signal: controller.signal,
+            onProgress: (received) => {
+              if (run === generation.current) dispatch({ type: 'open-progress', id: file.id, received });
+            },
+          },
+        );
+        done();
+        if (run !== generation.current) return;
+        if (outcome.ok) dispatch({ type: 'opened', id: file.id, opened: outcome.opened });
+        else if (outcome.problem.kind === 'cancelled') dispatch({ type: 'open-cancelled', id: file.id });
+        else if (outcome.problem.kind === 'session-ended') await sessionEnded();
+        else dispatch({ type: 'open-failed', id: file.id, problem: outcome.problem });
+      })();
+    },
+    [askFolder, memori, services, sessionEnded],
+  );
+
+  const cancelOpen = useCallback(() => {
+    saving.current?.abort();
+  }, []);
+
+  const closeViewer = useCallback(() => {
+    dispatch({ type: 'viewer-closed' });
+  }, []);
+
+  const changeFolder = useCallback(() => {
+    if (saving.current) return;
+    void askFolder(services.folder.choose());
+  }, [askFolder, services]);
+
+  const allowFolder = useCallback(() => {
+    if (saving.current) return;
+    void askFolder(services.folder.allow());
+  }, [askFolder, services]);
+
+  // Once connected, the folder this browser remembers, if any: until it is known, *Open* waits.
+  const connectedNow = state.view.step === 'connected';
+  useEffect(() => {
+    if (!connectedNow) return;
+    const asks = folderAsks.current;
+    const run = generation.current;
+    void currentFolder(services.folder).then((found) => {
+      if (run === generation.current && asks === folderAsks.current) dispatch({ type: 'memori', state: found });
+    });
+  }, [connectedNow, services]);
 
   // Leaving: hidden into the back-forward cache (`pagehide`) or unmounted, the connection closes.
   useEffect(() => {
@@ -300,5 +434,21 @@ export function useMyCloud({
     };
   }, [letGo]);
 
-  return { state, connect, cancel, sendPassword, choosePassphrase, unlock, lock, disconnect, retryForget, moreFiles };
+  return {
+    state,
+    connect,
+    cancel,
+    sendPassword,
+    choosePassphrase,
+    unlock,
+    lock,
+    disconnect,
+    retryForget,
+    moreFiles,
+    openFile,
+    cancelOpen,
+    closeViewer,
+    changeFolder,
+    allowFolder,
+  };
 }

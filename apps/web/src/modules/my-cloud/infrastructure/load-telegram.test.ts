@@ -38,9 +38,10 @@ describe('loadTelegramConnector', () => {
     expect(h.loaded).toBe(1);
   });
 
-  it('imports mtcute only dynamically, so it stays out of other pages’ bundles', () => {
+  it('imports mtcute and the fake only dynamically, so neither is in a bundle that doesn’t use it', () => {
     const source = readFileSync(path.join(import.meta.dirname, 'load-telegram.ts'), 'utf8');
     expect(source).toMatch(/await import\('\.\/mtcute-telegram'\)/);
-    expect(source).not.toMatch(/^import .*(mtcute-telegram|@mtcute)/m);
+    expect(source).toMatch(/await import\('\.\/fake-telegram'\)/);
+    expect(source).not.toMatch(/^import (?!type ).*(mtcute-telegram|@mtcute|fake-telegram|fake-samples)/m);
   });
 });

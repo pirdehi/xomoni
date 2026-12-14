@@ -4,9 +4,20 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FAKE_SESSION, fakeCloud, fakeConnector, fakeLock, fakeVault } from '@test/fakes/my-cloud';
+import {
+  FAKE_SESSION,
+  bytes,
+  download,
+  fakeCloud,
+  fakeConnector,
+  fakeDevice,
+  fakeFolder,
+  fakeLock,
+  fakeVault,
+} from '@test/fakes/my-cloud';
 import { ListFilesError } from '../domain/files';
 import type { MyCloudConnection } from '../domain/settings';
+import { FIRST_OPEN } from '../client/my-cloud-machine';
 import type { MyCloudServices } from '../client/use-my-cloud';
 import { myCloudServices } from '../client/services';
 import { forgetMyCloudSession, openMyCloudSession, saveMyCloudSession } from '../server/actions';
@@ -17,8 +28,10 @@ import {
   DISCONNECT_FAILED,
   FILES,
   INTRO,
+  MEMORI,
   NOTICES,
   NOT_AFFILIATED,
+  OPEN,
   PASSPHRASE,
   PASSPHRASE_PROBLEMS,
   PASSWORD,
@@ -41,20 +54,31 @@ const PASS = 'correct horse battery';
 const LINK = 'tg://login?token=AQIDBAUGBwgJ';
 const LIVE: MyCloudConnection = { mode: 'live', apiId: 12345, apiHash: 'a'.repeat(32) };
 
-/** Renders the page with fakes; with `saved`, the vault keeps an envelope the fake lock made with `PASS`. */
-async function setup({ saved = false, connection = LIVE }: { saved?: boolean; connection?: MyCloudConnection } = {}) {
+/**
+ * Renders the page with fakes; with `saved`, the vault keeps an envelope the fake lock made with `PASS`. The `memori`
+ * folder is the fake's, none chosen yet unless `folder` says otherwise.
+ */
+async function setup({
+  saved = false,
+  connection = LIVE,
+  folder = {},
+}: { saved?: boolean; connection?: MyCloudConnection; folder?: Parameters<typeof fakeFolder>[0] } = {}) {
   const telegram = fakeConnector();
   const lock = fakeLock();
   const envelope = saved ? await lock.lock(FAKE_SESSION, PASS, USER) : null;
   lock.lock.mockClear();
   const { vault, state } = fakeVault(envelope);
+  const memori = fakeFolder(folder);
+  const device = fakeDevice();
   const services = {
     loadConnector: vi.fn(() => Promise.resolve<typeof telegram.connector | null>(telegram.connector)),
     lock,
     vault,
+    folder: memori.folder,
+    device: device.device,
   } satisfies MyCloudServices;
   const view = render(<MyCloudPlace connection={connection} userId={USER} saved={saved} services={services} />);
-  return { ...view, telegram, lock, vault, state, services };
+  return { ...view, telegram, lock, vault, state, services, memori, device };
 }
 
 const heading = (name: string) => screen.findByRole('heading', { level: 2, name });
@@ -760,6 +784,8 @@ describe('the page’s own services (#698)', () => {
       loadConnector: () => Promise.resolve(telegram.connector),
       lock,
       vault,
+      folder: fakeFolder().folder,
+      device: fakeDevice().device,
     }));
     vi.mocked(saveMyCloudSession).mockResolvedValue({ ok: true });
     vi.mocked(openMyCloudSession).mockResolvedValue({ ok: false, error: 'rate-limited' });
@@ -787,16 +813,93 @@ describe('the live region (#698)', () => {
     expect(statusText({ step: 'passphrase', busy: true, problem: null })).toBe(PASSPHRASE.saving);
     expect(statusText({ step: 'unlock', busy: false, problem: null, notice: null })).toBe('');
     expect(statusText({ step: 'unlock', busy: true, problem: null, notice: null })).toBe(UNLOCK.unlocking);
+    const open = FIRST_OPEN;
     const reading = { files: [], next: null, loaded: false, loading: true, problem: null };
-    expect(statusText({ step: 'connected', busy: false, files: reading })).toBe(`${CONNECTED.status} ${FILES.loading}`);
-    expect(statusText({ step: 'connected', busy: true, files: reading })).toBe(CONNECTED.disconnecting);
+    expect(statusText({ step: 'connected', busy: false, files: reading, open })).toBe(
+      `${CONNECTED.status} ${FILES.loading}`,
+    );
+    expect(statusText({ step: 'connected', busy: true, files: reading, open })).toBe(CONNECTED.disconnecting);
     const failed = { ...reading, loading: false, problem: { kind: 'network' } } as const;
-    expect(statusText({ step: 'connected', busy: false, files: failed })).toBe(CONNECTED.status);
+    expect(statusText({ step: 'connected', busy: false, files: failed, open })).toBe(CONNECTED.status);
     const empty = { ...reading, loading: false, loaded: true };
-    expect(statusText({ step: 'connected', busy: false, files: empty })).toBe(FILES.empty);
+    expect(statusText({ step: 'connected', busy: false, files: empty, open })).toBe(FILES.empty);
     const one = { ...empty, files: [{ id: 1, name: 'a', size: 1, mime: '', kind: 'other', date: '' }] } as const;
-    expect(statusText({ step: 'connected', busy: false, files: { ...one, next: 1 } })).toBe(FILES.listed(1, false));
-    expect(statusText({ step: 'connected', busy: false, files: { ...one, loading: true } })).toBe(FILES.loadingMore);
+    expect(statusText({ step: 'connected', busy: false, files: { ...one, next: 1 }, open })).toBe(
+      FILES.listed(1, false),
+    );
+    expect(statusText({ step: 'connected', busy: false, files: { ...one, loading: true }, open })).toBe(
+      FILES.loadingMore,
+    );
     expect(statusText({ step: 'disconnect-failed', loggedOut: true, busy: false })).toBe('');
+  });
+});
+
+describe('the live region while a file opens (#700)', () => {
+  const files = { files: [], next: null, loaded: true, loading: false, problem: null };
+  it('follows the save in steps of ten, says the file opened, and leaves a row’s note to the row', () => {
+    const saving = { id: 1, title: 'Plan.pdf', received: 47, total: 100 };
+    expect(statusText({ step: 'connected', busy: false, files, open: { ...FIRST_OPEN, saving } })).toBe(
+      OPEN.savingStatus('Plan.pdf', 40),
+    );
+    expect(
+      statusText({ step: 'connected', busy: false, files, open: { ...FIRST_OPEN, saving: { ...saving, total: 0 } } }),
+    ).toBe(OPEN.savingStatus('Plan.pdf', 0));
+    const viewing = {
+      id: 1,
+      title: 'Plan.pdf',
+      opened: {
+        name: 'Plan.pdf',
+        file: new File(['x'], 'Plan.pdf'),
+        where: 'memori',
+        fromCopy: false,
+        empty: false,
+        preview: { kind: 'pdf', type: 'application/pdf' },
+      },
+    } as const;
+    expect(statusText({ step: 'connected', busy: false, files, open: { ...FIRST_OPEN, viewing } })).toBe(
+      OPEN.opened('Plan.pdf'),
+    );
+    const note = { id: 1, kind: 'problem', problem: { kind: 'not-found' } } as const;
+    expect(statusText({ step: 'connected', busy: false, files, open: { ...FIRST_OPEN, note } })).toBe('');
+  });
+});
+
+describe('opening a file on the page (#700)', () => {
+  const PDF = {
+    id: 31,
+    name: 'Plan.pdf',
+    size: 8,
+    mime: 'application/pdf',
+    kind: 'pdf',
+    date: '2026-12-14T09:05:00Z',
+  } as const;
+
+  beforeEach(() => {
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:https://xomoni.test/1'), revokeObjectURL: vi.fn() }),
+    );
+  });
+
+  it('chooses the folder on the first Open, saves the file, shows it, and gives the focus back to its Open', async () => {
+    const page = await setup({ saved: true });
+    const cloud = fakeCloud();
+    cloud.listFiles.mockResolvedValueOnce({ files: [PDF], next: null });
+    cloud.downloadFile.mockImplementation(download([bytes('%PDF'), bytes('-1.7')]));
+    page.telegram.resumeWith({ ok: true, cloud });
+    await unlockWith(PASS);
+    expect(await screen.findByText(MEMORI.none)).toBeInTheDocument();
+    const open = await screen.findByRole('button', { name: OPEN.label('Plan.pdf') });
+    await waitFor(() => expect(open).not.toHaveAttribute('aria-disabled'));
+    await userEvent.click(open);
+    expect(page.memori.folder.choose).toHaveBeenCalledTimes(1);
+    const viewer = await screen.findByRole('dialog', { name: 'Plan.pdf' });
+    expect(within(viewer).getByTitle('Plan.pdf (PDF)')).toBeInTheDocument();
+    expect(within(viewer).getByText('Saved to memori/Plan.pdf')).toBeInTheDocument();
+    expect(screen.getByText('Files open from your memori folder.')).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('button', { name: OPEN.label('Plan.pdf') })).toHaveFocus());
+    expect(await page.memori.files.get('Plan.pdf')?.text()).toBe('%PDF-1.7');
   });
 });

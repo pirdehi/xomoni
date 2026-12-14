@@ -3,8 +3,9 @@
 // that Xomoni isn't Telegram (the Telegram API's terms). No promise of a date, and no made-up data.
 import { PASSPHRASE_MAX, PASSPHRASE_MIN, type PassphraseProblem } from '../domain/envelope';
 import { UNLOCKS_PER_HOUR } from '../domain/limits';
-import type { FileKind } from '../domain/files';
-import type { MyCloudNotice, SaveProblem, UnlockFormProblem } from '../client/my-cloud-machine';
+import { type FileKind, formatSize } from '../domain/files';
+import { MEMORI_FOLDER, TEXT_PREVIEW_MAX } from '../domain/saving';
+import type { FileProblem, MyCloudNotice, SaveProblem, UnlockFormProblem } from '../client/my-cloud-machine';
 
 /** The page's title: Xomoni's own name for the place, never Telegram's (the Telegram API's terms, 2.3). */
 export const MY_CLOUD_TITLE = 'My Cloud';
@@ -206,3 +207,79 @@ export const FILE_KIND_LABELS: Readonly<Record<FileKind, string>> = {
   text: 'Text',
   other: 'Other file',
 };
+
+/** `name` in the `memori` folder, as the page writes it: `memori/report.pdf`. */
+export function inMemori(name: string): string {
+  return `${MEMORI_FOLDER}/${name}`;
+}
+
+/** The line about the `memori` folder above the files (#700): where opened files go, in this browser. */
+export const MEMORI = {
+  checking: 'Looking for your memori folder…',
+  /**
+   * The folder files open from. The adapter keeps only the `memori` folder itself, so its name is `memori` and goes
+   * unsaid; a folder of another name, which only another adapter could give, is named.
+   */
+  ready: (name: string) =>
+    name.toLowerCase() === MEMORI_FOLDER
+      ? 'Files open from your memori folder.'
+      : `Files open from your memori folder (${name}).`,
+  change: 'Change folder',
+  none: 'Files you open are saved to a folder named memori on this computer. On your first Open, you’ll choose where your memori folder is.',
+  needsPermission: 'This browser needs your permission again to use your memori folder.',
+  allow: 'Allow access to your memori folder',
+  unsupported:
+    'This browser downloads files instead of keeping a memori folder. For a memori folder, use Chrome or Edge on a computer.',
+} as const;
+
+/** A file's *Open*, its progress, and what its row says after (#700). */
+export const OPEN = {
+  open: 'Open',
+  /** *Open*'s accessible name, which starts with the word it shows. */
+  label: (name: string) => `Open ${name}`,
+  cancel: 'Cancel',
+  /** The progress bar's accessible name. */
+  saving: (name: string) => `Saving ${name}`,
+  /** The live region while a file is saved, in steps of ten. */
+  savingStatus: (name: string, percent: number) => `Saving ${name}: ${String(percent)}%`,
+  saved: (name: string) => `Saved to ${inMemori(name)}. Open it from that folder on your computer.`,
+  found: (name: string) => `Already in ${inMemori(name)}. Open it from that folder on your computer.`,
+  downloaded: (name: string) => `Downloaded as ${name}.`,
+  emptySaved: (name: string) => `This file is empty. It was saved to ${inMemori(name)}.`,
+  emptyDownloaded: (name: string) => `This file is empty. It was downloaded as ${name}.`,
+  opened: (name: string) => `Opened ${name}.`,
+  retry: 'Try again',
+  chooseFolder: 'Choose folder',
+} as const;
+
+/** What a file's row says when it didn't open (#700): what happened, and what the person can do next. */
+export function openProblemText(problem: FileProblem): string {
+  switch (problem.kind) {
+    case 'network':
+      return 'The download broke off. Check your internet connection and try again.';
+    case 'flood':
+      return `Telegram asks to wait ${waitText(problem.waitSeconds)} before My Cloud downloads this file.`;
+    case 'not-found':
+      return 'This file is no longer in your Saved Messages.';
+    case 'folder-denied':
+      return 'My Cloud can’t save files without access to your memori folder. Choose the folder again to open files.';
+    case 'folder-failed':
+      return 'My Cloud couldn’t write the file to your memori folder. The disk may be full, or the folder was moved or is read-only.';
+    case 'too-large':
+      return `This file is larger than ${formatSize(problem.maxBytes)}, too large to save in this browser. To open it, use Chrome or Edge on a computer.`;
+    case 'no-folder':
+      return 'A folder is needed to open files. Choose Open again to pick where your memori folder is.';
+  }
+}
+
+/** The viewer that shows an opened file (#700). */
+export const VIEWER = {
+  close: 'Close',
+  saved: (name: string) => `Saved to ${inMemori(name)}`,
+  fromCopy: (name: string) => `Opened from ${inMemori(name)}`,
+  downloaded: (name: string) => `Downloaded as ${name}`,
+  pdf: (name: string) => `${name} (PDF)`,
+  reading: 'Reading the file…',
+  badPicture: 'This browser can’t show this picture.',
+  textCut: `This shows the first ${formatSize(TEXT_PREVIEW_MAX)} of the file.`,
+} as const;

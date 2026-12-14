@@ -7,8 +7,10 @@ import {
   openSectionV2,
   startTestV2,
   withdrawConsent,
+  writeReportNarrative,
 } from './actions';
 import { withdrawConsentWork } from './consents-v2';
+import { writeReportNarrativeWork } from './report-narrative';
 import {
   agreeToTestsV2Work,
   continueAdvancedWork,
@@ -25,6 +27,7 @@ vi.mock('./tests-v2', () => ({
   openSectionV2Work: vi.fn(),
 }));
 vi.mock('./consents-v2', () => ({ withdrawConsentWork: vi.fn() }));
+vi.mock('./report-narrative', () => ({ writeReportNarrativeWork: vi.fn() }));
 vi.mock('./access', () => ({ requireBrandSession: vi.fn() }));
 
 describe('the five tests’ Server Actions (#617)', () => {
@@ -56,5 +59,11 @@ describe('the five tests’ Server Actions (#617)', () => {
     expect(openSectionV2Work).toHaveBeenCalledWith(V2_KEY, 'unlived', true);
     expect(await withdrawConsent('mood')).toEqual({ withdrawn: true });
     expect(withdrawConsentWork).toHaveBeenCalledWith('mood');
+  });
+
+  it('hand a report’s words to their work with only the test’s key (#636)', async () => {
+    vi.mocked(writeReportNarrativeWork).mockResolvedValue({ narrative: null });
+    expect(await writeReportNarrative('personality')).toEqual({ narrative: null });
+    expect(writeReportNarrativeWork).toHaveBeenCalledWith('personality');
   });
 });

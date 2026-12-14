@@ -82,8 +82,9 @@ select is(
   'brand_ai_usage, brand_analyses, brand_book_sections_jobs, brand_book_versions, brand_books, brand_coach_messages, '
     || 'brand_consents, brand_events, brand_instruments, brand_interview_turns, brand_kb_entries, brand_profiles, '
     || 'brand_prompts, brand_rater_forms, brand_rater_invites, brand_rater_responses, brand_rater_rounds, '
-    || 'brand_test_answers, brand_test_results, brand_test_sessions',
-  'all twenty tables (with the raters'', #619, their rounds, #637, and the consents, #622) have Row Level Security on');
+    || 'brand_report_narratives, brand_test_answers, brand_test_results, brand_test_sessions',
+  'all twenty-one tables (with the raters'', #619, their rounds, #637, the consents, #622, and the reports'' words, '
+    || '#636) have Row Level Security on');
 select is(
   (select string_agg(table_name || '.' || column_name || ' ' || privilege_type, ', '
      order by table_name, privilege_type, column_name)
@@ -103,8 +104,9 @@ select is(
   'anon has no privilege on any brand table');
 select is(
   (select count(*)::integer from pg_policies
-   where tablename like 'brand\_%' and permissive = 'RESTRICTIVE' and qual ~ 'mfa_satisfied'), 13,
-  'each of the thirteen tables of a person''s brand (its consents too, #622) adds the two-step rule');
+   where tablename like 'brand\_%' and permissive = 'RESTRICTIVE' and qual ~ 'mfa_satisfied'), 14,
+  'each of the fourteen tables of a person''s brand (its consents too, #622, and its reports'' words, #636) adds the '
+    || 'two-step rule');
 
 -- ── Ada reads her own rows, in every table, and none of Bob's ───────────────────────────────────
 set local role authenticated;

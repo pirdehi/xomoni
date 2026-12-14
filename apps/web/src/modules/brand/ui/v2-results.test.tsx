@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
-import { render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ResultSources } from '../domain/results-v2';
 import { scoreTestV2 } from '../application/score-v2';
 import { ECHOES_NOTE, type ReportV2, type ScoreRow, buildReportV2, ordinal } from '../domain/report-v2';
@@ -8,7 +9,13 @@ import type { NormUse } from '../domain/results-v2';
 import { BRAND_ROUTES, testV2Path, testV2ResultsPath } from '../domain/routes';
 import { sampleResultInputV2 } from '../domain/sample-results-v2';
 import { V2_WORDS } from './v2-content';
+import { NARRATIVE_NOTE, NARRATIVE_TITLE, type ReportNarrative, reportFacts } from '../domain/report-narrative-v2';
+import { BRAND_PROBLEM_MESSAGES } from '../domain/problems';
+import { writeReportNarrative } from '../server/actions';
 import { NoResultsYet, ResultsV2View, SampleResultsView } from './v2-results';
+
+vi.mock('../server/actions', () => ({ writeReportNarrative: vi.fn() }));
+const write = vi.mocked(writeReportNarrative);
 
 /** The sample's test `key` at `level`, scored against `group`: its report, its sources and its norms. */
 function sample(key: Parameters<typeof sampleResultInputV2>[0], level: 'basic' | 'advanced', group: string | null) {
@@ -266,5 +273,91 @@ describe('SampleResultsView (#621)', () => {
   it('shows no group picker on the sample', () => {
     showSample('personality', 'basic');
     expect(screen.queryByRole('combobox')).toBeNull();
+  });
+});
+
+describe('ResultsV2View with the brand AI’s words (#636)', () => {
+  const basic = sample('personality', 'basic', null);
+  const facts = reportFacts(basic.report);
+  const first = facts.sections[0];
+  const fact = first?.facts[0];
+  const WORDS: ReportNarrative = {
+    summary: [{ text: `${fact?.names[0] ?? ''} leads your report, in the AI’s words.`, facts: [fact?.id ?? ''] }],
+    sections: [
+      { key: first?.key ?? '', sentences: [{ text: 'A sentence for this section.', facts: [fact?.id ?? ''] }] },
+    ],
+  };
+
+  beforeEach(() => write.mockReset());
+
+  function showWith(narrative: ReportNarrative | null, writeNarrative: boolean) {
+    return render(
+      <ResultsV2View
+        report={basic.report}
+        sources={basic.sources}
+        norms={basic.norms}
+        narrative={narrative}
+        writeNarrative={writeNarrative}
+      />,
+    );
+  }
+
+  it('shows kept words first, each section’s above its facts, with what they rest on, and asks for none', () => {
+    showWith(WORDS, false);
+    const summary = screen.getByRole('region', { name: NARRATIVE_TITLE });
+    expect(summary).toHaveTextContent(WORDS.summary[0]?.text ?? '');
+    expect(summary).toHaveTextContent(NARRATIVE_NOTE);
+    expect(summary).toHaveTextContent(`Based on: ${fact?.basedOn[0] ?? ''}`);
+    const section = screen.getByRole('region', { name: first?.title ?? '' });
+    expect(section.querySelector('[data-narrative]')).toHaveTextContent('A sentence for this section.');
+    expect(screen.getAllByRole('region').map((r) => r.id)[0]).toBe('results-narrative');
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it('shows the report from its scores at once, asks for words once as it opens, then shows them', async () => {
+    write.mockResolvedValue({ narrative: WORDS });
+    showWith(null, true);
+    expect(screen.getByRole('status')).toHaveTextContent(V2_WORDS.narrativeWriting);
+    expect(screen.getByRole('region', { name: first?.title ?? '' })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: NARRATIVE_TITLE })).toBeInTheDocument();
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(write).toHaveBeenCalledWith('personality');
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  });
+
+  it('keeps the report as it is when the AI can’t write, and offers to try again', async () => {
+    write.mockResolvedValueOnce({ error: BRAND_PROBLEM_MESSAGES.ai_unavailable, problem: 'ai_unavailable' });
+    showWith(null, true);
+    expect(await screen.findByText(V2_WORDS.narrativeFallback)).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: NARRATIVE_TITLE })).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: first?.title ?? '' })).toBeInTheDocument();
+    write.mockResolvedValueOnce({ narrative: WORDS });
+    await userEvent.click(screen.getByRole('button', { name: V2_WORDS.narrativeRetry }));
+    expect(await screen.findByRole('region', { name: NARRATIVE_TITLE })).toBeInTheDocument();
+    expect(write).toHaveBeenCalledTimes(2);
+  });
+
+  it('offers no retry for a problem trying again won’t fix, and survives a crash of the call', async () => {
+    write.mockResolvedValueOnce({ error: BRAND_PROBLEM_MESSAGES.not_found, problem: 'not_found' });
+    const { unmount } = showWith(null, true);
+    expect(await screen.findByText(V2_WORDS.narrativeFallback)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: V2_WORDS.narrativeRetry })).not.toBeInTheDocument();
+    unmount();
+    write.mockRejectedValueOnce(new Error('network'));
+    showWith(null, true);
+    expect(await screen.findByRole('button', { name: V2_WORDS.narrativeRetry })).toBeInTheDocument();
+  });
+
+  it('says nothing when the report has nothing to write from', async () => {
+    write.mockResolvedValue({ narrative: null });
+    showWith(null, true);
+    await waitFor(() => expect(screen.getByRole('status')).toBeEmptyDOMElement());
+    expect(screen.queryByText(V2_WORDS.narrativeFallback)).not.toBeInTheDocument();
+  });
+
+  it('asks for nothing without the page’s word, as on the sample', () => {
+    showWith(null, false);
+    expect(write).not.toHaveBeenCalled();
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 });

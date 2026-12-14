@@ -21,11 +21,14 @@ describe('the task table (#540)', () => {
     expect(promptKeyOf({ kind: 'interview', data: {} })).toBe('interview');
     expect(promptKeyOf({ kind: 'coach', question: 'q', data: {} })).toBe('coach');
     expect(promptKeyOf({ kind: 'classify', text: 't' })).toBe('guardrail.classify');
+    expect(promptKeyOf({ kind: 'report', test: 'personality', level: 'basic', data: {} })).toBe('report.basic');
+    expect(promptKeyOf({ kind: 'report', test: 'values-why', level: 'advanced', data: {} })).toBe('report.advanced');
   });
 
   it('needs two calls for the coach (the question classified, then the answer), else one', () => {
     expect(callsNeeded('coach')).toBe(2);
-    for (const kind of ['section', 'analysis', 'interview', 'classify'] as const) expect(callsNeeded(kind)).toBe(1);
+    for (const kind of ['section', 'analysis', 'interview', 'classify', 'report'] as const)
+      expect(callsNeeded(kind)).toBe(1);
   });
 
   it('classifies deterministically and quickly, with thinking off for every task', () => {
@@ -167,5 +170,37 @@ describe('checkRequest (#540)', () => {
       limit: 4_000,
     });
     expect(checkRequest({ kind: 'coach', question: 'q', data: big })).toMatchObject({ kind: 'too_large' });
+  });
+});
+
+describe('a report’s narrative as a task (#636)', () => {
+  const report = { test: 'personality', level: 'basic', title: 'T', sections: [] };
+
+  it('sends the report’s facts as the person’s data, with the knowledge', () => {
+    expect(messageOf({ kind: 'report', test: 'personality', level: 'basic', data: { report } }, NOTES)).toEqual({
+      report,
+      knowledge: NOTES,
+    });
+  });
+
+  it('keeps close to its facts: less sampling than the book’s own writing', () => {
+    expect(CALL_SETTINGS.report.temperature).toBeLessThan(CALL_SETTINGS.section.temperature);
+  });
+
+  it('takes a test key and a level, and refuses anything else before any call', () => {
+    expect(checkRequest({ kind: 'report', test: 'strengths-career', level: 'advanced', data: { report } })).toBeNull();
+    expect(checkRequest({ kind: 'report', test: '../coach', level: 'basic', data: {} })).toEqual({
+      kind: 'bad_request',
+      problem: 'not a test key',
+    });
+    expect(checkRequest({ kind: 'report', test: 'x'.repeat(41), level: 'basic', data: {} })).toMatchObject({
+      kind: 'bad_request',
+    });
+    const odd = { kind: 'report', test: 'personality', level: 'expert', data: {} } as unknown as BrandTaskRequest;
+    expect(checkRequest(odd)).toEqual({ kind: 'bad_request', problem: 'not a level' });
+    const big = { report: { says: 'x'.repeat(REQUEST_LIMITS.dataChars) } };
+    expect(checkRequest({ kind: 'report', test: 'personality', level: 'basic', data: big })).toMatchObject({
+      kind: 'too_large',
+    });
   });
 });

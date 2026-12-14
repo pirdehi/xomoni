@@ -6,13 +6,22 @@
 // life) start closed, in a native disclosure that works with a keyboard and a screen reader and needs no script. The
 // test's *Scientific and research sources* close the page, every link `rel="nofollow noopener noreferrer"` in a new
 // tab. One column, so it reads at phone width.
+//
+// The brand AI's words (#636): kept ones that still fit come with the page; without them, the page asks for them once
+// as it opens, and shows the report from the scores meanwhile and whenever the AI can't write them. The words go
+// first: a summary of their own, then each section's sentences above the blocks they rest on, each with what it is
+// based on, from the facts, never the AI's own say.
 import { Button, Select, makeStyles, tokens } from '@fluentui/react-components';
-import { useId } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ButtonLink, TextLink } from '@/shared/ui/links';
+import { isAiProblem } from '../domain/problems';
+import { type ReportNarrative, applyNarrative, reportFacts } from '../domain/report-narrative-v2';
 import { type ReportBlock, type ReportSection, type ReportV2, type ScoreRow, ordinal } from '../domain/report-v2';
 import type { NormUse, ResultSources } from '../domain/results-v2';
 import { BRAND_ROUTES, testV2Path, testV2ResultsPath } from '../domain/routes';
+import { writeReportNarrative } from '../server/actions';
 import { NonClinicalNote, useBrandStyles } from './brand-page';
+import { V2_WORDS } from './v2-content';
 import { SourcesList } from './v2-sources';
 
 const useStyles = makeStyles({
@@ -110,6 +119,13 @@ function Block({ block }: { block: ReportBlock }) {
       );
     case 'note':
       return <p className={b.muted}>{block.text}</p>;
+    case 'narrative':
+      return (
+        <div data-narrative="">
+          <p className={b.text}>{block.sentences.map((sentence) => sentence.text).join(' ')}</p>
+          <BasedOn on={[...new Set(block.sentences.flatMap((sentence) => sentence.basedOn))]} />
+        </div>
+      );
     case 'scores':
       return (
         <div className={s.section}>
@@ -221,6 +237,43 @@ function GroupPicker({ norms, action }: { norms: NormUse; action: string }) {
   );
 }
 
+/** Where the brand AI's words are: shown, being written, not written this time (with whether to offer a retry). */
+type NarrativeState =
+  | { readonly state: 'none' | 'writing' }
+  | { readonly state: 'shown'; readonly narrative: ReportNarrative }
+  | { readonly state: 'failed'; readonly retry: boolean };
+
+/**
+ * The brand AI's words for `report`: the kept ones, else, when `write`, asked for once as the page opens. A failure,
+ * a crash or nothing to write leaves the report as it is.
+ */
+function useNarrative(report: ReportV2, kept: ReportNarrative | null, write: boolean) {
+  const [words, setWords] = useState<NarrativeState>(
+    kept ? { state: 'shown', narrative: kept } : { state: write ? 'writing' : 'none' },
+  );
+  const asked = useRef(false);
+  const ask = useMemo(
+    () => async () => {
+      setWords({ state: 'writing' });
+      try {
+        const result = await writeReportNarrative(report.test);
+        if (result.narrative) setWords({ state: 'shown', narrative: result.narrative });
+        else if (result.narrative === null) setWords({ state: 'none' });
+        else setWords({ state: 'failed', retry: result.problem !== undefined && isAiProblem(result.problem) });
+      } catch {
+        setWords({ state: 'failed', retry: true });
+      }
+    },
+    [report.test],
+  );
+  useEffect(() => {
+    if (kept || !write || asked.current) return;
+    asked.current = true;
+    void ask();
+  }, [kept, write, ask]);
+  return { words, ask };
+}
+
 /** A report's page: its title, what it is, the comparison group, its sections and its sources. */
 export function ResultsV2View({
   report,
@@ -228,6 +281,8 @@ export function ResultsV2View({
   norms = null,
   action = testV2ResultsPath(report.test),
   backHref = testV2Path(report.test),
+  narrative = null,
+  writeNarrative = false,
 }: {
   report: ReportV2;
   sources: ResultSources;
@@ -236,15 +291,33 @@ export function ResultsV2View({
   action?: string;
   /** Where *Back to the test* goes: the test's page unless given. */
   backHref?: string;
+  /** The brand AI's kept words for this report, when they still fit it (#636). */
+  narrative?: ReportNarrative | null;
+  /** Whether to ask the brand AI for words as the page opens: none are kept that fit (#636). */
+  writeNarrative?: boolean;
 }) {
   const b = useBrandStyles();
+  const { words, ask } = useNarrative(report, narrative, writeNarrative);
+  const shown = useMemo(
+    () => (words.state === 'shown' ? applyNarrative(report, reportFacts(report), words.narrative) : report),
+    [report, words],
+  );
   return (
     <>
       <h1 className={b.title}>{report.title}</h1>
       <p className={b.lead}>{report.lead}</p>
       <NonClinicalNote />
+      <div role="status" aria-live="polite">
+        {words.state === 'writing' && <p className={b.muted}>{V2_WORDS.narrativeWriting}</p>}
+        {words.state === 'failed' && <p className={b.muted}>{V2_WORDS.narrativeFallback}</p>}
+      </div>
+      {words.state === 'failed' && words.retry && (
+        <div>
+          <Button onClick={() => void ask()}>{V2_WORDS.narrativeRetry}</Button>
+        </div>
+      )}
       {norms && <GroupPicker norms={norms} action={action} />}
-      {report.sections.map((section) => (
+      {shown.sections.map((section) => (
         <Section key={section.key} section={section} />
       ))}
       <TextLink href={backHref}>Back to the test</TextLink>

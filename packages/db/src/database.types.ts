@@ -638,6 +638,50 @@ export type Database = {
         };
         Relationships: [];
       };
+      brand_report_narratives: {
+        Row: {
+          content: Json;
+          created_at: string;
+          facts_digest: string;
+          level: string;
+          model: string;
+          prompt_version: number;
+          session_id: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          content: Json;
+          created_at?: string;
+          facts_digest: string;
+          level: string;
+          model: string;
+          prompt_version: number;
+          session_id: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          content?: Json;
+          created_at?: string;
+          facts_digest?: string;
+          level?: string;
+          model?: string;
+          prompt_version?: number;
+          session_id?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'brand_report_narratives_session_id_fkey';
+            columns: ['session_id'];
+            isOneToOne: false;
+            referencedRelation: 'brand_test_sessions';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       brand_test_answers: {
         Row: {
           answered_at: string;
@@ -1463,6 +1507,17 @@ export type Database = {
       brand_save_book_version: {
         Args: { book_id: string; sections: Json };
         Returns: string;
+      };
+      brand_save_report_narrative: {
+        Args: {
+          content: Json;
+          facts_digest: string;
+          level: string;
+          model: string;
+          prompt_version: number;
+          session_id: string;
+        };
+        Returns: undefined;
       };
       brand_score_session: { Args: { target_session: string }; Returns: Json };
       brand_stage_rank: { Args: { stage: string }; Returns: number };

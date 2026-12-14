@@ -26,7 +26,7 @@ The five tests (#616, [ADR-0060](0060-five-tests-basic-as-a-part-of-advanced.md)
 
 - Seeding the five tests seeds their report keys too; a change to a report key of a version people took is a new version, as for any change to the test (the version is frozen).
 - The same results show everywhere they are read, and a result can never drift from the version it was scored on. Scoring on every read costs a few milliseconds of the server's time per page.
-- Follow-ups: wire the raters' port to #619's pooled view and add *Close the round* (#619, #628); cross-test career matching (values and personality domains feeding `matchCareers`); the AI-written narrative behind a port with grounding checks on the eval set; the journey (`/brand` roadmap, interview, analyses) moving from the four tests to the five.
+- Follow-ups: wire the raters' port to #619's pooled view and add *Close the round* (#619, #628); cross-test career matching (values and personality domains feeding `matchCareers`); the AI-written narrative behind a port with grounding checks on the eval set (_done in #636, [ADR-0070](0070-the-reports-words-written-by-the-brand-ai-from-their-facts.md)_); the journey (`/brand` roadmap, interview, analyses) moving from the four tests to the five.
 
 ## Alternatives considered
 

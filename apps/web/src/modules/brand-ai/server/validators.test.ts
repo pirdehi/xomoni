@@ -56,4 +56,39 @@ describe("the gateway's output validators (#540)", () => {
     expect(BRAND_OUTPUT_VALIDATORS.isSectionKey('promise-proof')).toBe(true);
     expect(BRAND_OUTPUT_VALIDATORS.isSectionKey('appendix')).toBe(false);
   });
+
+  it('checks a report’s narrative against the facts it was asked from, naming paths only (#636)', () => {
+    const report = {
+      test: 'personality',
+      level: 'basic',
+      title: 'T',
+      sections: [
+        {
+          key: 'domains',
+          title: 'Your domains',
+          facts: [
+            {
+              id: 'f1',
+              kind: 'score',
+              says: 'Fixture Sky: 3.0 of 5',
+              based_on: ['Fixture Sky: 3.0 of 5'],
+              names: ['Fixture Sky'],
+            },
+          ],
+        },
+      ],
+    };
+    const validate = BRAND_OUTPUT_VALIDATORS.report({ report });
+    const good = { summary: [{ text: 'Fixture Sky sits at 3.0 of 5.', facts: ['f1'] }], sections: [] };
+    expect(validate(good)).toEqual({ ok: true, value: good });
+    const bad = validate({
+      summary: [{ text: 'Fixture Sky is at the 97th percentile.', facts: ['f2'] }],
+      sections: [],
+    });
+    expect(bad).toEqual({ ok: false, problem: 'summary.0.facts: no fact "f2"' });
+    expect(BRAND_OUTPUT_VALIDATORS.report({})(good)).toEqual({
+      ok: false,
+      problem: 'the report’s facts could not be read',
+    });
+  });
 });

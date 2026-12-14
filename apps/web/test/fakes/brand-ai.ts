@@ -15,7 +15,10 @@ export { FAKE_MARKERS } from '@/modules/brand-ai/infrastructure/fake-model';
 /** The fixed refusal the fake runner's database holds (`guardrail.refusal`), as the coach shows it (#546). */
 export const FAKE_REFUSAL = 'I help only with your personal brand. Ask me about your positioning, story or audience.';
 
-/** The prompts the interview, the analyses and the coach (#546) run, made up; the refusal is the database's copy. */
+/**
+ * The prompts the interview, the analyses, the coach (#546) and the reports' narrative (#636) run, made up; the refusal
+ * is the database's copy.
+ */
 const PROMPTS: Prompt[] = [
   ...[
     'interview',
@@ -24,6 +27,8 @@ const PROMPTS: Prompt[] = [
     'analysis.professional',
     'coach',
     'guardrail.classify',
+    'report.basic',
+    'report.advanced',
   ].map((key) => ({ key, version: 3, body: `Made-up prompt ${key}.` })),
   { key: 'guardrail.refusal', version: 2, body: FAKE_REFUSAL },
 ];

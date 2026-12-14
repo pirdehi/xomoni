@@ -31,7 +31,8 @@ select is(
   'admin_audit SELECT, brand_ai_usage SELECT, brand_analyses SELECT, brand_book_sections_jobs SELECT, '
     || 'brand_book_versions SELECT, brand_books SELECT, brand_coach_messages SELECT, brand_consents SELECT, '
     || 'brand_events SELECT, '
-    || 'brand_interview_turns SELECT, brand_profiles SELECT, brand_test_answers DELETE, brand_test_answers SELECT, '
+    || 'brand_interview_turns SELECT, brand_profiles SELECT, brand_report_narratives SELECT, '
+    || 'brand_test_answers DELETE, brand_test_answers SELECT, '
     || 'brand_test_results SELECT, brand_test_sessions SELECT, daily_stats SELECT, daily_stats_choices SELECT, '
     || 'devices DELETE, devices INSERT, devices SELECT, devices UPDATE, entitlements SELECT, jobs DELETE, jobs INSERT, '
     || 'jobs SELECT, jobs UPDATE, my_cloud_sessions DELETE, my_cloud_sessions SELECT, product_documents INSERT, '
@@ -40,6 +41,7 @@ select is(
     || 'the daily numbers (#250) and of the plan (#420), reading and adding product documents (ADR-0048), reading '
     || 'the console''s log and the product plan (#516), which Row Level Security keeps to super-admins, and reading '
     || 'their own brand data and clearing an answer (#539), their consents too (#622), whose writes are column grants (brand_rls.test.sql), '
+    || 'their reports'' words (#636), which only a function writes (brand_report_narratives.test.sql), '
     || 'and reading and removing their own sealed My Cloud session (#698), whose writes are column grants (my_cloud.test.sql)');
 select is(
   (select string_agg(name, ', ' order by name) from own_functions where has_function_privilege('anon', oid, 'execute')),
@@ -61,7 +63,8 @@ select is(
     || 'brand_queue_book, brand_rater_close_round, brand_rater_invite, brand_rater_open, brand_rater_overview, '
     || 'brand_rater_results, brand_rater_revoke, brand_rater_submit, brand_rater_withdraw, brand_record_event, '
     || 'brand_restore_book_version, '
-    || 'brand_result_input_v2, brand_save_analysis, brand_save_book_version, brand_start, brand_start_test, '
+    || 'brand_result_input_v2, brand_save_analysis, brand_save_book_version, brand_save_report_narrative, '
+    || 'brand_start, brand_start_test, '
     || 'brand_start_test_v2, brand_test_session, brand_tests_v2, brand_update_section_job, brand_withdraw_consent, '
     || 'create_pairing_code, delete_account, device_report, device_report_stats, device_set_daily_stats, '
     || 'health_alert_status, is_superadmin, mfa_satisfied, my_cloud_take_unlock, my_entitlement, pair_device, '
@@ -71,8 +74,8 @@ select is(
     || 'the weekly email and the health alert (#407), asking whether their session verified a code where the account '
     || 'needs one (#173), reading their own plan (#420), asking whether they are a super-admin (ADR-0048), the '
     || 'console''s functions (#516), which refuse anyone but a super-admin at the right level, and the brand book''s '
-    || '(#539) with its five tests (#617), their results (#621), their consents (#622) and closing the raters'' round '
-    || '(#637), each on the caller''s own data, and the super-admin''s view of it, and counting an unlock of their '
+    || '(#539) with its five tests (#617), their results (#621), their consents (#622), closing the raters'' round '
+    || '(#637) and saving their reports'' words (#636), each on the caller''s own data, and the super-admin''s view of it, and counting an unlock of their '
     || 'own My Cloud session (#698)');
 
 -- ── Something created from now on is exposed to nobody ────────────────────────────────────────────

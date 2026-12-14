@@ -1,7 +1,8 @@
 // The five tests' words on their pages (#617), in one place: the levels, the privacy note under a private prompt, the
 // way on to the advanced level (open to everyone until the payment task, #620: no price, no paywall), the sources'
 // heading, a part's heading when it has no title, and what the page says about answers left or refused. The support
-// card's words are the domain's (`domain/support.ts`, #622).
+// card's words are the domain's (`domain/support.ts`, #622). And what a report says while the brand AI writes its words
+// (#636), and when it couldn't.
 
 /** The words of the five tests' pages. */
 export const V2_WORDS = {
@@ -18,6 +19,11 @@ export const V2_WORDS = {
   advancedLead:
     'The advanced level goes deeper and continues where basic stopped, so nothing you answered is asked again:',
   sourcesTitle: 'Scientific and research sources',
+  /** A report while the brand AI writes its words, when it couldn't, and the way to ask again (#636). */
+  narrativeWriting: 'Xomoni’s brand AI is putting your report into words. Your scores are all here already.',
+  narrativeFallback:
+    'Your report shows from your scores alone this time: the brand AI couldn’t put it into words just now.',
+  narrativeRetry: 'Try the words again',
   sampleNote: 'Sample for review: synthetic questions, and nothing you answer here is saved.',
   /** A part's heading when the test gives it no title, by its kind: never the test's title again. */
   partTitle: {

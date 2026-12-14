@@ -6,8 +6,9 @@
 // against the task's schema and for clinical statements, and on a problem asked for once more with the problem fed
 // back; after that the task fails cleanly. The coach runs behind the domain guardrail: its question is classified
 // first, and out of the domain gets the fixed refusal with no call for an answer; an answer the coach itself marks out
-// of the domain gets the refusal too, and one that makes a clinical statement the safe fallback. Every call is logged
-// with no text.
+// of the domain gets the refusal too, and one that makes a clinical statement the safe fallback. A report's narrative
+// (#636) is checked against the facts it was asked from by the brand module's own grounding checks, injected like the
+// sections' and analyses' schemas. Every call is logged with no text.
 import type { BrandAiFailure, UnavailableReason } from '../domain/failures';
 import { DEFAULT_REFUSAL, SAFE_FALLBACK, clinicalFinding, clinicalFindingIn } from '../domain/guardrail';
 import {
@@ -32,6 +33,7 @@ import {
   type CallSettings,
   type ChatTurn,
   GUARDRAIL_PROMPTS,
+  type PersonData,
   callsNeeded,
   checkRequest,
   messageOf,
@@ -44,21 +46,27 @@ import type { Budget, KnowledgeSource, ModelClient, ModelResult, Prompt, PromptS
  * brand module's own (#539), so the gateway never keeps a second copy. A section's or analysis's `key` is set to the
  * one asked for before it is checked.
  */
-export interface OutputValidators<Section, Analysis> {
+export interface OutputValidators<Section, Analysis, Report = unknown> {
   section(key: string): Validator<Section>;
   analysis(kind: AnalysisKind): Validator<Analysis>;
+  /**
+   * A report's narrative (#636), checked against the facts it was asked from (`data.report`): the brand module's own
+   * grounding checks, so a sentence that cites no fact, names nothing of its facts, holds a number they don't, or says
+   * anything clinical, about hiring, violent or generic is asked for again with what was wrong.
+   */
+  report(data: PersonData): Validator<Report>;
   /** Whether `key` is one of the brand book's sections, for the sections an interview question names. */
   isSectionKey(key: string): boolean;
 }
 
 /** What the runner needs: the five ports, the output schemas, the daily budget's size and a clock. */
-export interface BrandAiDeps<Section, Analysis> {
+export interface BrandAiDeps<Section, Analysis, Report = unknown> {
   prompts: PromptSource;
   knowledge: KnowledgeSource;
   usage: UsageLog;
   budget: Budget;
   model: ModelClient;
-  validators: OutputValidators<Section, Analysis>;
+  validators: OutputValidators<Section, Analysis, Report>;
   /** The daily budget's size, said in a `budget_exhausted` failure. */
   dailyCalls: number;
   /** Milliseconds, for each call's duration. */
@@ -81,12 +89,13 @@ export interface CoachAnswer {
 }
 
 /** What each kind of task answers. */
-export interface TaskOutputs<Section, Analysis> {
+export interface TaskOutputs<Section, Analysis, Report = unknown> {
   section: Section;
   analysis: Analysis;
   interview: InterviewQuestions;
   coach: CoachAnswer;
   classify: Classification;
+  report: Report;
 }
 
 /**
@@ -104,8 +113,8 @@ export interface TaskMeta {
 export type TaskOutcome<T> = { ok: true; value: T; meta: TaskMeta } | { ok: false; failure: BrandAiFailure };
 
 /** One task's running state: whose it is, the calls left today, the calls made, the last model heard. */
-interface Run<S, A> {
-  deps: BrandAiDeps<S, A>;
+interface Run<S, A, R> {
+  deps: BrandAiDeps<S, A, R>;
   userId: string;
   left: number;
   calls: number;
@@ -123,8 +132,8 @@ const unavailable = (reason: UnavailableReason): { ok: false; failure: BrandAiFa
  * Logs one call: `ok` when it gave an answer the task could use. A row that can't be written is reported, and the task
  * goes on.
  */
-async function logUsage<S, A>(
-  run: Run<S, A>,
+async function logUsage<S, A, R>(
+  run: Run<S, A, R>,
   purpose: string,
   result: ModelResult,
   ms: number,
@@ -146,8 +155,8 @@ async function logUsage<S, A>(
 }
 
 /** One call to the model, counted against the budget, with how long it took. */
-async function call<S, A>(
-  run: Run<S, A>,
+async function call<S, A, R>(
+  run: Run<S, A, R>,
   purpose: string,
   messages: ChatMessage[],
   settings: CallSettings,
@@ -198,8 +207,8 @@ function readAnswer<T>(content: string, truncated: boolean, reading: Reading<T>)
  * reply from the API, again as it was), while the budget allows. After that, `invalid_output`, or `unsafe_output` for
  * an answer that still made a clinical statement.
  */
-async function completeJson<S, A, T>(
-  run: Run<S, A>,
+async function completeJson<S, A, R, T>(
+  run: Run<S, A, R>,
   purpose: string,
   first: ChatMessage[],
   settings: CallSettings,
@@ -229,7 +238,7 @@ async function completeJson<S, A, T>(
 }
 
 /** The active prompt with `key`, or why it can't be had. */
-async function promptFor<S, A>(run: Run<S, A>, key: string): Promise<Step<Prompt>> {
+async function promptFor<S, A, R>(run: Run<S, A, R>, key: string): Promise<Step<Prompt>> {
   try {
     const prompt = await run.deps.prompts.get(key);
     return prompt ? { ok: true, value: prompt } : unavailable('prompt_missing');
@@ -239,7 +248,7 @@ async function promptFor<S, A>(run: Run<S, A>, key: string): Promise<Step<Prompt
 }
 
 /** The knowledge a task reads (none for the classifier), its lookups merged, or why it can't be had. */
-async function knowledgeFor<S, A>(run: Run<S, A>, request: BrandTaskRequest): Promise<Step<KnowledgeNote[]>> {
+async function knowledgeFor<S, A, R>(run: Run<S, A, R>, request: BrandTaskRequest): Promise<Step<KnowledgeNote[]>> {
   const lookups = retrievalOf(request).filter((lookup) => lookup.tags.length > 0 || lookup.query !== null);
   try {
     const lists = await Promise.all(lookups.map((lookup) => run.deps.knowledge.find(lookup)));
@@ -250,8 +259,8 @@ async function knowledgeFor<S, A>(run: Run<S, A>, request: BrandTaskRequest): Pr
 }
 
 /** Runs one task's prompt with its knowledge, the person's data and its reading: the shared path of every task. */
-async function ask<S, A, T>(
-  run: Run<S, A>,
+async function ask<S, A, R, T>(
+  run: Run<S, A, R>,
   request: BrandTaskRequest,
   reading: Reading<T>,
 ): Promise<Step<{ value: T; prompt: Prompt; knowledge: KnowledgeNote[] }>> {
@@ -270,19 +279,19 @@ async function ask<S, A, T>(
 const CLASSIFICATION: Reading<Classification> = { validate: validatorOf(classificationSchema), clinical: false };
 
 /** The domain guardrail's classification of one text, passed as data with the conversation so far. */
-function classify<S, A>(run: Run<S, A>, text: string, history: ChatTurn[]) {
+function classify<S, A, R>(run: Run<S, A, R>, text: string, history: ChatTurn[]) {
   return ask(run, { kind: 'classify', text, history }, CLASSIFICATION);
 }
 
 /** The fixed refusal: the database's `guardrail.refusal`, else the built-in copy (also when it can't be read). */
-async function refusal<S, A>(run: Run<S, A>): Promise<{ text: string; version: number }> {
+async function refusal<S, A, R>(run: Run<S, A, R>): Promise<{ text: string; version: number }> {
   const prompt = await promptFor(run, GUARDRAIL_PROMPTS.refusal);
   return prompt.ok
     ? { text: prompt.value.body.trim(), version: prompt.value.version }
     : { text: DEFAULT_REFUSAL, version: 0 };
 }
 
-const meta = <S, A>(run: Run<S, A>, prompt: { key: string; version: number }): TaskMeta => ({
+const meta = <S, A, R>(run: Run<S, A, R>, prompt: { key: string; version: number }): TaskMeta => ({
   model: run.model,
   promptKey: prompt.key,
   promptVersion: prompt.version,
@@ -290,8 +299,8 @@ const meta = <S, A>(run: Run<S, A>, prompt: { key: string; version: number }): T
 });
 
 /** The coach, behind the guardrail on its question and on its answer. */
-async function coach<S, A>(
-  run: Run<S, A>,
+async function coach<S, A, R>(
+  run: Run<S, A, R>,
   request: Extract<BrandTaskRequest, { kind: 'coach' }>,
 ): Promise<TaskOutcome<CoachAnswer>> {
   const refused = async (): Promise<TaskOutcome<CoachAnswer>> => {
@@ -347,7 +356,7 @@ function interviewValidator(isSectionKey: (key: string) => boolean): Validator<I
 }
 
 /** The reading of each structured task. */
-function readingOf<S, A>(deps: BrandAiDeps<S, A>, request: BrandTaskRequest): Reading<unknown> {
+function readingOf<S, A, R>(deps: BrandAiDeps<S, A, R>, request: BrandTaskRequest): Reading<unknown> {
   switch (request.kind) {
     case 'section':
       return {
@@ -368,6 +377,8 @@ function readingOf<S, A>(deps: BrandAiDeps<S, A>, request: BrandTaskRequest): Re
       };
     case 'interview':
       return { validate: interviewValidator((key) => deps.validators.isSectionKey(key)), clinical: true };
+    case 'report':
+      return { validate: deps.validators.report(request.data), clinical: true };
     case 'coach':
     case 'classify':
       return CLASSIFICATION;
@@ -379,16 +390,16 @@ function readingOf<S, A>(deps: BrandAiDeps<S, A>, request: BrandTaskRequest): Re
  * Nothing is called when the request is malformed or too large, or the person has fewer calls left today than the task
  * needs. Each call made is logged in the usage log with no text.
  */
-export async function runBrandTask<S, A, K extends BrandTaskKind>(
-  deps: BrandAiDeps<S, A>,
+export async function runBrandTask<S, A, R, K extends BrandTaskKind>(
+  deps: BrandAiDeps<S, A, R>,
   userId: string,
   request: Extract<BrandTaskRequest, { kind: K }>,
-): Promise<TaskOutcome<TaskOutputs<S, A>[K]>> {
-  return (await runAny(deps, userId, request)) as TaskOutcome<TaskOutputs<S, A>[K]>;
+): Promise<TaskOutcome<TaskOutputs<S, A, R>[K]>> {
+  return (await runAny(deps, userId, request)) as TaskOutcome<TaskOutputs<S, A, R>[K]>;
 }
 
-async function runAny<S, A>(
-  deps: BrandAiDeps<S, A>,
+async function runAny<S, A, R>(
+  deps: BrandAiDeps<S, A, R>,
   userId: string,
   request: BrandTaskRequest,
 ): Promise<TaskOutcome<unknown>> {
@@ -404,7 +415,7 @@ async function runAny<S, A>(
   if (left < callsNeeded(request.kind))
     return { ok: false, failure: { kind: 'budget_exhausted', limit: deps.dailyCalls } };
 
-  const run: Run<S, A> = { deps, userId, left, calls: 0, model: '' };
+  const run: Run<S, A, R> = { deps, userId, left, calls: 0, model: '' };
   if (request.kind === 'coach') return coach(run, request);
   const answered = await ask(run, request, readingOf(deps, request));
   if (!answered.ok) return answered;

@@ -89,6 +89,24 @@ describe('retrievalOf (#540)', () => {
   });
 });
 
+describe('retrievalOf a report’s narrative (#636)', () => {
+  it('reads its test’s reading notes, the Barnum and echoes notes, and the non-clinical standard', () => {
+    expect(retrievalOf({ kind: 'report', test: 'values-why', level: 'basic', data: {} })).toEqual([
+      { tags: ['topic:values'], query: 'reading or score', limit: 2 },
+      { tags: ['topic:ethics'], query: 'barnum', limit: 1 },
+      { tags: ['topic:story'], query: 'echoes', limit: 1 },
+      { tags: ['topic:ethics'], query: 'diagnosis', limit: 1 },
+    ]);
+    expect(retrievalOf({ kind: 'report', test: 'personality', level: 'advanced', data: {} })[0]?.tags).toEqual([
+      'topic:personality',
+    ]);
+  });
+
+  it('reads no topic for a test without one in the knowledge base', () => {
+    expect(retrievalOf({ kind: 'report', test: 'brand-perception', level: 'basic', data: {} })).toHaveLength(3);
+  });
+});
+
 /** The five tests' readings as the brand module sends them (`tests_v2`, #621): names as the person reads them. */
 const tests_v2 = {
   'archetype-shadow': { level: 'basic', primary: 'Explorer', secondary: 'Sage', top_drive: 'Freedom' },

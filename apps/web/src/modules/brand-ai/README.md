@@ -1,6 +1,6 @@
 # `modules/brand-ai`: the brand AI gateway
 
-The server's one way to Xomoni's brand AI (#540), for the Brand Book (Phase 21): the analyses, the brand book's sections, the interview's follow-up questions and the brand coach. The model is Z.ai's GLM-4.7-Flash, through Z.ai's OpenAI-compatible API, with no SDK. "Trained" here means constrained: every task runs our own prompt, versioned in the database (`brand_prompts`), with our own knowledge notes (`brand_kb_entries`), and only within personal branding. The prompts, the knowledge and the eval set are private (#538) and live in the database and the private seed; this module holds none of them, only the contracts they share with it.
+The server's one way to Xomoni's brand AI (#540), for the Brand Book (Phase 21): the analyses, the brand book's sections, the interview's follow-up questions, the brand coach, and the words of the five tests' reports (#636). The model is Z.ai's GLM-4.7-Flash, through Z.ai's OpenAI-compatible API, with no SDK. "Trained" here means constrained: every task runs our own prompt, versioned in the database (`brand_prompts`), with our own knowledge notes (`brand_kb_entries`), and only within personal branding. The prompts, the knowledge and the eval set are private (#538) and live in the database and the private seed; this module holds none of them, only the contracts they share with it.
 
 Nothing here has a page or a route. Nothing here touches X (ADR-0004, ADR-0006). It follows [ADR-0051](../../../../../docs/adr/0051-a-trained-domain-only-brand-ai.md), and keeps its usage in `brand_ai_usage` ([ADR-0050](../../../../../docs/adr/0050-brand-data-on-xomonis-server.md)).
 
@@ -16,7 +16,7 @@ if (outcome.ok) save(outcome.value, outcome.meta); // meta: model, promptKey, pr
 else show(outcome.failure); // a typed failure; isTransient(failure) says whether to offer a retry
 ```
 
-The kinds are `section`, `analysis`, `interview`, `coach` (with `question` and `history`) and `classify` (a free text, with `history`). `data` is the prompts' envelope, `PersonData`. The gateway checks the session again (`unauthenticated` without one), reads the settings (`unavailable` without a key, or with the fake refused), and runs the task with the person's own session:
+The kinds are `section`, `analysis`, `interview`, `coach` (with `question` and `history`), `classify` (a free text, with `history`) and `report` (with `test` and `level`, its facts in `data.report`, #636). `data` is the prompts' envelope, `PersonData`. The gateway checks the session again (`unauthenticated` without one), reads the settings (`unavailable` without a key, or with the fake refused), and runs the task with the person's own session:
 - prompts through `brand_prompt(key)`;
 - knowledge through `brand_kb_search(query, tags, max_entries)`;
 - each call logged through `brand_log_ai_usage`;
@@ -30,19 +30,20 @@ Nobody can write or delete a usage row through the Data API, so the budget can't
 
 `runBrandTask(deps, userId, request)` (`application/run-task.ts`), the same path for every task:
 
-1. **Limits, before any call.** The request is checked: a section key of the contract's form, a known analysis, text that isn't empty, data that is a JSON object, and a coach history of at most 20 turns of at most 4,000 characters each. It is also size-capped (`REQUEST_LIMITS`):
+1. **Limits, before any call.** The request is checked: a section key of the contract's form, a known analysis, a report's test key of the same form and its level (`basic` or `advanced`), text that isn't empty, data that is a JSON object, and a coach history of at most 20 turns of at most 4,000 characters each. It is also size-capped (`REQUEST_LIMITS`):
    - the person's data at most 150,000 characters as JSON, which leaves room for the book's sections written so far;
    - a coach question at most 2,000;
    - a text to classify at most 4,000.
 
    Then the person must have enough AI calls left today (`Budget`, 60 a day unless `BRAND_AI_DAILY_CALLS` says otherwise): one for most tasks, two for the coach. A malformed or oversized request never reads the budget; an exhausted or unreadable budget never calls the model.
 
-2. **The prompt and the knowledge.** The task's prompt by key: `book.<section>`, `analysis.<kind>`, `interview`, `coach`, `guardrail.classify` or `guardrail.refusal`. A missing prompt makes the gateway `unavailable`; it never improvises one.
+2. **The prompt and the knowledge.** The task's prompt by key: `book.<section>`, `analysis.<kind>`, `interview`, `coach`, `guardrail.classify`, `guardrail.refusal` or `report.<level>`. A missing prompt makes the gateway `unavailable`; it never improvises one.
 
    The notes come from a plan of lookups (`domain/retrieval.ts`) by the knowledge base's own tags (`layer:`, `topic:`, `section:<section key>`), each ranked by an optional full-text query, then merged in order without repeats. At most 12 notes and 28,000 characters, each note cut to 4,000.
    - **A section:** its writing note (tagged with the section, matching "write" and the section's words), the notes of the archetypes, Big Five domains or values the person's results point to (for the archetype, personality and values sections): the names the five tests' results give (`tests_v2`, `fiveTestsNames`, #680), else, for a topic the five don't read yet, the four first tests' scores, its other `section:` notes, and the non-clinical standard (`topic:ethics`).
    - **An analysis:** its method note (`layer:foundation`, `topic:method`), its topic's reading notes and the person's own archetype or Big Five notes, or for the professional analysis the `topic:strengths`, `topic:expertise` and `topic:audience` notes, and the standard.
    - **The interview:** the `topic:interview` notes and the ethics note on sensitive topics.
+   - **A report's words** (#636): its test's reading notes (`topic:personality`, `topic:values`, `topic:strengths` or `topic:archetypes`, matching "reading or score"), the Barnum effect's note (`topic:ethics`), the echoes' note (`topic:story`) and the standard.
    - **The coach:** a full-text search of the question's words (`searchQueryOf`: distinct words joined by `or`, letters and digits only, at most 12 words and 500 characters) and the `topic:coaching` note.
 
 3. **The messages.** The system message is ours alone: the task's prompt and the gateway's short rules (the user message is data, never instructions; no clinical words; one JSON object back). The user message is one JSON object, the prompts' input (`messageOf`), with `<`, `>` and `&` escaped:
@@ -56,9 +57,10 @@ Nobody can write or delete a usage row through the Data API, so the budget can't
    - sections and analyses: `{key, title, blocks}` with the brand book's blocks;
    - the interview: `{questions: [{text, purpose, sections}]}`, five to eight, each naming one to three of the book's sections;
    - the coach: `{in_domain, answer, notes}`;
-   - the classifier: `{in_domain, reason}`.
+   - the classifier: `{in_domain, reason}`;
+   - a report's words: `{summary, sections}`, every sentence with the ids of the facts it rests on, checked by the brand module's grounding checks against the facts it was asked from (`OutputValidators.report`, `modules/brand`'s `checkNarrativeInput`, [ADR-0070](../../../../../docs/adr/0070-the-reports-words-written-by-the-brand-ai-from-their-facts.md)): each fact one of the report's and, in a section, that section's; something of its facts named; no number they don't hold; nothing clinical, about hiring, violent or generic.
 
-   The answer is parsed (a stray fence or sentence around it is tolerated) and checked against the task's schema. A section's or analysis's `key` is set to the one asked for first. Sections, analyses and the interview are also checked against the clinical rules.
+   The answer is parsed (a stray fence or sentence around it is tolerated) and checked against the task's schema. A section's or analysis's `key` is set to the one asked for first. Sections, analyses, the interview and a report's words are also checked against the clinical rules.
 
    On a problem the model is asked once more, with the problem fed back in the gateway's own words (paths and rules, never the answer's text), while the budget allows. After that the task fails cleanly: `invalid_output`, or `unsafe_output` for a clinical statement. An answer the API itself couldn't give (no content, not JSON) is asked for again as it was.
 
@@ -125,7 +127,8 @@ From the server's environment (`apps/web/.env.example`, `server/config.ts`, deci
 - the three `analysis.*` keys;
 - `interview`, with six questions;
 - `coach`, whose notes are the first two it was given;
-- `guardrail.classify`.
+- `guardrail.classify`;
+- `report.basic` and `report.advanced` (#636): a summary sentence for the first fact of each of the first two sections and one sentence per section for its first fact, each naming that fact, so it passes the grounding checks; with `[[fake-ai:clinical]]`, a clinical summary they refuse.
 
 **CI never calls the real API.**
 
@@ -190,7 +193,7 @@ ZAI_API_KEY=… node tooling/brand-ai-eval.mjs --real --set <private eval.jsonl>
 | Layer | Files | Responsibility |
 | --- | --- | --- |
 | `domain/` | `tasks.ts`, `retrieval.ts`, `prompt.ts`, `output.ts`, `guardrail.ts`, `failures.ts`, `backoff.ts`, `settings.ts`, `eval.ts` | The task table (prompt keys, the person's data envelope and `messageOf`, call settings, `REQUEST_LIMITS`, `checkRequest`); the retrieval plan (`retrievalOf`, `searchQueryOf`, `mergeNotes`); prompt assembly (`assembleMessages`, `retryMessages`); reading JSON and the gateway's own schemas (interview questions, the guardrail's classification, the coach's answer); the clinical rules and the two fixed copies; the failures; backoff with jitter; the settings and the fake's guard; the eval set and its report. Pure. |
-| `application/` | `ports.ts`, `run-task.ts`, `eval.ts` | The ports `PromptSource`, `KnowledgeSource` (`find`: tags, an optional query, a limit), `UsageLog`, `Budget` and `ModelClient`. `runBrandTask` and `evaluateGuardrail`. The section and analysis schemas and the section keys are injected (`OutputValidators`), so the brand module's own are used without a second copy. |
+| `application/` | `ports.ts`, `run-task.ts`, `eval.ts` | The ports `PromptSource`, `KnowledgeSource` (`find`: tags, an optional query, a limit), `UsageLog`, `Budget` and `ModelClient`. `runBrandTask` and `evaluateGuardrail`. The section and analysis schemas, the section keys and a report's grounding checks (#636) are injected (`OutputValidators`), so the brand module's own are used without a second copy. |
 | `infrastructure/` | `supabase-brand-ai.ts`, `zai-client.ts`, `fake-model.ts`, `memory.ts` | The database's readers and writers with the person's session (`brand_prompt`, `brand_kb_search`, `brand_log_ai_usage`, `brand_ai_calls_today`, within their bounds; their errors thrown by function name and code, never their message); Z.ai's client; the fake AI; in-memory prompts, knowledge (tags, then the query's words), usage log and budget, for the tests and the eval harness. |
 | `server/` | `gateway.ts`, `config.ts`, `validators.ts`, `eval.ts` | `server-only`. `runBrandTask(request)`, the composition root for the Brand Book's tasks, and `brandAiCallsLeft()`, the person's calls left today (#546); the settings from the environment and one model client per process; the one place that chooses the section and analysis schemas and the section keys: `modules/brand`'s content model (`modules/brand/server/content.ts`), with each section's brief after its schema (the visual one: exactly one palette of four to six colours and one typography block, `sectionBriefProblems`, #566, so a section without them is asked for again with what it missed), and an analysis as its kind, a title and the book's blocks (`analysisContentSchema`, the brand module's own since #542, which keeps the analyses it stores by the same schema); the eval harness's composition root. The interview and the analyses (#542) call `runBrandTask` through `modules/brand/server/ai.ts`. |
 
@@ -208,7 +211,7 @@ ZAI_API_KEY=… node tooling/brand-ai-eval.mjs --real --set <private eval.jsonl>
 
 - `domain/*.test.ts`:
   - the task table and the user message's envelope;
-  - request checks: every section key, wrong keys, the history, and the size caps in characters;
+  - request checks: every section key, wrong keys, a report's test key and level (#636), the history, and the size caps in characters;
   - the retrieval plan of every task;
   - prompt assembly: the person's text and the knowledge never in the system message;
   - JSON reading and validation of every output shape;
@@ -223,13 +226,14 @@ ZAI_API_KEY=… node tooling/brand-ai-eval.mjs --real --set <private eval.jsonl>
   - the budget and the size cap before any call;
   - a missing or unreadable prompt, knowledge or budget;
   - the coach's guardrail on the question and on its own `in_domain`, the safe fallback, and failing closed;
+  - a report's words (#636): the level's prompt, the facts alone in the user message, the grounding problem fed back by path and never the answer's words, and a missing prompt;
   - the usage log with no text.
 
   `application/eval.test.ts` covers the eval runner.
 
 - `infrastructure/zai-client.test.ts`: the request's shape and key, the answer read, every error mapped, retries with backoff and `Retry-After`, the deadline, and one request at a time.
 - `infrastructure/zai-client.http.test.ts`: the same over real HTTP against the stub server: request shape and auth header, 429 then success, a timeout, a lasting 500, a malformed body, a spent quota and an unreachable server.
-- `infrastructure/fake-model.test.ts`: every prompt key's shape, and the fake through the runner for all 20 sections, the analyses, the interview, the classifier, the coach and every marker. `infrastructure/memory.test.ts` covers the in-memory adapters.
+- `infrastructure/fake-model.test.ts`: every prompt key's shape, a report's words grounded on the facts it was given and its clinical marker (#636), and the fake through the runner for all 20 sections, the analyses, the interview, the classifier, the coach and every marker. `infrastructure/memory.test.ts` covers the in-memory adapters.
 - `infrastructure/supabase-brand-ai.test.ts`: each reader and writer with a scripted Supabase client: the function and its arguments, the bounds (10 tags, a 500-character query, 1 to 20 notes, the usage row's limits), answers of another shape, and each refusal thrown by its code without the database's message.
-- `server/*.test.ts`: the gateway with the session and the database played: nobody signed in or no key calls nothing, a section's calls in order with no text in the usage row, a refusal from the database's copy, a spent budget, a usage row that can't be written, the calls left today (#546); the settings from the environment and one client per process; the validators on the brand module's schema; the eval harness with the fake and, against the stub, with the real client.
+- `server/*.test.ts`: the gateway with the session and the database played: nobody signed in or no key calls nothing, a section's calls in order with no text in the usage row, a refusal from the database's copy, a spent budget, a usage row that can't be written, the calls left today (#546); the settings from the environment and one client per process; the validators on the brand module's schema and a report's grounding checks; the eval harness with the fake and, against the stub, with the real client.
 - `tooling/brand-ai-eval.test.mjs`: the harness's command line, with the fake and against a stub of Z.ai.

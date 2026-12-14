@@ -568,3 +568,65 @@ describe('runBrandTask: the usage log (#540)', () => {
     expect(onUsageError).toHaveBeenCalledWith(new Error('insert failed'));
   });
 });
+
+describe('runBrandTask: a report’s narrative (#636)', () => {
+  const report = {
+    test: 'personality',
+    level: 'basic',
+    title: 'T',
+    sections: [
+      {
+        key: 'domains',
+        title: 'Your domains',
+        facts: [
+          {
+            id: 'f1',
+            kind: 'score',
+            says: 'Fixture Sky: 3.0 of 5',
+            based_on: ['Fixture Sky: 3.0 of 5'],
+            names: ['Fixture Sky'],
+          },
+        ],
+      },
+    ],
+  };
+  const prompts: Prompt[] = [...PROMPTS, { key: 'report.basic', version: 7, body: 'PROMPT-REPORT-BASIC' }];
+  const good = { summary: [{ text: 'Fixture Sky sits at 3.0 of 5.', facts: ['f1'] }], sections: [] };
+  const request = { kind: 'report', test: 'personality', level: 'basic', data: { report } } as const;
+
+  it('runs the level’s prompt with the facts as the user message, and answers the checked words', async () => {
+    const model = scripted(answer(good));
+    const outcome = await runBrandTask(setup(model, { prompts }).deps, USER, request);
+    expect(outcome).toEqual({
+      ok: true,
+      value: good,
+      meta: { model: 'glm-4.7-flash', promptKey: 'report.basic', promptVersion: 7, calls: 1 },
+    });
+    expect(model.requests[0]?.messages[0]?.content).toContain('PROMPT-REPORT-BASIC');
+    expect(model.requests[0]?.messages[0]?.content).not.toContain('Fixture Sky');
+    expect(userMessage(model.requests[0]).report).toEqual(report);
+    expect(model.requests[0]).toMatchObject(CALL_SETTINGS.report);
+  });
+
+  it('asks once more with the grounding problem by path, never the answer’s words, then fails cleanly', async () => {
+    const ungrounded = { summary: [{ text: 'You are a natural at everything.', facts: ['f9'] }], sections: [] };
+    const model = scripted(answer(ungrounded), answer(ungrounded));
+    const outcome = await runBrandTask(setup(model, { prompts }).deps, USER, request);
+    expect(outcome).toEqual({
+      ok: false,
+      failure: { kind: 'invalid_output', problem: 'summary.0.facts: no fact "f9"' },
+    });
+    const retry = model.requests[1]?.messages[3]?.content ?? '';
+    expect(retry).toContain('summary.0.facts: no fact "f9"');
+    expect(retry).not.toContain('natural at everything');
+  });
+
+  it('is unavailable without the level’s prompt, calling nothing', async () => {
+    const model = scripted();
+    expect(await runBrandTask(setup(model).deps, USER, request)).toEqual({
+      ok: false,
+      failure: { kind: 'unavailable', reason: 'prompt_missing' },
+    });
+    expect(model.requests).toHaveLength(0);
+  });
+});

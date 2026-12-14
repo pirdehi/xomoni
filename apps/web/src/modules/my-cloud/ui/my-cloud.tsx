@@ -2,8 +2,8 @@
 // My Cloud's page (#698, ADR-0069): the person connects their Telegram Saved Messages from this browser, behind two
 // locks. One step at a time, each a card with its own heading, which takes the focus when the step changes; a live
 // region says what is happening. The steps: not available yet, the introduction, the QR code, the cloud password,
-// choosing a passphrase, unlocking, connected (the files come with #699: nothing is shown in their place until then),
-// and a disconnect that couldn't finish. The passphrase and the cloud password sit only in their fields' state and
+// choosing a passphrase, unlocking, connected (with the files in Saved Messages, #699, `my-cloud-files.tsx`), and a
+// disconnect that couldn't finish. The passphrase and the cloud password sit only in their fields' state and
 // are cleared once used. On Fluent UI with Sky material's tokens (ADR-0019, ADR-0064).
 import {
   Button,
@@ -22,11 +22,11 @@ import {
   mergeClasses,
   tokens,
 } from '@fluentui/react-components';
-import { type Ref, type SubmitEvent, useEffect, useId, useRef, useState } from 'react';
+import { type Ref, type SubmitEvent, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { PasswordField, SubmitButton } from '@/modules/auth/ui/fields';
 import { useBrandStyles } from '@/modules/brand/ui/brand-page';
 import { SkyIcon } from '@/shared/ui/sky-icon';
-import type { MyCloudView } from '../client/my-cloud-machine';
+import type { FilesState, MyCloudView } from '../client/my-cloud-machine';
 import { myCloudServices } from '../client/services';
 import { type MyCloudControls, type MyCloudServices, useMyCloud } from '../client/use-my-cloud';
 import { passphraseProblem } from '../domain/envelope';
@@ -37,6 +37,7 @@ import {
   CONNECTED,
   DISCONNECT_DIALOG,
   DISCONNECT_FAILED,
+  FILES,
   INTRO,
   MY_CLOUD_TITLE,
   NOTICES,
@@ -50,6 +51,7 @@ import {
   UNLOCK,
   UNLOCK_PROBLEMS,
 } from './my-cloud-content';
+import { CloudFiles } from './my-cloud-files';
 import { QrCode } from './qr-code';
 
 const useStyles = makeStyles({
@@ -67,14 +69,6 @@ const useStyles = makeStyles({
   },
   qrBox: { display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '160px' },
   form: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM, maxWidth: '420px' },
-  files: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: tokens.spacingVerticalS,
-    padding: tokens.spacingHorizontalL,
-    border: `${tokens.strokeWidthThin} dashed ${tokens.colorNeutralStroke2}`,
-    borderRadius: tokens.borderRadiusMedium,
-  },
   plain: { margin: 0 },
 });
 
@@ -93,10 +87,18 @@ export function statusText(view: MyCloudView): string {
     case 'unlock':
       return view.busy ? UNLOCK.unlocking : '';
     case 'connected':
-      return view.busy ? CONNECTED.disconnecting : CONNECTED.status;
+      return view.busy ? CONNECTED.disconnecting : filesStatus(view.files);
     default:
       return '';
   }
+}
+
+/** What the live region says of the files: being read, how many are listed, or that there are none. */
+function filesStatus(files: FilesState): string {
+  if (files.loading) return files.loaded ? FILES.loadingMore : `${CONNECTED.status} ${FILES.loading}`;
+  if (!files.loaded || files.problem) return CONNECTED.status;
+  if (files.files.length === 0 && files.next === null) return FILES.empty;
+  return FILES.listed(files.files.length, files.next === null);
 }
 
 /** A step's heading: the target of the focus when the page moves to the step. */
@@ -394,24 +396,23 @@ function UnlockStep({
   );
 }
 
-function Connected({ headingRef, controls, busy }: StepProps & { busy: boolean }) {
+function Connected({ headingRef, controls, busy, files }: StepProps & { busy: boolean; files: FilesState }) {
   const s = useBrandStyles();
   const own = useStyles();
   const id = useId();
-  const filesId = useId();
   const [confirming, setConfirming] = useState(false);
+  const { moreFiles } = controls;
+  // Stable while the page lives, so the list's scroll watcher isn't set up again on every render.
+  const onMore = useCallback(() => {
+    void moreFiles();
+  }, [moreFiles]);
   return (
     <section className={s.card} aria-labelledby={id}>
       <StepHeading id={id} headingRef={headingRef}>
         {CONNECTED.heading}
       </StepHeading>
       <p className={s.text}>{CONNECTED.text}</p>
-      <section className={own.files} aria-labelledby={filesId}>
-        <h3 id={filesId} className={s.subtitle}>
-          {CONNECTED.filesHeading}
-        </h3>
-        <p className={s.text}>{CONNECTED.filesNext}</p>
-      </section>
+      <CloudFiles files={files} onMore={onMore} />
       <p className={s.muted}>{CONNECTED.lockNote}</p>
       <div className={s.row}>
         <Button className={own.touch} onClick={controls.lock} disabled={busy}>
@@ -489,7 +490,7 @@ function Step({ view, ...props }: StepProps & { view: MyCloudView }) {
     case 'unlock':
       return <UnlockStep {...props} busy={view.busy} problem={view.problem} notice={view.notice} />;
     case 'connected':
-      return <Connected {...props} busy={view.busy} />;
+      return <Connected {...props} busy={view.busy} files={view.files} />;
     case 'disconnect-failed':
       return <DisconnectFailed {...props} loggedOut={view.loggedOut} busy={view.busy} />;
   }

@@ -5,8 +5,19 @@
 //
 // Loaded only by `load-telegram.ts`'s dynamic import, so mtcute and its WebAssembly crypto are in the My Cloud page's
 // chunks alone.
-import { BaseTelegramClient, MemoryStorage, TelegramClient } from '@mtcute/web';
+import { BaseTelegramClient, MemoryStorage, TelegramClient, type Message } from '@mtcute/web';
 import type { ResumeFailure, TelegramCloud, TelegramConnector } from '../application/ports';
+import {
+  FOLDER_INDEX_NAME,
+  ListFilesError,
+  fallbackName,
+  fileKind,
+  type CloudFile,
+  type FilesPage,
+  type ListFilesFailure,
+  type TelegramMediaType,
+} from '../domain/files';
+import { HISTORY_PAGE, collectFiles } from './files-paging';
 
 /** Xomoni's own Telegram app (ADR-0069 §11): its `api_id` and `api_hash` from my.telegram.org. */
 export interface MtcuteSettings {
@@ -19,6 +30,18 @@ export interface MtcuteSettings {
  * Telegram can't be reached, so without a limit the page would wait for ever.
  */
 export const RESUME_TIMEOUT_MS = 20_000;
+
+/**
+ * The longest `FLOOD_WAIT` `listFiles` sits out by itself (once a call) before asking again. mtcute already waits out
+ * those up to 10 s; a longer one becomes `ListFilesError` `flood`, for the page to say.
+ */
+export const FLOOD_WAIT_MAX_SECONDS = 60;
+
+/** What the adapter needs besides Telegram; tests replace it. */
+export interface MtcuteDeps {
+  /** Waits `ms`; used to sit out a short `FLOOD_WAIT`. Default: a timer. */
+  sleep?: (ms: number) => Promise<void>;
+}
 
 /** Telegram's answers that mean the stored session is gone for good: logged out, revoked or the account deleted. */
 const SESSION_ENDED = new Set([
@@ -76,8 +99,96 @@ function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
   return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
 }
 
-function cloudOf(client: TelegramClient): TelegramCloud {
+/** The seconds a `FLOOD_WAIT` (or `FLOOD_PREMIUM_WAIT`) asks for, or null for any other error. */
+function floodSeconds(error: unknown): number | null {
+  if (!(error instanceof Error) || !('text' in error) || typeof error.text !== 'string') return null;
+  if (!error.text.startsWith('FLOOD_')) return null;
+  // mtcute turns `FLOOD_WAIT_42` into the text `FLOOD_WAIT_%d` and `seconds: 42`; other flood errors keep their number.
+  if ('seconds' in error && typeof error.seconds === 'number') return error.seconds;
+  const match = /^FLOOD_(?:PREMIUM_)?WAIT_(\d+)$/.exec(error.text);
+  return match ? Number(match[1]) : null;
+}
+
+function listFailure(error: unknown): ListFilesFailure {
+  if (error instanceof ListFilesError) return error.failure;
+  const flood = floodSeconds(error);
+  if (flood !== null) return { kind: 'flood', waitSeconds: flood };
+  if (sessionEnded(error)) return { kind: 'session-ended' };
+  return { kind: 'network' };
+}
+
+/**
+ * The file a message holds, or null when it holds none: no media, media that isn't a file (sticker, contact,
+ * location, poll, dice, web page, game, invoice, story, paid media…), or My Cloud's own folder index. mtcute's types:
+ * `Photo` (no name or MIME type; Telegram's photos are JPEG), `Video` (round video messages too; `isAnimation` for
+ * GIFs and silent MP4s), `Audio`, `Voice` and `Document`, each a `RawDocument` with `fileName`, `mimeType` and
+ * `fileSize`.
+ */
+function fileOf(message: Message): CloudFile | null {
+  const media = message.media;
+  if (!media) return null;
+  let type: TelegramMediaType;
+  let name: string | null = null;
+  let mime: string;
+  switch (media.type) {
+    case 'photo':
+      type = 'photo';
+      mime = 'image/jpeg';
+      break;
+    case 'video':
+    case 'audio':
+    case 'voice':
+    case 'document':
+      type = media.type === 'video' && media.isAnimation ? 'animation' : media.type;
+      name = media.fileName;
+      mime = media.mimeType;
+      if (media.type === 'document' && name === FOLDER_INDEX_NAME) return null;
+      break;
+    default:
+      return null;
+  }
   return {
+    id: message.id,
+    name: name || fallbackName(type, message.date),
+    size: media.fileSize ?? 0,
+    mime,
+    kind: fileKind(type, name ?? '', mime),
+    date: message.date.toISOString(),
+  };
+}
+
+/**
+ * One page of files from Saved Messages, paged by `collectFiles`. A `FLOOD_WAIT` of up to `FLOOD_WAIT_MAX_SECONDS` is
+ * sat out once a call; every failure becomes a `ListFilesError`.
+ */
+async function listFiles(
+  client: TelegramClient,
+  cursor: number | null,
+  sleep: (ms: number) => Promise<void>,
+): Promise<FilesPage> {
+  let waited = false;
+  const history = async (offsetId: number) => {
+    for (;;) {
+      try {
+        return await client.getHistory('me', { offset: { id: offsetId, date: 0 }, limit: HISTORY_PAGE });
+      } catch (error) {
+        const seconds = floodSeconds(error);
+        if (waited || seconds === null || seconds > FLOOD_WAIT_MAX_SECONDS) throw error;
+        waited = true;
+        await sleep(seconds * 1000);
+      }
+    }
+  };
+  try {
+    return await collectFiles(cursor, history, fileOf);
+  } catch (error) {
+    throw new ListFilesError(listFailure(error));
+  }
+}
+
+function cloudOf(client: TelegramClient, deps: Required<MtcuteDeps>): TelegramCloud {
+  return {
+    listFiles: (cursor) => listFiles(client, cursor, deps.sleep),
     async account() {
       const me = await client.getMe();
       return { premium: me.isPremium };
@@ -105,8 +216,14 @@ function cloudOf(client: TelegramClient): TelegramCloud {
  * - `resume` imports the session and checks it with `getMe`: Telegram's 401 answers (logged out from Devices, revoked,
  *   account deleted) or a session string mtcute can't read give `session-ended`; anything else, including no answer
  *   within `RESUME_TIMEOUT_MS`, gives `network`. A failed resume closes its client.
+ * - A cloud's `listFiles` reads only Saved Messages (`'me'`); see `listFiles` above for its paging. A `FLOOD_WAIT` of
+ *   up to `FLOOD_WAIT_MAX_SECONDS` is waited out once a call with `deps.sleep`; a longer one, a second one, a 401
+ *   answer or anything else rejects with `ListFilesError` (`flood`, `session-ended`, `network`).
  */
-export function mtcuteConnector(settings: MtcuteSettings): TelegramConnector {
+export function mtcuteConnector(settings: MtcuteSettings, deps: MtcuteDeps = {}): TelegramConnector {
+  const used: Required<MtcuteDeps> = {
+    sleep: deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))),
+  };
   return {
     async signInWithQr(handlers) {
       const { signal } = handlers;
@@ -146,7 +263,7 @@ export function mtcuteConnector(settings: MtcuteSettings): TelegramConnector {
         await destroyQuietly(client);
         throw abortError();
       }
-      return cloudOf(client);
+      return cloudOf(client, used);
     },
 
     async resume(session) {
@@ -160,7 +277,7 @@ export function mtcuteConnector(settings: MtcuteSettings): TelegramConnector {
       }
       try {
         await withTimeout(client.getMe(), RESUME_TIMEOUT_MS);
-        return { ok: true, cloud: cloudOf(client) };
+        return { ok: true, cloud: cloudOf(client, used) };
       } catch (error) {
         failure = sessionEnded(error) ? 'session-ended' : 'network';
       }

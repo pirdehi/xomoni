@@ -3,6 +3,7 @@
 // mtcute), `infrastructure/fake-telegram.ts` (in memory, for tests) and `infrastructure/session-lock.ts` (WebCrypto,
 // the person's lock). Server adapters: `infrastructure/seal.ts` (the server's lock) and
 // `infrastructure/supabase-sessions.ts` (the sealed rows, with the person's own session).
+import type { FilesCursor, FilesPage } from '../domain/files';
 
 /** What Telegram said about the signed-in account that My Cloud needs: only whether it has Premium (upload limit). */
 export interface TelegramAccount {
@@ -35,6 +36,13 @@ export interface TelegramCloud {
   logOut(): Promise<void>;
   /** Closes the connection; the session stays valid. */
   close(): Promise<void>;
+  /**
+   * One page of the files in Saved Messages, newest first, from `cursor` (null for the newest): at most
+   * `FILES_PER_PAGE`, never the folder index (`FOLDER_INDEX_NAME`), and only messages whose media is a file
+   * (`TelegramMediaType`). Reads at most a few pages of history a call, so a page may hold fewer files while `next`
+   * is not null. Rejects with `ListFilesError` (`domain/files.ts`).
+   */
+  listFiles(cursor: FilesCursor): Promise<FilesPage>;
 }
 
 /** Why opening a stored session failed. */

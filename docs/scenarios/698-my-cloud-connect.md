@@ -164,9 +164,9 @@ npm run test:e2e -w @xomoni/web -- --grep @task-698
 
 ## S698-20 · empty
 
-- Given a connected person
+- Given a connected person whose Saved Messages hold no file
 - When they look below *Connected*
-- Then the place for their files says they come in the next step, with no sample files
+- Then the place for their files says there are no files in their Saved Messages yet, with no sample files (#699 lists them when there are)
 - Test: apps/web/e2e/my-cloud-connect.spec.ts
 
 ## S698-21 · cancel

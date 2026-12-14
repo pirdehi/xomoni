@@ -5,7 +5,8 @@
 // arguments and go straight on to the lock or to Telegram; the session string never leaves `application/connect.ts`.
 // Nothing is written to localStorage, sessionStorage, IndexedDB or cookies, and nothing is logged. The connection is
 // closed when the page is hidden into the back-forward cache or the component goes; a session never kept is logged out
-// so it doesn't linger in Telegram's list of devices.
+// so it doesn't linger in Telegram's list of devices. Once connected, the files are read a page at a time (#699) into
+// the state only: locking, disconnecting or leaving stops the reading, and a page that arrives late is let go of.
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 import {
   type SessionVault,
@@ -16,7 +17,9 @@ import {
   lockAndSave,
   unlockAndResume,
 } from '../application/connect';
+import { readFilesPage } from '../application/files';
 import type { SessionLock, TelegramCloud, TelegramConnector } from '../application/ports';
+import type { FilesCursor } from '../domain/files';
 import type { MyCloudConnection } from '../domain/settings';
 import { type MyCloudState, initialMyCloudState, myCloudReducer } from './my-cloud-machine';
 
@@ -52,12 +55,29 @@ export interface MyCloudControls {
   disconnect: () => Promise<void>;
   /** After a failed disconnect: deletes the sealed copy again. */
   retryForget: () => Promise<void>;
+  /**
+   * Reads the next page of files (*Show more*, the end of the list scrolled into view), or the same page again after
+   * it failed (*Try again*). Does nothing while a page is being read or once the last one is read.
+   */
+  moreFiles: () => Promise<void>;
 }
 
 /** The connection this page has open, and whether its session is kept (so leaving closes it rather than ending it). */
 interface OpenCloud {
   cloud: TelegramCloud;
   kept: boolean;
+}
+
+/** Where the reading of files is: the next page's cursor, whether the last page is read, and whether one is read now. */
+interface FilesReading {
+  next: FilesCursor;
+  done: boolean;
+  reading: boolean;
+}
+
+/** The reading of a connection just opened: from the newest file. */
+function freshReading(): FilesReading {
+  return { next: null, done: false, reading: false };
 }
 
 /** Waits for the person's cloud password; `reject` when they cancel. */
@@ -100,6 +120,8 @@ export function useMyCloud({
   // Bumped whenever the page lets go of what is running (cancel, lock, leaving), so a late answer is let go of too.
   const generation = useRef(0);
   const loggedOut = useRef(false);
+  // Replaced, not changed, when the page lets go, so a read still under way only changes its own.
+  const reading = useRef<FilesReading>(freshReading());
 
   const loadConnector = useCallback(async () => {
     connector.current ??= services.loadConnector().catch(() => null);
@@ -117,7 +139,30 @@ export function useMyCloud({
     password.current = null;
     release(open.current);
     open.current = null;
+    reading.current = freshReading();
   }, []);
+
+  const moreFiles = useCallback(async () => {
+    const current = open.current;
+    const files = reading.current;
+    if (!current || files.reading || files.done) return;
+    const run = generation.current;
+    files.reading = true;
+    dispatch({ type: 'files-start' });
+    const outcome = await readFilesPage(current.cloud, files.next);
+    files.reading = false;
+    if (run !== generation.current) return;
+    if (outcome.ok) {
+      files.next = outcome.page.next;
+      files.done = outcome.page.next === null;
+      dispatch({ type: 'files-page', page: outcome.page });
+    } else if (outcome.failure.kind === 'session-ended') {
+      // As when unlocking finds it ended: the connection is let go of and the sealed copy deleted, as it opens nothing.
+      letGo();
+      await forgetSealedCopy(services.vault);
+      dispatch({ type: 'files-ended' });
+    } else dispatch({ type: 'files-failed', problem: outcome.failure });
+  }, [letGo, services]);
 
   const connect = useCallback(() => {
     letGo();
@@ -188,9 +233,10 @@ export function useMyCloud({
       if (outcome.ok) {
         current.kept = true;
         dispatch({ type: 'saved' });
+        void moreFiles();
       } else dispatch({ type: 'save-failed', problem: outcome.problem });
     },
-    [services, userId],
+    [moreFiles, services, userId],
   );
 
   const unlock = useCallback(
@@ -211,9 +257,10 @@ export function useMyCloud({
       if (outcome.ok) {
         open.current = { cloud: outcome.cloud, kept: true };
         dispatch({ type: 'unlocked' });
+        void moreFiles();
       } else dispatch({ type: 'unlock-failed', problem: outcome.problem });
     },
-    [loadConnector, services, userId],
+    [loadConnector, moreFiles, services, userId],
   );
 
   const lock = useCallback(() => {
@@ -225,6 +272,9 @@ export function useMyCloud({
     const current = open.current;
     if (!current) return;
     open.current = null;
+    // The reading stops: a page still on its way is let go of.
+    generation.current += 1;
+    reading.current = freshReading();
     dispatch({ type: 'disconnect-start' });
     const outcome = await disconnectCloud(services.vault, current.cloud);
     loggedOut.current = outcome.loggedOut;
@@ -250,5 +300,5 @@ export function useMyCloud({
     };
   }, [letGo]);
 
-  return { state, connect, cancel, sendPassword, choosePassphrase, unlock, lock, disconnect, retryForget };
+  return { state, connect, cancel, sendPassword, choosePassphrase, unlock, lock, disconnect, retryForget, moreFiles };
 }

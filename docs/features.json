@@ -897,15 +897,15 @@
     },
     {
       "issue": 700,
-      "reason": "My Cloud saves a file to the person's memori folder on their computer and shows it in the page when the browser can (ADR-0067 §7), behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches, and unavailable until Xomoni's own Telegram app is configured. The brand book becomes a feature when it ships (#548)."
+      "reason": "My Cloud saves a file to the person's memori folder on their computer and shows it in the page when the browser can (ADR-0069 §7), behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches, and unavailable until Xomoni's own Telegram app is configured. The brand book becomes a feature when it ships (#548)."
     },
     {
       "issue": 699,
-      "reason": "My Cloud lists the files in the person's Telegram Saved Messages, read by their browser straight from Telegram (ADR-0067), behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches, and unavailable until Xomoni's own Telegram app is configured. The brand book becomes a feature when it ships (#548)."
+      "reason": "My Cloud lists the files in the person's Telegram Saved Messages, read by their browser straight from Telegram (ADR-0069), behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches, and unavailable until Xomoni's own Telegram app is configured. The brand book becomes a feature when it ships (#548)."
     },
     {
       "issue": 698,
-      "reason": "My Cloud connects the person's Telegram Saved Messages from their browser, the session locked by their passphrase and sealed again by the server (ADR-0067), behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches, and unavailable until Xomoni's own Telegram app is configured. The brand book becomes a feature when it ships (#548)."
+      "reason": "My Cloud connects the person's Telegram Saved Messages from their browser, the session locked by their passphrase and sealed again by the server (ADR-0069), behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches, and unavailable until Xomoni's own Telegram app is configured. The brand book becomes a feature when it ships (#548)."
     },
     {
       "issue": 696,

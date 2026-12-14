@@ -18,7 +18,7 @@ const bytes = (text: string) => new TextEncoder().encode(text).length;
 const UNSAFE = /[<>:"/\\|?*~\p{Cc}\p{Cf}\p{Cs}\p{Noncharacter_Code_Point}]/u;
 
 describe('constants', () => {
-  it('names the folder and the limits of ADR-0067 §7', () => {
+  it('names the folder and the limits of ADR-0069 §7', () => {
     expect(MEMORI_FOLDER).toBe('memori');
     expect(DEVICE_DOWNLOAD_MAX).toBe(536_870_912);
     expect(TEXT_PREVIEW_MAX).toBe(1_048_576);

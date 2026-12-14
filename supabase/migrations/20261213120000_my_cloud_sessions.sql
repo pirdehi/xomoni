@@ -1,4 +1,4 @@
--- My Cloud's sealed Telegram sessions (#698, ADR-0067 §4): one row per person holding their Telegram session under two
+-- My Cloud's sealed Telegram sessions (#698, ADR-0069 §4): one row per person holding their Telegram session under two
 -- locks. The browser locks it with the person's passphrase (layer 1); a Server Action locks that again with
 -- `MY_CLOUD_SEAL_KEY` (layer 2) and writes the result here with the person's own session. Nothing here can open it: the
 -- database holds ciphertext under two keys, the key version of the outer one, and when the row was saved.
@@ -10,7 +10,7 @@
 --     and no policy: only `my_cloud_take_unlock()` reads or writes it.
 --   - `my_cloud_take_unlock()`: counts one unlock for the caller and says whether it is within the limit, atomically.
 --   - *Delete my brand data* (`brand_delete_my_data()`) removes both; deleting the account removes both by cascade.
--- No Telegram data (file names, sizes, contents) is ever stored here (ADR-0067 §9).
+-- No Telegram data (file names, sizes, contents) is ever stored here (ADR-0069 §9).
 
 -- ── The sealed session ──────────────────────────────────────────────────────────────────────────────
 create table public.my_cloud_sessions (
@@ -22,7 +22,7 @@ create table public.my_cloud_sessions (
 );
 
 comment on table public.my_cloud_sessions is
-  'My Cloud (ADR-0067 §4): one person''s Telegram session, locked by their passphrase in the browser and sealed again '
+  'My Cloud (ADR-0069 §4): one person''s Telegram session, locked by their passphrase in the browser and sealed again '
   'by the server with MY_CLOUD_SEAL_KEY. Owner only; nobody at Xomoni can open it.';
 comment on column public.my_cloud_sessions.user_id is
   'The owner: always the caller (auth.uid()), never set by a client. Deleted with the account.';
@@ -81,7 +81,7 @@ create table public.my_cloud_unlocks (
 create index my_cloud_unlocks_user_at on public.my_cloud_unlocks (user_id, at);
 
 comment on table public.my_cloud_unlocks is
-  'My Cloud (ADR-0067 §4): when each person''s sealed session was opened, kept one hour, for the limit of 10 unlocks '
+  'My Cloud (ADR-0069 §4): when each person''s sealed session was opened, kept one hour, for the limit of 10 unlocks '
   'an hour. No client reads or writes it; only my_cloud_take_unlock() does.';
 comment on column public.my_cloud_unlocks.user_id is 'Whose session was opened. Deleted with the account.';
 comment on column public.my_cloud_unlocks.at is 'When it was opened.';
@@ -119,14 +119,14 @@ end;
 $$;
 
 comment on function public.my_cloud_take_unlock() is
-  'My Cloud (ADR-0067 §4): counts one unlock of the caller''s sealed session and returns whether it is within 10 an '
+  'My Cloud (ADR-0069 §4): counts one unlock of the caller''s sealed session and returns whether it is within 10 an '
   'hour. Atomic per person. Signed-in callers only, at aal2 with an authenticator app.';
 
 revoke execute on function public.my_cloud_take_unlock() from public, anon;
 grant execute on function public.my_cloud_take_unlock() to authenticated;
 
 -- ── The person's own data: delete, now with My Cloud ───────────────────────────────────────────────
--- As 20261212140000_brand_rater_rounds.sql's, and the person's My Cloud session and unlocks (ADR-0067 §5).
+-- As 20261212140000_brand_rater_rounds.sql's, and the person's My Cloud session and unlocks (ADR-0069 §5).
 create or replace function public.brand_delete_my_data() returns void
 language plpgsql
 security definer

@@ -248,7 +248,7 @@ describe('private documents (ADR-0048)', () => {
   });
 });
 
-describe('My Cloud’s page (ADR-0067 §10)', () => {
+describe('My Cloud’s page (ADR-0069 §10)', () => {
   const site = directives(contentSecurityPolicy(PRODUCTION));
   const page = directives(myCloudPolicy(PRODUCTION));
 

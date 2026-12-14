@@ -1,4 +1,4 @@
-// The files in the person's Saved Messages as My Cloud shows them (#699, ADR-0067 §2, §9): what a file is, its kind
+// The files in the person's Saved Messages as My Cloud shows them (#699, ADR-0069 §2, §9): what a file is, its kind
 // for the icon, and how its name and size read. Pure. Nothing here is sent anywhere: the adapter builds these from
 // Telegram's answer in the browser, and the page shows them.
 
@@ -50,7 +50,7 @@ export interface FilesPage {
   next: FilesCursor;
 }
 
-/** The most files one page shows; the person scrolls for more (ADR-0067 §2). */
+/** The most files one page shows; the person scrolls for more (ADR-0069 §2). */
 export const FILES_PER_PAGE = 50;
 
 /** The name of My Cloud's folder index in Saved Messages (#702); it is never listed as one of the person's files. */

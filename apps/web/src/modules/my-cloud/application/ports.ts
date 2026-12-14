@@ -1,4 +1,4 @@
-// My Cloud's ports (ADR-0067): what the page and the server need from the outside, each small and named for its one
+// My Cloud's ports (ADR-0069): what the page and the server need from the outside, each small and named for its one
 // use (ADR-0015 §2, interface segregation). Browser adapters: `infrastructure/mtcute-telegram.ts` (Telegram, through
 // mtcute), `infrastructure/fake-telegram.ts` (in memory, for tests) and `infrastructure/session-lock.ts` (WebCrypto,
 // the person's lock). Server adapters: `infrastructure/seal.ts` (the server's lock) and
@@ -24,13 +24,13 @@ export interface QrSignInHandlers {
 }
 
 /**
- * A connection to the person's own Saved Messages. Every method acts only on the person's own chat (ADR-0067 §2).
+ * A connection to the person's own Saved Messages. Every method acts only on the person's own chat (ADR-0069 §2).
  * #699 to #702 add the files, saving, uploads and folders.
  */
 export interface TelegramCloud {
   /** The account's Premium flag. */
   account(): Promise<TelegramAccount>;
-  /** The session as a string, to lock and keep (ADR-0067 §4). */
+  /** The session as a string, to lock and keep (ADR-0069 §4). */
   exportSession(): Promise<string>;
   /** Ends the session at Telegram, then closes the connection. */
   logOut(): Promise<void>;
@@ -60,7 +60,7 @@ export interface DownloadOptions {
 }
 
 /**
- * The person's `memori` folder in this browser (#700, ADR-0067 §7), through the File System Access API. Only the
+ * The person's `memori` folder in this browser (#700, ADR-0069 §7), through the File System Access API. Only the
  * folder's handle is kept, in this site's IndexedDB on this computer; never a file's name or bytes. Nothing in the
  * folder is ever overwritten or deleted, except a partial file this adapter itself was writing when it failed.
  */

@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { createConfirmedUser, makeSuperadmin } from './support/admin';
 import { PASSWORD, passwordInput, signIn, submit, uniqueEmail, signInToDashboard } from './support/flows';
+import { hydrated } from './support/hydration';
 import { expect, test } from './support/test';
 
 // The super-admin console at /product (#516): its own sign-in, a true 404 for everyone else (the proxy answers before
@@ -141,8 +142,9 @@ test('a super-admin runs the console: overview, a user found and signed out, sus
   await elsewhere.close();
 
   // Delete another account, typing its email in the dialog.
+  // A page loaded afresh: the server's button shows before React drives it, and a click then opens nothing (#683).
   await page.goto(`/product/users/${goneId}`);
-  await page.getByRole('button', { name: 'Delete account' }).click();
+  await (await hydrated(page.getByRole('button', { name: 'Delete account' }))).click();
   const dialog = page.getByRole('dialog', { name: 'Delete this account?' });
   const confirm = dialog.getByRole('button', { name: 'Delete account' });
   await expect(confirm).toBeDisabled();

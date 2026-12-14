@@ -63,10 +63,10 @@ const digestSchema = z
     parameterCount: z.number().int().min(0),
     messages: z.array(cleanLine).max(DIGEST_LIMITS.messages),
   })
-  .refine((d) => d.from !== d.to, { message: 'from and to are the same commit', path: ['to'] })
-  .refine((d) => d.parameterCount >= d.parameters.length, { message: 'fewer than its names', path: ['parameterCount'] })
+  .refine((d) => d.from !== d.to, { error: 'from and to are the same commit', path: ['to'] })
+  .refine((d) => d.parameterCount >= d.parameters.length, { error: 'fewer than its names', path: ['parameterCount'] })
   .refine((d) => d.status === 'draft' || d.summary.trim() !== '', {
-    message: 'a published digest has no summary',
+    error: 'a published digest has no summary',
     path: ['summary'],
   });
 

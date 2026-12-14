@@ -196,16 +196,20 @@ export function CoachChat({
     startTransition(async () => {
       const result: CoachActionState = await callAction(() => askCoach(check.text));
       const exchange = result.exchange;
-      if (exchange) {
-        setEntries((shown) => [...shown, exchange.question, exchange.answer]);
-        setLeft(exchange.questionsLeft);
-        setDraft('');
-        setAnnouncement(`The coach answered: ${exchange.answer.text}`);
-      } else if (result.problem === 'ai_tomorrow') {
-        setLeft(0);
-      } else {
-        setProblem({ message: result.error ?? coachProblemMessage('failed'), problem: result.problem });
-      }
+      // What the answer changes joins the transition (React draws state set after an await at once otherwise), so it is
+      // drawn in the same frame as the spinner going: never "thinking" beside the answer or the day's end.
+      startTransition(() => {
+        if (exchange) {
+          setEntries((shown) => [...shown, exchange.question, exchange.answer]);
+          setLeft(exchange.questionsLeft);
+          setDraft('');
+          setAnnouncement(`The coach answered: ${exchange.answer.text}`);
+        } else if (result.problem === 'ai_tomorrow') {
+          setLeft(0);
+        } else {
+          setProblem({ message: result.error ?? coachProblemMessage('failed'), problem: result.problem });
+        }
+      });
       input.current?.focus();
     });
   };

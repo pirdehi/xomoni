@@ -1,4 +1,4 @@
-// The bytes of the fake Telegram's files (#700, ADR-0067 §12), the same on every run, so the end-to-end tests can
+// The bytes of the fake Telegram's files (#700, ADR-0069 §12), the same on every run, so the end-to-end tests can
 // compare what was saved byte for byte and the page has real files to show. A file of a kind the page shows
 // (`previewOf`) is a real file of that kind padded to its exact size: a PDF, a PNG, a JPEG (as is every photo), a GIF, an
 // SVG, a WAV for every sound, an MP4 for MP4 video (H.264: Chrome and Edge play it, Playwright's own Chromium can't),

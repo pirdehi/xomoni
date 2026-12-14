@@ -1,4 +1,4 @@
-// The person's lock on their Telegram session (ADR-0067 §4, layer 1): the format of what the browser makes from the
+// The person's lock on their Telegram session (ADR-0069 §4, layer 1): the format of what the browser makes from the
 // session and the passphrase, and the rules a passphrase must meet. Pure: the encryption itself is WebCrypto's, in
 // `infrastructure/session-lock.ts`; this file only names the numbers and checks the shape, so the server can refuse a
 // malformed envelope without ever being able to open one.

@@ -41,7 +41,7 @@ export const BRAND_ROUTES = {
   content: '/brand/content',
   /**
    * My Cloud (#696, #698): the person's Telegram Saved Messages, connected from their own browser behind two locks
-   * (ADR-0067). Its files come with #699.
+   * (ADR-0069). Its files come with #699.
    */
   cloud: '/brand/cloud',
   /**

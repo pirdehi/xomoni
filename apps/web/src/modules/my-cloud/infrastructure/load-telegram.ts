@@ -1,5 +1,5 @@
 // Picks My Cloud's Telegram adapter for the connection the server chose (`domain/settings.ts`). Both adapters are
-// imported dynamically: mtcute's code and WebAssembly (about 310 KB gzipped, ADR-0067) load only on the My Cloud page
+// imported dynamically: mtcute's code and WebAssembly (about 310 KB gzipped, ADR-0069) load only on the My Cloud page
 // and only when Telegram is live there, and the end-to-end tests' fake, with its sample files, only in fake mode.
 import type { TelegramConnector } from '../application/ports';
 import type { MyCloudConnection } from '../domain/settings';

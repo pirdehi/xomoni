@@ -6,7 +6,7 @@ crud: read
 
 # My Cloud: the files in Saved Messages
 
-Once connected (#698), My Cloud lists the files in the person's Telegram Saved Messages (#699, [ADR-0067](../adr/0067-my-cloud-telegram-saved-messages-in-the-browser-behind-two-locks.md)).
+Once connected (#698), My Cloud lists the files in the person's Telegram Saved Messages (#699, [ADR-0069](../adr/0069-my-cloud-telegram-saved-messages-in-the-browser-behind-two-locks.md)).
 
 - **Order and pages.** Newest first, 50 at a time, with more as the person scrolls or chooses *Show more*.
 - **What each file shows.** Its name, an icon for its kind (picture, video, audio, PDF, document, spreadsheet, presentation, archive, code, text or other), its size and its date. A photo or voice message without a name is named by its kind and time.

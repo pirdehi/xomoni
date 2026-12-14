@@ -1,4 +1,4 @@
-// Saving a file to the person's `memori` folder and showing it (#700, ADR-0067 §7). Pure: the name a file gets on
+// Saving a file to the person's `memori` folder and showing it (#700, ADR-0069 §7). Pure: the name a file gets on
 // disk, the name of a second copy, whether and how the browser may show a file, and the limits.
 //
 // Two rules hold everywhere:

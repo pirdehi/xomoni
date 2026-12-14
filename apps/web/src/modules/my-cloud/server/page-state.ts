@@ -21,7 +21,7 @@ export type MyCloudPageState =
 
 /** What the page needs from the request; tests replace them. */
 export interface MyCloudPageDeps {
-  /** Whether the brand book is on for this request (`BRAND_BOOK`, ADR-0067 §13). */
+  /** Whether the brand book is on for this request (`BRAND_BOOK`, ADR-0069 §13). */
   readonly active: () => Promise<boolean>;
   /** The signed-in person, or a redirect to sign in (and to the authenticator code first, when owed). */
   readonly requireViewer: (returnTo: string) => Promise<{ id: string }>;

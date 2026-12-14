@@ -1,4 +1,4 @@
-// Connecting My Cloud from the browser (ADR-0067 §3 to §5): what the page does with the person's Telegram session
+// Connecting My Cloud from the browser (ADR-0069 §3 to §5): what the page does with the person's Telegram session
 // between Telegram, the person's lock (layer 1) and the server's sealed copy. Each use case takes its ports, so the
 // page's tests run them on fakes. The session string and the passphrase only pass through: nothing here keeps them, logs
 // them or sends them anywhere but the lock. Every failure becomes a named problem; nothing here throws.

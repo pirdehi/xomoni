@@ -6,7 +6,7 @@ crud: create, read
 
 # My Cloud: save to memori and open
 
-A file in My Cloud opens once it is saved to a folder named `memori` on the person's computer, as the founder asked (#700, [ADR-0067](../adr/0067-my-cloud-telegram-saved-messages-in-the-browser-behind-two-locks.md) §7).
+A file in My Cloud opens once it is saved to a folder named `memori` on the person's computer, as the founder asked (#700, [ADR-0069](../adr/0069-my-cloud-telegram-saved-messages-in-the-browser-behind-two-locks.md) §7).
 
 **In Chrome or Edge on a computer:**
 - The person chooses a folder once. A folder named `memori` is used as it is; inside any other, `memori` is found or made.

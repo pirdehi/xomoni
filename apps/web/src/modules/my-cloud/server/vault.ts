@@ -1,6 +1,6 @@
 import 'server-only';
-// The work of My Cloud's Server Actions (ADR-0067 §4, §5), with what they need from the request injected so tests run
-// without Next.js: the brand book's switch and the signed-in person (the brand module's own checks, ADR-0067 §13),
+// The work of My Cloud's Server Actions (ADR-0069 §4, §5), with what they need from the request injected so tests run
+// without Next.js: the brand book's switch and the signed-in person (the brand module's own checks, ADR-0069 §13),
 // My Cloud's settings, and the store on the person's own Supabase session. `actions.ts` only calls these. Nothing here
 // logs an envelope or a sealed value: a failure logs the action and the adapter's error, which carries neither.
 import { notFound } from 'next/navigation';

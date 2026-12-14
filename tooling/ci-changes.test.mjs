@@ -2,14 +2,17 @@
 // the selected files, and tooling/ci-changes.mjs run as the job runs it, on a pull request in a throwaway git repository
 // holding the small apps/web of tooling/fixtures/e2e-affected/site.json.
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
+  E2E_LABEL,
   EDGE_ON_MAIN,
+  MAIN,
   PART_SECONDS,
   SHARDS,
   SUITES,
@@ -17,10 +20,12 @@ import {
   WORKERS,
   balanceOptions,
   isDocumentation,
+  lastTested,
   outputs,
   partCount,
   plan,
   pullRequestCommits,
+  pushCommits,
   rows,
   secondsOf,
   suitesFor,
@@ -134,6 +139,10 @@ const SPECS = Object.fromEntries(
   ]),
 );
 const CONTEXT = { specs: SPECS, durations: {}, graph: GRAPH };
+/** A pull request with the `e2e` label (ADR-0068): it runs the files its change can affect, before the merge. */
+const OPT_IN = { optIn: true };
+/** The labels of a pull request that carries `e2e`, as GitHub's event file lists them. */
+const LABELLED = [{ name: 'e2e' }];
 const suitesOf = (runs) => runs.map((run) => run.suite);
 
 describe('the plan of a run', () => {
@@ -154,12 +163,74 @@ describe('the plan of a run', () => {
 
   it('runs no test in Edge on a pull request, whatever it changes', () => {
     for (const files of [null, [], ['docs/a.md'], ['apps/web/src/modules/landing/ui/hero.tsx'], ['package-lock.json']])
-      assert.deepEqual(plan('pull_request', files, CONTEXT).edge, []);
+      assert.deepEqual(plan('pull_request', files, CONTEXT, OPT_IN).edge, []);
+  });
+
+  it('runs no browser test on a pull request without the e2e label, and says what the label would run (ADR-0068)', () => {
+    for (const files of [
+      null,
+      [],
+      ['docs/a.md'],
+      ['apps/web/src/modules/landing/ui/hero.tsx'],
+      ['package-lock.json'],
+    ]) {
+      const decided = plan('pull_request', files, CONTEXT);
+      assert.deepEqual([decided.chromium, decided.edge], [[], []], JSON.stringify(files));
+      assert.match(
+        decided.reason,
+        /^Browser tests run on main after the merge \(ADR-0068\): this pull request runs none\./,
+      );
+    }
+    assert.equal(E2E_LABEL, 'e2e');
+    assert.match(
+      plan('pull_request', ['apps/web/src/modules/landing/ui/hero.tsx'], CONTEXT).reason,
+      /With the e2e label, set before a push, it would run 3 of the website's 8 spec files here\.$/,
+    );
+  });
+
+  it('says whether the change reaches the website, so its build and bundle check run without browser tests', () => {
+    const site = (event, files, options) => plan(event, files, CONTEXT, options).site;
+    assert.equal(site('pull_request', ['apps/web/src/modules/landing/ui/hero.tsx']), true);
+    assert.equal(site('pull_request', ['apps/web/src/modules/landing/ui/hero.tsx'], OPT_IN), true);
+    assert.equal(site('pull_request', ['docs/a.md']), false);
+    assert.equal(site('pull_request', ['apps/web/e2e/extension/watch.spec.ts']), false);
+    assert.equal(site('pull_request', null), true);
+    assert.equal(site(MAIN, ['apps/web/src/modules/landing/ui/hero.tsx']), true);
+    assert.equal(site(MAIN, ['docs/a.md']), false);
+    for (const event of ['push', 'schedule', 'workflow_dispatch']) assert.equal(site(event, null), true);
+  });
+
+  it('runs, after a merge on main, the files the merged commits can affect, in Chromium and Edge alike', () => {
+    const runs = (files) =>
+      plan(MAIN, files, CONTEXT).chromium.map(({ suite, files: chosen, whole }) => [suite, whole, chosen]);
+    for (const files of [['apps/web/src/modules/landing/ui/hero.tsx'], ['apps/extension/src/a.ts'], null]) {
+      const decided = plan(MAIN, files, CONTEXT);
+      assert.deepEqual(decided.edge, decided.chromium, JSON.stringify(files));
+    }
+    assert.deepEqual(runs(['apps/web/src/modules/landing/ui/hero.tsx']), [
+      ['website', false, ['headers.spec.ts', 'home.spec.ts', 'sign-out.spec.ts']],
+    ]);
+    assert.deepEqual(runs(['docs/a.md']), []);
+    assert.deepEqual(runs(null), [
+      ['website', true, SPECS.website],
+      ['extension', true, SPECS.extension],
+    ]);
+    const reason = (files) => plan(MAIN, files, CONTEXT).reason;
+    assert.match(
+      reason(['apps/web/src/modules/landing/ui/hero.tsx']),
+      /^After the merge, main runs 3 of the website's 8 spec files in Chromium and Edge; every file runs every night\.$/,
+    );
+    assert.match(reason(['docs/a.md']), /^This merge changes only documentation/);
+    assert.match(reason(null), /couldn't be read: both suites run whole, in Chromium and Edge/);
   });
 
   it('runs only the spec files a pull request can affect, and both suites whole when its files are unknown', () => {
     const chromium = (files) =>
-      plan('pull_request', files, CONTEXT).chromium.map(({ suite, files: chosen, whole }) => [suite, whole, chosen]);
+      plan('pull_request', files, CONTEXT, OPT_IN).chromium.map(({ suite, files: chosen, whole }) => [
+        suite,
+        whole,
+        chosen,
+      ]);
     assert.deepEqual(chromium(['docs/TESTING.md', 'README.md']), []);
     assert.deepEqual(chromium([]), []);
     assert.deepEqual(chromium(['apps/web/src/modules/landing/ui/home.test.tsx']), []);
@@ -182,7 +253,7 @@ describe('the plan of a run', () => {
   });
 
   it('says why, in a sentence', () => {
-    const reason = (event, files) => plan(event, files, CONTEXT).reason;
+    const reason = (event, files) => plan(event, files, CONTEXT, OPT_IN).reason;
     assert.match(reason('push', null), /push run tests everything/);
     assert.match(reason('pull_request', ['docs/a.md']), /only documentation/);
     assert.match(reason('pull_request', ['apps/web/src/app/sitemap.test.ts']), /nothing a browser test reaches/);
@@ -240,7 +311,7 @@ describe('the parts, sized to the files', () => {
 
   it('never makes more parts than files, nor a part with no file', () => {
     const durations = { website: { 'console.spec.ts': 5000 } };
-    const decided = plan('pull_request', ['apps/web/e2e/console.spec.ts'], { ...CONTEXT, durations });
+    const decided = plan('pull_request', ['apps/web/e2e/console.spec.ts'], { ...CONTEXT, durations }, OPT_IN);
     assert.equal(decided.chromium[0].parts, 1);
     assert.deepEqual(rows(decided.chromium, durations), [
       { part: 'website-1', suite: 'website', shard: '1/1', files: 'console.spec.ts' },
@@ -266,6 +337,7 @@ describe('the parts, sized to the files', () => {
         ...CONTEXT,
         durations,
       },
+      OPT_IN,
     );
     const matrix = rows(decided.chromium, durations);
     assert.deepEqual(matrix.slice(0, 4), [
@@ -302,11 +374,12 @@ describe('the parts, sized to the files', () => {
   });
 
   it('writes the outputs the workflow reads, the matrices as JSON on one line', () => {
-    const lines = outputs(plan('pull_request', ['apps/web/e2e/console.spec.ts'], CONTEXT), {}).split('\n');
+    const lines = outputs(plan('pull_request', ['apps/web/e2e/console.spec.ts'], CONTEXT, OPT_IN), {}).split('\n');
     assert.deepEqual(
       lines.map((line) => line.slice(0, line.indexOf('='))),
-      ['parts', 'edge-parts', 'note', 'edge-note'],
+      ['parts', 'edge-parts', 'note', 'edge-note', 'site'],
     );
+    assert.equal(lines.at(-1), 'site=true');
     const value = (name) => lines.find((line) => line.startsWith(`${name}=`)).slice(name.length + 1);
     assert.deepEqual(JSON.parse(value('parts')), [
       { part: 'website-1', suite: 'website', shard: '1/1', files: 'console.spec.ts' },
@@ -328,9 +401,9 @@ describe('the parts, sized to the files', () => {
 
   it('summarises the plan for the job page: each selected file and why, and that the rest run on main', () => {
     const changed = ['apps/web/src/modules/brand/server/rate.ts', 'apps/web/e2e/extension/watch.spec.ts'];
-    const text = summary(plan('pull_request', changed, CONTEXT), changed, CONTEXT);
+    const text = summary(plan('pull_request', changed, CONTEXT, OPT_IN), changed, CONTEXT);
     assert.match(text, /Chromium \(`e2e`\): `website-1`, `extension-1`/);
-    assert.match(text, /Edge \(`e2e-edge`\): none\. Edge runs on every push to main/);
+    assert.match(text, /Edge \(`e2e-edge`\): none\. Edge runs on main after each merge/);
     assert.match(text, /#### The website suite: 2 of 8 spec files, in 1 part of about \d+ min of tests/);
     assert.match(
       text,
@@ -341,10 +414,57 @@ describe('the parts, sized to the files', () => {
     assert.match(text, /\| `watch\.spec\.ts` \| changed \|/);
     assert.match(text, /From 2 changed files\./);
 
-    const whole = summary(plan('pull_request', ['apps/web/src/proxy.ts'], CONTEXT), ['apps/web/src/proxy.ts'], CONTEXT);
+    const proxy = ['apps/web/src/proxy.ts'];
+    const whole = summary(plan('pull_request', proxy, CONTEXT, OPT_IN), proxy, CONTEXT);
     assert.match(whole, /Every file runs: `src\/proxy\.ts` runs before every request\./);
-    assert.match(whole, /The extension suite doesn't run: nothing here reaches it\. It runs on main after the merge\./);
-    assert.match(summary(plan('pull_request', [], CONTEXT), [], CONTEXT), /Chromium \(`e2e`\): none/);
+    assert.match(
+      whole,
+      /The extension suite doesn't run: nothing here reaches it\. It runs on main after the merge, and every night\./,
+    );
+    assert.match(summary(plan('pull_request', [], CONTEXT, OPT_IN), [], CONTEXT), /Chromium \(`e2e`\): none/);
+    const merged = ['apps/web/src/modules/landing/ui/hero.tsx'];
+    const after = summary(plan(MAIN, merged, CONTEXT), merged, CONTEXT, MAIN);
+    assert.match(after, /The other 5 run every night\./);
+    assert.match(after, /The extension suite doesn't run: nothing here reaches it\. It runs every night\./);
+    assert.doesNotMatch(summary(plan('pull_request', merged, CONTEXT), merged, CONTEXT), /suite doesn't run/);
+  });
+});
+
+describe("the commit main's previous CI run tested (ADR-0068)", () => {
+  const [a, b, c, after] = ['a', 'b', 'c', 'f'].map((x) => x.repeat(40));
+  const ancestors = new Set([a, b, c]);
+  const isAncestor = (sha) => ancestors.has(sha);
+
+  it('takes the newest run that tested an ancestor, passing over cancelled, skipped and foreign runs', () => {
+    const runs = [
+      { head_sha: after, conclusion: 'success' },
+      { head_sha: b, conclusion: 'cancelled' },
+      { head_sha: 'e'.repeat(40), conclusion: 'success' },
+      { head_sha: c, conclusion: 'skipped' },
+      { head_sha: a, conclusion: 'failure' },
+      { head_sha: b, conclusion: 'success' },
+    ];
+    assert.equal(lastTested(runs, after, isAncestor), a, 'a failed run still tested its commit');
+  });
+
+  it('gives null when no run tested an ancestor, or the list is odd', () => {
+    assert.equal(lastTested([], after, isAncestor), null);
+    assert.equal(lastTested(null, after, isAncestor), null);
+    assert.equal(lastTested([{ head_sha: 'not a sha', conclusion: 'success' }, {}], after, isAncestor), null);
+    assert.equal(lastTested([{ head_sha: 'e'.repeat(40), conclusion: 'success' }], after, isAncestor), null);
+  });
+});
+
+describe('reading the push to main from the event', () => {
+  it('takes the commits before and after', () => {
+    const [before, after] = ['a'.repeat(40), 'b'.repeat(40)];
+    assert.deepEqual(pushCommits({ before, after }), { before, after });
+  });
+
+  it('refuses a push that made the branch, or with something that is no commit', () => {
+    const after = 'b'.repeat(40);
+    for (const event of [null, {}, { before: '0'.repeat(40), after }, { before: 'main', after }])
+      assert.throws(() => pushCommits(event), /no push with a before and an after commit/);
   });
 });
 
@@ -370,11 +490,11 @@ describe('reading the pull request from the event', () => {
 
 describe('tooling/ci-changes.mjs, as the changes job runs it', () => {
   /** Runs the script in `cwd` for `event`, with `pr` as the event file's pull request; returns its outputs. */
-  function run(cwd, event, pr) {
+  function run(cwd, event, pr, { env = {}, payload } = {}) {
     const dir = mkdtempSync(join(tmpdir(), 'xomoni-ci-changes-'));
     try {
       const eventPath = join(dir, 'event.json');
-      writeFileSync(eventPath, JSON.stringify(pr ? { pull_request: pr } : {}));
+      writeFileSync(eventPath, JSON.stringify(payload ?? (pr ? { pull_request: pr } : {})));
       const outputPath = join(dir, 'output');
       const summaryPath = join(dir, 'summary');
       const result = spawnSync(process.execPath, [SCRIPT], {
@@ -386,6 +506,7 @@ describe('tooling/ci-changes.mjs, as the changes job runs it', () => {
           GITHUB_EVENT_PATH: eventPath,
           GITHUB_OUTPUT: outputPath,
           GITHUB_STEP_SUMMARY: summaryPath,
+          ...env,
         },
       });
       const read = (path) => {
@@ -450,7 +571,11 @@ describe('tooling/ci-changes.mjs, as the changes job runs it', () => {
   it('runs only the spec files a pull request can affect, each part with its files, nothing in Edge', () => {
     const { cwd, base, head } = repository(['apps/web/src/modules/landing/ui/hero.tsx', 'docs/a.md']);
     try {
-      const { status, values, summary: page } = run(cwd, 'pull_request', { base: { sha: base }, head: { sha: head } });
+      const {
+        status,
+        values,
+        summary: page,
+      } = run(cwd, 'pull_request', { base: { sha: base }, head: { sha: head }, labels: LABELLED });
       assert.equal(status, 0);
       assert.deepEqual(JSON.parse(values.parts), [
         { part: 'website-1', suite: 'website', shard: '1/1', files: 'headers.spec.ts,home.spec.ts,sign-out.spec.ts' },
@@ -465,10 +590,152 @@ describe('tooling/ci-changes.mjs, as the changes job runs it', () => {
     }
   });
 
+  it('runs no browser test for a pull request without the e2e label, yet builds the website it reaches (ADR-0068)', () => {
+    const { cwd, base, head } = repository(['apps/web/src/modules/landing/ui/hero.tsx']);
+    try {
+      const { status, values } = run(cwd, 'pull_request', { base: { sha: base }, head: { sha: head }, labels: [] });
+      assert.equal(status, 0);
+      assert.equal(values.parts, '[]');
+      assert.equal(values['edge-parts'], '[]');
+      assert.equal(values.site, 'true');
+      assert.match(values.note, /With the e2e label, set before a push, it would run 3 of the website's/);
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+
+  /** Runs the script as `run` does, but without blocking, so a fake GitHub API in this process can answer it. */
+  function runAsync(cwd, payload, env) {
+    const dir = mkdtempSync(join(tmpdir(), 'xomoni-ci-changes-'));
+    const eventPath = join(dir, 'event.json');
+    writeFileSync(eventPath, JSON.stringify(payload));
+    const outputPath = join(dir, 'output');
+    return new Promise((done) => {
+      let stdout = '';
+      const child = spawn(process.execPath, [SCRIPT], {
+        cwd,
+        env: {
+          PATH: process.env.PATH,
+          GITHUB_EVENT_NAME: 'push',
+          GITHUB_REF: 'refs/heads/main',
+          GITHUB_EVENT_PATH: eventPath,
+          GITHUB_OUTPUT: outputPath,
+          GITHUB_REPOSITORY: 'pirdehi/xomoni',
+          ...env,
+        },
+      });
+      child.stdout.on('data', (chunk) => (stdout += chunk));
+      child.on('close', (status) => {
+        let output = '';
+        try {
+          output = readFileSync(outputPath, 'utf8');
+        } catch {
+          // No outputs written.
+        }
+        rmSync(dir, { recursive: true, force: true });
+        const values = Object.fromEntries(
+          output
+            .split('\n')
+            .filter(Boolean)
+            .map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]),
+        );
+        done({ status, stdout, values });
+      });
+    });
+  }
+
+  /** A fake GitHub API on localhost that answers CI's runs with `status` and `body`, and records each request. */
+  async function fakeGitHub(status, body) {
+    const requests = [];
+    const server = createServer((request, response) => {
+      requests.push({ url: request.url, auth: request.headers.authorization });
+      response.writeHead(status, { 'content-type': 'application/json' });
+      response.end(JSON.stringify(body));
+    });
+    await new Promise((ready) => server.listen(0, '127.0.0.1', ready));
+    const { port } = server.address();
+    return { url: `http://127.0.0.1:${String(port)}`, requests, close: () => server.close() };
+  }
+
+  it("starts a push to main from the commit main's previous run tested, so a replaced run's merge is tested", async () => {
+    // main: base (tested) → hero change (its run was replaced while it waited) → docs only (this push).
+    const { cwd, head } = repository(['apps/web/src/modules/landing/ui/hero.tsx']);
+    const git = (...args) => spawnSync('git', args, { cwd, encoding: 'utf8', env: withoutGitVars() }).stdout.trim();
+    const tested = git('rev-parse', `${head}~1`);
+    writeFileSync(join(cwd, 'docs-only.md'), 'docs\n');
+    git('add', '.');
+    git('commit', '-q', '-m', 'docs only');
+    const after = git('rev-parse', 'HEAD');
+    const github = await fakeGitHub(200, { workflow_runs: [{ head_sha: tested, conclusion: 'success' }] });
+    try {
+      const pushed = { before: head, after };
+      const { status, stdout, values } = await runAsync(cwd, pushed, {
+        GITHUB_TOKEN: 'a-token',
+        GITHUB_API_URL: github.url,
+      });
+      assert.equal(status, 0, stdout);
+      assert.match(stdout, /From the commit main's previous CI run tested, \w{7}, to \w{7}\./);
+      const files = JSON.parse(values.parts).flatMap((row) => row.files.split(','));
+      assert.deepEqual(files.sort(), ['headers.spec.ts', 'home.spec.ts', 'sign-out.spec.ts']);
+      assert.equal(github.requests.length, 1);
+      assert.match(
+        github.requests[0].url,
+        /^\/repos\/pirdehi\/xomoni\/actions\/workflows\/ci\.yml\/runs\?branch=main&event=push&status=completed/,
+      );
+      assert.equal(github.requests[0].auth, 'Bearer a-token');
+
+      // When GitHub can't tell, it starts from the push's own before, and says so: here, documentation only.
+      github.close();
+      const failing = await fakeGitHub(500, { message: 'down' });
+      const fallback = await runAsync(cwd, pushed, { GITHUB_TOKEN: 'a-token', GITHUB_API_URL: failing.url });
+      failing.close();
+      assert.equal(fallback.status, 0);
+      assert.match(
+        fallback.stdout,
+        /::warning title=changes::Can't read main's earlier CI runs \(Error: GitHub answered 500\)/,
+      );
+      assert.equal(fallback.values.parts, '[]');
+    } finally {
+      github.close();
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+
+  it('runs, for a push to main, the files the pushed commits can affect, in Chromium and Edge', () => {
+    const { cwd, head } = repository(['apps/web/src/modules/landing/ui/hero.tsx']);
+    try {
+      const parent = spawnSync('git', ['rev-parse', `${head}~1`], { cwd, encoding: 'utf8', env: withoutGitVars() });
+      const pushed = { before: parent.stdout.trim(), after: head };
+      const main = { env: { GITHUB_REF: 'refs/heads/main' }, payload: pushed };
+      const { status, values } = run(cwd, 'push', null, main);
+      assert.equal(status, 0);
+      const files = (name) =>
+        JSON.parse(values[name])
+          .flatMap((row) => row.files.split(','))
+          .sort();
+      assert.deepEqual(files('parts'), ['headers.spec.ts', 'home.spec.ts', 'sign-out.spec.ts']);
+      assert.deepEqual(files('edge-parts'), files('parts'));
+      assert.equal(values.site, 'true');
+      assert.match(values.note, /^After the merge, main runs 3 of the website's/);
+      // A tag's push, as a release makes, still runs everything.
+      const tag = run(cwd, 'push', null, { env: { GITHUB_REF: 'refs/tags/v1.0.0' }, payload: pushed });
+      assert.equal(
+        JSON.parse(tag.values.parts).flatMap((row) => row.files.split(',')).length,
+        SPECS.website.length + SPECS.extension.length,
+      );
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+
   it('runs the whole suite for what the graph sends there', () => {
     const { cwd, base, head } = repository(['apps/web/src/proxy.ts']);
     try {
-      const { status, values, summary: page } = run(cwd, 'pull_request', { base: { sha: base }, head: { sha: head } });
+      const {
+        status,
+        values,
+        summary: page,
+      } = run(cwd, 'pull_request', { base: { sha: base }, head: { sha: head }, labels: LABELLED });
       assert.equal(status, 0);
       const matrix = JSON.parse(values.parts);
       assert.ok(matrix.every((row) => row.suite === 'website'));
@@ -482,7 +749,11 @@ describe('tooling/ci-changes.mjs, as the changes job runs it', () => {
   it('runs nothing for a pull request that changes only documentation', () => {
     const { cwd, base, head } = repository(['docs/a.md', 'apps/web/README.md']);
     try {
-      const { status, values } = run(cwd, 'pull_request', { base: { sha: base }, head: { sha: head } });
+      const { status, values } = run(cwd, 'pull_request', {
+        base: { sha: base },
+        head: { sha: head },
+        labels: LABELLED,
+      });
       assert.equal(status, 0);
       assert.equal(values.parts, '[]');
       assert.equal(values['edge-parts'], '[]');
@@ -495,7 +766,7 @@ describe('tooling/ci-changes.mjs, as the changes job runs it', () => {
   it("runs both suites whole, with a warning, when git can't compare the commits", () => {
     const { cwd } = repository(['docs/a.md']);
     try {
-      const missing = { base: { sha: 'a'.repeat(40) }, head: { sha: 'b'.repeat(40) } };
+      const missing = { base: { sha: 'a'.repeat(40) }, head: { sha: 'b'.repeat(40) }, labels: LABELLED };
       const { status, stdout, values } = run(cwd, 'pull_request', missing);
       assert.equal(status, 0);
       assert.match(stdout, /::warning title=changes::Can't read the changed files/);
@@ -555,10 +826,10 @@ describe('tooling/ci-changes.mjs, as the changes job runs it', () => {
     assert.match(result.stderr, /GITHUB_EVENT_NAME is not set/);
   });
 
-  it('plans the files given with --files, for a look at a change before it is pushed', () => {
+  it('plans the files given with --files, for a look at a change before it is pushed, --e2e as the label', () => {
     const { cwd } = repository([]);
     try {
-      const result = spawnSync(process.execPath, [SCRIPT, '--files', 'apps/web/e2e/console.spec.ts'], {
+      const result = spawnSync(process.execPath, [SCRIPT, '--files', 'apps/web/e2e/console.spec.ts', '--e2e'], {
         cwd,
         encoding: 'utf8',
         env: { PATH: process.env.PATH, GITHUB_EVENT_NAME: 'pull_request' },

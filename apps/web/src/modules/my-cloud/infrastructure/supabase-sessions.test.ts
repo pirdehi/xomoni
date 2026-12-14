@@ -1,4 +1,4 @@
-// The sealed rows in Supabase (ADR-0067 §4), over a scripted client: what each method asks for, what it maps back,
+// The sealed rows in Supabase (ADR-0069 §4), over a scripted client: what each method asks for, what it maps back,
 // and that every Supabase error is thrown rather than read as "no row".
 import { describe, expect, it, vi } from 'vitest';
 import { supabaseSessionStore } from './supabase-sessions';
@@ -20,7 +20,7 @@ function scripted(table: Answer = OK, unlock: Answer = { data: true, error: null
   return { client, query, store: supabaseSessionStore(client as never) };
 }
 
-describe('supabaseSessionStore (ADR-0067 §4)', () => {
+describe('supabaseSessionStore (ADR-0069 §4)', () => {
   it('reads the caller’s own row, naming nobody: Row Level Security picks it', async () => {
     const { client, query, store } = scripted({ data: { sealed: 'S', key_version: 3 }, error: null });
     await expect(store.get()).resolves.toEqual({ sealed: 'S', keyVersion: 3 });

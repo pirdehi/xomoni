@@ -675,7 +675,7 @@ Steps 15 and 16 run with CI's public placeholders (`NEXT_PUBLIC_SUPABASE_URL`, `
 
 ### 11.3 `ci.yml`: the checks on every pull request and on `main`
 
-Triggers: every pull request, every push to `main`, a merge queue (inactive: a user-owned repository can't have one), and calls from `release.yml` and `nightly.yml`. Concurrency cancels a superseded run of the same ref, except on `main`, where a newer push waits behind the run in progress (#660).
+Triggers: every pull request, every push to `main`, a merge queue (inactive: a user-owned repository can't have one), and calls from `release.yml` and `nightly.yml`. Concurrency cancels a superseded run of the same ref, except on `main`, where a newer push waits behind the run in progress (#660); each run on `main` tests what the commits since the previous tested run can affect, so a replaced run's merge is covered by the next (ADR-0068).
 
 | Job | What it does |
 | --- | --- |
@@ -687,13 +687,13 @@ Triggers: every pull request, every push to `main`, a merge queue (inactive: a u
 | `build-site` | When a website shard runs: the website's production build, once, with the browser tests' variables (`playwright.build.config.ts`, `e2e/support/site-env.ts`), `check-browser-bundle.mjs` (no server secret in the browser bundle), and `.next` uploaded for the shards (#590). After `npm ci`, and before the build, it keeps `node_modules` in the Actions cache for the lockfile and Node, which `database-checks` and the shards restore instead of running `npm ci` (#665). |
 | `e2e (<part>)` | The matrix of parts, in Chromium: on a push to `main`, the website's suite in 8 shards (each with its own `supabase start`, without Studio and the unused services) and the extension's in 3 shards × 4 workers; on a pull request, the files its change can affect, in parts sized to them (§11.4). Each part runs the files of its matrix row (`matrix.files`, passed as `E2E_FILES`), balanced by each file's duration in `tooling/e2e-durations.json`, so the parts end together rather than one taking twice another (#657; `tooling/e2e-shard.mjs` prints the same split of a full run). The website's shards start the build `build-site` made (`XOMONI_E2E_PREBUILT=1`, refused if it was built for another stack). They start Supabase first, in the background, beside the install, the download and Chromium's, with its ports reserved from outgoing connections and `storage-api` pulled beside the other images, and wait for it before the tests (#665); `node_modules` comes from `build-site`'s cache. Chromium is cached by Playwright's version, its system packages installed with three tries. On a push to `main`, at most six parts at once (#660). The HTML report is uploaded on failure (7 days). |
 | `e2e` | A gate that passes only when every part passed, or when no part was needed. It exists because a skipped required check would count as passed. |
-| `e2e-edge (<part>)`, `e2e-edge` | The same in Microsoft Edge, and its gate. On a pull request it plans no parts and passes; on `main`, nightly and releases it runs everything ([ADR-0055](adr/0055-faster-ci-changed-areas-edge-on-main-merge-queue.md)), on `main` at most three parts at once (#660), and a failure there says *Edge failed on main after the merge*. |
+| `e2e-edge (<part>)`, `e2e-edge` | The same in Microsoft Edge, and its gate. On a pull request it plans no parts and passes; on `main` it runs the files the merge can affect, nightly and for releases everything ([ADR-0055](adr/0055-faster-ci-changed-areas-edge-on-main-merge-queue.md), [ADR-0068](adr/0068-publish-first-test-after.md)), on `main` at most three parts at once (#660), and a failure there says *Edge failed on main after the merge*. |
 
 Required checks on `main`: `verify`, `database`, `e2e`, `e2e-edge`, `pr-policy`, `dependency-review`, plus no CodeQL alert at high or above.
 
 ### 11.4 Which browser tests a pull request runs
 
-A pull request runs only the spec files its change can affect (#664, ADR-0055 decision 17); a push to `main`, the nightly run and a release run every file of both suites in both browsers. `tooling/ci-changes.mjs` reads the changed files (`git diff <base>...<head>`) and the graph of `apps/web` (`tooling/e2e-affected-lib.mjs`):
+Publish first, test after ([ADR-0068](adr/0068-publish-first-test-after.md)): a pull request runs no browser test unless it carries the `e2e` label, and then only the spec files its change can affect (#664, ADR-0055 decision 17); a push to `main` runs the files the merged commits can affect, in both browsers; the nightly run and a release run every file of both suites in both browsers. `build-site` runs whenever a change reaches the website, and `e2e` fails when it fails. A failed CI on `main` opens the issue *Main failing after a merge* (`main-report.yml`, `tooling/main-report.mjs`); the next green night closes it. `tooling/ci-changes.mjs` reads the changed files (`git diff <base>...<head>` for a pull request, `<last tested>..<after>` for a push to `main`, from the commit main's previous CI run tested) and the graph of `apps/web` (`tooling/e2e-affected-lib.mjs`):
 
 - **The import graph.** Every file under `apps/web/src`, `e2e` and `test` (not `fixtures/`) and the configs at `apps/web`'s top, with their `import`, `export … from`, `import()`, `require()` and CSS `@import`, through the `@/` and `@test/` aliases and relative paths. A changed file reaches every file that imports it, directly or not.
 - **Routes.** From the App Router's files: `page` and `route` (and `sitemap`, `robots`) at their address, route groups and slots left out, an intercepting route (`@auth/(.)login`) at the address it shows. A `layout`, `template`, `loading`, `error`, `not-found`, `default` or icon reaches every page in its folder.
@@ -853,7 +853,7 @@ To try the console locally, sign up, then make yourself a super-admin in the loc
 4. **Documentation as you go**: a TSDoc comment on every export (what it is for and anything non-obvious, never a restatement of the name); the unit's README; `docs/ARCHITECTURE.md` and an ADR (copy [`adr/template.md`](adr/template.md)) when structure or a decision changes; `apps/web/.env.example` for a new variable; `docs/features.json` and `npm run readme` for a feature people see; this document when a layer, the stack or a workflow changes.
 5. **Tests on both sides**, with the failure and security cases; for a user-facing change, a `CHANGELOG.md` line under `## [Unreleased]` and 20 scenarios with their Playwright tests.
 6. **`npm run verify`** passes; push; open a pull request whose description links the task and fills in the template's safety checklist.
-7. **Tick the task** in [ROADMAP.md](ROADMAP.md) with the pull request's number, in the same pull request.
+7. **Link the task**: the issue is in its phase's milestone, and merging the pull request closes it ([ADR-0067](adr/0067-the-plan-lives-in-the-product-console.md)).
 8. Green checks, review, **squash merge**. For a visual change, approval on the Vercel preview first. After merge: `supabase db push` / `config push` if the backend changed.
 
 **Never** ([AGENTS.md](../AGENTS.md)): forge X headers, solve captchas, use proxies, spoof fingerprints or hide automation; ask for, store or read X passwords or cookies; send X content to any server; let the website start, resume or approve work on X; commit secrets; disable a lint, architecture or documentation rule to make a check pass.
@@ -873,7 +873,7 @@ To try the console locally, sign up, then make yourself a super-admin in the loc
 9. **Jobs run in the extension's dashboard tab**: closing it pauses the job; only one tab can run jobs.
 10. **The extension's browser tests run at night** (simulated), so active hours must be turned off in a test that starts a job.
 11. **A website browser test must import `test` from `e2e/support/test.ts`** to get the CSP and Polar guards.
-12. **Pull requests don't run Edge**, and run only the suites their paths select; `main` runs everything after the merge, and the nightly run again.
+12. **Pull requests run no browser test** unless labelled `e2e`, and never Edge; `main` runs what the merge can affect after it, and the nightly run everything ([ADR-0068](adr/0068-publish-first-test-after.md)).
 13. **The CLI version matters**: regenerate `@xomoni/db` with the Supabase CLI version CI pins, or the drift check fails.
 14. **One-click updates are off** until a signing key is listed in `apps/extension/src/update/release-keys.json`; releases so far are unsigned.
 15. **Known small drifts**, to fix when touched: `.github/CODEOWNERS` names `apps/web/vitest.config.ts`, but the file is `vitest.config.mts`; `supabase/config.toml` points `[db.seed]` at a `seed.sql` that doesn't exist; `.env.example` says only the webhook reads the service-role key, but billing's *Refresh* action does too (the architecture rule allows exactly those two).
@@ -889,7 +889,7 @@ To try the console locally, sign up, then make yourself a super-admin in the loc
 | Setting up and contributing | [CONTRIBUTING.md](../CONTRIBUTING.md) |
 | How Xomoni behaves toward X, and why | [PLAYBOOK.md](PLAYBOOK.md) · [فارسی](PLAYBOOK.fa.md), [RESEARCH.md](RESEARCH.md) |
 | Releasing the extension and the stores | [RELEASING.md](RELEASING.md), [STORE-LISTING.md](STORE-LISTING.md) |
-| What is done and what is next | [ROADMAP.md](ROADMAP.md) |
+| What is done and what is next | The [milestones](https://github.com/pirdehi/xomoni/milestones); the plan in the product console ([ADR-0067](adr/0067-the-plan-lives-in-the-product-console.md)) |
 | A unit's own rules and files | Its `README.md`: [website](../apps/web/README.md), [extension](../apps/extension/README.md), [supabase](../supabase/README.md), each module and area |
 | Every document in `docs/` | [The docs map](README.md) |
 | Security reports | [SECURITY.md](../SECURITY.md) |

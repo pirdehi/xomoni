@@ -1,4 +1,4 @@
-// The `memori` folder in fake mode (#700, ADR-0067 §12): the real `fileSystemMemoriFolder`, with the folder picker and
+// The `memori` folder in fake mode (#700, ADR-0069 §12): the real `fileSystemMemoriFolder`, with the folder picker and
 // the browser's answers about access taken from the end-to-end tests' controls (`FakeTelegramControl`), as no test can
 // click a real picker. The folder handed over is in the browser's own private folder (the origin private file system),
 // which the tests read back byte for byte; the handle is kept in the real IndexedDB store. Only fake mode uses it.

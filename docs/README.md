@@ -12,7 +12,6 @@ The map of `docs/`: what each document is for and when to read it, sorted by kin
 | [TESTING.md](TESTING.md) | The tests each change needs, layer by layer | When writing tests |
 | [DELIVERY.md](DELIVERY.md) | The path from a commit to xomoni.com: each stage, how long it takes, the runners it needs, and the rules that keep it fast | When publishing feels slow, and before changing CI or Vercel's settings |
 | [PLAYBOOK.md](PLAYBOOK.md) · [فارسی](PLAYBOOK.fa.md) | Every way X may limit automated work, and how Xomoni detects and answers each | Before changing anything that acts on X |
-| [ROADMAP.md](ROADMAP.md) | What is done and what is left, phase by phase, with issues and pull requests | To pick a task, and to tick the one you finish |
 | [STORE-LISTING.md](STORE-LISTING.md) | What the Chrome Web Store and Edge Add-ons ask for, ready to paste; tooling tests hold it to the manifest | When permissions, the name or the listing change |
 | [features.json](features.json) | The feature registry both READMEs are written from ([ADR-0039](adr/0039-the-readme-comes-from-the-feature-registry.md)) | When a user-facing feature changes |
 | [design/](design/) | Sky material, Xomoni's own design system: [its spec](design/sky-material.md), the tokens, type, corners, material, buttons, icons and the banned list ([ADR-0064](adr/0064-sky-material-xomonis-own-design-system.md)) | Before styling anything on xomoni.com |

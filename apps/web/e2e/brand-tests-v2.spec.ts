@@ -342,7 +342,7 @@ test.describe('the five tests’ pages (#617)', { tag: ['@task-617'] }, () => {
     await page.goto('/brand/tests');
     await page.getByRole('link', { name: 'See your five tests' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Your five brand tests' })).toBeVisible();
-    const cards = page.getByRole('region', { name: /^\d\. Fixture / });
+    const cards = page.getByRole('region', { name: /^Fixture / });
     await expect(cards).toHaveCount(5);
     for (const card of await cards.all()) {
       await expect(card.getByText('Not started')).toBeVisible();
@@ -385,7 +385,7 @@ test.describe('the five tests’ pages (#617)', { tag: ['@task-617'] }, () => {
       await v2Statement(page, number).getByRole('radio', { name: 'Somewhat like me', exact: true }).check();
     await expect(page.getByText('All answers saved.')).toBeVisible();
     await page.getByRole('link', { name: 'Save and finish later' }).click();
-    const card = page.getByRole('region', { name: /\d\. Fixture values and why test$/ });
+    const card = page.getByRole('region', { name: 'Fixture values and why test', exact: true });
     await expect(card.getByText('Basic in progress')).toBeVisible();
     await expect(card).toContainText('Basic: 5 of 9 answered');
     await card.getByRole('link', { name: /Continue/ }).click();

@@ -6,7 +6,7 @@ crud: create, read, update, delete
 
 # My Cloud: connect Telegram behind two locks
 
-The founder approved the model on 2026-12-13 (#698, [ADR-0067](../adr/0067-my-cloud-telegram-saved-messages-in-the-browser-behind-two-locks.md)). On `/brand/cloud` the person connects their Telegram's Saved Messages from their own browser:
+The founder approved the model on 2026-12-13 (#698, [ADR-0069](../adr/0069-my-cloud-telegram-saved-messages-in-the-browser-behind-two-locks.md)). On `/brand/cloud` the person connects their Telegram's Saved Messages from their own browser:
 
 1. They scan a QR code with Telegram on their phone, and type their cloud password if their account has one.
 2. They choose a My Cloud passphrase.

@@ -1,4 +1,4 @@
-// The person's `memori` folder in this browser (#700, ADR-0067 §7), through the File System Access API of Chromium on
+// The person's `memori` folder in this browser (#700, ADR-0069 §7), through the File System Access API of Chromium on
 // a computer. Only the folder's handle is kept, in this site's IndexedDB (`MEMORI_HANDLE_STORE`); never a file's name
 // or bytes. Nothing in the folder is overwritten or deleted, except the partial file `save` itself made and was
 // writing when it failed or was cancelled.

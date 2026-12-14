@@ -1,4 +1,4 @@
-// How My Cloud reaches Telegram, from the server's environment (ADR-0067 §11, §12, `apps/web/.env.example`). Pure:
+// How My Cloud reaches Telegram, from the server's environment (ADR-0069 §11, §12, `apps/web/.env.example`). Pure:
 // the caller reads the environment. Missing settings make My Cloud unavailable, never break the build. The fake
 // Telegram is taken only together with the end-to-end tests' own switch, and never on Vercel's production.
 

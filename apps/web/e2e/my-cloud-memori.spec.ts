@@ -17,7 +17,7 @@ import {
 } from './support/my-cloud';
 import { expect, test } from './support/test';
 
-// My Cloud: save to memori and open (#700, docs/scenarios/700-my-cloud-memori.md, ADR-0067 §7), against the local
+// My Cloud: save to memori and open (#700, docs/scenarios/700-my-cloud-memori.md, ADR-0069 §7), against the local
 // stack with the in-memory Telegram (XOMONI_E2E_FAKE_TELEGRAM=1). The fake also stands in for the folder picker, which
 // no test can click (`modules/my-cloud/infrastructure/fake-memori-folder.ts`): `memoriPick` hands over a folder of the
 // browser's own private file system (OPFS) as the folder the person chose, or closes the picker, and

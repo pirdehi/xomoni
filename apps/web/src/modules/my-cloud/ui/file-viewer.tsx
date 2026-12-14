@@ -1,5 +1,5 @@
 'use client';
-// The viewer of an opened file (#700, ADR-0067 §7): a dialog titled with the file's name, the file shown as a picture,
+// The viewer of an opened file (#700, ADR-0069 §7): a dialog titled with the file's name, the file shown as a picture,
 // a PDF, a video, a sound or plain text, and where it was saved. The bytes are never shown as a page: they go into a
 // new Blob whose type is `previewOf`'s, by the name (never the file's own type, nor Telegram's), and only into the
 // element for their kind. A picture, an SVG too, is only ever an image, where it can't run script, shown once the

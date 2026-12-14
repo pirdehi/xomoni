@@ -1,5 +1,5 @@
 import 'server-only';
-// The server's lock on a person's Telegram session (ADR-0067 §4, layer 2): AES-256-GCM with node:crypto, keyed by
+// The server's lock on a person's Telegram session (ADR-0069 §4, layer 2): AES-256-GCM with node:crypto, keyed by
 // `MY_CLOUD_SEAL_KEY` (`domain/settings.ts`'s `SealKeys`). What it seals is the browser's envelope, already locked with
 // the person's passphrase; this lock only makes a leaked database row useless without the server's key too.
 //

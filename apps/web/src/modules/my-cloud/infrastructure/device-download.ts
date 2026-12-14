@@ -1,4 +1,4 @@
-// Saving where the browser keeps no folder of its own (#700, ADR-0067 §7): Safari, Firefox and phones. The bytes are
+// Saving where the browser keeps no folder of its own (#700, ADR-0069 §7): Safari, Firefox and phones. The bytes are
 // gathered in memory, at most `DEVICE_DOWNLOAD_MAX`, then handed to the browser as a normal download under the file's
 // safe name. The download never opens as a page: the file has no type, and the link only downloads.
 import type { DeviceDownload } from '../application/ports';

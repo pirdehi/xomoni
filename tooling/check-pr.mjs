@@ -48,6 +48,10 @@ try {
 
 const result = checkPullRequest(pr, changes);
 console.log(formatReport(result));
+// A reminder warns on the run and passes (ADR-0068).
+if (inActions)
+  for (const { rule, title, problem, fix } of result.reminders)
+    console.log(annotation(`${rule} ${title}`, `${problem} ${fix}`, 'warning'));
 if (result.violations.length) {
   if (inActions)
     for (const { rule, title, problem, fix } of result.violations)

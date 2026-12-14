@@ -1,6 +1,6 @@
 # `modules/my-cloud`: My Cloud, the person's Telegram Saved Messages
 
-**My Cloud** is the person's own cloud on Telegram, Saved Messages, inside Xomoni under _My brand_, at `/brand/cloud` (Phase 24). Its design is [ADR-0067](../../../../../docs/adr/0067-my-cloud-telegram-saved-messages-in-the-browser-behind-two-locks.md):
+**My Cloud** is the person's own cloud on Telegram, Saved Messages, inside Xomoni under _My brand_, at `/brand/cloud` (Phase 24). Its design is [ADR-0069](../../../../../docs/adr/0069-my-cloud-telegram-saved-messages-in-the-browser-behind-two-locks.md):
 
 - **The browser talks to Telegram and Xomoni's servers never do.** The page runs mtcute in the person's browser, over secure WebSockets to `*.web.telegram.org`. Files travel only between the browser and Telegram.
 - **Only Saved Messages.** The Telegram adapter acts only on the person's own chat (`'me'`). A unit test reads its source and fails on any other client method or chat.
@@ -39,7 +39,7 @@ The list lives only in the page's state. No name, size or date is sent to Xomoni
 
 ## Saving to memori and opening
 
-A file opens once it is saved to a folder named `memori` on the person's computer (#700, ADR-0067 §7).
+A file opens once it is saved to a folder named `memori` on the person's computer (#700, ADR-0069 §7).
 
 - **Chrome and Edge on a computer** have the File System Access API (`infrastructure/memori-folder.ts`). The person chooses a folder once, on their first _Open_: a folder named `memori` is used as it is, and inside any other, `memori` is found or made. The folder's handle is kept in this site's IndexedDB (`xomoni-my-cloud`, store `memori`), and only that. After a browser restart, the browser asks again for access, which only a click may start.
 - **Saving.** _Open_ writes the file there as its bytes arrive from Telegram (`TelegramCloud.downloadFile`). The file appears only once it is complete: a failure or a cancel removes the partial file. A file already there with the same name and size opens at once, with nothing downloaded.

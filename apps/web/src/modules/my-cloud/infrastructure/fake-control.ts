@@ -1,4 +1,4 @@
-// What the end-to-end tests can make the fake Telegram and the fake `memori` folder do (ADR-0067 §12), read from
+// What the end-to-end tests can make the fake Telegram and the fake `memori` folder do (ADR-0069 §12), read from
 // `window.__xomoniFakeTelegram`. Its own small module, so the page's fake folder reads it without loading the fake
 // Telegram's files (`fake-telegram.ts`, loaded only in fake mode). Only the fakes read it; the real adapters never do.
 import type { TelegramMediaType } from '../domain/files';

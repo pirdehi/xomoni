@@ -1,4 +1,4 @@
-// My Cloud's words (#698, ADR-0067), in one place so the page and its tests say the same. Plain and exact: what Xomoni
+// My Cloud's words (#698, ADR-0069), in one place so the page and its tests say the same. Plain and exact: what Xomoni
 // keeps (only the session, locked twice), what it never keeps (files, names, messages), where a password goes, and
 // that Xomoni isn't Telegram (the Telegram API's terms). No promise of a date, and no made-up data.
 import { PASSPHRASE_MAX, PASSPHRASE_MIN, type PassphraseProblem } from '../domain/envelope';

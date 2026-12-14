@@ -981,7 +981,7 @@ describe('mtcuteConnector: downloadFile', () => {
   });
 });
 
-// ADR-0067 §2: the adapter reaches only the person's own account and Saved Messages. This reads the source, so a new
+// ADR-0069 §2: the adapter reaches only the person's own account and Saved Messages. This reads the source, so a new
 // Telegram call has to be added to these lists on purpose, in review.
 const ALLOWED = new Set([
   'connect',
@@ -1012,7 +1012,7 @@ const SAVED_FILE_ONLY = new Set(['downloadAsIterable', 'downloadAsStream', 'down
 /** Methods that send no chat at all but are needed for files (#701). */
 const NO_CHAT = new Set(['uploadFile']);
 
-/** Every way `source` reaches beyond ADR-0067 §2, as readable lines; empty when it doesn't. */
+/** Every way `source` reaches beyond ADR-0069 §2, as readable lines; empty when it doesn't. */
 function outsideAllowlist(source: string): string[] {
   const problems: string[] = [];
   for (const match of source.matchAll(/\bclient\s*\.\s*([A-Za-z_$][\w$]*)\s*\(\s*([^,)]*)/g)) {
@@ -1037,7 +1037,7 @@ function outsideAllowlist(source: string): string[] {
   return problems;
 }
 
-describe('ADR-0067 §2: only the person’s own chat', () => {
+describe('ADR-0069 §2: only the person’s own chat', () => {
   const source = readFileSync(path.join(import.meta.dirname, 'mtcute-telegram.ts'), 'utf8');
 
   it('calls only allowed methods, and any chat it names is Saved Messages', () => {

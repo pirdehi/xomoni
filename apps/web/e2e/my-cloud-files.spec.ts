@@ -24,7 +24,7 @@ import {
 } from './support/my-cloud';
 import { expect, test } from './support/test';
 
-// My Cloud: the files in Saved Messages, with icons by kind (#699, docs/scenarios/699-my-cloud-files.md, ADR-0067 §2),
+// My Cloud: the files in Saved Messages, with icons by kind (#699, docs/scenarios/699-my-cloud-files.md, ADR-0069 §2),
 // against the local stack with the in-memory Telegram (XOMONI_E2E_FAKE_TELEGRAM=1). Each test fills the fake's Saved
 // Messages through `window.__xomoniFakeTelegram` (`savedMessages`, or `fileCount` for many files) and makes its
 // reads fail or wait (`listFails`, `listDelayMs`). The browser reads the list from the fake; no test reaches Telegram.

@@ -1,8 +1,8 @@
 // An in-memory Telegram for unit and end-to-end tests (ADR-0067 §12). The page takes it only when the server's
-// settings say `fake` (`XOMONI_E2E_FAKE_TELEGRAM=1`, never on Vercel's production), through `load-telegram.ts`. It
-// makes no network request and holds no real session.
+// settings say `fake` (`XOMONI_E2E_FAKE_TELEGRAM=1`, never on Vercel's production), through `load-telegram.ts`, which
+// imports it only then. It makes no network request and holds no real session.
 
-import type { TelegramCloud, TelegramConnector } from '../application/ports';
+import type { DownloadOptions, TelegramCloud, TelegramConnector } from '../application/ports';
 import {
   FOLDER_INDEX_NAME,
   ListFilesError,
@@ -11,9 +11,27 @@ import {
   type CloudFile,
   type FilesPage,
   type ListFilesFailure,
-  type TelegramMediaType,
 } from '../domain/files';
+import { SaveError, type SaveFailure } from '../domain/saving';
+import {
+  FAKE_TELEGRAM_CONTROL,
+  fakeTelegramControl,
+  type FakeDownloadFailure,
+  type FakeListFailure,
+  type FakeMessage,
+  type FakeTelegramControl,
+} from './fake-control';
+import { contentBytes, sampleBytes, type FakeBytes } from './fake-samples';
 import { HISTORY_PAGE, collectFiles } from './files-paging';
+
+export {
+  FAKE_TELEGRAM_CONTROL,
+  fakeTelegramControl,
+  type FakeDownloadFailure,
+  type FakeListFailure,
+  type FakeMessage,
+  type FakeTelegramControl,
+};
 
 /** The fake account's cloud password, when `FakeTelegramControl.cloudPassword` is on. */
 export const FAKE_CLOUD_PASSWORD = 'cloud-pass';
@@ -31,60 +49,11 @@ export const FAKE_SCAN_DELAY_MS = 300;
  */
 export const FAKE_TELEGRAM_STORAGE_KEY = 'xomoni-e2e-fake-telegram';
 
-/** The global the fake reads its controls from: Playwright sets it with `page.addInitScript`. */
-export const FAKE_TELEGRAM_CONTROL = '__xomoniFakeTelegram';
+/** The size of each chunk of the fake's downloads: 64 KB. */
+export const FAKE_DOWNLOAD_CHUNK = 64 * 1024;
 
-/**
- * One message in the fake Saved Messages. Plain data, so Playwright can pass it through `addInitScript`. A `file`
- * without `name` is named as the real adapter names it (`fallbackName`); `date` is ISO 8601.
- */
-export type FakeMessage =
-  | { kind: 'file'; media: TelegramMediaType; name?: string; size: number; mime: string; date: string }
-  | { kind: 'text' }
-  | { kind: 'sticker' | 'contact' | 'location' | 'poll' };
-
-/** How the fake's `listFiles` fails: Telegram unreachable, the session ended, or a `FLOOD_WAIT` of `flood` seconds. */
-export type FakeListFailure = 'network' | 'session-ended' | { flood: number };
-
-/**
- * What a test can make the fake Telegram do. In the end-to-end tests it is `window.__xomoniFakeTelegram`, set before
- * the page loads, e.g. `page.addInitScript(() => { window.__xomoniFakeTelegram = { cloudPassword: true } })`, and
- * changed later with `page.evaluate`. It is read at each step, so a change applies from the next one. Only the fake
- * reads it; the real adapter never does.
- */
-export interface FakeTelegramControl {
-  /** `auto` (default): the QR code is scanned `FAKE_SCAN_DELAY_MS` after it shows. `manual`: only by `scanNow()`. */
-  scan?: 'auto' | 'manual';
-  /** The account has a cloud password (`FAKE_CLOUD_PASSWORD`): the sign-in asks for it, again after a wrong one. */
-  cloudPassword?: boolean;
-  /** The account has Telegram Premium. */
-  premium?: boolean;
-  /**
-   * Telegram can't be reached: a sign-in shows no QR code and waits until cancelled, `resume` says `network`, and a
-   * cloud's calls reject.
-   */
-  unreachable?: boolean;
-  /** Every session was ended from Telegram (Settings › Devices): `resume` says `session-ended`. */
-  sessionsEnded?: boolean;
-  /** Set by the fake while a QR code waits with `scan: 'manual'`: scans it. Removed once scanned or cancelled. */
-  scanNow?: () => void;
-  /**
-   * Saved Messages, newest first: the first message has the largest id (`savedMessages.length`), the last id 1.
-   * Takes precedence over `fileCount`. Unset with no `fileCount`: `FAKE_DEFAULT_SAVED_MESSAGES`.
-   */
-  savedMessages?: FakeMessage[];
-  /** Saved Messages of this many files and nothing else, from `fakeFiles` (deterministic, every kind in turn). */
-  fileCount?: number;
-  /**
-   * The next `listFiles` call fails so, once: the fake then deletes this field, so the page's *Try again* works. With
-   * `unreachable` set, every call fails as `network` instead.
-   */
-  listFails?: FakeListFailure;
-  /** Every `listFiles` call fails so, until the test removes it. Takes precedence over `listFails`. */
-  listFailsAlways?: FakeListFailure;
-  /** Milliseconds each `listFiles` call waits before it answers, so a test can act while the files load. */
-  listDelayMs?: number;
-}
+/** A file message of the fake Saved Messages. */
+export type FakeFileMessage = Extract<FakeMessage, { kind: 'file' }>;
 
 /** A plain `date` for the fake's messages: 2026-12-14 09:05 UTC, less `hoursBefore` hours. */
 function fakeDate(hoursBefore: number): string {
@@ -92,9 +61,7 @@ function fakeDate(hoursBefore: number): string {
 }
 
 /** What a few files look like, by turn: each kind My Cloud draws, and nameless media too. */
-const FAKE_FILE_TURNS: readonly ((
-  n: number,
-) => Omit<Extract<FakeMessage, { kind: 'file' }>, 'kind' | 'size' | 'date'>)[] = [
+const FAKE_FILE_TURNS: readonly ((n: number) => Omit<FakeFileMessage, 'kind' | 'size' | 'date'>)[] = [
   (n) => ({ media: 'document', name: `Report ${n}.pdf`, mime: 'application/pdf' }),
   () => ({ media: 'photo', mime: 'image/jpeg' }),
   (n) => ({ media: 'video', name: `Clip ${n}.mp4`, mime: 'video/mp4' }),
@@ -120,7 +87,7 @@ const FAKE_FILE_TURNS: readonly ((
 /**
  * `count` files, newest first, the same every time: file `n` (id `n`, `count` the newest) takes kind number
  * `n mod 12` in turn (PDF, nameless photo, video, audio, spreadsheet, nameless voice message, text, archive,
- * presentation, code, document, other), a size from 1 KB up, and a time an hour before the next one's.
+ * presentation, code, document, other), a size from 1 KB to about 1 MB, and a time an hour before the next one's.
  */
 export function fakeFiles(count: number): FakeMessage[] {
   const total = Math.max(0, Math.floor(count));
@@ -128,24 +95,37 @@ export function fakeFiles(count: number): FakeMessage[] {
   for (let n = total; n >= 1; n -= 1) {
     const turn = FAKE_FILE_TURNS[n % FAKE_FILE_TURNS.length];
     if (!turn) continue;
-    files.push({ kind: 'file', ...turn(n), size: 1024 + ((n * 7919) % 5_000_000), date: fakeDate(total - n) });
+    files.push({ kind: 'file', ...turn(n), size: 1024 + ((n * 7919) % 1_000_000), date: fakeDate(total - n) });
   }
   return files;
 }
 
-/** What the fake's Saved Messages hold when the test sets nothing: a few files, a text, a sticker and the index. */
+/**
+ * What the fake's Saved Messages hold when the test sets nothing: a few files of each kind the page shows (a PDF, a
+ * nameless photo, a PNG, a text, a video), a spreadsheet and a voice message it can't, a text message, a sticker and
+ * the folder index. Each file is at most 2 MB; its bytes come from `sampleBytes`.
+ */
 export const FAKE_DEFAULT_SAVED_MESSAGES: readonly FakeMessage[] = [
   {
     kind: 'file',
     media: 'document',
     name: 'Brand book.pdf',
-    size: 2_457_600,
+    size: 1_245_184,
     mime: 'application/pdf',
     date: fakeDate(0),
   },
   { kind: 'file', media: 'photo', size: 348_160, mime: 'image/jpeg', date: fakeDate(2) },
+  { kind: 'file', media: 'document', name: 'Logo.png', size: 18_432, mime: 'image/png', date: fakeDate(5) },
   { kind: 'text' },
-  { kind: 'file', media: 'video', name: 'Launch teaser.mp4', size: 18_874_368, mime: 'video/mp4', date: fakeDate(26) },
+  { kind: 'file', media: 'document', name: 'Notes.txt', size: 2_048, mime: 'text/plain', date: fakeDate(8) },
+  {
+    kind: 'file',
+    media: 'video',
+    name: 'Launch teaser.mp4',
+    size: 1_887_436,
+    mime: 'video/mp4',
+    date: fakeDate(26),
+  },
   { kind: 'sticker' },
   { kind: 'file', media: 'document', name: FOLDER_INDEX_NAME, size: 120, mime: 'application/json', date: fakeDate(30) },
   {
@@ -159,9 +139,29 @@ export const FAKE_DEFAULT_SAVED_MESSAGES: readonly FakeMessage[] = [
   { kind: 'file', media: 'voice', size: 41_000, mime: 'audio/ogg', date: fakeDate(73) },
 ];
 
+/** The bytes the fake sends for `message`: its `content` or `contentBase64`, else `sampleBytes` of its `size`. */
+export function fakeFileBytes(message: FakeFileMessage): FakeBytes {
+  return contentBytes(message) ?? sampleBytes({ ...message, size: message.size ?? 0 });
+}
+
 function listFailure(failure: FakeListFailure): ListFilesFailure {
   if (failure === 'network' || failure === 'session-ended') return { kind: failure };
   return { kind: 'flood', waitSeconds: failure.flood };
+}
+
+function downloadFailure(failure: FakeDownloadFailure): SaveFailure {
+  return failure === 'not-found' ? { kind: 'not-found' } : listFailure(failure);
+}
+
+/** Saved Messages as the controls set them, with their ids, less the deleted ones. */
+function messagesOf(controls: FakeTelegramControl | undefined): (FakeMessage & { id: number })[] {
+  const source =
+    controls?.savedMessages ??
+    (controls?.fileCount === undefined ? FAKE_DEFAULT_SAVED_MESSAGES : fakeFiles(controls.fileCount));
+  const deleted = new Set(controls?.deletedIds ?? []);
+  return source
+    .map((message, index) => ({ ...message, id: source.length - index }))
+    .filter((message) => !deleted.has(message.id));
 }
 
 /** The file a fake message holds, as the real adapter maps it; null for any other message and for the index. */
@@ -172,7 +172,7 @@ function fakeFileOf(message: FakeMessage & { id: number }): CloudFile | null {
   return {
     id: message.id,
     name: message.name || fallbackName(message.media, date),
-    size: message.size,
+    size: fakeFileBytes(message).size,
     mime: message.mime,
     kind: fileKind(message.media, message.name ?? '', message.mime),
     date: date.toISOString(),
@@ -197,15 +197,15 @@ interface FakeState {
   ended: string[];
 }
 
-function abortError(): DOMException {
-  return new DOMException('The Telegram sign-in was cancelled.', 'AbortError');
+function abortError(what = 'The Telegram sign-in'): DOMException {
+  return new DOMException(`${what} was cancelled.`, 'AbortError');
 }
 
 /** Waits `ms`, or rejects with `AbortError` when `signal` aborts first. */
-function delay(ms: number, signal: AbortSignal): Promise<void> {
+function delay(ms: number, signal: AbortSignal, what?: string): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) {
-      reject(abortError());
+      reject(abortError(what));
       return;
     }
     const timer = setTimeout(() => {
@@ -214,7 +214,7 @@ function delay(ms: number, signal: AbortSignal): Promise<void> {
     }, ms);
     function onAbort() {
       clearTimeout(timer);
-      reject(abortError());
+      reject(abortError(what));
     }
     signal.addEventListener('abort', onAbort, { once: true });
   });
@@ -262,11 +262,12 @@ function sessionNumber(session: string): number | null {
  * password when the control says so (until `FAKE_CLOUD_PASSWORD`), and gives the session `fake-session-<n>`. `resume`
  * opens a session it issued and that wasn't logged out; any other is `session-ended`. Cancelling rejects with
  * `AbortError`, as the real adapter does. A cloud's `listFiles` pages the control's Saved Messages with the real
- * adapter's `collectFiles`, so paging behaves alike. See `FakeTelegramControl` for what a test can change.
+ * adapter's `collectFiles`, so paging behaves alike; its `downloadFile` sends a file's bytes (`fakeFileBytes`) in
+ * chunks of `FAKE_DOWNLOAD_CHUNK`, counting each download in the control's `downloads`, and fails as the real one
+ * does (`SaveError`, or `AbortError` once cancelled). See `FakeTelegramControl` for what a test can change.
  */
 export function fakeTelegramConnector(options: FakeTelegramOptions = {}): TelegramConnector {
-  const control =
-    options.control ?? (() => (globalThis as { [FAKE_TELEGRAM_CONTROL]?: FakeTelegramControl })[FAKE_TELEGRAM_CONTROL]);
+  const control = options.control ?? fakeTelegramControl;
   // `window.localStorage`, not the bare global: Node has a `localStorage` of its own that warns when read.
   const storage = options.storage ?? (typeof window === 'undefined' ? memoryStorage() : window.localStorage);
   const scanDelayMs = options.scanDelayMs ?? FAKE_SCAN_DELAY_MS;
@@ -308,6 +309,7 @@ export function fakeTelegramConnector(options: FakeTelegramOptions = {}): Telegr
           closed = true;
         }),
       listFiles: (cursor) => listFiles(cursor, () => closed),
+      downloadFile: (id, downloadOptions) => downloadFile(id, downloadOptions, () => closed),
     };
   }
 
@@ -321,13 +323,47 @@ export function fakeTelegramConnector(options: FakeTelegramOptions = {}): Telegr
       if (controls && controls.listFailsAlways === undefined) delete controls.listFails;
       throw new ListFilesError(listFailure(failure));
     }
-    const source =
-      controls?.savedMessages ??
-      (controls?.fileCount === undefined ? FAKE_DEFAULT_SAVED_MESSAGES : fakeFiles(controls.fileCount));
-    const messages = source.map((message, index) => ({ ...message, id: source.length - index }));
+    const messages = messagesOf(controls);
     const history = (offsetId: number) =>
       Promise.resolve(messages.filter((m) => offsetId === 0 || m.id < offsetId).slice(0, HISTORY_PAGE));
     return collectFiles(cursor, history, fakeFileOf);
+  }
+
+  async function* downloadFile(
+    id: number,
+    { signal, onProgress }: DownloadOptions,
+    isClosed: () => boolean,
+  ): AsyncGenerator<Uint8Array, void, undefined> {
+    // A function, so TypeScript doesn't take `aborted` as still false after the awaits below.
+    const aborted = () => signal.aborted;
+    if (aborted()) throw abortError('The download');
+    const controls = control();
+    if (controls) controls.downloads = (controls.downloads ?? 0) + 1;
+    if (isClosed() || controls?.unreachable) throw new SaveError({ kind: 'network' });
+    const failure = controls?.downloadFailsAlways ?? controls?.downloadFails;
+    if (failure !== undefined) {
+      if (controls && controls.downloadFailsAlways === undefined) delete controls.downloadFails;
+      throw new SaveError(downloadFailure(failure));
+    }
+    const message = messagesOf(controls).find((candidate) => candidate.id === id);
+    if (!message || message.kind !== 'file' || !fakeFileOf(message)) throw new SaveError({ kind: 'not-found' });
+    const bytes = fakeFileBytes(message);
+    const breakAt = controls?.downloadBreaksAfterBytes;
+    if (controls) delete controls.downloadBreaksAfterBytes;
+    let received = 0;
+    while (received < bytes.size) {
+      const delayMs = control()?.downloadDelayMs ?? 0;
+      if (delayMs > 0) await delay(delayMs, signal, 'The download');
+      if (aborted()) throw abortError('The download');
+      if (isClosed() || control()?.unreachable) throw new SaveError({ kind: 'network' });
+      let length = Math.min(FAKE_DOWNLOAD_CHUNK, bytes.size - received);
+      if (breakAt !== undefined) length = Math.min(length, breakAt - received);
+      if (length <= 0) throw new SaveError({ kind: 'network' });
+      const chunk = bytes.read(received, length);
+      received += length;
+      onProgress?.(received);
+      yield chunk;
+    }
   }
 
   async function waitForScan(signal: AbortSignal): Promise<void> {

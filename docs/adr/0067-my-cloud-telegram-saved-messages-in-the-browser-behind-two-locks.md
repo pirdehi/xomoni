@@ -73,8 +73,20 @@ The founder approved the model below on 2026-12-13.
    - On Chromium browsers on a computer, the person picks a folder named `memori` once (File System Access API), anywhere they like. The site keeps only that folder's handle, in its own IndexedDB on that computer, and saves a file to `memori/<folder>/<name>`.
    - Elsewhere, on Safari, Firefox and phones, a file is saved as a normal download.
    - A web page can't start a program on the computer. *Open* therefore saves the file first and then:
-     - shows it in a new tab if the browser can (pictures, PDF, video, audio, plain text);
+     - shows it in a viewer in the page if the browser can (pictures, PDF, video, audio, plain text);
      - otherwise says where it was saved.
+   - **A file's bytes are never shown as a page** (amended in #700). A `blob:` page opened in a tab, or in a frame as HTML, would run as xomoni.com, and an HTML or SVG file in Saved Messages could carry script. So:
+     - the preview's type comes from the file's extension through one table (`domain/saving.ts`'s `previewOf`), never from the type Telegram reports;
+     - an SVG is shown only as an `<img>`;
+     - HTML and every text or code file are shown as plain text, at most the first 1 MiB;
+     - a PDF is given `application/pdf`, whatever its bytes hold;
+     - nothing opens in a new tab.
+   - **Nothing in `memori` is overwritten or deleted.**
+     - A file with the same name and size opens as it is, with nothing downloaded.
+     - Another file with a taken name is saved as `name (2).ext`.
+     - A partial file is removed when its download fails or is cancelled.
+     - Names are made safe for every system, and bidirectional controls are removed.
+   - Without a folder of its own, the browser saves a normal download of at most 512 MiB, gathered in memory.
 8. **Uploads.**
    - The person chooses files or drops them on the page.
    - A file over 2 GB (4 GB with Premium) is refused before anything is sent.

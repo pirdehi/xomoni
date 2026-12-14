@@ -1,7 +1,12 @@
-// Fakes for My Cloud's page tests (#698): a Telegram connector whose sign-in the test drives step by step, a lock that
-// "encrypts" by wrapping, and a server vault in memory. Every call is recorded, so a test can prove what was sent where.
+// Fakes for My Cloud's page tests (#698, #700): a Telegram connector whose sign-in the test drives step by step, a lock
+// that "encrypts" by wrapping, a server vault in memory, and the `memori` folder and the browser's download in memory.
+// Every call is recorded, so a test can prove what was sent where.
 import { vi } from 'vitest';
 import type {
+  DeviceDownload,
+  DownloadOptions,
+  MemoriFolder,
+  MemoriState,
   QrSignInHandlers,
   ResumeFailure,
   SessionLock,
@@ -15,6 +20,7 @@ import type {
   SessionVault,
 } from '@/modules/my-cloud/application/connect';
 import type { FilesCursor, FilesPage } from '@/modules/my-cloud/domain/files';
+import { SaveError, type SaveFailure, copyName } from '@/modules/my-cloud/domain/saving';
 
 /** The session string the fake Telegram issues. */
 export const FAKE_SESSION = 'fake-telegram-session-string';
@@ -28,7 +34,111 @@ export function fakeCloud(session: string = FAKE_SESSION) {
     close: vi.fn(() => Promise.resolve()),
     /** An empty Saved Messages by default; a test sets the pages it needs with `mockResolvedValueOnce`. */
     listFiles: vi.fn((_cursor: FilesCursor) => Promise.resolve<FilesPage>({ files: [], next: null })),
+    /** An empty file by default; a test sets the bytes with `mockImplementation(download(…))`. */
+    downloadFile: vi.fn(download([])),
   } satisfies TelegramCloud;
+}
+
+/** `text` as UTF-8 bytes. */
+export function bytes(text: string): Uint8Array<ArrayBuffer> {
+  return new TextEncoder().encode(text);
+}
+
+/** The `AbortError` a cancelled download rejects with. */
+function abortError(): DOMException {
+  return new DOMException('The download was cancelled.', 'AbortError');
+}
+
+/**
+ * A `downloadFile` that sends `parts` in order, each counted as progress, then `failure` if given. With `wait`, it waits
+ * on it before each part after the first, so a test can look at the progress, cancel, or leave. It rejects with an
+ * `AbortError` once the signal aborts.
+ */
+export function download(
+  parts: readonly Uint8Array[],
+  { wait, failure }: { wait?: () => Promise<void>; failure?: SaveFailure | Error } = {},
+) {
+  return (_id: number, options: DownloadOptions): AsyncIterable<Uint8Array> => ({
+    async *[Symbol.asyncIterator]() {
+      let received = 0;
+      for (const [index, part] of parts.entries()) {
+        if (index > 0 && wait) await wait();
+        if (options.signal.aborted) throw abortError();
+        received += part.length;
+        options.onProgress?.(received);
+        yield part;
+      }
+      if (wait && failure) await wait();
+      if (options.signal.aborted) throw abortError();
+      if (failure) throw failure instanceof Error ? failure : new SaveError(failure);
+    },
+  });
+}
+
+/** Gathers `chunks` into one file named `name`; rejects with an `AbortError` once `signal` aborts. */
+async function gather(name: string, chunks: AsyncIterable<Uint8Array>, signal: AbortSignal): Promise<File> {
+  const parts: Uint8Array<ArrayBuffer>[] = [];
+  for await (const chunk of chunks) {
+    if (signal.aborted) throw abortError();
+    parts.push(new Uint8Array(chunk));
+  }
+  if (signal.aborted) throw abortError();
+  return new File(parts, name);
+}
+
+/**
+ * A `memori` folder in memory: `files` by name. `choose` makes it `ready` as `folderName` (`memori`, as the adapter
+ * names the folder it keeps), `allow` makes the remembered folder `ready` under its own name (each answers what a test
+ * sets with `mockImplementationOnce` instead), `save` never overwrites (a taken name gets `copyName`'s), and a save
+ * that fails or is cancelled leaves nothing.
+ */
+export function fakeFolder({
+  supported = true,
+  state = { kind: 'none' },
+  folderName = 'memori',
+}: { supported?: boolean; state?: MemoriState; folderName?: string } = {}) {
+  const files = new Map<string, File>();
+  const memory: { state: MemoriState } = { state: supported ? state : { kind: 'unsupported' } };
+  const ready = (name: string): Promise<MemoriState> => {
+    memory.state = { kind: 'ready', name };
+    return Promise.resolve(memory.state);
+  };
+  const folder = {
+    supported: vi.fn(() => supported),
+    current: vi.fn(() => Promise.resolve(memory.state)),
+    choose: vi.fn(() => ready(folderName)),
+    allow: vi.fn(() => ready('name' in memory.state ? memory.state.name : folderName)),
+    find: vi.fn((name: string, size: number) => {
+      const file = files.get(name);
+      return Promise.resolve(file && file.size === size ? file : null);
+    }),
+    save: vi.fn(async (name: string, chunks: AsyncIterable<Uint8Array>, signal: AbortSignal) => {
+      const gathered = await gather(name, chunks, signal);
+      let saved = name;
+      for (let n = 2; files.has(saved); n += 1) saved = copyName(name, n);
+      const file = new File([gathered], saved);
+      files.set(saved, file);
+      return { name: saved, file };
+    }),
+    forget: vi.fn(() => {
+      memory.state = { kind: 'none' };
+      return Promise.resolve();
+    }),
+  } satisfies MemoriFolder;
+  return { folder, files, memory };
+}
+
+/** A browser's download in memory: each download's name and file, in order. */
+export function fakeDevice() {
+  const downloads: { name: string; file: File }[] = [];
+  const device = {
+    download: vi.fn(async (name: string, chunks: AsyncIterable<Uint8Array>, signal: AbortSignal) => {
+      const file = await gather(name, chunks, signal);
+      downloads.push({ name, file });
+      return file;
+    }),
+  } satisfies DeviceDownload;
+  return { device, downloads };
 }
 
 /** A fake cloud's type. */

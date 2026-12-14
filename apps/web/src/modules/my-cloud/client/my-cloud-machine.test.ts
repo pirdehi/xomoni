@@ -1,17 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import type { CloudFile, FilesPage } from '../domain/files';
+import type { OpenedFile } from '../application/open-file';
 import {
   FIRST_FILES,
+  FIRST_OPEN,
   type FilesState,
+  type OpenState,
   type MyCloudEvent,
   type MyCloudState,
   type MyCloudView,
   canReadMore,
   initialMyCloudState,
   myCloudReducer,
+  savingPercent,
 } from './my-cloud-machine';
 
 const LIVE = { mode: 'live', apiId: 1, apiHash: '0'.repeat(32) } as const;
+
+/** A file opened as `name`, with `preview`. */
+function opened(name: string, preview: OpenedFile['preview'], more: Partial<OpenedFile> = {}): OpenedFile {
+  return { name, file: new File(['x'], name), where: 'memori', fromCopy: false, empty: false, preview, ...more };
+}
 
 /** Runs `events` from `state`. */
 const run = (state: MyCloudState, ...events: MyCloudEvent[]) => events.reduce(myCloudReducer, state);
@@ -46,7 +55,14 @@ const ALL_EVENTS: MyCloudEvent[] = [
   { type: 'files-start' },
   { type: 'files-page', page: { files: [], next: null } },
   { type: 'files-failed', problem: { kind: 'network' } },
-  { type: 'files-ended' },
+  { type: 'session-ended' },
+  { type: 'memori', state: { kind: 'ready', name: 'memori' } },
+  { type: 'open-start', id: 1, title: 'a.pdf', total: 10 },
+  { type: 'open-progress', id: 1, received: 5 },
+  { type: 'opened', id: 1, opened: opened('a.pdf', { kind: 'pdf', type: 'application/pdf' }) },
+  { type: 'open-failed', id: 1, problem: { kind: 'network' } },
+  { type: 'open-cancelled', id: 1 },
+  { type: 'viewer-closed' },
   { type: 'closed' },
 ];
 
@@ -134,7 +150,10 @@ describe('choosing a passphrase (#698)', () => {
   it('waits while locking and saving, then is connected with a kept session', () => {
     const saving = run(passphrase, { type: 'save-start' });
     expect(saving.view).toEqual({ step: 'passphrase', busy: true, problem: null });
-    expect(connected).toEqual({ saved: true, view: { step: 'connected', busy: false, files: FIRST_FILES } });
+    expect(connected).toEqual({
+      saved: true,
+      view: { step: 'connected', busy: false, files: FIRST_FILES, open: FIRST_OPEN },
+    });
   });
 
   it('says why saving failed, and lets the person try again', () => {
@@ -152,7 +171,7 @@ describe('unlocking (#698)', () => {
     expect(unlocking.view).toEqual({ step: 'unlock', busy: true, problem: null, notice: null });
     expect(run(unlocking, { type: 'unlocked' })).toEqual({
       saved: true,
-      view: { step: 'connected', busy: false, files: FIRST_FILES },
+      view: { step: 'connected', busy: false, files: FIRST_FILES, open: FIRST_OPEN },
     });
   });
 
@@ -206,7 +225,12 @@ describe('connected (#698)', () => {
 
   it('disconnects to the introduction, saying whether Telegram ended the session', () => {
     const disconnecting = run(connected, { type: 'disconnect-start' });
-    expect(disconnecting.view).toEqual({ step: 'connected', busy: true, files: { ...FIRST_FILES, loading: false } });
+    expect(disconnecting.view).toEqual({
+      step: 'connected',
+      busy: true,
+      files: { ...FIRST_FILES, loading: false },
+      open: FIRST_OPEN,
+    });
     expect(run(disconnecting, { type: 'lock' })).toBe(disconnecting);
     expect(run(disconnecting, { type: 'disconnected', loggedOut: true })).toEqual({
       saved: false,
@@ -315,7 +339,10 @@ describe('the files (#699)', () => {
   });
 
   it('goes back to the introduction, the copy deleted, when Telegram ended the session', () => {
-    expect(run(connected, { type: 'files-ended' })).toEqual({ saved: false, view: { step: 'intro', notice: 'ended' } });
+    expect(run(connected, { type: 'session-ended' })).toEqual({
+      saved: false,
+      view: { step: 'intro', notice: 'ended' },
+    });
   });
 
   it('drops the list when locked, even while a page is read, and a late page changes nothing', () => {
@@ -331,12 +358,114 @@ describe('the files (#699)', () => {
     expect(run(disconnecting, page(files(3, 3), null))).toBe(disconnecting);
     expect(run(disconnecting, { type: 'files-failed', problem: { kind: 'network' } })).toBe(disconnecting);
     expect(run(disconnecting, { type: 'files-start' })).toBe(disconnecting);
-    expect(run(disconnecting, { type: 'files-ended' })).toBe(disconnecting);
+    expect(run(disconnecting, { type: 'session-ended' })).toBe(disconnecting);
   });
 
   it('takes no page it didn’t ask for', () => {
     const listed = run(connected, page(files(10, 10), 1));
     expect(run(listed, page(files(1, 1), null))).toBe(listed);
+  });
+});
+
+/** The opening state of `state`, which must be connected. */
+function openOf(state: MyCloudState): OpenState {
+  if (state.view.step !== 'connected') throw new Error(`not connected: ${state.view.step}`);
+  return state.view.open;
+}
+
+const ready = run(connected, { type: 'memori', state: { kind: 'ready', name: 'Documents' } });
+const savingOne = run(ready, { type: 'open-start', id: 4, title: 'Plan.pdf', total: 200 });
+
+describe('opening files (#700)', () => {
+  it('looks up the folder as a connection opens, and takes what the browser says', () => {
+    expect(openOf(connected)).toEqual({ memori: { kind: 'checking' }, saving: null, note: null, viewing: null });
+    for (const memori of [
+      { kind: 'unsupported' },
+      { kind: 'none' },
+      { kind: 'needs-permission', name: 'Documents' },
+      { kind: 'ready', name: 'Documents' },
+    ] as const)
+      expect(openOf(run(connected, { type: 'memori', state: memori })).memori).toEqual(memori);
+  });
+
+  it('saves one file at a time, with its progress, and starts no other meanwhile', () => {
+    expect(openOf(savingOne).saving).toEqual({ id: 4, title: 'Plan.pdf', received: 0, total: 200 });
+    const half = run(savingOne, { type: 'open-progress', id: 4, received: 100 });
+    expect(openOf(half).saving?.received).toBe(100);
+    expect(run(half, { type: 'open-start', id: 5, title: 'b.pdf', total: 1 })).toBe(half);
+    expect(run(half, { type: 'open-progress', id: 5, received: 1 })).toBe(half);
+  });
+
+  it('shows a file the browser can show in the viewer, titled by its name in the list', () => {
+    const shown = run(savingOne, {
+      type: 'opened',
+      id: 4,
+      opened: opened('Plan.pdf', { kind: 'pdf', type: 'application/pdf' }),
+    });
+    expect(openOf(shown)).toMatchObject({
+      saving: null,
+      note: null,
+      viewing: { id: 4, title: 'Plan.pdf', opened: { name: 'Plan.pdf', preview: { kind: 'pdf' } } },
+    });
+    expect(run(shown, { type: 'open-start', id: 5, title: 'b.pdf', total: 1 })).toBe(shown);
+    expect(openOf(run(shown, { type: 'viewer-closed' })).viewing).toBeNull();
+  });
+
+  it('says on its row where a file went that the browser can’t show, or that is empty', () => {
+    for (const [file, note] of [
+      [opened('a_b.zip', null), { name: 'a_b.zip', where: 'memori', fromCopy: false, empty: false }],
+      [opened('a.zip', null, { fromCopy: true }), { name: 'a.zip', where: 'memori', fromCopy: true, empty: false }],
+      [opened('e.txt', null, { empty: true }), { name: 'e.txt', where: 'memori', fromCopy: false, empty: true }],
+      [
+        opened('d.zip', null, { where: 'download' }),
+        { name: 'd.zip', where: 'download', fromCopy: false, empty: false },
+      ],
+    ] as const) {
+      const done = run(savingOne, { type: 'opened', id: 4, opened: file });
+      expect(openOf(done)).toMatchObject({ saving: null, viewing: null, note: { id: 4, kind: 'saved', ...note } });
+    }
+  });
+
+  it('says on its row why a file didn’t open, also before saving started (the picker closed)', () => {
+    const failed = run(savingOne, { type: 'open-failed', id: 4, problem: { kind: 'not-found' } });
+    expect(openOf(failed)).toMatchObject({
+      saving: null,
+      note: { id: 4, kind: 'problem', problem: { kind: 'not-found' } },
+    });
+    const noFolder = run(ready, { type: 'open-failed', id: 9, problem: { kind: 'no-folder' } });
+    expect(openOf(noFolder).note).toEqual({ id: 9, kind: 'problem', problem: { kind: 'no-folder' } });
+    // Another file's failure while one is saved isn't taken.
+    expect(run(savingOne, { type: 'open-failed', id: 5, problem: { kind: 'network' } })).toBe(savingOne);
+    // A new start clears the last note.
+    expect(openOf(run(noFolder, { type: 'open-start', id: 9, title: 'x', total: 1 })).note).toBeNull();
+  });
+
+  it('puts a cancelled file’s row back as it was', () => {
+    const cancelled = run(savingOne, { type: 'open-cancelled', id: 4 });
+    expect(openOf(cancelled)).toEqual(openOf(ready));
+    expect(run(ready, { type: 'open-cancelled', id: 4 })).toBe(ready);
+  });
+
+  it('takes no late file once it is locked, disconnecting or the session ended', () => {
+    const late = { type: 'opened', id: 4, opened: opened('Plan.pdf', null) } as const;
+    const locked = run(savingOne, { type: 'lock' });
+    expect(locked.view.step).toBe('unlock');
+    expect(run(locked, late)).toBe(locked);
+    const disconnecting = run(savingOne, { type: 'disconnect-start' });
+    expect(openOf(disconnecting).saving).toBeNull();
+    expect(run(disconnecting, late)).toBe(disconnecting);
+    expect(run(disconnecting, { type: 'open-start', id: 1, title: 'a', total: 1 })).toBe(disconnecting);
+    expect(run(savingOne, { type: 'session-ended' })).toEqual({
+      saved: false,
+      view: { step: 'intro', notice: 'ended' },
+    });
+  });
+
+  it('gives the progress in whole percent, and none for an empty file', () => {
+    expect(savingPercent({ id: 1, title: 'a', received: 0, total: 3 })).toBe(0);
+    expect(savingPercent({ id: 1, title: 'a', received: 2, total: 3 })).toBe(66);
+    expect(savingPercent({ id: 1, title: 'a', received: 5, total: 3 })).toBe(100);
+    expect(savingPercent({ id: 1, title: 'a', received: 0, total: 0 })).toBeNull();
   });
 });
 
@@ -372,7 +501,10 @@ describe('late answers (#698)', () => {
       'files-start',
       'files-page',
       'files-failed',
-      'files-ended',
+      'session-ended',
+      'memori',
+      'open-start',
+      'open-failed',
       'closed',
     ],
     'disconnect-failed': ['disconnect-start', 'disconnected', 'disconnect-failed'],

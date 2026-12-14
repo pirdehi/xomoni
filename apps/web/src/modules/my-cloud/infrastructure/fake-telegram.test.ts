@@ -1,15 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { QrSignInHandlers, TelegramCloud } from '../application/ports';
 import { FILE_KINDS, FILES_PER_PAGE, FOLDER_INDEX_NAME, ListFilesError, type CloudFile } from '../domain/files';
+import { SaveError } from '../domain/saving';
 import {
   FAKE_CLOUD_PASSWORD,
   FAKE_DEFAULT_SAVED_MESSAGES,
+  FAKE_DOWNLOAD_CHUNK,
   FAKE_PASSWORD_HINT,
   FAKE_SCAN_DELAY_MS,
   FAKE_TELEGRAM_CONTROL,
   FAKE_TELEGRAM_STORAGE_KEY,
+  fakeFileBytes,
   fakeFiles,
   fakeTelegramConnector,
+  type FakeFileMessage,
   type FakeMessage,
   type FakeTelegramControl,
   type FakeTelegramStorage,
@@ -240,12 +244,64 @@ describe('fakeTelegramConnector: listFiles', () => {
     expect(page.files.map((file) => file.name)).toEqual([
       'Brand book.pdf',
       'Photo 2026-12-14 07.05',
+      'Logo.png',
+      'Notes.txt',
       'Launch teaser.mp4',
       'Content plan.xlsx',
       'Voice message 2026-12-11 08.05',
     ]);
-    expect(page.files.map((file) => file.kind)).toEqual(['pdf', 'picture', 'video', 'spreadsheet', 'audio']);
+    expect(page.files.map((file) => file.kind)).toEqual([
+      'pdf',
+      'picture',
+      'picture',
+      'text',
+      'video',
+      'spreadsheet',
+      'audio',
+    ]);
     expect(FAKE_DEFAULT_SAVED_MESSAGES.some((m) => m.kind === 'file' && m.name === FOLDER_INDEX_NAME)).toBe(true);
+    // Small enough for a quick download in the end-to-end tests.
+    expect(page.files.every((file) => file.size > 0 && file.size <= 2 * 1024 * 1024)).toBe(true);
+  });
+
+  it('keeps fileCount files at about 1 MB at most', () => {
+    expect(fakeFiles(200).every((m) => m.kind === 'file' && (m.size ?? 0) <= 1_001_024)).toBe(true);
+  });
+
+  it('lists a file with content at the size of its bytes', async () => {
+    const savedMessages: FakeMessage[] = [
+      {
+        kind: 'file',
+        media: 'document',
+        name: 'a.txt',
+        mime: 'text/plain',
+        date: '2026-12-14T09:05:00Z',
+        content: 'héllo',
+      },
+      {
+        kind: 'file',
+        media: 'document',
+        name: 'b.bin',
+        size: 999,
+        mime: 'application/octet-stream',
+        date: '2026-12-14T09:04:00Z',
+        contentBase64: 'AAEC',
+      },
+      {
+        kind: 'file',
+        media: 'document',
+        name: 'c.bin',
+        mime: 'application/octet-stream',
+        date: '2026-12-14T09:03:00Z',
+      },
+    ];
+    const page = await (await cloudWith({ savedMessages })).listFiles(null);
+    expect(page.files.map((file) => file.size)).toEqual([6, 3, 0]);
+  });
+
+  it('no longer lists a deleted message, the others keeping their ids', async () => {
+    const page = await (await cloudWith({ fileCount: 3, deletedIds: [2] })).listFiles(null);
+    expect(page.files.map((file) => file.id)).toEqual([3, 1]);
   });
 
   it('numbers the messages newest first and lists only files', async () => {
@@ -363,5 +419,239 @@ describe('fakeTelegramConnector: listFiles', () => {
     expect(done).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     expect(done).toHaveBeenCalled();
+  });
+});
+
+describe('fakeTelegramConnector: downloadFile', () => {
+  const DATE = '2026-12-14T09:05:00Z';
+  const pdf = (size: number): FakeFileMessage => ({
+    kind: 'file',
+    media: 'document',
+    name: 'Brand book.pdf',
+    size,
+    mime: 'application/pdf',
+    date: DATE,
+  });
+
+  async function cloudWith(controls: FakeTelegramControl) {
+    const { connector, handlers } = setup(controls);
+    return connector.signInWithQr(handlers);
+  }
+
+  /** Reads a download to its end: its chunks, progress, and what it rejected with (null when it finished). */
+  async function drain(cloud: TelegramCloud, id: number, signal = new AbortController().signal) {
+    const chunks: Uint8Array[] = [];
+    const progress: number[] = [];
+    try {
+      for await (const chunk of cloud.downloadFile(id, { signal, onProgress: (bytes) => progress.push(bytes) })) {
+        chunks.push(chunk);
+      }
+      return { chunks, progress, error: null };
+    } catch (error) {
+      return { chunks, progress, error };
+    }
+  }
+
+  function joined(chunks: Uint8Array[]): Uint8Array {
+    const all = new Uint8Array(chunks.reduce((sum, chunk) => sum + chunk.length, 0));
+    let at = 0;
+    for (const chunk of chunks) {
+      all.set(chunk, at);
+      at += chunk.length;
+    }
+    return all;
+  }
+
+  function failureOf(error: unknown) {
+    expect(error).toBeInstanceOf(SaveError);
+    return (error as SaveError).failure;
+  }
+
+  it('sends a file’s bytes in 64 KB chunks, saying the bytes so far, and counts the download', async () => {
+    const message = pdf(150_000);
+    const controls: FakeTelegramControl = { savedMessages: [message] };
+    const { chunks, progress, error } = await drain(await cloudWith(controls), 1);
+    expect(error).toBeNull();
+    expect(chunks.map((chunk) => chunk.length)).toEqual([
+      FAKE_DOWNLOAD_CHUNK,
+      FAKE_DOWNLOAD_CHUNK,
+      150_000 - 2 * FAKE_DOWNLOAD_CHUNK,
+    ]);
+    expect(progress).toEqual([FAKE_DOWNLOAD_CHUNK, 2 * FAKE_DOWNLOAD_CHUNK, 150_000]);
+    const bytes = fakeFileBytes(message);
+    expect(joined(chunks)).toEqual(bytes.read(0, bytes.size));
+    expect(new TextDecoder().decode(joined(chunks).subarray(0, 8))).toBe('%PDF-1.4');
+    expect(controls.downloads).toBe(1);
+  });
+
+  it('sends the content a test wrote, as UTF-8 or from base64', async () => {
+    const savedMessages: FakeMessage[] = [
+      { kind: 'file', media: 'document', name: 'x.svg', mime: 'image/svg+xml', date: DATE, content: '<svg>✓</svg>' },
+      {
+        kind: 'file',
+        media: 'document',
+        name: 'y.bin',
+        mime: 'application/octet-stream',
+        date: DATE,
+        contentBase64: '/wA=',
+      },
+    ];
+    const cloud = await cloudWith({ savedMessages });
+    expect(new TextDecoder().decode(joined((await drain(cloud, 2)).chunks))).toBe('<svg>✓</svg>');
+    expect(joined((await drain(cloud, 1)).chunks)).toEqual(Uint8Array.of(255, 0));
+  });
+
+  it('sends nothing for an empty file', async () => {
+    const cloud = await cloudWith({ savedMessages: [pdf(0)] });
+    await expect(drain(cloud, 1)).resolves.toEqual({ chunks: [], progress: [], error: null });
+  });
+
+  it('sends every default file whole', async () => {
+    const cloud = await cloudWith({});
+    const page = await cloud.listFiles(null);
+    for (const file of page.files) {
+      const { chunks, error } = await drain(cloud, file.id);
+      expect(error).toBeNull();
+      expect(joined(chunks).length).toBe(file.size);
+    }
+  });
+
+  it.each([
+    ['a message deleted after it was listed', { fileCount: 3, deletedIds: [2] }, 2],
+    ['an id it never had', { fileCount: 3 }, 9],
+    ['a text message', { savedMessages: [{ kind: 'text' }] }, 1],
+    [
+      'the folder index',
+      {
+        savedMessages: [
+          { kind: 'file', media: 'document', name: FOLDER_INDEX_NAME, size: 5, mime: 'application/json', date: DATE },
+        ],
+      },
+      1,
+    ],
+  ] as [string, FakeTelegramControl, number][])('says not-found for %s', async (_, controls, id) => {
+    const { error, chunks } = await drain(await cloudWith(controls), id);
+    expect(failureOf(error)).toEqual({ kind: 'not-found' });
+    expect(chunks).toEqual([]);
+  });
+
+  it.each([
+    ['network', { kind: 'network' }],
+    ['session-ended', { kind: 'session-ended' }],
+    ['not-found', { kind: 'not-found' }],
+    [{ flood: 120 }, { kind: 'flood', waitSeconds: 120 }],
+  ] as const)('fails once as %j with downloadFails, then downloads', async (failure, expected) => {
+    const controls: FakeTelegramControl = { savedMessages: [pdf(1_000)], downloadFails: failure };
+    const cloud = await cloudWith(controls);
+    expect(failureOf((await drain(cloud, 1)).error)).toEqual(expected);
+    expect(controls.downloadFails).toBeUndefined();
+    expect((await drain(cloud, 1)).error).toBeNull();
+    expect(controls.downloads).toBe(2);
+  });
+
+  it('fails every time with downloadFailsAlways, until it is removed', async () => {
+    const controls: FakeTelegramControl = { savedMessages: [pdf(1_000)], downloadFailsAlways: { flood: 3600 } };
+    const cloud = await cloudWith(controls);
+    for (let i = 0; i < 3; i += 1) {
+      expect(failureOf((await drain(cloud, 1)).error)).toEqual({ kind: 'flood', waitSeconds: 3600 });
+    }
+    delete controls.downloadFailsAlways;
+    expect((await drain(cloud, 1)).error).toBeNull();
+  });
+
+  it('breaks off as network once after downloadBreaksAfterBytes, then sends the file whole', async () => {
+    const controls: FakeTelegramControl = { savedMessages: [pdf(200_000)], downloadBreaksAfterBytes: 100_000 };
+    const cloud = await cloudWith(controls);
+    const broken = await drain(cloud, 1);
+    expect(failureOf(broken.error)).toEqual({ kind: 'network' });
+    expect(joined(broken.chunks).length).toBe(100_000);
+    expect(broken.progress.at(-1)).toBe(100_000);
+    expect(controls.downloadBreaksAfterBytes).toBeUndefined();
+    const whole = await drain(cloud, 1);
+    expect(whole.error).toBeNull();
+    expect(joined(whole.chunks).length).toBe(200_000);
+  });
+
+  it('fails as network while Telegram is unreachable, also from the next chunk of a download under way', async () => {
+    const controls: FakeTelegramControl = { savedMessages: [pdf(200_000)] };
+    const cloud = await cloudWith(controls);
+    controls.unreachable = true;
+    expect(failureOf((await drain(cloud, 1)).error)).toEqual({ kind: 'network' });
+    controls.unreachable = false;
+    const chunks: Uint8Array[] = [];
+    let error: unknown = null;
+    try {
+      for await (const chunk of cloud.downloadFile(1, { signal: new AbortController().signal })) {
+        chunks.push(chunk);
+        controls.unreachable = true;
+      }
+    } catch (e) {
+      error = e;
+    }
+    expect(chunks).toHaveLength(1);
+    expect(failureOf(error)).toEqual({ kind: 'network' });
+  });
+
+  it('fails as network once the cloud is closed', async () => {
+    const cloud = await cloudWith({ savedMessages: [pdf(10)] });
+    await cloud.close();
+    expect(failureOf((await drain(cloud, 1)).error)).toEqual({ kind: 'network' });
+  });
+
+  it('waits downloadDelayMs before each chunk, and a cancel during the wait rejects with AbortError', async () => {
+    const controls: FakeTelegramControl = { savedMessages: [pdf(100_000)], downloadDelayMs: 1_000 };
+    const cloud = await cloudWith(controls);
+    vi.useFakeTimers();
+    const controller = new AbortController();
+    const progress: number[] = [];
+    const reader = cloud.downloadFile(1, { signal: controller.signal, onProgress: (bytes) => progress.push(bytes) });
+    const iterator = reader[Symbol.asyncIterator]();
+    const first = iterator.next();
+    await vi.advanceTimersByTimeAsync(999);
+    expect(progress).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(first).resolves.toMatchObject({ done: false });
+    expect(progress).toEqual([FAKE_DOWNLOAD_CHUNK]);
+    const second = iterator.next();
+    controller.abort();
+    await expect(second).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
+  it('rejects with AbortError at once when cancelled before it waits for the next chunk', async () => {
+    const cloud = await cloudWith({ savedMessages: [pdf(100_000)], downloadDelayMs: 60_000 });
+    vi.useFakeTimers();
+    const controller = new AbortController();
+    const iterator = cloud.downloadFile(1, { signal: controller.signal })[Symbol.asyncIterator]();
+    const first = iterator.next();
+    await vi.advanceTimersByTimeAsync(60_000);
+    await expect(first).resolves.toMatchObject({ done: false });
+    controller.abort();
+    await expect(iterator.next()).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
+  it('rejects with AbortError when already cancelled, counting nothing', async () => {
+    const controls: FakeTelegramControl = { savedMessages: [pdf(10)] };
+    const controller = new AbortController();
+    controller.abort();
+    const { error } = await drain(await cloudWith(controls), 1, controller.signal);
+    expect(error).toMatchObject({ name: 'AbortError' });
+    expect(controls.downloads).toBeUndefined();
+  });
+
+  it('rejects with AbortError when cancelled between chunks', async () => {
+    const cloud = await cloudWith({ savedMessages: [pdf(200_000)] });
+    const controller = new AbortController();
+    const chunks: Uint8Array[] = [];
+    let error: unknown = null;
+    try {
+      for await (const chunk of cloud.downloadFile(1, { signal: controller.signal })) {
+        chunks.push(chunk);
+        controller.abort();
+      }
+    } catch (e) {
+      error = e;
+    }
+    expect(chunks).toHaveLength(1);
+    expect(error).toMatchObject({ name: 'AbortError' });
   });
 });

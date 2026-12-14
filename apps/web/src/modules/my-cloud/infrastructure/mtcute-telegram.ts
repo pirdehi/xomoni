@@ -6,7 +6,7 @@
 // Loaded only by `load-telegram.ts`'s dynamic import, so mtcute and its WebAssembly crypto are in the My Cloud page's
 // chunks alone.
 import { BaseTelegramClient, MemoryStorage, TelegramClient, type Message } from '@mtcute/web';
-import type { ResumeFailure, TelegramCloud, TelegramConnector } from '../application/ports';
+import type { DownloadOptions, ResumeFailure, TelegramCloud, TelegramConnector } from '../application/ports';
 import {
   FOLDER_INDEX_NAME,
   ListFilesError,
@@ -17,6 +17,7 @@ import {
   type ListFilesFailure,
   type TelegramMediaType,
 } from '../domain/files';
+import { SaveError, type SaveFailure } from '../domain/saving';
 import { HISTORY_PAGE, collectFiles } from './files-paging';
 
 /** Xomoni's own Telegram app (ADR-0067 §11): its `api_id` and `api_hash` from my.telegram.org. */
@@ -36,6 +37,13 @@ export const RESUME_TIMEOUT_MS = 20_000;
  * those up to 10 s; a longer one becomes `ListFilesError` `flood`, for the page to say.
  */
 export const FLOOD_WAIT_MAX_SECONDS = 60;
+
+/**
+ * How long a download may go without a chunk before it stops as `network`. mtcute sits out every `FLOOD_WAIT` during a
+ * download by itself and keeps retrying while Telegram can't be reached, so without a limit a broken download would
+ * wait for ever.
+ */
+export const DOWNLOAD_STALL_MS = 90_000;
 
 /** What the adapter needs besides Telegram; tests replace it. */
 export interface MtcuteDeps {
@@ -107,6 +115,45 @@ function floodSeconds(error: unknown): number | null {
   if ('seconds' in error && typeof error.seconds === 'number') return error.seconds;
   const match = /^FLOOD_(?:PREMIUM_)?WAIT_(\d+)$/.exec(error.text);
   return match ? Number(match[1]) : null;
+}
+
+/**
+ * Telegram's answer that the file reference a message gave has expired: the message is read again for a fresh one.
+ * mtcute says so itself for `FILEREF_UPGRADE_NEEDED`.
+ */
+function referenceExpired(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  if ('text' in error && typeof error.text === 'string' && error.text.startsWith('FILE_REFERENCE_')) return true;
+  return error.message === 'File ref expired!';
+}
+
+function saveFailure(error: unknown): SaveFailure {
+  if (error instanceof SaveError) return error.failure;
+  const flood = floodSeconds(error);
+  if (flood !== null) return { kind: 'flood', waitSeconds: flood };
+  if (sessionEnded(error)) return { kind: 'session-ended' };
+  return { kind: 'network' };
+}
+
+function downloadAborted(): DOMException {
+  return new DOMException('The download was cancelled.', 'AbortError');
+}
+
+/** Rejects with `AbortError` once `signal` aborts (not if it already has); `stop` removes its listener. */
+function onAbort(signal: AbortSignal): { aborted: Promise<never>; stop: () => void } {
+  let listener: (() => void) | undefined;
+  const aborted = new Promise<never>((_, reject) => {
+    listener = () => reject(downloadAborted());
+    signal.addEventListener('abort', listener, { once: true });
+  });
+  // Nobody may be waiting on it when it rejects.
+  aborted.catch(() => undefined);
+  return {
+    aborted,
+    stop: () => {
+      if (listener) signal.removeEventListener('abort', listener);
+    },
+  };
 }
 
 function listFailure(error: unknown): ListFilesFailure {
@@ -186,9 +233,100 @@ async function listFiles(
   }
 }
 
+/** The media of a message that is a file My Cloud lists, or null: the same kinds as `fileOf`. */
+function fileMediaOf(message: Message | null | undefined) {
+  const media = message?.media;
+  if (!media) return null;
+  switch (media.type) {
+    case 'photo':
+    case 'video':
+    case 'audio':
+    case 'voice':
+    case 'document':
+      return media;
+    default:
+      return null;
+  }
+}
+
+/**
+ * The bytes of the file in Saved Messages message `id` (#700). The message is read again from the person's own chat
+ * (`getMessages('me', id)`, which mtcute answers with null for a message of any other chat) for a fresh file reference,
+ * then streamed with `downloadAsIterable`, which yields Telegram's parts in order. When Telegram says the reference
+ * expired, the message is read once more and the download goes on from the bytes already received (a multiple of the
+ * part size, as Telegram requires). A `FLOOD_WAIT` of up to `FLOOD_WAIT_MAX_SECONDS` on reading the message is sat out
+ * once; mtcute sits out those of the download itself, which stops as `network` after `DOWNLOAD_STALL_MS` without a
+ * chunk. Cancelling rejects with `AbortError` at once, even while mtcute is still connecting.
+ */
+async function* downloadFile(
+  client: TelegramClient,
+  id: number,
+  options: DownloadOptions,
+  sleep: (ms: number) => Promise<void>,
+): AsyncGenerator<Uint8Array, void, undefined> {
+  const { signal, onProgress } = options;
+  // A function, so TypeScript doesn't take `aborted` as still false after the awaits below.
+  const cancelled = () => signal.aborted;
+  let floodWaited = false;
+  const readMedia = async () => {
+    for (;;) {
+      try {
+        const [message] = await client.getMessages('me', id);
+        const media = fileMediaOf(message);
+        if (!media) throw new SaveError({ kind: 'not-found' });
+        return media;
+      } catch (error) {
+        const seconds = floodSeconds(error);
+        if (floodWaited || seconds === null || seconds > FLOOD_WAIT_MAX_SECONDS) throw error;
+        floodWaited = true;
+        await sleep(seconds * 1000);
+      }
+    }
+  };
+
+  let received = 0;
+  let renewed = false;
+  const abort = onAbort(signal);
+  try {
+    if (cancelled()) throw downloadAborted();
+    let media = await Promise.race([readMedia(), abort.aborted]);
+    for (;;) {
+      if (cancelled()) throw downloadAborted();
+      const parts = client.downloadAsIterable(media, {
+        offset: received,
+        abortSignal: signal,
+        stallTimeout: DOWNLOAD_STALL_MS,
+      });
+      try {
+        for (;;) {
+          // mtcute misses an abort that comes while it is still connecting; the race doesn't.
+          const part = await Promise.race([parts.next(), abort.aborted]);
+          if (part.done) return;
+          received += part.value.length;
+          onProgress?.(received);
+          yield part.value;
+        }
+      } catch (error) {
+        if (cancelled() || renewed || !referenceExpired(error) || received % 4096 !== 0) throw error;
+        renewed = true;
+        media = await Promise.race([readMedia(), abort.aborted]);
+      } finally {
+        // Stops mtcute's parallel requests; not awaited, as a download stuck connecting never ends its step.
+        void parts.return?.(undefined).catch(() => undefined);
+      }
+    }
+  } catch (error) {
+    if (cancelled()) throw downloadAborted();
+    throw new SaveError(saveFailure(error));
+  } finally {
+    abort.stop();
+  }
+}
+
 function cloudOf(client: TelegramClient, deps: Required<MtcuteDeps>): TelegramCloud {
   return {
     listFiles: (cursor) => listFiles(client, cursor, deps.sleep),
+    downloadFile: (id, options) => downloadFile(client, id, options, deps.sleep),
     async account() {
       const me = await client.getMe();
       return { premium: me.isPremium };
@@ -219,6 +357,8 @@ function cloudOf(client: TelegramClient, deps: Required<MtcuteDeps>): TelegramCl
  * - A cloud's `listFiles` reads only Saved Messages (`'me'`); see `listFiles` above for its paging. A `FLOOD_WAIT` of
  *   up to `FLOOD_WAIT_MAX_SECONDS` is waited out once a call with `deps.sleep`; a longer one, a second one, a 401
  *   answer or anything else rejects with `ListFilesError` (`flood`, `session-ended`, `network`).
+ * - A cloud's `downloadFile` reads the message again from `'me'` and streams its file; see `downloadFile` above. It
+ *   rejects with `SaveError` (`not-found`, `flood`, `session-ended`, `network`), or `AbortError` when cancelled.
  */
 export function mtcuteConnector(settings: MtcuteSettings, deps: MtcuteDeps = {}): TelegramConnector {
   const used: Required<MtcuteDeps> = {

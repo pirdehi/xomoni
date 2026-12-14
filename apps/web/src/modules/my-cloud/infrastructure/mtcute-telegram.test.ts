@@ -3,8 +3,9 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { QrSignInHandlers } from '../application/ports';
 import { FILES_PER_PAGE, FOLDER_INDEX_NAME, ListFilesError, type CloudFile } from '../domain/files';
+import { SaveError } from '../domain/saving';
 import { HISTORY_PAGE, HISTORY_REQUESTS_PER_CALL } from './files-paging';
-import { FLOOD_WAIT_MAX_SECONDS, RESUME_TIMEOUT_MS, mtcuteConnector } from './mtcute-telegram';
+import { DOWNLOAD_STALL_MS, FLOOD_WAIT_MAX_SECONDS, RESUME_TIMEOUT_MS, mtcuteConnector } from './mtcute-telegram';
 
 // mtcute is replaced by a scripted client: these tests never open a connection to Telegram.
 const h = vi.hoisted(() => {
@@ -20,6 +21,21 @@ const h = vi.hoisted(() => {
 
   /** A message as the adapter reads it from mtcute: id, date and media (or null for text). */
   type FakeMessage = { id: number; date: Date; media: Record<string, unknown> | null };
+
+  /** What one `downloadAsIterable` call does. */
+  type DownloadScript = {
+    /** The sizes of the parts it yields, in order; their bytes are `bytes(offset…)`. */
+    sizes: number[];
+    /** Thrown after the parts. */
+    error?: Error;
+    /** After the parts it never answers again and ignores the abort signal, like mtcute stuck connecting. */
+    hang?: boolean;
+  };
+
+  /** The bytes of a fake file from `offset`, the same whichever call reads them. */
+  function bytes(offset: number, length: number): Uint8Array {
+    return Uint8Array.from({ length }, (_, i) => (offset + i) % 251);
+  }
 
   class RpcLikeError extends Error {
     constructor(
@@ -118,6 +134,38 @@ const h = vi.hoisted(() => {
       return below.slice(0, params.limit);
     }
 
+    async getMessages(peer: unknown, id: number) {
+      this.calls.push('getMessages');
+      state.messageCalls.push({ peer, id });
+      const next = state.messageErrors.shift();
+      if (next === 'hang') return new Promise<never>(() => undefined);
+      if (next) throw next;
+      // mtcute answers null for a message that is gone (or of another chat).
+      return [state.history.find((message) => message.id === id) ?? null];
+    }
+
+    downloadAsIterable(media: unknown, params: { offset?: number; abortSignal?: AbortSignal; stallTimeout?: number }) {
+      this.calls.push('downloadAsIterable');
+      const offset = params.offset ?? 0;
+      state.downloadCalls.push({ media, offset, abortSignal: params.abortSignal, stallTimeout: params.stallTimeout });
+      const script = state.downloads.shift() ?? { sizes: [] };
+      return (async function* parts() {
+        try {
+          let at = offset;
+          for (const size of script.sizes) {
+            // mtcute rejects with the signal's reason; the adapter must turn any of them into AbortError.
+            if (params.abortSignal?.aborted) throw new Error('aborted inside mtcute');
+            yield bytes(at, size);
+            at += size;
+          }
+          if (script.hang) await new Promise<never>(() => undefined);
+          if (script.error) throw script.error;
+        } finally {
+          state.partsClosed += 1;
+        }
+      })();
+    }
+
     async destroy() {
       this.calls.push('destroy');
       this.destroyed += 1;
@@ -134,11 +182,24 @@ const h = vi.hoisted(() => {
     /** Errors the next history requests throw, in order. */
     historyErrors: [] as Error[],
     historyCalls: [] as { peer: unknown; offsetId: number; limit: number }[],
+    /** What the next `getMessages` calls do instead of answering, in order: throw, or never answer. */
+    messageErrors: [] as (Error | 'hang')[],
+    messageCalls: [] as { peer: unknown; id: number }[],
+    /** What the next `downloadAsIterable` calls do, in order; with none left, a call yields nothing. */
+    downloads: [] as DownloadScript[],
+    downloadCalls: [] as { media: unknown; offset: number; abortSignal?: AbortSignal; stallTimeout?: number }[],
+    /** How many of the downloads mtcute ran have stopped. */
+    partsClosed: 0,
     reset() {
       state.clients.length = 0;
       state.history = [];
       state.historyErrors = [];
       state.historyCalls = [];
+      state.messageErrors = [];
+      state.messageCalls = [];
+      state.downloads = [];
+      state.downloadCalls = [];
+      state.partsClosed = 0;
       state.script = { signIn: 'success', getMe: 'ok', importFails: false, logOutFails: false, premium: false };
     },
   };
@@ -147,7 +208,7 @@ const h = vi.hoisted(() => {
       super(420, 'FLOOD_WAIT_%d');
     }
   }
-  return { state, FakeBase, FakeClient, FakeStorage, FloodError };
+  return { state, FakeBase, FakeClient, FakeStorage, FloodError, bytes };
 });
 
 vi.mock('@mtcute/web', () => ({
@@ -580,6 +641,19 @@ describe('mtcuteConnector: listFiles', () => {
     expect(sleep).toHaveBeenCalledWith(FLOOD_WAIT_MAX_SECONDS * 1000);
   });
 
+  it('sits the wait out with a timer by default', async () => {
+    history([1], () => doc('a.txt'));
+    state.historyErrors = [new h.FloodError(2)];
+    const result = await mtcuteConnector(SETTINGS).resume('s');
+    if (!result.ok) throw new Error('resume failed');
+    vi.useFakeTimers();
+    const listing = result.cloud.listFiles(null);
+    await vi.advanceTimersByTimeAsync(1_999);
+    expect(state.historyCalls).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(listing).resolves.toMatchObject({ files: [{ id: 1 }] });
+  });
+
   it('says flood, with the wait, for a longer FLOOD_WAIT, without waiting', async () => {
     state.historyErrors = [new h.FloodError(FLOOD_WAIT_MAX_SECONDS + 1)];
     const { cloud: listing, sleep } = await cloud();
@@ -640,6 +714,273 @@ describe('mtcuteConnector: listFiles', () => {
   });
 });
 
+describe('mtcuteConnector: downloadFile', () => {
+  const DATE = new Date('2026-12-14T09:05:00Z');
+  const PDF = { type: 'document', fileName: 'plan.pdf', mimeType: 'application/pdf', fileSize: 10_000 };
+  const expired = () => new h.state.RpcLikeError(400, 'FILE_REFERENCE_EXPIRED');
+
+  async function cloud(sleep = vi.fn((_ms: number) => Promise.resolve())) {
+    const result = await mtcuteConnector(SETTINGS, { sleep }).resume('s');
+    if (!result.ok) throw new Error('resume failed');
+    return { cloud: result.cloud, sleep };
+  }
+
+  /** Reads a download to its end: the chunks it gave and what it rejected with (null when it finished). */
+  async function drain(chunks: AsyncIterable<Uint8Array>) {
+    const all: Uint8Array[] = [];
+    try {
+      for await (const chunk of chunks) all.push(chunk);
+      return { chunks: all, error: null };
+    } catch (error) {
+      return { chunks: all, error };
+    }
+  }
+
+  function joined(chunks: Uint8Array[]): Uint8Array {
+    const all = new Uint8Array(chunks.reduce((sum, chunk) => sum + chunk.length, 0));
+    let at = 0;
+    for (const chunk of chunks) {
+      all.set(chunk, at);
+      at += chunk.length;
+    }
+    return all;
+  }
+
+  /** The failure a download rejected with, checking it is a `SaveError`. */
+  function failureOf(error: unknown) {
+    expect(error).toBeInstanceOf(SaveError);
+    return (error as SaveError).failure;
+  }
+
+  const signal = () => new AbortController().signal;
+
+  beforeEach(() => {
+    state.history = [{ id: 5, date: DATE, media: PDF }];
+  });
+
+  it('reads the message again from Saved Messages and streams its file in order, saying the bytes so far', async () => {
+    state.downloads = [{ sizes: [4096, 4096, 1808] }];
+    const { cloud: files } = await cloud();
+    const controller = new AbortController();
+    const onProgress = vi.fn<(receivedBytes: number) => void>();
+    const { chunks, error } = await drain(files.downloadFile(5, { signal: controller.signal, onProgress }));
+    expect(error).toBeNull();
+    expect(chunks.map((chunk) => chunk.length)).toEqual([4096, 4096, 1808]);
+    expect(joined(chunks)).toEqual(h.bytes(0, 10_000));
+    expect(onProgress.mock.calls).toEqual([[4096], [8192], [10_000]]);
+    expect(state.messageCalls).toEqual([{ peer: 'me', id: 5 }]);
+    expect(state.downloadCalls).toEqual([
+      { media: PDF, offset: 0, abortSignal: controller.signal, stallTimeout: DOWNLOAD_STALL_MS },
+    ]);
+  });
+
+  it('asks nothing of Telegram until it is read', async () => {
+    const { cloud: files } = await cloud();
+    files.downloadFile(5, { signal: signal() });
+    await Promise.resolve();
+    expect(state.messageCalls).toHaveLength(0);
+  });
+
+  it.each(['photo', 'video', 'audio', 'voice', 'document'])('downloads a %s', async (type) => {
+    state.history = [{ id: 1, date: DATE, media: { type, fileName: null, mimeType: 'x/y', fileSize: 3 } }];
+    state.downloads = [{ sizes: [3] }];
+    const { cloud: files } = await cloud();
+    const { chunks, error } = await drain(files.downloadFile(1, { signal: signal() }));
+    expect(error).toBeNull();
+    expect(joined(chunks)).toEqual(h.bytes(0, 3));
+  });
+
+  it.each<[string, Record<string, unknown> | null | 'gone']>([
+    ['a message that is gone, or of another chat', 'gone'],
+    ['a text message', null],
+    ['a sticker', { type: 'sticker' }],
+    ['a contact', { type: 'contact' }],
+    ['a poll', { type: 'poll' }],
+    ['a web page preview', { type: 'webpage' }],
+  ])('says not-found for %s, downloading nothing', async (_, media) => {
+    state.history = media === 'gone' ? [] : [{ id: 5, date: DATE, media }];
+    const { cloud: files } = await cloud();
+    const { chunks, error } = await drain(files.downloadFile(5, { signal: signal() }));
+    expect(failureOf(error)).toEqual({ kind: 'not-found' });
+    expect(chunks).toHaveLength(0);
+    expect(state.downloadCalls).toHaveLength(0);
+  });
+
+  it.each([
+    ['Telegram', expired],
+    ['mtcute', () => new Error('File ref expired!')],
+  ])(
+    'reads the message once more when %s says the file reference expired, going on from the bytes received',
+    async (_, error) => {
+      state.downloads = [{ sizes: [4096, 4096], error: error() }, { sizes: [1808] }];
+      const { cloud: files } = await cloud();
+      const onProgress = vi.fn<(receivedBytes: number) => void>();
+      const result = await drain(files.downloadFile(5, { signal: signal(), onProgress }));
+      expect(result.error).toBeNull();
+      expect(joined(result.chunks)).toEqual(h.bytes(0, 10_000));
+      expect(state.messageCalls).toEqual([
+        { peer: 'me', id: 5 },
+        { peer: 'me', id: 5 },
+      ]);
+      expect(state.downloadCalls.map((call) => call.offset)).toEqual([0, 8192]);
+      expect(onProgress.mock.calls.at(-1)).toEqual([10_000]);
+    },
+  );
+
+  it('says network when the reference expires a second time', async () => {
+    state.downloads = [
+      { sizes: [4096], error: expired() },
+      { sizes: [4096], error: expired() },
+    ];
+    const { cloud: files } = await cloud();
+    const { chunks, error } = await drain(files.downloadFile(5, { signal: signal() }));
+    expect(failureOf(error)).toEqual({ kind: 'network' });
+    expect(chunks).toHaveLength(2);
+    expect(state.messageCalls).toHaveLength(2);
+  });
+
+  it('says network when the reference expires where Telegram could not go on (not at a 4 KB boundary)', async () => {
+    state.downloads = [{ sizes: [100], error: expired() }];
+    const { cloud: files } = await cloud();
+    const { error } = await drain(files.downloadFile(5, { signal: signal() }));
+    expect(failureOf(error)).toEqual({ kind: 'network' });
+    expect(state.messageCalls).toHaveLength(1);
+  });
+
+  it('says not-found when the message is gone by the time the reference is renewed', async () => {
+    state.downloads = [{ sizes: [4096], error: expired() }];
+    const { cloud: files } = await cloud();
+    const reading = drain(files.downloadFile(5, { signal: signal() }));
+    state.history = [];
+    const { chunks, error } = await reading;
+    expect(failureOf(error)).toEqual({ kind: 'not-found' });
+    expect(chunks).toHaveLength(1);
+  });
+
+  it(`sits out a FLOOD_WAIT of up to ${FLOOD_WAIT_MAX_SECONDS} s on reading the message once`, async () => {
+    state.messageErrors = [new h.FloodError(FLOOD_WAIT_MAX_SECONDS)];
+    state.downloads = [{ sizes: [10] }];
+    const { cloud: files, sleep } = await cloud();
+    const { error } = await drain(files.downloadFile(5, { signal: signal() }));
+    expect(error).toBeNull();
+    expect(sleep).toHaveBeenCalledWith(FLOOD_WAIT_MAX_SECONDS * 1000);
+    expect(state.messageCalls).toHaveLength(2);
+  });
+
+  it.each([
+    ['a longer FLOOD_WAIT', [new h.FloodError(FLOOD_WAIT_MAX_SECONDS + 1)], FLOOD_WAIT_MAX_SECONDS + 1, 0],
+    ['a second FLOOD_WAIT', [new h.FloodError(5), new h.FloodError(7)], 7, 1],
+  ])('says flood, with the wait, for %s on reading the message', async (_, errors, waitSeconds, sleeps) => {
+    state.messageErrors = errors;
+    const { cloud: files, sleep } = await cloud();
+    const { error } = await drain(files.downloadFile(5, { signal: signal() }));
+    expect(failureOf(error)).toEqual({ kind: 'flood', waitSeconds });
+    expect(sleep).toHaveBeenCalledTimes(sleeps);
+    expect(state.downloadCalls).toHaveLength(0);
+  });
+
+  it('says flood for a FLOOD_WAIT that stops the download itself', async () => {
+    state.downloads = [{ sizes: [4096], error: new h.FloodError(3600) }];
+    const { cloud: files, sleep } = await cloud();
+    const { error } = await drain(files.downloadFile(5, { signal: signal() }));
+    expect(failureOf(error)).toEqual({ kind: 'flood', waitSeconds: 3600 });
+    expect(sleep).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['reading the message', () => (state.messageErrors = [new h.state.RpcLikeError(401, 'AUTH_KEY_UNREGISTERED')])],
+    ['downloading', () => (state.downloads = [{ sizes: [], error: new h.state.RpcLikeError(401, 'SESSION_REVOKED') }])],
+    [
+      'downloading (406)',
+      () => (state.downloads = [{ sizes: [], error: new h.state.RpcLikeError(406, 'AUTH_KEY_DUPLICATED') }]),
+    ],
+  ])('says session-ended when Telegram ends the session while %s', async (_, script) => {
+    script();
+    const { cloud: files } = await cloud();
+    const { error } = await drain(files.downloadFile(5, { signal: signal() }));
+    expect(failureOf(error)).toEqual({ kind: 'session-ended' });
+  });
+
+  it.each([
+    ['a dropped connection while reading the message', () => (state.messageErrors = [new Error('WebSocket closed')])],
+    ['a dropped connection', () => (state.downloads = [{ sizes: [4096], error: new Error('WebSocket closed') }])],
+    ['a stalled download', () => (state.downloads = [{ sizes: [], error: new Error('Timeout') }])],
+    [
+      'an unknown file',
+      () => (state.downloads = [{ sizes: [], error: new h.state.RpcLikeError(400, 'FILE_ID_INVALID') }]),
+    ],
+    ['a server error', () => (state.downloads = [{ sizes: [], error: new h.state.RpcLikeError(500, 'INTERNAL') }])],
+  ])('says network for %s', async (_, script) => {
+    script();
+    const { cloud: files } = await cloud();
+    const { error } = await drain(files.downloadFile(5, { signal: signal() }));
+    expect(failureOf(error)).toEqual({ kind: 'network' });
+  });
+
+  it('rejects with AbortError at once, asking Telegram nothing, when already cancelled', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const { cloud: files } = await cloud();
+    const { error } = await drain(files.downloadFile(5, { signal: controller.signal }));
+    expect(error).toMatchObject({ name: 'AbortError' });
+    expect(state.messageCalls).toHaveLength(0);
+  });
+
+  it('rejects with AbortError when cancelled while Telegram has not answered for the message', async () => {
+    state.messageErrors = ['hang'];
+    const controller = new AbortController();
+    const { cloud: files } = await cloud();
+    const reading = drain(files.downloadFile(5, { signal: controller.signal }));
+    await vi.waitFor(() => expect(state.messageCalls).toHaveLength(1));
+    controller.abort();
+    const { error } = await reading;
+    expect(error).toMatchObject({ name: 'AbortError' });
+    expect(error).not.toBeInstanceOf(SaveError);
+    expect(state.downloadCalls).toHaveLength(0);
+  });
+
+  it('rejects with AbortError, not a failure, when cancelled during the download', async () => {
+    state.downloads = [{ sizes: [4096, 4096, 1808] }];
+    const controller = new AbortController();
+    const { cloud: files } = await cloud();
+    const onProgress = vi.fn(() => controller.abort());
+    const { chunks, error } = await drain(files.downloadFile(5, { signal: controller.signal, onProgress }));
+    expect(error).toMatchObject({ name: 'AbortError' });
+    expect(error).not.toBeInstanceOf(SaveError);
+    expect(chunks).toHaveLength(1);
+  });
+
+  it('rejects with AbortError at once even while mtcute, stuck connecting, misses the abort', async () => {
+    state.downloads = [{ sizes: [4096], hang: true }];
+    const controller = new AbortController();
+    const { cloud: files } = await cloud();
+    const reader = files.downloadFile(5, { signal: controller.signal })[Symbol.asyncIterator]();
+    await expect(reader.next()).resolves.toMatchObject({ done: false });
+    const next = reader.next();
+    controller.abort();
+    await expect(next).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
+  it('stops mtcute’s download when the reader stops early', async () => {
+    state.downloads = [{ sizes: [4096, 4096, 1808] }];
+    const { cloud: files } = await cloud();
+    const received: Uint8Array[] = [];
+    for await (const chunk of files.downloadFile(5, { signal: signal() })) {
+      received.push(chunk);
+      break;
+    }
+    expect(received).toHaveLength(1);
+    await vi.waitFor(() => expect(state.partsClosed).toBe(1));
+  });
+
+  it('stops each download mtcute ran, the expired one too', async () => {
+    state.downloads = [{ sizes: [4096], error: expired() }, { sizes: [1] }];
+    const { cloud: files } = await cloud();
+    await drain(files.downloadFile(5, { signal: signal() }));
+    expect(state.partsClosed).toBe(2);
+  });
+});
+
 // ADR-0067 §2: the adapter reaches only the person's own account and Saved Messages. This reads the source, so a new
 // Telegram call has to be added to these lists on purpose, in review.
 const ALLOWED = new Set([
@@ -656,8 +997,6 @@ const ALLOWED = new Set([
 /** Methods that take a chat first: allowed only with the literal `'me'` (Saved Messages). */
 const SAVED_MESSAGES_ONLY = new Set([
   'deleteMessages',
-  'downloadAsIterable',
-  'downloadAsStream',
   'editMessage',
   'getHistory',
   'getMessages',
@@ -665,7 +1004,12 @@ const SAVED_MESSAGES_ONLY = new Set([
   'searchMessages',
   'sendMedia',
 ]);
-/** Methods that send no chat at all but are needed for files (#700, #701). */
+/**
+ * Methods that take a file first: allowed only with `media`, the name the adapter gives only to the file of a message
+ * it read from `'me'` (checked below).
+ */
+const SAVED_FILE_ONLY = new Set(['downloadAsIterable', 'downloadAsStream', 'downloadAsBuffer']);
+/** Methods that send no chat at all but are needed for files (#701). */
 const NO_CHAT = new Set(['uploadFile']);
 
 /** Every way `source` reaches beyond ADR-0067 §2, as readable lines; empty when it doesn't. */
@@ -676,6 +1020,11 @@ function outsideAllowlist(source: string): string[] {
     if (ALLOWED.has(method) || NO_CHAT.has(method)) continue;
     if (SAVED_MESSAGES_ONLY.has(method)) {
       if (first.trim() !== "'me'") problems.push(`client.${method}(${first.trim()}…) names a chat other than 'me'`);
+      continue;
+    }
+    if (SAVED_FILE_ONLY.has(method)) {
+      if (first.trim() !== 'media')
+        problems.push(`client.${method}(${first.trim()}…) takes a file other than \`media\``);
       continue;
     }
     problems.push(`client.${method}() is not allowed`);
@@ -695,10 +1044,28 @@ describe('ADR-0067 §2: only the person’s own chat', () => {
     expect(outsideAllowlist(source)).toEqual([]);
   });
 
+  it('gives the name `media` only to the file of a message read from Saved Messages', () => {
+    // Every value `media` takes, so `client.downloadAs…(media…)` can't download a file of another chat.
+    const values = [...source.matchAll(/\bmedia\s*=(?!=)\s*([^;]+);/g)].map((match) => match[1]);
+    expect(values.length).toBeGreaterThan(0);
+    for (const value of values) {
+      expect(value).toMatch(
+        /^(message\??\.media|fileMediaOf\(message\)|await Promise\.race\(\[readMedia\(\), abort\.aborted\]\))$/,
+      );
+    }
+    expect(source).toMatch(/const \[message\] = await client\.getMessages\('me', id\);/);
+  });
+
   it('talks to Telegram through clients named `client` alone', () => {
-    // Another name for a client would slip past the check above.
+    // Another name for a client, or a method taken off it, would slip past the check above. A call's result is fine.
+    const alias =
+      /\b(?:const|let|var)\s+(?:(?!client\b)\w+|\{[^}]*\}|\[[^\]]*\])\s*=\s*(?:client\b(?!\s*\??\.)|newClient\()/;
     expect(source.match(/new TelegramClient\(/g)).toHaveLength(1);
-    expect(source).not.toMatch(/\b(const|let|var)\s+(?!client\b)\w+\s*=\s*(client|newClient\()/);
+    expect(source).not.toMatch(alias);
+    expect('const c = client;').toMatch(alias);
+    expect('const { getDialogs } = client;').toMatch(alias);
+    expect('let other = newClient(settings, false);').toMatch(alias);
+    expect('const parts = client.downloadAsIterable(media);').not.toMatch(alias);
   });
 
   it('catches calls that reach further', () => {
@@ -710,5 +1077,8 @@ describe('ADR-0067 §2: only the person’s own chat', () => {
     expect(outsideAllowlist("client['getDialogs']()")).toHaveLength(1);
     expect(outsideAllowlist("{ _: 'inputPeerUser', userId }")).toHaveLength(1);
     expect(outsideAllowlist("{ _: 'inputPeerSelf' }")).toEqual([]);
+    expect(outsideAllowlist('client.downloadAsIterable(media, { offset })')).toEqual([]);
+    expect(outsideAllowlist('client.downloadAsIterable(location)')).toHaveLength(1);
+    expect(outsideAllowlist("client.downloadAsStream({ _: 'inputDocumentFileLocation', id })")).toHaveLength(1);
   });
 });

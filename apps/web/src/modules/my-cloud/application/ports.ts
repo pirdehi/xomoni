@@ -3,7 +3,7 @@
 // mtcute), `infrastructure/fake-telegram.ts` (in memory, for tests) and `infrastructure/session-lock.ts` (WebCrypto,
 // the person's lock). Server adapters: `infrastructure/seal.ts` (the server's lock) and
 // `infrastructure/supabase-sessions.ts` (the sealed rows, with the person's own session).
-import type { FilesCursor, FilesPage } from '../domain/files';
+import type { CloudFile, FilesCursor, FilesPage } from '../domain/files';
 
 /** What Telegram said about the signed-in account that My Cloud needs: only whether it has Premium (upload limit). */
 export interface TelegramAccount {
@@ -51,6 +51,20 @@ export interface TelegramCloud {
    * when `signal` aborts.
    */
   downloadFile(id: number, options: DownloadOptions): AsyncIterable<Uint8Array>;
+  /**
+   * Sends `file` from the person's computer to their Saved Messages as a document under `name` (#701): never as a
+   * photo or a video, so Telegram keeps its bytes and name. The file is read from the disk in parts as they are
+   * sent, never whole into memory. `onProgress` gets the bytes sent so far. Resolves with the new file as the list
+   * shows it. Rejects with `UploadError` (`domain/upload.ts`), or with an `AbortError` when `signal` aborts; a
+   * cancelled upload leaves nothing in Saved Messages.
+   */
+  uploadFile(file: Blob, name: string, options: UploadOptions): Promise<CloudFile>;
+}
+
+/** How an upload is followed and cancelled. */
+export interface UploadOptions {
+  signal: AbortSignal;
+  onProgress?: (sentBytes: number) => void;
 }
 
 /** How a download is followed and cancelled. */

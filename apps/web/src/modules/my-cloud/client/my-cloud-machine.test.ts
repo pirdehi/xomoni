@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CloudFile, FilesPage } from '../domain/files';
+import { uploadMaxBytes } from '../domain/upload';
 import type { OpenedFile } from '../application/open-file';
 import {
   FIRST_FILES,
@@ -9,10 +10,16 @@ import {
   type MyCloudEvent,
   type MyCloudState,
   type MyCloudView,
+  type UploadAdded,
+  type UploadItem,
   canReadMore,
   initialMyCloudState,
   myCloudReducer,
   savingPercent,
+  uploadPending,
+  uploadPercent,
+  uploadRefusal,
+  uploadRetryable,
 } from './my-cloud-machine';
 
 const LIVE = { mode: 'live', apiId: 1, apiHash: '0'.repeat(32) } as const;
@@ -63,6 +70,15 @@ const ALL_EVENTS: MyCloudEvent[] = [
   { type: 'open-failed', id: 1, problem: { kind: 'network' } },
   { type: 'open-cancelled', id: 1 },
   { type: 'viewer-closed' },
+  { type: 'uploads-added', items: [{ id: 1, name: 'a.txt', size: 3, refusal: null }] },
+  { type: 'upload-refused', id: 1, refusal: { reason: 'empty' } },
+  { type: 'upload-start', id: 1 },
+  { type: 'upload-progress', id: 1, sent: 2 },
+  { type: 'upload-sent', id: 1, file: { id: 7, name: 'a.txt', size: 3, mime: '', kind: 'text', date: '' } },
+  { type: 'upload-failed', id: 1, failure: { kind: 'network' } },
+  { type: 'upload-cancelled', id: 1 },
+  { type: 'upload-retry', id: 1 },
+  { type: 'uploads-cleared' },
   { type: 'closed' },
 ];
 
@@ -152,7 +168,7 @@ describe('choosing a passphrase (#698)', () => {
     expect(saving.view).toEqual({ step: 'passphrase', busy: true, problem: null });
     expect(connected).toEqual({
       saved: true,
-      view: { step: 'connected', busy: false, files: FIRST_FILES, open: FIRST_OPEN },
+      view: { step: 'connected', busy: false, files: FIRST_FILES, open: FIRST_OPEN, uploads: [] },
     });
   });
 
@@ -171,7 +187,7 @@ describe('unlocking (#698)', () => {
     expect(unlocking.view).toEqual({ step: 'unlock', busy: true, problem: null, notice: null });
     expect(run(unlocking, { type: 'unlocked' })).toEqual({
       saved: true,
-      view: { step: 'connected', busy: false, files: FIRST_FILES, open: FIRST_OPEN },
+      view: { step: 'connected', busy: false, files: FIRST_FILES, open: FIRST_OPEN, uploads: [] },
     });
   });
 
@@ -230,6 +246,7 @@ describe('connected (#698)', () => {
       busy: true,
       files: { ...FIRST_FILES, loading: false },
       open: FIRST_OPEN,
+      uploads: [],
     });
     expect(run(disconnecting, { type: 'lock' })).toBe(disconnecting);
     expect(run(disconnecting, { type: 'disconnected', loggedOut: true })).toEqual({
@@ -469,6 +486,172 @@ describe('opening files (#700)', () => {
   });
 });
 
+describe('uploading (#701)', () => {
+  /** A file chosen to upload: `id`, named `name`, of `size` bytes, refused at once with `refusal`. */
+  const pick = (id: number, name = `file-${String(id)}.txt`, size = 100, refusal: UploadAdded['refusal'] = null) => ({
+    id,
+    name,
+    size,
+    refusal,
+  });
+  /** A file as Telegram lists it once sent. */
+  const sentFile = (id: number, name = 'file-1.txt'): CloudFile => ({
+    id,
+    name,
+    size: 100,
+    mime: 'text/plain',
+    kind: 'text',
+    date: '2026-12-14T10:00:00Z',
+  });
+  const uploadsOf = (state: MyCloudState): readonly UploadItem[] =>
+    state.view.step === 'connected' ? state.view.uploads : [];
+  const filesOf = (state: MyCloudState): readonly CloudFile[] =>
+    state.view.step === 'connected' ? state.view.files.files : [];
+  const statusOf = (state: MyCloudState, id: number) => uploadsOf(state).find((item) => item.id === id)?.status;
+  const two = run(connected, { type: 'uploads-added', items: [pick(1), pick(2)] });
+  const sending = run(two, { type: 'upload-start', id: 1 });
+
+  it('adds the chosen files in order, each waiting its turn or refused at once, and nothing for no file', () => {
+    const added = run(two, {
+      type: 'uploads-added',
+      items: [pick(3, 'empty.txt', 0, { reason: 'empty' }), pick(4, 'Photos', 0, { reason: 'folder' })],
+    });
+    expect(uploadsOf(added)).toEqual([
+      { id: 1, name: 'file-1.txt', size: 100, sent: 0, tries: 1, status: { kind: 'waiting' } },
+      { id: 2, name: 'file-2.txt', size: 100, sent: 0, tries: 1, status: { kind: 'waiting' } },
+      {
+        id: 3,
+        name: 'empty.txt',
+        size: 0,
+        sent: 0,
+        tries: 1,
+        status: { kind: 'refused', refusal: { reason: 'empty' } },
+      },
+      { id: 4, name: 'Photos', size: 0, sent: 0, tries: 1, status: { kind: 'refused', refusal: { reason: 'folder' } } },
+    ]);
+    expect(run(connected, { type: 'uploads-added', items: [] })).toBe(connected);
+  });
+
+  it('sends a file with its progress, then puts it at the top of the list, and only there', () => {
+    const listed = run(sending, { type: 'files-page', page: { files: [sentFile(5, 'old.pdf')], next: null } });
+    const half = run(listed, { type: 'upload-progress', id: 1, sent: 50 });
+    expect(uploadsOf(half)[0]).toMatchObject({ sent: 50, status: { kind: 'sending' } });
+    expect(uploadPercent(uploadsOf(half)[0] as UploadItem)).toBe(50);
+    expect(uploadsOf(run(half, { type: 'upload-progress', id: 1, sent: 500 }))[0]?.sent).toBe(100);
+    expect(uploadsOf(run(half, { type: 'upload-progress', id: 1, sent: -1 }))[0]?.sent).toBe(0);
+    const sent = run(half, { type: 'upload-sent', id: 1, file: sentFile(9) });
+    expect(uploadsOf(sent)[0]).toMatchObject({ sent: 100, status: { kind: 'sent', fileId: 9 } });
+    expect(filesOf(sent).map((file) => file.id)).toEqual([9, 5]);
+    // A page that lists the sent file again doesn't list it twice, nor does a file sent again under the same id.
+    const again = run(sent, { type: 'upload-start', id: 2 }, { type: 'upload-sent', id: 2, file: sentFile(5) });
+    expect(filesOf(again).map((file) => file.id)).toEqual([5, 9]);
+  });
+
+  it('takes progress, a result or a refusal only for the file being sent', () => {
+    expect(run(two, { type: 'upload-progress', id: 1, sent: 5 })).toBe(two);
+    expect(run(two, { type: 'upload-sent', id: 1, file: sentFile(9) })).toBe(two);
+    expect(run(two, { type: 'upload-failed', id: 1, failure: { kind: 'network' } })).toBe(two);
+    expect(run(sending, { type: 'upload-start', id: 1 })).toBe(sending);
+    expect(run(sending, { type: 'upload-progress', id: 3, sent: 5 })).toBe(sending);
+    const refused = run(sending, { type: 'upload-refused', id: 1, refusal: { reason: 'too-large', premium: false } });
+    expect(statusOf(refused, 1)).toEqual({ kind: 'refused', refusal: { reason: 'too-large', premium: false } });
+    expect(run(refused, { type: 'upload-refused', id: 1, refusal: { reason: 'empty' } })).toBe(refused);
+  });
+
+  it('says why a file failed, and sends it again on Try again only when that can help', () => {
+    const broke = run(
+      sending,
+      { type: 'upload-progress', id: 1, sent: 60 },
+      { type: 'upload-failed', id: 1, failure: { kind: 'network' } },
+    );
+    expect(uploadsOf(broke)[0]).toMatchObject({ sent: 60, status: { kind: 'failed', failure: { kind: 'network' } } });
+    expect(filesOf(broke)).toEqual([]);
+    const again = run(broke, { type: 'upload-retry', id: 1 });
+    expect(uploadsOf(again)[0]).toMatchObject({ sent: 0, tries: 2, status: { kind: 'waiting' } });
+    expect(run(again, { type: 'upload-retry', id: 1 })).toBe(again);
+    const flood = run(sending, { type: 'upload-failed', id: 1, failure: { kind: 'flood', waitSeconds: 90 } });
+    expect(statusOf(run(flood, { type: 'upload-retry', id: 1 }), 1)).toEqual({ kind: 'waiting' });
+    for (const failure of [{ kind: 'refused' }, { kind: 'unreadable' }] as const) {
+      const failed = run(sending, { type: 'upload-failed', id: 1, failure });
+      expect(run(failed, { type: 'upload-retry', id: 1 })).toBe(failed);
+    }
+    expect(run(two, { type: 'upload-retry', id: 2 })).toBe(two);
+  });
+
+  it('cancels a file being sent or waiting, and a late progress or result of it changes nothing', () => {
+    const stopped = run(sending, { type: 'upload-progress', id: 1, sent: 30 }, { type: 'upload-cancelled', id: 1 });
+    expect(uploadsOf(stopped)[0]).toMatchObject({ sent: 0, status: { kind: 'cancelled' } });
+    expect(run(stopped, { type: 'upload-sent', id: 1, file: sentFile(9) })).toBe(stopped);
+    expect(run(stopped, { type: 'upload-progress', id: 1, sent: 60 })).toBe(stopped);
+    expect(run(stopped, { type: 'upload-cancelled', id: 1 })).toBe(stopped);
+    expect(filesOf(stopped)).toEqual([]);
+    expect(statusOf(run(two, { type: 'upload-cancelled', id: 2 }), 2)).toEqual({ kind: 'cancelled' });
+  });
+
+  it('clears the files that are done and keeps those on their way', () => {
+    const done = run(sending, { type: 'upload-sent', id: 1, file: sentFile(9) });
+    const cleared = run(done, { type: 'uploads-cleared' });
+    expect(uploadsOf(cleared).map((item) => item.id)).toEqual([2]);
+    expect(filesOf(cleared).map((file) => file.id)).toEqual([9]);
+    expect(run(two, { type: 'uploads-cleared' })).toBe(two);
+  });
+
+  it('cancels what is on its way when disconnecting, and takes nothing more; lock and an ended session drop it all', () => {
+    const done = run(sending, { type: 'upload-sent', id: 1, file: sentFile(9) }, { type: 'upload-start', id: 2 });
+    const disconnecting = run(done, { type: 'disconnect-start' });
+    expect(uploadsOf(disconnecting).map((item) => item.status.kind)).toEqual(['sent', 'cancelled']);
+    expect(run(disconnecting, { type: 'upload-sent', id: 2, file: sentFile(10) })).toBe(disconnecting);
+    expect(run(disconnecting, { type: 'uploads-added', items: [pick(3)] })).toBe(disconnecting);
+    expect(run(disconnecting, { type: 'uploads-cleared' })).toBe(disconnecting);
+    expect(run(sending, { type: 'lock' })).toEqual({
+      saved: true,
+      view: { step: 'unlock', busy: false, problem: null, notice: 'locked' },
+    });
+    expect(run(sending, { type: 'session-ended' })).toEqual({ saved: false, view: { step: 'intro', notice: 'ended' } });
+  });
+
+  it('refuses before a byte is sent an empty file, or one over the account’s limit as far as it is known', () => {
+    const free = uploadMaxBytes(false);
+    const premium = uploadMaxBytes(true);
+    expect(uploadRefusal(0, false)).toEqual({ reason: 'empty' });
+    expect(uploadRefusal(0, null)).toEqual({ reason: 'empty' });
+    expect(uploadRefusal(1, false)).toBeNull();
+    expect(uploadRefusal(free, false)).toBeNull();
+    expect(uploadRefusal(free + 1, false)).toEqual({ reason: 'too-large', premium: false });
+    expect(uploadRefusal(free + 1, true)).toBeNull();
+    expect(uploadRefusal(premium + 1, true)).toEqual({ reason: 'too-large', premium: true });
+    // Not known yet: only what no account takes is refused, said with both limits; the rest waits for the account.
+    expect(uploadRefusal(free + 1, null)).toBeNull();
+    expect(uploadRefusal(premium + 1, null)).toEqual({ reason: 'too-large', premium: false });
+  });
+
+  it('says which files are on their way, which failures Try again can help, and the progress in whole percent', () => {
+    const item = (status: UploadItem['status'], sent = 0, size = 3): UploadItem => ({
+      id: 1,
+      name: 'a',
+      size,
+      sent,
+      tries: 1,
+      status,
+    });
+    expect(uploadPending(item({ kind: 'waiting' }))).toBe(true);
+    expect(uploadPending(item({ kind: 'sending' }))).toBe(true);
+    for (const status of [
+      { kind: 'sent', fileId: 1 },
+      { kind: 'refused', refusal: { reason: 'empty' } },
+      { kind: 'failed', failure: { kind: 'network' } },
+      { kind: 'cancelled' },
+    ] as const)
+      expect(uploadPending(item(status))).toBe(false);
+    expect(uploadRetryable({ kind: 'network' })).toBe(true);
+    expect(uploadRetryable({ kind: 'flood', waitSeconds: 5 })).toBe(true);
+    expect(uploadRetryable({ kind: 'refused' })).toBe(false);
+    expect(uploadRetryable({ kind: 'unreadable' })).toBe(false);
+    expect(uploadPercent(item({ kind: 'sending' }, 2, 3))).toBe(66);
+    expect(uploadPercent(item({ kind: 'sending' }, 0, 0))).toBe(0);
+  });
+});
+
 describe('leaving the page (#698)', () => {
   it('goes back to the start from a sign-in, the passphrase or a connection, as the connection closes', () => {
     for (const state of [qr, password, passphrase]) expect(run(state, { type: 'closed' })).toEqual(intro);
@@ -505,6 +688,7 @@ describe('late answers (#698)', () => {
       'memori',
       'open-start',
       'open-failed',
+      'uploads-added',
       'closed',
     ],
     'disconnect-failed': ['disconnect-start', 'disconnected', 'disconnect-failed'],

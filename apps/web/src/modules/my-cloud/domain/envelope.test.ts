@@ -56,7 +56,7 @@ describe('passphraseProblem', () => {
   });
 
   it('counts an emoji made of several code points as the one character it looks like', () => {
-    const family = '👨‍👩‍👧'; // five code points
+    const family = '👨\u200D👩\u200D👧'; // five code points
     const flag = '🇮🇷'; // two code points
     expect(passphraseProblem(family + family)).toBe('too-short');
     expect(passphraseProblem(flag.repeat(4))).toBe('too-short');

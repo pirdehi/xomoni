@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { QrSignInHandlers, TelegramCloud } from '../application/ports';
 import { FILE_KINDS, FILES_PER_PAGE, FOLDER_INDEX_NAME, ListFilesError, type CloudFile } from '../domain/files';
 import { SaveError } from '../domain/saving';
+import { UPLOAD_PART_BYTES, UploadError, uploadMaxBytes } from '../domain/upload';
 import {
   FAKE_CLOUD_PASSWORD,
   FAKE_DEFAULT_SAVED_MESSAGES,
@@ -18,6 +19,7 @@ import {
   type FakeTelegramControl,
   type FakeTelegramStorage,
 } from './fake-telegram';
+import { fromBase64 } from './fake-samples';
 
 function store(): FakeTelegramStorage & { items: Map<string, string> } {
   const items = new Map<string, string>();
@@ -398,6 +400,16 @@ describe('fakeTelegramConnector: listFiles', () => {
     await expect(cloud.listFiles(null)).resolves.toMatchObject({ next: null });
   });
 
+  it('fails as session-ended once the sessions were ended from Telegram', async () => {
+    const controls: FakeTelegramControl = {};
+    const cloud = await cloudWith(controls);
+    controls.sessionsEnded = true;
+    await expect(cloud.listFiles(null)).rejects.toMatchObject({
+      name: 'ListFilesError',
+      failure: { kind: 'session-ended' },
+    });
+  });
+
   it('fails as network while Telegram is unreachable, and once closed', async () => {
     const controls: FakeTelegramControl = {};
     const cloud = await cloudWith(controls);
@@ -598,6 +610,26 @@ describe('fakeTelegramConnector: downloadFile', () => {
     expect(failureOf((await drain(cloud, 1)).error)).toEqual({ kind: 'network' });
   });
 
+  it('fails as session-ended once the sessions were ended, also from the next chunk of a download under way', async () => {
+    const controls: FakeTelegramControl = { savedMessages: [pdf(200_000)] };
+    const cloud = await cloudWith(controls);
+    controls.sessionsEnded = true;
+    expect(failureOf((await drain(cloud, 1)).error)).toEqual({ kind: 'session-ended' });
+    controls.sessionsEnded = false;
+    const chunks: Uint8Array[] = [];
+    let error: unknown = null;
+    try {
+      for await (const chunk of cloud.downloadFile(1, { signal: new AbortController().signal })) {
+        chunks.push(chunk);
+        controls.sessionsEnded = true;
+      }
+    } catch (e) {
+      error = e;
+    }
+    expect(chunks).toHaveLength(1);
+    expect(failureOf(error)).toEqual({ kind: 'session-ended' });
+  });
+
   it('waits downloadDelayMs before each chunk, and a cancel during the wait rejects with AbortError', async () => {
     const controls: FakeTelegramControl = { savedMessages: [pdf(100_000)], downloadDelayMs: 1_000 };
     const cloud = await cloudWith(controls);
@@ -653,5 +685,394 @@ describe('fakeTelegramConnector: downloadFile', () => {
     }
     expect(chunks).toHaveLength(1);
     expect(error).toMatchObject({ name: 'AbortError' });
+  });
+});
+
+describe('fakeTelegramConnector: uploadFile', () => {
+  const PART = UPLOAD_PART_BYTES;
+  const DATE = '2026-12-14T09:05:00Z';
+  const SAVED: FakeMessage[] = [
+    { kind: 'file', media: 'document', name: 'Old.pdf', size: 100, mime: 'application/pdf', date: DATE },
+    { kind: 'text' },
+    { kind: 'file', media: 'photo', size: 50, mime: 'image/jpeg', date: DATE },
+  ];
+
+  async function cloudWith(controls: FakeTelegramControl, storage = store()) {
+    const { connector, handlers } = setup(controls, storage);
+    return connector.signInWithQr(handlers);
+  }
+
+  /** `size` bytes, the same for the same size: byte `i` is `i mod 251`. */
+  const bytesOf = (size: number) => Uint8Array.from({ length: size }, (_, i) => i % 251);
+  const blob = (size: number, type = '') => new Blob([bytesOf(size)], { type });
+
+  /** A file on the disk that fails to read part `part` (0 first): deleted, changed, or read back short. */
+  class DiskFile extends Blob {
+    reads = 0;
+
+    constructor(
+      size: number,
+      readonly trouble: { part: number; error?: Error; short?: boolean },
+    ) {
+      super([bytesOf(size)]);
+    }
+
+    override slice(start?: number, end?: number, type?: string): Blob {
+      const part = this.reads;
+      this.reads += 1;
+      if (part !== this.trouble.part) return super.slice(start, end, type);
+      if (this.trouble.short) return super.slice(start, (end ?? this.size) - 1, type);
+      const error = this.trouble.error ?? new Error('unreadable');
+      return new (class extends Blob {
+        override arrayBuffer(): Promise<ArrayBuffer> {
+          return Promise.reject(error);
+        }
+      })();
+    }
+  }
+
+  /** A file that says it is `size` bytes, holding one. */
+  const claiming = (size: number) => Object.defineProperty(new Blob(['x']), 'size', { value: size });
+
+  function failureOf(error: unknown) {
+    expect(error).toBeInstanceOf(UploadError);
+    return (error as UploadError).failure;
+  }
+
+  /** Uploads `file`: what it resolved or rejected with, and the progress it reported. */
+  async function upload(cloud: TelegramCloud, file: Blob, name = 'a.bin', signal = new AbortController().signal) {
+    const progress: number[] = [];
+    try {
+      const sent = await cloud.uploadFile(file, name, { signal, onProgress: (bytes) => progress.push(bytes) });
+      return { sent, progress, error: null };
+    } catch (error) {
+      return { sent: null, progress, error };
+    }
+  }
+
+  async function downloaded(cloud: TelegramCloud, id: number): Promise<Uint8Array> {
+    const chunks: Uint8Array[] = [];
+    for await (const chunk of cloud.downloadFile(id, { signal: new AbortController().signal })) chunks.push(chunk);
+    const all = new Uint8Array(chunks.reduce((sum, chunk) => sum + chunk.length, 0));
+    let at = 0;
+    for (const chunk of chunks) {
+      all.set(chunk, at);
+      at += chunk.length;
+    }
+    return all;
+  }
+
+  it('reads the file in parts of 512 KB, saying the bytes so far, and makes it Saved Messages’ newest message', async () => {
+    const controls: FakeTelegramControl = { savedMessages: SAVED };
+    const cloud = await cloudWith(controls);
+    const before = Date.now();
+    const { sent, progress, error } = await upload(cloud, blob(2 * PART + 10, 'application/pdf'), 'Plan.pdf');
+    expect(error).toBeNull();
+    expect(progress).toEqual([PART, 2 * PART, 2 * PART + 10]);
+    expect(sent).toMatchObject({ id: 4, name: 'Plan.pdf', size: 2 * PART + 10, mime: 'application/pdf', kind: 'pdf' });
+    expect(Date.parse(sent?.date ?? '')).toBeGreaterThanOrEqual(before);
+    const page = await cloud.listFiles(null);
+    expect(page.files[0]).toEqual(sent);
+    expect(page.files.map((file) => file.id)).toEqual([4, 3, 1]);
+    expect(controls.uploads).toBe(1);
+  });
+
+  it('keeps what Telegram received in `uploaded`: name, type, size, date and bytes', async () => {
+    const controls: FakeTelegramControl = { savedMessages: SAVED };
+    const cloud = await cloudWith(controls);
+    const { sent } = await upload(cloud, blob(PART + 3, 'image/png'), 'Logo.png');
+    expect(controls.uploaded).toEqual([
+      {
+        kind: 'file',
+        media: 'document',
+        name: 'Logo.png',
+        size: PART + 3,
+        mime: 'image/png',
+        date: sent?.date,
+        contentBase64: expect.any(String) as string,
+      },
+    ]);
+    expect(fromBase64(controls.uploaded?.[0]?.contentBase64 ?? '')).toEqual(bytesOf(PART + 3));
+  });
+
+  it('gives the uploaded bytes back to a download', async () => {
+    const cloud = await cloudWith({ savedMessages: SAVED });
+    const { sent } = await upload(cloud, blob(PART + 3, 'image/png'), 'Logo.png');
+    expect(await downloaded(cloud, sent?.id ?? 0)).toEqual(bytesOf(PART + 3));
+  });
+
+  it('puts each upload above the last, its id one more than the largest, deleted ones counted', async () => {
+    const controls: FakeTelegramControl = { savedMessages: SAVED, deletedIds: [3] };
+    const cloud = await cloudWith(controls);
+    const first = await upload(cloud, blob(1), 'first.txt');
+    const second = await upload(cloud, blob(2), 'second.txt');
+    expect([first.sent?.id, second.sent?.id]).toEqual([4, 5]);
+    expect(controls.uploaded?.map((message) => message.name)).toEqual(['second.txt', 'first.txt']);
+    const listed = (await cloud.listFiles(null)).files;
+    expect(listed.map((file) => file.id)).toEqual([5, 4, 1]);
+    expect(listed.slice(0, 2).map((file) => file.name)).toEqual(['second.txt', 'first.txt']);
+  });
+
+  it('sends a file under uploadName’s name, with application/octet-stream when it has no type', async () => {
+    const controls: FakeTelegramControl = { savedMessages: [] };
+    const cloud = await cloudWith(controls);
+    const hidden = await upload(cloud, blob(3), 'photo\u202E\u200Bgpj.exe');
+    expect(hidden.sent).toMatchObject({ name: 'photogpj.exe', mime: 'application/octet-stream', kind: 'other' });
+    const index = await upload(cloud, blob(3, 'application/json'), FOLDER_INDEX_NAME);
+    expect(index.sent?.name).toBe('xomoni-my-cloud (2).json');
+    expect((await cloud.listFiles(null)).files.map((file) => file.name)).toEqual([
+      'xomoni-my-cloud (2).json',
+      'photogpj.exe',
+    ]);
+  });
+
+  it('keeps its uploads over a reload once a test puts them at the top of savedMessages', async () => {
+    const controls: FakeTelegramControl = { savedMessages: SAVED };
+    const storage = store();
+    const cloud = await cloudWith(controls, storage);
+    await upload(cloud, blob(PART + 3, 'image/png'), 'Logo.png');
+    const listed = await cloud.listFiles(null);
+    const after: FakeTelegramControl = { savedMessages: [...(controls.uploaded ?? []), ...SAVED] };
+    const reloaded = await fakeTelegramConnector({ control: () => after, storage }).resume(await cloud.exportSession());
+    if (!reloaded.ok) throw new Error('resume failed');
+    expect(await reloaded.cloud.listFiles(null)).toEqual(listed);
+    expect(await downloaded(reloaded.cloud, 4)).toEqual(bytesOf(PART + 3));
+  });
+
+  it('keeps an upload in controls of its own when it is given none, and still lists it', async () => {
+    const connector = fakeTelegramConnector({ control: () => undefined, storage: store(), scanDelayMs: 0 });
+    const cloud = await connector.signInWithQr({
+      onQr: vi.fn(),
+      askPassword: vi.fn(),
+      signal: new AbortController().signal,
+    });
+    const { sent } = await upload(cloud, blob(5, 'text/plain'), 'note.txt');
+    expect((await cloud.listFiles(null)).files[0]).toEqual(sent);
+    expect(await downloaded(cloud, sent?.id ?? 0)).toEqual(bytesOf(5));
+  });
+
+  it('keeps nothing of an upload in the browser’s storage', async () => {
+    const storage = store();
+    const cloud = await cloudWith({ savedMessages: SAVED }, storage);
+    const sessions = [...storage.items.entries()];
+    await upload(cloud, blob(10), 'a.bin');
+    expect([...storage.items.entries()]).toEqual(sessions);
+  });
+
+  it('refuses an empty file before reading any, counting the upload', async () => {
+    const controls: FakeTelegramControl = {};
+    const cloud = await cloudWith(controls);
+    const file = new DiskFile(0, { part: 0 });
+    expect(failureOf((await upload(cloud, file)).error)).toEqual({ kind: 'refused' });
+    expect(file.reads).toBe(0);
+    expect(controls.uploads).toBe(1);
+    expect(controls.uploaded).toBeUndefined();
+  });
+
+  it.each([
+    ['without Premium', false, uploadMaxBytes(false)],
+    ['with Premium', true, uploadMaxBytes(true)],
+  ])('refuses a file over the limit %s before reading any', async (_, premium, max) => {
+    const cloud = await cloudWith({ premium });
+    expect(failureOf((await upload(cloud, claiming(max + 1))).error)).toEqual({ kind: 'refused' });
+  });
+
+  it('takes a file over the free limit with Premium (here read back short, so unreadable)', async () => {
+    const cloud = await cloudWith({ premium: true });
+    expect(failureOf((await upload(cloud, claiming(uploadMaxBytes(false) + 1))).error)).toEqual({
+      kind: 'unreadable',
+    });
+  });
+
+  it.each([
+    ['network', { kind: 'network' }],
+    ['session-ended', { kind: 'session-ended' }],
+    ['refused', { kind: 'refused' }],
+    [{ flood: 120 }, { kind: 'flood', waitSeconds: 120 }],
+  ] as const)('fails once as %j with uploadFails, before sending anything, then uploads', async (failure, expected) => {
+    const controls: FakeTelegramControl = { savedMessages: SAVED, uploadFails: failure };
+    const cloud = await cloudWith(controls);
+    const failed = await upload(cloud, blob(PART + 1));
+    expect(failureOf(failed.error)).toEqual(expected);
+    expect(failed.progress).toEqual([]);
+    expect(controls.uploadFails).toBeUndefined();
+    expect(controls.uploaded).toBeUndefined();
+    expect((await upload(cloud, blob(PART + 1))).error).toBeNull();
+    expect(controls.uploads).toBe(2);
+  });
+
+  it('fails at the next part when uploadFails is set while it goes, keeping nothing', async () => {
+    const controls: FakeTelegramControl = { savedMessages: SAVED };
+    const cloud = await cloudWith(controls);
+    const progress: number[] = [];
+    const error = await cloud
+      .uploadFile(blob(3 * PART), 'a.bin', {
+        signal: new AbortController().signal,
+        onProgress: (bytes) => {
+          progress.push(bytes);
+          controls.uploadFails = 'refused';
+        },
+      })
+      .catch((e: unknown) => e);
+    expect(failureOf(error)).toEqual({ kind: 'refused' });
+    expect(progress).toEqual([PART]);
+    expect(controls.uploaded).toBeUndefined();
+    expect((await cloud.listFiles(null)).files.map((file) => file.id)).toEqual([3, 1]);
+  });
+
+  it('fails before sending a file whose every part went, when uploadFails is set at the last', async () => {
+    const controls: FakeTelegramControl = { savedMessages: SAVED };
+    const cloud = await cloudWith(controls);
+    const error = await cloud
+      .uploadFile(blob(PART), 'a.bin', {
+        signal: new AbortController().signal,
+        onProgress: () => {
+          controls.uploadFails = { flood: 30 };
+        },
+      })
+      .catch((e: unknown) => e);
+    expect(failureOf(error)).toEqual({ kind: 'flood', waitSeconds: 30 });
+    expect(controls.uploaded).toBeUndefined();
+  });
+
+  it('fails every time with uploadFailsAlways, until it is removed', async () => {
+    const controls: FakeTelegramControl = { uploadFailsAlways: 'network', uploadFails: 'refused' };
+    const cloud = await cloudWith(controls);
+    for (let i = 0; i < 3; i += 1) {
+      expect(failureOf((await upload(cloud, blob(1))).error)).toEqual({ kind: 'network' });
+    }
+    delete controls.uploadFailsAlways;
+    expect(failureOf((await upload(cloud, blob(1))).error)).toEqual({ kind: 'refused' });
+    expect((await upload(cloud, blob(1))).error).toBeNull();
+  });
+
+  it.each([
+    ['before its first part', 0, []],
+    ['once it has sent that many, at the next part', PART + 1, [PART, 2 * PART]],
+    ['after its last part, before the file is sent', 3 * PART, [PART, 2 * PART, 3 * PART]],
+  ])('breaks off as network %s with uploadBreaksAfterBytes, once', async (_, breakAt, progress) => {
+    const controls: FakeTelegramControl = { savedMessages: SAVED, uploadBreaksAfterBytes: breakAt };
+    const cloud = await cloudWith(controls);
+    const broken = await upload(cloud, blob(3 * PART));
+    expect(failureOf(broken.error)).toEqual({ kind: 'network' });
+    expect(broken.progress).toEqual(progress);
+    expect(controls.uploadBreaksAfterBytes).toBeUndefined();
+    expect(controls.uploaded).toBeUndefined();
+    const whole = await upload(cloud, blob(3 * PART));
+    expect(whole.error).toBeNull();
+    expect(whole.progress).toEqual([PART, 2 * PART, 3 * PART]);
+  });
+
+  it('sends a file smaller than uploadBreaksAfterBytes whole', async () => {
+    const cloud = await cloudWith({ uploadBreaksAfterBytes: 2 * PART });
+    expect((await upload(cloud, blob(PART))).error).toBeNull();
+  });
+
+  it.each([
+    ['network while Telegram is unreachable', 'unreachable', { kind: 'network' }],
+    ['session-ended once the sessions were ended', 'sessionsEnded', { kind: 'session-ended' }],
+  ] as const)('fails as %s, also from the next part of an upload under way', async (_, control, expected) => {
+    const controls: FakeTelegramControl = { savedMessages: SAVED };
+    const cloud = await cloudWith(controls);
+    controls[control] = true;
+    expect(failureOf((await upload(cloud, blob(PART))).error)).toEqual(expected);
+    controls[control] = false;
+    const error = await cloud
+      .uploadFile(blob(3 * PART), 'a.bin', {
+        signal: new AbortController().signal,
+        onProgress: () => {
+          controls[control] = true;
+        },
+      })
+      .catch((e: unknown) => e);
+    expect(failureOf(error)).toEqual(expected);
+    expect(controls.uploaded).toBeUndefined();
+  });
+
+  it('fails as network once the cloud is closed', async () => {
+    const cloud = await cloudWith({});
+    await cloud.close();
+    expect(failureOf((await upload(cloud, blob(1))).error)).toEqual({ kind: 'network' });
+  });
+
+  it.each([
+    [
+      'deleted from the computer on the way (NotFoundError)',
+      { part: 1, error: new DOMException('x', 'NotFoundError') },
+    ],
+    ['changed on the way (NotReadableError)', { part: 0, error: new DOMException('x', 'NotReadableError') }],
+    ['read back short', { part: 2, short: true }],
+  ])('says unreadable for a file %s, keeping nothing', async (_, trouble) => {
+    const controls: FakeTelegramControl = { savedMessages: SAVED };
+    const cloud = await cloudWith(controls);
+    const failed = await upload(cloud, new DiskFile(3 * PART, trouble));
+    expect(failureOf(failed.error)).toEqual({ kind: 'unreadable' });
+    expect(failed.progress).toHaveLength(trouble.part);
+    expect(controls.uploaded).toBeUndefined();
+  });
+
+  it('waits uploadDelayMs before reading each part, so the file can go from the disk on the way', async () => {
+    const cloud = await cloudWith({ uploadDelayMs: 1_000 });
+    vi.useFakeTimers();
+    const file = new DiskFile(2 * PART, { part: 1, error: new DOMException('x', 'NotFoundError') });
+    const progress: number[] = [];
+    const uploading = cloud
+      .uploadFile(file, 'a.bin', { signal: new AbortController().signal, onProgress: (bytes) => progress.push(bytes) })
+      .catch((e: unknown) => e);
+    await vi.advanceTimersByTimeAsync(999);
+    expect(file.reads).toBe(0);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(progress).toEqual([PART]);
+    await vi.advanceTimersByTimeAsync(999);
+    expect(file.reads).toBe(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(failureOf(await uploading)).toEqual({ kind: 'unreadable' });
+  });
+
+  it('rejects with AbortError when cancelled during the wait before a part, keeping nothing', async () => {
+    const controls: FakeTelegramControl = { uploadDelayMs: 60_000 };
+    const cloud = await cloudWith(controls);
+    vi.useFakeTimers();
+    const controller = new AbortController();
+    const uploading = cloud.uploadFile(blob(2 * PART), 'a.bin', { signal: controller.signal });
+    await vi.advanceTimersByTimeAsync(1_000);
+    controller.abort();
+    await expect(uploading).rejects.toMatchObject({ name: 'AbortError', message: 'The upload was cancelled.' });
+    expect(controls.uploaded).toBeUndefined();
+  });
+
+  it('rejects with AbortError when cancelled between parts, keeping nothing', async () => {
+    const controls: FakeTelegramControl = { savedMessages: SAVED };
+    const cloud = await cloudWith(controls);
+    const controller = new AbortController();
+    expect((await upload(cloud, blob(3 * PART), 'a.bin', controller.signal)).error).toBeNull();
+    const cancelled = await cloud
+      .uploadFile(blob(3 * PART), 'b.bin', { signal: controller.signal, onProgress: () => controller.abort() })
+      .catch((e: unknown) => e);
+    expect(cancelled).toMatchObject({ name: 'AbortError' });
+    expect(controls.uploaded?.map((message) => message.name)).toEqual(['a.bin']);
+  });
+
+  it('rejects with AbortError as its last part is read, sending nothing', async () => {
+    const controls: FakeTelegramControl = {};
+    const cloud = await cloudWith(controls);
+    const controller = new AbortController();
+    const file = new (class extends Blob {
+      override slice(start?: number, end?: number, type?: string): Blob {
+        controller.abort();
+        return super.slice(start, end, type);
+      }
+    })([bytesOf(10)]);
+    const error = await cloud.uploadFile(file, 'a.bin', { signal: controller.signal }).catch((e: unknown) => e);
+    expect(error).toMatchObject({ name: 'AbortError' });
+    expect(controls.uploaded).toBeUndefined();
+  });
+
+  it('rejects with AbortError when already cancelled, counting nothing', async () => {
+    const controls: FakeTelegramControl = {};
+    const cloud = await cloudWith(controls);
+    const error = await cloud.uploadFile(blob(1), 'a.bin', { signal: AbortSignal.abort() }).catch((e: unknown) => e);
+    expect(error).toMatchObject({ name: 'AbortError' });
+    expect(controls.uploads).toBeUndefined();
   });
 });

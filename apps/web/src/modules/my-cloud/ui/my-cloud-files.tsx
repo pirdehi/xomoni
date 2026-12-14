@@ -5,9 +5,10 @@
 // its size and its date in the person's locale. More come as the end of the list scrolls into view, or with
 // *Show more* for a keyboard. Each file has *Open* (#700): it is saved to the `memori` folder with its progress and
 // *Cancel*, then shown in the viewer, or its row says where it was saved, or why it didn't open; the line above the
-// list says which folder files go to. Nothing here is fetched from or sent to Xomoni: the files come from the page's
-// state.
-import { Button, ProgressBar, Spinner, makeStyles, tokens } from '@fluentui/react-components';
+// list says which folder files go to. Above the list, *Upload files* (#701, `my-cloud-uploads.tsx`) and the files on
+// their way; the whole list takes files dropped on it. Nothing here is fetched from or sent to Xomoni: the files come
+// from the page's state.
+import { Button, ProgressBar, Spinner, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import {
   CodeRegular,
   DocumentOnePageRegular,
@@ -37,10 +38,18 @@ import {
 } from '../client/my-cloud-machine';
 import { type CloudFile, type FileKind, formatSize } from '../domain/files';
 import { FileViewer } from './file-viewer';
-import { FILES, FILE_KIND_LABELS, MEMORI, OPEN, openProblemText } from './my-cloud-content';
+import { FILES, FILE_KIND_LABELS, MEMORI, OPEN, UPLOAD, openProblemText } from './my-cloud-content';
+import { type FileUploading, UploadFiles, UploadList, useDropZone } from './my-cloud-uploads';
+import { useWaited } from './use-waited';
 
 const useStyles = makeStyles({
   region: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM, minWidth: 0 },
+  // Files dragged over the list: it says it takes them.
+  dropping: {
+    outline: `${tokens.strokeWidthThick} dashed ${tokens.colorBrandStroke1}`,
+    outlineOffset: tokens.spacingHorizontalS,
+    backgroundColor: tokens.colorBrandBackground2,
+  },
   list: { listStyleType: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column' },
   // The icon, the name with its size and date, and *Open*; below them, what opening it says.
   item: {
@@ -145,17 +154,6 @@ export interface FileOpening {
   readonly onChangeFolder: () => void;
   /** *Allow access to your memori folder*. */
   readonly onAllowFolder: () => void;
-}
-
-/** True once `seconds` have passed since it was first asked; at once for null. */
-function useWaited(seconds: number | null): boolean {
-  const [waited, setWaited] = useState(seconds === null);
-  useEffect(() => {
-    if (seconds === null) return;
-    const timer = window.setTimeout(() => setWaited(true), seconds * 1000);
-    return () => window.clearTimeout(timer);
-  }, [seconds]);
-  return waited;
 }
 
 /** The progress of the file being saved, and *Cancel*. */
@@ -372,22 +370,29 @@ function Retry({ problem, onRetry }: { problem: FilesProblem; onRetry: () => voi
 /**
  * The person's files as read so far (`files`), with what comes next: reading, *Show more*, the end, the empty list, or
  * why a read failed. `onMore` reads the next page, or the same one again after a failure. `opening` opens them: the
- * `memori` line above the list, each row's *Open*, and the viewer.
+ * `memori` line above the list, each row's *Open*, and the viewer. `uploading` sends files to them: *Upload files*,
+ * the files on their way, and the list as a place to drop files on.
  */
 export function CloudFiles({
   files,
   onMore,
   opening,
+  uploading,
 }: {
   files: FilesState;
   onMore: () => void;
   opening: FileOpening;
+  uploading: FileUploading;
 }) {
   const s = useBrandStyles();
   const own = useStyles();
   const headingId = useId();
   const sentinel = useRef<HTMLDivElement>(null);
   const openButtons = useRef(new Map<number, HTMLButtonElement>());
+  const uploadButton = useRef<HTMLButtonElement>(null);
+  const { dragging, handlers } = useDropZone(uploading.onAdd, !uploading.busy);
+  // *Clear finished* goes with the files it cleared: the focus goes to *Upload files*.
+  const cleared = useCallback(() => uploadButton.current?.focus(), []);
   const more = canReadMore(files);
   const empty = files.loaded && files.files.length === 0 && files.next === null;
   const { open, onCloseViewer } = opening;
@@ -421,7 +426,13 @@ export function CloudFiles({
   }, [more, onMore]);
 
   return (
-    <section className={own.region} aria-labelledby={headingId} aria-busy={files.loading}>
+    <section
+      className={mergeClasses(own.region, dragging && own.dropping)}
+      aria-labelledby={headingId}
+      aria-busy={files.loading}
+      data-dropping={dragging || undefined}
+      {...handlers}
+    >
       <h3 id={headingId} className={s.subtitle}>
         {FILES.heading}
       </h3>
@@ -432,6 +443,8 @@ export function CloudFiles({
         onChange={opening.onChangeFolder}
         onAllow={opening.onAllowFolder}
       />
+      <UploadFiles busy={uploading.busy} dragging={dragging} onAdd={uploading.onAdd} buttonRef={uploadButton} />
+      <UploadList uploading={uploading} onCleared={cleared} />
       {files.files.length > 0 && (
         <ul className={own.list} aria-labelledby={headingId}>
           {files.files.map((file) => (
@@ -443,6 +456,7 @@ export function CloudFiles({
         <div className={s.stack}>
           <p className={s.lead}>{FILES.empty}</p>
           <p className={s.muted}>{FILES.emptyNote}</p>
+          <p className={s.muted}>{UPLOAD.empty}</p>
         </div>
       )}
       {files.loading && !files.loaded && <Spinner size="small" label={FILES.loading} />}

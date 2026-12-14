@@ -26,11 +26,17 @@ export type FakeMessage =
   | { kind: 'text' }
   | { kind: 'sticker' | 'contact' | 'location' | 'poll' };
 
+/** A file message of the fake Saved Messages. */
+export type FakeFileMessage = Extract<FakeMessage, { kind: 'file' }>;
+
 /** How the fake's `listFiles` fails: Telegram unreachable, the session ended, or a `FLOOD_WAIT` of `flood` seconds. */
 export type FakeListFailure = 'network' | 'session-ended' | { flood: number };
 
 /** How the fake's `downloadFile` fails: as `listFiles` can, or the message is gone (`not-found`). */
 export type FakeDownloadFailure = FakeListFailure | 'not-found';
+
+/** How the fake's `uploadFile` fails: as `listFiles` can, or Telegram turns the file down (`refused`). */
+export type FakeUploadFailure = FakeListFailure | 'refused';
 
 /**
  * What a test can make the fakes do. In the end-to-end tests it is `window.__xomoniFakeTelegram`, set before the page
@@ -46,10 +52,13 @@ export interface FakeTelegramControl {
   premium?: boolean;
   /**
    * Telegram can't be reached: a sign-in shows no QR code and waits until cancelled, `resume` says `network`, and a
-   * cloud's calls reject (a download as `network`, at its next chunk when it has started).
+   * cloud's calls reject (a download or an upload as `network`, at its next chunk or part when it has started).
    */
   unreachable?: boolean;
-  /** Every session was ended from Telegram (Settings › Devices): `resume` says `session-ended`. */
+  /**
+   * Every session was ended from Telegram (Settings › Devices): `resume` says `session-ended`, and so do a connected
+   * cloud's files, downloads and uploads (at their next chunk or part when they have started).
+   */
   sessionsEnded?: boolean;
   /** Set by the fake while a QR code waits with `scan: 'manual'`: scans it. Removed once scanned or cancelled. */
   scanNow?: () => void;
@@ -81,6 +90,37 @@ export interface FakeTelegramControl {
   downloadBreaksAfterBytes?: number;
   /** Set by the fake: how many downloads have started, so a test can prove a file opened with none. */
   downloads?: number;
+  /**
+   * Milliseconds the fake waits before reading each part of an upload (512 KB) from the file, so a test can follow it,
+   * cancel it, or delete the file from the disk on the way (`unreadable`).
+   */
+  uploadDelayMs?: number;
+  /**
+   * The next upload fails so at its next step, once: before its next part is read, or, with all of them read, before
+   * the file is sent. The fake then deletes this field. Set before an upload, it fails before anything is sent.
+   */
+  uploadFails?: FakeUploadFailure;
+  /** Every upload fails so, until the test removes it. Takes precedence over `uploadFails`. */
+  uploadFailsAlways?: FakeUploadFailure;
+  /**
+   * The next upload breaks off as `network` once it has sent this many bytes or more (whole parts of 512 KB, so `0`
+   * breaks it before its first part, and its size after its last, before the file is sent), once: then the field is
+   * deleted.
+   */
+  uploadBreaksAfterBytes?: number;
+  /**
+   * Set by the fake: how many uploads have started, so a test can prove the page refused a file before asking for one.
+   * Every `uploadFile` call not already cancelled counts, one the fake itself refuses as empty or too large included.
+   */
+  uploads?: number;
+  /**
+   * Set by the fake: the files Telegram received, newest first, each a `document` message with the name and type it
+   * was sent under, its bytes in `contentBase64`, its `size` and the time it was sent (`date`). They are Saved Messages'
+   * newest, above `savedMessages` (each id one more than the largest before it), so the list shows them first and a
+   * download gives their bytes back. Kept only in the page's memory, as the rest of the controls: to keep them over a
+   * reload, as Telegram does, a test puts them at the top of `savedMessages` (`[...uploaded, ...savedMessages]`).
+   */
+  uploaded?: FakeFileMessage[];
   /**
    * What the fake folder picker hands over, from the browser's own private folder (the origin private file system):
    * `opfs` (default) its top, so `memori` is made there; `opfs-memori` a folder named `memori` there, used as it is;

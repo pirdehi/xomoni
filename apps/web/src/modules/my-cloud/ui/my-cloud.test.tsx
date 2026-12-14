@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
-// My Cloud's page (#698): every step drawn, every way through it and back, every error said, the focus on each step's
-// heading, and nothing invented or kept: Telegram, the lock and the server are the fakes in test/fakes/my-cloud.ts.
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+// My Cloud's page (#698, #700, #701): every step drawn, every way through it and back, every error said, the focus on
+// each step's heading, uploads only once connected, a drop that misses never leaving the page, and nothing invented or
+// kept: Telegram, the lock and the server are the fakes in test/fakes/my-cloud.ts.
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -14,10 +15,11 @@ import {
   fakeFolder,
   fakeLock,
   fakeVault,
+  upload,
 } from '@test/fakes/my-cloud';
 import { ListFilesError } from '../domain/files';
 import type { MyCloudConnection } from '../domain/settings';
-import { FIRST_OPEN } from '../client/my-cloud-machine';
+import { FIRST_OPEN, type UploadItem } from '../client/my-cloud-machine';
 import type { MyCloudServices } from '../client/use-my-cloud';
 import { myCloudServices } from '../client/services';
 import { forgetMyCloudSession, openMyCloudSession, saveMyCloudSession } from '../server/actions';
@@ -40,6 +42,7 @@ import {
   UNAVAILABLE,
   UNLOCK,
   UNLOCK_PROBLEMS,
+  UPLOAD,
 } from './my-cloud-content';
 
 vi.mock('../server/actions', () => ({
@@ -814,20 +817,21 @@ describe('the live region (#698)', () => {
     expect(statusText({ step: 'unlock', busy: false, problem: null, notice: null })).toBe('');
     expect(statusText({ step: 'unlock', busy: true, problem: null, notice: null })).toBe(UNLOCK.unlocking);
     const open = FIRST_OPEN;
+    const uploads = [] as const;
     const reading = { files: [], next: null, loaded: false, loading: true, problem: null };
-    expect(statusText({ step: 'connected', busy: false, files: reading, open })).toBe(
+    expect(statusText({ step: 'connected', busy: false, files: reading, open, uploads })).toBe(
       `${CONNECTED.status} ${FILES.loading}`,
     );
-    expect(statusText({ step: 'connected', busy: true, files: reading, open })).toBe(CONNECTED.disconnecting);
+    expect(statusText({ step: 'connected', busy: true, files: reading, open, uploads })).toBe(CONNECTED.disconnecting);
     const failed = { ...reading, loading: false, problem: { kind: 'network' } } as const;
-    expect(statusText({ step: 'connected', busy: false, files: failed, open })).toBe(CONNECTED.status);
+    expect(statusText({ step: 'connected', busy: false, files: failed, open, uploads })).toBe(CONNECTED.status);
     const empty = { ...reading, loading: false, loaded: true };
-    expect(statusText({ step: 'connected', busy: false, files: empty, open })).toBe(FILES.empty);
+    expect(statusText({ step: 'connected', busy: false, files: empty, open, uploads })).toBe(FILES.empty);
     const one = { ...empty, files: [{ id: 1, name: 'a', size: 1, mime: '', kind: 'other', date: '' }] } as const;
-    expect(statusText({ step: 'connected', busy: false, files: { ...one, next: 1 }, open })).toBe(
+    expect(statusText({ step: 'connected', busy: false, files: { ...one, next: 1 }, open, uploads })).toBe(
       FILES.listed(1, false),
     );
-    expect(statusText({ step: 'connected', busy: false, files: { ...one, loading: true }, open })).toBe(
+    expect(statusText({ step: 'connected', busy: false, files: { ...one, loading: true }, open, uploads })).toBe(
       FILES.loadingMore,
     );
     expect(statusText({ step: 'disconnect-failed', loggedOut: true, busy: false })).toBe('');
@@ -836,13 +840,20 @@ describe('the live region (#698)', () => {
 
 describe('the live region while a file opens (#700)', () => {
   const files = { files: [], next: null, loaded: true, loading: false, problem: null };
+  const uploads = [] as const;
   it('follows the save in steps of ten, says the file opened, and leaves a row’s note to the row', () => {
     const saving = { id: 1, title: 'Plan.pdf', received: 47, total: 100 };
-    expect(statusText({ step: 'connected', busy: false, files, open: { ...FIRST_OPEN, saving } })).toBe(
+    expect(statusText({ step: 'connected', busy: false, files, open: { ...FIRST_OPEN, saving }, uploads })).toBe(
       OPEN.savingStatus('Plan.pdf', 40),
     );
     expect(
-      statusText({ step: 'connected', busy: false, files, open: { ...FIRST_OPEN, saving: { ...saving, total: 0 } } }),
+      statusText({
+        step: 'connected',
+        busy: false,
+        files,
+        open: { ...FIRST_OPEN, saving: { ...saving, total: 0 } },
+        uploads,
+      }),
     ).toBe(OPEN.savingStatus('Plan.pdf', 0));
     const viewing = {
       id: 1,
@@ -856,11 +867,11 @@ describe('the live region while a file opens (#700)', () => {
         preview: { kind: 'pdf', type: 'application/pdf' },
       },
     } as const;
-    expect(statusText({ step: 'connected', busy: false, files, open: { ...FIRST_OPEN, viewing } })).toBe(
+    expect(statusText({ step: 'connected', busy: false, files, open: { ...FIRST_OPEN, viewing }, uploads })).toBe(
       OPEN.opened('Plan.pdf'),
     );
     const note = { id: 1, kind: 'problem', problem: { kind: 'not-found' } } as const;
-    expect(statusText({ step: 'connected', busy: false, files, open: { ...FIRST_OPEN, note } })).toBe('');
+    expect(statusText({ step: 'connected', busy: false, files, open: { ...FIRST_OPEN, note }, uploads })).toBe('');
   });
 });
 
@@ -901,5 +912,90 @@ describe('opening a file on the page (#700)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await waitFor(() => expect(screen.getByRole('button', { name: OPEN.label('Plan.pdf') })).toHaveFocus());
     expect(await page.memori.files.get('Plan.pdf')?.text()).toBe('%PDF-1.7');
+  });
+});
+
+describe('the live region while a file is sent (#701)', () => {
+  const files = { files: [], next: null, loaded: true, loading: false, problem: null };
+  const sending: UploadItem = { id: 1, name: 'a.txt', size: 100, sent: 47, tries: 1, status: { kind: 'sending' } };
+  const waiting: UploadItem = { ...sending, id: 2, name: 'b.txt', sent: 0, status: { kind: 'waiting' } };
+
+  it('follows the file being sent in steps of ten, after a file being saved, and says the files once none is', () => {
+    const view = { step: 'connected', busy: false, files, open: FIRST_OPEN } as const;
+    expect(statusText({ ...view, uploads: [waiting, sending] })).toBe(UPLOAD.sendingStatus('a.txt', 40));
+    const saving = { id: 9, title: 'Plan.pdf', received: 0, total: 10 };
+    expect(statusText({ ...view, open: { ...FIRST_OPEN, saving }, uploads: [sending] })).toBe(
+      OPEN.savingStatus('Plan.pdf', 0),
+    );
+    expect(statusText({ ...view, uploads: [waiting] })).toBe(FILES.empty);
+    expect(statusText({ ...view, busy: true, uploads: [sending] })).toBe(CONNECTED.disconnecting);
+  });
+});
+
+describe('uploading on the page (#701)', () => {
+  /** The page unlocked onto `cloud`, its Saved Messages holding `Plan.pdf`. */
+  async function connectedPage(cloud = fakeCloud()) {
+    const page = await setup({ saved: true });
+    cloud.listFiles.mockResolvedValueOnce({
+      files: [{ id: 3, name: 'Plan.pdf', size: 8, mime: 'application/pdf', kind: 'pdf', date: '2026-12-14T09:05:00Z' }],
+      next: null,
+    });
+    page.telegram.resumeWith({ ok: true, cloud });
+    await unlockWith(PASS);
+    await heading(CONNECTED.heading);
+    await screen.findByText('Plan.pdf');
+    return { ...page, cloud };
+  }
+
+  /** Chooses `files` with *Upload files*. */
+  function choose(container: HTMLElement, ...files: File[]) {
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]');
+    if (!input) throw new Error('no file picker');
+    fireEvent.change(input, { target: { files } });
+  }
+
+  it('sends a chosen file to Telegram, lists it at the top, and says so', async () => {
+    const page = await connectedPage();
+    const notes = new File(['the brand notes'], 'notes.txt', { type: 'text/plain' });
+    choose(page.container, notes);
+    await waitFor(() => expect(screen.getByRole('log')).toHaveTextContent(UPLOAD.result('notes.txt', UPLOAD.sent)));
+    expect(page.cloud.uploadFile).toHaveBeenCalledExactlyOnceWith(notes, 'notes.txt', expect.anything());
+    const files = screen.getByRole('list', { name: FILES.heading });
+    expect(
+      within(files)
+        .getAllByRole('listitem')
+        .map((row) => row.textContent),
+    ).toEqual([expect.stringContaining('notes.txt'), expect.stringContaining('Plan.pdf')]);
+  });
+
+  it('when Telegram ended the session while a file was sent, deletes the copy and offers to connect again', async () => {
+    const cloud = fakeCloud();
+    cloud.uploadFile.mockImplementationOnce(upload({ failure: { kind: 'session-ended' } }));
+    const page = await connectedPage(cloud);
+    choose(page.container, new File(['x'], 'notes.txt'));
+    expect(await heading(INTRO.heading)).toBeInTheDocument();
+    expect(screen.getByText(NOTICES.ended)).toBeInTheDocument();
+    expect(page.state.envelope).toBeNull();
+  });
+
+  it('offers no upload while locked, and a file dropped on the page there is stopped and sent nowhere', async () => {
+    const page = await setup({ saved: true });
+    await heading(UNLOCK.heading);
+    expect(screen.queryByRole('button', { name: UPLOAD.button })).not.toBeInTheDocument();
+    expect(page.container.querySelector('input[type="file"]')).toBeNull();
+    const drop = new Event('drop', { bubbles: true, cancelable: true });
+    Object.defineProperty(drop, 'dataTransfer', { value: { types: ['Files'], dropEffect: 'copy' } });
+    screen.getByRole('heading', { level: 2, name: UNLOCK.heading }).dispatchEvent(drop);
+    expect(drop.defaultPrevented).toBe(true);
+    expect(page.services.loadConnector).not.toHaveBeenCalled();
+  });
+
+  it('stops a drop that misses on every step, the introduction too', async () => {
+    await setup();
+    await heading(INTRO.heading);
+    const over = new Event('dragover', { bubbles: true, cancelable: true });
+    Object.defineProperty(over, 'dataTransfer', { value: { types: ['Files'], dropEffect: 'copy' } });
+    screen.getByRole('heading', { level: 1 }).dispatchEvent(over);
+    expect(over.defaultPrevented).toBe(true);
   });
 });

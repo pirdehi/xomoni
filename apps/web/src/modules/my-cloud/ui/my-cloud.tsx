@@ -2,9 +2,10 @@
 // My Cloud's page (#698, ADR-0069): the person connects their Telegram Saved Messages from this browser, behind two
 // locks. One step at a time, each a card with its own heading, which takes the focus when the step changes; a live
 // region says what is happening. The steps: not available yet, the introduction, the QR code, the cloud password,
-// choosing a passphrase, unlocking, connected (with the files in Saved Messages, #699, `my-cloud-files.tsx`), and a
-// disconnect that couldn't finish. The passphrase and the cloud password sit only in their fields' state and
-// are cleared once used. On Fluent UI with Sky material's tokens (ADR-0019, ADR-0064).
+// choosing a passphrase, unlocking, connected (with the files in Saved Messages, #699, `my-cloud-files.tsx`, and
+// uploading to them, #701), and a disconnect that couldn't finish. In every step, a file dropped anywhere on the page
+// never makes the browser leave it. The passphrase and the cloud password sit only in their fields' state and are
+// cleared once used. On Fluent UI with Sky material's tokens (ADR-0019, ADR-0064).
 import {
   Button,
   Dialog,
@@ -26,7 +27,14 @@ import { type Ref, type SubmitEvent, useCallback, useEffect, useId, useMemo, use
 import { PasswordField, SubmitButton } from '@/modules/auth/ui/fields';
 import { useBrandStyles } from '@/modules/brand/ui/brand-page';
 import { SkyIcon } from '@/shared/ui/sky-icon';
-import { type FilesState, type MyCloudView, type OpenState, savingPercent } from '../client/my-cloud-machine';
+import {
+  type FilesState,
+  type MyCloudView,
+  type OpenState,
+  type UploadItem,
+  savingPercent,
+  uploadPercent,
+} from '../client/my-cloud-machine';
 import { myCloudServices } from '../client/services';
 import { type MyCloudControls, type MyCloudServices, useMyCloud } from '../client/use-my-cloud';
 import { passphraseProblem } from '../domain/envelope';
@@ -51,8 +59,10 @@ import {
   UNAVAILABLE,
   UNLOCK,
   UNLOCK_PROBLEMS,
+  UPLOAD,
 } from './my-cloud-content';
 import { CloudFiles } from './my-cloud-files';
+import { useWindowDropGuard } from './my-cloud-uploads';
 import { QrCode } from './qr-code';
 
 const useStyles = makeStyles({
@@ -88,23 +98,26 @@ export function statusText(view: MyCloudView): string {
     case 'unlock':
       return view.busy ? UNLOCK.unlocking : '';
     case 'connected':
-      return view.busy ? CONNECTED.disconnecting : (openStatus(view.open) ?? filesStatus(view.files));
+      return view.busy ? CONNECTED.disconnecting : connectedStatus(view.open, view.uploads, view.files);
     default:
       return '';
   }
 }
 
 /**
- * What the live region says of opening a file: its progress in steps of ten while it is saved, that it opened, nothing
- * while its row says what happened (the row says it itself), or null when no file is being opened.
+ * What the live region says once connected: a file being saved, in steps of ten, or that it opened; else a file being
+ * sent, in steps of ten (the upload log says each result); else nothing while a row's note says what opening its file
+ * came to; else the files.
  */
-function openStatus(open: OpenState): string | null {
+function connectedStatus(open: OpenState, uploads: readonly UploadItem[], files: FilesState): string {
   if (open.saving) {
     const percent = savingPercent(open.saving) ?? 0;
     return OPEN.savingStatus(open.saving.title, Math.floor(percent / 10) * 10);
   }
   if (open.viewing) return OPEN.opened(open.viewing.title);
-  return open.note ? '' : null;
+  const sending = uploads.find((item) => item.status.kind === 'sending');
+  if (sending) return UPLOAD.sendingStatus(sending.name, Math.floor(uploadPercent(sending) / 10) * 10);
+  return open.note ? '' : filesStatus(files);
 }
 
 /** What the live region says of the files: being read, how many are listed, or that there are none. */
@@ -416,12 +429,14 @@ function Connected({
   busy,
   files,
   open,
-}: StepProps & { busy: boolean; files: FilesState; open: OpenState }) {
+  uploads,
+}: StepProps & { busy: boolean; files: FilesState; open: OpenState; uploads: readonly UploadItem[] }) {
   const s = useBrandStyles();
   const own = useStyles();
   const id = useId();
   const [confirming, setConfirming] = useState(false);
   const { moreFiles, openFile, cancelOpen, closeViewer, changeFolder, allowFolder } = controls;
+  const { addUploads, cancelUpload, retryUpload, clearUploads } = controls;
   // Stable while the page lives, so the list's scroll watcher isn't set up again on every render.
   const onMore = useCallback(() => {
     void moreFiles();
@@ -438,13 +453,24 @@ function Connected({
     }),
     [open, busy, openFile, cancelOpen, closeViewer, changeFolder, allowFolder],
   );
+  const uploading = useMemo(
+    () => ({
+      uploads,
+      busy,
+      onAdd: addUploads,
+      onCancel: cancelUpload,
+      onRetry: retryUpload,
+      onClear: clearUploads,
+    }),
+    [uploads, busy, addUploads, cancelUpload, retryUpload, clearUploads],
+  );
   return (
     <section className={s.card} aria-labelledby={id}>
       <StepHeading id={id} headingRef={headingRef}>
         {CONNECTED.heading}
       </StepHeading>
       <p className={s.text}>{CONNECTED.text}</p>
-      <CloudFiles files={files} onMore={onMore} opening={opening} />
+      <CloudFiles files={files} onMore={onMore} opening={opening} uploading={uploading} />
       <p className={s.muted}>{CONNECTED.lockNote}</p>
       <div className={s.row}>
         <Button className={own.touch} onClick={controls.lock} disabled={busy}>
@@ -522,7 +548,7 @@ function Step({ view, ...props }: StepProps & { view: MyCloudView }) {
     case 'unlock':
       return <UnlockStep {...props} busy={view.busy} problem={view.problem} notice={view.notice} />;
     case 'connected':
-      return <Connected {...props} busy={view.busy} files={view.files} open={view.open} />;
+      return <Connected {...props} busy={view.busy} files={view.files} open={view.open} uploads={view.uploads} />;
     case 'disconnect-failed':
       return <DisconnectFailed {...props} loggedOut={view.loggedOut} busy={view.busy} />;
   }
@@ -551,6 +577,7 @@ export function MyCloudPlace({
   const { view } = controls.state;
   const heading = useRef<HTMLHeadingElement>(null);
   const firstStep = useRef(true);
+  useWindowDropGuard();
 
   // Each new step takes the focus to its heading, so a keyboard or screen reader follows; the first one doesn't.
   useEffect(() => {

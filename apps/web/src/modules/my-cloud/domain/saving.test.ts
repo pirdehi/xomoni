@@ -14,8 +14,11 @@ import {
 
 const bytes = (text: string) => new TextEncoder().encode(text).length;
 
-/** No character a saved name may not hold: forbidden, `~`, control, format, lone surrogate or noncharacter. */
-const UNSAFE = /[<>:"/\\|?*~\p{Cc}\p{Cf}\p{Cs}\p{Noncharacter_Code_Point}]/u;
+/**
+ * No character a saved name may not hold: forbidden, `~`, control, format (the joiners included), a line or paragraph
+ * separator, a lone surrogate or a noncharacter.
+ */
+const UNSAFE = /[<>:"/\\|?*~\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Cs}\p{Noncharacter_Code_Point}]/u;
 
 describe('constants', () => {
   it('names the folder and the limits of ADR-0069 §7', () => {
@@ -69,13 +72,34 @@ describe('diskName', () => {
     expect(diskName(`${name}.txt`)).toBe('ab.txt');
   });
 
-  it('joins a Persian name written with zero-width non-joiners, keeping its letters', () => {
-    expect(diskName('می\u200cخواهم.pdf')).toBe('میخواهم.pdf');
+  it('saves a Persian half-space as an ordinary space, as Chromium refuses the half-space in a file’s name', () => {
+    expect(diskName('گزارش\u200Cها.pdf')).toBe('گزارش ها.pdf');
+    expect(diskName('می\u200Cخواهم.pdf')).toBe('می خواهم.pdf');
+    expect(diskName('نامه\u200Cهای من.txt')).toBe('نامه های من.txt');
+  });
+
+  it('turns only a half-space between two letters into a space, never one at an end, beside a space or in a run', () => {
+    expect(diskName('\u200Cگزارش.pdf')).toBe('گزارش.pdf');
+    expect(diskName('گزارش\u200C.pdf')).toBe('گزارش.pdf');
+    expect(diskName('گزارش \u200Cها.pdf')).toBe('گزارش ها.pdf');
+    expect(diskName('گزارش\u200C\u200Cها.pdf')).toBe('گزارشها.pdf');
+    expect(diskName('in\u200Cvoice.pdf')).toBe('invoice.pdf');
+  });
+
+  it('removes a zero-width joiner, kept or not: an emoji family is saved as its emoji side by side', () => {
+    expect(diskName('👨\u200D👩\u200D👧.png')).toBe('👨👩👧.png');
+    expect(diskName('क्\u200Dष.txt')).toBe('क्ष.txt');
+    expect(diskName('in\u200Dvoice.pdf')).toBe('invoice.pdf');
+  });
+
+  it('removes line and paragraph separators, which could put the end of a name on a line of its own', () => {
+    expect(diskName('invoice.pdf\u2028.exe')).toBe('invoice.pdf.exe');
+    expect(diskName('a\u2029b.txt')).toBe('ab.txt');
   });
 
   it('trims leading spaces and trailing spaces and dots', () => {
     expect(diskName('   x.txt')).toBe('x.txt');
-    expect(diskName('\u00a0　x.txt')).toBe('x.txt');
+    expect(diskName('\u00a0\u3000x.txt')).toBe('x.txt');
     expect(diskName('report.pdf. . ')).toBe('report.pdf');
     expect(diskName('a.')).toBe('a');
     expect(diskName('name   ')).toBe('name');
@@ -92,6 +116,7 @@ describe('diskName', () => {
 
   it.each([
     ['CON', '_CON'],
+    ['CON.txt', '_CON.txt'],
     ['con.txt', '_con.txt'],
     ['nul.txt', '_nul.txt'],
     ['NUL.tar.gz', '_NUL.tar.gz'],
@@ -115,7 +140,7 @@ describe('diskName', () => {
     },
   );
 
-  it('gives an extension Chromium refuses to write a trailing `_`', () => {
+  it('gives a shell-integrated extension, which Chromium refuses to write on every platform, a trailing `_`', () => {
     expect(diskName('shortcut.lnk')).toBe('shortcut.lnk_');
     expect(diskName('SHORTCUT.LNK')).toBe('SHORTCUT.LNK_');
     expect(diskName('x.{20D04FE0-3AEA-1069-A2D8-08002B30309D}')).toBe('x.{20D04FE0-3AEA-1069-A2D8-08002B30309D}_');
@@ -124,6 +149,14 @@ describe('diskName', () => {
     expect(diskName('x.lnkx')).toBe('x.lnkx');
     expect(diskName('lnk')).toBe('lnk');
     expect(diskName('{x}')).toBe('{x}');
+    expect(diskName('shell.scf')).toBe('shell.scf_');
+    expect(diskName('Shell.SCF')).toBe('Shell.SCF_');
+    expect(diskName('site.url')).toBe('site.url_');
+    expect(diskName('Site.URL')).toBe('Site.URL_');
+    expect(diskName('.url')).toBe('.url_');
+    expect(diskName('x.urls')).toBe('x.urls');
+    expect(diskName('x.scf.txt')).toBe('x.scf.txt');
+    expect(diskName('url')).toBe('url');
   });
 
   it.each(['', '...', '   ', '. .', '\u202e', '\u200b\u200c'])('is `file` when nothing of %j is left', (name) => {
@@ -160,6 +193,12 @@ describe('diskName', () => {
     expect(bytes(safe)).toBe(DISK_NAME_MAX_BYTES);
   });
 
+  it('keeps the `_` after a refused extension when it cuts a long name', () => {
+    const safe = diskName(`${'a'.repeat(300)}.url`);
+    expect(safe).toBe(`${'a'.repeat(DISK_NAME_MAX_BYTES - 5)}.url_`);
+    expect(bytes(safe)).toBe(DISK_NAME_MAX_BYTES);
+  });
+
   it('keeps a long extension whole when the name fits', () => {
     const name = `a.${'e'.repeat(40)}`;
     expect(diskName(name)).toBe(name);
@@ -172,12 +211,13 @@ describe('diskName', () => {
 
   it('gives a safe, stable name for anything (a thousand names from awkward characters)', () => {
     // Every kind of awkward character, as escapes: separators and marks no system allows, controls, format characters
-    // (an override, joiners, a byte order mark), a no-break space, a lone surrogate, a noncharacter, letters of other
-    // scripts, emoji (a family joined by ZWJ), device names and refused extensions.
+    // (an override, joiners, a byte order mark), a no-break space, a lone surrogate, a noncharacter, line and paragraph
+    // separators, letters of other scripts, emoji (a family joined by ZWJ), device names and refused extensions.
     const alphabet = [
       ...Array.from('aZ0 ../\\:*?"<>|~'),
       ...['\u0000', '\u001f', '\u0085', '\u202e', '\u200c', '\u200d', '\ufeff', '\u00a0', '\ud800', '\uffff'],
-      ...['ب', 'ی', '😀', '👨\u200d👩\u200d👧', 'CON', 'nul', '.lnk', '.{x}', 'e'],
+      ...['\u2028', '\u2029'],
+      ...['ب', 'ی', '😀', '👨\u200d👩\u200d👧', 'CON', 'nul', '.lnk', '.scf', '.url', '.{x}', 'e'],
     ];
     let seed = 42;
     const random = () => {
@@ -193,7 +233,7 @@ describe('diskName', () => {
       expect(safe, name).not.toMatch(UNSAFE);
       expect(safe, name).not.toMatch(/^\s|^\.[\s.]|[\s.]$/);
       expect(safe.split('.')[0]?.trimEnd(), name).not.toMatch(/^(con|prn|aux|nul|com\d|lpt\d)$/i);
-      expect(safe, name).not.toMatch(/\.(lnk|\{.*\})$/i);
+      expect(safe, name).not.toMatch(/\.(lnk|scf|url|\{.*\})$/i);
       expect(diskName(safe), name).toBe(safe);
     }
   });

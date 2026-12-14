@@ -896,6 +896,10 @@
       "reason": "My brand's menu (My Brand Book, My Discovery, My Analyses, and My Calendar and My Content marked Coming, with pages that hold nothing yet), behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
     },
     {
+      "issue": 701,
+      "reason": "My Cloud uploads files from the person's computer to their Telegram Saved Messages, sent by their browser straight to Telegram (ADR-0069 §8), behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches, and unavailable until Xomoni's own Telegram app is configured. The brand book becomes a feature when it ships (#548)."
+    },
+    {
       "issue": 700,
       "reason": "My Cloud saves a file to the person's memori folder on their computer and shows it in the page when the browser can (ADR-0069 §7), behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches, and unavailable until Xomoni's own Telegram app is configured. The brand book becomes a feature when it ships (#548)."
     },

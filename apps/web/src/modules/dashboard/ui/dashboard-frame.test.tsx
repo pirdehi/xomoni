@@ -189,7 +189,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
     // The brand's places, the report, X's eleven, the two channels coming, and the account's.
     expect(links).toHaveLength(BRAND_LINKS + 1 + X_LABELS.length + 2 + 3);
     expect(links.slice(0, BRAND_LINKS).map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
-      ['Roadmap', '/brand'],
+      ['Journey', '/brand'],
       ['Brand coach', '/brand/coach'],
       ['My Brand Book', '/brand/book'],
       ['My Discovery', '/brand/tests'],
@@ -268,7 +268,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
     const holding = fold('My brand').className;
     rerender(
       <DashboardLayout current={{ brand: 'roadmap' }} brandBook>
-        <h1>Roadmap</h1>
+        <h1>Your journey</h1>
       </DashboardLayout>,
     );
     expect(fold('My brand').className).not.toBe(holding);
@@ -338,7 +338,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
     setLocation('/brand');
     render(
       <DashboardLayout current={{ brand: 'roadmap' }} brandBook>
-        <h1>Your brand roadmap</h1>
+        <h1>Your journey</h1>
       </DashboardLayout>,
     );
     await openChannels();
@@ -355,7 +355,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
     expect(within(sidebar()).queryByRole('link', { name: 'Library' })).not.toBeInTheDocument();
     expect(router.push).not.toHaveBeenCalled();
     expect(router.replace).not.toHaveBeenCalled();
-    expect(within(sidebar()).getByRole('link', { name: 'Roadmap' })).toHaveAttribute('aria-current', 'page');
+    expect(within(sidebar()).getByRole('link', { name: 'Journey' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('works with the keyboard alone: Enter opens X, its first place comes next, Space closes it', async () => {
@@ -387,7 +387,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
     setLocation('/brand');
     const { rerender } = render(
       <DashboardLayout current={{ brand: 'roadmap' }} brandBook>
-        <h1>Roadmap</h1>
+        <h1>Your journey</h1>
       </DashboardLayout>,
     );
     await openChannels();
@@ -499,7 +499,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
         .getAllByRole('link')
         .map((l) => [l.textContent, l.getAttribute('href')]),
     ).toEqual([
-      ['Roadmap', '/brand'],
+      ['Journey', '/brand'],
       ['My Brand Book', '/brand/book'],
       ['My Discovery', '/brand/tests'],
       ['My Analyses', '/brand/analyses'],
@@ -544,7 +544,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
     setLocation('/brand');
     render(
       <DashboardLayout current={{ brand: 'roadmap' }} brandBook>
-        <h1>Your brand roadmap</h1>
+        <h1>Your journey</h1>
       </DashboardLayout>,
     );
     await userEvent.click(within(bar()).getByRole('button', { name: 'More' }));
@@ -570,7 +570,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
 
   it('is nowhere while the brand book is off: the menus exactly as before, Reports and all', () => {
     renderFrame('reports');
-    for (const word of ['My brand', 'Roadmap', 'My Channels', 'Your account', 'Brand coach', 'My Discovery', 'Coming'])
+    for (const word of ['My brand', 'Journey', 'My Channels', 'Your account', 'Brand coach', 'My Discovery', 'Coming'])
       expect(screen.queryByText(word)).not.toBeInTheDocument();
     for (const word of ['LinkedIn', 'Instagram', 'All channels'])
       expect(screen.queryByText(word)).not.toBeInTheDocument();
@@ -589,17 +589,17 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
     setLocation('/brand');
     render(
       <DashboardLayout current={{ brand: 'roadmap' }} brandBook>
-        <h1>Your brand roadmap</h1>
+        <h1>Your journey</h1>
       </DashboardLayout>,
     );
 
-    expect(within(sidebar()).getByRole('link', { name: 'Roadmap' })).toHaveAttribute('aria-current', 'page');
+    expect(within(sidebar()).getByRole('link', { name: 'Journey' })).toHaveAttribute('aria-current', 'page');
     expect(within(sidebar()).getAllByRole('link', { current: 'page' })).toHaveLength(1);
     expect(within(sidebar()).getByRole('link', { name: 'Activity', hidden: true })).toHaveAttribute(
       'href',
       '/dashboard/activity',
     );
-    expect(within(bar()).getByRole('link', { name: 'Roadmap' })).toHaveAttribute('aria-current', 'page');
+    expect(within(bar()).getByRole('link', { name: 'Journey' })).toHaveAttribute('aria-current', 'page');
     expect(within(bar()).getByRole('link', { name: 'My Brand Book' })).not.toHaveAttribute('aria-current');
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();

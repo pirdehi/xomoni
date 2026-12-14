@@ -60,7 +60,9 @@ describe('the SVG whitelist (#595)', () => {
     expect(SVG_ATTRIBUTES['color-interpolation-filters']).toBe('colorInterpolationFilters');
     for (const [name, prop] of Object.entries(SVG_ATTRIBUTES)) {
       expect(isSvgAttribute(name), name).toBe(true);
-      expect(prop).not.toContain('-');
+      // React spells data attributes as they are; every other hyphenated one in camel case.
+      if (name.startsWith('data-')) expect(prop).toBe(name);
+      else expect(prop).not.toContain('-');
       if (!name.includes('-')) expect(prop).toBe(name);
     }
   });
@@ -182,5 +184,22 @@ describe('renameIds (#608)', () => {
       filter: 'url(#painting-trav-grain)',
     });
     expect(svgNodes(renamed).find((node) => node.tag === 'g')?.attrs).toEqual({ 'clip-path': 'url(#other)' });
+  });
+});
+
+describe('the journey map’s additions (#736)', () => {
+  it('lets a tree hold words, circles and rectangles, and one hook for motion, but still no link, style or handler', () => {
+    for (const tag of ['text', 'tspan', 'circle', 'rect', 'feDisplacementMap']) expect(isSvgTag(tag), tag).toBe(true);
+    for (const tag of ['use', 'image', 'foreignObject', 'script', 'a', 'animate', 'set'])
+      expect(isSvgTag(tag), tag).toBe(false);
+    for (const name of ['r', 'font-family', 'text-anchor', 'stroke-dasharray', 'paint-order', 'data-part'])
+      expect(isSvgAttribute(name), name).toBe(true);
+    for (const name of ['href', 'xlink:href', 'style', 'onclick', 'data-other', 'class'])
+      expect(isSvgAttribute(name), name).toBe(false);
+  });
+
+  it('keeps a node’s words when its ids are renamed', () => {
+    const [node] = renameIds([{ tag: 'text', attrs: { id: 'a-1' }, text: 'Values' }], 'a-', 'b-');
+    expect(node).toEqual({ tag: 'text', attrs: { id: 'b-1' }, text: 'Values' });
   });
 });

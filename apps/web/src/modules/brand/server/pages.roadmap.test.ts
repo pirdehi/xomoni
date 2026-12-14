@@ -1,19 +1,45 @@
+import { cookies } from 'next/headers';
 import { NavigationThrow } from '@test/fakes/navigation';
 import { redirectOf } from '@test/server-helpers';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeBrandDeps, fakeBrandStore } from '@test/fakes/brand';
 import { V2_LISTING, fakeTestsV2Deps, fakeTestsV2Store, myV2Test, v2Take } from '@test/fakes/brand-v2';
 import { TEST_KEYS } from '../domain/instrument-v2';
 import type { TakeV2 } from '../domain/session-v2';
+import { JOURNEY_SEEN_COOKIE } from '../domain/journey-map';
 import { BrandError, LOAD_FAILED_MESSAGE } from '../domain/problems';
 import { roadmapPageData } from './pages';
 
 vi.mock('@/shared/supabase/server', () => ({ createServerSupabase: vi.fn() }));
 vi.mock('@/modules/auth/server/session', () => ({ requireViewer: vi.fn(), currentViewer: vi.fn() }));
+vi.mock('next/headers', () => ({ cookies: vi.fn() }));
+
+/** The request's cookies, as `cookies()` gives them: the journey's, when `seen` is given. */
+function withSeen(seen: string | undefined) {
+  vi.mocked(cookies).mockResolvedValue({
+    get: (name: string) => (name === JOURNEY_SEEN_COOKIE && seen !== undefined ? { name, value: seen } : undefined),
+  } as unknown as Awaited<ReturnType<typeof cookies>>);
+}
 
 describe('the brand roadmap’s data (#544, #565)', () => {
   const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  beforeEach(() => withSeen(undefined));
   afterEach(() => error.mockClear());
+
+  it('gives where the traveller was last seen in this browser, from its cookie (#736)', async () => {
+    withSeen('v1_3_0-1-2_n');
+    const page = await roadmapPageData(fakeBrandDeps());
+    expect(page.ok && page.data.seen).toEqual({ at: 3, done: [0, 1, 2], progress: null });
+  });
+
+  it('gives no position on a first visit, or for a cookie this build doesn’t write (#736)', async () => {
+    expect(await roadmapPageData(fakeBrandDeps()).then((page) => page.ok && page.data.seen)).toBeNull();
+    for (const forged of ['v1_99_0_n', 'v1_3_2-1_n', '{"at":3}', ''])
+      expect(
+        await (withSeen(forged), roadmapPageData(fakeBrandDeps())).then((page) => page.ok && page.data.seen),
+        forged,
+      ).toBeNull();
+  });
 
   it('gives the person’s roadmap from their stored stage, checking the session for /brand', async () => {
     const deps = fakeBrandDeps();

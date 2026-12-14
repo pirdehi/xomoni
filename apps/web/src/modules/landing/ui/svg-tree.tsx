@@ -3,7 +3,10 @@
 // whitelisted tags and attributes pass: the types allow nothing else, and anything else that reaches it at run time
 // throws, so a bad tree fails the build's prerender and the tests instead of reaching a visitor.
 import { type ReactElement, createElement } from 'react';
-import { SVG_ATTRIBUTES, type SvgNode, isSvgAttribute, isSvgTag } from '../domain/svg-tree';
+import { SVG_ATTRIBUTES, SVG_TEXT_TAGS, type SvgNode, isSvgAttribute, isSvgTag } from '../domain/svg-tree';
+
+/** A static SVG tree's node, for a drawing other modules pass to `SvgTree` (the journey map, #736). */
+export type { SvgNode } from '../domain/svg-tree';
 
 /**
  * A node's React props: each attribute under its React name (`clip-path` as `clipPath`, `stop-color` as `stopColor`).
@@ -22,13 +25,23 @@ export function svgProps(node: SvgNode): Record<string, string> {
   return props;
 }
 
-/** One node and its children as React elements, keyed by their place in the tree. */
+/**
+ * A node's words: plain text, which React escapes. Throws for words on an element that can't hold them, or words that
+ * aren't a string.
+ */
+export function svgText(node: SvgNode): string | null {
+  const text: unknown = node.text;
+  if (text === undefined) return null;
+  if (!SVG_TEXT_TAGS.includes(node.tag)) throw new Error(`An SVG tree's <${node.tag}> may not hold words.`);
+  if (typeof text !== 'string') throw new Error(`An SVG tree's words on <${node.tag}> must be a string.`);
+  return text;
+}
+
+/** One node and its children as React elements, keyed by their place in the tree; its words come first. */
 function element(node: SvgNode, key: string): ReactElement {
-  return createElement(
-    node.tag,
-    { key, ...svgProps(node) },
-    node.children?.map((child, index) => element(child, `${key}.${index}`)),
-  );
+  const text = svgText(node);
+  const children = node.children?.map((child, index) => element(child, `${key}.${index}`)) ?? [];
+  return createElement(node.tag, { key, ...svgProps(node) }, ...(text === null ? [] : [text]), ...children);
 }
 
 /** A tree's nodes as React SVG elements, in order, to place inside an `<svg>` or a `<g>`. */

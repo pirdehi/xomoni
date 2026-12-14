@@ -9,6 +9,7 @@ import 'server-only';
 // five tests are on (#635), the roadmap, the interview and the analyses read them: the tests are done once each of the
 // five has a finished level (or the four first tests were done), the tests before them are the five's, and the
 // analyses list every result too. The coach (#546) once the person agreed, at any stage after it.
+import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { type AnalysesPage, loadAnalyses, loadAnalysis } from '../application/analyses';
 import type { BrandAi } from '../application/ports';
@@ -26,6 +27,7 @@ import {
 } from '../application/use-cases';
 import type { AnalysisRecord } from '../domain/analyses';
 import { allTestsDone } from '../domain/history';
+import { JOURNEY_SEEN_COOKIE, type JourneyPosition, parsePosition } from '../domain/journey-map';
 import { LOAD_FAILED_MESSAGE } from '../domain/problems';
 import { BRAND_ROUTES, analysisPath, resultsPath, testPath } from '../domain/routes';
 import type { TestSession } from '../domain/session';
@@ -43,15 +45,24 @@ function couldNotLoad(page: string, failure: BrandFailure): PageData<never> {
 }
 
 /**
- * The brand roadmap, home after sign-in (#565): every step from the person's stored stage, their tests and analyses,
- * and the one button for the step to do now; while the five tests are on, the five with their takes (#635), and while
- * they are `sample`, the way to their sample. Like the old overview, it opens before consent: a person who never
- * started sees the whole way first. A part other than the profile that can't be read is logged and left out.
+ * Where the traveller was last seen on Your journey's map in this browser (#736), from its cookie; null on a first visit,
+ * or for a value this build doesn't write.
+ */
+export async function journeySeen(): Promise<JourneyPosition | null> {
+  return parsePosition((await cookies()).get(JOURNEY_SEEN_COOKIE)?.value);
+}
+
+/**
+ * Your journey, home after sign-in (#565, the brand roadmap until #736): every step from the person's stored stage,
+ * their tests and analyses, and the one button for the step to do now; while the five tests are on, the five with their
+ * takes (#635), and while they are `sample`, the way to their sample. Like the old overview, it opens before consent: a
+ * person who never started sees the whole way first. A part other than the profile that can't be read is logged and
+ * left out. With it, where the traveller was last seen in this browser, so the map moves only as far as they came.
  */
 export async function roadmapPageData(
   deps: BrandDeps = brandDeps,
   v2: TestsV2Deps = testsV2Deps,
-): Promise<PageData<Pick<RoadmapRead, 'roadmap' | 'incomplete'>>> {
+): Promise<PageData<Pick<RoadmapRead, 'roadmap' | 'incomplete'> & { seen: JourneyPosition | null }>> {
   const { store } = await requireBrandSession(BRAND_ROUTES.root, deps);
   const testsSwitch = testsV2Switch(v2);
   const result = await loadRoadmap(store, {
@@ -61,7 +72,10 @@ export async function roadmapPageData(
   if (!result.ok) return couldNotLoad('roadmap', result);
   for (const failure of result.value.failures)
     console.error('brand: part of the roadmap could not load', failure.problem, failure.detail);
-  return { ok: true, data: { roadmap: result.value.roadmap, incomplete: result.value.incomplete } };
+  return {
+    ok: true,
+    data: { roadmap: result.value.roadmap, incomplete: result.value.incomplete, seen: await journeySeen() },
+  };
 }
 
 /** The start page's data: the person's profile, if any, and whether they already agreed to the current consent. */

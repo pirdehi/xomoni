@@ -1,0 +1,483 @@
+// @vitest-environment happy-dom
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
+import { hydrateRoot } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { svgNodes } from '@/modules/landing/domain/svg-tree';
+import { JOURNEY_STATUS_LABELS, type JourneyMap, type JourneyPosition, type JourneyStop } from '../domain/journey-map';
+import { JourneyCards, JourneyCardsArtProvider, readyArt } from './journey-cards';
+import { JOURNEY_CARDS_ART } from './journey-cards-art';
+import { CARDS_GEOMETRY as G, type JourneyCardsArt } from './journey-cards-geometry';
+import { stripTransform } from './journey-cards-motion';
+import { JOURNEY_WIDE_QUERY, REDUCED_MOTION_QUERY } from './journey-view';
+
+// ---------------------------------------------------------------- the maps the cards are drawn for
+const COPY: readonly (readonly [string, string, string])[] = [
+  ['Your goal and consent', 'Start', 'About 2 minutes'],
+  ['Archetypes test', 'Archetypes', '48 statements'],
+  ['Personality test (Big Five)', 'Personality', '50 statements'],
+  ['Values test', 'Values', '30 statements'],
+  ['Professional profile', 'Professional', '18 questions'],
+  ['Interview with the brand AI', 'Interview', 'Five to eight questions · about 10 min'],
+  ['Your three analyses', 'Analyses', 'Up to a minute each to make'],
+  ['Your 20-section brand book', 'Brand book', 'A few minutes to make'],
+  ['Your visual identity', 'Visual identity', 'Colours and fonts, in your book'],
+  ['Your goals and 90-day plan', '90-day plan', 'Step by step, in your book'],
+  ['Content help on LinkedIn and X', 'Content help', 'Not open yet'],
+];
+
+/** A map at `position`, as the domain makes one: a page for every stop done and the one to do now. */
+function mapAt(position: JourneyPosition, opts: { action?: boolean; complete?: boolean } = {}): JourneyMap {
+  const done = new Set(position.done);
+  const stops: JourneyStop[] = COPY.map(([title, short, detail], i) => ({
+    index: i,
+    label: i === 0 ? 'Start' : `Stop ${String(i)}`,
+    title,
+    short,
+    detail: i === position.at && position.progress !== null ? '24 of 48 answered' : detail,
+    status: i === 10 ? 'closed' : done.has(i) ? 'done' : i === position.at ? 'here' : 'ahead',
+    href: i < 10 && (done.has(i) || i === position.at) ? `/brand/stop-${String(i)}` : null,
+  }));
+  const action = opts.action ?? true;
+  return {
+    stops,
+    position,
+    note: {
+      eyebrow: `Stop ${String(position.at)} of 10`,
+      title: COPY[position.at]?.[0] ?? '',
+      text: 'Every answer is saved as you give it.',
+      action: action ? { label: 'Continue your tests', href: '/brand/tests/next' } : null,
+      soon: action ? null : 'Your brand book: opens soon.',
+    },
+    behind: [...done].filter((i) => i >= 1).length,
+    complete: opts.complete ?? false,
+  };
+}
+
+const NEW: JourneyPosition = { at: 0, done: [], progress: null };
+const T1: JourneyPosition = { at: 2, done: [0, 1], progress: null };
+const T2: JourneyPosition = { at: 3, done: [0, 1, 2], progress: null };
+const SKIP: JourneyPosition = { at: 2, done: [0, 1, 3], progress: null };
+const HALF: JourneyPosition = { at: 1, done: [0], progress: 0.5 };
+const BOOK: JourneyPosition = { at: 9, done: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], progress: null };
+
+/**
+ * The art without the chart's line work: the marks, washes and roads the motion moves are all there. happy-dom takes
+ * seconds over the whole chart, so only the test of ids and references draws it.
+ */
+const LIGHT: JourneyCardsArt = {
+  ...JOURNEY_CARDS_ART,
+  figure: [],
+  cards: JOURNEY_CARDS_ART.cards.map((card) => ({ ...card, pre: [], a: [], b: [], c1: [], c2: [], d8: [] })),
+};
+
+// ---------------------------------------------------------------- what the browser gives the motion
+interface FakeAnimation {
+  readonly id: string;
+  readonly options: KeyframeAnimationOptions;
+  playState: AnimationPlayState;
+  readonly cancel: ReturnType<typeof vi.fn>;
+  readonly finish: () => void;
+}
+
+let animations: FakeAnimation[] = [];
+let media: { wide: boolean; reduced: boolean } = { wide: false, reduced: false };
+
+/** Web Animations as a browser has them, each finished by hand (`finishAll`). */
+function withAnimations() {
+  Object.defineProperty(Element.prototype, 'animate', {
+    configurable: true,
+    writable: true,
+    value(this: Element, _keyframes: Keyframe[], options: KeyframeAnimationOptions) {
+      let done: (a: unknown) => void = () => undefined;
+      const finished = new Promise((resolve) => {
+        done = resolve;
+      });
+      const a: FakeAnimation & { finished: Promise<unknown>; pause: () => void; play: () => void } = {
+        id: options.id ?? '',
+        options,
+        playState: 'running',
+        finished,
+        cancel: vi.fn(() => {
+          a.playState = 'idle';
+        }),
+        pause: () => {
+          a.playState = 'paused';
+        },
+        play: () => {
+          a.playState = 'running';
+        },
+        finish: () => {
+          a.playState = 'finished';
+          done(a);
+        },
+      };
+      animations.push(a);
+      return a;
+    },
+  });
+}
+
+async function finishAll() {
+  await act(async () => {
+    for (const a of animations) if (a.playState === 'running' && a.id !== 'idle') a.finish();
+    await new Promise((r) => setTimeout(r, 0));
+  });
+}
+
+const frames = () => act(() => new Promise((r) => setTimeout(r, 40)));
+
+beforeEach(() => {
+  animations = [];
+  media = { wide: false, reduced: false };
+  const list = (query: string): Partial<MediaQueryList> => ({
+    matches: query === JOURNEY_WIDE_QUERY ? media.wide : query === REDUCED_MOTION_QUERY ? media.reduced : false,
+    media: query,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  });
+  window.matchMedia = (query: string) => list(query) as MediaQueryList;
+});
+
+afterEach(() => {
+  Reflect.deleteProperty(Element.prototype, 'animate');
+});
+
+function cards(map: JourneyMap, from: JourneyPosition | null = null, onSettled = vi.fn()) {
+  const view = render(
+    <JourneyCardsArtProvider art={LIGHT}>
+      <JourneyCards map={map} from={from} direction={from ? 'forward' : null} onSettled={onSettled} />
+    </JourneyCardsArtProvider>,
+  );
+  const root = view.container.querySelector('section')!;
+  const scroller = root.querySelector<HTMLElement>('[data-scroller]')!;
+  const card = (j: number) => root.querySelector<HTMLElement>(`[data-card="${String(j)}"]`)!;
+  return { ...view, root, scroller, card, onSettled };
+}
+
+/** The chip a card says to a screen reader: the one of its looks not hidden. */
+const chip = (card: HTMLElement) => card.querySelector('[data-chip]:not([aria-hidden="true"])')?.textContent;
+
+// ---------------------------------------------------------------- tests
+describe('the pocket atlas on a phone (#736)', () => {
+  it('lists eleven stops, each card with its label, title, line and status in words', () => {
+    const { root, card } = cards(mapAt(T2));
+    const list = within(root).getByRole('list', { name: 'Your stops' });
+    const items = within(list).getAllByRole('listitem');
+    expect(items).toHaveLength(11);
+    expect(chip(card(0))).toBe(JOURNEY_STATUS_LABELS.done);
+    expect(chip(card(2))).toBe(JOURNEY_STATUS_LABELS.done);
+    expect(chip(card(3))).toBe(JOURNEY_STATUS_LABELS.here);
+    expect(chip(card(4))).toBe(JOURNEY_STATUS_LABELS.ahead);
+    expect(chip(card(10))).toBe(JOURNEY_STATUS_LABELS.closed);
+    expect(card(3)).toHaveTextContent('Stop 3');
+    expect(card(3)).toHaveTextContent('Values test');
+    expect(card(3)).toHaveTextContent('30 statements');
+    // the side cards' shorter words are for the eye only
+    for (const side of card(3).querySelectorAll('[data-text="before"], [data-text="after"]'))
+      expect(side).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('starts on the traveller’s card: it is the current step and the one the keyboard reaches', () => {
+    const { card } = cards(mapAt(T2));
+    expect(card(3)).toHaveAttribute('aria-current', 'step');
+    expect(card(3)).toHaveAttribute('tabindex', '0');
+    expect(card(2)).toHaveAttribute('tabindex', '-1');
+    expect(card(2)).not.toHaveAttribute('aria-current');
+  });
+
+  it('says the road in one sentence and hides the strip from screen readers', () => {
+    const { root } = cards(mapAt(T2));
+    expect(root).toHaveTextContent('2 of 10 stops behind you; you are at stop 3, Values.');
+    expect(root.querySelector('[data-road="s"]')!.closest('[aria-hidden="true"]')).not.toBeNull();
+    const fresh = cards(mapAt(NEW));
+    expect(fresh.root).toHaveTextContent('0 of 10 stops behind you; you are at the start.');
+  });
+
+  it('links each title to its page, and only when it has one', () => {
+    const { card } = cards(mapAt(T2));
+    expect(within(card(2)).getByRole('link', { name: 'Personality test (Big Five)' })).toHaveAttribute(
+      'href',
+      '/brand/stop-2',
+    );
+    expect(within(card(3)).getByRole('link', { name: 'Values test' })).toHaveAttribute('href', '/brand/stop-3');
+    expect(within(card(4)).queryByRole('link')).toBeNull();
+    expect(within(card(10)).queryByRole('link')).toBeNull();
+  });
+
+  it('draws a stop done out of order sealed where it is, the traveller at the first one open', () => {
+    const { card } = cards(mapAt(SKIP));
+    expect(chip(card(1))).toBe('Done');
+    expect(chip(card(2))).toBe('You are here');
+    expect(chip(card(3))).toBe('Done');
+    expect(chip(card(4))).toBe('Ahead');
+    expect(card(2)).toHaveAttribute('aria-current', 'step');
+  });
+
+  it('shows a stop in progress as here, its ring part drawn and its line saying how far', () => {
+    const { root, card } = cards(mapAt(HALF));
+    expect(chip(card(1))).toBe('You are here');
+    expect(card(1)).toHaveTextContent('24 of 48 answered');
+    const arc = root.querySelector<SVGElement>('[data-arc="s"][data-stop="1"]')!;
+    expect(arc.style.strokeDashoffset).toBe('50');
+  });
+
+  it('shows the book ready: every stop sealed, content help not open yet', () => {
+    const { root, card } = cards(mapAt(BOOK, { complete: true }));
+    for (let j = 0; j < 10; j++) expect(chip(card(j))).toBe('Done');
+    expect(chip(card(10))).toBe('Not open yet');
+    expect(root).toHaveTextContent('9 of 10 stops behind you; you are at stop 9, 90-day plan.');
+  });
+
+  it('gives the note one primary button to the step’s page', () => {
+    cards(mapAt(T2));
+    const button = screen.getByRole('link', { name: 'Continue your tests' });
+    expect(button).toHaveAttribute('href', '/brand/tests/next');
+    expect(button).toHaveAttribute('data-appearance', 'primary');
+    expect(screen.getByRole('heading', { level: 3, name: 'Stop 3 of 10: Values test' })).toBeInTheDocument();
+    expect(screen.getByText('Every answer is saved as you give it.')).toBeInTheDocument();
+  });
+
+  it('says the step opens soon, and draws no button, while its page isn’t open', () => {
+    cards(mapAt(T2, { action: false }));
+    expect(screen.getByText('Your brand book: opens soon.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Continue your tests' })).toBeNull();
+  });
+
+  it('shows the back link only once the carousel is away from the traveller’s card, and it brings him back', async () => {
+    media.reduced = true;
+    const { root, scroller } = cards(mapAt(T2));
+    const back = root.querySelector<HTMLButtonElement>('[data-back]')!;
+    expect(back).toHaveTextContent('Back to stop 3 · Values');
+    expect(back).toHaveAttribute('aria-hidden', 'true');
+    expect(back.style.pointerEvents).toBe('none');
+    expect(back.tabIndex).toBe(-1);
+    expect(scroller.scrollLeft).toBe(3 * G.pitch);
+
+    scroller.scrollLeft = 5 * G.pitch;
+    fireEvent.scroll(scroller);
+    await frames();
+    expect(back).toHaveAttribute('aria-hidden', 'false');
+    expect(back.style.pointerEvents).toBe('auto');
+    expect(back.tabIndex).toBe(0);
+    expect(root.querySelector<HTMLElement>('[data-hint]')!.style.opacity).toBe('0');
+    expect(root.querySelector<HTMLElement>('[data-card="5"]')).toHaveAttribute('tabindex', '0');
+
+    fireEvent.click(back);
+    expect(scroller.scrollLeft).toBe(3 * G.pitch);
+    fireEvent.scroll(scroller);
+    await frames();
+    expect(back).toHaveAttribute('aria-hidden', 'true');
+    expect(back.style.pointerEvents).toBe('none');
+  });
+
+  it('moves card by card with the arrow keys, Home and End, and the focus goes with it', () => {
+    media.reduced = true;
+    const { scroller, card } = cards(mapAt(T2));
+    fireEvent.keyDown(scroller, { key: 'ArrowRight' });
+    expect(scroller.scrollLeft).toBe(4 * G.pitch);
+    expect(card(4)).toHaveFocus();
+    expect(card(4)).toHaveAttribute('tabindex', '0');
+    fireEvent.keyDown(scroller, { key: 'ArrowLeft' });
+    fireEvent.keyDown(scroller, { key: 'ArrowLeft' });
+    expect(scroller.scrollLeft).toBe(2 * G.pitch);
+    fireEvent.keyDown(scroller, { key: 'End' });
+    expect(scroller.scrollLeft).toBe(10 * G.pitch);
+    fireEvent.keyDown(scroller, { key: 'ArrowRight' });
+    expect(scroller.scrollLeft).toBe(10 * G.pitch);
+    fireEvent.keyDown(scroller, { key: 'Home' });
+    expect(scroller.scrollLeft).toBe(0);
+    expect(card(0)).toHaveFocus();
+    // other keys, and keys with a modifier, are the browser's
+    fireEvent.keyDown(scroller, { key: 'ArrowRight', metaKey: true });
+    fireEvent.keyDown(scroller, { key: 'a' });
+    expect(scroller.scrollLeft).toBe(0);
+  });
+
+  it('brings a side card to the middle when its title is clicked, instead of leaving the page', () => {
+    media.reduced = true;
+    const { scroller, card } = cards(mapAt(T2));
+    const link = within(card(2)).getByRole('link');
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    link.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(true);
+    expect(scroller.scrollLeft).toBe(2 * G.pitch);
+    // now in the middle, its link is the link's own: the carousel takes nothing
+    fireEvent.click(link);
+    expect(scroller.scrollLeft).toBe(2 * G.pitch);
+    // and the card it left is a side card now
+    fireEvent.click(within(card(3)).getByRole('link'));
+    expect(scroller.scrollLeft).toBe(3 * G.pitch);
+  });
+
+  it('gives every id it draws once in the document, even twice on a page, and every reference finds its id', () => {
+    const { container } = render(
+      <JourneyCardsArtProvider art={JOURNEY_CARDS_ART}>
+        <JourneyCards map={mapAt(T2)} from={null} direction={null} />
+        <JourneyCards map={mapAt(T1)} from={null} direction={null} />
+      </JourneyCardsArtProvider>,
+    );
+    const ids = [...container.querySelectorAll('[id]')].map((e) => e.id);
+    expect(ids.length).toBeGreaterThan(40);
+    expect(new Set(ids).size).toBe(ids.length);
+    const known = new Set(ids);
+    const refs = [...container.querySelectorAll('*')].flatMap((e) =>
+      [...e.attributes].flatMap((a) => [...a.value.matchAll(/url\(#([^)]+)\)/g)].map((m) => m[1] ?? '')),
+    );
+    expect(refs.length).toBeGreaterThan(50);
+    for (const ref of refs) expect(known.has(ref), ref).toBe(true);
+    // nothing the art could load or run
+    expect(container.querySelector('use, image, foreignObject, script, [href^="data:"]')).toBeNull();
+    expect(container.innerHTML).not.toMatch(/data:|javascript:/);
+  }, 120_000);
+
+  it('needs the art: under the provider, or as a prop', () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(() => render(<JourneyCards map={mapAt(T2)} from={null} direction={null} />)).toThrow(/WithJourneyCardsArt/);
+    quiet.mockRestore();
+    const { container } = render(<JourneyCards map={mapAt(T2)} from={null} direction={null} art={LIGHT} />);
+    expect(container.querySelectorAll('[data-card]')).toHaveLength(11);
+  });
+});
+
+describe('the pocket atlas’s first frame and its move (#736)', () => {
+  it('draws where the traveller was on the server, the same in the browser, which hydrates it without a change', async () => {
+    const el = (
+      <JourneyCardsArtProvider art={LIGHT}>
+        <JourneyCards map={mapAt(T2)} from={T1} direction="forward" />
+      </JourneyCardsArtProvider>
+    );
+    const html = renderToString(el);
+    const host = document.createElement('div');
+    // the server's markup, as the page receives it
+    host.innerHTML = html;
+    document.body.append(host);
+    const trav = host.querySelector<SVGElement>('[data-trav="s"]')!;
+    expect(trav.style.transform).toBe(stripTransform(T1.at));
+    expect(host.querySelector<HTMLElement>('[data-track]')!.style.transform).toBe(
+      `translateX(${String(-2 * G.pitch)}px)`,
+    );
+    expect(host.querySelector<HTMLElement>('[data-count="1"]')!.style.opacity).toBe('1');
+    expect(host.querySelector<HTMLElement>('[data-count="2"]')!.style.opacity).toBe('0');
+    expect(host.querySelector('[data-chip="done"][data-in="2"]')).toHaveStyle({ opacity: '0' });
+    expect(host.querySelector('[data-chip="now"][data-in="2"]')).toHaveStyle({ opacity: '1' });
+
+    const recoverable = vi.fn();
+    await act(async () => {
+      hydrateRoot(host, el, { onRecoverableError: recoverable });
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(recoverable).not.toHaveBeenCalled();
+    host.remove();
+  });
+
+  it('settles at once, and says so once, where the browser has no Web Animations', () => {
+    const { onSettled, card } = cards(mapAt(T2), T1);
+    expect(onSettled).toHaveBeenCalledTimes(1);
+    expect(card(3).querySelector('[data-chip="now"]')).toHaveStyle({ opacity: '1' });
+  });
+
+  it('plays the whole step forward, then says it settled once, leaving no animation behind but the idle breath', async () => {
+    withAnimations();
+    const { onSettled, rerender } = cards(mapAt(T2), T1);
+    const step = animations.filter((a) => a.id !== 'idle');
+    expect(step.length).toBeGreaterThan(50);
+    expect(onSettled).not.toHaveBeenCalled();
+    await finishAll();
+    expect(onSettled).toHaveBeenCalledTimes(1);
+    for (const a of step) expect(a.cancel).toHaveBeenCalled();
+    for (const a of step) expect(a.options.fill === 'forwards').toBe(false);
+    // then the gold ring breathes twice, 5 s in all, never for ever
+    const idle = animations.filter((a) => a.id === 'idle');
+    expect(idle.length).toBeGreaterThan(0);
+    for (const a of idle) {
+      expect(a.options.iterations).toBe(2);
+      expect(Number(a.options.duration) * Number(a.options.iterations)).toBeLessThanOrEqual(5000);
+    }
+    // a render with the same position moves nothing and says nothing again
+    rerender(
+      <JourneyCardsArtProvider art={LIGHT}>
+        <JourneyCards map={mapAt(T2)} from={T1} direction="forward" onSettled={onSettled} />
+      </JourneyCardsArtProvider>,
+    );
+    await finishAll();
+    expect(onSettled).toHaveBeenCalledTimes(1);
+  });
+
+  it('cross-fades in 240 ms for a person who asked for less motion, and settles once', async () => {
+    withAnimations();
+    media.reduced = true;
+    const { onSettled } = cards(mapAt(T2), T1);
+    const step = animations.filter((a) => a.id !== 'idle');
+    expect(step.length).toBeGreaterThan(0);
+    for (const a of step) expect(Number(a.options.duration) + (a.options.delay ?? 0)).toBeLessThanOrEqual(240);
+    await finishAll();
+    expect(onSettled).toHaveBeenCalledTimes(1);
+    // no idle life for less motion
+    expect(animations.filter((a) => a.id === 'idle')).toHaveLength(0);
+  });
+
+  it('cross-fades back to an earlier stop (a retake)', async () => {
+    withAnimations();
+    const onSettled = vi.fn();
+    render(
+      <JourneyCardsArtProvider art={LIGHT}>
+        <JourneyCards map={mapAt(T1)} from={T2} direction="back" onSettled={onSettled} />
+      </JourneyCardsArtProvider>,
+    );
+    const step = animations.filter((a) => a.id !== 'idle');
+    for (const a of step) expect(Number(a.options.duration) + (a.options.delay ?? 0)).toBeLessThanOrEqual(240);
+    await finishAll();
+    expect(onSettled).toHaveBeenCalledTimes(1);
+  });
+
+  it('jumps to the end at once, and settles once, when the cards aren’t the layout on screen', () => {
+    withAnimations();
+    media.wide = true;
+    const { onSettled, card } = cards(mapAt(T2), T1);
+    expect(animations).toHaveLength(0);
+    expect(onSettled).toHaveBeenCalledTimes(1);
+    expect(card(3).querySelector('[data-chip="now"]')).toHaveStyle({ opacity: '1' });
+  });
+
+  it('ends a step at once when the page is hidden', async () => {
+    withAnimations();
+    const { onSettled } = cards(mapAt(T2), T1);
+    expect(onSettled).not.toHaveBeenCalled();
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    Reflect.deleteProperty(document, 'hidden');
+    expect(onSettled).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancels everything it started when it goes', () => {
+    withAnimations();
+    const { unmount } = cards(mapAt(T2), T1);
+    const made = [...animations];
+    expect(made.length).toBeGreaterThan(0);
+    unmount();
+    for (const a of made) expect(a.cancel).toHaveBeenCalled();
+  });
+});
+
+describe('readyArt', () => {
+  it('renames the art’s ids and references for one instance and draws the card’s shapes, changing nothing given', () => {
+    const tree = [
+      {
+        tag: 'g' as const,
+        attrs: { id: 'jc-a', filter: 'url(#jc-blur)', 'clip-path': 'url(#other)' },
+        children: [{ tag: 'path' as const, attrs: { d: '@land', fill: 'url(#jc-a)' } }],
+      },
+      { tag: 'path' as const, attrs: { id: 'kept', d: '@nowhere' } },
+    ];
+    const ready = readyArt(tree, 'jcardX-', { land: 'M0 0H1V1Z' });
+    expect(ready[0]!.attrs).toEqual({ id: 'jcardX-a', filter: 'url(#jcardX-blur)', 'clip-path': 'url(#other)' });
+    expect(ready[0]!.children![0]!.attrs).toEqual({ d: 'M0 0H1V1Z', fill: 'url(#jcardX-a)' });
+    expect(ready[1]!.attrs).toEqual({ id: 'kept', d: '' });
+    expect(tree[0]!.attrs.id).toBe('jc-a');
+    expect(svgNodes(ready)).toHaveLength(3);
+  });
+});

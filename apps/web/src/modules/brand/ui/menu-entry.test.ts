@@ -15,7 +15,7 @@ describe('the person’s brand in the dashboard’s menus (#544, #565, #630)', (
   it('is the roadmap and the brand coach, then the My brand group in the founder’s order, each with its icon', () => {
     expect(MY_BRAND_GROUP).toBe('My brand');
     const { guides, places } = brandPlaces();
-    expect(guides.map((place) => place.label)).toEqual(['Roadmap', 'Brand coach']);
+    expect(guides.map((place) => place.label)).toEqual(['Journey', 'Brand coach']);
     expect(places.map((place) => place.label)).toEqual([
       'My Brand Book',
       'My Discovery',
@@ -43,7 +43,7 @@ describe('the person’s brand in the dashboard’s menus (#544, #565, #630)', (
 
   it('puts the roadmap, the brand book, the tests and the analyses in the phone’s bottom bar', () => {
     const { phoneBar } = brandPlaces();
-    expect(phoneBar.map((place) => place.label)).toEqual(['Roadmap', 'My Brand Book', 'My Discovery', 'My Analyses']);
+    expect(phoneBar.map((place) => place.label)).toEqual(['Journey', 'My Brand Book', 'My Discovery', 'My Analyses']);
     expect(phoneBar.map((place) => place.icon)).toEqual([
       Map20Regular,
       BookStar20Regular,

@@ -5,15 +5,17 @@ import { roadmapPageData } from '@/modules/brand/server/pages';
 import { BrandLoadError, BrandSkeleton } from '@/modules/brand/ui/brand-page';
 import { BrandGlanceCard } from '@/modules/brand/ui/glance';
 import { MyBrandBookSection } from '@/modules/brand/ui/brand-section';
+import { YourJourneyMap, hasJourneyMap } from '@/modules/brand/ui/journey';
 import { BrandRoadmap } from '@/modules/brand/ui/roadmap';
 import { SiteFooter, SiteHeader } from '@/shared/ui/site-chrome';
 
-export const metadata: Metadata = { title: 'Your brand roadmap', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: 'Your journey', robots: { index: false, follow: false } };
 
 /**
- * `/brand`: Your brand roadmap, the home after sign-in while the brand book is on (#565), in the dashboard's
- * brand-first menus: every step from the person's stored stage, their tests and analyses, and one button for the step
- * to do now; once the book is ready, the brand at a glance first (#566's card). Behind the `BRAND_BOOK` switch (the
+ * `/brand`: Your journey, the home after sign-in while the brand book is on (#565; Your brand roadmap until #736), in
+ * the dashboard's brand-first menus: the map, where the traveller stands at the next stop with its one button, moving
+ * from where this browser last saw it (#736); then every step from the person's stored stage, their tests and analyses;
+ * once the book is ready, the brand at a glance after the map (#566's card). Behind the `BRAND_BOOK` switch (the
  * proxy answers 404 while it is off) and a session (signed out, to sign in and back).
  */
 export default function BrandRoadmapPage() {
@@ -21,7 +23,7 @@ export default function BrandRoadmapPage() {
     <>
       <SiteHeader app />
       <MyBrandBookSection tab="roadmap">
-        <Suspense fallback={<BrandSkeleton label="Loading your brand roadmap" />}>
+        <Suspense fallback={<BrandSkeleton label="Loading your journey" />}>
           <Roadmap />
         </Suspense>
       </MyBrandBookSection>
@@ -37,8 +39,13 @@ async function Roadmap() {
       roadmap={page.data.roadmap}
       incomplete={page.data.incomplete}
       glance={glance && <BrandGlanceCard glance={glance} />}
+      journey={
+        hasJourneyMap(page.data.roadmap) ? (
+          <YourJourneyMap roadmap={page.data.roadmap} seen={page.data.seen} />
+        ) : undefined
+      }
     />
   ) : (
-    <BrandLoadError title="Your brand roadmap" message={page.message} />
+    <BrandLoadError title="Your journey" message={page.message} />
   );
 }

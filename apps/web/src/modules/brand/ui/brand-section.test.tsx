@@ -23,7 +23,7 @@ describe('MyBrandBookSection (#544, #565, #630)', () => {
     expect(screen.getByRole('main')).toContainElement(screen.getByRole('heading', { level: 1, name: 'Page' }));
     const sidebar = screen.getByRole('navigation', { name: 'Dashboard' });
     const links = within(sidebar).getAllByRole('link');
-    expect(links[0]).toHaveTextContent('Roadmap');
+    expect(links[0]).toHaveTextContent('Journey');
     expect(links[0]).toHaveAttribute('href', '/brand');
     expect(links[0]).toHaveAttribute('aria-current', 'page');
     // My brand is open; X's places are under X, inside My Channels, both closed (#676, #694).
@@ -33,7 +33,7 @@ describe('MyBrandBookSection (#544, #565, #630)', () => {
     expect(within(sidebar).getByRole('link', { name: 'Overview', hidden: true })).toHaveAttribute('href', '/dashboard');
     expect(within(sidebar).getByRole('link', { name: 'Overview', hidden: true })).not.toHaveAttribute('aria-current');
     const bar = screen.getByRole('navigation', { name: 'Dashboard, on a phone' });
-    expect(within(bar).getAllByRole('link')[0]).toHaveTextContent('Roadmap');
+    expect(within(bar).getAllByRole('link')[0]).toHaveTextContent('Journey');
   });
 
   it('shows My brand’s six places as tabs, in order, the coming ones marked (My Cloud open, #698), and the current one', () => {

@@ -72,12 +72,12 @@ export async function signUpConfirmed(page: Page, email: string, password = PASS
 }
 
 /**
- * Waits until a sign-in that asked for no page has landed home (#565): Your brand roadmap, signed in. The tests' build
+ * Waits until a sign-in that asked for no page has landed home (#565): Your journey, signed in. The tests' build
  * has the brand book on.
  */
 export async function expectRoadmap(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/brand$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Your brand roadmap' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Your journey' })).toBeVisible();
 }
 
 /** Waits until a new account has landed on the brand book's start, signed in (#544). */

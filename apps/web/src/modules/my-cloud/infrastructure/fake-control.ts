@@ -7,12 +7,14 @@ import type { TelegramMediaType } from '../domain/files';
 export const FAKE_TELEGRAM_CONTROL = '__xomoniFakeTelegram';
 
 /**
- * One message in the fake Saved Messages. Plain data, so Playwright can pass it through `addInitScript`. A `file`
- * without `name` is named as the real adapter names it (`fallbackName`); `date` is ISO 8601. Its bytes are `content`
- * (UTF-8) or `contentBase64` when set, and then its size is theirs; else `size` bytes (0 when unset) made up by
- * `sampleBytes`: a real file of its kind where the page can show one, else noise.
+ * One message in the fake Saved Messages. Plain data, so Playwright can pass it through `addInitScript`. Its `id` is
+ * its message id; unset, the fake numbers it (see `FakeTelegramControl.savedMessages`). A `file` without `name` is
+ * named as the real adapter names it (`fallbackName`); `date` is ISO 8601. Its bytes are `content` (UTF-8) or
+ * `contentBase64` when set, and then its size is theirs; else `size` bytes (0 when unset) made up by `sampleBytes`: a
+ * real file of its kind where the page can show one, else noise. A `document` named `FOLDER_INDEX_NAME` is the
+ * folder index (#702): its bytes are the index's text.
  */
-export type FakeMessage =
+export type FakeMessage = (
   | {
       kind: 'file';
       media: TelegramMediaType;
@@ -24,7 +26,8 @@ export type FakeMessage =
       contentBase64?: string;
     }
   | { kind: 'text' }
-  | { kind: 'sticker' | 'contact' | 'location' | 'poll' };
+  | { kind: 'sticker' | 'contact' | 'location' | 'poll' }
+) & { id?: number };
 
 /** A file message of the fake Saved Messages. */
 export type FakeFileMessage = Extract<FakeMessage, { kind: 'file' }>;
@@ -37,6 +40,9 @@ export type FakeDownloadFailure = FakeListFailure | 'not-found';
 
 /** How the fake's `uploadFile` fails: as `listFiles` can, or Telegram turns the file down (`refused`). */
 export type FakeUploadFailure = FakeListFailure | 'refused';
+
+/** How the fake's `saveFolderIndex` fails (#702): as `listFiles` can, or Telegram turns the index down (`refused`). */
+export type FakeFolderSaveFailure = FakeListFailure | 'refused';
 
 /**
  * What a test can make the fakes do. In the end-to-end tests it is `window.__xomoniFakeTelegram`, set before the page
@@ -57,28 +63,33 @@ export interface FakeTelegramControl {
   unreachable?: boolean;
   /**
    * Every session was ended from Telegram (Settings › Devices): `resume` says `session-ended`, and so do a connected
-   * cloud's files, downloads and uploads (at their next chunk or part when they have started).
+   * cloud's files, downloads and uploads (at their next chunk or part when they have started), and its folder index.
    */
   sessionsEnded?: boolean;
   /** Set by the fake while a QR code waits with `scan: 'manual'`: scans it. Removed once scanned or cancelled. */
   scanNow?: () => void;
   /**
-   * Saved Messages, newest first: the first message has the largest id (`savedMessages.length`), the last id 1.
-   * Takes precedence over `fileCount`. Unset with no `fileCount`: `FAKE_DEFAULT_SAVED_MESSAGES`.
+   * Saved Messages, newest first. A message's id is its `id`, else one more than the largest id of the messages after
+   * it, so with no `id` given the last has id 1 and the first `savedMessages.length`. Below `foldersSent` and
+   * `uploaded`, which are newer. Takes precedence over `fileCount`. Unset with no `fileCount`:
+   * `FAKE_DEFAULT_SAVED_MESSAGES`.
    */
   savedMessages?: FakeMessage[];
   /** Saved Messages of this many files and nothing else, from `fakeFiles` (deterministic, every kind in turn). */
   fileCount?: number;
   /**
-   * The next `listFiles` call fails so, once: the fake then deletes this field, so the page's *Try again* works. With
-   * `unreachable` set, every call fails as `network` instead.
+   * The next `listFiles` call fails so, once, or the next `filesById` call (a folder's files, #702): the fake then
+   * deletes this field, so the page's *Try again* works. With `unreachable` set, every call fails as `network` instead.
    */
   listFails?: FakeListFailure;
-  /** Every `listFiles` call fails so, until the test removes it. Takes precedence over `listFails`. */
+  /** Every `listFiles` and `filesById` call fails so, until the test removes it. Takes precedence over `listFails`. */
   listFailsAlways?: FakeListFailure;
-  /** Milliseconds each `listFiles` call waits before it answers, so a test can act while the files load. */
+  /** Milliseconds each `listFiles` and `filesById` call waits before it answers, so a test can act while files load. */
   listDelayMs?: number;
-  /** Ids of messages deleted from Saved Messages: no longer listed, and their download says `not-found`. */
+  /**
+   * Ids of messages deleted from Saved Messages: no longer listed, and their download says `not-found`. The fake adds
+   * the id of each folder index it replaces.
+   */
   deletedIds?: number[];
   /** Milliseconds the fake waits before each chunk of a download (64 KB), so a test can follow it or cancel. */
   downloadDelayMs?: number;
@@ -115,12 +126,45 @@ export interface FakeTelegramControl {
   uploads?: number;
   /**
    * Set by the fake: the files Telegram received, newest first, each a `document` message with the name and type it
-   * was sent under, its bytes in `contentBase64`, its `size` and the time it was sent (`date`). They are Saved Messages'
-   * newest, above `savedMessages` (each id one more than the largest before it), so the list shows them first and a
-   * download gives their bytes back. Kept only in the page's memory, as the rest of the controls: to keep them over a
-   * reload, as Telegram does, a test puts them at the top of `savedMessages` (`[...uploaded, ...savedMessages]`).
+   * was sent under, its bytes in `contentBase64`, its `size`, the time it was sent (`date`) and its `id`, one more
+   * than the largest before it, deleted ones counted. They are Saved Messages' newest, above `savedMessages`, so the
+   * list shows them first and a download gives their bytes back. Kept only in the page's memory, as the rest of the
+   * controls: to keep them over a reload, as Telegram does, a test puts them at the top of `savedMessages`
+   * (`[...uploaded, ...savedMessages]`), or gives `savedNow` as `savedMessages`.
    */
   uploaded?: FakeFileMessage[];
+  /**
+   * Set by the fake (#702): the folder indexes the page sent, newest first, each a `document` named
+   * `FOLDER_INDEX_NAME` of type `application/json`, with the index's text in `content`, the time it was sent (`date`)
+   * and its `id`, numbered as `uploaded`'s are. With `uploaded`, Saved Messages' newest messages. The index one
+   * replaces is deleted (its id put in `deletedIds`), but only while that message is still a folder index.
+   */
+  foldersSent?: FakeFileMessage[];
+  /**
+   * Set by the fake (#702): Saved Messages as they are now, newest first, each with its `id`, once a cloud connects
+   * and after each change the fake makes (a file uploaded, a folder index sent and the one it replaced deleted). A file
+   * keeps its bytes as given: `content` or `contentBase64` (an upload's bytes, an index's text), or a `size` whose
+   * bytes `sampleBytes` makes the same again. Kept only in the page's memory: to keep Saved Messages over a reload, or
+   * to open them in another browser, as Telegram does, a test gives this as `savedMessages`, and the ids, the bytes and
+   * the newest index are the same there.
+   */
+  savedNow?: FakeMessage[];
+  /** The next `loadFolderIndex` call fails so (#702), once: the fake then deletes this field. */
+  folderLoadFails?: FakeListFailure;
+  /** Every `loadFolderIndex` call fails so, until the test removes it. Takes precedence over `folderLoadFails`. */
+  folderLoadFailsAlways?: FakeListFailure;
+  /**
+   * The next `saveFolderIndex` call fails so (#702), once, sending and deleting nothing: the fake then deletes this
+   * field. An index that is empty or over `FOLDER_INDEX_MAX_BYTES` is refused first, as the real adapter refuses it.
+   */
+  folderSaveFails?: FakeFolderSaveFailure;
+  /** Every `saveFolderIndex` call fails so, until the test removes it. Takes precedence over `folderSaveFails`. */
+  folderSaveFailsAlways?: FakeFolderSaveFailure;
+  /**
+   * Milliseconds each `loadFolderIndex` and `saveFolderIndex` call waits before it answers (#702), so a test can act
+   * while the folders load or a change is kept.
+   */
+  folderDelayMs?: number;
   /**
    * What the fake folder picker hands over, from the browser's own private folder (the origin private file system):
    * `opfs` (default) its top, so `memori` is made there; `opfs-memori` a folder named `memori` there, used as it is;

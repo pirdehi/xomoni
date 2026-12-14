@@ -4,9 +4,12 @@
 import { PASSPHRASE_MAX, PASSPHRASE_MIN, type PassphraseProblem } from '../domain/envelope';
 import { UNLOCKS_PER_HOUR } from '../domain/limits';
 import { type FileKind, formatSize } from '../domain/files';
+import { FOLDERS_MAX, FOLDER_NAME_MAX, type FolderChangeProblem } from '../domain/folders';
 import { MEMORI_FOLDER, TEXT_PREVIEW_MAX } from '../domain/saving';
 import type {
   FileProblem,
+  FolderAsk,
+  FolderIndexProblem,
   MyCloudNotice,
   SaveProblem,
   UnlockFormProblem,
@@ -308,6 +311,15 @@ export const UPLOAD = {
   /** The live region while a file is sent, in steps of ten. */
   sendingStatus: (name: string, percent: number) => `Sending ${name}: ${String(percent)}%`,
   sent: 'Sent to your Saved Messages.',
+  /** A file uploaded in a folder (#702), sent and being put in it. */
+  placing: (folder: string) => `Sent to your Saved Messages. Putting it in ${folder}…`,
+  /** A file uploaded in a folder, sent and put in it. */
+  placed: (folder: string) => `Sent to your Saved Messages, in ${folder}.`,
+  /** A file uploaded in a folder, sent but not put in it: the folder gone, or Telegram's failure. */
+  notPlaced: (folder: string) =>
+    `Sent to your Saved Messages, but My Cloud couldn’t put it in ${folder}, so it’s at the top level. Use Move to to put it there.`,
+  /** The line beside *Upload files* while a folder is open: what is uploaded goes into it. */
+  intoFolder: (folder: string) => `Files you upload or drop here go into ${folder}.`,
   cancelled: 'Cancelled. Nothing was sent.',
   cancel: 'Cancel',
   /** *Cancel*'s accessible name, which starts with the word it shows. */
@@ -350,5 +362,138 @@ export function uploadFailureText(failure: UploadItemFailure): string {
       return 'Telegram refused this file, so it wasn’t sent.';
     case 'unreadable':
       return 'The browser couldn’t read this file from your computer, so it wasn’t sent. It may have been moved, changed or deleted.';
+  }
+}
+
+/** The person's folders (#702): one small file in their own Saved Messages, never on Xomoni's server. */
+export const FOLDERS = {
+  heading: 'Folders',
+  new: 'New folder',
+  loading: 'Reading your folders…',
+  /** No folder yet: the files are listed as before. */
+  none: 'No folders yet. Make one with New folder, then put files in it with Move to.',
+  /** How many files a folder holds, on its row. */
+  count: (count: number) => counted(count, 'file'),
+  /** A folder's row, which opens it: its name and how many files it holds. */
+  row: (name: string, count: number) => `${name}, ${counted(count, 'file')}`,
+  /** The button of a folder's menu, which shows no words: what it offers. */
+  actions: (name: string) => `Rename or delete ${name}`,
+  rename: 'Rename',
+  delete: 'Delete',
+  /** The way back from a folder (a breadcrumb), and its landmark's name. */
+  allFiles: 'All files',
+  where: 'Where you are in My Cloud',
+  empty: 'This folder is empty. Put files in it with Move to, or upload files while it is open.',
+  end: 'That’s all the files in this folder.',
+  /** The top level when every file read so far is in a folder. */
+  allInFolders: 'Every file listed so far is in a folder.',
+  move: 'Move to',
+  /** *Move to*'s accessible name, which starts with the words it shows. */
+  moveLabel: (name: string) => `Move to, ${name}`,
+  /** *Try again* on a move that failed: its accessible name, which starts with the words it shows. */
+  retryLabel: (name: string) => `Try again ${name}`,
+  topLevel: 'No folder (top level)',
+  newer:
+    'Your folders were changed by a newer version of Xomoni, so this page can’t show or change them. Reload the page to see them.',
+  loadNetwork:
+    'My Cloud couldn’t read your folders from Telegram, so every file is listed below. Check your internet connection and try again.',
+  loadFlood: (seconds: number) =>
+    `Telegram asks to wait ${waitText(seconds)} before My Cloud reads your folders. Until then, every file is listed below.`,
+  loadRefused: 'Telegram refused My Cloud’s folder file, so every file is listed below. Try again later.',
+  retry: 'Try again',
+  /** The live region inside a folder. */
+  listed: (count: number, name: string, end: boolean) =>
+    `${counted(count, 'file')} in ${name}.${end ? ' That’s all.' : ''}`,
+} as const;
+
+/** The dialogs that make, rename and delete a folder (#702). */
+export const FOLDER_DIALOG = {
+  createTitle: 'New folder',
+  renameTitle: (name: string) => `Rename ${name}`,
+  name: 'Name',
+  create: 'Create',
+  creating: 'Creating…',
+  rename: 'Rename',
+  renaming: 'Renaming…',
+  cancel: 'Cancel',
+  retry: 'Try again',
+  deleteTitle: (name: string) => `Delete ${name}?`,
+  deleteText: (count: number) =>
+    count === 0
+      ? 'The folder is empty. Deleting it deletes no file.'
+      : `Its ${counted(count, 'file')} stay${count === 1 ? 's' : ''} in your Saved Messages and go${count === 1 ? 'es' : ''} back to the top level of My Cloud. Deleting a folder never deletes a file.`,
+  delete: 'Delete folder',
+  deleting: 'Deleting…',
+} as const;
+
+/** Why a change to the folders was refused (#702), with nothing written. */
+export function folderProblemText(problem: FolderChangeProblem | 'full'): string {
+  switch (problem) {
+    case 'empty':
+      return 'The folder needs a name.';
+    case 'too-long':
+      return `A folder’s name can have up to ${String(FOLDER_NAME_MAX)} characters.`;
+    case 'taken':
+      return 'A folder of that name already exists.';
+    case 'gone':
+      return 'That folder is gone: it was deleted, perhaps on another device.';
+    case 'too-many':
+      return `You have ${String(FOLDERS_MAX)} folders, the most My Cloud keeps. Delete one to make another.`;
+    case 'full':
+      return 'My Cloud’s folder file is full. Delete a folder, or move files out of folders, to make room.';
+  }
+}
+
+/** Why a change to the folders failed (#702): Telegram's reason, and what the person can do. */
+export function folderFailureText(problem: FolderIndexProblem): string {
+  switch (problem.kind) {
+    case 'network':
+      return 'Telegram couldn’t be reached. Check your internet connection and try again.';
+    case 'flood':
+      return `Telegram asks to wait ${waitText(problem.waitSeconds)} before My Cloud changes your folders. Try again after that.`;
+    case 'refused':
+      return 'Telegram refused My Cloud’s folder file.';
+  }
+}
+
+/** A change under way, as the live region says it. */
+export function folderWorkingText(ask: FolderAsk): string {
+  switch (ask.kind) {
+    case 'create':
+      return `Making the folder ${ask.name}…`;
+    case 'rename':
+      return `Renaming ${ask.was} to ${ask.name}…`;
+    case 'delete':
+      return `Deleting the folder ${ask.name}…`;
+    case 'move':
+      return ask.to ? `Moving ${ask.file.name} to ${ask.to.name}…` : `Moving ${ask.file.name} to the top level…`;
+  }
+}
+
+/** A change kept, as the live region says it. */
+export function folderDoneText(ask: FolderAsk): string {
+  switch (ask.kind) {
+    case 'create':
+      return `Folder ${ask.name} made.`;
+    case 'rename':
+      return `Folder ${ask.was} renamed ${ask.name}.`;
+    case 'delete':
+      return `Folder ${ask.name} deleted. Its files are back at the top level.`;
+    case 'move':
+      return ask.to ? `${ask.file.name} moved to ${ask.to.name}.` : `${ask.file.name} moved to the top level.`;
+  }
+}
+
+/** A change that didn't happen, before its reason: what stayed as it was. */
+export function folderNotDoneText(ask: FolderAsk): string {
+  switch (ask.kind) {
+    case 'create':
+      return `The folder ${ask.name} wasn’t made.`;
+    case 'rename':
+      return `${ask.was} wasn’t renamed.`;
+    case 'delete':
+      return `${ask.name} wasn’t deleted.`;
+    case 'move':
+      return `${ask.file.name} wasn’t moved.`;
   }
 }

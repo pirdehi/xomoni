@@ -12,7 +12,10 @@
 // Locking, disconnecting or leaving cancels a save under way. Uploading (#701) sends the files the person chose or
 // dropped, one at a time and in order, each refused before a byte is sent when Telegram wouldn't take it; the files'
 // bytes stay in a ref, read from the disk only as they are sent. Locking, disconnecting or leaving cancels the file
-// being sent and lets go of those waiting.
+// being sent and lets go of those waiting. The person's folders (#702) are read beside the files, from the index in
+// their own Saved Messages: the top level hides the files in a folder, and reads on at once while a page shows few.
+// Changes go one at a time and in order, each on the newest index (`changeFolders`), so a change made on another
+// device, or in another tab, is kept; a file uploaded while a folder is open is moved into it once sent.
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 import {
   type SessionVault,
@@ -24,6 +27,7 @@ import {
   unlockAndResume,
 } from '../application/connect';
 import { readFilesPage } from '../application/files';
+import { changeFolders, loadFolders, readFolderFiles } from '../application/folders';
 import { currentFolder, folderAnswer, openCloudFile } from '../application/open-file';
 import { type UploadOutcome, uploadCloudFile } from '../application/upload';
 import type {
@@ -35,11 +39,19 @@ import type {
   TelegramConnector,
 } from '../application/ports';
 import type { CloudFile, FilesCursor } from '../domain/files';
+import { type Folder, folderName, newFolderId } from '../domain/folders';
 import type { MyCloudConnection } from '../domain/settings';
 import { uploadMaxBytes, uploadName } from '../domain/upload';
 import {
+  AUTO_READS_MAX,
+  type FilesState,
+  type FolderAsk,
+  type FoldersState,
   type MyCloudState,
   type UploadAdded,
+  fewShown,
+  folderById,
+  folderChangeOf,
   initialMyCloudState,
   myCloudReducer,
   uploadRefusal,
@@ -62,7 +74,7 @@ export interface MyCloudServices {
   device: DeviceDownload;
 }
 
-/** What the person chose or dropped to upload: a file, or a folder (refused: folders come with #702). */
+/** What the person chose or dropped to upload: a file, or a folder of their computer (refused: only files go). */
 export type UploadPick = { kind: 'file'; file: File } | { kind: 'folder'; name: string };
 
 /** What the page can do, step by step, and where it is. */
@@ -86,10 +98,16 @@ export interface MyCloudControls {
   /** After a failed disconnect: deletes the sealed copy again. */
   retryForget: () => Promise<void>;
   /**
-   * Reads the next page of files (*Show more*, the end of the list scrolled into view), or the same page again after
-   * it failed (*Try again*). Does nothing while a page is being read or once the last one is read.
+   * Reads the next page of files (*Show more*), or the same page again after it failed (*Try again*). Does nothing
+   * while a page is being read or once the last one is read.
    */
   moreFiles: () => Promise<void>;
+  /**
+   * The end of the list came into view: reads the next page as `moreFiles` does, except after `AUTO_READS_MAX` pages
+   * read on their own in a row, each showing few files at the top level as the others are in folders (#702). Then
+   * *Show more* reads on.
+   */
+  filesEndInView: () => void;
   /**
    * Opens `file` (*Open*): asks for the folder first when none is chosen, access is needed or `chooseFolder` says so
    * (*Choose folder* after a refusal), then saves it to `memori` and shows it. Call it straight from the click. Does
@@ -107,15 +125,42 @@ export interface MyCloudControls {
   /**
    * Uploads the files the person chose (*Upload files*) or dropped on the list, after those already waiting: each is
    * refused at once when it is empty, over the account's limit or a folder, else it waits its turn. One file is sent
-   * at a time. Does nothing unless connected.
+   * at a time. Chosen while folder `folder` is open (#702), each file is moved into it once sent. Does nothing unless
+   * connected.
    */
-  addUploads: (picks: readonly UploadPick[]) => void;
+  addUploads: (picks: readonly UploadPick[], folder?: Folder | null) => void;
   /** *Cancel* on file `id`: stops it while it is sent, or takes it from the line while it waits. Nothing of it stays. */
   cancelUpload: (id: number) => void;
   /** *Try again* on file `id` after it broke off or Telegram asked to wait: it waits its turn again. */
   retryUpload: (id: number) => void;
   /** Clears the uploads that are done (sent, refused, failed or cancelled) from the page. */
   clearUploads: () => void;
+  /** *Try again* after the folders couldn't be read (#702). */
+  retryFolders: () => void;
+  /** Opens folder `id` of My Cloud in the list (#702): its first page of files is read. */
+  openFolder: (id: string) => void;
+  /** Goes back from the folder open to all files. */
+  closeFolder: () => void;
+  /**
+   * Reads the next page of the open folder's files (*Show more*), or the same page again after it failed (*Try
+   * again*). Does nothing while a page is read or once the last one is.
+   */
+  moreFolderFiles: () => Promise<void>;
+  /**
+   * Makes a folder named `name` (*New folder*), on the newest index in Saved Messages. Resolves true once it is kept;
+   * false when refused or failed (said in `folderWork`), or when another change is under way.
+   */
+  createFolder: (name: string) => Promise<boolean>;
+  /** Renames `folder` to `name`. Resolves as `createFolder` does. */
+  renameFolder: (folder: Folder, name: string) => Promise<boolean>;
+  /** Deletes `folder`: its files go back to the top level, and stay in Saved Messages. Resolves as `createFolder`. */
+  deleteFolder: (folder: Folder) => Promise<boolean>;
+  /** *Move to*: moves `file` into `to`, or back to the top level (null). Resolves as `createFolder` does. */
+  moveFile: (file: CloudFile, to: Folder | null) => Promise<boolean>;
+  /** *Try again* on the last change after it failed: the same change, so a folder made twice is one folder. */
+  retryFolderWork: () => Promise<boolean>;
+  /** Puts away what the last change said, once it is no longer under way: its dialog closed. */
+  clearFolderWork: () => void;
 }
 
 /** The connection this page has open, and whether its session is kept (so leaving closes it rather than ending it). */
@@ -136,11 +181,29 @@ function freshReading(): FilesReading {
   return { next: null, done: false, reading: false };
 }
 
-/** A file to send: its bytes, read from the disk only as they are sent, and its own name. */
+/** A file to send: its bytes, read from the disk only as they are sent, its own name, and the folder it goes into. */
 interface UploadJob {
   readonly id: number;
   readonly file: Blob;
   readonly name: string;
+  readonly folder: Folder | null;
+}
+
+/**
+ * The folder open in the list (#702): its id, its files' ids as the index held them when it was opened, and where
+ * their reading is. Replaced when another folder opens, so a page that arrives late is let go of.
+ */
+interface FolderReading {
+  readonly id: string;
+  readonly ids: readonly number[];
+  next: FilesCursor;
+  done: boolean;
+  reading: boolean;
+}
+
+/** `task` after the changes before it, whatever they came to: the changes to the folders go one at a time. */
+function afterChanges(changes: Promise<void>, task: () => Promise<void>): Promise<void> {
+  return changes.then(task).catch(() => undefined);
 }
 
 /**
@@ -233,6 +296,16 @@ export function useMyCloud({
   // The files to upload, replaced when the page lets go; and the next upload's id, new for each file on the page.
   const uploads = useRef<UploadQueue>(freshUploads());
   const uploadIds = useRef(0);
+  // The folder open in the list, and the reading of its files.
+  const folderReading = useRef<FolderReading | null>(null);
+  // The changes to the folders, one at a time and in order: the person's, and the moves of files uploaded in a folder.
+  const changes = useRef<Promise<void>>(Promise.resolve());
+  // True while the person's change is under way: one at a time.
+  const changing = useRef(false);
+  // Pages read on their own in a row, while each showed few files at the top level; a read the person asks for resets.
+  const autoReads = useRef(0);
+  // The files and folders as last shown, for a read the end of the list asks for.
+  const shown = useRef<{ files: FilesState; folders: FoldersState } | null>(null);
 
   const loadConnector = useCallback(async () => {
     connector.current ??= services.loadConnector().catch(() => null);
@@ -255,9 +328,21 @@ export function useMyCloud({
     saving.current = null;
     uploads.current.sending?.controller.abort();
     uploads.current = freshUploads();
+    folderReading.current = null;
+    changes.current = Promise.resolve();
+    changing.current = false;
+    autoReads.current = 0;
   }, []);
 
-  const moreFiles = useCallback(async () => {
+  /** The connection lets go after Telegram ended the session, and the sealed copy, which opens nothing now, goes. */
+  const sessionEnded = useCallback(async () => {
+    letGo();
+    await forgetSealedCopy(services.vault);
+    dispatch({ type: 'session-ended' });
+  }, [letGo, services]);
+
+  /** Reads the next page of files, or the same page again after it failed. */
+  const readMoreFiles = useCallback(async () => {
     const current = open.current;
     const files = reading.current;
     if (!current || files.reading || files.done) return;
@@ -273,11 +358,49 @@ export function useMyCloud({
       dispatch({ type: 'files-page', page: outcome.page });
     } else if (outcome.failure.kind === 'session-ended') {
       // As when unlocking finds it ended: the connection is let go of and the sealed copy deleted, as it opens nothing.
-      letGo();
-      await forgetSealedCopy(services.vault);
-      dispatch({ type: 'session-ended' });
+      await sessionEnded();
     } else dispatch({ type: 'files-failed', problem: outcome.failure });
-  }, [letGo, services]);
+  }, [sessionEnded]);
+
+  const moreFiles = useCallback(() => {
+    autoReads.current = 0;
+    return readMoreFiles();
+  }, [readMoreFiles]);
+
+  /**
+   * Reads the next page without the person asking, with `files` and `folders` as shown: counted while the page before
+   * showed few files at the top level, and not past `AUTO_READS_MAX` in a row.
+   */
+  const readOn = useCallback(
+    (files: FilesState, folders: FoldersState) => {
+      const read = reading.current;
+      if (!open.current || read.reading || read.done) return;
+      if (fewShown(files, folders)) {
+        if (autoReads.current >= AUTO_READS_MAX) return;
+        autoReads.current += 1;
+      } else autoReads.current = 0;
+      void readMoreFiles();
+    },
+    [readMoreFiles],
+  );
+
+  const filesEndInView = useCallback(() => {
+    if (shown.current) readOn(shown.current.files, shown.current.folders);
+  }, [readOn]);
+
+  /** Reads the person's folders (#702): after unlocking, beside the files, and on *Try again*. */
+  const readFolders = useCallback(async () => {
+    const current = open.current;
+    if (!current) return;
+    const run = generation.current;
+    dispatch({ type: 'folders-start' });
+    const outcome = await loadFolders(current.cloud);
+    if (run !== generation.current) return;
+    if (outcome.kind === 'ready') dispatch({ type: 'folders-ready', index: outcome.index });
+    else if (outcome.kind === 'newer') dispatch({ type: 'folders-newer' });
+    else if (outcome.failure.kind === 'session-ended') await sessionEnded();
+    else dispatch({ type: 'folders-failed', problem: outcome.failure });
+  }, [sessionEnded]);
 
   const connect = useCallback(() => {
     letGo();
@@ -349,10 +472,11 @@ export function useMyCloud({
         current.kept = true;
         dispatch({ type: 'saved' });
         void moreFiles();
+        void readFolders();
         void premiumOf(uploads.current, current.cloud);
       } else dispatch({ type: 'save-failed', problem: outcome.problem });
     },
-    [moreFiles, services, userId],
+    [moreFiles, readFolders, services, userId],
   );
 
   const unlock = useCallback(
@@ -374,10 +498,11 @@ export function useMyCloud({
         open.current = { cloud: outcome.cloud, kept: true };
         dispatch({ type: 'unlocked' });
         void moreFiles();
+        void readFolders();
         void premiumOf(uploads.current, outcome.cloud);
       } else dispatch({ type: 'unlock-failed', problem: outcome.problem });
     },
-    [loadConnector, moreFiles, services, userId],
+    [loadConnector, moreFiles, readFolders, services, userId],
   );
 
   const lock = useCallback(() => {
@@ -396,6 +521,9 @@ export function useMyCloud({
     saving.current = null;
     uploads.current.sending?.controller.abort();
     uploads.current = freshUploads();
+    folderReading.current = null;
+    changes.current = Promise.resolve();
+    changing.current = false;
     dispatch({ type: 'disconnect-start' });
     const outcome = await disconnectCloud(services.vault, current.cloud);
     loggedOut.current = outcome.loggedOut;
@@ -409,13 +537,65 @@ export function useMyCloud({
   }, [services]);
 
   const memori = state.view.step === 'connected' ? state.view.open.memori : null;
+  const folders = state.view.step === 'connected' ? state.view.folders : null;
+  const folderWork = state.view.step === 'connected' ? state.view.folderWork : null;
 
-  /** The connection lets go after Telegram ended the session, and the sealed copy, which opens nothing now, goes. */
-  const sessionEnded = useCallback(async () => {
-    letGo();
-    await forgetSealedCopy(services.vault);
-    dispatch({ type: 'session-ended' });
-  }, [letGo, services]);
+  /**
+   * Moves file `fileId`, just sent as upload `id`, into `folder`, after the changes before it: the index the change
+   * came to is shown, with any other device's changes, and the upload says whether the file is there or stayed at the
+   * top level (the folder gone, or Telegram's failure).
+   */
+  const placeUpload = useCallback(
+    (cloud: TelegramCloud, id: number, fileId: number, folder: string) => {
+      const run = generation.current;
+      changes.current = afterChanges(changes.current, async () => {
+        if (run !== generation.current) return;
+        const outcome = await changeFolders(cloud, { kind: 'move', files: [fileId], to: folder });
+        if (run !== generation.current) return;
+        if (outcome.kind === 'failed') {
+          if (outcome.failure.kind === 'session-ended') await sessionEnded();
+          else dispatch({ type: 'upload-placed', id, moved: false });
+          return;
+        }
+        if (outcome.kind === 'changed') dispatch({ type: 'folders-ready', index: outcome.index });
+        else if (outcome.problem === 'newer') dispatch({ type: 'folders-newer' });
+        else dispatch({ type: 'folders-ready', index: outcome.index });
+        dispatch({ type: 'upload-placed', id, moved: outcome.kind === 'changed' });
+      });
+    },
+    [sessionEnded],
+  );
+
+  /**
+   * Makes the person's change `ask`, after the changes before it, and says what it came to; one at a time. Resolves
+   * true once it is kept.
+   */
+  const changeFoldersFor = useCallback(
+    (ask: FolderAsk): Promise<boolean> => {
+      const current = open.current;
+      if (!current?.kept || folders?.kind !== 'ready' || changing.current) return Promise.resolve(false);
+      changing.current = true;
+      const run = generation.current;
+      dispatch({ type: 'folder-work-start', ask });
+      let kept = false;
+      changes.current = afterChanges(changes.current, async () => {
+        if (run !== generation.current) return;
+        const outcome = await changeFolders(current.cloud, folderChangeOf(ask));
+        if (run !== generation.current) return;
+        changing.current = false;
+        if (outcome.kind === 'changed') {
+          kept = true;
+          dispatch({ type: 'folder-work-done', index: outcome.index });
+        } else if (outcome.kind === 'refused') {
+          if (outcome.problem === 'newer') dispatch({ type: 'folders-newer' });
+          else dispatch({ type: 'folder-work-refused', problem: outcome.problem, index: outcome.index });
+        } else if (outcome.failure.kind === 'session-ended') await sessionEnded();
+        else dispatch({ type: 'folder-work-failed', problem: outcome.failure });
+      });
+      return changes.current.then(() => kept);
+    },
+    [folders, sessionEnded],
+  );
 
   /** Asks for the folder with `asking` (already called, in the click) and says what the browser has now. */
   const askFolder = useCallback((asking: Promise<MemoriState>) => {
@@ -532,8 +712,11 @@ export function useMyCloud({
         return null;
       }
       queue.jobs.delete(id);
-      if (outcome.kind === 'sent') dispatch({ type: 'upload-sent', id, file: outcome.file });
-      else if (outcome.kind === 'cancelled') dispatch({ type: 'upload-cancelled', id });
+      if (outcome.kind === 'sent') {
+        dispatch({ type: 'upload-sent', id, file: outcome.file });
+        // Into the folder it was uploaded in, without holding up the next file.
+        if (job.folder !== null) placeUpload(cloud, id, outcome.file.id, job.folder.id);
+      } else if (outcome.kind === 'cancelled') dispatch({ type: 'upload-cancelled', id });
       else {
         const { refusal } = outcome;
         dispatch({
@@ -544,7 +727,7 @@ export function useMyCloud({
       }
       return null;
     },
-    [sessionEnded],
+    [placeUpload, sessionEnded],
   );
 
   /** Sends the files waiting in `queue`, one at a time and in order, until none is left or the page lets go of them. */
@@ -566,7 +749,7 @@ export function useMyCloud({
   );
 
   const addUploads = useCallback(
-    (picks: readonly UploadPick[]) => {
+    (picks: readonly UploadPick[], folder: Folder | null = null) => {
       const current = open.current;
       if (!current?.kept || picks.length === 0) return;
       const queue = uploads.current;
@@ -577,10 +760,16 @@ export function useMyCloud({
         const { file } = pick;
         const refusal = uploadRefusal(file.size, queue.premium);
         if (!refusal) {
-          queue.jobs.set(id, { id, file, name: file.name });
+          queue.jobs.set(id, { id, file, name: file.name, folder });
           queue.waiting.push(id);
         }
-        return { id, name: uploadName(file.name), size: file.size, refusal };
+        return {
+          id,
+          name: uploadName(file.name),
+          size: file.size,
+          refusal,
+          folder: folder && { id: folder.id, name: folder.name },
+        };
       });
       dispatch({ type: 'uploads-added', items });
       void sendUploads(queue, current.cloud);
@@ -622,6 +811,88 @@ export function useMyCloud({
     dispatch({ type: 'uploads-cleared' });
   }, []);
 
+  const retryFolders = useCallback(() => {
+    if (folders?.kind === 'failed') void readFolders();
+  }, [folders, readFolders]);
+
+  const moreFolderFiles = useCallback(async () => {
+    const current = open.current;
+    const folder = folderReading.current;
+    if (!current || !folder || folder.reading || folder.done) return;
+    const run = generation.current;
+    folder.reading = true;
+    dispatch({ type: 'folder-files-start', id: folder.id });
+    const outcome = await readFolderFiles(current.cloud, folder.ids, folder.next);
+    folder.reading = false;
+    if (run !== generation.current || folder !== folderReading.current) return;
+    if (outcome.ok) {
+      folder.next = outcome.page.next;
+      folder.done = outcome.page.next === null;
+      dispatch({ type: 'folder-files-page', id: folder.id, page: outcome.page });
+    } else if (outcome.failure.kind === 'session-ended') await sessionEnded();
+    else dispatch({ type: 'folder-files-failed', id: folder.id, problem: outcome.failure });
+  }, [sessionEnded]);
+
+  const openFolder = useCallback(
+    (id: string) => {
+      const folder = folders ? folderById(folders, id) : null;
+      if (!open.current || !folder) return;
+      folderReading.current = { id, ids: folder.files, next: null, done: false, reading: false };
+      dispatch({ type: 'folder-open', id });
+      void moreFolderFiles();
+    },
+    [folders, moreFolderFiles],
+  );
+
+  const closeFolder = useCallback(() => {
+    folderReading.current = null;
+    dispatch({ type: 'folder-closed' });
+  }, []);
+
+  const createFolder = useCallback(
+    (name: string) =>
+      changeFoldersFor({
+        kind: 'create',
+        id: newFolderId(crypto.getRandomValues(new Uint8Array(12))),
+        name: folderName(name),
+      }),
+    [changeFoldersFor],
+  );
+
+  const renameFolder = useCallback(
+    (folder: Folder, name: string) =>
+      changeFoldersFor({ kind: 'rename', id: folder.id, was: folder.name, name: folderName(name) }),
+    [changeFoldersFor],
+  );
+
+  const deleteFolder = useCallback(
+    (folder: Folder) => changeFoldersFor({ kind: 'delete', id: folder.id, name: folder.name }),
+    [changeFoldersFor],
+  );
+
+  const moveFile = useCallback(
+    (file: CloudFile, to: Folder | null) =>
+      changeFoldersFor({ kind: 'move', file, to: to ? { id: to.id, name: to.name } : null }),
+    [changeFoldersFor],
+  );
+
+  const retryFolderWork = useCallback(
+    () => (folderWork?.status.kind === 'failed' ? changeFoldersFor(folderWork.ask) : Promise.resolve(false)),
+    [changeFoldersFor, folderWork],
+  );
+
+  const clearFolderWork = useCallback(() => {
+    dispatch({ type: 'folder-work-cleared' });
+  }, []);
+
+  // At the top level, a page whose files are mostly in folders shows few: the next is read at once, a few in a row.
+  const files = state.view.step === 'connected' ? state.view.files : null;
+  const atTopLevel = state.view.step === 'connected' && state.view.inFolder === null;
+  useEffect(() => {
+    shown.current = files && folders ? { files, folders } : null;
+    if (files && folders && atTopLevel && fewShown(files, folders)) readOn(files, folders);
+  }, [atTopLevel, files, folders, readOn]);
+
   // Once connected, the folder this browser remembers, if any: until it is known, *Open* waits.
   const connectedNow = state.view.step === 'connected';
   useEffect(() => {
@@ -657,6 +928,7 @@ export function useMyCloud({
     disconnect,
     retryForget,
     moreFiles,
+    filesEndInView,
     openFile,
     cancelOpen,
     closeViewer,
@@ -666,5 +938,15 @@ export function useMyCloud({
     cancelUpload,
     retryUpload,
     clearUploads,
+    retryFolders,
+    openFolder,
+    closeFolder,
+    moreFolderFiles,
+    createFolder,
+    renameFolder,
+    deleteFolder,
+    moveFile,
+    retryFolderWork,
+    clearFolderWork,
   };
 }

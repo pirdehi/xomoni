@@ -1,16 +1,28 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { InputMedia, Long, MtArgumentError, tl, type ITelegramClient, type UploadedFile } from '@mtcute/core';
+import {
+  InputMedia,
+  Long,
+  MtArgumentError,
+  SearchFilters,
+  tl,
+  type ITelegramClient,
+  type UploadedFile,
+} from '@mtcute/core';
 import * as mtcuteMethods from '@mtcute/core/methods.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { QrSignInHandlers } from '../application/ports';
 import { FILES_PER_PAGE, FOLDER_INDEX_NAME, ListFilesError, type CloudFile } from '../domain/files';
+import { FOLDER_INDEX_CAPTION, FOLDER_INDEX_MAX_BYTES, FolderError, type FolderFailure } from '../domain/folders';
 import { SaveError } from '../domain/saving';
 import { UPLOAD_PART_BYTES, UploadError } from '../domain/upload';
 import { HISTORY_PAGE, HISTORY_REQUESTS_PER_CALL } from './files-paging';
 import {
   DOWNLOAD_STALL_MS,
+  FILES_BY_ID_REQUEST,
   FLOOD_WAIT_MAX_SECONDS,
+  INDEX_SEARCH_LIMIT,
+  INDEX_SEARCH_REQUESTS,
   RESUME_TIMEOUT_MS,
   UPLOAD_STALL_MS,
   mtcuteConnector,
@@ -28,8 +40,17 @@ const h = vi.hoisted(() => {
     premium: boolean;
   };
 
-  /** A message as the adapter reads it from mtcute: id, date and media (or null for text). */
-  type FakeMessage = { id: number; date: Date; media: Record<string, unknown> | null };
+  /** The chat of a message as mtcute gives it: Saved Messages is the person's own user (`isSelf`). */
+  type FakeChat = { type: 'user' | 'chat'; isSelf?: boolean };
+
+  /**
+   * A message as the adapter reads it from mtcute: id, date, media (or null for text), and its chat, which only the
+   * folder index's lookups read. A fake document's `bytes` are what `downloadAsBuffer` gives for it.
+   */
+  type FakeMessage = { id: number; date: Date; media: Record<string, unknown> | null; chat?: FakeChat };
+
+  /** A page of search results as mtcute gives it: the messages, newest first, the last one's id as `next`. */
+  type SearchPage = FakeMessage[] & { total: number; next?: number };
 
   /** What one `downloadAsIterable` call does. */
   type DownloadScript = {
@@ -74,6 +95,14 @@ const h = vi.hoisted(() => {
 
   /** When the fake Telegram makes a message. */
   const SENT_AT = new Date('2026-12-14T10:00:00Z');
+
+  /** The chat of every message the fake Telegram makes: the person's own, Saved Messages. */
+  const SELF: FakeChat = { type: 'user', isSelf: true };
+
+  /** `messages` as a page of search results. */
+  function pageOf(messages: FakeMessage[]): SearchPage {
+    return Object.assign([...messages], { total: messages.length, next: messages.at(-1)?.id });
+  }
 
   /** The bytes of a fake file from `offset`, the same whichever call reads them. */
   function bytes(offset: number, length: number): Uint8Array<ArrayBuffer> {
@@ -177,14 +206,49 @@ const h = vi.hoisted(() => {
       return below.slice(0, params.limit);
     }
 
-    async getMessages(peer: unknown, id: number) {
+    async getMessages(peer: unknown, id: number | number[]) {
       this.calls.push('getMessages');
       state.messageCalls.push({ peer, id });
       const next = state.messageErrors.shift();
       if (next === 'hang') return new Promise<never>(() => undefined);
       if (next) throw next;
       // mtcute answers null for a message that is gone (or of another chat).
-      return [state.history.find((message) => message.id === id) ?? null];
+      return (Array.isArray(id) ? id : [id]).map(
+        (each) => state.history.find((message) => message.id === each) ?? null,
+      );
+    }
+
+    /**
+     * Telegram's search as the adapter uses it: the next scripted page, else the documents of `history` whose name
+     * holds the query (any case), older than `offset`, newest first, at most `limit`.
+     */
+    async searchMessages(params: { query?: string; offset?: number; limit?: number }) {
+      this.calls.push('searchMessages');
+      state.searchCalls.push(params);
+      const error = state.searchErrors.shift();
+      if (error) throw error;
+      const scripted = state.searchPages.shift();
+      if (scripted) return pageOf(scripted);
+      const query = (params.query ?? '').toLowerCase();
+      const offset = params.offset ?? 0;
+      const found = state.history.filter((message) => {
+        const name = message.media?.fileName;
+        return (
+          message.media?.type === 'document' &&
+          typeof name === 'string' &&
+          name.toLowerCase().includes(query) &&
+          (offset === 0 || message.id < offset)
+        );
+      });
+      return pageOf(found.slice(0, params.limit ?? 100));
+    }
+
+    async downloadAsBuffer(media: { bytes?: Uint8Array }, params: unknown) {
+      this.calls.push('downloadAsBuffer');
+      state.bufferCalls.push({ media, params });
+      const error = state.bufferErrors.shift();
+      if (error) throw error;
+      return media.bytes ?? new Uint8Array();
     }
 
     downloadAsIterable(media: unknown, params: { offset?: number; abortSignal?: AbortSignal; stallTimeout?: number }) {
@@ -250,20 +314,36 @@ const h = vi.hoisted(() => {
         await script.gate;
         if (script.error) throw script.error;
       }
-      const media = args[1] as { fileName?: string; file: { size: number; mime: string } };
+      const media = args[1] as {
+        fileName?: string;
+        fileMime?: string;
+        file: { size: number; mime: string } | Uint8Array;
+      };
+      // An uploaded file (`uploadFile`), or bytes that mtcute uploads itself (the folder index).
+      const { file } = media;
       const message: FakeMessage = {
-        id: Math.max(0, ...state.history.map((each) => each.id)) + 1,
+        id: Math.max(0, state.lastId, ...state.history.map((each) => each.id)) + 1,
         date: SENT_AT,
+        chat: SELF,
         media:
           script && 'media' in script
             ? script.media
-            : {
-                type: 'document',
-                fileName: media.fileName ?? null,
-                mimeType: media.file.mime,
-                fileSize: media.file.size,
-              },
+            : file instanceof Uint8Array
+              ? {
+                  type: 'document',
+                  fileName: media.fileName ?? null,
+                  mimeType: media.fileMime,
+                  fileSize: file.length,
+                  bytes: file,
+                }
+              : {
+                  type: 'document',
+                  fileName: media.fileName ?? null,
+                  mimeType: file.mime,
+                  fileSize: file.size,
+                },
       };
+      state.lastId = message.id;
       state.history.unshift(message);
       return message;
     }
@@ -271,6 +351,8 @@ const h = vi.hoisted(() => {
     async deleteMessagesById(peer: unknown, ids: number[]) {
       this.calls.push('deleteMessagesById');
       state.deleteCalls.push({ peer, ids });
+      const error = state.deleteErrors.shift();
+      if (error) throw error;
       state.history = state.history.filter((message) => !ids.includes(message.id));
     }
 
@@ -292,7 +374,17 @@ const h = vi.hoisted(() => {
     historyCalls: [] as { peer: unknown; offsetId: number; limit: number }[],
     /** What the next `getMessages` calls do instead of answering, in order: throw, or never answer. */
     messageErrors: [] as (Error | 'hang')[],
-    messageCalls: [] as { peer: unknown; id: number }[],
+    messageCalls: [] as { peer: unknown; id: number | number[] }[],
+    /** Errors the next searches throw, in order. */
+    searchErrors: [] as Error[],
+    /** What the next searches answer, in order, whatever they ask; with none left, a search reads `history`. */
+    searchPages: [] as FakeMessage[][],
+    searchCalls: [] as { query?: string; offset?: number; limit?: number }[],
+    /** Errors the next `downloadAsBuffer` calls throw, in order. */
+    bufferErrors: [] as Error[],
+    bufferCalls: [] as { media: unknown; params: unknown }[],
+    /** The id of the last message the fake Telegram made: a new one gets a higher id, even after a delete. */
+    lastId: 0,
     /** What the next `downloadAsIterable` calls do, in order; with none left, a call yields nothing. */
     downloads: [] as DownloadScript[],
     downloadCalls: [] as { media: unknown; offset: number; abortSignal?: AbortSignal; stallTimeout?: number }[],
@@ -307,6 +399,8 @@ const h = vi.hoisted(() => {
     sends: [] as SendScript[],
     sendCalls: [] as unknown[][],
     deleteCalls: [] as { peer: unknown; ids: number[] }[],
+    /** Errors the next deletes throw, in order. */
+    deleteErrors: [] as Error[],
     reset() {
       state.clients.length = 0;
       state.history = [];
@@ -314,6 +408,12 @@ const h = vi.hoisted(() => {
       state.historyCalls = [];
       state.messageErrors = [];
       state.messageCalls = [];
+      state.searchErrors = [];
+      state.searchPages = [];
+      state.searchCalls = [];
+      state.bufferErrors = [];
+      state.bufferCalls = [];
+      state.lastId = 0;
       state.downloads = [];
       state.downloadCalls = [];
       state.partsClosed = 0;
@@ -323,6 +423,7 @@ const h = vi.hoisted(() => {
       state.sends = [];
       state.sendCalls = [];
       state.deleteCalls = [];
+      state.deleteErrors = [];
       state.script = { signIn: 'success', getMe: 'ok', importFails: false, logOutFails: false, premium: false };
     },
   };
@@ -331,7 +432,7 @@ const h = vi.hoisted(() => {
       super(420, 'FLOOD_WAIT_%d');
     }
   }
-  return { state, FakeBase, FakeClient, FakeStorage, FloodError, bytes };
+  return { state, FakeBase, FakeClient, FakeStorage, FloodError, SELF, bytes };
 });
 
 vi.mock('@mtcute/web', async () => {
@@ -343,6 +444,7 @@ vi.mock('@mtcute/web', async () => {
     MemoryStorage: h.FakeStorage,
     InputMedia: core.InputMedia,
     MtArgumentError: core.MtArgumentError,
+    SearchFilters: core.SearchFilters,
   };
 });
 
@@ -1557,6 +1659,610 @@ describe('mtcuteConnector: uploadFile', () => {
   });
 });
 
+describe('mtcuteConnector: the folder index', () => {
+  const DATE = new Date('2026-12-14T09:05:00Z');
+  /** An index with a Persian name, a half-space and an emoji: read back byte for byte. */
+  const INDEX =
+    '{"app":"xomoni-my-cloud","version":1,"folders":[{"id":"f00000000001","name":"گزارش\u200Cها 📁","files":[3]}]}';
+  const OLDER = '{"app":"xomoni-my-cloud","version":1,"folders":[]}';
+  const MAX = FOLDER_INDEX_MAX_BYTES;
+  const utf8 = (text: string) => new TextEncoder().encode(text);
+
+  type Chat = { type: 'user' | 'chat'; isSelf?: boolean };
+
+  /** A message of Saved Messages holding a file: by default the folder index, holding `INDEX`. */
+  function saved(
+    id: number,
+    options: {
+      name?: string | null;
+      bytes?: Uint8Array;
+      size?: number;
+      noSize?: boolean;
+      type?: string;
+      chat?: Chat;
+    } = {},
+  ) {
+    const bytes = options.bytes ?? utf8(INDEX);
+    return {
+      id,
+      date: DATE,
+      chat: options.chat ?? h.SELF,
+      media: {
+        type: options.type ?? 'document',
+        fileName: options.name === undefined ? FOLDER_INDEX_NAME : options.name,
+        mimeType: 'application/json',
+        fileSize: options.noSize ? undefined : (options.size ?? bytes.length),
+        bytes,
+      },
+    };
+  }
+
+  async function cloud(sleep = vi.fn((_ms: number) => Promise.resolve())) {
+    const result = await mtcuteConnector(SETTINGS, { sleep }).resume('s');
+    if (!result.ok) throw new Error('resume failed');
+    return { folders: result.cloud, sleep };
+  }
+
+  /** The failure a call rejected with, checking it is a `FolderError`. */
+  function failureOf(error: unknown) {
+    expect(error).toBeInstanceOf(FolderError);
+    return (error as FolderError).failure;
+  }
+
+  const rpc = (code: number, text: string) => new h.state.RpcLikeError(code, text);
+  /** An error as mtcute makes it from Telegram's answer. */
+  const telegram = (code: number, message: string) => tl.RpcError.fromTl({ errorCode: code, errorMessage: message });
+  const ids = () => state.history.map((message) => message.id);
+
+  describe('loadFolderIndex', () => {
+    it('searches Saved Messages alone for documents by the index’s exact name, and reads the newest', async () => {
+      state.history = [
+        saved(30),
+        saved(25, { name: `${FOLDER_INDEX_NAME}.bak`, bytes: utf8('backup') }),
+        saved(20, { bytes: utf8(OLDER) }),
+      ];
+      const { folders } = await cloud();
+      await expect(folders.loadFolderIndex()).resolves.toEqual({ id: 30, text: INDEX });
+      expect(state.searchCalls).toEqual([
+        {
+          chatId: 'me',
+          query: FOLDER_INDEX_NAME,
+          filter: { _: 'inputMessagesFilterDocument' },
+          offset: 0,
+          limit: INDEX_SEARCH_LIMIT,
+        },
+      ]);
+      expect(state.bufferCalls).toEqual([
+        { media: state.history[0]?.media, params: { stallTimeout: DOWNLOAD_STALL_MS } },
+      ]);
+    });
+
+    it('answers null when Saved Messages holds no index, downloading nothing', async () => {
+      state.history = [saved(5, { name: 'report.pdf' })];
+      const { folders } = await cloud();
+      await expect(folders.loadFolderIndex()).resolves.toBeNull();
+      expect(state.searchCalls).toHaveLength(1);
+      expect(state.bufferCalls).toEqual([]);
+    });
+
+    it.each([
+      ['that name in another case', { name: 'XOMONI-MY-CLOUD.JSON' }],
+      ['a longer name', { name: `${FOLDER_INDEX_NAME}.bak` }],
+      ['a space before the name', { name: ` ${FOLDER_INDEX_NAME}` }],
+      ['no name', { name: null }],
+      ['a video of that name', { type: 'video' }],
+      ['an audio file of that name', { type: 'audio' }],
+    ])('never takes %s for the index', async (_, options) => {
+      state.searchPages = [[saved(9, options)]];
+      const { folders } = await cloud();
+      await expect(folders.loadFolderIndex()).resolves.toBeNull();
+      expect(state.bufferCalls).toEqual([]);
+    });
+
+    it.each([
+      ['another person’s chat', { type: 'user', isSelf: false }],
+      ['a group', { type: 'chat' }],
+    ] as const)('never reads an index the search answers with from %s', async (_, chat) => {
+      state.searchPages = [[saved(40, { chat })]];
+      const { folders } = await cloud();
+      await expect(folders.loadFolderIndex()).resolves.toBeNull();
+      expect(state.bufferCalls).toEqual([]);
+    });
+
+    it('pages past other files that match, by the last message, to the index on a later page', async () => {
+      const others = Array.from({ length: INDEX_SEARCH_LIMIT }, (_, i) =>
+        saved(500 - i, { name: `${FOLDER_INDEX_NAME}.${String(i)}.bak` }),
+      );
+      state.searchPages = [others, [saved(50)]];
+      const { folders } = await cloud();
+      await expect(folders.loadFolderIndex()).resolves.toEqual({ id: 50, text: INDEX });
+      expect(state.searchCalls.map((call) => call.offset)).toEqual([0, 401]);
+    });
+
+    it('takes the newest index of a page, in whatever order Telegram gives it', async () => {
+      state.searchPages = [[saved(10, { bytes: utf8(OLDER) }), saved(12)]];
+      const { folders } = await cloud();
+      await expect(folders.loadFolderIndex()).resolves.toEqual({ id: 12, text: INDEX });
+    });
+
+    it(`fails as network after ${String(INDEX_SEARCH_REQUESTS)} pages without the index, rather than say there is none`, async () => {
+      state.searchPages = Array.from({ length: INDEX_SEARCH_REQUESTS + 1 }, (_, page) => [
+        saved(1000 - page, { name: 'other.json' }),
+      ]);
+      const { folders } = await cloud();
+      const error = await folders.loadFolderIndex().catch((e: unknown) => e);
+      expect(failureOf(error)).toEqual({ kind: 'network' });
+      expect(state.searchCalls).toHaveLength(INDEX_SEARCH_REQUESTS);
+      expect(state.bufferCalls).toEqual([]);
+    });
+
+    it(`gives a file over ${String(MAX)} bytes, or of no size, no text, and never downloads it`, async () => {
+      const { folders } = await cloud();
+      state.history = [saved(7, { size: MAX + 1 })];
+      await expect(folders.loadFolderIndex()).resolves.toEqual({ id: 7, text: null });
+      state.history = [saved(8, { noSize: true })];
+      await expect(folders.loadFolderIndex()).resolves.toEqual({ id: 8, text: null });
+      expect(state.bufferCalls).toEqual([]);
+    });
+
+    it(`reads a file of exactly ${String(MAX)} bytes`, async () => {
+      state.history = [saved(7, { bytes: new Uint8Array(MAX).fill(0x20) })];
+      const { folders } = await cloud();
+      await expect(folders.loadFolderIndex()).resolves.toEqual({ id: 7, text: ' '.repeat(MAX) });
+    });
+
+    it('gives a file whose bytes run past the limit no text, whatever size it said', async () => {
+      state.history = [saved(7, { bytes: new Uint8Array(MAX + 1).fill(0x20), size: 10 })];
+      const { folders } = await cloud();
+      await expect(folders.loadFolderIndex()).resolves.toEqual({ id: 7, text: null });
+    });
+
+    it.each([
+      ['a byte that starts no character', [0x7b, 0xff, 0x7d]],
+      ['a character cut short', [0x7b, 0xd9]],
+      ['an encoded surrogate', [0xed, 0xa0, 0x80]],
+      ['an overlong slash', [0xc0, 0xaf]],
+    ])('gives a file that isn’t UTF-8 (%s) no text', async (_, bytes) => {
+      state.history = [saved(7, { bytes: Uint8Array.from(bytes) })];
+      const { folders } = await cloud();
+      await expect(folders.loadFolderIndex()).resolves.toEqual({ id: 7, text: null });
+    });
+
+    it(`sits out one FLOOD_WAIT of up to ${String(FLOOD_WAIT_MAX_SECONDS)} s among its requests, then asks again`, async () => {
+      state.history = [saved(7)];
+      state.searchErrors = [new h.FloodError(FLOOD_WAIT_MAX_SECONDS)];
+      const { folders, sleep } = await cloud();
+      await expect(folders.loadFolderIndex()).resolves.toEqual({ id: 7, text: INDEX });
+      expect(sleep).toHaveBeenCalledWith(FLOOD_WAIT_MAX_SECONDS * 1000);
+      expect(state.searchCalls).toHaveLength(2);
+    });
+
+    it.each([
+      ['a longer FLOOD_WAIT', [new h.FloodError(FLOOD_WAIT_MAX_SECONDS + 1)], [], FLOOD_WAIT_MAX_SECONDS + 1, 0],
+      ['a second FLOOD_WAIT, on the download', [new h.FloodError(5)], [new h.FloodError(7)], 7, 1],
+      ['a longer FLOOD_PREMIUM_WAIT, as mtcute gives it', [premiumFlood(90)], [], 90, 0],
+    ])('says flood, with the wait, for %s', async (_, searchErrors, bufferErrors, waitSeconds, sleeps) => {
+      state.history = [saved(7)];
+      state.searchErrors = searchErrors;
+      state.bufferErrors = bufferErrors;
+      const { folders, sleep } = await cloud();
+      const error = await folders.loadFolderIndex().catch((e: unknown) => e);
+      expect(failureOf(error)).toEqual({ kind: 'flood', waitSeconds });
+      expect(sleep).toHaveBeenCalledTimes(sleeps);
+    });
+
+    it.each([
+      ['the search', 'Telegram ends the session', rpc(401, 'AUTH_KEY_UNREGISTERED'), { kind: 'session-ended' }],
+      [
+        'the search',
+        'Telegram ends the session, as mtcute says',
+        telegram(401, 'SESSION_REVOKED'),
+        { kind: 'session-ended' },
+      ],
+      ['the search', 'Telegram refuses it', rpc(400, 'SEARCH_QUERY_EMPTY'), { kind: 'network' }],
+      ['the search', 'the connection closes', new Error('WebSocket closed'), { kind: 'network' }],
+      ['the download', 'Telegram ends the session', rpc(401, 'SESSION_REVOKED'), { kind: 'session-ended' }],
+      ['the download', 'it stalls', new Error('Timeout exceeded'), { kind: 'network' }],
+    ] as const)('rejects with FolderError when, during %s, %s', async (where, _, error, failure) => {
+      state.history = [saved(7)];
+      if (where === 'the search') state.searchErrors = [error];
+      else state.bufferErrors = [error];
+      const { folders } = await cloud();
+      expect(failureOf(await folders.loadFolderIndex().catch((e: unknown) => e))).toEqual(failure);
+    });
+
+    describe('below a message (`before`), to step back past a file of that name that isn’t My Cloud’s', () => {
+      const FOREIGN = '{"app":"another-app"}';
+
+      it('searches from `before` as Telegram’s offset, and reads the newest index below it', async () => {
+        state.history = [saved(40, { bytes: utf8(FOREIGN) }), saved(30), saved(20, { bytes: utf8(OLDER) })];
+        const { folders } = await cloud();
+        await expect(folders.loadFolderIndex(40)).resolves.toEqual({ id: 30, text: INDEX });
+        expect(state.searchCalls).toEqual([
+          {
+            chatId: 'me',
+            query: FOLDER_INDEX_NAME,
+            filter: { _: 'inputMessagesFilterDocument' },
+            offset: 40,
+            limit: INDEX_SEARCH_LIMIT,
+          },
+        ]);
+        expect(state.bufferCalls).toEqual([
+          { media: state.history[1]?.media, params: { stallTimeout: DOWNLOAD_STALL_MS } },
+        ]);
+      });
+
+      it('steps back one file a call, as the page does, and deletes nothing', async () => {
+        state.history = [saved(40, { bytes: utf8(FOREIGN) }), saved(30)];
+        const { folders } = await cloud();
+        await expect(folders.loadFolderIndex()).resolves.toEqual({ id: 40, text: FOREIGN });
+        await expect(folders.loadFolderIndex(40)).resolves.toEqual({ id: 30, text: INDEX });
+        await expect(folders.loadFolderIndex(30)).resolves.toBeNull();
+        expect(state.searchCalls.map((call) => call.offset)).toEqual([0, 40, 30]);
+        expect(state.deleteCalls).toEqual([]);
+        expect(ids()).toEqual([40, 30]);
+      });
+
+      it('leaves out a result at or above `before`, should Telegram give one', async () => {
+        state.searchPages = [[saved(45), saved(40), saved(35, { bytes: utf8(OLDER) })]];
+        const { folders } = await cloud();
+        await expect(folders.loadFolderIndex(40)).resolves.toEqual({ id: 35, text: OLDER });
+      });
+
+      it('pages below `before` by the last message, as from the newest', async () => {
+        const others = Array.from({ length: INDEX_SEARCH_LIMIT }, (_, i) =>
+          saved(300 - i, { name: `${FOLDER_INDEX_NAME}.${String(i)}.bak` }),
+        );
+        state.searchPages = [others, [saved(50)]];
+        const { folders } = await cloud();
+        await expect(folders.loadFolderIndex(301)).resolves.toEqual({ id: 50, text: INDEX });
+        expect(state.searchCalls.map((call) => call.offset)).toEqual([301, 201]);
+      });
+
+      it('answers null when no index lies below `before`', async () => {
+        state.history = [saved(40), saved(1)];
+        const { folders } = await cloud();
+        await expect(folders.loadFolderIndex(40)).resolves.toEqual({ id: 1, text: INDEX });
+        await expect(folders.loadFolderIndex(1)).resolves.toBeNull();
+        state.history = [saved(40)];
+        await expect(folders.loadFolderIndex(40)).resolves.toBeNull();
+        expect(state.bufferCalls).toHaveLength(1);
+      });
+
+      it.each([0, -5, 1.5, 2 ** 31, Number.NaN, Number.POSITIVE_INFINITY])(
+        'finds none below %s, which is no message id, and asks Telegram nothing: 0 would search from the newest',
+        async (before) => {
+          state.history = [saved(30)];
+          const { folders } = await cloud();
+          await expect(folders.loadFolderIndex(before)).resolves.toBeNull();
+          expect(state.searchCalls).toEqual([]);
+          expect(state.messageCalls).toEqual([]);
+        },
+      );
+
+      it('steps back to the index it has just sent, past a newer foreign file, when the search doesn’t show it yet', async () => {
+        state.history = [saved(10, { bytes: utf8(OLDER) })];
+        const { folders } = await cloud();
+        const id = await folders.saveFolderIndex(INDEX, null);
+        // Another app's file of that name arrives after it; the search shows that file and the older index, not the new one.
+        state.history.unshift(saved(id + 1, { bytes: utf8(FOREIGN) }));
+        state.searchPages = [
+          [saved(id + 1, { bytes: utf8(FOREIGN) }), saved(10, { bytes: utf8(OLDER) })],
+          [saved(10, { bytes: utf8(OLDER) })],
+        ];
+        await expect(folders.loadFolderIndex()).resolves.toEqual({ id: id + 1, text: FOREIGN });
+        await expect(folders.loadFolderIndex(id + 1)).resolves.toEqual({ id, text: INDEX });
+        // Read again from Saved Messages, not downloaded; the older index is never read, and nothing is deleted.
+        expect(state.messageCalls).toEqual([{ peer: 'me', id }]);
+        expect(state.bufferCalls).toHaveLength(1);
+        expect(state.deleteCalls).toEqual([]);
+      });
+
+      it('steps back to the older index once Saved Messages no longer holds the one it sent', async () => {
+        state.history = [saved(10, { bytes: utf8(OLDER) })];
+        const { folders } = await cloud();
+        const id = await folders.saveFolderIndex(INDEX, null);
+        state.history = [saved(id + 1, { bytes: utf8(FOREIGN) }), saved(10, { bytes: utf8(OLDER) })];
+        state.searchPages = [[saved(10, { bytes: utf8(OLDER) })]];
+        await expect(folders.loadFolderIndex(id + 1)).resolves.toEqual({ id: 10, text: OLDER });
+        expect(state.messageCalls).toEqual([{ peer: 'me', id }]);
+      });
+
+      it('never gives the index it has just sent when it isn’t below `before`', async () => {
+        state.history = [saved(10, { bytes: utf8(OLDER) })];
+        const { folders } = await cloud();
+        const id = await folders.saveFolderIndex(INDEX, null);
+        state.searchPages = [[saved(10, { bytes: utf8(OLDER) })], []];
+        await expect(folders.loadFolderIndex(id)).resolves.toEqual({ id: 10, text: OLDER });
+        await expect(folders.loadFolderIndex(5)).resolves.toBeNull();
+        expect(state.messageCalls).toEqual([]);
+      });
+
+      it('rejects with FolderError as a load of the newest does', async () => {
+        state.searchErrors = [rpc(401, 'AUTH_KEY_UNREGISTERED')];
+        const { folders } = await cloud();
+        const error = await folders.loadFolderIndex(40).catch((e: unknown) => e);
+        expect(failureOf(error)).toEqual({ kind: 'session-ended' });
+      });
+    });
+
+    describe('right after a save, when Telegram’s search may not show the new index yet', () => {
+      it('finds the index it has just sent, read again from Saved Messages, without downloading it', async () => {
+        const { folders } = await cloud();
+        const id = await folders.saveFolderIndex(INDEX, null);
+        state.searchPages = [[]];
+        await expect(folders.loadFolderIndex()).resolves.toEqual({ id, text: INDEX });
+        expect(state.messageCalls).toEqual([{ peer: 'me', id }]);
+        expect(state.bufferCalls).toEqual([]);
+      });
+
+      it('takes the index it sent over an older one the search still shows', async () => {
+        state.history = [saved(10, { bytes: utf8(OLDER) })];
+        const { folders } = await cloud();
+        const id = await folders.saveFolderIndex(INDEX, null);
+        state.searchPages = [[saved(10, { bytes: utf8(OLDER) })]];
+        await expect(folders.loadFolderIndex()).resolves.toEqual({ id, text: INDEX });
+        expect(state.bufferCalls).toEqual([]);
+      });
+
+      it('takes a newer index the search shows: another device’s', async () => {
+        const { folders } = await cloud();
+        const id = await folders.saveFolderIndex(OLDER, null);
+        state.history.unshift(saved(id + 5));
+        await expect(folders.loadFolderIndex()).resolves.toEqual({ id: id + 5, text: INDEX });
+      });
+
+      it('reads the index it sent as Telegram keeps it once the search shows it', async () => {
+        const { folders } = await cloud();
+        const id = await folders.saveFolderIndex(INDEX, null);
+        await expect(folders.loadFolderIndex()).resolves.toEqual({ id, text: INDEX });
+        expect(state.bufferCalls).toHaveLength(1);
+        expect(state.messageCalls).toEqual([]);
+      });
+
+      it('forgets the index it sent once Saved Messages no longer holds it', async () => {
+        const { folders } = await cloud();
+        await folders.saveFolderIndex(INDEX, null);
+        state.history = [];
+        state.searchPages = [[]];
+        await expect(folders.loadFolderIndex()).resolves.toBeNull();
+      });
+
+      it('keeps it for its own connection alone', async () => {
+        const first = await cloud();
+        await first.folders.saveFolderIndex(INDEX, null);
+        state.searchPages = [[]];
+        const second = await cloud();
+        await expect(second.folders.loadFolderIndex()).resolves.toBeNull();
+      });
+    });
+  });
+
+  describe('saveFolderIndex', () => {
+    it('sends the index to Saved Messages under its name, as application/json, with the caption, and gives its id', async () => {
+      state.history = [saved(41, { name: 'report.pdf' })];
+      const { folders } = await cloud();
+      await expect(folders.saveFolderIndex(INDEX, null)).resolves.toBe(42);
+      expect(state.sendCalls).toEqual([
+        [
+          'me',
+          {
+            type: 'document',
+            file: utf8(INDEX),
+            fileName: FOLDER_INDEX_NAME,
+            fileMime: 'application/json',
+            caption: FOLDER_INDEX_CAPTION,
+          },
+        ],
+      ]);
+      expect(client().calls.filter((call) => call !== 'getMe')).toEqual(['importSession', 'sendMedia']);
+    });
+
+    it('deletes the index it replaces once the new one is sent, after reading it again from Saved Messages', async () => {
+      state.history = [saved(10, { bytes: utf8(OLDER) })];
+      const { folders } = await cloud();
+      await expect(folders.saveFolderIndex(INDEX, 10)).resolves.toBe(11);
+      expect(client().calls.slice(-3)).toEqual(['sendMedia', 'getMessages', 'deleteMessagesById']);
+      expect(state.messageCalls).toEqual([{ peer: 'me', id: 10 }]);
+      expect(state.deleteCalls).toEqual([{ peer: 'me', ids: [10] }]);
+      expect(ids()).toEqual([11]);
+      await expect(folders.loadFolderIndex()).resolves.toEqual({ id: 11, text: INDEX });
+    });
+
+    it.each([
+      ['a file of another name', saved(10, { name: 'report.pdf' })],
+      ['a file of that name in another case', saved(10, { name: 'XOMONI-MY-CLOUD.json' })],
+      ['a video of that name', saved(10, { type: 'video' })],
+      ['text', { id: 10, date: DATE, chat: h.SELF, media: null }],
+      ['of another chat, should mtcute ever answer with one', saved(10, { chat: { type: 'user', isSelf: false } })],
+    ])('never deletes a replaces id whose message is %s', async (_, message) => {
+      state.history = [message];
+      const { folders } = await cloud();
+      await expect(folders.saveFolderIndex(INDEX, 10)).resolves.toBe(11);
+      expect(state.deleteCalls).toEqual([]);
+      expect(ids()).toEqual([11, 10]);
+    });
+
+    it('never deletes a replaces id whose message is gone', async () => {
+      state.history = [saved(12, { name: 'report.pdf' })];
+      const { folders } = await cloud();
+      await expect(folders.saveFolderIndex(INDEX, 10)).resolves.toBe(13);
+      expect(state.messageCalls).toEqual([{ peer: 'me', id: 10 }]);
+      expect(state.deleteCalls).toEqual([]);
+    });
+
+    it('asks for nothing more with no index to replace, the message it has just sent, or an id that isn’t one', async () => {
+      state.history = [saved(10)];
+      const { folders } = await cloud();
+      await expect(folders.saveFolderIndex(INDEX, null)).resolves.toBe(11);
+      await expect(folders.saveFolderIndex(INDEX, 12)).resolves.toBe(12);
+      for (const replaces of [0, -10, 1.5, 2 ** 31, Number.NaN]) await folders.saveFolderIndex(INDEX, replaces);
+      expect(state.messageCalls).toEqual([]);
+      expect(state.deleteCalls).toEqual([]);
+      expect(ids()).toEqual([17, 16, 15, 14, 13, 12, 11, 10]);
+    });
+
+    it.each([
+      ['reading the message it replaces', 'read'],
+      ['deleting it', 'delete'],
+    ])('resolves with the new id when %s fails, the old index left', async (_, where) => {
+      state.history = [saved(10, { bytes: utf8(OLDER) })];
+      if (where === 'read') state.messageErrors = [new Error('WebSocket closed')];
+      else state.deleteErrors = [new h.FloodError(30)];
+      const { folders, sleep } = await cloud();
+      await expect(folders.saveFolderIndex(INDEX, 10)).resolves.toBe(11);
+      expect(ids()).toEqual([11, 10]);
+      expect(sleep).not.toHaveBeenCalled();
+      await expect(folders.loadFolderIndex()).resolves.toEqual({ id: 11, text: INDEX });
+    });
+
+    it(`refuses text that is empty or over ${String(MAX)} bytes in UTF-8, before sending anything`, async () => {
+      state.history = [saved(10)];
+      const { folders } = await cloud();
+      // The Persian letters take two bytes each: fewer characters than the limit, more bytes.
+      for (const text of ['', 'x'.repeat(MAX + 1), 'ن'.repeat(MAX / 2 + 1)]) {
+        expect(failureOf(await folders.saveFolderIndex(text, 10).catch((e: unknown) => e))).toEqual({
+          kind: 'refused',
+        });
+      }
+      expect(state.sendCalls).toEqual([]);
+      expect(ids()).toEqual([10]);
+    });
+
+    it(`sends text of exactly ${String(MAX)} bytes`, async () => {
+      const { folders } = await cloud();
+      await expect(folders.saveFolderIndex('x'.repeat(MAX), null)).resolves.toBe(1);
+    });
+
+    it(`sits out a FLOOD_WAIT of up to ${String(FLOOD_WAIT_MAX_SECONDS)} s once, then sends the index again`, async () => {
+      state.sends = [new h.FloodError(FLOOD_WAIT_MAX_SECONDS)];
+      const { folders, sleep } = await cloud();
+      await expect(folders.saveFolderIndex(INDEX, null)).resolves.toBe(1);
+      expect(sleep).toHaveBeenCalledWith(FLOOD_WAIT_MAX_SECONDS * 1000);
+      expect(state.sendCalls).toHaveLength(2);
+    });
+
+    it.each<[string, Error[], FolderFailure, number]>([
+      ['a longer FLOOD_WAIT', [new h.FloodError(FLOOD_WAIT_MAX_SECONDS + 1)], { kind: 'flood', waitSeconds: 61 }, 0],
+      ['a second FLOOD_WAIT', [new h.FloodError(5), new h.FloodError(7)], { kind: 'flood', waitSeconds: 7 }, 1],
+      ['a longer FLOOD_PREMIUM_WAIT', [premiumFlood(90)], { kind: 'flood', waitSeconds: 90 }, 0],
+      ['an ended session', [rpc(401, 'AUTH_KEY_UNREGISTERED')], { kind: 'session-ended' }, 0],
+      ['an ended session (406)', [rpc(406, 'AUTH_KEY_DUPLICATED')], { kind: 'session-ended' }, 0],
+      ['a file Telegram refuses', [telegram(400, 'MEDIA_INVALID')], { kind: 'refused' }, 0],
+      ['a caption Telegram refuses', [rpc(400, 'MEDIA_CAPTION_TOO_LONG')], { kind: 'refused' }, 0],
+      ['a 403', [rpc(403, 'CHAT_SEND_MEDIA_FORBIDDEN')], { kind: 'refused' }, 0],
+      ['mtcute’s own refusal', [new MtArgumentError('File is too large')], { kind: 'refused' }, 0],
+      ['an internal error', [rpc(500, 'INTERNAL')], { kind: 'network' }, 0],
+      ['a closed connection', [new Error('WebSocket closed')], { kind: 'network' }, 0],
+    ])('rejects with FolderError for %s, deleting nothing', async (_, errors, failure, sleeps) => {
+      state.history = [saved(10)];
+      state.sends = errors;
+      const { folders, sleep } = await cloud();
+      expect(failureOf(await folders.saveFolderIndex(INDEX, 10).catch((e: unknown) => e))).toEqual(failure);
+      expect(sleep).toHaveBeenCalledTimes(sleeps);
+      expect(state.deleteCalls).toEqual([]);
+      expect(ids()).toEqual([10]);
+    });
+  });
+
+  describe('filesById', () => {
+    const pdf = (id: number) => ({
+      id,
+      date: DATE,
+      media: { type: 'document', fileName: `f${String(id)}.pdf`, mimeType: 'application/pdf', fileSize: id },
+    });
+    const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+    it(`reads only Saved Messages, ${String(FILES_BY_ID_REQUEST)} ids a request, and gives the files newest first`, async () => {
+      state.history = range(1, 250).reverse().map(pdf);
+      // In no order: a folder keeps its files ascending, but a test shouldn't count on it.
+      const asked = range(1, 250).sort((a, b) => ((a * 37) % 251) - ((b * 37) % 251));
+      const { folders } = await cloud();
+      const files = await folders.filesById(asked);
+      expect(files.map((file) => file.id)).toEqual(range(1, 250).reverse());
+      expect(state.messageCalls.map((call) => call.peer)).toEqual(['me', 'me', 'me']);
+      expect(state.messageCalls.map((call) => (Array.isArray(call.id) ? call.id.length : 1))).toEqual([
+        FILES_BY_ID_REQUEST,
+        FILES_BY_ID_REQUEST,
+        50,
+      ]);
+      expect(state.messageCalls.flatMap((call) => call.id)).toEqual(asked);
+    });
+
+    it('gives each file as the list shows it', async () => {
+      state.history = [
+        { id: 9, date: DATE, media: { type: 'photo', fileSize: 2048 } },
+        {
+          id: 8,
+          date: DATE,
+          media: {
+            type: 'video',
+            isAnimation: true,
+            isRound: false,
+            fileName: null,
+            mimeType: 'video/mp4',
+            fileSize: 7,
+          },
+        },
+        pdf(3),
+      ];
+      const { folders } = await cloud();
+      const listed = (await folders.listFiles(null)).files;
+      expect(listed).toHaveLength(3);
+      await expect(folders.filesById([3, 8, 9])).resolves.toEqual(listed);
+    });
+
+    it('leaves out a message that is gone, holds no file, or holds the folder index', async () => {
+      state.history = [
+        pdf(6),
+        { id: 5, date: DATE, media: null },
+        { id: 4, date: DATE, media: { type: 'sticker' } },
+        saved(3),
+      ];
+      const { folders } = await cloud();
+      const files = await folders.filesById([1, 3, 4, 5, 6]);
+      expect(files.map((file) => file.id)).toEqual([6]);
+    });
+
+    it('asks once for an id given twice, and never for one that isn’t a message id', async () => {
+      state.history = [pdf(3)];
+      const { folders } = await cloud();
+      const files = await folders.filesById([3, 3, 0, -1, 1.5, 2 ** 31, Number.NaN]);
+      expect(files.map((file) => file.id)).toEqual([3]);
+      expect(state.messageCalls).toEqual([{ peer: 'me', id: [3] }]);
+    });
+
+    it('answers no file for no id, without asking Telegram', async () => {
+      const { folders } = await cloud();
+      await expect(folders.filesById([])).resolves.toEqual([]);
+      expect(state.messageCalls).toEqual([]);
+    });
+
+    it(`sits out one FLOOD_WAIT of up to ${String(FLOOD_WAIT_MAX_SECONDS)} s among its requests`, async () => {
+      state.history = range(1, 150).reverse().map(pdf);
+      state.messageErrors = [new h.FloodError(30)];
+      const { folders, sleep } = await cloud();
+      await expect(folders.filesById(range(1, 150))).resolves.toHaveLength(150);
+      expect(sleep).toHaveBeenCalledExactlyOnceWith(30_000);
+      expect(state.messageCalls).toHaveLength(3);
+    });
+
+    it.each([
+      ['a longer FLOOD_WAIT', [new h.FloodError(FLOOD_WAIT_MAX_SECONDS + 1)], { kind: 'flood', waitSeconds: 61 }],
+      ['a second FLOOD_WAIT', [new h.FloodError(5), new h.FloodError(7)], { kind: 'flood', waitSeconds: 7 }],
+      ['an ended session', [rpc(401, 'SESSION_REVOKED')], { kind: 'session-ended' }],
+      ['anything else', [new Error('WebSocket closed')], { kind: 'network' }],
+    ])('rejects with ListFilesError for %s', async (_, errors, failure) => {
+      state.history = [pdf(3)];
+      state.messageErrors = errors;
+      const { folders } = await cloud();
+      const error = await folders.filesById([3]).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(ListFilesError);
+      expect((error as ListFilesError).failure).toEqual(failure);
+    });
+  });
+});
+
 // ADR-0069 §2: the adapter reaches only the person's own account and Saved Messages. This reads the source, so a new
 // Telegram call has to be added to these lists on purpose, in review.
 const ALLOWED = new Set([
@@ -1578,9 +2284,14 @@ const SAVED_MESSAGES_ONLY = new Set([
   'getHistory',
   'getMessages',
   'iterHistory',
-  'searchMessages',
   'sendMedia',
 ]);
+/**
+ * Searches, which take their chat as the `chatId` of their one argument (#702): allowed only as an object literal that
+ * starts with `chatId: 'me'` and spreads nothing, so no other `chatId` can take its place. mtcute searches every
+ * private chat when `chatId` is left out.
+ */
+const SAVED_MESSAGES_SEARCH = new Set(['searchMessages', 'iterSearchMessages']);
 /**
  * Methods that take a file first: allowed only with `media`, the name the adapter gives only to the file of a message
  * it read from `'me'` (checked below).
@@ -1589,12 +2300,12 @@ const SAVED_FILE_ONLY = new Set(['downloadAsIterable', 'downloadAsStream', 'down
 /** Methods that send no chat at all but are needed for files (#701). */
 const NO_CHAT = new Set(['uploadFile']);
 /**
- * mtcute's send options that name another chat, or send as or for someone else: a reply or comment elsewhere, a
+ * mtcute's options that name another chat or person, or send as or for someone else: a reply or comment elsewhere, a
  * quote, a story, a monoforum, another sender, a quick reply, a business connection, a thread, a schedule, the peer
- * an upload is made for. Saved Messages needs none of them.
+ * an upload is made for, a search's sender. Saved Messages needs none of them.
  */
 const ELSEWHERE =
-  /\b(replyTo|commentTo|replyToStory|toMonoforumPeer|quote|quoteRich|sendAs|quickReply|businessConnectionId|threadId|schedule|uploadPeer)\b/g;
+  /\b(replyTo|commentTo|replyToStory|toMonoforumPeer|quote|quoteRich|sendAs|quickReply|businessConnectionId|threadId|schedule|uploadPeer|fromUser)\b/g;
 
 /** `source` without its comments, which may name anything. */
 function codeOf(source: string): string {
@@ -1610,9 +2321,16 @@ function outsideAllowlist(source: string): string[] {
   for (const match of code.matchAll(/\bInputMedia\s*\.\s*(\w+)/g)) {
     if (match[1] !== 'document') problems.push(`InputMedia.${match[1] ?? ''} is not allowed`);
   }
+  // A search's one argument, read whole: an object literal with no braces or calls inside.
+  for (const match of source.matchAll(/\bclient\s*\.\s*(searchMessages|iterSearchMessages)\s*\(([^)]*)\)/g)) {
+    const params = (match[2] ?? '').replace(/\s+/g, ' ').trim();
+    const inMe = /^\{ chatId: 'me'(?:,[^{}]*)? ?\}$/.test(params) && !params.includes('...');
+    if (!inMe || params.split(/\bchatId\b/).length > 2)
+      problems.push(`client.${match[1] ?? ''}(${params}) searches beyond 'me'`);
+  }
   for (const match of source.matchAll(/\bclient\s*\.\s*([A-Za-z_$][\w$]*)\s*\(\s*([^,)]*)/g)) {
     const [, method = '', first = ''] = match;
-    if (ALLOWED.has(method) || NO_CHAT.has(method)) continue;
+    if (ALLOWED.has(method) || NO_CHAT.has(method) || SAVED_MESSAGES_SEARCH.has(method)) continue;
     if (SAVED_MESSAGES_ONLY.has(method)) {
       if (first.trim() !== "'me'") problems.push(`client.${method}(${first.trim()}…) names a chat other than 'me'`);
       continue;
@@ -1645,10 +2363,13 @@ describe('ADR-0069 §2: only the person’s own chat', () => {
     expect(values.length).toBeGreaterThan(0);
     for (const value of values) {
       expect(value).toMatch(
-        /^(message\??\.media|fileMediaOf\(message\)|await Promise\.race\(\[readMedia\(\), abort\.aborted\]\))$/,
+        /^(message\??\.media|fileMediaOf\(message\)|folderIndexOf\(message\)|await Promise\.race\(\[readMedia\(\), abort\.aborted\]\))$/,
       );
     }
     expect(source).toMatch(/const \[message\] = await client\.getMessages\('me', id\);/);
+    // The folder index's file: a message the search of `'me'` found, checked again to be of the person's own chat.
+    expect(source).toMatch(/const message = await newestFolderIndex\(client, request, before\);/);
+    expect(source).toMatch(/return chat\?\.type === 'user' && chat\.isSelf \? media : null;/);
   });
 
   it('talks to Telegram through clients named `client` alone', () => {
@@ -1663,8 +2384,15 @@ describe('ADR-0069 §2: only the person’s own chat', () => {
     expect('const parts = client.downloadAsIterable(media);').not.toMatch(alias);
   });
 
-  it('sends a file only as the document it uploaded, to Saved Messages, with no option', () => {
-    expect(source.match(/\bclient\.sendMedia\([^;]*\);/g)).toEqual(["client.sendMedia('me', document);"]);
+  it('sends a file only as the document it uploaded, or the folder index’s own bytes, to Saved Messages, with no option', () => {
+    expect(source.match(/\bclient\.sendMedia\([^;]*\);/g)).toEqual([
+      "client.sendMedia('me', document);",
+      "client.sendMedia('me', index));",
+    ]);
+    expect(source).toMatch(
+      /const index = InputMedia\.document\(bytes, \{\s*fileName: FOLDER_INDEX_NAME,\s*fileMime: 'application\/json',\s*caption: FOLDER_INDEX_CAPTION,\s*\}\);/,
+    );
+    expect(source).toMatch(/const bytes = new TextEncoder\(\)\.encode\(text\);/);
     expect(source).toMatch(
       /const document = InputMedia\.document\(\{ \.\.\.uploaded, mime \}, \{ fileName: name \}\);/,
     );
@@ -1672,10 +2400,15 @@ describe('ADR-0069 §2: only the person’s own chat', () => {
     expect(source).toMatch(/const uploading = client\.uploadFile\(\{/);
   });
 
-  it('deletes only the message it has just sent, when the upload was given up on', () => {
+  it('deletes only the message it has just sent when the upload was given up on, and an index it replaced', () => {
     expect(source.match(/\bclient\.deleteMessages\w*\([^)]*\)/g)).toEqual([
       "client.deleteMessagesById('me', [sent.id])",
+      "client.deleteMessagesById('me', [replaces])",
     ]);
+    // The index it replaced: only once read again from `'me'` and found to be My Cloud's index still.
+    expect(source).toMatch(
+      /const \[message\] = await client\.getMessages\('me', replaces\);\s*if \(folderIndexOf\(message\) === null\) return;\s*await client\.deleteMessagesById\('me', \[replaces\]\);/,
+    );
     expect(source).toMatch(/void sending\.then\(\(sent\) => client\.deleteMessagesById\('me', \[sent\.id\]\)\)/);
     expect(source).toMatch(/const sending = client\.sendMedia\('me', document\);/);
   });
@@ -1700,27 +2433,56 @@ describe('ADR-0069 §2: only the person’s own chat', () => {
     expect(outsideAllowlist('client.downloadAsIterable(media, { offset })')).toEqual([]);
     expect(outsideAllowlist('client.downloadAsIterable(location)')).toHaveLength(1);
     expect(outsideAllowlist("client.downloadAsStream({ _: 'inputDocumentFileLocation', id })")).toHaveLength(1);
+    expect(outsideAllowlist('client.downloadAsBuffer(media, { stallTimeout })')).toEqual([]);
+    expect(outsideAllowlist('client.downloadAsBuffer(message.media)')).toHaveLength(1);
+    expect(outsideAllowlist("client.getMessages('me', batch)")).toEqual([]);
+  });
+
+  it('catches searches beyond Saved Messages', () => {
+    expect(outsideAllowlist("client.searchMessages({ chatId: 'me', query })")).toEqual([]);
+    expect(outsideAllowlist("client.searchMessages({\n  chatId: 'me',\n  filter: SearchFilters.Document,\n})")).toEqual(
+      [],
+    );
+    expect(outsideAllowlist("client.iterSearchMessages({ chatId: 'me' })")).toEqual([]);
+    // No chat is every private chat.
+    expect(outsideAllowlist('client.searchMessages({ query })')).toHaveLength(1);
+    expect(outsideAllowlist('client.searchMessages()')).toHaveLength(1);
+    expect(outsideAllowlist('client.searchMessages(params)')).toHaveLength(1);
+    expect(outsideAllowlist('client.searchMessages({ chatId: peer, query })')).toHaveLength(1);
+    expect(outsideAllowlist("client.searchMessages({ query, chatId: 'me' })")).toHaveLength(1);
+    expect(outsideAllowlist("client.searchMessages({ chatId: 'me', ...params })")).toHaveLength(1);
+    expect(outsideAllowlist("client.searchMessages({ chatId: 'me', chatId: peer })")).toHaveLength(1);
+    expect(outsideAllowlist("client.searchMessages({ chatId: 'me', query: name(peer) })")).toHaveLength(1);
+    expect(outsideAllowlist("client.searchMessages({ chatId: 'me', fromUser: '@someone' })")).toHaveLength(1);
+    expect(outsideAllowlist('client.searchGlobal({ query })')).toHaveLength(1);
+    expect(outsideAllowlist('client.searchHashtag(tag)')).toHaveLength(1);
   });
 });
+
+/**
+ * Just enough of a client for mtcute's own methods: every Telegram call goes to `call`. The person is user `self`;
+ * null for a client that doesn't know who they are yet.
+ */
+function mtcuteClient(
+  call: (request: Record<string, unknown>, params: Record<string, unknown>) => Promise<unknown>,
+  self: number | null = 1,
+) {
+  const client = {
+    platform: {},
+    storage: { self: { getCached: () => (self === null ? null : { isPremium: false, userId: self }) } },
+    getPoolSize: () => Promise.resolve(1),
+    log: { debug: () => undefined, warn: () => undefined },
+    timers: { cancel: () => Promise.resolve() },
+    call,
+  };
+  return client as unknown as ITelegramClient;
+}
 
 // What the adapter's upload counts on in mtcute 0.32.9, checked against mtcute's own code (no connection is made), so
 // an update that changes it fails here: the file goes as a document with `force_file`, to `inputPeerSelf`; the parts
 // are read from the stream as they go; the parts' floods are sat out; a cancel and a read error come out as they are.
 describe('mtcute, as the upload uses it', () => {
   const KIB = 1024;
-
-  /** Just enough of a client for mtcute's `uploadFile` and `sendMedia`: every Telegram call goes to `call`. */
-  function mtcuteClient(call: (request: Record<string, unknown>, params: Record<string, unknown>) => Promise<unknown>) {
-    const client = {
-      platform: {},
-      storage: { self: { getCached: () => ({ isPremium: false, userId: 1 }) } },
-      getPoolSize: () => Promise.resolve(1),
-      log: { debug: () => undefined, warn: () => undefined },
-      timers: { cancel: () => Promise.resolve() },
-      call,
-    };
-    return client as unknown as ITelegramClient;
-  }
 
   /** `bytes` as a stream of `chunk`-byte pieces, counting the pieces read. */
   function streamOf(bytes: Uint8Array, chunk: number, fail?: { at: number; error: Error }) {
@@ -1905,5 +2667,186 @@ describe('mtcute, as the upload uses it', () => {
   ])('gives Telegram’s %s as %s with the seconds', (message, text) => {
     const error = tl.RpcError.fromTl({ errorCode: 420, errorMessage: message });
     expect(error).toMatchObject({ code: 420, text, seconds: 42 });
+  });
+});
+
+// What the folders count on in mtcute 0.32.9, checked against mtcute's own code (no connection is made), so an update
+// that changes it fails here: the search and the reads of messages name Saved Messages, a read answers null for a
+// message of another chat, a delete names no chat at all, and the index goes as a document of its own type and name.
+describe('mtcute, as the folders use it', () => {
+  /** A raw message in user `chat`'s chat (user 1 is the person, so their own chat is Saved Messages), holding a file. */
+  function rawDocument(id: number, chat: number, fileName: string) {
+    return {
+      _: 'message',
+      id,
+      peerId: { _: 'peerUser', userId: chat },
+      date: 1_765_700_000,
+      message: '',
+      media: {
+        _: 'messageMediaDocument',
+        document: {
+          _: 'document',
+          id: Long.fromNumber(id),
+          accessHash: Long.fromNumber(1),
+          fileReference: new Uint8Array(),
+          date: 1_765_700_000,
+          mimeType: 'application/json',
+          size: 52,
+          dcId: 2,
+          attributes: [{ _: 'documentAttributeFilename', fileName }],
+        },
+      },
+    };
+  }
+
+  /** Telegram's answer holding `messages`, with the person (user 1, `self`) and someone else (user 2). */
+  const answer = (messages: unknown[]) => ({
+    _: 'messages.messages',
+    messages,
+    chats: [],
+    users: [
+      { _: 'user', id: 1, self: true, accessHash: Long.fromNumber(1) },
+      { _: 'user', id: 2, accessHash: Long.fromNumber(2) },
+    ],
+    topics: [],
+  });
+
+  it('searches `me` as messages.search in inputPeerSelf, by name, for documents, paged by the last message', async () => {
+    const requests: Record<string, unknown>[] = [];
+    const page = await mtcuteMethods.searchMessages(
+      mtcuteClient((request) => {
+        requests.push(request);
+        return Promise.resolve(
+          answer([
+            rawDocument(7, 1, FOLDER_INDEX_NAME),
+            { _: 'messageEmpty', id: 6 },
+            rawDocument(5, 2, FOLDER_INDEX_NAME),
+          ]),
+        );
+      }),
+      { chatId: 'me', query: FOLDER_INDEX_NAME, filter: SearchFilters.Document, offset: 0, limit: INDEX_SEARCH_LIMIT },
+    );
+    expect(requests).toEqual([
+      expect.objectContaining({
+        _: 'messages.search',
+        peer: { _: 'inputPeerSelf' },
+        q: FOLDER_INDEX_NAME,
+        filter: { _: 'inputMessagesFilterDocument' },
+        offsetId: 0,
+        limit: INDEX_SEARCH_LIMIT,
+      }),
+    ]);
+    expect(page.map((message) => message.id)).toEqual([7, 5]);
+    expect(page.next).toBe(5);
+    expect(page[0]?.media).toMatchObject({ type: 'document', fileName: FOLDER_INDEX_NAME });
+    // A message of another chat in the answer is kept, not dropped: why the adapter checks the chat itself.
+    expect(page[0]?.chat).toMatchObject({ type: 'user', isSelf: true });
+    expect(page[1]?.chat).toMatchObject({ type: 'user', id: 2 });
+    expect(page[1]?.chat).not.toMatchObject({ isSelf: true });
+  });
+
+  it('gives `offset` to Telegram as offsetId, which answers only messages older than it', async () => {
+    const requests: Record<string, unknown>[] = [];
+    await mtcuteMethods.searchMessages(
+      mtcuteClient((request) => {
+        requests.push(request);
+        return Promise.resolve(answer([]));
+      }),
+      { chatId: 'me', query: FOLDER_INDEX_NAME, filter: SearchFilters.Document, offset: 30, limit: INDEX_SEARCH_LIMIT },
+    );
+    expect(requests).toEqual([
+      expect.objectContaining({ _: 'messages.search', peer: { _: 'inputPeerSelf' }, offsetId: 30 }),
+    ]);
+  });
+
+  it('searches every private chat when no chat is given: why the adapter always names `me`', async () => {
+    const requests: Record<string, unknown>[] = [];
+    await mtcuteMethods.searchMessages(
+      mtcuteClient((request) => {
+        requests.push(request);
+        return Promise.resolve(answer([]));
+      }),
+      { query: FOLDER_INDEX_NAME },
+    );
+    expect(requests[0]).toMatchObject({ _: 'messages.search', peer: { _: 'inputPeerEmpty' } });
+  });
+
+  it('reads messages of `me` as messages.getMessages, and answers null for one gone or of another chat', async () => {
+    const requests: Record<string, unknown>[] = [];
+    const messages = await mtcuteMethods.getMessages(
+      mtcuteClient((request) => {
+        requests.push(request);
+        return Promise.resolve(
+          answer([rawDocument(7, 1, 'a.pdf'), rawDocument(8, 2, 'b.pdf'), { _: 'messageEmpty', id: 9 }]),
+        );
+      }),
+      'me',
+      [7, 8, 9],
+    );
+    expect(requests).toEqual([
+      {
+        _: 'messages.getMessages',
+        id: [
+          { _: 'inputMessageID', id: 7 },
+          { _: 'inputMessageID', id: 8 },
+          { _: 'inputMessageID', id: 9 },
+        ],
+      },
+    ]);
+    expect(messages.map((message) => message?.id ?? null)).toEqual([7, null, null]);
+  });
+
+  it('answers null for every message of `me` while it doesn’t know who the person is', async () => {
+    const messages = await mtcuteMethods.getMessages(
+      mtcuteClient(() => Promise.resolve(answer([rawDocument(7, 1, 'a.pdf')])), null),
+      'me',
+      [7],
+    );
+    expect(messages).toEqual([null]);
+  });
+
+  it('sends the index as inputMediaUploadedDocument with force_file, application/json, its name and the caption', async () => {
+    const text = '{"app":"xomoni-my-cloud","version":1,"folders":[]}';
+    const requests: Record<string, unknown>[] = [];
+    const sent = mtcuteMethods.sendMedia(
+      mtcuteClient((request) => {
+        requests.push(request);
+        return request._ === 'messages.sendMedia' ? Promise.reject(new Error('stop')) : Promise.resolve(true);
+      }),
+      'me',
+      InputMedia.document(new TextEncoder().encode(text), {
+        fileName: FOLDER_INDEX_NAME,
+        fileMime: 'application/json',
+        caption: FOLDER_INDEX_CAPTION,
+      }),
+    );
+    await expect(sent).rejects.toThrow('stop');
+    const parts = requests.filter((request) => request._ === 'upload.saveFilePart');
+    expect(parts.map((part) => new TextDecoder().decode(part.bytes as Uint8Array)).join('')).toBe(text);
+    expect(requests.at(-1)).toMatchObject({
+      _: 'messages.sendMedia',
+      peer: { _: 'inputPeerSelf' },
+      message: FOLDER_INDEX_CAPTION,
+      media: {
+        _: 'inputMediaUploadedDocument',
+        forceFile: true,
+        mimeType: 'application/json',
+        attributes: [{ _: 'documentAttributeFilename', fileName: FOLDER_INDEX_NAME }],
+      },
+    });
+  });
+
+  it('deletes by id alone, naming no chat (messages.deleteMessages): why the adapter reads the message from `me` first', async () => {
+    const requests: Record<string, unknown>[] = [];
+    const deleting = mtcuteMethods.deleteMessagesById(
+      mtcuteClient((request) => {
+        requests.push(request);
+        return Promise.reject(new Error('stop'));
+      }),
+      'me',
+      [10],
+    );
+    await expect(deleting).rejects.toThrow('stop');
+    expect(requests).toEqual([{ _: 'messages.deleteMessages', id: [10], revoke: true }]);
   });
 });

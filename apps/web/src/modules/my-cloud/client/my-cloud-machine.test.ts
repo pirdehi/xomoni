@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import type { CloudFile, FilesPage } from '../domain/files';
+import { EMPTY_FOLDER_INDEX, type FolderIndex } from '../domain/folders';
 import { uploadMaxBytes } from '../domain/upload';
 import type { OpenedFile } from '../application/open-file';
 import {
+  AUTO_READS_MAX,
+  FEW_FILES_SHOWN,
   FIRST_FILES,
+  FIRST_FOLDERS,
   FIRST_OPEN,
   type FilesState,
+  type FolderAsk,
+  type FoldersState,
   type OpenState,
   type MyCloudEvent,
   type MyCloudState,
@@ -13,9 +19,15 @@ import {
   type UploadAdded,
   type UploadItem,
   canReadMore,
+  fewShown,
+  folderById,
+  folderChangeOf,
+  folderFiles,
+  hiddenFiles,
   initialMyCloudState,
   myCloudReducer,
   savingPercent,
+  topLevelFiles,
   uploadPending,
   uploadPercent,
   uploadRefusal,
@@ -79,8 +91,26 @@ const ALL_EVENTS: MyCloudEvent[] = [
   { type: 'upload-cancelled', id: 1 },
   { type: 'upload-retry', id: 1 },
   { type: 'uploads-cleared' },
+  { type: 'upload-placed', id: 1, moved: true },
+  { type: 'folders-start' },
+  { type: 'folders-ready', index: EMPTY_FOLDER_INDEX },
+  { type: 'folders-newer' },
+  { type: 'folders-failed', problem: { kind: 'network' } },
+  { type: 'folder-open', id: 'aaaaaaaaaaaa' },
+  { type: 'folder-closed' },
+  { type: 'folder-files-start', id: 'aaaaaaaaaaaa' },
+  { type: 'folder-files-page', id: 'aaaaaaaaaaaa', page: { files: [], next: null } },
+  { type: 'folder-files-failed', id: 'aaaaaaaaaaaa', problem: { kind: 'network' } },
+  { type: 'folder-work-start', ask: { kind: 'create', id: 'aaaaaaaaaaaa', name: 'Invoices' } },
+  { type: 'folder-work-done', index: EMPTY_FOLDER_INDEX },
+  { type: 'folder-work-refused', problem: 'taken', index: EMPTY_FOLDER_INDEX },
+  { type: 'folder-work-failed', problem: { kind: 'network' } },
+  { type: 'folder-work-cleared' },
   { type: 'closed' },
 ];
+
+/** The folders of a connection just opened, with nothing open in them and no change: being read (#702). */
+const NO_FOLDERS_YET = { folders: FIRST_FOLDERS, inFolder: null, folderWork: null } as const;
 
 describe('My Cloud’s first step (#698)', () => {
   it('is unavailable without the server’s settings, whatever is kept', () => {
@@ -168,7 +198,7 @@ describe('choosing a passphrase (#698)', () => {
     expect(saving.view).toEqual({ step: 'passphrase', busy: true, problem: null });
     expect(connected).toEqual({
       saved: true,
-      view: { step: 'connected', busy: false, files: FIRST_FILES, open: FIRST_OPEN, uploads: [] },
+      view: { step: 'connected', busy: false, files: FIRST_FILES, open: FIRST_OPEN, uploads: [], ...NO_FOLDERS_YET },
     });
   });
 
@@ -187,7 +217,7 @@ describe('unlocking (#698)', () => {
     expect(unlocking.view).toEqual({ step: 'unlock', busy: true, problem: null, notice: null });
     expect(run(unlocking, { type: 'unlocked' })).toEqual({
       saved: true,
-      view: { step: 'connected', busy: false, files: FIRST_FILES, open: FIRST_OPEN, uploads: [] },
+      view: { step: 'connected', busy: false, files: FIRST_FILES, open: FIRST_OPEN, uploads: [], ...NO_FOLDERS_YET },
     });
   });
 
@@ -247,6 +277,7 @@ describe('connected (#698)', () => {
       files: { ...FIRST_FILES, loading: false },
       open: FIRST_OPEN,
       uploads: [],
+      ...NO_FOLDERS_YET,
     });
     expect(run(disconnecting, { type: 'lock' })).toBe(disconnecting);
     expect(run(disconnecting, { type: 'disconnected', loggedOut: true })).toEqual({
@@ -302,7 +333,14 @@ const page = (list: CloudFile[], next: number | null): MyCloudEvent => ({
 
 describe('the files (#699)', () => {
   it('opens a connection reading its first page, which is neither listed nor empty yet', () => {
-    expect(filesOf(connected)).toEqual({ files: [], next: null, loaded: false, loading: true, problem: null });
+    expect(filesOf(connected)).toEqual({
+      files: [],
+      next: null,
+      loaded: false,
+      loading: true,
+      problem: null,
+      lastPage: [],
+    });
     expect(canReadMore(filesOf(connected))).toBe(false);
   });
 
@@ -336,6 +374,7 @@ describe('the files (#699)', () => {
       loaded: true,
       loading: false,
       problem: null,
+      lastPage: [],
     });
   });
 
@@ -652,6 +691,226 @@ describe('uploading (#701)', () => {
   });
 });
 
+describe('folders (#702)', () => {
+  const INVOICES = 'aaaaaaaaaaa1';
+  const PHOTOS = 'aaaaaaaaaaa2';
+  /** An index of Invoices holding `invoices` and Photos holding `photos`. */
+  const indexOf = (invoices: number[] = [3, 5], photos: number[] = []): FolderIndex => ({
+    folders: [
+      { id: INVOICES, name: 'Invoices', files: invoices },
+      { id: PHOTOS, name: 'Photos', files: photos },
+    ],
+  });
+  const viewOf = (state: MyCloudState) => {
+    if (state.view.step !== 'connected') throw new Error(`not connected: ${state.view.step}`);
+    return state.view;
+  };
+  const ready = run(connected, { type: 'folders-ready', index: indexOf() });
+  const inInvoices = run(ready, { type: 'folder-open', id: INVOICES });
+  const create: FolderAsk = { kind: 'create', id: 'bbbbbbbbbbbb', name: 'Bills' };
+  const move: FolderAsk = { kind: 'move', file: file(7), to: { id: INVOICES, name: 'Invoices' } };
+
+  it('reads the folders beside the files, and says when they are a newer Xomoni’s or couldn’t be read', () => {
+    expect(viewOf(connected).folders).toEqual({ kind: 'loading' });
+    expect(viewOf(ready).folders).toEqual({ kind: 'ready', index: indexOf() });
+    expect(viewOf(run(connected, { type: 'folders-newer' })).folders).toEqual({ kind: 'newer' });
+    const flood = { kind: 'flood', waitSeconds: 90 } as const;
+    const failed = run(connected, { type: 'folders-failed', problem: flood });
+    expect(viewOf(failed).folders).toEqual({ kind: 'failed', problem: flood });
+    // Try again reads them again; a failure only ends a read.
+    expect(viewOf(run(failed, { type: 'folders-start' })).folders).toEqual({ kind: 'loading' });
+    expect(run(ready, { type: 'folders-start' })).toBe(ready);
+    expect(run(ready, { type: 'folders-failed', problem: flood })).toBe(ready);
+    // A newer index, read after a change, takes the place of the one shown.
+    const changed = run(ready, { type: 'folders-ready', index: indexOf([3]) });
+    expect(viewOf(changed).folders).toEqual({ kind: 'ready', index: indexOf([3]) });
+  });
+
+  it('hides the files in a folder at the top level, once the folders are read', () => {
+    const listed = run(ready, page(files(7, 7), null));
+    expect(topLevelFiles(filesOf(listed), viewOf(listed).folders).map((f) => f.id)).toEqual([7, 6, 4, 2, 1]);
+    expect([...hiddenFiles(viewOf(listed).folders)]).toEqual([3, 5]);
+    for (const folders of [
+      FIRST_FOLDERS,
+      { kind: 'newer' },
+      { kind: 'failed', problem: { kind: 'network' } },
+    ] satisfies FoldersState[]) {
+      expect(topLevelFiles(filesOf(listed), folders)).toHaveLength(7);
+      expect(hiddenFiles(folders).size).toBe(0);
+    }
+  });
+
+  it('reads on at once while a page shows fewer than ten files at the top level, the others in folders', () => {
+    expect(FEW_FILES_SHOWN).toBe(10);
+    expect(AUTO_READS_MAX).toBe(5);
+    const inFolders: FoldersState = { kind: 'ready', index: indexOf([...Array(45).keys()].map((n) => n + 56)) };
+    const first = run(connected, page(files(100, 50), 51));
+    // 45 of the page's 50 are in folders: 5 shown, more to read.
+    expect(fewShown(filesOf(first), inFolders)).toBe(true);
+    expect(filesOf(first).lastPage).toHaveLength(50);
+    // None hidden, ten or more shown, the end reached, a read under way or failed: no reading on.
+    expect(fewShown(filesOf(first), { kind: 'ready', index: EMPTY_FOLDER_INDEX })).toBe(false);
+    expect(fewShown(filesOf(first), FIRST_FOLDERS)).toBe(false);
+    const fewer: FoldersState = { kind: 'ready', index: indexOf([...Array(40).keys()].map((n) => n + 61)) };
+    expect(fewShown(filesOf(first), fewer)).toBe(false);
+    expect(fewShown(filesOf(run(connected, page(files(100, 50), null))), inFolders)).toBe(false);
+    expect(fewShown(filesOf(run(first, { type: 'files-start' })), inFolders)).toBe(false);
+    const broke = run(first, { type: 'files-start' }, { type: 'files-failed', problem: { kind: 'network' } });
+    expect(fewShown(filesOf(broke), inFolders)).toBe(false);
+    // The next page is counted on its own.
+    const second = run(first, { type: 'files-start' }, page(files(50, 20), 31));
+    expect(filesOf(second).lastPage).toEqual(files(50, 20).map((f) => f.id));
+    expect(fewShown(filesOf(second), inFolders)).toBe(false);
+  });
+
+  it('opens a folder that is there, reads its files a page at a time, and lists those it holds now', () => {
+    expect(run(connected, { type: 'folder-open', id: INVOICES })).toBe(connected);
+    expect(run(ready, { type: 'folder-open', id: 'cccccccccccc' })).toBe(ready);
+    expect(viewOf(inInvoices).inFolder).toEqual({ id: INVOICES, files: FIRST_FILES });
+    const read = run(
+      inInvoices,
+      { type: 'folder-files-start', id: INVOICES },
+      { type: 'folder-files-page', id: INVOICES, page: { files: [file(5), file(3)], next: 3 } },
+    );
+    const inFolder = viewOf(read).inFolder;
+    expect(inFolder?.files).toMatchObject({ next: 3, loaded: true, loading: false, problem: null });
+    if (!inFolder) throw new Error('no folder open');
+    expect(folderFiles(inFolder, viewOf(read).folders).map((f) => f.id)).toEqual([5, 3]);
+    // A file moved out leaves the list at once; a folder gone shows nothing.
+    expect(folderFiles(inFolder, { kind: 'ready', index: indexOf([5]) }).map((f) => f.id)).toEqual([5]);
+    expect(folderFiles(inFolder, FIRST_FOLDERS)).toEqual([]);
+    expect(folderById(viewOf(read).folders, PHOTOS)?.name).toBe('Photos');
+    // Another folder's pages, or a page nobody asked for, change nothing.
+    expect(run(read, { type: 'folder-files-page', id: PHOTOS, page: { files: [file(9)], next: null } })).toBe(read);
+    expect(run(read, { type: 'folder-files-page', id: INVOICES, page: { files: [file(1)], next: null } })).toBe(read);
+    const broke = run(
+      read,
+      { type: 'folder-files-start', id: INVOICES },
+      {
+        type: 'folder-files-failed',
+        id: INVOICES,
+        problem: { kind: 'flood', waitSeconds: 9 },
+      },
+    );
+    expect(viewOf(broke).inFolder?.files).toMatchObject({ loading: false, problem: { kind: 'flood', waitSeconds: 9 } });
+    expect(run(read, { type: 'folder-files-failed', id: INVOICES, problem: { kind: 'network' } })).toBe(read);
+    // The top level's files stay as they were, read on their own.
+    expect(filesOf(read)).toBe(filesOf(inInvoices));
+  });
+
+  it('goes back to all files, and so does a folder that a newer index no longer holds', () => {
+    expect(viewOf(run(inInvoices, { type: 'folder-closed' })).inFolder).toBeNull();
+    expect(run(ready, { type: 'folder-closed' })).toBe(ready);
+    const gone = run(inInvoices, {
+      type: 'folders-ready',
+      index: { folders: [{ id: PHOTOS, name: 'Photos', files: [] }] },
+    });
+    expect(viewOf(gone).inFolder).toBeNull();
+    const kept = run(inInvoices, { type: 'folders-ready', index: indexOf([3]) });
+    expect(viewOf(kept).inFolder?.id).toBe(INVOICES);
+    const newer = run(inInvoices, { type: 'folder-work-start', ask: create }, { type: 'folders-newer' });
+    expect(viewOf(newer)).toMatchObject({ folders: { kind: 'newer' }, inFolder: null, folderWork: null });
+  });
+
+  it('takes one change at a time, and says it was kept with the newest index, refused, or failed', () => {
+    expect(run(connected, { type: 'folder-work-start', ask: create })).toBe(connected);
+    const saving = run(ready, { type: 'folder-work-start', ask: create });
+    expect(viewOf(saving).folderWork).toEqual({ ask: create, status: { kind: 'saving' } });
+    expect(run(saving, { type: 'folder-work-start', ask: move })).toBe(saving);
+    expect(run(saving, { type: 'folder-work-cleared' })).toBe(saving);
+    // Kept: the index is the newest, with another device's change too.
+    const newest: FolderIndex = { folders: [...indexOf().folders, { id: 'bbbbbbbbbbbb', name: 'Bills', files: [] }] };
+    const done = run(saving, { type: 'folder-work-done', index: newest });
+    expect(viewOf(done)).toMatchObject({
+      folders: { kind: 'ready', index: newest },
+      folderWork: { ask: create, status: { kind: 'done' } },
+    });
+    expect(run(done, { type: 'folder-work-done', index: EMPTY_FOLDER_INDEX })).toBe(done);
+    // Refused: nothing written, the newest index shown, so the page says why.
+    const refused = run(saving, { type: 'folder-work-refused', problem: 'taken', index: newest });
+    expect(viewOf(refused)).toMatchObject({
+      folders: { index: newest },
+      folderWork: { status: { kind: 'refused', problem: 'taken' } },
+    });
+    // Failed: the folders as they were, and the change kept for Try again.
+    const failed = run(saving, { type: 'folder-work-failed', problem: { kind: 'network' } });
+    expect(viewOf(failed)).toMatchObject({
+      folders: { index: indexOf() },
+      folderWork: { ask: create, status: { kind: 'failed' } },
+    });
+    expect(viewOf(run(failed, { type: 'folder-work-start', ask: create })).folderWork?.status).toEqual({
+      kind: 'saving',
+    });
+    // Put away once it is no longer under way; opening a folder or going back puts it away too.
+    expect(viewOf(run(failed, { type: 'folder-work-cleared' })).folderWork).toBeNull();
+    expect(run(ready, { type: 'folder-work-cleared' })).toBe(ready);
+    expect(viewOf(run(failed, { type: 'folder-open', id: INVOICES })).folderWork).toBeNull();
+    expect(viewOf(run(saving, { type: 'folder-open', id: INVOICES })).folderWork?.status).toEqual({ kind: 'saving' });
+    const back = run(
+      inInvoices,
+      { type: 'folder-work-start', ask: move },
+      { type: 'folder-work-failed', problem: { kind: 'network' } },
+      { type: 'folder-closed' },
+    );
+    expect(viewOf(back).folderWork).toBeNull();
+    // A late answer after disconnecting changes nothing.
+    const disconnecting = run(saving, { type: 'disconnect-start' });
+    expect(run(disconnecting, { type: 'folder-work-done', index: newest })).toBe(disconnecting);
+    expect(run(disconnecting, { type: 'folders-ready', index: newest })).toBe(disconnecting);
+  });
+
+  it('says each ask as the change it makes to the index', () => {
+    expect(folderChangeOf(create)).toEqual({ kind: 'create', id: 'bbbbbbbbbbbb', name: 'Bills' });
+    expect(folderChangeOf({ kind: 'rename', id: INVOICES, was: 'Invoices', name: 'Bills' })).toEqual({
+      kind: 'rename',
+      id: INVOICES,
+      name: 'Bills',
+    });
+    expect(folderChangeOf({ kind: 'delete', id: INVOICES, name: 'Invoices' })).toEqual({
+      kind: 'delete',
+      id: INVOICES,
+    });
+    expect(folderChangeOf(move)).toEqual({ kind: 'move', files: [7], to: INVOICES });
+    expect(folderChangeOf({ ...move, to: null })).toEqual({ kind: 'move', files: [7], to: null });
+  });
+
+  it('puts a file uploaded in a folder there once sent, lists it in that folder, and says when it stayed', () => {
+    const into = { id: INVOICES, name: 'Invoices' };
+    const added = run(inInvoices, {
+      type: 'uploads-added',
+      items: [
+        { id: 1, name: 'a.pdf', size: 3, refusal: null, folder: into },
+        { id: 2, name: 'b.pdf', size: 0, refusal: { reason: 'empty' }, folder: into },
+        { id: 3, name: 'c.pdf', size: 3, refusal: null, folder: null },
+      ],
+    });
+    const items = viewOf(added).uploads;
+    expect(items[0]?.folder).toEqual({ ...into, placed: 'pending' });
+    expect(items[1]?.folder).toBeUndefined();
+    expect(items[2]?.folder).toBeUndefined();
+    const sent = run(added, { type: 'upload-start', id: 1 }, { type: 'upload-sent', id: 1, file: file(9) });
+    expect(viewOf(sent).uploads[0]?.folder?.placed).toBe('moving');
+    expect(run(added, { type: 'upload-placed', id: 1, moved: true })).toBe(added);
+    // Moved: the index says it is in the folder, and the open folder lists it at the top.
+    const moved = run(
+      sent,
+      { type: 'folders-ready', index: indexOf([3, 5, 9]) },
+      { type: 'upload-placed', id: 1, moved: true },
+    );
+    expect(viewOf(moved).uploads[0]?.folder?.placed).toBe('moved');
+    const inFolder = viewOf(moved).inFolder;
+    if (!inFolder) throw new Error('no folder open');
+    expect(folderFiles(inFolder, viewOf(moved).folders).map((f) => f.id)).toEqual([9]);
+    expect(run(moved, { type: 'upload-placed', id: 1, moved: true })).toBe(moved);
+    // At the top level, or stayed: listed where it is.
+    const atTop = run(sent, { type: 'folder-closed' }, { type: 'upload-placed', id: 1, moved: false });
+    expect(viewOf(atTop).uploads[0]?.folder?.placed).toBe('stayed');
+    expect(topLevelFiles(filesOf(atTop), viewOf(atTop).folders).map((f) => f.id)).toEqual([9]);
+    const c = run(added, { type: 'upload-start', id: 3 }, { type: 'upload-sent', id: 3, file: file(10) });
+    expect(run(c, { type: 'upload-placed', id: 3, moved: true })).toBe(c);
+  });
+});
+
 describe('leaving the page (#698)', () => {
   it('goes back to the start from a sign-in, the passphrase or a connection, as the connection closes', () => {
     for (const state of [qr, password, passphrase]) expect(run(state, { type: 'closed' })).toEqual(intro);
@@ -689,6 +948,9 @@ describe('late answers (#698)', () => {
       'open-start',
       'open-failed',
       'uploads-added',
+      'folders-ready',
+      'folders-newer',
+      'folders-failed',
       'closed',
     ],
     'disconnect-failed': ['disconnect-start', 'disconnected', 'disconnect-failed'],

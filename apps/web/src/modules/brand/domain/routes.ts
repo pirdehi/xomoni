@@ -40,6 +40,11 @@ export const BRAND_ROUTES = {
   /** My Content (#630): not built yet, so its page says what it will hold, and holds nothing. */
   content: '/brand/content',
   /**
+   * My Cloud (#696, #698): the person's Telegram Saved Messages, connected from their own browser behind two locks
+   * (ADR-0069). Its files come with #699.
+   */
+  cloud: '/brand/cloud',
+  /**
    * LinkedIn in *My Channels* (#676): its tools aren't built yet, so its page says they will live there, and holds
    * nothing. Under `/brand`, so the brand book's switch and session guard it as they guard every brand page.
    */

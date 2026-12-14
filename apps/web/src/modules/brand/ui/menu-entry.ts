@@ -1,7 +1,7 @@
 // The person's brand in the dashboard's menus (#544, #565, #630): while the brand book is on, the menu opens with the
-// roadmap and the brand coach, then the *My brand* group (My Brand Book, My Discovery, My Analyses, My Calendar and My
-// Content, the last two coming), and the phone's bottom bar holds the roadmap, the brand book, the tests and the
-// analyses. The dashboard imports them from here, so the brand's own names stay in this module. Where each place leads
+// roadmap and the brand coach, then the *My brand* group (My Brand Book, My Discovery, My Analyses, My Calendar, My Content
+// and My Cloud, Calendar and Content coming), and the phone's bottom bar holds the roadmap, the brand book, the tests
+// and the analyses. The dashboard imports them from here, so the brand's own names stay in this module. Where each place leads
 // is the domain's (`brandMenu`), for the server's switches; a place whose page this build lacks is never a link. The
 // channels coming in the dashboard's *My Channels* group (#676), LinkedIn and Instagram, come from here too, as their
 // pages are this module's.
@@ -12,6 +12,7 @@ import {
   CalendarLtr20Regular,
   ChatSparkle20Regular,
   ClipboardTaskListLtr20Regular,
+  Cloud20Regular,
   Compose20Regular,
   DataPie20Regular,
   type FluentIcon,
@@ -72,6 +73,7 @@ const ICONS: Readonly<Record<BrandTabId, FluentIcon>> = {
   analyses: DataPie20Regular,
   calendar: CalendarLtr20Regular,
   content: Compose20Regular,
+  cloud: Cloud20Regular,
 };
 
 /** The channels' icons: plain pictures, as the site shows no platform's logo. */

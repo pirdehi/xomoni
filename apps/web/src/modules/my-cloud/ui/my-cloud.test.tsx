@@ -1,0 +1,757 @@
+// @vitest-environment happy-dom
+// My Cloud's page (#698): every step drawn, every way through it and back, every error said, the focus on each step's
+// heading, and nothing invented or kept: Telegram, the lock and the server are the fakes in test/fakes/my-cloud.ts.
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FAKE_SESSION, fakeCloud, fakeConnector, fakeLock, fakeVault } from '@test/fakes/my-cloud';
+import type { MyCloudConnection } from '../domain/settings';
+import type { MyCloudServices } from '../client/use-my-cloud';
+import { myCloudServices } from '../client/services';
+import { forgetMyCloudSession, openMyCloudSession, saveMyCloudSession } from '../server/actions';
+import { MyCloudPlace, statusText } from './my-cloud';
+import {
+  CONNECTED,
+  DISCONNECT_DIALOG,
+  DISCONNECT_FAILED,
+  INTRO,
+  NOTICES,
+  NOT_AFFILIATED,
+  PASSPHRASE,
+  PASSPHRASE_PROBLEMS,
+  PASSWORD,
+  QR,
+  SAVE_PROBLEMS,
+  UNAVAILABLE,
+  UNLOCK,
+  UNLOCK_PROBLEMS,
+} from './my-cloud-content';
+
+vi.mock('../server/actions', () => ({
+  saveMyCloudSession: vi.fn(),
+  openMyCloudSession: vi.fn(),
+  forgetMyCloudSession: vi.fn(),
+}));
+vi.mock('../client/services', () => ({ myCloudServices: vi.fn() }));
+
+const USER = 'user-ana';
+const PASS = 'correct horse battery';
+const LINK = 'tg://login?token=AQIDBAUGBwgJ';
+const LIVE: MyCloudConnection = { mode: 'live', apiId: 12345, apiHash: 'a'.repeat(32) };
+
+/** Renders the page with fakes; with `saved`, the vault keeps an envelope the fake lock made with `PASS`. */
+async function setup({ saved = false, connection = LIVE }: { saved?: boolean; connection?: MyCloudConnection } = {}) {
+  const telegram = fakeConnector();
+  const lock = fakeLock();
+  const envelope = saved ? await lock.lock(FAKE_SESSION, PASS, USER) : null;
+  lock.lock.mockClear();
+  const { vault, state } = fakeVault(envelope);
+  const services = {
+    loadConnector: vi.fn(() => Promise.resolve<typeof telegram.connector | null>(telegram.connector)),
+    lock,
+    vault,
+  } satisfies MyCloudServices;
+  const view = render(<MyCloudPlace connection={connection} userId={USER} saved={saved} services={services} />);
+  return { ...view, telegram, lock, vault, state, services };
+}
+
+const heading = (name: string) => screen.findByRole('heading', { level: 2, name });
+const button = (name: string) => screen.findByRole('button', { name });
+
+/** Waits for the step's heading to take the focus. */
+async function focusedOn(name: string) {
+  const h = await heading(name);
+  await waitFor(() => expect(h).toHaveFocus());
+}
+
+/** Connects through the QR code (no cloud password) and returns the signed-in cloud. */
+async function signIn(page: Awaited<ReturnType<typeof setup>>) {
+  await userEvent.click(await button(INTRO.connect));
+  await waitFor(() => expect(page.telegram.connector.signInWithQr).toHaveBeenCalled());
+  const cloud = fakeCloud();
+  act(() => page.telegram.finish(cloud));
+  await heading(PASSPHRASE.heading);
+  return cloud;
+}
+
+/** Types and submits a passphrase and its confirmation. */
+async function choose(passphrase: string, confirm: string = passphrase) {
+  if (passphrase) await userEvent.type(screen.getByLabelText(PASSPHRASE.label), passphrase);
+  if (confirm) await userEvent.type(screen.getByLabelText(PASSPHRASE.confirmLabel), confirm);
+  await userEvent.click(screen.getByRole('button', { name: PASSPHRASE.submit }));
+}
+
+/** Connects all the way: QR, passphrase, saved. */
+async function connect(page: Awaited<ReturnType<typeof setup>>) {
+  const cloud = await signIn(page);
+  await choose(PASS);
+  await heading(CONNECTED.heading);
+  return cloud;
+}
+
+/** Types and submits the unlock form. */
+async function unlockWith(passphrase: string) {
+  await userEvent.type(screen.getByLabelText(UNLOCK.label), passphrase);
+  await userEvent.click(screen.getByRole('button', { name: UNLOCK.submit }));
+}
+
+const console$ = { log: vi.spyOn(console, 'log'), error: vi.spyOn(console, 'error'), warn: vi.spyOn(console, 'warn') };
+
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+});
+
+afterEach(() => {
+  vi.clearAllMocks();
+});
+
+describe('My Cloud before it is set up (#698)', () => {
+  it('says calmly that it isn’t available yet, and offers nothing to do', async () => {
+    const page = await setup({ connection: { mode: 'unavailable' } });
+    expect(screen.getByRole('heading', { level: 1, name: 'My Cloud' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: UNAVAILABLE.heading })).toBeInTheDocument();
+    expect(screen.getByText(UNAVAILABLE.text)).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(page.services.loadConnector).not.toHaveBeenCalled();
+  });
+});
+
+describe('My Cloud’s introduction (#698)', () => {
+  it('says what My Cloud is, what Xomoni keeps and never keeps, that it isn’t Telegram, and offers Connect Telegram', async () => {
+    const { container } = await setup();
+    expect(screen.getByRole('heading', { level: 2, name: INTRO.heading })).toBeInTheDocument();
+    expect(screen.getByText(INTRO.lead)).toBeInTheDocument();
+    const keeps = screen.getByRole('list', { name: INTRO.keepsHeading });
+    expect(
+      within(keeps)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(INTRO.keeps);
+    expect(screen.getByText(NOT_AFFILIATED)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: INTRO.connect })).toBeInTheDocument();
+    // No unlock form, no files, nothing made up.
+    expect(screen.queryByLabelText(UNLOCK.label)).not.toBeInTheDocument();
+    expect(container.querySelectorAll('input, table, time, img')).toHaveLength(0);
+    expect(container.textContent).not.toMatch(/\d/);
+  });
+
+  it('doesn’t take the focus on arrival', async () => {
+    await setup();
+    expect(screen.getByRole('heading', { level: 2, name: INTRO.heading })).not.toHaveFocus();
+  });
+});
+
+describe('connecting by QR code (#698)', () => {
+  it('loads Telegram’s client, waits for a code, then shows it with the steps, and the focus on its heading', async () => {
+    const page = await setup();
+    await userEvent.click(screen.getByRole('button', { name: INTRO.connect }));
+    await focusedOn(QR.heading);
+    expect(page.services.loadConnector).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('my-cloud-status')).toHaveTextContent(QR.waiting);
+    expect(screen.queryByRole('img', { name: QR.label })).not.toBeInTheDocument();
+    await waitFor(() => expect(page.telegram.connector.signInWithQr).toHaveBeenCalled());
+    act(() => page.telegram.qr(LINK));
+    const code = await screen.findByRole('img', { name: QR.label });
+    expect(code.tagName.toLowerCase()).toBe('svg');
+    expect(screen.getByTestId('my-cloud-status')).toHaveTextContent(QR.ready);
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(QR.steps);
+    expect(screen.getByText(QR.refreshes)).toBeInTheDocument();
+    expect(screen.getByText(NOT_AFFILIATED)).toBeInTheDocument();
+  });
+
+  it('offers the code’s own login link for a phone, which can’t scan its own screen, and follows each new link', async () => {
+    const page = await setup();
+    await userEvent.click(screen.getByRole('button', { name: INTRO.connect }));
+    await waitFor(() => expect(page.telegram.connector.signInWithQr).toHaveBeenCalled());
+    // No link before Telegram gives one.
+    expect(screen.queryByRole('link', { name: QR.onThisPhone })).not.toBeInTheDocument();
+    act(() => page.telegram.qr(LINK));
+    expect(await screen.findByRole('link', { name: QR.onThisPhone })).toHaveAttribute('href', LINK);
+    act(() => page.telegram.qr(`${LINK}-next`));
+    await waitFor(() =>
+      expect(screen.getByRole('link', { name: QR.onThisPhone })).toHaveAttribute('href', `${LINK}-next`),
+    );
+  });
+
+  it('draws the new code when Telegram replaces the link', async () => {
+    const page = await setup();
+    await userEvent.click(screen.getByRole('button', { name: INTRO.connect }));
+    await waitFor(() => expect(page.telegram.connector.signInWithQr).toHaveBeenCalled());
+    act(() => page.telegram.qr(LINK));
+    const before = (await screen.findByRole('img', { name: QR.label })).querySelector('path')?.getAttribute('d');
+    act(() => page.telegram.qr(`${LINK}-next`));
+    await waitFor(() =>
+      expect(screen.getByRole('img', { name: QR.label }).querySelector('path')?.getAttribute('d')).not.toBe(before),
+    );
+  });
+
+  it('cancels: the sign-in stops, nothing is saved, and the introduction comes back with the focus', async () => {
+    const page = await setup();
+    await userEvent.click(screen.getByRole('button', { name: INTRO.connect }));
+    await waitFor(() => expect(page.telegram.connector.signInWithQr).toHaveBeenCalled());
+    const { signal } = page.telegram.handlers();
+    await userEvent.click(await button('Cancel'));
+    await focusedOn(INTRO.heading);
+    expect(signal.aborted).toBe(true);
+    expect(page.vault.save).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('a late code or sign-in after cancelling changes nothing, and the late session is ended', async () => {
+    const page = await setup();
+    await userEvent.click(screen.getByRole('button', { name: INTRO.connect }));
+    await waitFor(() => expect(page.telegram.connector.signInWithQr).toHaveBeenCalled());
+    const { onQr } = page.telegram.handlers();
+    await userEvent.click(await button('Cancel'));
+    await heading(INTRO.heading);
+    act(() => onQr(LINK, new Date()));
+    expect(screen.queryByRole('img', { name: QR.label })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: INTRO.heading })).toBeInTheDocument();
+  });
+
+  it('says so when the sign-in fails, and Connect Telegram tries again', async () => {
+    const page = await setup();
+    await userEvent.click(screen.getByRole('button', { name: INTRO.connect }));
+    await waitFor(() => expect(page.telegram.connector.signInWithQr).toHaveBeenCalled());
+    act(() => page.telegram.fail());
+    expect(await screen.findByText(NOTICES['sign-in-failed'])).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: INTRO.connect }));
+    await heading(QR.heading);
+    await waitFor(() => expect(page.telegram.connector.signInWithQr).toHaveBeenCalledTimes(2));
+  });
+
+  it('says so when Telegram’s client doesn’t load, and loads it again on the next try', async () => {
+    const page = await setup();
+    page.services.loadConnector.mockResolvedValueOnce(null);
+    await userEvent.click(screen.getByRole('button', { name: INTRO.connect }));
+    expect(await screen.findByText(NOTICES['load-failed'])).toBeInTheDocument();
+    page.services.loadConnector.mockRejectedValueOnce(new Error('chunk failed'));
+    await userEvent.click(screen.getByRole('button', { name: INTRO.connect }));
+    await waitFor(() => expect(page.services.loadConnector).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText(NOTICES['load-failed'])).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: INTRO.connect }));
+    await waitFor(() => expect(page.telegram.connector.signInWithQr).toHaveBeenCalledTimes(1));
+    // Loaded once, it is kept for the page's life.
+    await userEvent.click(await button('Cancel'));
+    await userEvent.click(await button(INTRO.connect));
+    await waitFor(() => expect(page.telegram.connector.signInWithQr).toHaveBeenCalledTimes(2));
+    expect(page.services.loadConnector).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('the cloud password (#698)', () => {
+  it('asks for it with Telegram’s hint, says it goes only to Telegram, and sends it there', async () => {
+    const page = await setup();
+    await userEvent.click(screen.getByRole('button', { name: INTRO.connect }));
+    await waitFor(() => expect(page.telegram.connector.signInWithQr).toHaveBeenCalled());
+    let answer: Promise<string> = Promise.resolve('');
+    act(() => {
+      answer = page.telegram.askPassword('my cat');
+    });
+    await focusedOn(PASSWORD.heading);
+    expect(screen.getByText(PASSWORD.onlyTelegram)).toBeInTheDocument();
+    expect(screen.getByText(PASSWORD.hint('my cat'))).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText(PASSWORD.label), 'tg-secret');
+    await userEvent.click(screen.getByRole('button', { name: PASSWORD.submit }));
+    await expect(answer).resolves.toBe('tg-secret');
+    expect(await button(PASSWORD.busy)).toBeDisabled();
+    expect(screen.getByTestId('my-cloud-status')).toHaveTextContent(PASSWORD.checking);
+    // The password went to Telegram alone.
+    for (const spy of [page.vault.save, page.vault.open, page.lock.lock])
+      expect(JSON.stringify(spy.mock.calls)).not.toContain('tg-secret');
+  });
+
+  it('shows no hint when Telegram has none, and asks again after a wrong password', async () => {
+    const page = await setup();
+    await userEvent.click(screen.getByRole('button', { name: INTRO.connect }));
+    await waitFor(() => expect(page.telegram.connector.signInWithQr).toHaveBeenCalled());
+    act(() => void page.telegram.askPassword(null));
+    await heading(PASSWORD.heading);
+    expect(screen.queryByText(/Telegram’s hint/)).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText(PASSWORD.label), 'nope');
+    await userEvent.click(screen.getByRole('button', { name: PASSWORD.submit }));
+    act(() => void page.telegram.askPassword(null, true));
+    expect(await screen.findByRole('alert')).toHaveTextContent(PASSWORD.wrong);
+    expect(screen.getByLabelText(PASSWORD.label)).toHaveValue('');
+  });
+
+  it('refuses an empty password without sending it', async () => {
+    const page = await setup();
+    await userEvent.click(screen.getByRole('button', { name: INTRO.connect }));
+    await waitFor(() => expect(page.telegram.connector.signInWithQr).toHaveBeenCalled());
+    const sent = vi.fn();
+    act(() => void page.telegram.askPassword(null).then(sent, () => undefined));
+    await userEvent.click(await button(PASSWORD.submit));
+    expect(screen.getByText(PASSWORD.empty)).toBeInTheDocument();
+    expect(screen.getByLabelText(PASSWORD.label)).toHaveAttribute('aria-invalid', 'true');
+    expect(sent).not.toHaveBeenCalled();
+  });
+
+  it('cancels: the wait for the password is refused, and the introduction comes back', async () => {
+    const page = await setup();
+    await userEvent.click(screen.getByRole('button', { name: INTRO.connect }));
+    await waitFor(() => expect(page.telegram.connector.signInWithQr).toHaveBeenCalled());
+    let answer: Promise<string> = Promise.resolve('');
+    act(() => {
+      answer = page.telegram.askPassword(null);
+    });
+    await userEvent.click(await button('Cancel'));
+    await expect(answer).rejects.toMatchObject({ name: 'AbortError' });
+    await focusedOn(INTRO.heading);
+  });
+});
+
+describe('choosing a passphrase (#698)', () => {
+  it('explains the passphrase, locks the session with it and saves only the envelope, then is connected', async () => {
+    const page = await setup();
+    await signIn(page);
+    await focusedOn(PASSPHRASE.heading);
+    for (const line of PASSPHRASE.why) expect(screen.getByText(line)).toBeInTheDocument();
+    expect(screen.getByText(PASSPHRASE.rule)).toBeInTheDocument();
+    await choose(PASS);
+    await focusedOn(CONNECTED.heading);
+    expect(page.lock.lock).toHaveBeenCalledWith(FAKE_SESSION, PASS, USER);
+    expect(page.vault.save).toHaveBeenCalledWith('envelope-1');
+    expect(screen.getByTestId('my-cloud-status')).toHaveTextContent(CONNECTED.status);
+  });
+
+  it('says how long it must be, and saves nothing', async () => {
+    const page = await setup();
+    await signIn(page);
+    await choose('short');
+    expect(screen.getByText(PASSPHRASE_PROBLEMS['too-short'])).toBeInTheDocument();
+    expect(screen.getByLabelText(PASSPHRASE.label)).toHaveAttribute('aria-invalid', 'true');
+    expect(page.lock.lock).not.toHaveBeenCalled();
+    expect(page.vault.save).not.toHaveBeenCalled();
+  });
+
+  it('says when the confirmation doesn’t match, and saves nothing until it does', async () => {
+    const page = await setup();
+    await signIn(page);
+    await choose(PASS, `${PASS}!`);
+    expect(screen.getByText(PASSPHRASE.mismatch)).toBeInTheDocument();
+    expect(page.vault.save).not.toHaveBeenCalled();
+    await userEvent.clear(screen.getByLabelText(PASSPHRASE.confirmLabel));
+    await userEvent.type(screen.getByLabelText(PASSPHRASE.confirmLabel), PASS);
+    await userEvent.click(screen.getByRole('button', { name: PASSPHRASE.submit }));
+    await heading(CONNECTED.heading);
+    expect(page.vault.save).toHaveBeenCalledTimes(1);
+  });
+
+  it('says it couldn’t save, keeps the words, and saves on the next try', async () => {
+    const page = await setup();
+    await signIn(page);
+    page.vault.save.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await choose(PASS);
+    expect(await screen.findByRole('alert')).toHaveTextContent(SAVE_PROBLEMS.failed);
+    expect(screen.getByLabelText(PASSPHRASE.label)).toHaveValue(PASS);
+    await userEvent.click(screen.getByRole('button', { name: PASSPHRASE.submit }));
+    await heading(CONNECTED.heading);
+    expect(page.vault.save).toHaveBeenCalledTimes(2);
+  });
+
+  it('says when the Xomoni sign-in ended, or My Cloud is unavailable on the server', async () => {
+    for (const error of ['unauthenticated', 'unavailable'] as const) {
+      const page = await setup();
+      await signIn(page);
+      page.vault.save.mockResolvedValueOnce({ ok: false, error });
+      await choose(PASS);
+      expect(await screen.findByRole('alert')).toHaveTextContent(SAVE_PROBLEMS[error]);
+      page.unmount();
+    }
+  });
+
+  it('waits while locking and saving, with Cancel off', async () => {
+    const page = await setup();
+    await signIn(page);
+    let release: () => void = () => undefined;
+    page.vault.save.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve({ ok: true });
+        }),
+    );
+    await choose(PASS);
+    expect(await button(PASSPHRASE.busy)).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    expect(screen.getByTestId('my-cloud-status')).toHaveTextContent(PASSPHRASE.saving);
+    act(() => release());
+    await heading(CONNECTED.heading);
+  });
+
+  it('cancels: the session never kept is ended at Telegram, and nothing is saved', async () => {
+    const page = await setup();
+    const cloud = await signIn(page);
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await focusedOn(INTRO.heading);
+    expect(cloud.logOut).toHaveBeenCalledTimes(1);
+    expect(page.vault.save).not.toHaveBeenCalled();
+  });
+});
+
+describe('unlocking a kept session (#698)', () => {
+  it('shows the unlock form, not the introduction, and opens with the passphrase', async () => {
+    const page = await setup({ saved: true });
+    expect(screen.getByRole('heading', { level: 2, name: UNLOCK.heading })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: INTRO.connect })).not.toBeInTheDocument();
+    expect(screen.getByText(UNLOCK.text)).toBeInTheDocument();
+    await unlockWith(PASS);
+    await focusedOn(CONNECTED.heading);
+    expect(page.vault.open).toHaveBeenCalledTimes(1);
+    expect(page.lock.unlock).toHaveBeenCalledWith('envelope-1', PASS, USER);
+    expect(page.telegram.connector.resume).toHaveBeenCalledWith(FAKE_SESSION);
+    expect(page.telegram.connector.signInWithQr).not.toHaveBeenCalled();
+  });
+
+  it('says a wrong passphrase doesn’t open it, clears the field, stays locked, and the right one opens it', async () => {
+    const page = await setup({ saved: true });
+    await unlockWith('not my passphrase');
+    expect(await screen.findByRole('alert')).toHaveTextContent(UNLOCK_PROBLEMS['wrong-passphrase']);
+    expect(screen.getByLabelText(UNLOCK.label)).toHaveValue('');
+    expect(page.telegram.connector.resume).not.toHaveBeenCalled();
+    await unlockWith(PASS);
+    await heading(CONNECTED.heading);
+  });
+
+  it('refuses an empty passphrase without asking the server', async () => {
+    const page = await setup({ saved: true });
+    await userEvent.click(screen.getByRole('button', { name: UNLOCK.submit }));
+    expect(screen.getByText(UNLOCK.empty)).toBeInTheDocument();
+    expect(page.vault.open).not.toHaveBeenCalled();
+  });
+
+  it('says each problem it can act on, and stays on the form', async () => {
+    const cases = [
+      ['rate-limited', UNLOCK_PROBLEMS['rate-limited']],
+      ['unauthenticated', UNLOCK_PROBLEMS.unauthenticated],
+      ['unavailable', UNLOCK_PROBLEMS.unavailable],
+      ['failed', UNLOCK_PROBLEMS.failed],
+    ] as const;
+    for (const [error, message] of cases) {
+      const page = await setup({ saved: true });
+      page.vault.open.mockResolvedValueOnce({ ok: false, error });
+      await unlockWith(PASS);
+      expect(await screen.findByRole('alert')).toHaveTextContent(message);
+      expect(screen.getByRole('heading', { level: 2, name: UNLOCK.heading })).toBeInTheDocument();
+      page.unmount();
+    }
+    expect(UNLOCK_PROBLEMS['rate-limited']).toContain('10 times in the last hour');
+  });
+
+  it('says Telegram can’t be reached and keeps the copy; trying again connects', async () => {
+    const page = await setup({ saved: true });
+    page.telegram.resumeWith({ ok: false, failure: 'network' });
+    await unlockWith(PASS);
+    expect(await screen.findByRole('alert')).toHaveTextContent(UNLOCK_PROBLEMS.network);
+    expect(page.vault.forget).not.toHaveBeenCalled();
+    page.telegram.resumeWith({ ok: true, cloud: fakeCloud() });
+    await unlockWith(PASS);
+    await heading(CONNECTED.heading);
+  });
+
+  it('deletes the copy of a session ended in Telegram, says so, and offers to connect again', async () => {
+    const page = await setup({ saved: true });
+    page.telegram.resumeWith({ ok: false, failure: 'session-ended' });
+    await unlockWith(PASS);
+    await focusedOn(INTRO.heading);
+    expect(screen.getByText(NOTICES.ended)).toBeInTheDocument();
+    expect(page.vault.forget).toHaveBeenCalledTimes(1);
+    expect(page.state.envelope).toBeNull();
+    expect(screen.getByRole('button', { name: INTRO.connect })).toBeInTheDocument();
+  });
+
+  it('deletes a copy the server can’t read, the same way', async () => {
+    const page = await setup({ saved: true });
+    page.vault.open.mockResolvedValueOnce({ ok: false, error: 'unreadable' });
+    await unlockWith(PASS);
+    expect(await screen.findByText(NOTICES.ended)).toBeInTheDocument();
+    expect(page.vault.forget).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the introduction when the copy is gone (deleted from another device)', async () => {
+    const page = await setup({ saved: true });
+    page.vault.open.mockResolvedValueOnce({ ok: false, error: 'none' });
+    await unlockWith(PASS);
+    await focusedOn(INTRO.heading);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('says so when Telegram’s client doesn’t load', async () => {
+    const page = await setup({ saved: true });
+    page.services.loadConnector.mockResolvedValueOnce(null);
+    await unlockWith(PASS);
+    expect(await screen.findByRole('alert')).toHaveTextContent(UNLOCK_PROBLEMS['load-failed']);
+    expect(page.vault.open).not.toHaveBeenCalled();
+  });
+
+  it('waits while unlocking', async () => {
+    const page = await setup({ saved: true });
+    let release: () => void = () => undefined;
+    page.vault.open.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve({ ok: false, error: 'failed' });
+        }),
+    );
+    await unlockWith(PASS);
+    expect(await button(UNLOCK.busy)).toBeDisabled();
+    expect(screen.getByTestId('my-cloud-status')).toHaveTextContent(UNLOCK.unlocking);
+    act(() => release());
+    expect(await screen.findByRole('alert')).toHaveTextContent(UNLOCK_PROBLEMS.failed);
+  });
+
+  it('Forgot your passphrase? connects again by QR, and the new session replaces the kept one', async () => {
+    const page = await setup({ saved: true });
+    expect(screen.getByText(UNLOCK.forgotNote)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: UNLOCK.forgot }));
+    await focusedOn(QR.heading);
+    await waitFor(() => expect(page.telegram.connector.signInWithQr).toHaveBeenCalled());
+    act(() => page.telegram.finish(fakeCloud('new-session')));
+    await heading(PASSPHRASE.heading);
+    await choose('a brand new passphrase');
+    await heading(CONNECTED.heading);
+    expect(page.lock.lock).toHaveBeenCalledWith('new-session', 'a brand new passphrase', USER);
+    expect(page.state.envelope).toBe('envelope-2');
+  });
+
+  it('cancelling the new QR sign-in goes back to the unlock form', async () => {
+    const page = await setup({ saved: true });
+    await userEvent.click(screen.getByRole('button', { name: UNLOCK.forgot }));
+    await waitFor(() => expect(page.telegram.connector.signInWithQr).toHaveBeenCalled());
+    await userEvent.click(await button('Cancel'));
+    await focusedOn(UNLOCK.heading);
+  });
+});
+
+describe('connected (#698)', () => {
+  it('says it is connected, and holds the place of the files without inventing any', async () => {
+    const page = await setup();
+    await connect(page);
+    expect(screen.getByText(CONNECTED.text)).toBeInTheDocument();
+    const files = screen.getByRole('region', { name: CONNECTED.filesHeading });
+    expect(within(files).getByText(CONNECTED.filesNext)).toBeInTheDocument();
+    expect(files.querySelectorAll('li, table, img, time, a')).toHaveLength(0);
+    expect(files.textContent).not.toMatch(/\d/);
+  });
+
+  it('Lock closes the connection, keeps the session, and asks for the passphrase again', async () => {
+    const page = await setup();
+    const cloud = await connect(page);
+    await userEvent.click(screen.getByRole('button', { name: CONNECTED.lock }));
+    await focusedOn(UNLOCK.heading);
+    expect(screen.getByText(NOTICES.locked)).toBeInTheDocument();
+    expect(cloud.close).toHaveBeenCalledTimes(1);
+    expect(cloud.logOut).not.toHaveBeenCalled();
+    expect(page.vault.forget).not.toHaveBeenCalled();
+    await unlockWith(PASS);
+    await heading(CONNECTED.heading);
+  });
+
+  it('Disconnect asks first; Cancel and Escape keep everything', async () => {
+    const page = await setup();
+    const cloud = await connect(page);
+    await userEvent.click(screen.getByRole('button', { name: CONNECTED.disconnect }));
+    const dialog = await screen.findByRole('dialog', { name: DISCONNECT_DIALOG.title });
+    expect(within(dialog).getByText(DISCONNECT_DIALOG.text)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: DISCONNECT_DIALOG.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await userEvent.click(await button(CONNECTED.disconnect));
+    await screen.findByRole('dialog', { name: DISCONNECT_DIALOG.title });
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(await heading(CONNECTED.heading)).toBeInTheDocument();
+    expect(cloud.logOut).not.toHaveBeenCalled();
+    expect(page.vault.forget).not.toHaveBeenCalled();
+  });
+
+  it('Disconnect ends the session at Telegram, deletes the copy, and shows the introduction', async () => {
+    const page = await setup();
+    const cloud = await connect(page);
+    await userEvent.click(screen.getByRole('button', { name: CONNECTED.disconnect }));
+    const dialog = await screen.findByRole('dialog', { name: DISCONNECT_DIALOG.title });
+    await userEvent.click(within(dialog).getByRole('button', { name: DISCONNECT_DIALOG.confirm }));
+    expect(await screen.findByText(NOTICES.disconnected)).toBeInTheDocument();
+    expect(cloud.logOut).toHaveBeenCalledTimes(1);
+    expect(page.vault.forget).toHaveBeenCalledTimes(1);
+    expect(page.state.envelope).toBeNull();
+    expect(await button(INTRO.connect)).toBeInTheDocument();
+  });
+
+  it('still deletes the copy when Telegram can’t be told, and says how to end the session there', async () => {
+    const page = await setup();
+    const cloud = await connect(page);
+    cloud.logOut.mockRejectedValueOnce(new Error('offline'));
+    await userEvent.click(screen.getByRole('button', { name: CONNECTED.disconnect }));
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: DISCONNECT_DIALOG.confirm }),
+    );
+    expect(await screen.findByText(NOTICES['disconnected-here'])).toBeInTheDocument();
+    expect(cloud.close).toHaveBeenCalledTimes(1);
+    expect(page.vault.forget).toHaveBeenCalledTimes(1);
+  });
+
+  it('says it couldn’t finish when the copy can’t be deleted, which stays until a later try deletes it', async () => {
+    const page = await setup();
+    await connect(page);
+    page.vault.forget.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await userEvent.click(screen.getByRole('button', { name: CONNECTED.disconnect }));
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: DISCONNECT_DIALOG.confirm }),
+    );
+    await focusedOn(DISCONNECT_FAILED.heading);
+    expect(screen.getByRole('alert')).toHaveTextContent(DISCONNECT_FAILED.loggedOut);
+    expect(page.state.envelope).toBe('envelope-1');
+    await userEvent.click(screen.getByRole('button', { name: DISCONNECT_FAILED.retry }));
+    expect(await screen.findByText(NOTICES.disconnected)).toBeInTheDocument();
+    expect(page.state.envelope).toBeNull();
+  });
+
+  it('says when neither Telegram nor the server could be reached', async () => {
+    const page = await setup();
+    const cloud = await connect(page);
+    cloud.logOut.mockRejectedValueOnce(new Error('offline'));
+    page.vault.forget.mockResolvedValue({ ok: false, error: 'failed' });
+    await userEvent.click(screen.getByRole('button', { name: CONNECTED.disconnect }));
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: DISCONNECT_DIALOG.confirm }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(DISCONNECT_FAILED.notLoggedOut);
+    await userEvent.click(screen.getByRole('button', { name: DISCONNECT_FAILED.retry }));
+    await waitFor(() => expect(page.vault.forget).toHaveBeenCalledTimes(2));
+    expect(await screen.findByRole('alert')).toHaveTextContent(DISCONNECT_FAILED.notLoggedOut);
+    page.vault.forget.mockResolvedValue({ ok: true });
+    await userEvent.click(screen.getByRole('button', { name: DISCONNECT_FAILED.retry }));
+    expect(await screen.findByText(NOTICES['disconnected-here'])).toBeInTheDocument();
+  });
+});
+
+describe('what My Cloud keeps, and leaving it (#698)', () => {
+  it('keeps nothing in the browser’s storage and logs nothing of the passphrase or session', async () => {
+    const page = await setup();
+    await connect(page);
+    await userEvent.click(screen.getByRole('button', { name: CONNECTED.lock }));
+    await unlockWith(PASS);
+    await heading(CONNECTED.heading);
+    expect(localStorage.length).toBe(0);
+    expect(sessionStorage.length).toBe(0);
+    expect(document.cookie).toBe('');
+    const logged = JSON.stringify([console$.log.mock.calls, console$.error.mock.calls, console$.warn.mock.calls]);
+    expect(logged).not.toContain(PASS);
+    expect(logged).not.toContain(FAKE_SESSION);
+    // The page's own text holds neither.
+    expect(document.body.textContent).not.toContain(PASS);
+    expect(document.body.textContent).not.toContain(FAKE_SESSION);
+  });
+
+  it('closes the connection when the page goes, without ending a kept session', async () => {
+    const page = await setup();
+    const cloud = await connect(page);
+    page.unmount();
+    expect(cloud.close).toHaveBeenCalledTimes(1);
+    expect(cloud.logOut).not.toHaveBeenCalled();
+  });
+
+  it('ends a session never kept when the page goes', async () => {
+    const page = await setup();
+    const cloud = await signIn(page);
+    page.unmount();
+    expect(cloud.logOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops a running sign-in when the page goes', async () => {
+    const page = await setup();
+    await userEvent.click(screen.getByRole('button', { name: INTRO.connect }));
+    await waitFor(() => expect(page.telegram.connector.signInWithQr).toHaveBeenCalled());
+    const { signal } = page.telegram.handlers();
+    page.unmount();
+    expect(signal.aborted).toBe(true);
+  });
+
+  it('closes the connection and asks for the passphrase again when the page is hidden (back-forward cache)', async () => {
+    const page = await setup();
+    const cloud = await connect(page);
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+    expect(await heading(UNLOCK.heading)).toBeInTheDocument();
+    expect(cloud.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets go of a session that opens after the page was hidden', async () => {
+    const page = await setup({ saved: true });
+    const cloud = fakeCloud();
+    let release: () => void = () => undefined;
+    page.telegram.connector.resume.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve({ ok: true, cloud });
+        }),
+    );
+    await unlockWith(PASS);
+    await waitFor(() => expect(page.telegram.connector.resume).toHaveBeenCalled());
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+    act(() => release());
+    await waitFor(() => expect(cloud.close).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('heading', { name: CONNECTED.heading })).not.toBeInTheDocument();
+  });
+
+  it('ends a session that signs in after the person cancelled', async () => {
+    const page = await setup();
+    await userEvent.click(screen.getByRole('button', { name: INTRO.connect }));
+    await waitFor(() => expect(page.telegram.connector.signInWithQr).toHaveBeenCalled());
+    const late = fakeCloud();
+    // Telegram answers just as the person cancels: the connector resolves instead of rejecting.
+    page.telegram.connector.signInWithQr.mockImplementationOnce(() => Promise.resolve(late));
+    await userEvent.click(await button('Cancel'));
+    await userEvent.click(await button(INTRO.connect));
+    await userEvent.click(await button('Cancel'));
+    await waitFor(() => expect(late.logOut).toHaveBeenCalledTimes(1));
+    expect(await heading(INTRO.heading)).toBeInTheDocument();
+  });
+});
+
+describe('the page’s own services (#698)', () => {
+  it('reach the server through the three Server Actions, and Telegram for the server’s connection', async () => {
+    const telegram = fakeConnector();
+    const lock = fakeLock();
+    vi.mocked(myCloudServices).mockImplementation((_connection, vault) => ({
+      loadConnector: () => Promise.resolve(telegram.connector),
+      lock,
+      vault,
+    }));
+    vi.mocked(saveMyCloudSession).mockResolvedValue({ ok: true });
+    vi.mocked(openMyCloudSession).mockResolvedValue({ ok: false, error: 'rate-limited' });
+    vi.mocked(forgetMyCloudSession).mockResolvedValue({ ok: true });
+    render(<MyCloudPlace connection={{ mode: 'fake' }} userId={USER} saved />);
+    expect(myCloudServices).toHaveBeenCalledWith(
+      { mode: 'fake' },
+      { save: saveMyCloudSession, open: openMyCloudSession, forget: forgetMyCloudSession },
+    );
+    await unlockWith(PASS);
+    expect(await screen.findByRole('alert')).toHaveTextContent(UNLOCK_PROBLEMS['rate-limited']);
+    expect(openMyCloudSession).toHaveBeenCalledWith();
+  });
+});
+
+describe('the live region (#698)', () => {
+  it('says what is happening on each step, and nothing where the step says it all', () => {
+    expect(statusText({ step: 'unavailable' })).toBe('');
+    expect(statusText({ step: 'intro', notice: null })).toBe('');
+    expect(statusText({ step: 'qr', link: null })).toBe(QR.waiting);
+    expect(statusText({ step: 'qr', link: LINK })).toBe(QR.ready);
+    expect(statusText({ step: 'password', hint: null, retry: false, busy: false })).toBe('');
+    expect(statusText({ step: 'password', hint: null, retry: false, busy: true })).toBe(PASSWORD.checking);
+    expect(statusText({ step: 'passphrase', busy: false, problem: null })).toBe('');
+    expect(statusText({ step: 'passphrase', busy: true, problem: null })).toBe(PASSPHRASE.saving);
+    expect(statusText({ step: 'unlock', busy: false, problem: null, notice: null })).toBe('');
+    expect(statusText({ step: 'unlock', busy: true, problem: null, notice: null })).toBe(UNLOCK.unlocking);
+    expect(statusText({ step: 'connected', busy: false })).toBe(CONNECTED.status);
+    expect(statusText({ step: 'connected', busy: true })).toBe(CONNECTED.disconnecting);
+    expect(statusText({ step: 'disconnect-failed', loggedOut: true, busy: false })).toBe('');
+  });
+});

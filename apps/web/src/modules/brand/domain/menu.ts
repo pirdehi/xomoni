@@ -1,7 +1,8 @@
 // My brand's menu (#630, the founder's structure of 2026-12-07): the person's brand in the dashboard's menus, one
 // place for each thing. First the two guides that are not things a person owns, the roadmap (home after sign-in) and
-// the brand coach; then the *My brand* group in the founder's order: My Brand Book, My Discovery, My Analyses, My Calendar
-// and My Content. Calendar and Content are coming: each has a page that says what it will hold, and holds nothing.
+// the brand coach; then the *My brand* group in the founder's order: My Brand Book, My Discovery, My Analyses, My Calendar,
+// My Content and My Cloud (#696). Calendar and Content are coming: each has a page that says what it will hold, and
+// holds nothing. My Cloud is open since #698: it connects the person's Telegram Saved Messages (ADR-0069).
 // Where a place leads depends on the server's switches (`BRAND_TESTS_V2` for My Discovery), so the menu never links to a
 // page that answers 404 for them; a place whose page this build lacks (`BUILT_PAGES`) is never a link. Since #676 it
 // also names the channels that are coming in the dashboard's *My Channels* group, LinkedIn and Instagram, each with a
@@ -14,12 +15,12 @@ import { BRAND_ROUTES } from './routes';
  * under My Analyses, other people's view (#619) under My Discovery, and the brand book's editor, versions and print view
  * under My Brand Book.
  */
-export type BrandTabId = 'roadmap' | 'coach' | 'book' | 'tests' | 'analyses' | 'calendar' | 'content';
+export type BrandTabId = 'roadmap' | 'coach' | 'book' | 'tests' | 'analyses' | 'calendar' | 'content' | 'cloud';
 
 /** Whether a place is open, or coming: it has a page that says what it will hold, with nothing in it yet. */
 export type BrandPlaceStatus = 'open' | 'coming';
 
-/** The places that are coming: My Calendar and My Content. */
+/** The places that are coming: My Calendar and My Content. My Cloud opened with #698. */
 export type ComingPlaceId = Extract<BrandTabId, 'calendar' | 'content'>;
 
 /** The channels of *My Channels* whose tools aren't built yet (#676): each has a page that says they will live there. */
@@ -41,6 +42,12 @@ export interface BrandTab {
   readonly label: string;
   readonly href: string | null;
   readonly status: BrandPlaceStatus;
+  /**
+   * True when every link to the place must load its page as a new document, never by a client-side navigation: My
+   * Cloud (#698), whose page has a Content-Security-Policy of its own (ADR-0069 §10). A policy belongs to the document
+   * first loaded, so a client-side move into the page would keep the previous page's and block Telegram.
+   */
+  readonly reload?: true;
 }
 
 /**
@@ -62,7 +69,7 @@ export const SWITCHES_OFF: BrandMenuSwitches = { testsV2: false };
 export interface BrandMenu {
   /** Roadmap and Brand coach, before *My brand*. */
   readonly guides: readonly BrandTab[];
-  /** My Brand Book, My Discovery, My Analyses, My Calendar and My Content, in that order. */
+  /** My Brand Book, My Discovery, My Analyses, My Calendar, My Content and My Cloud, in that order. */
   readonly places: readonly BrandTab[];
   /** LinkedIn, then Instagram: the channels coming, last in *My Channels* after X (#676). */
   readonly channels: readonly ComingChannel[];
@@ -83,6 +90,7 @@ function builtOr(built: Readonly<Record<LaterPage, boolean>>, page: LaterPage, h
  * The menu for `switches`, with `built` saying which later pages this build has. My Discovery leads to the five tests
  * while `BRAND_TESTS_V2` is on and to the four otherwise (the five's pages answer 404 then, sample or not). My Calendar
  * and My Content lead to their pages, which say they are coming, as LinkedIn and Instagram, the channels coming, do.
+ * My Cloud leads to its own page (#698).
  */
 export function brandMenu(
   switches: BrandMenuSwitches = SWITCHES_OFF,
@@ -109,6 +117,7 @@ export function brandMenu(
       },
       { id: 'calendar', label: 'My Calendar', href: BRAND_ROUTES.calendar, status: 'coming' },
       { id: 'content', label: 'My Content', href: BRAND_ROUTES.content, status: 'coming' },
+      { id: 'cloud', label: 'My Cloud', href: BRAND_ROUTES.cloud, status: 'open', reload: true },
     ],
     channels: COMING_CHANNELS,
   };

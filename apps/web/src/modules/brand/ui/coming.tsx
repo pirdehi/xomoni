@@ -1,7 +1,7 @@
 'use client';
-// The page of a place that is coming (#630, #676): My Calendar and My Content in My brand, and LinkedIn and Instagram in
-// the dashboard's *My Channels*. Short and honest: what the place will hold, that it isn't open yet and holds nothing,
-// and what there is today instead. No sample, no made-up data, and no date. On Fluent UI (ADR-0019).
+// The page of a place that is coming (#630, #676): My Calendar and My Content in My brand, and LinkedIn and Instagram
+// in the dashboard's *My Channels*. My Cloud was one too (#696) until it opened (#698). Short and honest: what the
+// place will hold, that it isn't open yet and holds nothing, and what there is today instead. No sample, no made-up data, and no date. On Fluent UI (ADR-0019).
 import { Badge, makeStyles, mergeClasses } from '@fluentui/react-components';
 import { ButtonLink } from '@/shared/ui/links';
 import type { ComingChannelId, ComingPageId } from '../domain/menu';

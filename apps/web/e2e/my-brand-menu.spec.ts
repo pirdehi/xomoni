@@ -11,8 +11,9 @@ import { hydrated } from './support/hydration';
 import { expect, test } from './support/test';
 
 // My brand's menu (#630, docs/scenarios/630-my-brand-menu.md), against the local stack: the roadmap and the brand
-// coach, then My brand in the founder's order (My Brand Book, My Discovery, My Analyses, My Calendar and My Content, the
-// last two Coming, each with an honest page that holds nothing), then My Channels (#676) and Account. My brand and My
+// coach, then My brand in the founder's order (My Brand Book, My Discovery, My Analyses, My Calendar, My Content and My
+// Cloud; Calendar and Content Coming, each with an honest page that holds nothing; My Cloud open since #698), then My
+// Channels (#676) and Account. My brand and My
 // Channels fold under their headings, My brand open and My Channels closed until the person changes them, for the tab
 // (founder, 2026-12-13). Mobile first: the phone's bar and More, and My brand's tabs. The current page is marked, every
 // link answers its page, and the keyboard and a screen reader reach it all. playwright.config.ts turns the brand book
@@ -42,6 +43,7 @@ const BRAND_LINKS = [
   'My Analyses',
   'My CalendarComing',
   'My ContentComing',
+  'My Cloud',
 ];
 
 /**
@@ -107,6 +109,7 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     await expect(sidebar(page).getByText('Coming', { exact: true })).toHaveCount(2);
     await expect(place(page, /^My Calendar/)).toHaveAttribute('href', '/brand/calendar');
     await expect(place(page, /^My Content/)).toHaveAttribute('href', '/brand/content');
+    await expect(place(page, /^My Cloud/)).toHaveAttribute('href', '/brand/cloud');
   });
 
   test('S630-02 each place opens its page and is the one marked current', async ({ page }) => {
@@ -249,6 +252,7 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     for (const href of [
       '/brand/calendar',
       '/brand/content',
+      '/brand/cloud',
       '/brand/tests/v2',
       '/brand/analyses',
       '/brand/coach',
@@ -411,7 +415,7 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     await existingAccount(page, 'menu-keyboard');
     await hydrated(place(page, 'Roadmap'));
     await tabTo(page, place(page, 'Roadmap'));
-    // My brand's heading, which folds the group, sits between the guides and its five places.
+    // My brand's heading, which folds the group, sits between the guides and its six places.
     const order = [...BRAND_LINKS.slice(0, 2), 'My brand', ...BRAND_LINKS.slice(2)];
     const reached = [await page.evaluate(() => document.activeElement?.textContent ?? '')];
     for (let i = 1; i < order.length; i++) {
@@ -419,6 +423,8 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
       reached.push(await page.evaluate(() => document.activeElement?.textContent ?? ''));
     }
     expect(reached).toEqual(order);
+    await expect(place(page, /^My Cloud/)).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
     await expect(place(page, /^My Content/)).toBeFocused();
     await page.keyboard.press('Shift+Tab');
     await expect(place(page, /^My Calendar/)).toBeFocused();
@@ -427,7 +433,7 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     await expect(place(page, /^My Calendar/)).toHaveAttribute('aria-current', 'page');
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme });
-      for (const path of ['/brand/calendar', '/brand/content']) {
+      for (const path of ['/brand/calendar', '/brand/content', '/brand/cloud']) {
         await page.goto(path);
         await expect(page.getByRole('heading', { level: 1 }), path).toBeVisible();
         await expectNoSeriousA11yViolations(page);
@@ -558,17 +564,19 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
           'My Analyses',
           'My CalendarComing',
           'My ContentComing',
+          'My Cloud',
         ]);
         await expectTouchTargets(phoneBar(page).locator('a, button'));
         await expectTouchTargets(tabs(page).getByRole('link'));
         await (await hydrated(phoneBar(page).getByRole('button', { name: 'More' }))).tap();
         await expectTouchTargets(page.getByRole('menuitem'));
         await page.keyboard.press('Escape');
-        for (const path of ['/brand', '/brand/calendar', '/brand/content', '/dashboard']) {
+        for (const path of ['/brand', '/brand/calendar', '/brand/content', '/brand/cloud', '/dashboard']) {
           await page.goto(path);
           await expect(page.getByRole('heading', { level: 1 }), `${path} at ${String(width)}`).toBeVisible();
-          if (path.startsWith('/brand/c'))
+          if (path === '/brand/calendar' || path === '/brand/content')
             await expectTouchTargets(page.getByRole('region', { name: 'Until then' }).getByRole('link'));
+          if (path === '/brand/cloud') await expectTouchTargets(page.getByRole('button', { name: 'Connect Telegram' }));
           expect(await overflow(page), `${path} at ${String(width)}`).toBeLessThanOrEqual(0);
         }
       }

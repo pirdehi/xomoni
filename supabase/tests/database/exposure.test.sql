@@ -34,11 +34,13 @@ select is(
     || 'brand_interview_turns SELECT, brand_profiles SELECT, brand_test_answers DELETE, brand_test_answers SELECT, '
     || 'brand_test_results SELECT, brand_test_sessions SELECT, daily_stats SELECT, daily_stats_choices SELECT, '
     || 'devices DELETE, devices INSERT, devices SELECT, devices UPDATE, entitlements SELECT, jobs DELETE, jobs INSERT, '
-    || 'jobs SELECT, jobs UPDATE, product_documents INSERT, product_documents SELECT, product_plan SELECT',
+    || 'jobs SELECT, jobs UPDATE, my_cloud_sessions DELETE, my_cloud_sessions SELECT, product_documents INSERT, '
+    || 'product_documents SELECT, product_plan SELECT',
   'authenticated has exactly what was granted by name: no TRUNCATE, nothing on the secret tables, only reads of '
     || 'the daily numbers (#250) and of the plan (#420), reading and adding product documents (ADR-0048), reading '
     || 'the console''s log and the product plan (#516), which Row Level Security keeps to super-admins, and reading '
-    || 'their own brand data and clearing an answer (#539), their consents too (#622), whose writes are column grants (brand_rls.test.sql)');
+    || 'their own brand data and clearing an answer (#539), their consents too (#622), whose writes are column grants (brand_rls.test.sql), '
+    || 'and reading and removing their own sealed My Cloud session (#698), whose writes are column grants (my_cloud.test.sql)');
 select is(
   (select string_agg(name, ', ' order by name) from own_functions where has_function_privilege('anon', oid, 'execute')),
   'billing_live, brand_rater_open, brand_rater_submit, brand_rater_withdraw, device_report, device_report_stats, '
@@ -62,14 +64,16 @@ select is(
     || 'brand_result_input_v2, brand_save_analysis, brand_save_book_version, brand_start, brand_start_test, '
     || 'brand_start_test_v2, brand_test_session, brand_tests_v2, brand_update_section_job, brand_withdraw_consent, '
     || 'create_pairing_code, delete_account, device_report, device_report_stats, device_set_daily_stats, '
-    || 'health_alert_status, is_superadmin, mfa_satisfied, my_entitlement, pair_device, public_product_document, '
+    || 'health_alert_status, is_superadmin, mfa_satisfied, my_cloud_take_unlock, my_entitlement, pair_device, '
+    || 'public_product_document, '
     || 'set_daily_stats, set_health_alert, set_weekly_email, stop_health_alert, stop_weekly_email, unpair_device',
   'a signed-in person calls only those, plus making a code, deleting their account, choosing the daily numbers, '
     || 'the weekly email and the health alert (#407), asking whether their session verified a code where the account '
     || 'needs one (#173), reading their own plan (#420), asking whether they are a super-admin (ADR-0048), the '
     || 'console''s functions (#516), which refuse anyone but a super-admin at the right level, and the brand book''s '
     || '(#539) with its five tests (#617), their results (#621), their consents (#622) and closing the raters'' round '
-    || '(#637), each on the caller''s own data, and the super-admin''s view of it');
+    || '(#637), each on the caller''s own data, and the super-admin''s view of it, and counting an unlock of their '
+    || 'own My Cloud session (#698)');
 
 -- ── Something created from now on is exposed to nobody ────────────────────────────────────────────
 create table public.exposure_probe (id integer primary key);

@@ -184,6 +184,7 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
       'My Analyses',
       'My CalendarComing',
       'My ContentComing',
+      'My Cloud',
     ];
     const accountLinks = ['Browsers', 'Settings', 'Your account'];
     await expect(sidebar(page).getByRole('link')).toHaveText([...brandLinks, ...accountLinks]);

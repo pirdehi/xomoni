@@ -71,17 +71,27 @@ export const EMBEDDABLE_PATHS = [
  * Violations are reported to `CSP_REPORT_PATH`: `report-to` for browsers with the Reporting API, `report-uri`
  * for the rest.
  */
-export function contentSecurityPolicy({ supabaseUrl, siteUrl, dev }: SecurityHeaderSettings): string {
+export function contentSecurityPolicy(settings: SecurityHeaderSettings): string {
+  return buildPolicy(settings, {});
+}
+
+/** Sources a page's own policy adds to the site's, by directive; a directive the site lacks is added after `img-src`. */
+type PolicyAdditions = Partial<Record<string, readonly string[]>>;
+
+/** The site's policy (`contentSecurityPolicy`) with `additions` appended to their directives, all else identical. */
+function buildPolicy({ supabaseUrl, siteUrl, dev }: SecurityHeaderSettings, additions: PolicyAdditions): string {
   const supabase = new URL(supabaseUrl);
   const realtime = `${supabase.protocol === 'https:' ? 'wss:' : 'ws:'}//${supabase.host}`;
+  const add = (name: string): string[] => [...(additions[name] ?? [])];
   const directives: [string, ...string[]][] = [
     ['default-src', "'self'"],
-    ['script-src', "'self'", "'unsafe-inline'", TURNSTILE, ...(dev ? ["'unsafe-eval'"] : [])],
+    ['script-src', "'self'", "'unsafe-inline'", TURNSTILE, ...(dev ? ["'unsafe-eval'"] : []), ...add('script-src')],
     ['style-src', "'self'", "'unsafe-inline'"],
-    ['img-src', "'self'", 'data:', GOOGLE_AVATARS],
+    ['img-src', "'self'", 'data:', GOOGLE_AVATARS, ...add('img-src')],
+    ...(additions['media-src'] ? [['media-src', ...add('media-src')] as [string, ...string[]]] : []),
     ['font-src', "'self'"],
-    ['connect-src', "'self'", supabase.origin, realtime],
-    ['frame-src', TURNSTILE],
+    ['connect-src', "'self'", supabase.origin, realtime, ...add('connect-src')],
+    ['frame-src', TURNSTILE, ...add('frame-src')],
     ['object-src', "'none'"],
     ['base-uri', "'self'"],
     ['form-action', "'self'", ...POLAR_FORM_TARGETS],
@@ -174,4 +184,40 @@ export function privateDocumentPolicy(): string {
 /** The headers that replace `securityHeaders`' for `PRIVATE_DOCUMENT_PATHS`: the document's own policy. */
 export function privateDocumentHeaders(): Header[] {
   return [{ key: 'Content-Security-Policy', value: privateDocumentPolicy() }];
+}
+
+/**
+ * The My Cloud page (ADR-0069 §10), the only page that runs a Telegram client in the browser: it gets the site's
+ * policy with `myCloudPolicy`'s additions, and every other path keeps the site's. The entries are `headers()` sources
+ * (`next.config.ts`), listed after the site-wide one, whose header of the same name they replace. A policy is the
+ * document's: a client-side navigation into the page keeps the policy of the page it came from, so links to it must
+ * load it as a new document.
+ */
+export const MY_CLOUD_PATHS = ['/brand/cloud'] as const;
+
+/** Telegram's web transport: secure WebSockets to its `*.web.telegram.org` hosts, as its own web clients use. */
+export const TELEGRAM_WEB_SOCKETS = 'wss://*.web.telegram.org';
+
+/**
+ * The My Cloud page's policy: the site's (`contentSecurityPolicy`), identical but for these additions, Trusted Types
+ * still required outside development:
+ * - `connect-src` `TELEGRAM_WEB_SOCKETS`, so the browser talks to Telegram directly;
+ * - `script-src 'wasm-unsafe-eval'`, for mtcute's WebAssembly crypto; it allows compiling WebAssembly and still no
+ *   JavaScript `eval` (`'unsafe-eval'` stays development-only);
+ * - `blob:` in `img-src`, a new `media-src 'self' blob:`, and `blob:` in `frame-src`, for previews of the person's own
+ *   files, which the page makes in memory.
+ */
+export function myCloudPolicy(settings: SecurityHeaderSettings): string {
+  return buildPolicy(settings, {
+    'script-src': ["'wasm-unsafe-eval'"],
+    'img-src': ['blob:'],
+    'media-src': ["'self'", 'blob:'],
+    'connect-src': [TELEGRAM_WEB_SOCKETS],
+    'frame-src': ['blob:'],
+  });
+}
+
+/** The headers that replace `securityHeaders`' for `MY_CLOUD_PATHS`: the page's own policy. */
+export function myCloudHeaders(settings: SecurityHeaderSettings): Header[] {
+  return [{ key: 'Content-Security-Policy', value: myCloudPolicy(settings) }];
 }

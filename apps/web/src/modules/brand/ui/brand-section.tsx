@@ -1,19 +1,19 @@
 'use client';
 // The person's brand as the first section of the dashboard (#544, #565, #630): its pages sit in the dashboard's own
 // menus, brand first, with the page's place marked current, and, on a phone or a small tablet, where the sidebar isn't
-// shown, the *My brand* group's places as tabs above the page (My Brand Book, My Discovery, My Analyses, My Calendar and My
-// Content, the last two marked *Coming*), each at least 44 px tall. A place whose page isn't in this build yet is shown,
-// as *Soon*, but is never a link. The start page, a test in progress and the interview keep their own focused page,
+// shown, the *My brand* group's places as tabs above the page (My Brand Book, My Discovery, My Analyses, My Calendar, My
+// Content and My Cloud, My Calendar and My Content marked *Coming*), each at least 44 px tall. A place whose page isn't
+// in this build yet is shown, as *Soon*, but is never a link. The start page, a test in progress and the interview keep their own focused page,
 // without the menus. The pages of the channels coming in *My Channels* (#676) sit in the same menus with their channel
 // marked current, without My brand's tabs, as they aren't My brand's. On Fluent UI (ADR-0019).
 import { Badge, makeStyles, mergeClasses, tokens, typographyStyles } from '@fluentui/react-components';
-import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { DashboardLayout } from '@/modules/dashboard/ui/dashboard-frame';
 import { DashboardMain } from '@/modules/dashboard/ui/dashboard-shell';
 import type { BrandTabId, ComingChannelId } from '../domain/menu';
 import { useBrandPlaces } from './brand-menu';
 import { COMING_LABEL, SOON_LABEL } from './menu-entry';
+import { PlaceLink } from './place-link';
 
 /** Wide enough for the dashboard's sidebar, which lists the same places: the tabs are only for narrower screens. */
 const WIDE = '@media (min-width: 1024px)';
@@ -84,8 +84,9 @@ function BrandTabs({ current, within }: { current: BrandTabId; within: boolean }
         {places.map((tab) =>
           tab.href ? (
             <li key={tab.id} className={s.item}>
-              <Link
+              <PlaceLink
                 href={tab.href}
+                reload={tab.reload}
                 className={mergeClasses(s.tab, s.link, tab.id === current && s.current)}
                 aria-current={tab.id === current ? (within ? 'true' : 'page') : undefined}
               >
@@ -95,7 +96,7 @@ function BrandTabs({ current, within }: { current: BrandTabId; within: boolean }
                     {COMING_LABEL}
                   </Badge>
                 )}
-              </Link>
+              </PlaceLink>
             </li>
           ) : (
             <li key={tab.id} className={s.item}>

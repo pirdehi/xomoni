@@ -10,7 +10,7 @@ const NONE_BUILT: Record<LaterPage, boolean> = { interview: false, analyses: fal
 const ALL_BUILT: Record<LaterPage, boolean> = { interview: true, analyses: true, book: true, coach: true };
 
 describe('My brand’s menu (#630)', () => {
-  it('lists the founder’s five places in order, after the roadmap and the brand coach', () => {
+  it('lists the founder’s six places in order, after the roadmap and the brand coach', () => {
     const menu = brandMenu(SWITCHES_OFF, ALL_BUILT);
     expect(menu.guides.map((tab) => [tab.label, tab.href])).toEqual([
       ['Roadmap', '/brand'],
@@ -22,6 +22,7 @@ describe('My brand’s menu (#630)', () => {
       ['My Analyses', '/brand/analyses'],
       ['My Calendar', '/brand/calendar'],
       ['My Content', '/brand/content'],
+      ['My Cloud', '/brand/cloud'],
     ]);
     expect(allPlaces(menu).map((tab) => tab.id)).toEqual([
       'roadmap',
@@ -31,12 +32,29 @@ describe('My brand’s menu (#630)', () => {
       'analyses',
       'calendar',
       'content',
+      'cloud',
     ]);
   });
 
-  it('marks only My Calendar and My Content as coming', () => {
+  it('marks only My Calendar and My Content as coming: My Cloud is open since #698', () => {
     const coming = allPlaces(brandMenu()).filter((tab) => tab.status === 'coming');
     expect(coming.map((tab) => tab.id)).toEqual(['calendar', 'content']);
+    expect(brandMenu().places.find((tab) => tab.id === 'cloud')).toEqual({
+      id: 'cloud',
+      label: 'My Cloud',
+      href: '/brand/cloud',
+      status: 'open',
+      reload: true,
+    });
+  });
+
+  it('loads only My Cloud as a new document, for its own Content-Security-Policy (#698, ADR-0069 §10)', () => {
+    for (const menu of [brandMenu(), brandMenu({ testsV2: true }, NONE_BUILT)])
+      expect(
+        allPlaces(menu)
+          .filter((tab) => tab.reload)
+          .map((tab) => tab.id),
+      ).toEqual(['cloud']);
   });
 
   it('leads My Discovery to the five tests only while BRAND_TESTS_V2 is on, and to the four otherwise', () => {
@@ -66,6 +84,7 @@ describe('My brand’s menu (#630)', () => {
       ['analyses', null],
       ['calendar', '/brand/calendar'],
       ['content', '/brand/content'],
+      ['cloud', '/brand/cloud'],
     ]);
   });
 

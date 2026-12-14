@@ -2,7 +2,7 @@
 // The dashboard's frame (#245, docs/reports/2026-11/DASHBOARD-PLAN-2026-11-19.md): every place in a sidebar on a
 // computer, a bottom bar on a phone, and the account and period pickers on every page, kept in the address. While the
 // brand book is on, the menus are brand first (#565, #630, #676): the roadmap and the brand coach, then *My brand* (My
-// Brand Book, My Discovery, My Analyses, My Calendar and My Content, the last two coming), then *My Channels* (Report across
+// Brand Book, My Discovery, My Analyses, My Calendar, My Content and My Cloud, Calendar and Content coming), then *My Channels* (Report across
 // every channel, X as a disclosure that holds X's places, then LinkedIn and Instagram, marked *Soon*), then *Account*;
 // *My brand* and *My Channels* fold under their headings, *My brand* open and *My Channels* and X closed until the
 // person changes them (`menu-folds.ts`);
@@ -55,6 +55,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { type ReactNode, useId } from 'react';
 import { useBrandPlaces } from '@/modules/brand/ui/brand-menu';
+import { PlaceLink } from '@/modules/brand/ui/place-link';
 import {
   type BrandPlace,
   type BrandTabId,
@@ -464,7 +465,12 @@ function BrandLink({ place, current }: { place: BrandPlace; current: FramePlace 
   return (
     <li className={s.item}>
       {place.href ? (
-        <Link href={place.href} className={mergeClasses(s.link, mark && s.current)} aria-current={mark}>
+        <PlaceLink
+          href={place.href}
+          reload={place.reload}
+          className={mergeClasses(s.link, mark && s.current)}
+          aria-current={mark}
+        >
           <Icon aria-hidden />
           <span className={s.linkLabel}>{place.label}</span>
           {place.status === 'coming' && (
@@ -472,7 +478,7 @@ function BrandLink({ place, current }: { place: BrandPlace; current: FramePlace 
               {COMING_LABEL}
             </Badge>
           )}
-        </Link>
+        </PlaceLink>
       ) : (
         <span className={mergeClasses(s.link, s.soonLink)}>
           <Icon aria-hidden />
@@ -708,7 +714,7 @@ function ChannelsMenuGroup({
 
 /**
  * The brand-first menus (#565, #630, #676). In the sidebar: the roadmap and the brand coach; *My brand* (My Brand Book,
- * My Discovery, My Analyses, My Calendar and My Content, the last two marked *Coming*), open until folded; *My Channels*
+ * My Discovery, My Analyses, My Calendar, My Content and My Cloud, Calendar and Content marked *Coming*), open until folded; *My Channels*
  * (Report, X with its places, LinkedIn and Instagram), closed until opened; then *Account* (Browsers, Settings and the
  * account page). On a phone, the bar holds
  * Roadmap, My Brand Book, My Discovery and My Analyses, and *More* everything else by the same groups, its current place
@@ -766,15 +772,16 @@ function BrandFirstMenus({ current, query }: { current: FramePlace; query: strin
           const Icon = place.icon;
           const mark = brandCurrent(current, place.id);
           return place.href ? (
-            <Link
+            <PlaceLink
               key={place.id}
               href={place.href}
+              reload={place.reload}
               className={mergeClasses(s.phoneItem, s.phoneItemWrap, mark && s.phoneCurrent)}
               aria-current={mark}
             >
               <Icon aria-hidden />
               {place.label}
-            </Link>
+            </PlaceLink>
           ) : (
             <span key={place.id} className={mergeClasses(s.phoneItem, s.phoneItemWrap, s.soonLink)}>
               <Icon aria-hidden />

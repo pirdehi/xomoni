@@ -43,6 +43,10 @@ describe('the page of a coming place (#630)', () => {
     );
   });
 
+  it('has no page for My Cloud, which opened (#698)', () => {
+    expect(Object.keys(COMING_PAGES)).toEqual(['calendar', 'content', 'linkedin', 'instagram']);
+  });
+
   it('shows no made-up data: no number, no date, and nothing to fill in', () => {
     for (const place of ['calendar', 'content', 'linkedin', 'instagram'] as const) {
       const { container, unmount } = render(<ComingPlace place={place} />);

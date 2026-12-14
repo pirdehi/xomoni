@@ -111,9 +111,11 @@ test('a super-admin runs the console: overview, a user found and signed out, sus
   await expect(page).toHaveURL(/\/product$/);
 
   // Users: search, then open the account.
+  // The overview was loaded afresh, so its sidebar link may still be the server's plain link, which loads the users'
+  // page afresh too: the search box takes what is typed before React drives it, and searches nothing (#683).
   await sidebar(page).getByRole('link', { name: 'Users' }).click();
   await expect(page).toHaveURL((url) => url.pathname === '/product/users');
-  await page.getByRole('searchbox', { name: 'Search by email' }).fill(graceEmail);
+  await (await hydrated(page.getByRole('searchbox', { name: 'Search by email' }))).fill(graceEmail);
   await expect(page).toHaveURL((url) => url.searchParams.get('q') === graceEmail);
   const row = page.getByRole('row', { name: graceEmail });
   await expect(row).toHaveCount(1);

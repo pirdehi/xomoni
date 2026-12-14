@@ -1,4 +1,4 @@
-// My Cloud's Server Actions as a page calls them (ADR-0067 §4, §5): wired to the brand module's switch and session
+// My Cloud's Server Actions as a page calls them (ADR-0069 §4, §5): wired to the brand module's switch and session
 // check, the environment and the person's own Supabase session. The refusals in detail are in vault.test.ts.
 import { NavigationThrow } from '@test/fakes/navigation';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -47,7 +47,7 @@ const ANA = '00000000-0000-4000-a000-0000000000a1';
 const b64 = (bytes: number) => Buffer.alloc(bytes, 9).toString('base64');
 const ENVELOPE = serializeEnvelope({ v: 1, iterations: PBKDF2_ITERATIONS, salt: b64(16), iv: b64(12), ct: b64(32) });
 
-describe('My Cloud’s Server Actions (ADR-0067)', () => {
+describe('My Cloud’s Server Actions (ADR-0069)', () => {
   beforeEach(() => {
     active.mockResolvedValue(true);
     currentViewer.mockResolvedValue({ id: ANA });

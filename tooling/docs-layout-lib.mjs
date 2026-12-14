@@ -27,7 +27,6 @@ export const LIVING_DOCS = Object.freeze([
   'QUALITY-GATES.md',
   'RELEASING.md',
   'RESEARCH.md',
-  'ROADMAP.md',
   'STORE-LISTING.md',
   'TECHNICAL.md',
   'TESTING.md',

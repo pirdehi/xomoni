@@ -1,4 +1,4 @@
--- My Cloud's sealed sessions (#698, ADR-0067 §4): a person reads, saves, replaces and removes only their own row, sets
+-- My Cloud's sealed sessions (#698, ADR-0069 §4): a person reads, saves, replaces and removes only their own row, sets
 -- neither its owner nor its times, and nobody else (another person, a signed-out visitor) reaches it; the unlocks table
 -- is reachable by no client; my_cloud_take_unlock() allows 10 unlocks an hour per person, then refuses; and
 -- *Delete my brand data* or deleting the account removes the row and the unlocks. Run with `supabase test db`.

@@ -115,11 +115,11 @@ export const coachAnswerSchema = z
     notes: z.array(slug).max(20).default([]),
   })
   .refine(({ in_domain, answer }) => !in_domain || answer.length > 0, {
-    message: 'an answer within the domain is empty',
+    error: 'an answer within the domain is empty',
     path: ['answer'],
   })
   .refine(({ answer }) => !/<\/?[a-z!][^>]*>/i.test(answer), {
-    message: 'holds HTML; text must be plain',
+    error: 'holds HTML; text must be plain',
     path: ['answer'],
   })
   .transform(({ in_domain, answer, notes }) => ({ inDomain: in_domain, answer, notes }));

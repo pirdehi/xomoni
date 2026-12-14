@@ -48,7 +48,7 @@ describe('My brand’s menu (#630)', () => {
     });
   });
 
-  it('loads only My Cloud as a new document, for its own Content-Security-Policy (#698, ADR-0067 §10)', () => {
+  it('loads only My Cloud as a new document, for its own Content-Security-Policy (#698, ADR-0069 §10)', () => {
     for (const menu of [brandMenu(), brandMenu({ testsV2: true }, NONE_BUILT)])
       expect(
         allPlaces(menu)

@@ -5,7 +5,9 @@
 //
 //   P1  The description links its task: `Closes #N`, `Fixes #N`, `Resolves #N` or `Part of #N`.
 //   P2  A user-facing change adds a line to CHANGELOG.md, unless labelled `no-changelog`.
-//   P3  A user-facing change adds or updates a scenarios file in docs/scenarios/, unless labelled `no-scenarios`.
+//   P3  A user-facing change adds or updates a scenarios file in docs/scenarios/, unless labelled `no-scenarios`. Since
+//       ADR-0068 (publish first, test after) a missing one is a reminder, a warning on the run, not a failure: the
+//       scenarios and their browser tests may follow the merge, in a later pull request.
 //   P4  Each exemption label comes with its reason in the description: `No changelog: …`, `No scenarios: …`.
 
 /**
@@ -169,11 +171,13 @@ const kept = (change) => change.status !== 'D';
 
 /**
  * Checks one pull request (from readPullRequest) and its changed files (from parseNameStatus) against the policy. The
- * result lists the user-facing files it found, every violation with the problem and how to fix it, and notes for the
- * reader: exemptions and their reasons, and rules that didn't apply.
+ * result lists the user-facing files it found, every violation with the problem and how to fix it, every reminder (a
+ * rule that warns and passes, ADR-0068) in the same shape, and notes for the reader: exemptions and their reasons, and
+ * rules that didn't apply.
  */
 export function checkPullRequest(pr, changes) {
   const violations = [];
+  const reminders = [];
   const notes = [];
   const labels = new Set(pr.labels);
   const userFacing = [...new Set(changes.map((change) => change.path).filter(isUserFacing))].sort();
@@ -206,11 +210,11 @@ export function checkPullRequest(pr, changes) {
         `P3 doesn't apply: the pull request was opened before ${SCENARIOS_FROM}, when scenarios became a rule.`,
       );
     else if (!changes.some((change) => SCENARIOS.test(change.path) && kept(change)))
-      violations.push({
+      reminders.push({
         rule: 'P3',
         title: 'scenarios',
-        problem: `${userFacing.length} user-facing file(s) changed, but no scenarios file in docs/scenarios/ was added or changed.`,
-        fix: 'Add the task\'s scenarios to docs/scenarios/<issue>-<slug>.md (ADR-0038), or the scenario a fix adds to its feature\'s file. For a change to no behavior a person can see, add the no-scenarios label and a line "No scenarios: <why>" to the description instead.',
+        problem: `${userFacing.length} user-facing file(s) changed, but no scenarios file in docs/scenarios/ was added or changed. The pull request may merge: under ADR-0068 they can follow the merge.`,
+        fix: 'Add the task\'s scenarios to docs/scenarios/<issue>-<slug>.md (ADR-0038), with their browser tests, here or in a pull request after this one. For a change to no behavior a person can see, add the no-scenarios label and a line "No scenarios: <why>" to the description instead.',
       });
   }
 
@@ -228,7 +232,7 @@ export function checkPullRequest(pr, changes) {
       });
   }
 
-  return { userFacing, violations, notes };
+  return { userFacing, violations, reminders, notes };
 }
 
 // A path git allows can hold a line break; quoted, it can't start a line of its own, where the runner would read a
@@ -236,13 +240,15 @@ export function checkPullRequest(pr, changes) {
 const printable = (path) => (/\p{Cc}/u.test(path) ? JSON.stringify(path) : path);
 
 /** The result of checkPullRequest as the job's log shows it: what was found, then each problem with its fix. */
-export function formatReport({ userFacing, violations, notes }) {
+export function formatReport({ userFacing, violations, reminders = [], notes }) {
   const lines = [];
   if (userFacing.length) {
     lines.push(`User-facing files changed (${userFacing.length}):`);
     for (const path of userFacing) lines.push(`  ${printable(path)}`);
   } else lines.push("No user-facing file changed: the changelog and scenarios rules (P2, P3) don't apply.");
   for (const note of notes) lines.push(`Note: ${note}`);
+  for (const { rule, title, problem, fix } of reminders)
+    lines.push(`Reminder, ${rule} · ${title}: ${problem}`, `  To do: ${fix}`);
   lines.push('');
   if (!violations.length) {
     lines.push('Pull request policy passed.');
@@ -260,10 +266,11 @@ export function formatReport({ userFacing, violations, notes }) {
 }
 
 /**
- * A GitHub Actions workflow command that shows `message` as an error on the run's summary page. `%`, `\r` and `\n`
- * are encoded as the runner expects, so a message can't end the command early or start another one.
+ * A GitHub Actions workflow command that shows `message` as an error (or, with `level`, a warning) on the run's summary
+ * page. `%`, `\r` and `\n` are encoded as the runner expects, so a message can't end the command early or start
+ * another one.
  */
-export function annotation(title, message) {
+export function annotation(title, message, level = 'error') {
   const encode = (text) => text.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
-  return `::error title=${encode(title).replace(/:/g, '%3A').replace(/,/g, '%2C')}::${encode(message)}`;
+  return `::${level === 'warning' ? 'warning' : 'error'} title=${encode(title).replace(/:/g, '%3A').replace(/,/g, '%2C')}::${encode(message)}`;
 }

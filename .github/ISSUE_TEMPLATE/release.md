@@ -26,7 +26,7 @@ Previous version: vX.Y.Z
 
 - [ ] `node tooling/release.mjs check vX.Y.Z` passes: the versions match the tag, and `CHANGELOG.md` has the section
 - [ ] The README's features and status are current for this version
-- [ ] Every decision in this release has an ADR, and its tasks are ticked in `docs/ROADMAP.md`
+- [ ] Every decision in this release has an ADR, and its tasks' issues are closed
 
 **Tests**
 

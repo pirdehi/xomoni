@@ -1,5 +1,5 @@
 'use client';
-// The files in the person's Saved Messages, in My Cloud's connected step (#699, ADR-0067 §2): a labelled list, newest
+// The files in the person's Saved Messages, in My Cloud's connected step (#699, ADR-0069 §2): a labelled list, newest
 // first, each file with an icon for its kind (named for screen readers), its name as plain text (cut with an ellipsis
 // on screen, whole for a screen reader and in its tooltip, in its own direction so a Persian name reads right to left),
 // its size and its date in the person's locale. More come as the end of the list scrolls into view, or with

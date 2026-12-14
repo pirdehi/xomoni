@@ -33,7 +33,7 @@ import {
   keptInBrowser,
 } from './support/my-cloud';
 
-// My Cloud: connect Telegram behind two locks (#698, docs/scenarios/698-my-cloud-connect.md, ADR-0067), against the
+// My Cloud: connect Telegram behind two locks (#698, docs/scenarios/698-my-cloud-connect.md, ADR-0069), against the
 // local stack, with the in-memory Telegram that XOMONI_E2E_FAKE_TELEGRAM=1 selects (e2e/support/site-env.ts): no test
 // reaches Telegram. A test steers the fake through `window.__xomoniFakeTelegram`
 // (`modules/my-cloud/infrastructure/fake-telegram.ts`): `scan: 'manual'` keeps the QR code up until `scanNow()`, and

@@ -1,4 +1,4 @@
-// My Cloud's page as a state machine (ADR-0067, #698): which step the person is on, and what each event moves it to.
+// My Cloud's page as a state machine (ADR-0069, #698): which step the person is on, and what each event moves it to.
 // Pure: no React, no browser and no secret. The QR link is public for the minute it lives; the passphrase, the cloud
 // password and the session never enter the state, so nothing that renders or logs it can leak them. Once connected,
 // the state holds the files read so far (#699): only here, in memory, and gone with the connected step. The effects

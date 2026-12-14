@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TestState } from './history';
 import { INSTRUMENT_KEYS } from './instrument';
+import { TEST_KEYS } from './instrument-v2';
 import { TEST_ART_NAMES, nextCard, testArtFor } from './test-art';
 
 const cards = (...states: TestState[]) => states.map((state) => ({ state }));
@@ -13,13 +14,26 @@ describe('testArtFor (#690)', () => {
     expect(testArtFor('professional')).toBe('map');
   });
 
-  it('draws every picture, one per test, and every test has one', () => {
+  it('gives the four tests four different pictures, every one but the mirror', () => {
     const pictures = INSTRUMENT_KEYS.map(testArtFor);
-    expect(new Set(pictures)).toEqual(new Set(TEST_ART_NAMES));
+    expect(new Set(pictures).size).toBe(4);
+    expect(new Set(pictures)).toEqual(new Set(TEST_ART_NAMES.filter((name) => name !== 'mirror')));
+  });
+
+  it('gives each of the five tests the picture of the test it grew from, and brand perception the mirror (#712)', () => {
+    expect(Object.fromEntries(TEST_KEYS.map((key) => [key, testArtFor(key)]))).toEqual({
+      personality: 'rays',
+      'values-why': 'path',
+      'strengths-career': 'map',
+      'archetype-shadow': 'dial',
+      'brand-perception': 'mirror',
+    });
+    // Every picture is someone's.
+    expect(new Set([...INSTRUMENT_KEYS, ...TEST_KEYS].map(testArtFor))).toEqual(new Set(TEST_ART_NAMES));
   });
 
   it('gives no picture to a test it doesn’t know, nor to a key from the object’s prototype', () => {
-    expect(testArtFor('archetype-shadow')).toBeNull();
+    expect(testArtFor('archetype')).toBeNull();
     expect(testArtFor('')).toBeNull();
     expect(testArtFor('toString')).toBeNull();
     expect(testArtFor('__proto__')).toBeNull();

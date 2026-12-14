@@ -73,7 +73,7 @@ export const changePasswordSchema = z
   .object({ currentPassword, newPassword })
   .refine((v) => v.currentPassword !== v.newPassword, {
     path: ['newPassword'],
-    message: 'Choose a different password from your current one',
+    error: 'Choose a different password from your current one',
   });
 
 /** Changing the sign-in email while signed in. */

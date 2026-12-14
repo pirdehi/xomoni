@@ -9,7 +9,7 @@
 
 **مدیریت ردپای دیجیتال (Digital footprint manager).** ردپای دیجیتال خودتان را مدیریت کنید، از X شروع کنید: پست‌ها، ریپلای‌ها، ریپوست‌ها و لایک‌های قدیمی خودتان را از یک داشبورد روی کامپیوتر خودتان مرور و حذف کنید. بدون کلید API و هماهنگ با محدودیت‌های X.
 
-[English](README.md) · [نقشه‌ی راه](docs/ROADMAP.md) · [معماری](docs/ARCHITECTURE.md) · [تحقیق کامل](docs/RESEARCH.md) · [گزارش مشکل](https://github.com/pirdehi/xomoni/issues)
+[English](README.md) · [معماری](docs/ARCHITECTURE.md) · [تحقیق کامل](docs/RESEARCH.md) · [گزارش مشکل](https://github.com/pirdehi/xomoni/issues)
 
 <img src="docs/screenshots/overview.png" alt="داشبورد Xomoni" width="900" />
 

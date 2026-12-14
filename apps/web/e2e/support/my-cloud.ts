@@ -5,7 +5,7 @@ import { hydrated } from './hydration';
 import { expect } from './test';
 import type { FakeTelegramControl } from '../../src/modules/my-cloud/infrastructure/fake-telegram';
 
-// My Cloud's end-to-end helpers (#698, #699, ADR-0067): the in-memory Telegram that XOMONI_E2E_FAKE_TELEGRAM=1 selects
+// My Cloud's end-to-end helpers (#698, #699, ADR-0069): the in-memory Telegram that XOMONI_E2E_FAKE_TELEGRAM=1 selects
 // (e2e/support/site-env.ts), steered through `window.__xomoniFakeTelegram`
 // (`modules/my-cloud/infrastructure/fake-telegram.ts`), the page's steps, and the tests' service-role reads of the
 // sealed rows, which only prove what was saved, changed or deleted. No test reaches Telegram.

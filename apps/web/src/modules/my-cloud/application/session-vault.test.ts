@@ -1,4 +1,4 @@
-// The server's side of the two locks (ADR-0067 §4), over the real AES-GCM sealer and an in-memory store: every
+// The server's side of the two locks (ADR-0069 §4), over the real AES-GCM sealer and an in-memory store: every
 // success and every refusal, in the order the ADR gives.
 import { describe, expect, it, vi } from 'vitest';
 import { ENVELOPE_MAX_LENGTH, PBKDF2_ITERATIONS, serializeEnvelope } from '../domain/envelope';

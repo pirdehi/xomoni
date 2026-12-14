@@ -1,5 +1,5 @@
 'use client';
-// My Cloud's page (#698, ADR-0067): the person connects their Telegram Saved Messages from this browser, behind two
+// My Cloud's page (#698, ADR-0069): the person connects their Telegram Saved Messages from this browser, behind two
 // locks. One step at a time, each a card with its own heading, which takes the focus when the step changes; a live
 // region says what is happening. The steps: not available yet, the introduction, the QR code, the cloud password,
 // choosing a passphrase, unlocking, connected (with the files in Saved Messages, #699, `my-cloud-files.tsx`), and a

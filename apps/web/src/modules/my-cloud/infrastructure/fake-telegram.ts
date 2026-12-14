@@ -1,4 +1,4 @@
-// An in-memory Telegram for unit and end-to-end tests (ADR-0067 §12). The page takes it only when the server's
+// An in-memory Telegram for unit and end-to-end tests (ADR-0069 §12). The page takes it only when the server's
 // settings say `fake` (`XOMONI_E2E_FAKE_TELEGRAM=1`, never on Vercel's production), through `load-telegram.ts`. It
 // makes no network request and holds no real session.
 
@@ -27,7 +27,7 @@ export const FAKE_SCAN_DELAY_MS = 300;
 /**
  * Where the fake keeps the sessions it issued and the ones logged out, so they survive a reload in the end-to-end tests
  * (a real Telegram remembers them too). Only the fake writes it, and only in fake mode; it holds no secret, just
- * `fake-session-<n>` names. The real adapter never touches the browser's storage (ADR-0067 §4).
+ * `fake-session-<n>` names. The real adapter never touches the browser's storage (ADR-0069 §4).
  */
 export const FAKE_TELEGRAM_STORAGE_KEY = 'xomoni-e2e-fake-telegram';
 

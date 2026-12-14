@@ -1,4 +1,4 @@
-// The work of My Cloud's Server Actions (ADR-0067 §4, §5), with every request dependency injected: the brand book's
+// The work of My Cloud's Server Actions (ADR-0069 §4, §5), with every request dependency injected: the brand book's
 // switch, the session, My Cloud's settings and the store. Every success and every refusal.
 import { NavigationThrow } from '@test/fakes/navigation';
 import { describe, expect, it, vi } from 'vitest';

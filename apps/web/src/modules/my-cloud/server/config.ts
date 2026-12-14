@@ -1,5 +1,5 @@
 import 'server-only';
-// My Cloud's settings from the server's environment (ADR-0067 §11, §12, `apps/web/.env.example`): how the page reaches
+// My Cloud's settings from the server's environment (ADR-0069 §11, §12, `apps/web/.env.example`): how the page reaches
 // Telegram, and the keys of the server's lock. None of the variables is `NEXT_PUBLIC_`; the seal key never leaves the
 // server, and only `currentMyCloudConnection()`'s answer (Xomoni's own app id and hash, or the fake) goes to the page.
 import {

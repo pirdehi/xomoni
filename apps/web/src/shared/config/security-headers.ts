@@ -187,7 +187,7 @@ export function privateDocumentHeaders(): Header[] {
 }
 
 /**
- * The My Cloud page (ADR-0067 §10), the only page that runs a Telegram client in the browser: it gets the site's
+ * The My Cloud page (ADR-0069 §10), the only page that runs a Telegram client in the browser: it gets the site's
  * policy with `myCloudPolicy`'s additions, and every other path keeps the site's. The entries are `headers()` sources
  * (`next.config.ts`), listed after the site-wide one, whose header of the same name they replace. A policy is the
  * document's: a client-side navigation into the page keeps the policy of the page it came from, so links to it must

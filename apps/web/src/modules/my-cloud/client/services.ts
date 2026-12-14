@@ -1,4 +1,4 @@
-// My Cloud's browser composition root (ADR-0067): the page's real services. Telegram's client is loaded only when the
+// My Cloud's browser composition root (ADR-0069): the page's real services. Telegram's client is loaded only when the
 // person connects or unlocks (`loadTelegramConnector`, mtcute or the end-to-end tests' fake), the person's lock is
 // WebCrypto's, and the server's sealed copy is reached through the Server Actions the page hands in (a client module
 // may not import server code).

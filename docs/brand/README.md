@@ -41,7 +41,8 @@ The files are in [`logo/`](logo), as SVG (`svg/`), PNG (`png/`) and PDF (`pdf/`)
 - Keep the figure's lean and its proportions. Don't stretch it, rotate it or redraw it.
 - Leave clear space around the logo of at least the head's width.
 - Don't set the mark in one flat colour on a dark square or disc next to X's name: it must never read as X Corp's mark (ADR-0054, decision 6).
-- In a title, write the name as the logotype: the mark stands for the X, then *omoni*, on the title's baseline, as the website's painted titles do (#613). Never slant or underline it. In running text, labels and buttons, write *Xomoni* in words.
+- In a title or a page's main heading, write the name as the logotype: the mark stands for the X, then *omoni*, on the line's baseline, as the website's painted titles and `/install`'s heading do (#613, #623). On the website, `shared/ui/logotype.tsx` draws it, in text of 19 pixels or more, so the mark is never under 16 pixels. Never slant or underline it.
+- Keep *Xomoni* in words in running text, labels, buttons, the small titles of cards, steps and dialogs, and legal pages. Keep it in words beside X's name too, where the mark could read as X's (ADR-0054, decision 6).
 - The letters are outlines of Outfit Medium, under the SIL Open Font License 1.1. No file needs the font.
 
 The super-admin console shows all of this as a page, *Brand book* (`/product/brand-book`, #599), with the typefaces in use and what is still to decide. It serves the seven SVGs from `apps/web/public/brand-kit`, written by the same script.

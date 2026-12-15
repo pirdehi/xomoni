@@ -27,6 +27,7 @@ import {
 import { type ReactNode, useEffect, useState } from 'react';
 import { DOWNLOAD_URL, RELEASES_URL } from '@/shared/config/site';
 import { ButtonLink } from '@/shared/ui/links';
+import { Logotype } from '@/shared/ui/logotype';
 import { SiteFooter, SiteHeader } from '@/shared/ui/site-chrome';
 import { useExtensionLink } from '@/modules/extension/ui/extension-session-sync';
 import { GettingStarted } from '@/modules/extension/ui/getting-started';
@@ -228,7 +229,9 @@ export function InstallPage() {
             <Badge appearance="tint" color="brand" shape="circular" size="large" icon={<Globe16Regular />}>
               Chrome, Edge or Brave · version 116 or later
             </Badge>
-            <h1 className={s.title}>Install Xomoni</h1>
+            <h1 className={s.title}>
+              Install <Logotype />
+            </h1>
             <p className={s.lead}>
               {offer.kind === 'store'
                 ? 'Xomoni runs as an extension in your own browser, on your own computer. Adding it takes one click.'

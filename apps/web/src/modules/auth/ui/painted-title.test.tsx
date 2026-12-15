@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import css from '@/shared/ui/logotype.module.css';
 import { PaintedTitle } from './painted-title';
-import css from './painted-title.module.css';
 
 /** Renders `title` in an h1, as the painted frames do, and returns the heading by the name it must keep. */
 function heading(title: string): HTMLElement {

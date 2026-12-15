@@ -5,3 +5,6 @@ dist/
 coverage/
 apps/extension/release/
 release-notes.md
+# The maintainer's own files, kept beside the code (brand sources, product documents, local tools): never committed,
+# and skipped by every check.
+/private/

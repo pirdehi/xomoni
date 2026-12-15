@@ -47,6 +47,8 @@ const SKIP_DIRS = new Set([
 function walk(dir, test, out = []) {
   for (const name of readdirSync(join(ROOT, dir))) {
     if (SKIP_DIRS.has(name)) continue;
+    // The maintainer's own files at the root, never committed (.gitignore): not the project's documents.
+    if (!dir && name === 'private') continue;
     const path = dir ? `${dir}/${name}` : name;
     if (statSync(join(ROOT, path)).isDirectory()) walk(path, test, out);
     else if (test(name)) out.push(path);

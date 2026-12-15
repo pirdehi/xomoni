@@ -5,7 +5,8 @@
 // by name only); advanced goes deep (facets, the function stack, the four shadow sides, in the grip, the unlived life,
 // careers). Nothing here diagnoses or infers anything about health (ADR-0052): readings are of brand-relevant
 // preferences, in plain words, and no result is meant for hiring or any decision about the person by others. The
-// AI-written narrative can come later behind a port; this is its grounded fallback, and the page's report today. Pure.
+// brand AI's narrative (#636, `report-narrative-v2.ts`) is written from this report's facts; this stays its grounded
+// fallback, and the facts its sentences rest on. Pure.
 import type { InstrumentV2, Level, TestKey } from './instrument-v2';
 import { type ReportKeyV2, echoesOf, lineOf } from './report-key-v2';
 import type {
@@ -65,7 +66,12 @@ export type ReportBlock =
       readonly note: string;
     }
   | { readonly kind: 'words'; readonly items: readonly { readonly prompt: string; readonly text: string }[] }
-  | { readonly kind: 'note'; readonly text: string };
+  | { readonly kind: 'note'; readonly text: string }
+  | {
+      /** The brand AI's sentences (#636), each with what its facts are based on (`report-narrative-v2.ts`). */
+      readonly kind: 'narrative';
+      readonly sentences: readonly { readonly text: string; readonly basedOn: readonly string[] }[];
+    };
 
 /** A section of a report: its key (the page's anchor), its title and its blocks. */
 export interface ReportSection {

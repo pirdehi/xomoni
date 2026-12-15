@@ -6,7 +6,9 @@
 // - `analysis.<kind>`: `{ key, title, blocks }`;
 // - `interview`: `{ questions: [{ text, purpose, sections }] }`, six of them;
 // - `coach`: `{ in_domain, answer, notes }`, its notes the first two it was given;
-// - `guardrail.classify`: `{ in_domain, reason }`, by the words of the message.
+// - `guardrail.classify`: `{ in_domain, reason }`, by the words of the message;
+// - `report.basic` and `report.advanced` (#636): `{ summary, sections }`, a summary citing the first fact of the first
+//   two sections and one sentence for each section citing its first fact, each naming that fact's first name.
 // It plays every failure a test needs when the person's data holds a marker, such as an interview answer or a coach
 // question typed as `[[fake-ai:429]] …`:
 //
@@ -152,6 +154,41 @@ function slugsIn(data: Record<string, unknown>): string[] {
     .slice(0, 2);
 }
 
+/** One fact of a report as the request carries it: its id and its first name. */
+function firstFact(section: unknown): { id: string; name: string } | null {
+  const facts = typeof section === 'object' && section !== null ? (section as Record<string, unknown>).facts : null;
+  const fact: unknown = Array.isArray(facts) ? facts[0] : null;
+  if (typeof fact !== 'object' || fact === null) return null;
+  const { id, names } = fact as Record<string, unknown>;
+  const name: unknown = Array.isArray(names) ? names[0] : null;
+  return typeof id === 'string' && typeof name === 'string' ? { id, name } : null;
+}
+
+/**
+ * A report's made-up narrative (#636), from the facts the request carries: a summary sentence for the first fact of
+ * each of the first two sections, and one sentence per section for its first fact, each naming it. With
+ * `[[fake-ai:clinical]]`, the summary makes a clinical statement.
+ */
+function reportNarrative(data: Record<string, unknown>, clinical: boolean): unknown {
+  const report =
+    typeof data.report === 'object' && data.report !== null ? (data.report as Record<string, unknown>) : {};
+  const sections = Array.isArray(report.sections) ? (report.sections as unknown[]) : [];
+  const keyed = sections.flatMap((section) => {
+    const first = firstFact(section);
+    const key = (section as Record<string, unknown>).key;
+    return first && typeof key === 'string' ? [{ key, ...first }] : [];
+  });
+  const sentence = (fact: { id: string; name: string }, where: string) => ({
+    text: `${fact.name} is in ${where}, in words made up by the fake AI for tests.`,
+    facts: [fact.id],
+  });
+  const summary = keyed.slice(0, 2).map((fact) => sentence(fact, 'your report'));
+  return {
+    summary: clinical ? [{ text: CLINICAL, facts: keyed.slice(0, 1).map((fact) => fact.id) }] : summary,
+    sections: keyed.map((fact) => ({ key: fact.key, sentences: [sentence(fact, 'this part of it')] })),
+  };
+}
+
 /** The made-up answer for `purpose`, from the person's data, as JSON. */
 function answerFor(purpose: string, text: string, mode: FakeMode | null): unknown {
   const data = personData(text);
@@ -183,6 +220,7 @@ function answerFor(purpose: string, text: string, mode: FakeMode | null): unknow
     return mode === 'off_topic_answer'
       ? { in_domain: false, answer: '', notes: [] }
       : { in_domain: true, answer: clinical ? CLINICAL : COACH_ANSWER, notes: slugsIn(data) };
+  if (purpose.startsWith('report.')) return reportNarrative(data, clinical);
   if (purpose.startsWith('analysis.')) {
     const kind = purpose.slice('analysis.'.length);
     return {

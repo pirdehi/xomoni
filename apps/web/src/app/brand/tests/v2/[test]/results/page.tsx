@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
+import { resultsNarrative } from '@/modules/brand/server/report-narrative';
 import { groupParam, resultsV2PageData } from '@/modules/brand/server/results-v2';
 import { BrandLoadError, BrandSkeleton } from '@/modules/brand/ui/brand-page';
 import { MyBrandBookSection } from '@/modules/brand/ui/brand-section';
@@ -21,7 +22,8 @@ type Props = {
  * `/brand/tests/v2/<test>/results` (#621): the person's latest finished level of one of the five tests, as its basic
  * or advanced report, compared with the norm group picked in the address, and its sources. Before a level is
  * finished, the way to the test. A key that isn't one of the five is the not-found page. Under *My brand*'s My
- * Analyses, where every result is (#630), in the dashboard's menus.
+ * Analyses, where every result is (#630), in the dashboard's menus. Compared with everyone, the report comes with the
+ * brand AI's words when kept ones still fit, else the page asks for them as it opens (#636).
  */
 export default function BrandTestV2ResultsPage({ params, searchParams }: Props) {
   return (
@@ -43,5 +45,17 @@ async function Results({ params, searchParams }: Props) {
   if (!page.ok) return <BrandLoadError title="Your brand test results" message={page.message} />;
   const { report, sources, norms, title, key } = page.data;
   if (!report) return <NoResultsYet title={title} testKey={key} sources={sources} />;
-  return <ResultsV2View report={report} sources={sources} norms={norms} />;
+  // The words are the report compared with everyone's: a group the test has changes its bands and percentiles.
+  const words = await resultsNarrative(page.data, norms?.group?.key ?? null);
+  return (
+    <ResultsV2View
+      // A new view for each comparison: the words' state belongs to the report compared with everyone.
+      key={norms?.group?.key ?? 'everyone'}
+      report={report}
+      sources={sources}
+      norms={norms}
+      narrative={words.narrative}
+      writeNarrative={words.write}
+    />
+  );
 }

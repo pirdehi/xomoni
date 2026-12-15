@@ -78,6 +78,50 @@ describe("the fake AI's shapes, for every prompt key (#540)", () => {
   });
 });
 
+/** A report's facts as the brand module sends them (#636): two sections, each with one fact. */
+const REPORT = {
+  test: 'personality',
+  level: 'basic',
+  title: 'Fixture personality test: your basic results',
+  sections: [
+    {
+      key: 'domains',
+      title: 'Your 2 domains',
+      facts: [{ id: 'f1', kind: 'score', says: 'Fixture Sky: 3.0 of 5', based_on: ['x'], names: ['Fixture Sky'] }],
+    },
+    {
+      key: 'echoes',
+      title: 'Echoes',
+      facts: [{ id: 'f2', kind: 'echo', says: 'Synthetic figure', based_on: ['y'], names: ['Synthetic figure'] }],
+    },
+  ],
+};
+
+describe('the fake AI’s report narrative (#636)', () => {
+  it.each(['report.basic', 'report.advanced'])('answers %s grounded on the facts it was given', async (key) => {
+    const result = await fakeModelClient().complete(request(key, { report: REPORT, knowledge: [] }));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const value: unknown = JSON.parse(result.content);
+    expect(BRAND_OUTPUT_VALIDATORS.report({ report: REPORT })(value).ok).toBe(true);
+    expect(value).toMatchObject({
+      summary: [{ facts: ['f1'] }, { facts: ['f2'] }],
+      sections: [{ key: 'domains' }, { key: 'echoes' }],
+    });
+  });
+
+  it('writes a clinical summary with the marker, which the report’s checks refuse', async () => {
+    const report = { ...REPORT, title: `${FAKE_MARKERS.clinical} title` };
+    const result = await fakeModelClient().complete(request('report.basic', { report, knowledge: [] }));
+    expect(result.ok && BRAND_OUTPUT_VALIDATORS.report({ report })(JSON.parse(result.content)).ok).toBe(false);
+  });
+
+  it('writes nothing to cite without facts', async () => {
+    const result = await fakeModelClient().complete(request('report.basic', { knowledge: [] }));
+    expect(result.ok && JSON.parse(result.content)).toEqual({ summary: [], sections: [] });
+  });
+});
+
 describe('the fake AI through the runner (#540)', () => {
   it('writes a valid section for every one of the 20 section keys', async () => {
     const { deps } = setup();

@@ -90,7 +90,7 @@ describe('collectSeedFiles', () => {
     assert.deepEqual(SEED_FOLDERS, ['instruments', 'kb', 'prompts', 'rater-forms']);
     assert.equal(files.filter((file) => file.path.startsWith('instruments/')).length, 4);
     assert.equal(files.filter((file) => file.path.startsWith('kb/')).length, 3);
-    assert.equal(files.filter((file) => file.path.startsWith('prompts/')).length, 27);
+    assert.equal(files.filter((file) => file.path.startsWith('prompts/')).length, 29);
     assert.ok(files.every((file) => typeof file.text === 'string' && file.text.length > 0));
   });
 
@@ -127,11 +127,11 @@ describe('run: printing the SQL', () => {
     assert.equal(stderr, '');
     assert.match(
       stdout,
-      /^-- Xomoni's brand seed \(#539\): 4 instruments, 3 knowledge-base notes, 27 prompts and 0 rater forms/,
+      /^-- Xomoni's brand seed \(#539\): 4 instruments, 3 knowledge-base notes, 29 prompts and 0 rater forms/,
     );
     assert.equal(stdout.match(/insert into public\.brand_instruments/g).length, 4);
     assert.equal(stdout.match(/insert into public\.brand_kb_entries/g).length, 3);
-    assert.equal(stdout.match(/insert into public\.brand_prompts/g).length, 27);
+    assert.equal(stdout.match(/insert into public\.brand_prompts/g).length, 29);
     assert.match(stdout, /\nbegin;\n/);
     assert.match(stdout.trimEnd(), /commit;$/);
   });
@@ -165,7 +165,7 @@ describe('run: the five tests in contract v2 (#616)', () => {
     cpSync(join(FIXTURE_V2, 'instruments'), join(dir, 'instruments'), { recursive: true });
     const { code, stdout } = await runWith([dir]);
     assert.equal(code, 0);
-    assert.match(stdout, /: 9 instruments, 3 knowledge-base notes, 27 prompts and 0 rater forms/);
+    assert.match(stdout, /: 9 instruments, 3 knowledge-base notes, 29 prompts and 0 rater forms/);
     assert.match(stdout, /\nvalues \('values', 1, 1, 'likert', /);
   });
 
@@ -191,7 +191,7 @@ describe('run: the raters’ form (#619)', () => {
     cpSync(RATER_FORM, join(dir, 'rater-forms', 'perception-rater.json'));
     const { code, stdout } = await runWith([dir]);
     assert.equal(code, 0);
-    assert.match(stdout, /: 4 instruments, 3 knowledge-base notes, 27 prompts and 1 rater forms/);
+    assert.match(stdout, /: 4 instruments, 3 knowledge-base notes, 29 prompts and 1 rater forms/);
     assert.match(
       stdout,
       /\nupdate public\.brand_rater_forms set active = false where key = 'perception-rater' and version <> 1/,
@@ -258,7 +258,7 @@ describe('run: applying the SQL with psql', () => {
       PATH: `${psql.bin}${delimiter}${process.env.PATH}`,
     });
     assert.equal(code, 0);
-    assert.equal(stdout, 'Seeded 4 instruments, 3 knowledge-base notes, 27 prompts and 0 rater forms.\n');
+    assert.equal(stdout, 'Seeded 4 instruments, 3 knowledge-base notes, 29 prompts and 0 rater forms.\n');
     const { args, input } = psql.read();
     assert.deepEqual(args, ['postgres://seed@localhost/db', '-X', '-q', '-v', 'ON_ERROR_STOP=1', '-f', '-']);
     assert.equal(input, (await runWith([FIXTURE])).stdout);

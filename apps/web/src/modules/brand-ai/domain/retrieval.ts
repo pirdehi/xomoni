@@ -4,7 +4,8 @@
 // values notes the person's results point to (the five tests' readings, `tests_v2`, where the person has that test's,
 // else the four first tests' scores, #680), an analysis's method note (`layer:foundation`, `topic:method`) and its
 // topic, the interview's design and sensitive-topics notes, a coach question's full-text search with the coach's
-// scope note, and the non-clinical standard for every analysis and section. One lookup is one call of the database's
+// scope note, a report's narrative's reading, Barnum and echoes notes (#636), and the non-clinical standard for every
+// analysis, section and report. One lookup is one call of the database's
 // `brand_kb_search(query, tags, max_entries)`: any of the tags, and, with a query, only notes that match it, best
 // first; without one, in slug order. Pure.
 import type { Json, KnowledgeNote } from './prompt';
@@ -182,6 +183,28 @@ function analysisLookups(kind: AnalysisKind, data: PersonData): KnowledgeLookup[
   }
 }
 
+/** Each of the five tests' topic in the knowledge base, for its report's narrative. */
+const REPORT_TOPICS: Readonly<Record<string, string>> = {
+  personality: 'topic:personality',
+  'values-why': 'topic:values',
+  'strengths-career': 'topic:strengths',
+  'archetype-shadow': 'topic:archetypes',
+};
+
+/**
+ * A report's narrative (#636): how to read its test's scores (its topic's reading notes), the Barnum effect (no
+ * statement true of almost anyone), the echoes note (how echoes are said, and whom they never name), and the standard.
+ */
+function reportLookups(test: string): KnowledgeLookup[] {
+  const topic = REPORT_TOPICS[test];
+  return [
+    ...(topic ? [{ tags: [topic], query: 'reading or score', limit: 2 }] : []),
+    { tags: ['topic:ethics'], query: 'barnum', limit: 1 },
+    { tags: ['topic:story'], query: 'echoes', limit: 1 },
+    NON_CLINICAL,
+  ];
+}
+
 /** The lookups a task reads its knowledge with, in order of importance; none for the classifier. */
 export function retrievalOf(request: BrandTaskRequest): KnowledgeLookup[] {
   switch (request.kind) {
@@ -206,6 +229,8 @@ export function retrievalOf(request: BrandTaskRequest): KnowledgeLookup[] {
       const query = searchQueryOf(request.question);
       return [...(query ? [{ tags: [], query, limit: 6 }] : []), { tags: ['topic:coaching'], query: null, limit: 1 }];
     }
+    case 'report':
+      return reportLookups(request.test);
     case 'classify':
       return [];
   }

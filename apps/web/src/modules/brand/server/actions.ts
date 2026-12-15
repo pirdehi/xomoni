@@ -14,6 +14,8 @@
 // data sees it, but it checks the session again too (`requireViewer`), then the typed word, before the database is
 // asked; the database deletes the caller's rows only, in one transaction. Nothing here acts on X (ADR-0006).
 //
+// The five tests' reports in the brand AI's words (#636): writing a report's words when its page opens.
+//
 // The brand book (#543): creating it, making each section, putting it together, saving an edit, restoring a version
 // and recording an export. Their work is in `book-actions.ts`; they are here because a page may call the server only
 // through this file.
@@ -57,6 +59,7 @@ import {
   revokeRaterLinkWork,
 } from './raters';
 import { aiLimiter, brandOnce, coachLimiter, interviewLimiter } from './limits';
+import { type NarrativeActionState, writeReportNarrativeWork } from './report-narrative';
 import { withdrawConsentWork } from './consents-v2';
 import {
   type TestV2ActionState,
@@ -357,6 +360,17 @@ export async function continueTestV2Advanced(
   sessionId: unknown,
 ): ReturnType<typeof continueAdvancedWork> {
   return continueAdvancedWork(key, sessionId);
+}
+
+// ── The five tests' reports in the brand AI's words (#636) ───────────────────────────────────────
+// Behind the five tests' switch and the session, like the results page that calls it when it opens.
+
+/**
+ * Writes the words of the person's report of the five test `key` at the level they finished, from its facts, or gives
+ * back the kept ones that still fit; on a problem, the page keeps the report as it is.
+ */
+export async function writeReportNarrative(key: unknown): Promise<NarrativeActionState> {
+  return writeReportNarrativeWork(key);
 }
 
 // ── The five tests' consents (#622) ──────────────────────────────────────────────────────────

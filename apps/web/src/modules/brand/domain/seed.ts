@@ -10,7 +10,10 @@ import { type AnyInstrument, TEST_KEYS, isInstrumentV2, isTestKey } from './inst
 import { RATER_FORM_KEY, type RaterForm } from './rater-form';
 import { plainText } from './text';
 
-/** Every prompt the brand AI has, one per task: the analyses, the interview, the coach, the guardrail and each section. */
+/**
+ * Every prompt the brand AI has, one per task: the analyses, the interview, the coach, the guardrail, each section,
+ * and the five tests' reports' narrative at each level (#636).
+ */
 export const PROMPT_KEYS: readonly string[] = [
   'analysis.archetype',
   'analysis.personality',
@@ -19,6 +22,8 @@ export const PROMPT_KEYS: readonly string[] = [
   'coach',
   'guardrail.classify',
   'guardrail.refusal',
+  'report.basic',
+  'report.advanced',
   ...BOOK_SECTION_KEYS.map((key) => `book.${key}`),
 ];
 

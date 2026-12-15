@@ -69,8 +69,8 @@ function completeSeed(): Seed {
 const raterForm = (over: Record<string, unknown> = {}) => raterFormSchema.parse({ ...fixtureForm, ...over });
 
 describe('the prompt keys', () => {
-  it('are the seven task prompts and one per section', () => {
-    expect(PROMPT_KEYS.slice(0, 7)).toEqual([
+  it('are the seven task prompts, the reports’ two (#636) and one per section', () => {
+    expect(PROMPT_KEYS.slice(0, 9)).toEqual([
       'analysis.archetype',
       'analysis.personality',
       'analysis.professional',
@@ -78,11 +78,13 @@ describe('the prompt keys', () => {
       'coach',
       'guardrail.classify',
       'guardrail.refusal',
+      'report.basic',
+      'report.advanced',
     ]);
-    expect(PROMPT_KEYS).toHaveLength(27);
+    expect(PROMPT_KEYS).toHaveLength(29);
     expect(PROMPT_KEYS).toContain('book.cover');
     expect(PROMPT_KEYS).toContain('book.plan-90');
-    expect(new Set(PROMPT_KEYS).size).toBe(27);
+    expect(new Set(PROMPT_KEYS).size).toBe(29);
   });
 
   it('are told apart from anything else', () => {

@@ -18,7 +18,10 @@ import { BRAND_CONSENT_VERSION } from '../../src/modules/brand/domain/start';
 
 const PROMPTS = path.join(__dirname, '..', '..', 'test', 'fixtures', 'brand-seed', 'prompts');
 
-/** The prompts the interview, the analyses and the coach (#546, with the guardrail's two) run. */
+/**
+ * The prompts the interview, the analyses, the coach (#546, with the guardrail's two) and the five tests' reports'
+ * narrative (#636) run.
+ */
 const PROMPT_KEYS = [
   'interview',
   'analysis.archetype',
@@ -27,6 +30,8 @@ const PROMPT_KEYS = [
   'coach',
   'guardrail.classify',
   'guardrail.refusal',
+  'report.basic',
+  'report.advanced',
 ] as const;
 
 /** The consent's version the start page records (`domain/start.ts`). */
@@ -47,6 +52,7 @@ export const MARKERS = {
   busy: '[[fake-ai:429]]',
   timeout: '[[fake-ai:timeout]]',
   invalidJson: '[[fake-ai:invalid-json]]',
+  upstream: '[[fake-ai:500]]',
 } as const;
 
 const api = () => process.env.SUPABASE_URL ?? 'http://127.0.0.1:54321';

@@ -250,7 +250,7 @@ describe('seedSql', () => {
 
   it('is one transaction, with a header that says what it holds', () => {
     expect(sql).toMatch(
-      /^-- Xomoni's brand seed \(#539\): 4 instruments, 3 knowledge-base notes, 27 prompts and 0 rater forms,/,
+      /^-- Xomoni's brand seed \(#539\): 4 instruments, 3 knowledge-base notes, 29 prompts and 0 rater forms,/,
     );
     expect(sql).toMatch(/\nbegin;\n\nset local standard_conforming_strings = on;\n/);
     expect(sql.trimEnd().endsWith('commit;')).toBe(true);
@@ -284,7 +284,7 @@ describe('seedSql', () => {
     expect(sql.match(/insert into public\.brand_kb_entries/g)).toHaveLength(3);
     expect(sql).toContain('on conflict (slug, version) do update');
     expect(sql).toContain("array['layer:expression', 'topic:voice', 'section:voice']::text[]");
-    expect(sql.match(/insert into public\.brand_prompts/g)).toHaveLength(27);
+    expect(sql.match(/insert into public\.brand_prompts/g)).toHaveLength(29);
     expect(sql).toContain(
       "update public.brand_prompts set active = false where key = 'coach' and version <> 1 and active;",
     );
@@ -398,7 +398,7 @@ describe('readSeed and seedSql: the raters’ form (#619)', () => {
     const result = readSeed([...fixtureFiles(), raterFormFile({ welcome: "Fixture: [name]'s welcome." })]);
     if (!result.ok) throw new Error(result.problems.join('\n'));
     const sql = seedSql(result.seed);
-    expect(sql).toMatch(/27 prompts and 1 rater forms,/);
+    expect(sql).toMatch(/29 prompts and 1 rater forms,/);
     expect(sql).toContain('-- Rater form perception-rater, version 1');
     expect(sql).toContain(
       "update public.brand_rater_forms set active = false where key = 'perception-rater' and version <> 1 and active;",

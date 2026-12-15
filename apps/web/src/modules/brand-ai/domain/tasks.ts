@@ -19,6 +19,11 @@ export type PersonData = {
   interview?: { question: string; answer: string }[];
   analyses?: { [kind: string]: Json };
   book?: Json[];
+  /**
+   * For a report's narrative (#636): the report's facts, each with its id, by section (`modules/brand`'s
+   * `narrativeInput`). Nothing else of the person.
+   */
+  report?: Json;
 };
 
 /** One earlier turn of the coach's conversation, for context. */
@@ -33,6 +38,12 @@ export const ANALYSIS_KINDS = ['archetype', 'personality', 'professional'] as co
 /** One of the three analyses. */
 export type AnalysisKind = (typeof ANALYSIS_KINDS)[number];
 
+/** The two levels of the five tests' reports, each with its own prompt (`report.basic`, `report.advanced`, #636). */
+export const REPORT_LEVELS = ['basic', 'advanced'] as const;
+
+/** A report's level. */
+export type ReportLevel = (typeof REPORT_LEVELS)[number];
+
 /**
  * One task for the brand AI:
  * - `section`: one section of the brand book (`book.<section>`), from the person's data;
@@ -41,14 +52,17 @@ export type AnalysisKind = (typeof ANALYSIS_KINDS)[number];
  * - `coach`: an answer to the person's question about their brand (`coach`), behind the domain guardrail, with the
  *   conversation so far;
  * - `classify`: whether a free text is within the brand domain (`guardrail.classify`), for a page to check an
- *   interview answer or any other free text before it is kept.
+ *   interview answer or any other free text before it is kept;
+ * - `report`: the narrative of one of the five tests' reports at its level (`report.<level>`, #636), from the report's
+ *   facts in `data.report`; `test` names the test, for the knowledge it reads.
  */
 export type BrandTaskRequest =
   | { kind: 'section'; section: string; data: PersonData }
   | { kind: 'analysis'; analysis: AnalysisKind; data: PersonData }
   | { kind: 'interview'; data: PersonData }
   | { kind: 'coach'; question: string; history?: ChatTurn[]; data: PersonData }
-  | { kind: 'classify'; text: string; history?: ChatTurn[] };
+  | { kind: 'classify'; text: string; history?: ChatTurn[] }
+  | { kind: 'report'; test: string; level: ReportLevel; data: PersonData };
 
 /** The kind of a task. */
 export type BrandTaskKind = BrandTaskRequest['kind'];
@@ -74,6 +88,8 @@ export const CALL_SETTINGS = {
   coach: { maxTokens: 2_000, temperature: 0.7, thinking: false, timeoutMs: 45_000, deadlineMs: 90_000 },
   analysis: { maxTokens: 6_000, temperature: 0.7, thinking: false, timeoutMs: 60_000, deadlineMs: 120_000 },
   section: { maxTokens: 6_000, temperature: 0.7, thinking: false, timeoutMs: 60_000, deadlineMs: 120_000 },
+  // A report's narrative keeps close to its facts: less sampling than the brand book's own writing.
+  report: { maxTokens: 4_000, temperature: 0.4, thinking: false, timeoutMs: 60_000, deadlineMs: 120_000 },
 } as const satisfies Record<BrandTaskKind, CallSettings>;
 
 /**
@@ -103,6 +119,9 @@ export function callsNeeded(kind: BrandTaskKind): number {
 /** A section key of the contract's form: lowercase words joined by hyphens (`plan-90`), at most 40 characters. */
 export const SECTION_KEY = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+/** A test's key of the same form (`values-why`), at most 40 characters: what a report's task names. */
+export const TEST_KEY = SECTION_KEY;
+
 /** The prompt key a task runs (`brand_prompts.key`). */
 export function promptKeyOf(request: BrandTaskRequest): string {
   switch (request.kind) {
@@ -116,6 +135,8 @@ export function promptKeyOf(request: BrandTaskRequest): string {
       return 'coach';
     case 'classify':
       return 'guardrail.classify';
+    case 'report':
+      return `report.${request.level}`;
   }
 }
 
@@ -135,6 +156,7 @@ function envelopeOf(request: BrandTaskRequest): { [key: string]: unknown } {
     case 'section':
     case 'analysis':
     case 'interview':
+    case 'report':
       return { ...request.data };
   }
 }
@@ -198,6 +220,12 @@ export function checkRequest(request: BrandTaskRequest): BrandAiFailure | null {
         return { kind: 'too_large', size: length(request.text), limit: REQUEST_LIMITS.textChars };
       return checkHistory(request.history);
     }
+    case 'report':
+      if (request.test.length > 40 || !TEST_KEY.test(request.test))
+        return { kind: 'bad_request', problem: 'not a test key' };
+      if (!(REPORT_LEVELS as readonly string[]).includes(request.level))
+        return { kind: 'bad_request', problem: 'not a level' };
+      break;
     case 'interview':
       break;
   }

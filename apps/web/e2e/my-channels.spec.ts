@@ -72,7 +72,7 @@ const X_PLACES = [
 
 /** The sidebar's links before My Channels: the guides and My brand's five. */
 const BRAND_LINKS = [
-  'Roadmap',
+  'Journey',
   'Brand coach',
   'My Brand Book',
   'My Discovery',
@@ -176,7 +176,7 @@ test.describe('My Channels (#676)', { tag: ['@task-676'] }, () => {
     await xButton(page).click();
     await expectX(page, false);
     await expectRoadmap(page);
-    await expect(place(page, 'Roadmap')).toHaveAttribute('aria-current', 'page');
+    await expect(place(page, 'Journey')).toHaveAttribute('aria-current', 'page');
   });
 
   test('S676-03 a place under X opens, marked current, and X stays open on the next place the person opens', async ({
@@ -471,7 +471,7 @@ test.describe('My Channels (#676)', { tag: ['@task-676'] }, () => {
       await expect(channels, key).toBeFocused();
     }
     await expect(page).toHaveURL(/\/brand$/);
-    await expect(place(page, 'Roadmap')).toHaveAttribute('aria-current', 'page');
+    await expect(place(page, 'Journey')).toHaveAttribute('aria-current', 'page');
     await page.keyboard.press('Tab');
     await expect(report(page)).toBeFocused();
     await page.keyboard.press('Tab');

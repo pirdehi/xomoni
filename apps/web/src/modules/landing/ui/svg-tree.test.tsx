@@ -150,3 +150,40 @@ describe('svgProps', () => {
     expect(() => svgProps(forged({ tag: 'path', attrs: { opacity: 1 } }))).toThrow('must be a string');
   });
 });
+
+describe('words, circles and the motion hook (#736)', () => {
+  it('renders the journey map’s words as escaped text, and circles, rectangles and data-part as attributes', () => {
+    const { svg, html } = rendered([
+      {
+        tag: 'text',
+        attrs: {
+          x: '10',
+          y: '20',
+          'font-size': '14',
+          'text-anchor': 'middle',
+          'letter-spacing': '1',
+          'data-part': 'name-3',
+        },
+        text: 'The Isle of <Values> & you',
+        children: [{ tag: 'tspan', attrs: { dx: '2', 'font-style': 'italic' }, text: ' 3' }],
+      },
+      { tag: 'circle', attrs: { cx: '1', cy: '2', r: '3', 'stroke-dasharray': '2 3', pathLength: '1' } },
+      { tag: 'rect', attrs: { width: '4', height: '5', 'fill-opacity': '.5', 'paint-order': 'stroke' } },
+    ]);
+    const text = svg.querySelector('text')!;
+    expect(text.textContent).toBe('The Isle of <Values> & you 3');
+    expect(html).toContain('The Isle of &lt;Values&gt; &amp; you');
+    expect(text).toHaveAttribute('text-anchor', 'middle');
+    expect(text).toHaveAttribute('data-part', 'name-3');
+    expect(svg.querySelector('tspan')).toHaveAttribute('font-style', 'italic');
+    expect(svg.querySelector('circle')).toHaveAttribute('stroke-dasharray', '2 3');
+    expect(svg.querySelector('rect')).toHaveAttribute('paint-order', 'stroke');
+  });
+
+  it('refuses words on an element that can’t hold them, and words that aren’t a string', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(() => rendered([{ tag: 'path', attrs: {}, text: 'no' }])).toThrow('may not hold words');
+    expect(() => rendered([forged({ tag: 'text', attrs: {}, text: 1 } as never)])).toThrow('must be a string');
+    error.mockRestore();
+  });
+});

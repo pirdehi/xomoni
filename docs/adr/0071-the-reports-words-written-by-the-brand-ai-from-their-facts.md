@@ -1,4 +1,4 @@
-# ADR-0070: The reports' words written by the brand AI from their facts, checked against them, the scores the fallback
+# ADR-0071: The reports' words written by the brand AI from their facts, checked against them, the scores the fallback
 
 - Status: Proposed
 - Date: 2026-12-14

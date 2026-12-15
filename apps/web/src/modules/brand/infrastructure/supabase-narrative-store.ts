@@ -1,4 +1,4 @@
-// The five tests' reports' words on Supabase (#636, ADR-0070), as the signed-in person: the words kept for one of
+// The five tests' reports' words on Supabase (#636, ADR-0071), as the signed-in person: the words kept for one of
 // their takes at one level, read from `brand_report_narratives` (Row Level Security keeps every row to its owner), and
 // kept through `brand_save_report_narrative`, which takes only the caller's own take at the level it reports and
 // replaces what was kept before. The facts' digest is SHA-256 by the platform's WebCrypto.

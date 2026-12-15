@@ -35,7 +35,8 @@ The founder approved the model below on 2026-12-13.
    - list the files in Saved Messages, newest first, 50 at a time;
    - download one of those files;
    - upload a file to Saved Messages, and delete that same message when the upload was cancelled or stalled while Telegram was already creating it (#701);
-   - read and write the folder index (item 6);
+   - read and write the folder index (item 6), and delete the index a new one replaces;
+   - read given messages of Saved Messages, a folder's files;
    - log out.
 
    It never reads another chat, contacts or profile data, never sends to anyone else, and never joins anything. A unit test checks that the adapter names no other peer.
@@ -66,9 +67,20 @@ The founder approved the model below on 2026-12-13.
    - *Disconnect* logs the session out of Telegram and deletes the row.
    - Ending the session from Telegram (Settings › Devices, where it shows as Xomoni) works too. The next unlock fails, the row is deleted, and the page offers to connect again.
    - *Delete my brand data* and account deletion remove the row.
-6. **Folders live in Telegram.**
-   - The folder names, and which file is in which folder, are a small JSON file (`xomoni-my-cloud.json`, schema version 1) kept in the person's own Saved Messages.
+6. **Folders live in Telegram** (detailed in #702).
+   - The folder names, and which file is in which folder, are a small JSON file (`xomoni-my-cloud.json`, schema version 1) kept in the person's own Saved Messages, with a caption that says what it is.
    - Xomoni's server keeps none of it. A file in no folder is shown at the top level.
+   - Version 1 is flat: folders hold files, not folders, and a file is in one folder at most. Limits: 500 folders, names of up to 100 characters, an index of up to 1 MiB.
+   - **The index is read strictly** (`domain/folders.ts`):
+     - a file of that name whose `app` and `version` aren't My Cloud's is never read, written over or deleted. Loading steps back past up to five such files to the newest index that is My Cloud's, so a forwarded file of that name can't hide the person's folders;
+     - an index written by a newer Xomoni is never written over;
+     - within an index of this version, a bad entry is left out and the rest kept.
+   - **A change never undoes another device's.**
+     - It reads the newest index, applies itself, and sends the result as a new index.
+     - It then deletes the index it was made from, and only if that message still holds a file of that name.
+     - A change applied twice changes nothing the second time.
+   - Deleting a folder never deletes a file: its files go back to the top level.
+   - **On the page**, a tab makes changes one at a time: each reads the newest index first, and the page shows the index it returned. The top level waits for the index, so a file in a folder never shows there first. A file uploaded into an open folder is moved into it once sent, and stays at the top level if that fails.
 7. **Saving and opening.**
    - On Chromium browsers on a computer, the person picks a folder named `memori` once (File System Access API), anywhere they like. The site keeps only that folder's handle, in its own IndexedDB on that computer, and saves a file to `memori/<folder>/<name>`.
    - Elsewhere, on Safari, Firefox and phones, a file is saved as a normal download.

@@ -10,12 +10,14 @@ import {
   InputMedia,
   MemoryStorage,
   MtArgumentError,
+  SearchFilters,
   TelegramClient,
   type Message,
 } from '@mtcute/web';
 import type {
   DownloadOptions,
   ResumeFailure,
+  StoredFolderIndex,
   TelegramCloud,
   TelegramConnector,
   UploadOptions,
@@ -30,6 +32,13 @@ import {
   type ListFilesFailure,
   type TelegramMediaType,
 } from '../domain/files';
+import {
+  FOLDER_INDEX_CAPTION,
+  FOLDER_INDEX_MAX_BYTES,
+  FolderError,
+  isMessageId,
+  type FolderFailure,
+} from '../domain/folders';
 import { SaveError, type SaveFailure } from '../domain/saving';
 import { UPLOAD_PART_BYTES, UploadError, uploadName, type UploadFailure } from '../domain/upload';
 import { HISTORY_PAGE, collectFiles } from './files-paging';
@@ -47,8 +56,9 @@ export interface MtcuteSettings {
 export const RESUME_TIMEOUT_MS = 20_000;
 
 /**
- * The longest `FLOOD_WAIT` `listFiles` sits out by itself (once a call) before asking again. mtcute already waits out
- * those up to 10 s; a longer one becomes `ListFilesError` `flood`, for the page to say.
+ * The longest `FLOOD_WAIT` a call sits out by itself (once a call) before asking again: `listFiles`, `filesById`, the
+ * folder index's load and save, and the message a download reads or an upload sends. mtcute already waits out those up
+ * to 10 s; a longer one becomes the call's `flood` failure, for the page to say.
  */
 export const FLOOD_WAIT_MAX_SECONDS = 60;
 
@@ -65,6 +75,21 @@ export const DOWNLOAD_STALL_MS = 90_000;
  * sending them again while Telegram can't be reached, so without a limit a broken upload would wait for ever.
  */
 export const UPLOAD_STALL_MS = 90_000;
+
+/**
+ * How many search results one request for the folder index asks for (#702). The index's exact name is searched for,
+ * so the first page nearly always holds it, or shows there is none.
+ */
+export const INDEX_SEARCH_LIMIT = 100;
+
+/**
+ * The most search requests one `loadFolderIndex` makes. Should more documents than that match the index's name without
+ * being it, the load fails as `network` rather than show no folder, which the next change would write over.
+ */
+export const INDEX_SEARCH_REQUESTS = 10;
+
+/** How many messages `filesById` reads in one request (`messages.getMessages`). */
+export const FILES_BY_ID_REQUEST = 100;
 
 /** What the adapter needs besides Telegram; tests replace it. */
 export interface MtcuteDeps {
@@ -534,11 +559,224 @@ async function uploadFile(
   }
 }
 
+/**
+ * Runs the Telegram requests of one call, sitting out one `FLOOD_WAIT` of up to `FLOOD_WAIT_MAX_SECONDS` among them all
+ * (then asking again); a longer or a second one is thrown.
+ */
+function floodOnce(sleep: (ms: number) => Promise<void>) {
+  let waited = false;
+  return async <T>(request: () => Promise<T>): Promise<T> => {
+    for (;;) {
+      try {
+        return await request();
+      } catch (error) {
+        const seconds = floodSeconds(error);
+        if (waited || seconds === null || seconds > FLOOD_WAIT_MAX_SECONDS) throw error;
+        waited = true;
+        await sleep(seconds * 1000);
+      }
+    }
+  };
+}
+
+/**
+ * Why reading or keeping the folder index failed: as listing does (`flood`, `session-ended`, `network`) and, for a
+ * save, `refused` when Telegram, or mtcute before it, turns the file down.
+ */
+function folderFailure(error: unknown, saving: boolean): FolderFailure {
+  const flood = floodSeconds(error);
+  if (flood !== null) return { kind: 'flood', waitSeconds: flood };
+  if (sessionEnded(error)) return { kind: 'session-ended' };
+  if (saving && (error instanceof MtArgumentError || refusedByTelegram(error))) return { kind: 'refused' };
+  return { kind: 'network' };
+}
+
+/**
+ * The document of a message that is My Cloud's folder index (#702): a document named exactly `FOLDER_INDEX_NAME`, in
+ * the person's own chat. Else null. mtcute's `getMessages('me', …)` already answers null for a message of another
+ * chat; its `searchMessages` doesn't check, so the chat is checked here too.
+ */
+function folderIndexOf(message: Message | null | undefined): Extract<Message['media'], { type: 'document' }> | null {
+  const media = message?.media;
+  if (media?.type !== 'document' || media.fileName !== FOLDER_INDEX_NAME) return null;
+  const chat = message?.chat;
+  return chat?.type === 'user' && chat.isSelf ? media : null;
+}
+
+/**
+ * The newest message of Saved Messages below message `before` (of all, when undefined) that holds the folder index, or
+ * null when there is none: Telegram's search of `'me'` for documents (`SearchFilters.Document`) by the index's name,
+ * newest first from `before` (its `offsetId`: only older messages), read until a page holds the index or the results
+ * end. A result at or above `before` is left out, should Telegram give one. A search that matches other files too is
+ * paged by its last message, up to `INDEX_SEARCH_REQUESTS` requests; past them it fails, rather than take the index as
+ * missing.
+ */
+async function newestFolderIndex(
+  client: TelegramClient,
+  request: ReturnType<typeof floodOnce>,
+  before: number | undefined,
+): Promise<Message | null> {
+  let offset = before ?? 0;
+  for (let asked = 0; asked < INDEX_SEARCH_REQUESTS; asked += 1) {
+    const page = await request(() =>
+      client.searchMessages({
+        chatId: 'me',
+        query: FOLDER_INDEX_NAME,
+        filter: SearchFilters.Document,
+        offset,
+        limit: INDEX_SEARCH_LIMIT,
+      }),
+    );
+    const indexes = page.filter(
+      (message) => folderIndexOf(message) !== null && (before === undefined || message.id < before),
+    );
+    if (indexes.length > 0) return indexes.reduce((newest, message) => (message.id > newest.id ? message : newest));
+    if (page.next === undefined) return null;
+    offset = page.next;
+  }
+  throw new Error('Too many search results to find the folder index in.');
+}
+
+/** The text of an index's bytes: null when over `FOLDER_INDEX_MAX_BYTES` or not UTF-8. */
+function indexText(bytes: Uint8Array): string | null {
+  if (bytes.length > FOLDER_INDEX_MAX_BYTES) return null;
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return null;
+  }
+}
+
+/** What a connection remembers of the folder index: the last one it sent, which Telegram's search may not show yet. */
+interface SentIndex {
+  last: StoredFolderIndex | null;
+}
+
+/**
+ * The newest folder index in Saved Messages (#702, ADR-0069 §6) below message `before`, or of all when `before` is
+ * undefined, found by `newestFolderIndex`. A `before` that isn't a message id finds none, and asks Telegram nothing: as
+ * an offset, 0 would search from the newest. One over `FOLDER_INDEX_MAX_BYTES` (or of no size) is never downloaded, and
+ * one that isn't UTF-8 has no text: both come back with `text: null`. The index this connection sent last stands
+ * when it is below `before` (or there is no `before`) and the search shows none newer, as long as Saved Messages still
+ * holds it: Telegram's search may not show a message sent a moment ago, and taking the index as missing then, or
+ * stepping back past it to an older one, would let the next change write over the person's folders. A `FLOOD_WAIT` of up to `FLOOD_WAIT_MAX_SECONDS` is sat out once; every
+ * failure becomes a `FolderError` (`flood`, `session-ended`, `network`).
+ */
+async function loadFolderIndex(
+  client: TelegramClient,
+  before: number | undefined,
+  sent: SentIndex,
+  sleep: (ms: number) => Promise<void>,
+): Promise<StoredFolderIndex | null> {
+  if (before !== undefined && !isMessageId(before)) return null;
+  const request = floodOnce(sleep);
+  try {
+    const message = await newestFolderIndex(client, request, before);
+    const { last } = sent;
+    if (last !== null && (before === undefined || last.id < before) && (message === null || message.id < last.id)) {
+      const [kept] = await request(() => client.getMessages('me', last.id));
+      if (folderIndexOf(kept) !== null) return last;
+    }
+    const media = folderIndexOf(message);
+    if (message === null || media === null) return null;
+    if (media.fileSize === undefined || media.fileSize > FOLDER_INDEX_MAX_BYTES) return { id: message.id, text: null };
+    const bytes = await request(() => client.downloadAsBuffer(media, { stallTimeout: DOWNLOAD_STALL_MS }));
+    return { id: message.id, text: indexText(bytes) };
+  } catch (error) {
+    throw new FolderError(folderFailure(error, false));
+  }
+}
+
+/**
+ * Deletes `replaces`, the index a new one has just replaced, only if Saved Messages still holds My Cloud's index there:
+ * a message that is gone, or that holds anything else, is left alone. A failure is ignored, as the new index is the
+ * newest, so the one read; an old one left behind changes nothing.
+ */
+async function deleteReplacedIndex(client: TelegramClient, replaces: number): Promise<void> {
+  try {
+    const [message] = await client.getMessages('me', replaces);
+    if (folderIndexOf(message) === null) return;
+    await client.deleteMessagesById('me', [replaces]);
+  } catch {
+    // Left behind; see above.
+  }
+}
+
+/**
+ * Keeps `text` as the folder index (#702, ADR-0069 §6): sends it to `'me'` as a new document named
+ * `FOLDER_INDEX_NAME`, of type `application/json`, with `FOLDER_INDEX_CAPTION` (mtcute sends it with `force_file`),
+ * then deletes `replaces` (`deleteReplacedIndex`). Resolves with the new message's id. Text that is empty or over
+ * `FOLDER_INDEX_MAX_BYTES` is refused before anything is sent. A `FLOOD_WAIT` of up to `FLOOD_WAIT_MAX_SECONDS` on the
+ * message is sat out once and the file sent again; every failure becomes a `FolderError` (`flood`, `session-ended`,
+ * `refused`, `network`).
+ */
+async function saveFolderIndex(
+  client: TelegramClient,
+  text: string,
+  replaces: number | null,
+  sent: SentIndex,
+  sleep: (ms: number) => Promise<void>,
+): Promise<number> {
+  const bytes = new TextEncoder().encode(text);
+  if (bytes.length === 0 || bytes.length > FOLDER_INDEX_MAX_BYTES) throw new FolderError({ kind: 'refused' });
+  const index = InputMedia.document(bytes, {
+    fileName: FOLDER_INDEX_NAME,
+    fileMime: 'application/json',
+    caption: FOLDER_INDEX_CAPTION,
+  });
+  const request = floodOnce(sleep);
+  let message: Message;
+  try {
+    message = await request(() => client.sendMedia('me', index));
+  } catch (error) {
+    throw new FolderError(folderFailure(error, true));
+  }
+  sent.last = { id: message.id, text };
+  if (replaces !== null && replaces !== message.id && isMessageId(replaces)) {
+    await deleteReplacedIndex(client, replaces);
+  }
+  return message.id;
+}
+
+/**
+ * The files among the Saved Messages messages `ids`, as the list shows them (`fileOf`), newest first (#702): read
+ * with `getMessages('me', …)`, `FILES_BY_ID_REQUEST` at a time, which mtcute answers with null for a message that is
+ * gone or of another chat. A message that holds no file, or holds the folder index, is left out, and so is an id that
+ * isn't a message id. A `FLOOD_WAIT` of up to `FLOOD_WAIT_MAX_SECONDS` is sat out once a call; every failure becomes a
+ * `ListFilesError`.
+ */
+async function filesById(
+  client: TelegramClient,
+  ids: readonly number[],
+  sleep: (ms: number) => Promise<void>,
+): Promise<CloudFile[]> {
+  const wanted = [...new Set(ids)].filter(isMessageId);
+  const request = floodOnce(sleep);
+  const files: CloudFile[] = [];
+  try {
+    for (let start = 0; start < wanted.length; start += FILES_BY_ID_REQUEST) {
+      const batch = wanted.slice(start, start + FILES_BY_ID_REQUEST);
+      const messages = await request(() => client.getMessages('me', batch));
+      for (const message of messages) {
+        const file = message === null ? null : fileOf(message);
+        if (file !== null) files.push(file);
+      }
+    }
+  } catch (error) {
+    throw new ListFilesError(listFailure(error));
+  }
+  return files.sort((a, b) => b.id - a.id);
+}
+
 function cloudOf(client: TelegramClient, deps: Required<MtcuteDeps>): TelegramCloud {
+  const sent: SentIndex = { last: null };
   return {
     listFiles: (cursor) => listFiles(client, cursor, deps.sleep),
     downloadFile: (id, options) => downloadFile(client, id, options, deps.sleep),
     uploadFile: (file, name, options) => uploadFile(client, file, name, options, deps.sleep),
+    loadFolderIndex: (before) => loadFolderIndex(client, before, sent, deps.sleep),
+    saveFolderIndex: (text, replaces) => saveFolderIndex(client, text, replaces, sent, deps.sleep),
+    filesById: (ids) => filesById(client, ids, deps.sleep),
     async account() {
       const me = await client.getMe();
       return { premium: me.isPremium };
@@ -574,6 +812,13 @@ function cloudOf(client: TelegramClient, deps: Required<MtcuteDeps>): TelegramCl
  * - A cloud's `uploadFile` sends a file from the computer to `'me'` as a document (`force_file`), read from the disk
  *   in parts as they go; see `uploadFile` above. It rejects with `UploadError` (`unreadable`, `flood`,
  *   `session-ended`, `refused`, `network`), or `AbortError` when cancelled, leaving nothing in Saved Messages.
+ * - A cloud's `loadFolderIndex` searches `'me'` alone for the newest document named `FOLDER_INDEX_NAME`, below
+ *   message `before` when given, and reads it; its `saveFolderIndex` sends a new one there and deletes the one it
+ *   replaces, only if that message is still My Cloud's index; see both above. They reject with `FolderError` (`flood`,
+ *   `session-ended`, `network`, and for a save `refused`). The connection remembers the last index it sent, so a load
+ *   right after a save finds it, stepping back too, even when Telegram's search doesn't show it yet.
+ * - A cloud's `filesById` reads given messages of `'me'`, 100 a request, and gives the files among them, newest first;
+ *   see `filesById` above. It rejects with `ListFilesError` (`flood`, `session-ended`, `network`).
  */
 export function mtcuteConnector(settings: MtcuteSettings, deps: MtcuteDeps = {}): TelegramConnector {
   const used: Required<MtcuteDeps> = {

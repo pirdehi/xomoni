@@ -2,8 +2,8 @@
 // My Cloud's page (#698, ADR-0069): the person connects their Telegram Saved Messages from this browser, behind two
 // locks. One step at a time, each a card with its own heading, which takes the focus when the step changes; a live
 // region says what is happening. The steps: not available yet, the introduction, the QR code, the cloud password,
-// choosing a passphrase, unlocking, connected (with the files in Saved Messages, #699, `my-cloud-files.tsx`, and
-// uploading to them, #701), and a disconnect that couldn't finish. In every step, a file dropped anywhere on the page
+// choosing a passphrase, unlocking, connected (with the files in Saved Messages, #699, `my-cloud-files.tsx`,
+// uploading to them, #701, and the person's folders, #702), and a disconnect that couldn't finish. In every step, a file dropped anywhere on the page
 // never makes the browser leave it. The passphrase and the cloud password sit only in their fields' state and are
 // cleared once used. On Fluent UI with Sky material's tokens (ADR-0019, ADR-0064).
 import {
@@ -29,10 +29,16 @@ import { useBrandStyles } from '@/modules/brand/ui/brand-page';
 import { SkyIcon } from '@/shared/ui/sky-icon';
 import {
   type FilesState,
+  type FolderWork,
+  type FoldersState,
+  type InFolder,
   type MyCloudView,
   type OpenState,
   type UploadItem,
+  folderById,
+  folderFiles,
   savingPercent,
+  topLevelFiles,
   uploadPercent,
 } from '../client/my-cloud-machine';
 import { myCloudServices } from '../client/services';
@@ -46,6 +52,7 @@ import {
   DISCONNECT_DIALOG,
   DISCONNECT_FAILED,
   FILES,
+  FOLDERS,
   INTRO,
   MY_CLOUD_TITLE,
   NOTICES,
@@ -62,6 +69,8 @@ import {
   UPLOAD,
 } from './my-cloud-content';
 import { CloudFiles } from './my-cloud-files';
+import type { FolderBrowsing } from './my-cloud-folders';
+import type { UploadPick } from '../client/use-my-cloud';
 import { useWindowDropGuard } from './my-cloud-uploads';
 import { QrCode } from './qr-code';
 
@@ -98,7 +107,7 @@ export function statusText(view: MyCloudView): string {
     case 'unlock':
       return view.busy ? UNLOCK.unlocking : '';
     case 'connected':
-      return view.busy ? CONNECTED.disconnecting : connectedStatus(view.open, view.uploads, view.files);
+      return view.busy ? CONNECTED.disconnecting : connectedStatus(view);
     default:
       return '';
   }
@@ -107,9 +116,11 @@ export function statusText(view: MyCloudView): string {
 /**
  * What the live region says once connected: a file being saved, in steps of ten, or that it opened; else a file being
  * sent, in steps of ten (the upload log says each result); else nothing while a row's note says what opening its file
- * came to; else the files.
+ * came to; else the files listed, in the open folder or at the top level. The folders' changes have their own live
+ * region (`my-cloud-folders.tsx`).
  */
-function connectedStatus(open: OpenState, uploads: readonly UploadItem[], files: FilesState): string {
+function connectedStatus(view: Extract<MyCloudView, { step: 'connected' }>): string {
+  const { open, uploads } = view;
   if (open.saving) {
     const percent = savingPercent(open.saving) ?? 0;
     return OPEN.savingStatus(open.saving.title, Math.floor(percent / 10) * 10);
@@ -117,15 +128,26 @@ function connectedStatus(open: OpenState, uploads: readonly UploadItem[], files:
   if (open.viewing) return OPEN.opened(open.viewing.title);
   const sending = uploads.find((item) => item.status.kind === 'sending');
   if (sending) return UPLOAD.sendingStatus(sending.name, Math.floor(uploadPercent(sending) / 10) * 10);
-  return open.note ? '' : filesStatus(files);
+  return open.note ? '' : filesStatus(view.files, view.folders, view.inFolder);
 }
 
-/** What the live region says of the files: being read, how many are listed, or that there are none. */
-function filesStatus(files: FilesState): string {
+/**
+ * What the live region says of the files: being read, how many are listed (in the open folder, or at the top level,
+ * which waits for the folders), or that there are none.
+ */
+function filesStatus(files: FilesState, folders: FoldersState, inFolder: InFolder | null): string {
+  const folder = inFolder ? folderById(folders, inFolder.id) : null;
+  if (folder && inFolder) {
+    const list = inFolder.files;
+    if (list.loading) return list.loaded ? FILES.loadingMore : FILES.loading;
+    if (!list.loaded || list.problem) return CONNECTED.status;
+    return FOLDERS.listed(folderFiles(inFolder, folders).length, folder.name, list.next === null);
+  }
   if (files.loading) return files.loaded ? FILES.loadingMore : `${CONNECTED.status} ${FILES.loading}`;
   if (!files.loaded || files.problem) return CONNECTED.status;
+  if (folders.kind === 'loading') return `${CONNECTED.status} ${FILES.loading}`;
   if (files.files.length === 0 && files.next === null) return FILES.empty;
-  return FILES.listed(files.files.length, files.next === null);
+  return FILES.listed(topLevelFiles(files, folders).length, files.next === null);
 }
 
 /** A step's heading: the target of the focus when the page moves to the step. */
@@ -430,17 +452,36 @@ function Connected({
   files,
   open,
   uploads,
-}: StepProps & { busy: boolean; files: FilesState; open: OpenState; uploads: readonly UploadItem[] }) {
+  folders,
+  inFolder,
+  folderWork,
+}: StepProps & {
+  busy: boolean;
+  files: FilesState;
+  open: OpenState;
+  uploads: readonly UploadItem[];
+  folders: FoldersState;
+  inFolder: InFolder | null;
+  folderWork: FolderWork | null;
+}) {
   const s = useBrandStyles();
   const own = useStyles();
   const id = useId();
   const [confirming, setConfirming] = useState(false);
-  const { moreFiles, openFile, cancelOpen, closeViewer, changeFolder, allowFolder } = controls;
+  const { moreFiles, filesEndInView, openFile, cancelOpen, closeViewer, changeFolder, allowFolder } = controls;
   const { addUploads, cancelUpload, retryUpload, clearUploads } = controls;
+  const { retryFolders, openFolder, closeFolder, moreFolderFiles, createFolder, renameFolder } = controls;
+  const { deleteFolder, moveFile, retryFolderWork, clearFolderWork } = controls;
   // Stable while the page lives, so the list's scroll watcher isn't set up again on every render.
   const onMore = useCallback(() => {
     void moreFiles();
   }, [moreFiles]);
+  const onFolderMore = useCallback(() => {
+    void moreFolderFiles();
+  }, [moreFolderFiles]);
+  // Files chosen or dropped while a folder is open go into it.
+  const here = inFolder ? folderById(folders, inFolder.id) : null;
+  const onAdd = useCallback((picks: readonly UploadPick[]) => addUploads(picks, here), [addUploads, here]);
   const opening = useMemo(
     () => ({
       open,
@@ -457,12 +498,46 @@ function Connected({
     () => ({
       uploads,
       busy,
-      onAdd: addUploads,
+      onAdd,
       onCancel: cancelUpload,
       onRetry: retryUpload,
       onClear: clearUploads,
     }),
-    [uploads, busy, addUploads, cancelUpload, retryUpload, clearUploads],
+    [uploads, busy, onAdd, cancelUpload, retryUpload, clearUploads],
+  );
+  const browsing = useMemo(
+    (): FolderBrowsing => ({
+      folders,
+      inFolder,
+      work: folderWork,
+      busy,
+      onRetry: retryFolders,
+      onOpen: openFolder,
+      onBack: closeFolder,
+      onMore: onFolderMore,
+      onCreate: createFolder,
+      onRename: renameFolder,
+      onDelete: deleteFolder,
+      onMove: moveFile,
+      onRetryWork: retryFolderWork,
+      onClearWork: clearFolderWork,
+    }),
+    [
+      folders,
+      inFolder,
+      folderWork,
+      busy,
+      retryFolders,
+      openFolder,
+      closeFolder,
+      onFolderMore,
+      createFolder,
+      renameFolder,
+      deleteFolder,
+      moveFile,
+      retryFolderWork,
+      clearFolderWork,
+    ],
   );
   return (
     <section className={s.card} aria-labelledby={id}>
@@ -470,7 +545,14 @@ function Connected({
         {CONNECTED.heading}
       </StepHeading>
       <p className={s.text}>{CONNECTED.text}</p>
-      <CloudFiles files={files} onMore={onMore} opening={opening} uploading={uploading} />
+      <CloudFiles
+        files={files}
+        onMore={onMore}
+        onEndInView={filesEndInView}
+        opening={opening}
+        uploading={uploading}
+        browsing={browsing}
+      />
       <p className={s.muted}>{CONNECTED.lockNote}</p>
       <div className={s.row}>
         <Button className={own.touch} onClick={controls.lock} disabled={busy}>
@@ -548,7 +630,18 @@ function Step({ view, ...props }: StepProps & { view: MyCloudView }) {
     case 'unlock':
       return <UnlockStep {...props} busy={view.busy} problem={view.problem} notice={view.notice} />;
     case 'connected':
-      return <Connected {...props} busy={view.busy} files={view.files} open={view.open} uploads={view.uploads} />;
+      return (
+        <Connected
+          {...props}
+          busy={view.busy}
+          files={view.files}
+          open={view.open}
+          uploads={view.uploads}
+          folders={view.folders}
+          inFolder={view.inFolder}
+          folderWork={view.folderWork}
+        />
+      );
     case 'disconnect-failed':
       return <DisconnectFailed {...props} loggedOut={view.loggedOut} busy={view.busy} />;
   }

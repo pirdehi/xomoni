@@ -75,6 +75,10 @@ export interface RoadmapTest {
   readonly resume: string | null;
   /** Whether *Retake* is offered: finished, nothing in progress, and the current consent given. */
   readonly retake: boolean;
+  /** How many items the test has, as the active version gives it; null when the test couldn't be read. */
+  readonly items: number | null;
+  /** Its kind: statements to rate (`likert`) or questions; null when the test couldn't be read. */
+  readonly kind: 'likert' | 'questionnaire' | null;
 }
 
 /** One of the three analyses as a sub-step of step 4: made or not, and its page. */
@@ -277,6 +281,8 @@ export function roadmapTests(cards: readonly TestCard[], consent: boolean): Road
       results: latest ? resultsPath(latest.id) : null,
       resume: open ? testPath(open.id) : null,
       retake: state === 'done' && consent,
+      items: card?.instrument.items ?? null,
+      kind: card?.instrument.kind ?? null,
     };
   });
 }

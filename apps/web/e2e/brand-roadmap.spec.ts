@@ -41,7 +41,7 @@ import { expect, test } from './support/test';
 // brand book off for its own browser with the tests' cookie.
 
 /** The roadmap's steps, without their sub-steps. */
-const steps = (page: Page) => page.getByRole('region', { name: 'Your roadmap' }).locator('ol > li');
+const steps = (page: Page) => page.getByRole('region', { name: 'Your journey, step by step' }).locator('ol > li');
 
 /** One step of the roadmap by its title. */
 const step = (page: Page, title: string) =>
@@ -177,7 +177,7 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
     await expect(myChannels).toHaveAttribute('aria-expanded', 'false');
     // The roadmap and the brand coach, then My brand's five (#630), My Channels closed (#676), then Account.
     const brandLinks = [
-      'Roadmap',
+      'Journey',
       'Brand coach',
       'My Brand Book',
       'My Discovery',
@@ -207,9 +207,9 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
     await expect(page).toHaveURL(/\/dashboard\/activity$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Activity' })).toBeVisible();
     await expect(sidebar(page).getByRole('link', { name: 'Activity' })).toHaveAttribute('aria-current', 'page');
-    await sidebar(page).getByRole('link', { name: 'Roadmap' }).click();
+    await sidebar(page).getByRole('link', { name: 'Journey' }).click();
     await expectRoadmap(page);
-    await expect(sidebar(page).getByRole('link', { name: 'Roadmap' })).toHaveAttribute('aria-current', 'page');
+    await expect(sidebar(page).getByRole('link', { name: 'Journey' })).toHaveAttribute('aria-current', 'page');
   });
 
   test('S565-05 with the three analyses made, each is a sub-step to read, and the next step makes the book', async ({
@@ -342,7 +342,7 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
     const { email, id } = await freshAccount('visitor');
     await page.goto('/brand');
     await expect(page).toHaveURL(/\/login\?next=%2Fbrand$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Your brand roadmap' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1, name: 'Your journey' })).toHaveCount(0);
     await page.getByRole('textbox', { name: 'Email', exact: true }).fill(email);
     await passwordInput(page).fill(PASSWORD);
     await submit(page, 'Sign in');
@@ -397,7 +397,7 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
     await signIn(page, email, PASSWORD);
     await expectDashboard(page);
     await expect(sidebar(page).getByText('My Channels')).toHaveCount(0);
-    await expect(sidebar(page).getByRole('link', { name: 'Roadmap' })).toHaveCount(0);
+    await expect(sidebar(page).getByRole('link', { name: 'Journey' })).toHaveCount(0);
     for (const group of ['Insights', 'Manage', 'History & account'])
       await expect(sidebar(page).getByText(group, { exact: true })).toBeVisible();
     await expect(sidebar(page).getByRole('link')).toHaveCount(SECTIONS.length);
@@ -536,12 +536,12 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
       const { open } = await midwayPerson(page, 'phone');
       await expectRoadmap(page);
       await expect(phoneBar(page).getByRole('link')).toHaveText([
-        'Roadmap',
+        'Journey',
         'My Brand Book',
         'My Discovery',
         'My Analyses',
       ]);
-      await expect(phoneBar(page).getByRole('link', { name: 'Roadmap' })).toHaveAttribute('aria-current', 'page');
+      await expect(phoneBar(page).getByRole('link', { name: 'Journey' })).toHaveAttribute('aria-current', 'page');
       await expectTouchTargets(phoneBar(page).locator('a, button'));
       await expectTouchTargets(page.getByRole('navigation', { name: 'My brand' }).getByRole('link'));
       await expectTouchTargets(page.locator('main [data-appearance="primary"]'));

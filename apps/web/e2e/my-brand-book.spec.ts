@@ -42,7 +42,7 @@ const SITE = 'http://localhost:3000';
 const sidebar = (page: Page) => page.getByRole('navigation', { name: 'Dashboard', exact: true });
 
 /** The steps of the roadmap (#565), without their sub-steps. */
-const steps = (page: Page) => page.getByRole('region', { name: 'Your roadmap' }).locator('ol > li');
+const steps = (page: Page) => page.getByRole('region', { name: 'Your journey, step by step' }).locator('ol > li');
 
 /** The site's own not-found page. */
 const notFoundText = (page: Page) => page.getByText('This page could not be found.');
@@ -73,7 +73,7 @@ test.describe('My Brand Book and the sign-up journey (#544)', { tag: ['@task-544
   }) => {
     await existingAccount(page, 'existing');
     await expectDashboard(page);
-    await expect(sidebar(page).getByRole('link').first()).toHaveText('Roadmap');
+    await expect(sidebar(page).getByRole('link').first()).toHaveText('Journey');
     const card = page.getByRole('region', { name: 'Get your brand book' });
     await expect(card).toBeVisible();
     await card.getByRole('link', { name: 'Get your brand book' }).click();
@@ -87,7 +87,7 @@ test.describe('My Brand Book and the sign-up journey (#544)', { tag: ['@task-544
     const { id } = await existingAccount(page, 'on-the-way');
     await seedBrandStage(id, 'testing');
     await page.goto('/dashboard');
-    await sidebar(page).getByRole('link', { name: 'Roadmap' }).click();
+    await sidebar(page).getByRole('link', { name: 'Journey' }).click();
     await expect(page).toHaveURL(/\/brand$/);
     await expect(steps(page).nth(0)).toContainText('Done');
     await expect(steps(page).nth(1)).toHaveAttribute('aria-current', 'step');
@@ -99,7 +99,7 @@ test.describe('My Brand Book and the sign-up journey (#544)', { tag: ['@task-544
     // Inside the dashboard: its sidebar, brand first, with My Discovery current (on a computer the sidebar lists the places
     // the phone shows as tabs, #565).
     await expect(sidebar(page).getByRole('link', { name: 'My Discovery' })).toHaveAttribute('aria-current', 'page');
-    await expect(sidebar(page).getByRole('link', { name: 'Roadmap' })).not.toHaveAttribute('aria-current');
+    await expect(sidebar(page).getByRole('link', { name: 'Journey' })).not.toHaveAttribute('aria-current');
   });
 
   test('S544-04 a new account that asked for a page, such as /connect, lands there and is still recorded', async ({
@@ -267,11 +267,11 @@ test.describe('My Brand Book and the sign-up journey (#544)', { tag: ['@task-544
     await expectDashboard(page);
     // Nothing outside the footer, whose Services column links the public page about the service (#687).
     await expect(page.getByText(/brand book/i).and(page.locator(':not(footer *)'))).toHaveCount(0);
-    await expect(sidebar(page).getByRole('link', { name: 'Roadmap' })).toHaveCount(0);
+    await expect(sidebar(page).getByRole('link', { name: 'Journey' })).toHaveCount(0);
     await expect(sidebar(page).getByText('My Channels')).toHaveCount(0);
     await page.setViewportSize({ width: 390, height: 844 });
     const bar = page.getByRole('navigation', { name: 'Dashboard, on a phone' });
-    await expect(bar.getByRole('link', { name: 'Roadmap' })).toHaveCount(0);
+    await expect(bar.getByRole('link', { name: 'Journey' })).toHaveCount(0);
     await bar.getByRole('button', { name: 'More' }).click();
     await expect(page.getByRole('menuitem', { name: 'Tests' })).toHaveCount(0);
     await page.keyboard.press('Escape');
@@ -322,7 +322,7 @@ test.describe('My Brand Book and the sign-up journey (#544)', { tag: ['@task-544
     await page.reload();
     const card = page.getByRole('region', { name: 'Your brand book' });
     await expect(card).toContainText('Your next step: Take your tests.');
-    await expect(card.getByRole('link', { name: 'Open your roadmap' })).toHaveAttribute('href', '/brand');
+    await expect(card.getByRole('link', { name: 'Open your journey' })).toHaveAttribute('href', '/brand');
     await seedBrandStage(id, 'book_ready');
     await page.reload();
     await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
@@ -387,7 +387,7 @@ test.describe('My Brand Book and the sign-up journey (#544)', { tag: ['@task-544
     await existingAccount(page, 'keyboard');
     await page.goto('/dashboard');
     await hydrated(sidebar(page).getByRole('button', { name: 'My Channels', exact: true }));
-    const brand = sidebar(page).getByRole('link', { name: 'Roadmap' });
+    const brand = sidebar(page).getByRole('link', { name: 'Journey' });
     const toBrand = await tabTo(page, brand);
     // Overview is one of X's places, under X in My Channels, both closed until the person opens them, for the tab
     // (#676, founder 2026-12-13).
@@ -416,8 +416,8 @@ test.describe('My Brand Book and the sign-up journey (#544)', { tag: ['@task-544
     }) => {
       await existingAccount(page, 'phone');
       const bar = page.getByRole('navigation', { name: 'Dashboard, on a phone' });
-      await expect(bar.getByRole('link').first()).toHaveText('Roadmap');
-      await expect(bar.getByRole('link', { name: 'Roadmap' })).toHaveAttribute('href', '/brand');
+      await expect(bar.getByRole('link').first()).toHaveText('Journey');
+      await expect(bar.getByRole('link', { name: 'Journey' })).toHaveAttribute('href', '/brand');
       await bar.getByRole('button', { name: 'More' }).tap();
       // The bar holds Roadmap, My Brand Book, My Discovery and My Analyses, so More starts with the brand coach (#630).
       const first = page.getByRole('menuitem').first();
@@ -425,11 +425,11 @@ test.describe('My Brand Book and the sign-up journey (#544)', { tag: ['@task-544
       await page.keyboard.press('Escape');
       // Tapped towards its right edge (a fifth of the bar, 78 px wide): in a local dev build, Next.js's own indicator
       // covers the bar's left corner.
-      await bar.getByRole('link', { name: 'Roadmap' }).tap({ position: { x: 66, y: 28 } });
+      await bar.getByRole('link', { name: 'Journey' }).tap({ position: { x: 66, y: 28 } });
       await expectRoadmap(page);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(overflow).toBeLessThanOrEqual(0);
-      await expect(bar.getByRole('link', { name: 'Roadmap' })).toHaveAttribute('aria-current', 'page');
+      await expect(bar.getByRole('link', { name: 'Journey' })).toHaveAttribute('aria-current', 'page');
     });
   });
 

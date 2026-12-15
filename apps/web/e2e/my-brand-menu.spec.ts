@@ -36,7 +36,7 @@ const place = (page: Page, name: string | RegExp) =>
 
 /** The brand's links of the sidebar, as their text reads (a Coming place's badge follows its name). */
 const BRAND_LINKS = [
-  'Roadmap',
+  'Journey',
   'Brand coach',
   'My Brand Book',
   'My Discovery',
@@ -117,7 +117,7 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     await giveV2Consent(id, 'tests');
     await page.goto('/dashboard');
     const places: [string, RegExp, string][] = [
-      ['Roadmap', /\/brand$/, 'Your brand roadmap'],
+      ['Journey', /\/brand$/, 'Your journey'],
       ['Brand coach', /\/brand\/coach$/, 'Your brand coach'],
       ['My Brand Book', /\/brand\/book$/, 'Your brand book'],
       ['My Discovery', /\/brand\/tests\/v2$/, 'Your five brand tests'],
@@ -333,7 +333,7 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     await brandBookOff(context);
     await existingAccount(page, 'menu-off');
     await expect(sidebar(page).getByText('My brand', { exact: true })).toHaveCount(0);
-    for (const name of ['Roadmap', 'Brand coach', /^My Calendar/, /^My Content/, 'My Discovery'])
+    for (const name of ['Journey', 'Brand coach', /^My Calendar/, /^My Content/, 'My Discovery'])
       await expect(place(page, name)).toHaveCount(0);
     await expect(sidebar(page).getByText('My Channels', { exact: true })).toHaveCount(0);
     await expect(sidebar(page).getByRole('link')).toHaveCount(SECTIONS.length);
@@ -402,7 +402,7 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     await expectComing(page, 'My Calendar');
     await page.goBack();
     await expectRoadmap(page);
-    await expect(place(page, 'Roadmap')).toHaveAttribute('aria-current', 'page');
+    await expect(place(page, 'Journey')).toHaveAttribute('aria-current', 'page');
     await expect(place(page, /^My Calendar/)).not.toHaveAttribute('aria-current');
     await page.goForward();
     await expectComing(page, 'My Calendar');
@@ -413,8 +413,8 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     page,
   }) => {
     await existingAccount(page, 'menu-keyboard');
-    await hydrated(place(page, 'Roadmap'));
-    await tabTo(page, place(page, 'Roadmap'));
+    await hydrated(place(page, 'Journey'));
+    await tabTo(page, place(page, 'Journey'));
     // My brand's heading, which folds the group, sits between the guides and its six places.
     const order = [...BRAND_LINKS.slice(0, 2), 'My brand', ...BRAND_LINKS.slice(2)];
     const reached = [await page.evaluate(() => document.activeElement?.textContent ?? '')];
@@ -457,7 +457,7 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
       ['Brand coach', 'Your brand coach'],
       [/^My Content/, 'My Content'],
       ['Audience', 'Audience'],
-      ['Roadmap', 'Your brand roadmap'],
+      ['Journey', 'Your journey'],
     ] as const) {
       // Audience is one of X's places, under X in My Channels, both closed until the person opens them (#676).
       if (name === 'Audience') {
@@ -479,7 +479,7 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     await expect(place(page, /^My Content/)).toHaveAttribute('aria-current', 'page');
     const second = await context.newPage();
     await second.goto('/dashboard');
-    await expect(sidebar(second).getByRole('link').first()).toHaveText('Roadmap');
+    await expect(sidebar(second).getByRole('link').first()).toHaveText('Journey');
     // A new tab starts from the folds' defaults, even on the dashboard's Overview, one of X's places (#676): My brand
     // open, My Channels closed.
     await hydrated(fold(second, 'My Channels'));
@@ -490,8 +490,8 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     await signOut(page);
     await signIn(page, email, PASSWORD);
     await expectRoadmap(page);
-    await expect(place(page, 'Roadmap')).toHaveAttribute('aria-current', 'page');
-    await expect(sidebar(page).getByRole('link').first()).toHaveText('Roadmap');
+    await expect(place(page, 'Journey')).toHaveAttribute('aria-current', 'page');
+    await expect(sidebar(page).getByRole('link').first()).toHaveText('Journey');
   });
 
   test.describe('on a 390 px phone', () => {
@@ -552,12 +552,12 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
         await page.goto('/brand');
         await expectRoadmap(page);
         await expect(phoneBar(page).getByRole('link')).toHaveText([
-          'Roadmap',
+          'Journey',
           'My Brand Book',
           'My Discovery',
           'My Analyses',
         ]);
-        await expect(phoneBar(page).getByRole('link', { name: 'Roadmap' })).toHaveAttribute('aria-current', 'page');
+        await expect(phoneBar(page).getByRole('link', { name: 'Journey' })).toHaveAttribute('aria-current', 'page');
         await expect(tabs(page).getByRole('listitem')).toHaveText([
           'My Brand Book',
           'My Discovery',

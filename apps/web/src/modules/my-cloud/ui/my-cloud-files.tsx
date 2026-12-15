@@ -6,8 +6,10 @@
 // *Show more* for a keyboard. Each file has *Open* (#700): it is saved to the `memori` folder with its progress and
 // *Cancel*, then shown in the viewer, or its row says where it was saved, or why it didn't open; the line above the
 // list says which folder files go to. Above the list, *Upload files* (#701, `my-cloud-uploads.tsx`) and the files on
-// their way; the whole list takes files dropped on it. Nothing here is fetched from or sent to Xomoni: the files come
-// from the page's state.
+// their way; the whole list takes files dropped on it. With the person's folders (#702, `my-cloud-folders.tsx`), the
+// top level lists the folders above the files that are in none, and each file has *Move to*; inside a folder, its
+// files are listed, and files uploaded there go into it. Nothing here is fetched from or sent to Xomoni: the files
+// come from the page's state.
 import { Button, ProgressBar, Spinner, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import {
   CodeRegular,
@@ -34,11 +36,22 @@ import {
   type OpenState,
   type Saving,
   canReadMore,
+  folderById,
+  folderFiles,
   savingPercent,
+  topLevelFiles,
 } from '../client/my-cloud-machine';
 import { type CloudFile, type FileKind, formatSize } from '../domain/files';
 import { FileViewer } from './file-viewer';
-import { FILES, FILE_KIND_LABELS, MEMORI, OPEN, UPLOAD, openProblemText } from './my-cloud-content';
+import { FILES, FILE_KIND_LABELS, FOLDERS, MEMORI, OPEN, UPLOAD, openProblemText } from './my-cloud-content';
+import {
+  type FolderBrowsing,
+  FolderSection,
+  FolderTrail,
+  MoveNote,
+  MoveTo,
+  folderStatusText,
+} from './my-cloud-folders';
 import { type FileUploading, UploadFiles, UploadList, useDropZone } from './my-cloud-uploads';
 import { useWaited } from './use-waited';
 
@@ -51,7 +64,7 @@ const useStyles = makeStyles({
     backgroundColor: tokens.colorBrandBackground2,
   },
   list: { listStyleType: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column' },
-  // The icon, the name with its size and date, and *Open*; below them, what opening it says.
+  // The icon, the name with its size and date, and *Open* (and *Move to*); below them, what opening it says.
   item: {
     display: 'grid',
     gridTemplateColumns: 'auto minmax(0, 1fr) auto',
@@ -113,6 +126,16 @@ const useStyles = makeStyles({
     whiteSpace: 'nowrap',
   },
   touch: { minHeight: '44px' },
+  // *Open* and *Move to*: beside the name where they fit, on a line of their own under it on a phone.
+  actions: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: tokens.spacingHorizontalS,
+    '@media (max-width: 479.98px)': { gridColumn: '2 / -1', justifyContent: 'flex-start' },
+  },
+  heading: { ':focus-visible': { outline: `${tokens.strokeWidthThick} solid ${tokens.colorStrokeFocus2}` } },
   sentinel: { height: '1px' },
 });
 
@@ -223,17 +246,19 @@ function ProblemNote({
 }
 
 /**
- * One file: its kind's icon (an image named by the kind), its name, its size and its date, and *Open*; while it is
- * saved, its progress and *Cancel*; after, what its row says. `keepButton` keeps *Open*, where the focus returns
- * after the viewer.
+ * One file: its kind's icon (an image named by the kind), its name, its size and its date, *Open*, and *Move to* with
+ * the person's folders; while it is saved, its progress and *Cancel*; after, what its row says. `keepButton` keeps
+ * *Open*, where the focus returns after the viewer.
  */
 function FileRow({
   file,
   opening,
+  browsing,
   keepButton,
 }: {
   file: CloudFile;
   opening: FileOpening;
+  browsing: FolderBrowsing | null;
   keepButton: (id: number, button: HTMLButtonElement | null) => void;
 }) {
   const own = useStyles();
@@ -261,15 +286,19 @@ function FileRow({
           <time dateTime={file.date}>{fileDate(file.date)}</time>
         </span>
       </span>
-      <Button
-        ref={buttonRef}
-        className={own.touch}
-        aria-label={OPEN.label(file.name)}
-        disabledFocusable={waiting}
-        onClick={() => onOpen(file)}
-      >
-        {OPEN.open}
-      </Button>
+      <span className={own.actions}>
+        <Button
+          ref={buttonRef}
+          className={own.touch}
+          aria-label={OPEN.label(file.name)}
+          disabledFocusable={waiting}
+          onClick={() => onOpen(file)}
+        >
+          {OPEN.open}
+        </Button>
+        {browsing && <MoveTo file={file} browsing={browsing} />}
+      </span>
+      {browsing && <MoveNote file={file} browsing={browsing} />}
       {saving && <SavingProgress saving={saving} onCancel={onCancel} />}
       {note?.kind === 'saved' && (
         <div className={own.extra}>
@@ -369,34 +398,64 @@ function Retry({ problem, onRetry }: { problem: FilesProblem; onRetry: () => voi
 
 /**
  * The person's files as read so far (`files`), with what comes next: reading, *Show more*, the end, the empty list, or
- * why a read failed. `onMore` reads the next page, or the same one again after a failure. `opening` opens them: the
- * `memori` line above the list, each row's *Open*, and the viewer. `uploading` sends files to them: *Upload files*,
- * the files on their way, and the list as a place to drop files on.
+ * why a read failed. `onMore` reads the next page, or the same one again after a failure; `onEndInView`, the end of the
+ * list scrolled into view (else `onMore`). `opening` opens them: the `memori` line above the list, each row's *Open*,
+ * and the viewer. `uploading` sends files to them: *Upload files*, the files on their way, and the list as a place to
+ * drop files on. `browsing` brings the person's folders (#702): the folders above the files at the top level, which
+ * shows only the files in none, the open folder's files with the way back, *Move to* on each file, and a polite live
+ * region that says each change.
  */
 export function CloudFiles({
   files,
   onMore,
+  onEndInView,
   opening,
   uploading,
+  browsing = null,
 }: {
   files: FilesState;
   onMore: () => void;
+  onEndInView?: () => void;
   opening: FileOpening;
   uploading: FileUploading;
+  browsing?: FolderBrowsing | null;
 }) {
   const s = useBrandStyles();
   const own = useStyles();
   const headingId = useId();
+  const folderHeadingId = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const folderHeading = useRef<HTMLHeadingElement>(null);
   const sentinel = useRef<HTMLDivElement>(null);
   const openButtons = useRef(new Map<number, HTMLButtonElement>());
+  const folderRows = useRef(new Map<string, HTMLButtonElement>());
+  const newFolder = useRef<HTMLButtonElement>(null);
   const uploadButton = useRef<HTMLButtonElement>(null);
   const { dragging, handlers } = useDropZone(uploading.onAdd, !uploading.busy);
   // *Clear finished* goes with the files it cleared: the focus goes to *Upload files*.
   const cleared = useCallback(() => uploadButton.current?.focus(), []);
-  const more = canReadMore(files);
-  const empty = files.loaded && files.files.length === 0 && files.next === null;
+  const folders = browsing?.folders ?? null;
+  const inFolder = browsing?.inFolder ?? null;
+  const folder = inFolder && folders ? folderById(folders, inFolder.id) : null;
+  // The list shown: the open folder's, or the top level's, which waits for the folders so a file never shows and goes.
+  const list = folder && inFolder ? inFolder.files : files;
+  const shown =
+    folder && inFolder && folders
+      ? folderFiles(inFolder, folders)
+      : folders
+        ? topLevelFiles(files, folders)
+        : files.files;
+  const waiting = !folder && folders?.kind === 'loading';
+  const more = canReadMore(list) && !waiting;
+  const readMore = folder && browsing ? browsing.onMore : onMore;
+  const readOn = folder && browsing ? browsing.onMore : (onEndInView ?? onMore);
+  const empty = !folder && files.loaded && files.files.length === 0 && files.next === null;
   const { open, onCloseViewer } = opening;
   const viewingId = open.viewing?.id;
+  const work = browsing?.work ?? null;
+  const openId = folder?.id ?? null;
+  const lastOpen = useRef<string | null>(null);
+  const lastShown = useRef<readonly CloudFile[]>([]);
 
   // The viewer closed, the focus goes back to the *Open* of the file it showed.
   const closeViewer = useCallback(() => {
@@ -411,29 +470,62 @@ export function CloudFiles({
     else openButtons.current.delete(id);
   }, []);
 
+  /** Keeps each folder's row, by the folder's id. */
+  const keepRow = useCallback((id: string, button: HTMLButtonElement | null) => {
+    if (button) folderRows.current.set(id, button);
+    else folderRows.current.delete(id);
+  }, []);
+
+  // A folder opened, the focus goes to its name; back at the top level, to the folder's row (or *New folder*).
+  useEffect(() => {
+    const was = lastOpen.current;
+    lastOpen.current = openId;
+    if (openId === was) return;
+    window.requestAnimationFrame(() => {
+      if (openId !== null) folderHeading.current?.focus();
+      else if (was !== null) (folderRows.current.get(was) ?? newFolder.current)?.focus();
+    });
+  }, [openId]);
+
+  // A file moved out of the list takes its row with it: the focus, left nowhere, goes to the row that took its place.
+  useEffect(() => {
+    const before = lastShown.current;
+    lastShown.current = shown;
+    if (work?.status.kind !== 'done' || work.ask.kind !== 'move') return;
+    const at = before.findIndex((file) => file.id === (work.ask.kind === 'move' ? work.ask.file.id : null));
+    if (at === -1 || shown.some((file) => file.id === before[at]?.id)) return;
+    const next = shown[Math.min(at, shown.length - 1)];
+    window.requestAnimationFrame(() => {
+      const focused = document.activeElement;
+      if (focused !== null && focused !== document.body) return;
+      const target = next ? openButtons.current.get(next.id) : null;
+      (target ?? (openId !== null ? folderHeading.current : heading.current))?.focus();
+    });
+  }, [shown, work, openId]);
+
   // The end of the list scrolled into view reads the next page, as long as one follows and nothing failed.
   useEffect(() => {
     const target = sentinel.current;
     if (!more || !target || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) onMore();
+        if (entries.some((entry) => entry.isIntersecting)) readOn();
       },
       { rootMargin: '200px 0px' },
     );
     observer.observe(target);
     return () => observer.disconnect();
-  }, [more, onMore]);
+  }, [more, readOn]);
 
   return (
     <section
       className={mergeClasses(own.region, dragging && own.dropping)}
       aria-labelledby={headingId}
-      aria-busy={files.loading}
+      aria-busy={list.loading}
       data-dropping={dragging || undefined}
       {...handlers}
     >
-      <h3 id={headingId} className={s.subtitle}>
+      <h3 id={headingId} ref={heading} tabIndex={-1} className={mergeClasses(s.subtitle, own.heading)}>
         {FILES.heading}
       </h3>
       <p className={s.text}>{FILES.text}</p>
@@ -443,12 +535,22 @@ export function CloudFiles({
         onChange={opening.onChangeFolder}
         onAllow={opening.onAllowFolder}
       />
-      <UploadFiles busy={uploading.busy} dragging={dragging} onAdd={uploading.onAdd} buttonRef={uploadButton} />
+      {browsing && !folder && <FolderSection browsing={browsing} keepRow={keepRow} newFolderRef={newFolder} />}
+      {browsing && folder && (
+        <FolderTrail folder={folder} headingId={folderHeadingId} headingRef={folderHeading} onBack={browsing.onBack} />
+      )}
+      <UploadFiles
+        busy={uploading.busy}
+        dragging={dragging}
+        onAdd={uploading.onAdd}
+        buttonRef={uploadButton}
+        hint={folder ? UPLOAD.intoFolder(folder.name) : undefined}
+      />
       <UploadList uploading={uploading} onCleared={cleared} />
-      {files.files.length > 0 && (
-        <ul className={own.list} aria-labelledby={headingId}>
-          {files.files.map((file) => (
-            <FileRow key={file.id} file={file} opening={opening} keepButton={keepButton} />
+      {shown.length > 0 && !waiting && (
+        <ul className={own.list} aria-labelledby={folder ? folderHeadingId : headingId}>
+          {shown.map((file) => (
+            <FileRow key={file.id} file={file} opening={opening} browsing={browsing} keepButton={keepButton} />
           ))}
         </ul>
       )}
@@ -459,19 +561,32 @@ export function CloudFiles({
           <p className={s.muted}>{UPLOAD.empty}</p>
         </div>
       )}
-      {files.loading && !files.loaded && <Spinner size="small" label={FILES.loading} />}
-      {files.problem && <Retry problem={files.problem} onRetry={onMore} />}
-      {files.loaded && files.next !== null && !files.problem && (
+      {!folder && !empty && !waiting && files.loaded && shown.length === 0 && (
+        <p className={s.muted}>{FOLDERS.allInFolders}</p>
+      )}
+      {folder && list.loaded && shown.length === 0 && list.next === null && !list.problem && (
+        <p className={s.lead}>{FOLDERS.empty}</p>
+      )}
+      {((list.loading && !list.loaded) || (waiting && files.loaded)) && <Spinner size="small" label={FILES.loading} />}
+      {list.problem && <Retry problem={list.problem} onRetry={readMore} />}
+      {list.loaded && list.next !== null && !list.problem && !waiting && (
         <>
           <div ref={sentinel} className={own.sentinel} aria-hidden />
           <div className={s.row}>
-            <Button className={own.touch} onClick={onMore} disabledFocusable={files.loading}>
-              {files.loading ? FILES.loadingMore : FILES.more}
+            <Button className={own.touch} onClick={readMore} disabledFocusable={list.loading}>
+              {list.loading ? FILES.loadingMore : FILES.more}
             </Button>
           </div>
         </>
       )}
-      {files.loaded && files.next === null && files.files.length > 0 && <p className={s.muted}>{FILES.end}</p>}
+      {list.loaded && list.next === null && shown.length > 0 && !waiting && (
+        <p className={s.muted}>{folder ? FOLDERS.end : FILES.end}</p>
+      )}
+      {browsing && (
+        <p role="status" aria-live="polite" className={s.visuallyHidden} data-testid="my-cloud-folder-status">
+          {folderStatusText(work)}
+        </p>
+      )}
       <FileViewer viewing={open.viewing} onClose={closeViewer} />
     </section>
   );

@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
-// My Cloud's page (#698, #700, #701): every step drawn, every way through it and back, every error said, the focus on
-// each step's heading, uploads only once connected, a drop that misses never leaving the page, and nothing invented or
-// kept: Telegram, the lock and the server are the fakes in test/fakes/my-cloud.ts.
+// My Cloud's page (#698, #700, #701, #702): every step drawn, every way through it and back, every error said, the
+// focus on each step's heading, uploads only once connected, a drop that misses never leaving the page, folders made,
+// filled, opened, renamed and deleted, and nothing invented or kept: Telegram, the lock and the server are the fakes in
+// test/fakes/my-cloud.ts.
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,9 +16,11 @@ import {
   fakeFolder,
   fakeLock,
   fakeVault,
+  savedIn,
   upload,
 } from '@test/fakes/my-cloud';
-import { ListFilesError } from '../domain/files';
+import { type CloudFile, ListFilesError } from '../domain/files';
+import { EMPTY_FOLDER_INDEX, FolderError, readFolderIndex, writeFolderIndex } from '../domain/folders';
 import type { MyCloudConnection } from '../domain/settings';
 import { FIRST_OPEN, type UploadItem } from '../client/my-cloud-machine';
 import type { MyCloudServices } from '../client/use-my-cloud';
@@ -29,6 +32,8 @@ import {
   DISCONNECT_DIALOG,
   DISCONNECT_FAILED,
   FILES,
+  FOLDERS,
+  FOLDER_DIALOG,
   INTRO,
   MEMORI,
   NOTICES,
@@ -56,6 +61,13 @@ const USER = 'user-ana';
 const PASS = 'correct horse battery';
 const LINK = 'tg://login?token=AQIDBAUGBwgJ';
 const LIVE: MyCloudConnection = { mode: 'live', apiId: 12345, apiHash: 'a'.repeat(32) };
+
+/** The folders of a connected view in these tests: read, and none (#702). */
+const NO_FOLDERS = {
+  folders: { kind: 'ready', index: EMPTY_FOLDER_INDEX },
+  inFolder: null,
+  folderWork: null,
+} as const;
 
 /**
  * Renders the page with fakes; with `saved`, the vault keeps an envelope the fake lock made with `PASS`. The `memori`
@@ -818,34 +830,40 @@ describe('the live region (#698)', () => {
     expect(statusText({ step: 'unlock', busy: true, problem: null, notice: null })).toBe(UNLOCK.unlocking);
     const open = FIRST_OPEN;
     const uploads = [] as const;
-    const reading = { files: [], next: null, loaded: false, loading: true, problem: null };
-    expect(statusText({ step: 'connected', busy: false, files: reading, open, uploads })).toBe(
+    const reading = { files: [], next: null, loaded: false, loading: true, problem: null, lastPage: [] };
+    expect(statusText({ step: 'connected', busy: false, files: reading, open, uploads, ...NO_FOLDERS })).toBe(
       `${CONNECTED.status} ${FILES.loading}`,
     );
-    expect(statusText({ step: 'connected', busy: true, files: reading, open, uploads })).toBe(CONNECTED.disconnecting);
+    expect(statusText({ step: 'connected', busy: true, files: reading, open, uploads, ...NO_FOLDERS })).toBe(
+      CONNECTED.disconnecting,
+    );
     const failed = { ...reading, loading: false, problem: { kind: 'network' } } as const;
-    expect(statusText({ step: 'connected', busy: false, files: failed, open, uploads })).toBe(CONNECTED.status);
+    expect(statusText({ step: 'connected', busy: false, files: failed, open, uploads, ...NO_FOLDERS })).toBe(
+      CONNECTED.status,
+    );
     const empty = { ...reading, loading: false, loaded: true };
-    expect(statusText({ step: 'connected', busy: false, files: empty, open, uploads })).toBe(FILES.empty);
+    expect(statusText({ step: 'connected', busy: false, files: empty, open, uploads, ...NO_FOLDERS })).toBe(
+      FILES.empty,
+    );
     const one = { ...empty, files: [{ id: 1, name: 'a', size: 1, mime: '', kind: 'other', date: '' }] } as const;
-    expect(statusText({ step: 'connected', busy: false, files: { ...one, next: 1 }, open, uploads })).toBe(
-      FILES.listed(1, false),
-    );
-    expect(statusText({ step: 'connected', busy: false, files: { ...one, loading: true }, open, uploads })).toBe(
-      FILES.loadingMore,
-    );
+    expect(
+      statusText({ step: 'connected', busy: false, files: { ...one, next: 1 }, open, uploads, ...NO_FOLDERS }),
+    ).toBe(FILES.listed(1, false));
+    expect(
+      statusText({ step: 'connected', busy: false, files: { ...one, loading: true }, open, uploads, ...NO_FOLDERS }),
+    ).toBe(FILES.loadingMore);
     expect(statusText({ step: 'disconnect-failed', loggedOut: true, busy: false })).toBe('');
   });
 });
 
 describe('the live region while a file opens (#700)', () => {
-  const files = { files: [], next: null, loaded: true, loading: false, problem: null };
+  const files = { files: [], next: null, loaded: true, loading: false, problem: null, lastPage: [] };
   const uploads = [] as const;
   it('follows the save in steps of ten, says the file opened, and leaves a row’s note to the row', () => {
     const saving = { id: 1, title: 'Plan.pdf', received: 47, total: 100 };
-    expect(statusText({ step: 'connected', busy: false, files, open: { ...FIRST_OPEN, saving }, uploads })).toBe(
-      OPEN.savingStatus('Plan.pdf', 40),
-    );
+    expect(
+      statusText({ step: 'connected', busy: false, files, open: { ...FIRST_OPEN, saving }, uploads, ...NO_FOLDERS }),
+    ).toBe(OPEN.savingStatus('Plan.pdf', 40));
     expect(
       statusText({
         step: 'connected',
@@ -853,6 +871,7 @@ describe('the live region while a file opens (#700)', () => {
         files,
         open: { ...FIRST_OPEN, saving: { ...saving, total: 0 } },
         uploads,
+        ...NO_FOLDERS,
       }),
     ).toBe(OPEN.savingStatus('Plan.pdf', 0));
     const viewing = {
@@ -867,11 +886,13 @@ describe('the live region while a file opens (#700)', () => {
         preview: { kind: 'pdf', type: 'application/pdf' },
       },
     } as const;
-    expect(statusText({ step: 'connected', busy: false, files, open: { ...FIRST_OPEN, viewing }, uploads })).toBe(
-      OPEN.opened('Plan.pdf'),
-    );
+    expect(
+      statusText({ step: 'connected', busy: false, files, open: { ...FIRST_OPEN, viewing }, uploads, ...NO_FOLDERS }),
+    ).toBe(OPEN.opened('Plan.pdf'));
     const note = { id: 1, kind: 'problem', problem: { kind: 'not-found' } } as const;
-    expect(statusText({ step: 'connected', busy: false, files, open: { ...FIRST_OPEN, note }, uploads })).toBe('');
+    expect(
+      statusText({ step: 'connected', busy: false, files, open: { ...FIRST_OPEN, note }, uploads, ...NO_FOLDERS }),
+    ).toBe('');
   });
 });
 
@@ -916,12 +937,12 @@ describe('opening a file on the page (#700)', () => {
 });
 
 describe('the live region while a file is sent (#701)', () => {
-  const files = { files: [], next: null, loaded: true, loading: false, problem: null };
+  const files = { files: [], next: null, loaded: true, loading: false, problem: null, lastPage: [] };
   const sending: UploadItem = { id: 1, name: 'a.txt', size: 100, sent: 47, tries: 1, status: { kind: 'sending' } };
   const waiting: UploadItem = { ...sending, id: 2, name: 'b.txt', sent: 0, status: { kind: 'waiting' } };
 
   it('follows the file being sent in steps of ten, after a file being saved, and says the files once none is', () => {
-    const view = { step: 'connected', busy: false, files, open: FIRST_OPEN } as const;
+    const view = { step: 'connected', busy: false, files, open: FIRST_OPEN, ...NO_FOLDERS } as const;
     expect(statusText({ ...view, uploads: [waiting, sending] })).toBe(UPLOAD.sendingStatus('a.txt', 40));
     const saving = { id: 9, title: 'Plan.pdf', received: 0, total: 10 };
     expect(statusText({ ...view, open: { ...FIRST_OPEN, saving }, uploads: [sending] })).toBe(
@@ -997,5 +1018,191 @@ describe('uploading on the page (#701)', () => {
     Object.defineProperty(over, 'dataTransfer', { value: { types: ['Files'], dropEffect: 'copy' } });
     screen.getByRole('heading', { level: 1 }).dispatchEvent(over);
     expect(over.defaultPrevented).toBe(true);
+  });
+});
+
+describe('folders on the page (#702)', () => {
+  const PLAN: CloudFile = {
+    id: 3,
+    name: 'Plan.pdf',
+    size: 8,
+    mime: 'application/pdf',
+    kind: 'pdf',
+    date: '2026-12-14T09:05:00Z',
+  };
+  const NOTES: CloudFile = { ...PLAN, id: 4, name: 'Notes.txt', mime: 'text/plain', kind: 'text' };
+
+  /** The page unlocked onto `cloud`, its Saved Messages holding Notes.txt and Plan.pdf. */
+  async function connectedPage(cloud = fakeCloud()) {
+    const page = await setup({ saved: true });
+    savedIn(cloud).files = [NOTES, PLAN];
+    cloud.listFiles.mockResolvedValueOnce({ files: [NOTES, PLAN], next: null });
+    page.telegram.resumeWith({ ok: true, cloud });
+    await unlockWith(PASS);
+    await heading(CONNECTED.heading);
+    await screen.findByRole('button', { name: FOLDERS.new });
+    return { ...page, cloud };
+  }
+
+  /** The folders the index in `cloud`'s Saved Messages holds now. */
+  function stored(cloud: ReturnType<typeof fakeCloud>) {
+    const text = savedIn(cloud).index?.text;
+    const read = text ? readFolderIndex(text) : null;
+    return read?.kind === 'index' ? read.index.folders : [];
+  }
+
+  const folderStatus = () => screen.getByTestId('my-cloud-folder-status');
+  const topLevel = () =>
+    within(screen.getByRole('list', { name: FILES.heading }))
+      .getAllByRole('listitem')
+      .map((row) => within(row).getByText(/\.(pdf|txt)$/).textContent);
+
+  it('makes a folder, moves a file into it, opens it, uploads into it, renames it and deletes it', async () => {
+    const page = await connectedPage();
+    const { cloud } = page;
+    expect(screen.getByText(FOLDERS.none)).toBeInTheDocument();
+    expect(topLevel()).toEqual(['Notes.txt', 'Plan.pdf']);
+    // New folder.
+    await userEvent.click(screen.getByRole('button', { name: FOLDERS.new }));
+    await userEvent.type(screen.getByRole('textbox', { name: FOLDER_DIALOG.name }), 'Invoices{Enter}');
+    await waitFor(() => expect(folderStatus()).toHaveTextContent('Folder Invoices made.'));
+    expect(stored(cloud).map((folder) => folder.name)).toEqual(['Invoices']);
+    // Move to.
+    await userEvent.click(screen.getByRole('button', { name: FOLDERS.moveLabel('Plan.pdf') }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Invoices' }));
+    await waitFor(() => expect(folderStatus()).toHaveTextContent('Plan.pdf moved to Invoices.'));
+    expect(topLevel()).toEqual(['Notes.txt']);
+    expect(stored(cloud)[0]?.files).toEqual([3]);
+    // Open it: its file, from its id.
+    await userEvent.click(screen.getByRole('button', { name: FOLDERS.row('Invoices', 1) }));
+    const files = await screen.findByRole('list', { name: 'Invoices' });
+    await waitFor(() => expect(within(files).getByText('Plan.pdf')).toBeInTheDocument());
+    expect(cloud.filesById).toHaveBeenCalledExactlyOnceWith([3]);
+    await waitFor(() =>
+      expect(screen.getByTestId('my-cloud-status')).toHaveTextContent(FOLDERS.listed(1, 'Invoices', true)),
+    );
+    // Upload into it.
+    const input = page.container.querySelector<HTMLInputElement>('input[type="file"]');
+    if (!input) throw new Error('no file picker');
+    fireEvent.change(input, { target: { files: [new File(['scan'], 'scan.pdf')] } });
+    await waitFor(() =>
+      expect(screen.getByRole('log')).toHaveTextContent(UPLOAD.result('scan.pdf', UPLOAD.placed('Invoices'))),
+    );
+    expect(within(screen.getByRole('list', { name: 'Invoices' })).getByText('scan.pdf')).toBeInTheDocument();
+    expect(stored(cloud)[0]?.files).toHaveLength(2);
+    // Back, rename, delete.
+    await userEvent.click(screen.getByRole('button', { name: FOLDERS.allFiles }));
+    await waitFor(() => expect(screen.getByRole('button', { name: FOLDERS.row('Invoices', 2) })).toHaveFocus());
+    expect(topLevel()).toEqual(['Notes.txt']);
+    await userEvent.click(screen.getByRole('button', { name: FOLDERS.actions('Invoices') }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: FOLDERS.rename }));
+    const name = screen.getByRole('textbox', { name: FOLDER_DIALOG.name });
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Bills{Enter}');
+    await waitFor(() => expect(folderStatus()).toHaveTextContent('Folder Invoices renamed Bills.'));
+    expect(screen.getByRole('button', { name: FOLDERS.row('Bills', 2) })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: FOLDERS.actions('Bills') }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: FOLDERS.delete }));
+    const dialog = await screen.findByRole('dialog', { name: FOLDER_DIALOG.deleteTitle('Bills') });
+    await userEvent.click(within(dialog).getByRole('button', { name: FOLDER_DIALOG.delete }));
+    await waitFor(() => expect(folderStatus()).toHaveTextContent('Folder Bills deleted.'));
+    expect(stored(cloud)).toEqual([]);
+    expect(topLevel()).toEqual(['scan.pdf', 'Notes.txt', 'Plan.pdf']);
+    expect(cloud.uploadFile).toHaveBeenCalledTimes(1);
+  });
+
+  it('a move that failed says so on the file, keeps it where it was, and Try again moves it', async () => {
+    const cloud = fakeCloud();
+    savedIn(cloud).index = {
+      id: 700,
+      text: writeFolderIndex({ folders: [{ id: 'invoices0001', name: 'Invoices', files: [] }] }),
+    };
+    cloud.saveFolderIndex.mockRejectedValueOnce(new FolderError({ kind: 'network' }));
+    await connectedPage(cloud);
+    await userEvent.click(screen.getByRole('button', { name: FOLDERS.moveLabel('Plan.pdf') }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Invoices' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Plan.pdf wasn’t moved.');
+    expect(topLevel()).toEqual(['Notes.txt', 'Plan.pdf']);
+    await userEvent.click(screen.getByRole('button', { name: FOLDERS.retryLabel('Plan.pdf') }));
+    await waitFor(() => expect(topLevel()).toEqual(['Notes.txt']));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('says how long to wait when the folders couldn’t be read, listing every file meanwhile', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const cloud = fakeCloud();
+    savedIn(cloud).index = {
+      id: 700,
+      text: writeFolderIndex({ folders: [{ id: 'invoices0001', name: 'Invoices', files: [3] }] }),
+    };
+    cloud.loadFolderIndex.mockRejectedValueOnce(new FolderError({ kind: 'flood', waitSeconds: 90 }));
+    await connectedPage(cloud);
+    expect(await screen.findByText(FOLDERS.loadFlood(90))).toBeInTheDocument();
+    expect(topLevel()).toEqual(['Notes.txt', 'Plan.pdf']);
+    const retry = screen.getByRole('button', { name: FOLDERS.retry });
+    expect(retry).toHaveAttribute('aria-disabled', 'true');
+    act(() => {
+      vi.advanceTimersByTime(90_000);
+    });
+    await userEvent.click(retry);
+    expect(await screen.findByRole('button', { name: FOLDERS.row('Invoices', 1) })).toBeInTheDocument();
+    expect(topLevel()).toEqual(['Notes.txt']);
+  });
+
+  it('says a newer Xomoni’s folders can’t be changed here, and New folder and Move to do nothing', async () => {
+    const cloud = fakeCloud();
+    savedIn(cloud).index = { id: 700, text: '{"app":"xomoni-my-cloud","version":2,"folders":[]}' };
+    await connectedPage(cloud);
+    expect(screen.getByText(FOLDERS.newer)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: FOLDERS.new }));
+    await userEvent.click(screen.getByRole('button', { name: FOLDERS.moveLabel('Plan.pdf') }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(cloud.saveFolderIndex).not.toHaveBeenCalled();
+    expect(savedIn(cloud).index?.id).toBe(700);
+  });
+
+  it('when Telegram ended the session during a delete, offers to connect again, the index as it was', async () => {
+    const cloud = fakeCloud();
+    savedIn(cloud).index = {
+      id: 700,
+      text: writeFolderIndex({ folders: [{ id: 'invoices0001', name: 'Invoices', files: [3] }] }),
+    };
+    cloud.saveFolderIndex.mockRejectedValueOnce(new FolderError({ kind: 'session-ended' }));
+    const page = await connectedPage(cloud);
+    await userEvent.click(await screen.findByRole('button', { name: FOLDERS.actions('Invoices') }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: FOLDERS.delete }));
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: FOLDER_DIALOG.delete }),
+    );
+    expect(await heading(INTRO.heading)).toBeInTheDocument();
+    expect(screen.getByText(NOTICES.ended)).toBeInTheDocument();
+    expect(page.state.envelope).toBeNull();
+    expect(savedIn(cloud).index?.id).toBe(700);
+  });
+
+  it('says what the live region says in a folder, and while the folders are read', () => {
+    const files = { files: [PLAN], next: null, loaded: true, loading: false, problem: null, lastPage: [3] };
+    const folders = {
+      kind: 'ready',
+      index: { folders: [{ id: 'invoices0001', name: 'Invoices', files: [3] }] },
+    } as const;
+    const view = { step: 'connected', busy: false, files, open: FIRST_OPEN, uploads: [], folderWork: null } as const;
+    expect(statusText({ ...view, folders: { kind: 'loading' }, inFolder: null })).toBe(
+      `${CONNECTED.status} ${FILES.loading}`,
+    );
+    expect(statusText({ ...view, folders, inFolder: null })).toBe(FILES.listed(0, true));
+    const inFolder = { id: 'invoices0001', files };
+    expect(statusText({ ...view, folders, inFolder })).toBe(FOLDERS.listed(1, 'Invoices', true));
+    expect(statusText({ ...view, folders, inFolder: { ...inFolder, files: { ...files, loading: true } } })).toBe(
+      FILES.loadingMore,
+    );
+    expect(
+      statusText({ ...view, folders, inFolder: { ...inFolder, files: { ...files, loaded: false, loading: true } } }),
+    ).toBe(FILES.loading);
+    expect(
+      statusText({ ...view, folders, inFolder: { ...inFolder, files: { ...files, problem: { kind: 'network' } } } }),
+    ).toBe(CONNECTED.status);
   });
 });

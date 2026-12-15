@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
-// My Cloud's hook (#698, #699, #700, #701): the effects behind the state machine, on fakes. The page's tests
+// My Cloud's hook (#698, #699, #700, #701, #702): the effects behind the state machine, on fakes. The page's tests
 // (`ui/my-cloud.test.tsx`) walk every step through the screen; these check what the screen can't reach: calls out of
-// turn change nothing, the folder is asked for first thing in the click, late answers are let go of, and uploads go
-// one at a time, in order, refused before a byte is sent when Telegram wouldn't take them.
+// turn change nothing, the folder is asked for first thing in the click, late answers are let go of, uploads go
+// one at a time, in order, refused before a byte is sent when Telegram wouldn't take them, and the folders' changes
+// go one at a time, each on the newest index.
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -16,13 +17,15 @@ import {
   fakeFolder,
   fakeLock,
   fakeVault,
+  savedIn,
   upload,
 } from '@test/fakes/my-cloud';
 import type { MemoriState } from '../application/ports';
 import { type CloudFile, type FilesPage, ListFilesError } from '../domain/files';
+import { type Folder, FolderError, readFolderIndex, writeFolderIndex } from '../domain/folders';
 import { SaveError } from '../domain/saving';
 import { uploadMaxBytes } from '../domain/upload';
-import type { FilesState, OpenState, UploadItem } from './my-cloud-machine';
+import { AUTO_READS_MAX, type FilesState, type OpenState, type UploadItem, topLevelFiles } from './my-cloud-machine';
 import { type MyCloudControls, type MyCloudServices, type UploadPick, useMyCloud } from './use-my-cloud';
 
 const USER = 'user-ana';
@@ -907,5 +910,383 @@ describe('My Cloud’s hook: uploading (#701)', () => {
     act(() => held.go());
     await waitFor(() => expect(statuses(hook.result.current)['slow.txt']?.kind).toBe('sent'));
     expect(cloud.uploadFile).toHaveBeenCalledTimes(2);
+  });
+});
+
+/** The connected view of the hook's state. */
+function viewOf(controls: MyCloudControls) {
+  const { view } = controls.state;
+  if (view.step !== 'connected') throw new Error(`not connected: ${view.step}`);
+  return view;
+}
+
+/** The folders as the index in `cloud`'s Saved Messages holds them now. */
+function storedFolders(cloud: FakeCloud): readonly Folder[] {
+  const text = savedIn(cloud).index?.text;
+  if (!text) return [];
+  const read = readFolderIndex(text);
+  return read.kind === 'index' ? read.index.folders : [];
+}
+
+/** Holds `cloud`'s next index until the test lets it be kept with `go`, as Telegram answering late. */
+function heldSave(cloud: FakeCloud) {
+  const gate = deferred<undefined>();
+  const save = cloud.saveFolderIndex.getMockImplementation();
+  cloud.saveFolderIndex.mockImplementationOnce(async (text, replaces) => {
+    await gate.promise;
+    if (!save) throw new Error('no save');
+    return save(text, replaces);
+  });
+  return { go: () => gate.resolve(undefined) };
+}
+
+const INVOICES: Folder = { id: 'invoices0001', name: 'Invoices', files: [3, 5] };
+const PHOTOS: Folder = { id: 'photos000001', name: 'Photos', files: [] };
+
+/** The hook unlocked onto `cloud`, whose Saved Messages hold the index of `folders` (message 700) and `files`. */
+async function withFolders(folders: readonly Folder[], files: CloudFile[] = [file(1)], cloud = fakeCloud()) {
+  savedIn(cloud).index = { id: 700, text: writeFolderIndex({ folders }) };
+  const page = await setup(true);
+  cloud.listFiles.mockResolvedValueOnce({ files, next: null });
+  page.telegram.resumeWith({ ok: true, cloud });
+  await act(() => page.hook.result.current.unlock('a passphrase'));
+  await waitFor(() => expect(viewOf(page.hook.result.current).folders.kind).not.toBe('loading'));
+  await waitFor(() => expect(filesOf(page.hook.result.current).loaded).toBe(true));
+  return { ...page, cloud };
+}
+
+describe('My Cloud’s hook: folders (#702)', () => {
+  it('reads the folders once unlocked, beside the files, and once a new session is kept', async () => {
+    const { hook, cloud } = await withFolders([INVOICES]);
+    expect(cloud.loadFolderIndex).toHaveBeenCalledTimes(1);
+    expect(viewOf(hook.result.current).folders).toEqual({ kind: 'ready', index: { folders: [INVOICES] } });
+    const fresh = await setup();
+    act(() => fresh.hook.result.current.connect());
+    await waitFor(() => expect(fresh.telegram.connector.signInWithQr).toHaveBeenCalled());
+    const other = fakeCloud();
+    act(() => fresh.telegram.finish(other));
+    await waitFor(() => expect(fresh.hook.result.current.state.view.step).toBe('passphrase'));
+    await act(() => fresh.hook.result.current.choosePassphrase('correct horse battery'));
+    await waitFor(() => expect(viewOf(fresh.hook.result.current).folders.kind).toBe('ready'));
+    expect(other.loadFolderIndex).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes another app’s file of the index’s name as no folder, and never replaces it', async () => {
+    const cloud = fakeCloud();
+    savedIn(cloud).index = { id: 700, text: '{"app":"another","folders":[]}' };
+    const page = await setup(true);
+    page.telegram.resumeWith({ ok: true, cloud });
+    await act(() => page.hook.result.current.unlock('a passphrase'));
+    const hook = page.hook;
+    await waitFor(() => expect(viewOf(hook.result.current).folders).toEqual({ kind: 'ready', index: { folders: [] } }));
+    expect(await act(() => hook.result.current.createFolder('Invoices'))).toBe(true);
+    expect(cloud.saveFolderIndex).toHaveBeenCalledExactlyOnceWith(expect.any(String), null);
+    expect(storedFolders(cloud).map((folder) => folder.name)).toEqual(['Invoices']);
+  });
+
+  it('says a newer Xomoni’s index, changes nothing in it, and writes nothing', async () => {
+    const cloud = fakeCloud();
+    savedIn(cloud).index = { id: 700, text: '{"app":"xomoni-my-cloud","version":2,"folders":[]}' };
+    const page = await setup(true);
+    page.telegram.resumeWith({ ok: true, cloud });
+    await act(() => page.hook.result.current.unlock('a passphrase'));
+    await waitFor(() => expect(viewOf(page.hook.result.current).folders).toEqual({ kind: 'newer' }));
+    expect(await act(() => page.hook.result.current.createFolder('Invoices'))).toBe(false);
+    expect(await act(() => page.hook.result.current.moveFile(file(1), INVOICES))).toBe(false);
+    act(() => page.hook.result.current.openFolder(INVOICES.id));
+    expect(viewOf(page.hook.result.current).inFolder).toBeNull();
+    expect(cloud.saveFolderIndex).not.toHaveBeenCalled();
+  });
+
+  it('says why the folders couldn’t be read, and Try again reads them', async () => {
+    const cloud = fakeCloud();
+    cloud.loadFolderIndex
+      .mockRejectedValueOnce(new FolderError({ kind: 'flood', waitSeconds: 90 }))
+      .mockRejectedValueOnce(new Error('offline'));
+    const { hook } = await withFolders([INVOICES], [file(1)], cloud);
+    expect(viewOf(hook.result.current).folders).toEqual({
+      kind: 'failed',
+      problem: { kind: 'flood', waitSeconds: 90 },
+    });
+    // Every file is listed meanwhile.
+    expect(topLevelFiles(filesOf(hook.result.current), viewOf(hook.result.current).folders)).toEqual([file(1)]);
+    act(() => {
+      hook.result.current.retryFolders();
+    });
+    await waitFor(() =>
+      expect(viewOf(hook.result.current).folders).toEqual({ kind: 'failed', problem: { kind: 'network' } }),
+    );
+    act(() => {
+      hook.result.current.retryFolders();
+    });
+    await waitFor(() =>
+      expect(viewOf(hook.result.current).folders).toEqual({ kind: 'ready', index: { folders: [INVOICES] } }),
+    );
+    // Read: Try again has nothing to read again.
+    act(() => {
+      hook.result.current.retryFolders();
+    });
+    expect(cloud.loadFolderIndex).toHaveBeenCalledTimes(3);
+  });
+
+  it('when Telegram ended the session as the folders load, lets the connection go and deletes the sealed copy', async () => {
+    const cloud = fakeCloud();
+    cloud.loadFolderIndex.mockRejectedValueOnce(new FolderError({ kind: 'session-ended' }));
+    const page = await setup(true);
+    page.telegram.resumeWith({ ok: true, cloud });
+    await act(() => page.hook.result.current.unlock('a passphrase'));
+    await waitFor(() => expect(page.hook.result.current.state.view).toEqual({ step: 'intro', notice: 'ended' }));
+    expect(page.state.envelope).toBeNull();
+  });
+
+  it('makes, renames and deletes folders on the newest index, keeping another device’s change', async () => {
+    const { hook, cloud } = await withFolders([INVOICES]);
+    expect(await act(() => hook.result.current.createFolder('  Bills  '))).toBe(true);
+    const bills = storedFolders(cloud).find((folder) => folder.name === 'Bills');
+    expect(bills?.id).toMatch(/^[a-z0-9]{12}$/);
+    expect(cloud.saveFolderIndex).toHaveBeenLastCalledWith(expect.any(String), 700);
+    expect(viewOf(hook.result.current).folderWork).toMatchObject({
+      ask: { kind: 'create', name: 'Bills' },
+      status: { kind: 'done' },
+    });
+    // Another device makes Photos meanwhile: the rename keeps it, and the page shows it.
+    const index = savedIn(cloud).index;
+    if (!index || !bills) throw new Error('nothing kept');
+    savedIn(cloud).index = { id: 8100, text: writeFolderIndex({ folders: [...storedFolders(cloud), PHOTOS] }) };
+    expect(await act(() => hook.result.current.renameFolder(bills, 'Receipts'))).toBe(true);
+    expect(cloud.saveFolderIndex).toHaveBeenLastCalledWith(expect.any(String), 8100);
+    expect(storedFolders(cloud).map((folder) => folder.name)).toEqual(['Invoices', 'Receipts', 'Photos']);
+    expect(viewOf(hook.result.current).folders).toMatchObject({ index: { folders: storedFolders(cloud) } });
+    expect(await act(() => hook.result.current.deleteFolder(INVOICES))).toBe(true);
+    expect(storedFolders(cloud).map((folder) => folder.name)).toEqual(['Receipts', 'Photos']);
+    expect(viewOf(hook.result.current).folderWork).toMatchObject({ ask: { kind: 'delete', name: 'Invoices' } });
+  });
+
+  it('refuses a name that is taken, empty or too long, and a folder gone, writing nothing', async () => {
+    const { hook, cloud } = await withFolders([INVOICES]);
+    for (const [name, problem] of [
+      ['invoices', 'taken'],
+      [' \u200B ', 'empty'],
+      ['x'.repeat(101), 'too-long'],
+    ] as const) {
+      expect(await act(() => hook.result.current.createFolder(name))).toBe(false);
+      expect(viewOf(hook.result.current).folderWork?.status).toEqual({ kind: 'refused', problem });
+    }
+    expect(await act(() => hook.result.current.renameFolder(PHOTOS, 'Pictures'))).toBe(false);
+    expect(viewOf(hook.result.current).folderWork?.status).toEqual({ kind: 'refused', problem: 'gone' });
+    expect(cloud.saveFolderIndex).not.toHaveBeenCalled();
+  });
+
+  it('takes one change at a time: another asked while one is kept does nothing', async () => {
+    const cloud = fakeCloud();
+    const saving = deferred<number>();
+    cloud.saveFolderIndex.mockReturnValueOnce(saving.promise);
+    const { hook } = await withFolders([INVOICES], [file(1)], cloud);
+    let first: Promise<boolean> = Promise.resolve(false);
+    act(() => {
+      first = hook.result.current.createFolder('Bills');
+    });
+    expect(viewOf(hook.result.current).folderWork?.status).toEqual({ kind: 'saving' });
+    expect(await act(() => hook.result.current.createFolder('Receipts'))).toBe(false);
+    await act(async () => {
+      saving.resolve(9100);
+      await first;
+    });
+    expect(await first).toBe(true);
+    expect(cloud.saveFolderIndex).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failed change keeps the folders as they were, and Try again makes the same change, once', async () => {
+    const cloud = fakeCloud();
+    cloud.saveFolderIndex
+      .mockRejectedValueOnce(new FolderError({ kind: 'network' }))
+      .mockRejectedValueOnce(new FolderError({ kind: 'flood', waitSeconds: 30 }));
+    const { hook } = await withFolders([INVOICES], [file(1)], cloud);
+    expect(await act(() => hook.result.current.createFolder('Bills'))).toBe(false);
+    const failed = viewOf(hook.result.current).folderWork;
+    expect(failed?.status).toEqual({ kind: 'failed', problem: { kind: 'network' } });
+    expect(viewOf(hook.result.current).folders).toEqual({ kind: 'ready', index: { folders: [INVOICES] } });
+    expect(await act(() => hook.result.current.retryFolderWork())).toBe(false);
+    expect(viewOf(hook.result.current).folderWork?.status).toEqual({
+      kind: 'failed',
+      problem: { kind: 'flood', waitSeconds: 30 },
+    });
+    expect(await act(() => hook.result.current.retryFolderWork())).toBe(true);
+    const made = storedFolders(cloud).filter((folder) => folder.name === 'Bills');
+    expect(made).toHaveLength(1);
+    expect(failed?.ask.kind === 'create' && failed.ask.id).toBe(made[0]?.id);
+    // Nothing failed now: Try again does nothing.
+    expect(await act(() => hook.result.current.retryFolderWork())).toBe(false);
+    act(() => hook.result.current.clearFolderWork());
+    expect(viewOf(hook.result.current).folderWork).toBeNull();
+  });
+
+  it('when Telegram ended the session during a delete, goes to the introduction, the index as it was', async () => {
+    const cloud = fakeCloud();
+    cloud.saveFolderIndex.mockRejectedValueOnce(new FolderError({ kind: 'session-ended' }));
+    const { hook, state } = await withFolders([INVOICES], [file(1)], cloud);
+    const before = savedIn(cloud).index;
+    expect(await act(() => hook.result.current.deleteFolder(INVOICES))).toBe(false);
+    expect(hook.result.current.state.view).toEqual({ step: 'intro', notice: 'ended' });
+    expect(state.envelope).toBeNull();
+    expect(savedIn(cloud).index).toBe(before);
+  });
+
+  it('moves a file into a folder and back: the top level hides it while it is in one', async () => {
+    const { hook, cloud } = await withFolders([INVOICES], [file(7), file(1)]);
+    expect(await act(() => hook.result.current.moveFile(file(7), INVOICES))).toBe(true);
+    expect(storedFolders(cloud)[0]?.files).toEqual([3, 5, 7]);
+    const view = viewOf(hook.result.current);
+    expect(topLevelFiles(view.files, view.folders).map((listed) => listed.id)).toEqual([1]);
+    expect(await act(() => hook.result.current.moveFile(file(7), null))).toBe(true);
+    expect(storedFolders(cloud)[0]?.files).toEqual([3, 5]);
+    const back = viewOf(hook.result.current);
+    expect(topLevelFiles(back.files, back.folders).map((listed) => listed.id)).toEqual([7, 1]);
+  });
+
+  it('opens a folder: its files from their ids, newest first, a page at a time, and back to all files', async () => {
+    const cloud = fakeCloud();
+    const ids = Array.from({ length: 60 }, (_, index) => index + 101);
+    savedIn(cloud).files = ids.map(file);
+    const archive: Folder = { id: 'archive00001', name: 'Archive', files: ids };
+    const { hook } = await withFolders([archive], [file(1)], cloud);
+    act(() => hook.result.current.openFolder('nothere00001'));
+    expect(viewOf(hook.result.current).inFolder).toBeNull();
+    act(() => hook.result.current.openFolder(archive.id));
+    await waitFor(() => expect(viewOf(hook.result.current).inFolder?.files.loaded).toBe(true));
+    expect(cloud.filesById).toHaveBeenCalledExactlyOnceWith(ids.slice(10).reverse());
+    expect(viewOf(hook.result.current).inFolder?.files.files.map((listed) => listed.id)[0]).toBe(160);
+    cloud.filesById.mockRejectedValueOnce(new ListFilesError({ kind: 'network' }));
+    await act(() => hook.result.current.moreFolderFiles());
+    expect(viewOf(hook.result.current).inFolder?.files.problem).toEqual({ kind: 'network' });
+    await act(() => hook.result.current.moreFolderFiles());
+    expect(cloud.filesById).toHaveBeenLastCalledWith(ids.slice(0, 10).reverse());
+    expect(viewOf(hook.result.current).inFolder?.files).toMatchObject({ next: null, problem: null });
+    expect(viewOf(hook.result.current).inFolder?.files.files).toHaveLength(60);
+    await act(() => hook.result.current.moreFolderFiles());
+    expect(cloud.filesById).toHaveBeenCalledTimes(3);
+    act(() => hook.result.current.closeFolder());
+    expect(viewOf(hook.result.current).inFolder).toBeNull();
+  });
+
+  it('a folder’s page that arrives after the person went back is let go of', async () => {
+    const cloud = fakeCloud();
+    const page = deferred<CloudFile[]>();
+    cloud.filesById.mockReturnValueOnce(page.promise);
+    const { hook } = await withFolders([INVOICES], [file(1)], cloud);
+    act(() => hook.result.current.openFolder(INVOICES.id));
+    act(() => hook.result.current.closeFolder());
+    act(() => hook.result.current.openFolder(INVOICES.id));
+    await act(async () => page.resolve([file(5), file(3)]));
+    expect(viewOf(hook.result.current).inFolder?.files.files).toEqual([]);
+  });
+
+  it('when Telegram ended the session as a folder’s files are read, goes to the introduction', async () => {
+    const cloud = fakeCloud();
+    cloud.filesById.mockRejectedValueOnce(new ListFilesError({ kind: 'session-ended' }));
+    const { hook } = await withFolders([INVOICES], [file(1)], cloud);
+    act(() => hook.result.current.openFolder(INVOICES.id));
+    await waitFor(() => expect(hook.result.current.state.view).toEqual({ step: 'intro', notice: 'ended' }));
+  });
+
+  it('reads on at once while pages show few files at the top level, at most five in a row; Show more reads on', async () => {
+    const cloud = fakeCloud();
+    // 1,000 files, every one in a folder: each page of 50 shows none at the top level.
+    const all = Array.from({ length: 1000 }, (_, index) => index + 1);
+    cloud.listFiles.mockImplementation((cursor) => {
+      const top = cursor ?? 1001;
+      const ids = all
+        .filter((id) => id < top)
+        .reverse()
+        .slice(0, 50);
+      return Promise.resolve({
+        files: ids.map(file),
+        next: (ids[ids.length - 1] ?? 1) > 1 ? (ids[ids.length - 1] ?? null) : null,
+      });
+    });
+    savedIn(cloud).index = {
+      id: 700,
+      text: writeFolderIndex({ folders: [{ id: 'archive00001', name: 'Archive', files: all }] }),
+    };
+    const page = await setup(true);
+    page.telegram.resumeWith({ ok: true, cloud });
+    await act(() => page.hook.result.current.unlock('a passphrase'));
+    await waitFor(() => expect(cloud.listFiles).toHaveBeenCalledTimes(1 + AUTO_READS_MAX));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 30)));
+    expect(cloud.listFiles).toHaveBeenCalledTimes(1 + AUTO_READS_MAX);
+    // The end of the list in view reads no more; Show more does, and reads on a few times again.
+    act(() => page.hook.result.current.filesEndInView());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 30)));
+    expect(cloud.listFiles).toHaveBeenCalledTimes(1 + AUTO_READS_MAX);
+    await act(() => page.hook.result.current.moreFiles());
+    await waitFor(() => expect(cloud.listFiles).toHaveBeenCalledTimes(2 * (1 + AUTO_READS_MAX)));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 30)));
+    expect(cloud.listFiles).toHaveBeenCalledTimes(2 * (1 + AUTO_READS_MAX));
+  });
+
+  it('with no folder, the end of the list in view reads the next page as before', async () => {
+    const cloud = fakeCloud();
+    cloud.listFiles
+      .mockResolvedValueOnce({ files: [file(9)], next: 9 })
+      .mockResolvedValueOnce({ files: [file(8)], next: null });
+    const page = await setup(true);
+    page.telegram.resumeWith({ ok: true, cloud });
+    await act(() => page.hook.result.current.unlock('a passphrase'));
+    await waitFor(() => expect(filesOf(page.hook.result.current).loaded).toBe(true));
+    await waitFor(() => expect(viewOf(page.hook.result.current).folders.kind).toBe('ready'));
+    act(() => page.hook.result.current.filesEndInView());
+    await waitFor(() => expect(filesOf(page.hook.result.current).files.map((listed) => listed.id)).toEqual([9, 8]));
+    expect(cloud.listFiles).toHaveBeenCalledTimes(2);
+  });
+
+  it('puts a file uploaded in an open folder into it once sent, without holding up the next file', async () => {
+    const cloud = fakeCloud();
+    const moving = heldSave(cloud);
+    const { hook } = await withFolders([INVOICES], [file(1)], cloud);
+    act(() => hook.result.current.openFolder(INVOICES.id));
+    act(() => hook.result.current.addUploads([picked('a.txt'), picked('b.txt')], INVOICES));
+    await waitFor(() => expect(statuses(hook.result.current)['b.txt']?.kind).toBe('sent'));
+    expect(uploadsOf(hook.result.current).map((item) => item.folder?.placed)).toEqual(['moving', 'moving']);
+    await act(async () => moving.go());
+    await waitFor(() =>
+      expect(uploadsOf(hook.result.current).map((item) => item.folder?.placed)).toEqual(['moved', 'moved']),
+    );
+    const sent = uploadsOf(hook.result.current).map((item) => (item.status.kind === 'sent' ? item.status.fileId : 0));
+    expect(storedFolders(cloud)[0]?.files).toEqual([3, 5, ...sent].sort((a, b) => a - b));
+    expect(viewOf(hook.result.current).inFolder?.files.files.map((listed) => listed.id)).toEqual([...sent].reverse());
+  });
+
+  it('a file whose move into its folder failed stays at the top level, and says so', async () => {
+    const cloud = fakeCloud();
+    cloud.saveFolderIndex.mockRejectedValueOnce(new FolderError({ kind: 'network' }));
+    const { hook } = await withFolders([INVOICES], [file(1)], cloud);
+    act(() => hook.result.current.addUploads([picked('a.txt')], INVOICES));
+    await waitFor(() => expect(uploadsOf(hook.result.current)[0]?.folder?.placed).toBe('stayed'));
+    const view = viewOf(hook.result.current);
+    expect(topLevelFiles(view.files, view.folders).map((listed) => listed.name)).toEqual(['a.txt', 'f1.txt']);
+    // A folder gone meanwhile: it stays too, and the page shows the folders as they are.
+    savedIn(cloud).index = { id: 8300, text: writeFolderIndex({ folders: [PHOTOS] }) };
+    act(() => hook.result.current.addUploads([picked('b.txt')], INVOICES));
+    await waitFor(() => expect(uploadsOf(hook.result.current)[1]?.folder?.placed).toBe('stayed'));
+    expect(viewOf(hook.result.current).folders).toEqual({ kind: 'ready', index: { folders: [PHOTOS] } });
+  });
+
+  it('locking while a change is kept lets its late answer go; nothing changes without a connection', async () => {
+    const cloud = fakeCloud();
+    const saving = heldSave(cloud);
+    const { hook } = await withFolders([INVOICES], [file(1)], cloud);
+    let kept: Promise<boolean> = Promise.resolve(true);
+    act(() => {
+      kept = hook.result.current.createFolder('Bills');
+    });
+    await waitFor(() => expect(cloud.saveFolderIndex).toHaveBeenCalledTimes(1));
+    act(() => hook.result.current.lock());
+    await act(async () => saving.go());
+    expect(await kept).toBe(false);
+    expect(hook.result.current.state.view).toMatchObject({ step: 'unlock', notice: 'locked' });
+    expect(await act(() => hook.result.current.createFolder('Receipts'))).toBe(false);
+    expect(await act(() => hook.result.current.retryFolderWork())).toBe(false);
+    act(() => hook.result.current.retryFolders());
+    expect(cloud.loadFolderIndex).toHaveBeenCalledTimes(2);
   });
 });

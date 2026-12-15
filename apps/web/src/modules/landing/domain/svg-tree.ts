@@ -2,15 +2,22 @@
 // The site never renders raw HTML (its CSP allows inline scripts, ADR-0014, and it enforces Trusted Types), so a
 // painting made outside React, such as the hero's traveller, arrives as this tree instead. Only the tags and attributes
 // listed here exist: an element or attribute that could run code, load something from elsewhere or style the page
-// (`script`, `foreignObject`, `image`, `use`, `href`, `style`, `on…`) can't be written, by type and at run time.
+// (`script`, `foreignObject`, `image`, `use`, `href`, `style`, `on…`) can't be written, by type and at run time. Since
+// #736 a tree also holds the journey map's words (`text` and `tspan`, their words as plain text that React escapes),
+// circles and rectangles, and one hook for the map's motion, `data-part`.
 
-/** The SVG elements a tree may hold: shapes, groups, gradients, clip paths and the filter primitives of paint. */
+/** The SVG elements a tree may hold: shapes, words, groups, gradients, clip paths and the filter primitives of paint. */
 export const SVG_TAGS = [
   'g',
   'defs',
   'path',
   'ellipse',
+  'circle',
+  'rect',
+  'text',
+  'tspan',
   'linearGradient',
+  'radialGradient', // The journey map's paper vignette (#736).
   'stop',
   'clipPath',
   'filter',
@@ -20,6 +27,7 @@ export const SVG_TAGS = [
   'feGaussianBlur',
   'feMerge',
   'feMergeNode',
+  'feDisplacementMap',
 ] as const;
 
 /** An SVG element a tree may hold. */
@@ -67,17 +75,48 @@ export const SVG_ATTRIBUTES = {
   values: 'values',
   operator: 'operator',
   stdDeviation: 'stdDeviation',
+  // The journey map (#736): circles, words, dashes and the paint order of a label's halo.
+  r: 'r',
+  'fill-rule': 'fillRule',
+  'clip-rule': 'clipRule',
+  'fill-opacity': 'fillOpacity',
+  'stroke-opacity': 'strokeOpacity',
+  'stroke-dasharray': 'strokeDasharray',
+  'stroke-dashoffset': 'strokeDashoffset',
+  pathLength: 'pathLength',
+  'paint-order': 'paintOrder',
+  'font-family': 'fontFamily',
+  'font-size': 'fontSize',
+  'font-style': 'fontStyle',
+  'font-weight': 'fontWeight',
+  'text-anchor': 'textAnchor',
+  'letter-spacing': 'letterSpacing',
+  dx: 'dx',
+  dy: 'dy',
+  gradientUnits: 'gradientUnits',
+  scale: 'scale',
+  xChannelSelector: 'xChannelSelector',
+  yChannelSelector: 'yChannelSelector',
+  // The one hook the map's motion finds a part of a drawing by; a name, never code.
+  'data-part': 'data-part',
 } as const;
 
 /** An attribute a tree may set, in its SVG spelling. */
 export type SvgAttribute = keyof typeof SVG_ATTRIBUTES;
 
-/** One SVG element: its tag, its attributes as strings, and its children in painting order. */
+/**
+ * One SVG element: its tag, its attributes as strings, its children in painting order, and, on `text` and `tspan`, its
+ * words (plain text, before any children).
+ */
 export interface SvgNode {
   readonly tag: SvgTag;
   readonly attrs: Readonly<Partial<Record<SvgAttribute, string>>>;
   readonly children?: readonly SvgNode[];
+  readonly text?: string;
 }
+
+/** The elements that may hold words. */
+export const SVG_TEXT_TAGS: readonly SvgTag[] = ['text', 'tspan'];
 
 /** Whether `tag` is an element a tree may hold. */
 export function isSvgTag(tag: string): tag is SvgTag {
@@ -126,6 +165,7 @@ export function renameIds(tree: readonly SvgNode[], from: string, to: string): S
       ]),
     ),
     ...(node.children ? { children: renameIds(node.children, from, to) } : {}),
+    ...(node.text === undefined ? {} : { text: node.text }),
   }));
 }
 

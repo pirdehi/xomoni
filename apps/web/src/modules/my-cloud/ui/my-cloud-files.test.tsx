@@ -1,16 +1,38 @@
 // @vitest-environment happy-dom
-// My Cloud's list of files (#699, #700, #701): each state drawn from the page's files state, each file's icon named by
-// its kind, its name only ever text, the end of the list reading more, and nothing invented; each file's *Open*, its
-// progress and *Cancel*, what its row says after, and the `memori` line; *Upload files*, the files on their way, and
-// the list taking files dropped on it. No Telegram here: the state is given.
+// My Cloud's list of files (#699, #700, #701, #702): each state drawn from the page's files state, each file's icon
+// named by its kind, its name only ever text, the end of the list reading more, and nothing invented; each file's
+// *Open*, its progress and *Cancel*, what its row says after, and the `memori` line; *Upload files*, the files on their
+// way, and the list taking files dropped on it; the folders above the files, the files in none at the top level, an
+// open folder's files, *Move to*, and where the focus goes. No Telegram here: the state is given.
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FIRST_FILES, FIRST_OPEN, type FilesState, type OpenState, type UploadItem } from '../client/my-cloud-machine';
+import {
+  FIRST_FILES,
+  FIRST_OPEN,
+  type FilesState,
+  type FolderWork,
+  type FoldersState,
+  type OpenState,
+  type UploadItem,
+} from '../client/my-cloud-machine';
 import { type CloudFile, FILE_KINDS, type FileKind, formatSize } from '../domain/files';
+import type { Folder } from '../domain/folders';
 import { DEVICE_DOWNLOAD_MAX } from '../domain/saving';
-import { FILES, FILE_KIND_LABELS, MEMORI, OPEN, UPLOAD, openProblemText, waitText } from './my-cloud-content';
+import {
+  FILES,
+  FILE_KIND_LABELS,
+  FOLDERS,
+  MEMORI,
+  OPEN,
+  UPLOAD,
+  folderDoneText,
+  folderWorkingText,
+  openProblemText,
+  waitText,
+} from './my-cloud-content';
 import { CloudFiles, type FileOpening, fileDate } from './my-cloud-files';
+import type { FolderBrowsing } from './my-cloud-folders';
 import type { FileUploading } from './my-cloud-uploads';
 
 const DATE = '2026-12-14T09:05:00Z';
@@ -22,7 +44,7 @@ function file(id: number, name = `file-${String(id)}.pdf`, kind: FileKind = 'pdf
 
 /** A loaded files state holding `files`, with `next`. */
 function listed(files: CloudFile[], next: number | null = null): FilesState {
-  return { files, next, loaded: true, loading: false, problem: null };
+  return { files, next, loaded: true, loading: false, problem: null, lastPage: [] };
 }
 
 /** Opening as `open` says (no folder chosen yet by default), each action a spy. */
@@ -527,5 +549,209 @@ describe('uploading on the list (#701)', () => {
     await userEvent.click(screen.getByRole('button', { name: UPLOAD.clear }));
     expect(uploading.onClear).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: UPLOAD.button })).toHaveFocus();
+  });
+});
+
+describe('folders in the list (#702)', () => {
+  const INVOICES: Folder = { id: 'invoices0001', name: 'Invoices', files: [3, 5] };
+  const PHOTOS: Folder = { id: 'photos000001', name: 'Photos', files: [] };
+  const ready = (...folders: Folder[]): FoldersState => ({ kind: 'ready', index: { folders } });
+
+  /** Folders as `more` says, each action a spy. */
+  function browsingWith(more: Partial<FolderBrowsing> = {}) {
+    return {
+      folders: ready(INVOICES, PHOTOS),
+      inFolder: null,
+      work: null,
+      busy: false,
+      onRetry: vi.fn<() => void>(),
+      onOpen: vi.fn<(id: string) => void>(),
+      onBack: vi.fn<() => void>(),
+      onMore: vi.fn<() => void>(),
+      onCreate: vi.fn<(name: string) => Promise<boolean>>(() => Promise.resolve(true)),
+      onRename: vi.fn<(folder: Folder, name: string) => Promise<boolean>>(() => Promise.resolve(true)),
+      onDelete: vi.fn<(folder: Folder) => Promise<boolean>>(() => Promise.resolve(true)),
+      onMove: vi.fn<(file: CloudFile, to: Folder | null) => Promise<boolean>>(() => Promise.resolve(true)),
+      onRetryWork: vi.fn<() => Promise<boolean>>(() => Promise.resolve(true)),
+      onClearWork: vi.fn<() => void>(),
+      ...more,
+    } satisfies FolderBrowsing;
+  }
+
+  /** Draws the list of `files` with folders as `more` says; `redraw` draws it again as the state moves. */
+  function drawFolders(files: FilesState, more: Partial<FolderBrowsing> = {}) {
+    const browsing = browsingWith(more);
+    const parts = { onMore: vi.fn(), onEndInView: vi.fn(), opening: openingWith(), uploading: uploadingWith() };
+    const element = (next: FolderBrowsing, list: FilesState) => (
+      <CloudFiles
+        files={list}
+        onMore={parts.onMore}
+        onEndInView={parts.onEndInView}
+        opening={parts.opening}
+        uploading={parts.uploading}
+        browsing={next}
+      />
+    );
+    const view = render(element(browsing, files));
+    const redraw = (next: Partial<FolderBrowsing>, list = files) => {
+      Object.assign(browsing, next);
+      view.rerender(element({ ...browsing }, list));
+    };
+    return { ...view, ...parts, browsing, redraw };
+  }
+
+  const names = () =>
+    within(list())
+      .getAllByRole('listitem')
+      .map((item) => within(item).getByText(/^file-/).textContent);
+  const nextFrame = () => act(() => new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve())));
+
+  it('lists the folders above the files, and at the top level only the files in no folder', () => {
+    drawFolders(listed([file(6), file(5), file(4), file(3)]));
+    const folders = screen.getByRole('list', { name: FOLDERS.heading });
+    expect(folders.compareDocumentPosition(list()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(names()).toEqual(['file-6.pdf', 'file-4.pdf']);
+    expect(screen.getByText(FILES.end)).toBeInTheDocument();
+  });
+
+  it('says every file listed so far is in a folder, and still offers Show more', async () => {
+    const { onMore } = drawFolders(listed([file(5), file(3)], 3));
+    expect(screen.queryByRole('list', { name: FILES.heading })).not.toBeInTheDocument();
+    expect(screen.getByText(FOLDERS.allInFolders)).toBeInTheDocument();
+    expect(screen.queryByText(FILES.empty)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: FILES.more }));
+    expect(onMore).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for the folders before it lists the files, so no file shows and then goes', () => {
+    const { redraw } = drawFolders(listed([file(5), file(4)]), { folders: { kind: 'loading' } });
+    expect(screen.queryByRole('list', { name: FILES.heading })).not.toBeInTheDocument();
+    expect(screen.getByText(FILES.loading)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: FILES.more })).not.toBeInTheDocument();
+    redraw({ folders: ready(INVOICES) });
+    expect(names()).toEqual(['file-4.pdf']);
+  });
+
+  it('lists every file while the folders couldn’t be read, or are a newer Xomoni’s', () => {
+    const { redraw } = drawFolders(listed([file(5), file(4)]), {
+      folders: { kind: 'failed', problem: { kind: 'network' } },
+    });
+    expect(names()).toEqual(['file-5.pdf', 'file-4.pdf']);
+    expect(screen.queryByRole('button', { name: FOLDERS.moveLabel('file-5.pdf') })).not.toBeInTheDocument();
+    redraw({ folders: { kind: 'newer' } });
+    expect(names()).toEqual(['file-5.pdf', 'file-4.pdf']);
+    expect(screen.getByRole('button', { name: FOLDERS.moveLabel('file-5.pdf') })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+  });
+
+  it('reads on with the end of the list in view through onEndInView, and Show more through onMore', () => {
+    const observers: IntersectionObserverCallback[] = [];
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback: IntersectionObserverCallback) {
+          observers.push(callback);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const { onMore, onEndInView } = drawFolders(listed([file(6)], 6));
+    act(() => observers.at(-1)?.([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver));
+    expect(onEndInView).toHaveBeenCalledTimes(1);
+    expect(onMore).not.toHaveBeenCalled();
+  });
+
+  it('inside a folder: the way back, the folder’s files, its Show more, and uploads that go into it', async () => {
+    const inFolder = { id: INVOICES.id, files: listed([file(5), file(3)], 3) };
+    const { browsing, uploading, onMore } = drawFolders(listed([file(6), file(5)]), { inFolder });
+    expect(screen.queryByRole('list', { name: FOLDERS.heading })).not.toBeInTheDocument();
+    const trail = screen.getByRole('navigation', { name: FOLDERS.where });
+    expect(within(trail).getByRole('heading', { name: 'Invoices' })).toBeInTheDocument();
+    const files = screen.getByRole('list', { name: 'Invoices' });
+    expect(within(files).getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getByText(UPLOAD.intoFolder('Invoices'))).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: FILES.more }));
+    expect(browsing.onMore).toHaveBeenCalledTimes(1);
+    expect(onMore).not.toHaveBeenCalled();
+    const drag = carryingFiles(new File(['x'], 'scan.pdf'));
+    fireEvent.drop(files, { dataTransfer: drag });
+    expect(uploading.onAdd).toHaveBeenCalledTimes(1);
+    await userEvent.click(within(trail).getByRole('button', { name: FOLDERS.allFiles }));
+    expect(browsing.onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('says an empty folder is empty, how to put files in it, and that’s all', () => {
+    drawFolders(listed([file(6)]), { inFolder: { id: PHOTOS.id, files: listed([]) } });
+    expect(screen.getByText(FOLDERS.empty)).toBeInTheDocument();
+    expect(FOLDERS.empty).toContain('Move to');
+    expect(FOLDERS.empty).toContain('upload');
+    expect(screen.queryByText(FILES.empty)).not.toBeInTheDocument();
+  });
+
+  it('says it is reading a folder’s files, and why they couldn’t be read, with Try again', async () => {
+    const { browsing, redraw } = drawFolders(listed([file(6)]), {
+      inFolder: { id: INVOICES.id, files: FIRST_FILES },
+    });
+    expect(screen.getByText(FILES.loading)).toBeInTheDocument();
+    redraw({ inFolder: { id: INVOICES.id, files: { ...FIRST_FILES, loading: false, problem: { kind: 'network' } } } });
+    await userEvent.click(screen.getByRole('button', { name: FILES.retry }));
+    expect(browsing.onMore).toHaveBeenCalledTimes(1);
+  });
+
+  it('opening a folder takes the focus to its name; going back, to its row', async () => {
+    const { redraw } = drawFolders(listed([file(6)]));
+    redraw({ inFolder: { id: INVOICES.id, files: listed([file(5)]) } });
+    await nextFrame();
+    expect(screen.getByRole('heading', { name: 'Invoices' })).toHaveFocus();
+    redraw({ inFolder: null });
+    await nextFrame();
+    expect(screen.getByRole('button', { name: FOLDERS.row('Invoices', 2) })).toHaveFocus();
+    // A folder deleted while it was open: the focus goes to New folder.
+    redraw({ inFolder: { id: INVOICES.id, files: listed([]) } });
+    await nextFrame();
+    redraw({ inFolder: null, folders: ready(PHOTOS) });
+    await nextFrame();
+    expect(screen.getByRole('button', { name: FOLDERS.new })).toHaveFocus();
+  });
+
+  it('a file moved out of the list leaves the focus on the row that took its place', async () => {
+    const files = listed([file(6), file(4), file(2)]);
+    const { redraw } = drawFolders(files);
+    const ask = { kind: 'move', file: file(4), to: { id: PHOTOS.id, name: 'Photos' } } as const;
+    redraw({ work: { ask, status: { kind: 'saving' } } });
+    (document.activeElement as HTMLElement | null)?.blur();
+    redraw({ work: { ask, status: { kind: 'done' } }, folders: ready(INVOICES, { ...PHOTOS, files: [4] }) });
+    await nextFrame();
+    expect(screen.getByRole('button', { name: OPEN.label('file-2.pdf') })).toHaveFocus();
+  });
+
+  it('says each change under way and each change kept in its own polite live region', () => {
+    const ask = { kind: 'create', id: 'bills0000001', name: 'Bills' } as const;
+    const { redraw } = drawFolders(listed([file(6)]), { work: { ask, status: { kind: 'saving' } } });
+    const status = screen.getByTestId('my-cloud-folder-status');
+    expect(status).toHaveAttribute('role', 'status');
+    expect(status).toHaveAttribute('aria-live', 'polite');
+    expect(status).toHaveTextContent(folderWorkingText(ask));
+    const done: FolderWork = { ask, status: { kind: 'done' } };
+    redraw({ work: done });
+    expect(status).toHaveTextContent(folderDoneText(ask));
+  });
+
+  it('offers Move to on each file, which moves it to the folder chosen', async () => {
+    const { browsing } = drawFolders(listed([file(6)]));
+    const row = within(list()).getByRole('listitem');
+    await userEvent.click(within(row).getByRole('button', { name: FOLDERS.moveLabel('file-6.pdf') }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Photos' }));
+    expect(browsing.onMove).toHaveBeenCalledExactlyOnceWith(file(6), PHOTOS);
+  });
+
+  it('draws no folder and no Move to without folders, as before', () => {
+    draw(listed([file(6)]));
+    expect(screen.queryByRole('list', { name: FOLDERS.heading })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: FOLDERS.moveLabel('file-6.pdf') })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('my-cloud-folder-status')).not.toBeInTheDocument();
   });
 });

@@ -1,4 +1,4 @@
--- The five tests' reports in the brand AI's words (#636, ADR-0070): `brand_report_narratives` keeps one narrative per
+-- The five tests' reports in the brand AI's words (#636, ADR-0071): `brand_report_narratives` keeps one narrative per
 -- take and level, and only `brand_save_report_narrative` writes it, as the signed-in person, for their own take of one
 -- of the five tests at exactly the level `brand_result_input_v2` reports for it; writing again replaces it. The owner
 -- reads their own rows, with the two-step rule; nobody writes the table directly. Withdrawing a consent drops what was

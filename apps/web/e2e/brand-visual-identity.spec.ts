@@ -420,7 +420,7 @@ test.describe('the brand book’s visual identity (#566)', { tag: ['@task-566'] 
   test('S566-16 before the book is ready there is no glance card, only the next step', async ({ page }) => {
     await testedPerson(page, 'identity-not-yet');
     await page.goto('/brand');
-    await expect(page.getByRole('heading', { level: 1, name: 'Your brand roadmap' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Your journey' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Your next step' })).toBeVisible();
     await expect(glanceCard(page)).toHaveCount(0);
   });

@@ -1,4 +1,4 @@
-// The five tests' reports in the brand AI's words (#636, ADR-0070): what the AI is given of a report, what it must give
+// The five tests' reports in the brand AI's words (#636, ADR-0071): what the AI is given of a report, what it must give
 // back, and the checks its words must pass before anyone reads them. The AI is given the deterministic report's facts
 // (`report-v2.ts`), each with an id: a sentence of the report, an item, a score as the page shows it, an echo, or the
 // person's own shared words. It writes a short summary and a few sentences for the sections it is given, and every

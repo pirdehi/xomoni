@@ -9,7 +9,7 @@ import { hydrated } from './support/hydration';
 import { expect, test } from './support/test';
 import { apiSignIn } from './support/two-factor';
 
-// The five tests' reports in the brand AI's words (#636, ADR-0070), against the local stack with the synthetic seed's
+// The five tests' reports in the brand AI's words (#636, ADR-0071), against the local stack with the synthetic seed's
 // made-up tests and prompts. The site runs with the fake AI (playwright.config.ts), which writes a report's words from
 // the facts it is given, one made-up sentence per section, each naming its fact; it plays a failure for a marker in
 // the person's own shared words, here the brand perception test's "who your audience is". A person finishes a level

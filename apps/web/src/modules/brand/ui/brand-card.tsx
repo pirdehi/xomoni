@@ -59,7 +59,7 @@ export function BrandBookCard({ card }: { card: BrandCard }) {
         </p>
       </div>
       <ButtonLink href={BRAND_ROUTES.root} appearance="primary">
-        {card.started ? 'Open your roadmap' : 'Get your brand book'}
+        {card.started ? 'Open your journey' : 'Get your brand book'}
       </ButtonLink>
     </section>
   );

@@ -421,6 +421,42 @@ describe('the files on their way (#701)', () => {
   });
 });
 
+describe('a file uploaded in a folder (#702)', () => {
+  const into = (placed: 'pending' | 'moving' | 'moved' | 'stayed') => ({
+    id: 'invoices0001',
+    name: 'Invoices',
+    placed,
+  });
+  const sent: UploadItem['status'] = { kind: 'sent', fileId: 9 };
+
+  it('says it is being put in its folder, then that it is there, or that it stayed at the top level', () => {
+    expect(uploadResultText({ ...item(1, sent), folder: into('moving') })).toBe(UPLOAD.placing('Invoices'));
+    expect(uploadResultText({ ...item(1, sent), folder: into('moved') })).toBe(UPLOAD.placed('Invoices'));
+    expect(uploadResultText({ ...item(1, sent), folder: into('stayed') })).toBe(UPLOAD.notPlaced('Invoices'));
+    expect(UPLOAD.notPlaced('Invoices')).toContain('top level');
+    expect(UPLOAD.notPlaced('Invoices')).toContain('Move to');
+    expect(uploadResultText({ ...item(1, { kind: 'sending' }), folder: into('pending') })).toBeNull();
+    expect(uploadResultText(item(1, sent))).toBe(UPLOAD.sent);
+  });
+
+  it('says it in the log once it is in its folder or stayed, not while it is put there', () => {
+    const uploading = uploadingWith([{ ...item(1, sent), folder: into('moving') }]);
+    const { rerender } = render(<UploadList uploading={uploading} />);
+    const log = screen.getByTestId('my-cloud-upload-log');
+    expect(log).toBeEmptyDOMElement();
+    expect(screen.getByText(UPLOAD.placing('Invoices'))).toBeInTheDocument();
+    rerender(<UploadList uploading={{ ...uploading, uploads: [{ ...item(1, sent), folder: into('moved') }] }} />);
+    expect(log).toHaveTextContent(UPLOAD.result('file-1.pdf', UPLOAD.placed('Invoices')));
+    rerender(<UploadList uploading={{ ...uploading, uploads: [{ ...item(1, sent), folder: into('stayed') }] }} />);
+    expect(log).toHaveTextContent(UPLOAD.result('file-1.pdf', UPLOAD.notPlaced('Invoices')));
+  });
+
+  it('says in a folder that what is uploaded or dropped goes into it', () => {
+    render(<UploadFiles busy={false} dragging={false} onAdd={vi.fn()} hint={UPLOAD.intoFolder('Invoices')} />);
+    expect(screen.getByText('Files you upload or drop here go into Invoices.')).toBeInTheDocument();
+  });
+});
+
 describe('leaving by a link while files are on their way (#701)', () => {
   let before = '';
   let away: HTMLDivElement;
@@ -483,7 +519,7 @@ describe('leaving by a link while files are on their way (#701)', () => {
       <>
         <nav aria-label="Dashboard">
           <a href="/brand" onClick={follow}>
-            Roadmap
+            Journey
           </a>
           <a href="/brand/coach" target="_blank" onClick={follow}>
             Brand coach
@@ -502,7 +538,7 @@ describe('leaving by a link while files are on their way (#701)', () => {
     };
   }
 
-  const roadmap = () => screen.getByRole('link', { name: 'Roadmap' });
+  const roadmap = () => screen.getByRole('link', { name: 'Journey' });
 
   it('finds the page of the site a plain click on a link would show, from the link or from inside it', () => {
     const link = linkTo('/brand/coach');

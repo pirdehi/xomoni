@@ -1,5 +1,5 @@
 import 'server-only';
-// The five tests' reports in the brand AI's words, on the server (#636, ADR-0070): the words a results page shows when
+// The five tests' reports in the brand AI's words, on the server (#636, ADR-0071): the words a results page shows when
 // it opens (kept ones that still fit the report, read with no call), and the work of the Server Action the page calls
 // when there are none, behind the five tests' switch and the session like the page itself. The person's rate limit
 // on brand AI requests and one write at a time per person and test stand before the gateway's daily budget.

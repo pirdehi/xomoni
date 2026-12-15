@@ -277,11 +277,14 @@ export function UploadFiles({
   dragging,
   onAdd,
   buttonRef,
+  hint = UPLOAD.dropHint,
 }: {
   busy: boolean;
   dragging: boolean;
   onAdd: (picks: readonly UploadPick[]) => void;
   buttonRef?: Ref<HTMLButtonElement>;
+  /** The line beside the button: that files can be dropped, or, in a folder (#702), that they go into it. */
+  hint?: string;
 }) {
   const own = useStyles();
   const input = useRef<HTMLInputElement>(null);
@@ -309,20 +312,25 @@ export function UploadFiles({
           if (chosen.length > 0) onAdd(chosen);
         }}
       />
-      <p className={mergeClasses(own.hint, dragging && own.dropping)}>{dragging ? UPLOAD.dropping : UPLOAD.dropHint}</p>
+      <p className={mergeClasses(own.hint, dragging && own.dropping)}>{dragging ? UPLOAD.dropping : hint}</p>
     </div>
   );
 }
 
-/** What a finished file came to, in words; null while it waits or is sent. */
+/**
+ * What a finished file came to, in words; null while it waits or is sent. A file uploaded in a folder (#702) says
+ * whether it is in it, or stayed at the top level.
+ */
 export function uploadResultText(item: UploadItem): string | null {
-  const { status } = item;
+  const { status, folder } = item;
   switch (status.kind) {
     case 'waiting':
     case 'sending':
       return null;
     case 'sent':
-      return UPLOAD.sent;
+      if (!folder) return UPLOAD.sent;
+      if (folder.placed === 'moved') return UPLOAD.placed(folder.name);
+      return folder.placed === 'stayed' ? UPLOAD.notPlaced(folder.name) : UPLOAD.placing(folder.name);
     case 'refused':
       return uploadRefusalText(status.refusal);
     case 'failed':
@@ -503,7 +511,9 @@ export function UploadList({ uploading, onCleared }: { uploading: FileUploading;
       )}
       <div role="log" aria-live="polite" className={s.visuallyHidden} data-testid="my-cloud-upload-log">
         {uploads.map((item) => {
-          const result = uploadResultText(item);
+          // A file put in a folder is said once it is there, or stayed at the top level.
+          const placing = item.folder?.placed === 'pending' || item.folder?.placed === 'moving';
+          const result = placing ? null : uploadResultText(item);
           return result === null ? null : (
             <p key={`${String(item.id)}-${String(item.tries)}`}>{UPLOAD.result(item.name, result)}</p>
           );

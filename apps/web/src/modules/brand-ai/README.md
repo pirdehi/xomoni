@@ -58,7 +58,7 @@ Nobody can write or delete a usage row through the Data API, so the budget can't
    - the interview: `{questions: [{text, purpose, sections}]}`, five to eight, each naming one to three of the book's sections;
    - the coach: `{in_domain, answer, notes}`;
    - the classifier: `{in_domain, reason}`;
-   - a report's words: `{summary, sections}`, every sentence with the ids of the facts it rests on, checked by the brand module's grounding checks against the facts it was asked from (`OutputValidators.report`, `modules/brand`'s `checkNarrativeInput`, [ADR-0070](../../../../../docs/adr/0070-the-reports-words-written-by-the-brand-ai-from-their-facts.md)): each fact one of the report's and, in a section, that section's; something of its facts named; no number they don't hold; nothing clinical, about hiring, violent or generic.
+   - a report's words: `{summary, sections}`, every sentence with the ids of the facts it rests on, checked by the brand module's grounding checks against the facts it was asked from (`OutputValidators.report`, `modules/brand`'s `checkNarrativeInput`, [ADR-0071](../../../../../docs/adr/0071-the-reports-words-written-by-the-brand-ai-from-their-facts.md)): each fact one of the report's and, in a section, that section's; something of its facts named; no number they don't hold; nothing clinical, about hiring, violent or generic.
 
    The answer is parsed (a stray fence or sentence around it is tolerated) and checked against the task's schema. A section's or analysis's `key` is set to the one asked for first. Sections, analyses, the interview and a report's words are also checked against the clinical rules.
 

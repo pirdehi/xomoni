@@ -35,7 +35,7 @@ const at = (stage: BrandStage, inputs: RoadmapInputs = NOTHING, built?: Record<L
 const ALL_THREE = [analysisSummary('archetype'), analysisSummary('personality'), analysisSummary('professional')];
 
 /** The roadmap's steps, in order. */
-const steps = () => within(screen.getByRole('region', { name: 'Your roadmap' })).getAllByRole('listitem');
+const steps = () => within(screen.getByRole('region', { name: 'Your journey, step by step' })).getAllByRole('listitem');
 /** One step by its title. */
 const step = (title: string | RegExp) =>
   steps().find((item) => within(item).queryByRole('heading', { level: 3, name: title }))!;
@@ -49,7 +49,7 @@ describe('BrandRoadmap (#565)', () => {
   it('greets a person who never started with the whole way, and the start as the one primary button', () => {
     render(<BrandRoadmap roadmap={roadmap(journey(null), NOTHING)} />);
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Your brand roadmap' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Your journey' })).toBeInTheDocument();
     const now = screen.getByRole('region', { name: 'Start here' });
     expect(now).toHaveTextContent('Step 1 of 7: Your goal and consent');
     expect(now).toHaveTextContent(OVERVIEW_EMPTY);
@@ -377,5 +377,41 @@ describe('BrandRoadmap on the five tests (#635)', () => {
     expect(testV2State({ ...base, state: 'done', level: 'advanced', finished: 'advanced', doneAt: null })).toBe(
       'Advanced done',
     );
+  });
+});
+
+describe('BrandRoadmap with the map (#736)', () => {
+  it('shows the map first, and no card for the step to do now, whose button the map’s note holds', () => {
+    render(
+      <BrandRoadmap
+        roadmap={at('started')}
+        journey={<section aria-label="Your journey’s map">The map, with its one button</section>}
+      />,
+    );
+    const map = screen.getByRole('region', { name: 'Your journey’s map' });
+    expect(map).toHaveTextContent('The map, with its one button');
+    expect(screen.queryByRole('region', { name: 'Your next step' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Start here' })).not.toBeInTheDocument();
+    // The list stays below the map.
+    expect(steps()).toHaveLength(8);
+    expect(map.compareDocumentPosition(steps()[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('keeps the brand at a glance after the map once the book is ready', () => {
+    render(
+      <BrandRoadmap
+        roadmap={at('book_ready', { ...NOTHING, analyses: ALL_THREE })}
+        journey={<section aria-label="Your journey’s map">The road so far</section>}
+      />,
+    );
+    const map = screen.getByRole('region', { name: 'Your journey’s map' });
+    const glance = screen.getByRole('region', { name: 'Your brand at a glance' });
+    expect(map.compareDocumentPosition(glance) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'What comes next' })).toBeInTheDocument();
+  });
+
+  it('shows the card of the step to do now when there is no map (the five tests)', () => {
+    render(<BrandRoadmap roadmap={at('started')} />);
+    expect(screen.getByRole('region', { name: 'Your next step' })).toBeInTheDocument();
   });
 });

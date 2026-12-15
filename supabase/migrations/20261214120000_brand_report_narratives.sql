@@ -1,4 +1,4 @@
--- The five tests' reports in the brand AI's words (#636, ADR-0070): the narrative the brand AI writes of a report,
+-- The five tests' reports in the brand AI's words (#636, ADR-0071): the narrative the brand AI writes of a report,
 -- kept per take and level, so a report opened again shows the same words and costs no call. The website builds the
 -- report deterministically from the scores on every read (ADR-0062); the AI is given that report's facts and writes a
 -- summary and a few sentences for its sections, every sentence naming the facts it rests on. The website checks the
@@ -35,7 +35,7 @@ create table public.brand_report_narratives (
 create index brand_report_narratives_user on public.brand_report_narratives (user_id);
 
 comment on table public.brand_report_narratives is
-  'The five tests'' reports in the brand AI''s words (#636, ADR-0070): one row per take and level, checked by the '
+  'The five tests'' reports in the brand AI''s words (#636, ADR-0071): one row per take and level, checked by the '
   'website against the report''s facts before it is saved and whenever it is read. Owner reads; only '
   'brand_save_report_narrative() writes.';
 
@@ -97,7 +97,7 @@ end;
 $$;
 
 comment on function public.brand_save_report_narrative(uuid, text, text, jsonb, text, integer) is
-  'Tests v2 (#636, ADR-0070): saves the caller''s narrative of their own take at the level brand_result_input_v2 '
+  'Tests v2 (#636, ADR-0071): saves the caller''s narrative of their own take at the level brand_result_input_v2 '
   'reports for it, replacing the one there is. Signed-in callers only, at aal2 with an authenticator app.';
 
 revoke execute on function public.brand_save_report_narrative(uuid, text, text, jsonb, text, integer)

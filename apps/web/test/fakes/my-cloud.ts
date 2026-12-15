@@ -1,7 +1,7 @@
-// Fakes for My Cloud's page tests (#698, #700, #701): a Telegram connector whose sign-in the test drives step by step, a
-// lock that "encrypts" by wrapping, a server vault in memory, the `memori` folder and the browser's download in memory,
-// and uploads that the test can follow, hold, fail or cancel. Every call is recorded, so a test can prove what was sent
-// where.
+// Fakes for My Cloud's page tests (#698, #700, #701, #702): a Telegram connector whose sign-in the test drives step by
+// step, a lock that "encrypts" by wrapping, a server vault in memory, the `memori` folder and the browser's download in
+// memory, uploads that the test can follow, hold, fail or cancel, and a folder index kept as Saved Messages keep it.
+// Every call is recorded, so a test can prove what was sent where.
 import { vi } from 'vitest';
 import type {
   DeviceDownload,
@@ -11,6 +11,7 @@ import type {
   QrSignInHandlers,
   ResumeFailure,
   SessionLock,
+  StoredFolderIndex,
   TelegramCloud,
   TelegramConnector,
   UploadOptions,
@@ -28,9 +29,30 @@ import { UploadError, type UploadFailure } from '@/modules/my-cloud/domain/uploa
 /** The session string the fake Telegram issues. */
 export const FAKE_SESSION = 'fake-telegram-session-string';
 
+/**
+ * What a fake cloud's Saved Messages hold for its folders (#702): the newest file named as the folder index (null for
+ * none), the older ones (`older`, any order), the id the next message gets, and the files `filesById` can find. A test
+ * seeds it, or reads what the page saved.
+ */
+export interface FakeSavedMessages {
+  index: StoredFolderIndex | null;
+  older: StoredFolderIndex[];
+  nextId: number;
+  files: CloudFile[];
+}
+
+/** Each fake cloud's Saved Messages, by the cloud. */
+const savedMessages = new WeakMap<object, FakeSavedMessages>();
+
 /** A fake connection to Saved Messages, each method a spy. */
 export function fakeCloud(session: string = FAKE_SESSION) {
-  return {
+  const saved: FakeSavedMessages = { index: null, older: [], nextId: 8000, files: [] };
+  /** Every file named as the index, newest first. */
+  const indexes = () =>
+    [saved.index, ...saved.older]
+      .filter((stored): stored is StoredFolderIndex => stored !== null)
+      .sort((a, b) => b.id - a.id);
+  const cloud = {
     account: vi.fn(() => Promise.resolve({ premium: false })),
     exportSession: vi.fn(() => Promise.resolve(session)),
     logOut: vi.fn(() => Promise.resolve()),
@@ -41,7 +63,36 @@ export function fakeCloud(session: string = FAKE_SESSION) {
     downloadFile: vi.fn(download([])),
     /** Sends at once by default; a test holds, fails or follows it with `mockImplementation(upload(…))`. */
     uploadFile: vi.fn(upload()),
+    /** The newest file named as the index that `savedIn(cloud)` keeps, below message `before`: none by default. */
+    loadFolderIndex: vi.fn((before?: number) =>
+      Promise.resolve<StoredFolderIndex | null>(
+        indexes().find((stored) => before === undefined || stored.id < before) ?? null,
+      ),
+    ),
+    /**
+     * Keeps `text` as the newest index under a new message id, as Telegram would, deletes `replaces`, and answers the
+     * id; the other files of that name stay.
+     */
+    saveFolderIndex: vi.fn((text: string, replaces: number | null) => {
+      saved.nextId += 1;
+      saved.older = indexes().filter((stored) => stored.id !== replaces);
+      saved.index = { id: saved.nextId, text };
+      return Promise.resolve(saved.nextId);
+    }),
+    /** The files of `savedIn(cloud)` among `ids`, newest first: none by default. */
+    filesById: vi.fn((ids: readonly number[]) =>
+      Promise.resolve(saved.files.filter((file) => ids.includes(file.id)).sort((a, b) => b.id - a.id)),
+    ),
   } satisfies TelegramCloud;
+  savedMessages.set(cloud, saved);
+  return cloud;
+}
+
+/** What `cloud`'s Saved Messages hold for its folders: a test seeds the index and the files, or reads what was saved. */
+export function savedIn(cloud: FakeCloud): FakeSavedMessages {
+  const saved = savedMessages.get(cloud);
+  if (!saved) throw new Error('Not a fake cloud');
+  return saved;
 }
 
 /** The id the next file sent to a fake cloud gets: above any a test lists, and new for each. */

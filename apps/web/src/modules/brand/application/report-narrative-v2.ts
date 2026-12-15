@@ -1,4 +1,4 @@
-// The five tests' reports in the brand AI's words (#636, ADR-0070): reading the stored words of a report when they
+// The five tests' reports in the brand AI's words (#636, ADR-0071): reading the stored words of a report when they
 // still fit it, and writing them when they don't. Words are written on demand, when the person opens their report, one
 // call per take and level: the report is built as the results page builds it (compared with everyone, the raters'
 // round as the page reads it), its facts are digested, and stored words written from the same facts are used with no

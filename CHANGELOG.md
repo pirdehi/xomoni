@@ -50,6 +50,7 @@ Notable changes to the Xomoni extension and xomoni.com. The format follows [Keep
 
 ### Changed
 
+- **The install page's heading shows the logo** (#623). *Install Xomoni* on `/install` writes the name as the logotype, as the sign-in and sign-up windows do: the mark in its four colours stands for the X, then *omoni* in the heading's colour. Screen readers still read *Install Xomoni*, and the rest of the page keeps the name in words.
 - **My Discovery's five tests, in Sky material** (#712). The five tests' page gets the same cards as your four tests:
   - Each test has its painted picture inside its card: the five rays for personality, the path under a star for values and the why, the map for strengths and career, the dial of the twelve signs for archetype and shadow, and, for brand perception, a new one: a mirror you look into, where other people appear one after another. On a phone, the picture sits above the text.
   - The titles have no numbers. A small sun marks the test to take next, and its *Start* or *Continue* is the one dark button on the page.

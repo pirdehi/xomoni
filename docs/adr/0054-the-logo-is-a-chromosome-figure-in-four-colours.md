@@ -3,6 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-04
 - Amended: 2026-12-06 (#613): in a title, the name is the logotype, not the word ([below](#amendment-613-the-name-in-a-title-is-the-logotype))
+- Amended: 2026-12-07 (#623): a page's main heading too; one logotype for the whole site ([below](#amendment-623-the-main-headings-and-one-logotype))
 
 ## Context
 
@@ -74,3 +75,18 @@ On 2026-12-06 the founder saw *Sign in to Xomoni* in the sign-in window's title,
 - **The logotype at the title's full em.** The mark would make the line taller and push the title down.
 - **The logotype's SVG inline in the page.** Its gradients have ids, and a hidden copy of the title elsewhere in the page would take them over, as the hero's sky did before #608.
 
+## Amendment (#623): the main headings, and one logotype
+
+On 2026-12-07 the founder asked for the page headings that name Xomoni to show the logo too.
+
+### Decision
+
+1. **A page's main heading writes the name as the logotype**, as the painted titles do: `/install`'s *Install Xomoni*. The console's title, *Xomoni console*, has shown it since Sky material (#645): the header's own `Logo`, which also links home.
+2. **One logotype for text:** `shared/ui/logotype.tsx`, which `PaintedTitle` uses too.
+   - Its em is 0.9 of the text's, so its mark reaches 16 pixels, decision 3's smallest, in text of 19 pixels. Smaller text keeps the word.
+3. **The word stays** in running text, labels, buttons, the small titles of cards, steps and dialogs, and the legal pages. It stays beside X's name as well (*On X, Xomoni always*): decision 6 keeps the mark from standing next to X's name as if it named X.
+
+### Consequences
+
+- The name looks the same in the painted titles and in `/install`'s heading.
+- A heading added later chooses: the logotype if it is the page's main heading, the word if it is a small title.

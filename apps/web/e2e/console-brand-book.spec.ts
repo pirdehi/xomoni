@@ -295,7 +295,9 @@ test.describe('Xomoni’s own brand book in the console', { tag: ['@task-599'] }
     // Eight since #613 added the logotype in titles.
     const rules = page.getByRole('region', { name: 'Rules' }).getByRole('listitem');
     await expect(rules).toHaveCount(8);
-    await expect(rules.filter({ hasText: /^In a title, write the name as the logotype/ })).toHaveCount(1);
+    await expect(
+      rules.filter({ hasText: /^In a title or a page’s main heading, write the name as the logotype/ }),
+    ).toHaveCount(1);
   });
 
   test('S599-12 fonts failing to load leave every typeface’s line and words', async ({ page, admin }) => {

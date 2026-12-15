@@ -83,7 +83,9 @@ describe('InstallPage (#44)', () => {
   it('downloads the latest release and links every version with its checksums', () => {
     render(<InstallPage />);
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Install Xomoni' })).toBeInTheDocument();
+    const heading = screen.getByRole('heading', { level: 1, name: 'Install Xomoni' });
+    // The name is the logotype, the mark standing for the X (#623).
+    expect(heading.querySelector('[data-logotype]')).not.toBeNull();
     const download = screen.getByRole('link', { name: 'Download the latest version' });
     expect(download).toHaveAttribute('href', DOWNLOAD_URL);
     expect(download).toHaveAttribute('data-appearance', 'primary');

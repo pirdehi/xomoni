@@ -23,6 +23,8 @@ export default defineConfig(
     '**/test-results/',
     'packages/db/src/database.types.ts',
     'supabase/.temp/',
+    // The maintainer's own files beside the code, not the project's (.gitignore).
+    'private/',
   ]),
   {
     // Rules are changed here, with a reason, never switched off from inside the code (ADR-0016).

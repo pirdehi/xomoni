@@ -69,7 +69,7 @@ export interface MemoriFolderOptions {
  */
 export const MEMORI_HANDLE_STORE = { database: 'xomoni-my-cloud', store: 'memori', key: 'folder' } as const;
 
-/** The picker's id: Chromium opens it where the person last chose a folder for My Cloud. */
+/** The picker's id: Chromium opens it where the person last chose a folder for Cloud. */
 const PICKER_ID = 'xomoni-memori';
 
 /** The most copies of one name `save` looks through: `name (999).ext` is the last. */

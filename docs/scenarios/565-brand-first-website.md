@@ -24,9 +24,9 @@ shows eight steps, each with what it gives, how long it takes and its status (Do
 
 There is one primary button, for the step to do now. Once the book is ready, home shows the brand at a glance first
 (#566's card) and what comes next. The menu is brand first: the roadmap and the brand coach, then _My brand_ (My Brand
-Book, My Discovery, My Analyses, My Calendar and My Content, as #630 named and ordered them), then _My Channels_ (#676:
-Report, X with every place about X under it, LinkedIn and Instagram), then _Account_. Every old address still works. On a phone, a bottom bar holds Roadmap, My Brand Book, My
-Tests, My Analyses and More (#630), with touch targets of at least 44 px and nothing wider than a 360 px screen. While
+Book, Discovery, Analysis, Calendar and Content, as #630 named and ordered them), then _My Channels_ (#676:
+Report, X with every place about X under it, LinkedIn and Instagram), then _Account_. Every old address still works. On a phone, a bottom bar holds Roadmap, Brand Book, My
+Tests, Analysis and More (#630), with touch targets of at least 44 px and nothing wider than a 360 px screen. While
 the brand book is off for the person, the dashboard is as it was.
 
 The tests run against the local stack. People at each point of the way are made through the database's own functions as
@@ -73,8 +73,8 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a signed-in person on the dashboard
 - When they look at the sidebar
-- Then it is brand first: Roadmap and Brand coach, then My brand, open (My Brand Book, My Discovery, My Analyses, My
-  Calendar and My Content, #630), then My Channels, closed until opened (#676: Report, X, which holds every other place
+- Then it is brand first: Roadmap and Brand coach, then My brand, open (Brand Book, Discovery, Analysis, Calendar
+  and Content, #630), then My Channels, closed until opened (#676: Report, X, which holds every other place
   of the dashboard about X, LinkedIn and Instagram), then Account (Browsers, Settings, Your account)
 - And every old address of the dashboard still answers, and each place opens, X's after opening My Channels and X, and
   is marked current
@@ -227,7 +227,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a 360 px phone with a touch screen
 - When a person midway through their tests opens their journey
-- Then the bottom bar holds Journey, My Brand Book, My Discovery, My Analyses and More (#630), with Journey current, and
+- Then the bottom bar holds Journey, Brand Book, Discovery, Analysis and More (#630), with Journey current, and
   More lists the rest under My brand, My Channels and Account; the journey has no tabs, its map coming first (#736)
 - And the bar, the primary button, each test's buttons and More's items are at least 44 px tall, and no page scrolls
   sideways: the journey, the tests, a test, the coach and the dashboard

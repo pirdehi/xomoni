@@ -6,13 +6,13 @@ import { hydrated } from './hydration';
 import { expect } from './test';
 import type { FakeTelegramControl } from '../../src/modules/my-cloud/infrastructure/fake-telegram';
 
-// My Cloud's end-to-end helpers (#698, #699, #700, #701, ADR-0069): the in-memory Telegram that
+// Cloud's end-to-end helpers (#698, #699, #700, #701, ADR-0069): the in-memory Telegram that
 // XOMONI_E2E_FAKE_TELEGRAM=1 selects (e2e/support/site-env.ts), steered through `window.__xomoniFakeTelegram`
 // (`modules/my-cloud/infrastructure/fake-telegram.ts`), the page's steps, the tests' service-role reads of the sealed
 // rows, which only prove what was saved, changed or deleted, a picture made here, and the browser's private file
 // system read back. No test reaches Telegram.
 
-/** The person's My Cloud passphrase in these tests. */
+/** The person's Cloud passphrase in these tests. */
 export const PASSPHRASE = 'blue kettle at dawn';
 
 /** The fake Telegram's own storage, where it keeps how many sessions it issued and which ended. */
@@ -56,9 +56,9 @@ export const qrStep = (page: Page) => heading(page, 'Scan the code with Telegram
 /** The cloud password step's heading. */
 export const passwordStep = (page: Page) => heading(page, 'Your Telegram cloud password');
 /** The passphrase step's heading. */
-export const passphraseStep = (page: Page) => heading(page, 'Choose a My Cloud passphrase');
+export const passphraseStep = (page: Page) => heading(page, 'Choose a Cloud passphrase');
 /** The unlock form's heading. */
-export const unlockStep = (page: Page) => heading(page, 'Unlock My Cloud');
+export const unlockStep = (page: Page) => heading(page, 'Unlock Cloud');
 /** The connected step's heading. */
 export const connected = (page: Page) => heading(page, 'Connected');
 /** The QR code. */
@@ -66,10 +66,10 @@ export const qrCode = (page: Page) => page.getByRole('img', { name: 'QR code to 
 /** An error said in the page's main region. */
 export const alert = (page: Page) => page.getByRole('main').getByRole('alert');
 
-/** Opens My Cloud, its title shown. */
+/** Opens Cloud, its title shown. */
 export async function openCloud(page: Page): Promise<void> {
   await page.goto('/brand/cloud');
-  await expect(page.getByRole('heading', { level: 1, name: 'My Cloud' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Cloud' })).toBeVisible();
 }
 
 /** Chooses *Connect Telegram* once React drives it. */
@@ -100,7 +100,7 @@ export async function unlock(page: Page, passphrase: string): Promise<void> {
   await page.getByRole('button', { name: 'Unlock', exact: true }).click();
 }
 
-/** A signed-in person on My Cloud, with the fake Telegram set to `control`; their id and email. */
+/** A signed-in person on Cloud, with the fake Telegram set to `control`; their id and email. */
 export async function person(page: Page, label: string, control: FakeControl = {}) {
   await fakeTelegram(page, control);
   const account = await existingAccount(page, `cloud-${label}`);

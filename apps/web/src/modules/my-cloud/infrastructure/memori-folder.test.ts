@@ -108,7 +108,7 @@ describe('fileSystemMemoriFolder: whether the browser keeps a folder', () => {
 });
 
 describe('fileSystemMemoriFolder: the browser’s own picker and access', () => {
-  it('opens Chromium’s picker for a folder to read and write, under My Cloud’s own id', async () => {
+  it('opens Chromium’s picker for a folder to read and write, under Cloud’s own id', async () => {
     const showDirectoryPicker = vi.fn(() => Promise.resolve(FakeDirectory.root('Documents')));
     vi.stubGlobal('window', { showDirectoryPicker });
     const folder = fileSystemMemoriFolder({ store: memoryStore() });

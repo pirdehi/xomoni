@@ -1,11 +1,11 @@
-// My Cloud's ports (ADR-0069): what the page and the server need from the outside, each small and named for its one
+// Cloud's ports (ADR-0069): what the page and the server need from the outside, each small and named for its one
 // use (ADR-0015 §2, interface segregation). Browser adapters: `infrastructure/mtcute-telegram.ts` (Telegram, through
 // mtcute), `infrastructure/fake-telegram.ts` (in memory, for tests) and `infrastructure/session-lock.ts` (WebCrypto,
 // the person's lock). Server adapters: `infrastructure/seal.ts` (the server's lock) and
 // `infrastructure/supabase-sessions.ts` (the sealed rows, with the person's own session).
 import type { CloudFile, FilesCursor, FilesPage } from '../domain/files';
 
-/** What Telegram said about the signed-in account that My Cloud needs: only whether it has Premium (upload limit). */
+/** What Telegram said about the signed-in account that Cloud needs: only whether it has Premium (upload limit). */
 export interface TelegramAccount {
   premium: boolean;
 }
@@ -62,7 +62,7 @@ export interface TelegramCloud {
   /**
    * A folder index in Saved Messages (#702, ADR-0069 §6): the newest message holding a document named
    * `FOLDER_INDEX_NAME` whose id is below `before`, or the newest of all when `before` is undefined, with its text; null
-   * when there is none. Given the id of a file of that name that isn't My Cloud's index, `before` steps back past it:
+   * when there is none. Given the id of a file of that name that isn't Cloud's index, `before` steps back past it:
    * such a file is never written over or deleted. A `before` that isn't a message id (an integer from 1 to
    * 2,147,483,647) finds none. Its `text` is null when the file is over `FOLDER_INDEX_MAX_BYTES` or isn't UTF-8.
    * Rejects with `FolderError`.

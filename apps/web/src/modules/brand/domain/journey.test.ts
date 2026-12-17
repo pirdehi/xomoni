@@ -25,7 +25,7 @@ const NONE_BUILT: Record<LaterPage, boolean> = { interview: false, analyses: fal
 const ALL_BUILT: Record<LaterPage, boolean> = { interview: true, analyses: true, book: true, coach: true };
 const statuses = (of: ReturnType<typeof journey>) => of.steps.map((step) => step.status);
 
-describe('My Brand Book’s journey (#544)', () => {
+describe('Brand Book’s journey (#544)', () => {
   it('has the five steps in the PRD’s order', () => {
     expect(JOURNEY_STEP_IDS).toEqual(['start', 'tests', 'interview', 'analyses', 'book']);
     expect(journey(null).steps.map((step) => step.id)).toEqual([...JOURNEY_STEP_IDS]);

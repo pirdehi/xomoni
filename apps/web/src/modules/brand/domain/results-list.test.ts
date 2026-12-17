@@ -3,7 +3,7 @@ import { ALL_TAKEN, TAKEN } from '@test/fakes/brand';
 import { latestTakes } from './ai-input';
 import { testResultLinks } from './results-list';
 
-describe('every result on My Analyses (#635)', () => {
+describe('every result on Analysis (#635)', () => {
   it('lists the five tests finished in their order, each with its level, then the four first tests finished', () => {
     const links = testResultLinks(
       [

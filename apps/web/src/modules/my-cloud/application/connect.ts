@@ -1,4 +1,4 @@
-// Connecting My Cloud from the browser (ADR-0069 §3 to §5): what the page does with the person's Telegram session
+// Connecting Cloud from the browser (ADR-0069 §3 to §5): what the page does with the person's Telegram session
 // between Telegram, the person's lock (layer 1) and the server's sealed copy. Each use case takes its ports, so the
 // page's tests run them on fakes. The session string and the passphrase only pass through: nothing here keeps them, logs
 // them or sends them anywhere but the lock. Every failure becomes a named problem; nothing here throws.
@@ -31,7 +31,7 @@ export interface SessionVault {
 }
 
 /**
- * Why a new session couldn't be kept: the person's Xomoni sign-in ended, My Cloud isn't set up on the server, the
+ * Why a new session couldn't be kept: the person's Xomoni sign-in ended, Cloud isn't set up on the server, the
  * passphrase breaks `passphraseProblem`'s rules, or anything else (the network, Telegram, the lock, the server).
  */
 export type SaveProblem = 'unauthenticated' | 'unavailable' | 'passphrase' | 'failed';

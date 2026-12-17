@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// My Cloud's hook (#698, #699, #700, #701, #702): the effects behind the state machine, on fakes. The page's tests
+// Cloud's hook (#698, #699, #700, #701, #702): the effects behind the state machine, on fakes. The page's tests
 // (`ui/my-cloud.test.tsx`) walk every step through the screen; these check what the screen can't reach: calls out of
 // turn change nothing, the folder is asked for first thing in the click, late answers are let go of, uploads go
 // one at a time, in order, refused before a byte is sent when Telegram wouldn't take them, and the folders' changes
@@ -50,7 +50,7 @@ async function setup(saved = false, folderOptions: Parameters<typeof fakeFolder>
   return { hook, telegram, lock, vault, state, services, memori, device };
 }
 
-describe('My Cloud’s hook (#698)', () => {
+describe('Cloud’s hook (#698)', () => {
   it('starts on the introduction or the unlock form, and on unavailable without the settings', async () => {
     expect((await setup()).hook.result.current.state.view.step).toBe('intro');
     expect((await setup(true)).hook.result.current.state.view.step).toBe('unlock');
@@ -218,7 +218,7 @@ async function unlocked(cloud: FakeCloud = fakeCloud()) {
   return { ...setupDone, cloud, first };
 }
 
-describe('My Cloud’s hook: the files (#699)', () => {
+describe('Cloud’s hook: the files (#699)', () => {
   it('reads the first page once unlocked, then the next from where it ended, and stops at the end', async () => {
     const { hook, cloud, first } = await unlocked();
     expect(cloud.listFiles).toHaveBeenCalledExactlyOnceWith(null);
@@ -358,7 +358,7 @@ async function opened(folderOptions: Parameters<typeof fakeFolder>[0] = {}) {
   return { ...page, cloud };
 }
 
-describe('My Cloud’s hook: opening files (#700)', () => {
+describe('Cloud’s hook: opening files (#700)', () => {
   it('looks up the folder once connected; a browser without the folder API has none to look up', async () => {
     const page = await opened({ state: { kind: 'ready', name: 'Documents' } });
     expect(openOf(page.hook.result.current).memori).toEqual({ kind: 'ready', name: 'Documents' });
@@ -644,7 +644,7 @@ function heldUpload() {
   };
 }
 
-describe('My Cloud’s hook: uploading (#701)', () => {
+describe('Cloud’s hook: uploading (#701)', () => {
   it('asks Telegram once whether the account has Premium, then sends a file under its name to the top of the list', async () => {
     const { hook, cloud } = await connectedTo();
     expect(cloud.account).toHaveBeenCalledTimes(1);
@@ -955,7 +955,7 @@ async function withFolders(folders: readonly Folder[], files: CloudFile[] = [fil
   return { ...page, cloud };
 }
 
-describe('My Cloud’s hook: folders (#702)', () => {
+describe('Cloud’s hook: folders (#702)', () => {
   it('reads the folders once unlocked, beside the files, and once a new session is kept', async () => {
     const { hook, cloud } = await withFolders([INVOICES]);
     expect(cloud.loadFolderIndex).toHaveBeenCalledTimes(1);

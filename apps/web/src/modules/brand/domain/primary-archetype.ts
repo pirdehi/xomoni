@@ -1,7 +1,7 @@
 // The primary archetype the brand pages show once the book is ready (#680): the brand glance's card (#566) and the
 // roadmap's glance (#565). While the five tests are on, the archetype and shadow test's lead (#617, #621), once a level
 // of it is finished, as its results page and the brand AI name it; else, and for people who took only the four first
-// tests, their archetype inventory's primary. The five's come first, as everywhere the two sets meet (My Analyses'
+// tests, their archetype inventory's primary. The five's come first, as everywhere the two sets meet (Analysis'
 // results list, the brand AI's knowledge lookup): they are the newer. Pure.
 import type { Archetype } from './roadmap';
 import type { ResultInputV2, TestResultV2 } from './results-v2';

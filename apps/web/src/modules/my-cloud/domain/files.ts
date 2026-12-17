@@ -1,8 +1,8 @@
-// The files in the person's Saved Messages as My Cloud shows them (#699, ADR-0069 §2, §9): what a file is, its kind
+// The files in the person's Saved Messages as Cloud shows them (#699, ADR-0069 §2, §9): what a file is, its kind
 // for the icon, and how its name and size read. Pure. Nothing here is sent anywhere: the adapter builds these from
 // Telegram's answer in the browser, and the page shows them.
 
-/** The kinds My Cloud draws an icon for. `other` is any file whose kind isn't known. */
+/** The kinds Cloud draws an icon for. `other` is any file whose kind isn't known. */
 export const FILE_KINDS = [
   'picture',
   'video',
@@ -21,7 +21,7 @@ export const FILE_KINDS = [
 export type FileKind = (typeof FILE_KINDS)[number];
 
 /**
- * What Telegram says a message's media is, as far as My Cloud cares. `sticker`, `contact`, `location`, `poll`,
+ * What Telegram says a message's media is, as far as Cloud cares. `sticker`, `contact`, `location`, `poll`,
  * `webpage` and the rest are not files and never become one.
  */
 export type TelegramMediaType = 'photo' | 'video' | 'audio' | 'voice' | 'document' | 'animation';
@@ -53,7 +53,7 @@ export interface FilesPage {
 /** The most files one page shows; the person scrolls for more (ADR-0069 §2). */
 export const FILES_PER_PAGE = 50;
 
-/** The name of My Cloud's folder index in Saved Messages (#702); it is never listed as one of the person's files. */
+/** The name of Cloud's folder index in Saved Messages (#702); it is never listed as one of the person's files. */
 export const FOLDER_INDEX_NAME = 'xomoni-my-cloud.json';
 
 const BY_EXTENSION: Readonly<Record<string, FileKind>> = {

@@ -1,4 +1,4 @@
-// Fakes for My Cloud's page tests (#698, #700, #701, #702): a Telegram connector whose sign-in the test drives step by
+// Fakes for Cloud's page tests (#698, #700, #701, #702): a Telegram connector whose sign-in the test drives step by
 // step, a lock that "encrypts" by wrapping, a server vault in memory, the `memori` folder and the browser's download in
 // memory, uploads that the test can follow, hold, fail or cancel, and a folder index kept as Saved Messages keep it.
 // Every call is recorded, so a test can prove what was sent where.

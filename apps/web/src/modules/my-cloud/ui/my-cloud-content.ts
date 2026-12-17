@@ -1,4 +1,4 @@
-// My Cloud's words (#698, ADR-0069), in one place so the page and its tests say the same. Plain and exact: what Xomoni
+// Cloud's words (#698, ADR-0069), in one place so the page and its tests say the same. Plain and exact: what Xomoni
 // keeps (only the session, locked twice), what it never keeps (files, names, messages), where a password goes, and
 // that Xomoni isn't Telegram (the Telegram API's terms). No promise of a date, and no made-up data.
 import { PASSPHRASE_MAX, PASSPHRASE_MIN, type PassphraseProblem } from '../domain/envelope';
@@ -18,21 +18,21 @@ import type {
 } from '../client/my-cloud-machine';
 
 /** The page's title: Xomoni's own name for the place, never Telegram's (the Telegram API's terms, 2.3). */
-export const MY_CLOUD_TITLE = 'My Cloud';
+export const MY_CLOUD_TITLE = 'Cloud';
 
 /** The line the Telegram API's terms ask for, on every step that talks to Telegram. */
-export const NOT_AFFILIATED = 'My Cloud uses the Telegram API. Xomoni isn’t affiliated with Telegram.';
+export const NOT_AFFILIATED = 'Cloud uses the Telegram API. Xomoni isn’t affiliated with Telegram.';
 
 /** When the server has no Telegram app or seal key yet. */
 export const UNAVAILABLE = {
   heading: 'Not available yet',
-  text: 'My Cloud isn’t available yet. Once it is, it will show your Telegram Saved Messages here.',
+  text: 'Cloud isn’t available yet. Once it is, it will show your Telegram Saved Messages here.',
 } as const;
 
 /** The introduction, before anything is kept. */
 export const INTRO = {
   heading: 'Your Telegram Saved Messages, here',
-  lead: 'My Cloud shows the files you keep in your Telegram Saved Messages, your own free cloud on Telegram, here in Xomoni.',
+  lead: 'Cloud shows the files you keep in your Telegram Saved Messages, your own free cloud on Telegram, here in Xomoni.',
   keepsHeading: 'What Xomoni keeps',
   keeps: [
     'Only your Telegram session, locked twice: first in this browser with a passphrase only you know, then again on Xomoni’s server.',
@@ -70,7 +70,7 @@ export const PASSWORD = {
 
 /** The step where the person chooses their passphrase. */
 export const PASSPHRASE = {
-  heading: 'Choose a My Cloud passphrase',
+  heading: 'Choose a Cloud passphrase',
   why: [
     'It locks your Telegram connection in this browser before it is saved.',
     'Xomoni can’t read it or reset it.',
@@ -93,21 +93,21 @@ export const PASSPHRASE_PROBLEMS: Readonly<Record<Exclude<PassphraseProblem, nul
 
 /** Why a new connection couldn't be saved. */
 export const SAVE_PROBLEMS: Readonly<Record<SaveProblem, string>> = {
-  unauthenticated: 'Your Xomoni sign-in has ended. Sign in again, then connect My Cloud.',
-  unavailable: 'My Cloud isn’t available right now, so nothing was saved. Try again later.',
+  unauthenticated: 'Your Xomoni sign-in has ended. Sign in again, then connect Cloud.',
+  unavailable: 'Cloud isn’t available right now, so nothing was saved. Try again later.',
   passphrase: `Choose a passphrase of ${String(PASSPHRASE_MIN)} to ${String(PASSPHRASE_MAX)} characters.`,
-  failed: 'My Cloud couldn’t save your connection. Check your internet connection and try again.',
+  failed: 'Cloud couldn’t save your connection. Check your internet connection and try again.',
 };
 
 /** The unlock step, for a session kept on Xomoni's server but not open in this page. */
 export const UNLOCK = {
-  heading: 'Unlock My Cloud',
-  text: 'Your Telegram connection is saved, locked with your passphrase. Type it to open My Cloud in this browser.',
+  heading: 'Unlock Cloud',
+  text: 'Your Telegram connection is saved, locked with your passphrase. Type it to open Cloud in this browser.',
   label: 'Passphrase',
   empty: 'Type your passphrase.',
   submit: 'Unlock',
   busy: 'Unlocking…',
-  unlocking: 'Unlocking My Cloud…',
+  unlocking: 'Unlocking Cloud…',
   forgot: 'Forgot your passphrase?',
   forgotNote: 'Connect again with a QR code and choose a new passphrase: the new connection replaces the saved one.',
 } as const;
@@ -115,43 +115,43 @@ export const UNLOCK = {
 /** Why the kept session didn't open (the ones the unlock form shows; `none` and `ended` go back to the start). */
 export const UNLOCK_PROBLEMS: Readonly<Record<UnlockFormProblem, string>> = {
   'wrong-passphrase': 'That passphrase doesn’t open it. Check it and try again.',
-  'rate-limited': `My Cloud was unlocked ${String(UNLOCKS_PER_HOUR)} times in the last hour, the most it allows. Try again later.`,
+  'rate-limited': `Cloud was unlocked ${String(UNLOCKS_PER_HOUR)} times in the last hour, the most it allows. Try again later.`,
   network: 'Telegram can’t be reached right now. Check your internet connection and try again.',
-  unauthenticated: 'Your Xomoni sign-in has ended. Sign in again, then unlock My Cloud.',
-  unavailable: 'My Cloud isn’t available right now. Try again later.',
-  failed: 'My Cloud couldn’t open your connection. Try again.',
+  unauthenticated: 'Your Xomoni sign-in has ended. Sign in again, then unlock Cloud.',
+  unavailable: 'Cloud isn’t available right now. Try again later.',
+  failed: 'Cloud couldn’t open your connection. Try again.',
   'load-failed':
-    'My Cloud couldn’t load its connection to Telegram. Check your internet connection and try again, or reload the page.',
+    'Cloud couldn’t load its connection to Telegram. Check your internet connection and try again, or reload the page.',
 };
 
 /** What the start says after something happened. */
 export const NOTICES: Readonly<Record<MyCloudNotice, string>> = {
   ended:
-    'Your Telegram connection ended, so Xomoni deleted its locked copy. Your files are still in Telegram. Connect again to use My Cloud.',
+    'Your Telegram connection ended, so Xomoni deleted its locked copy. Your files are still in Telegram. Connect again to use Cloud.',
   disconnected:
     'Disconnected. Telegram ended Xomoni’s session, and Xomoni deleted its locked copy. Your files stay in your Saved Messages.',
   'disconnected-here':
     'Xomoni deleted its locked copy, but couldn’t reach Telegram to end the session. To end it, open Telegram › Settings › Devices and end Xomoni’s session.',
   'sign-in-failed': 'Signing in to Telegram didn’t finish. Try connecting again.',
   'load-failed':
-    'My Cloud couldn’t load its connection to Telegram. Check your internet connection and try again, or reload the page.',
-  locked: 'My Cloud is locked in this browser. Your passphrase opens it again.',
+    'Cloud couldn’t load its connection to Telegram. Check your internet connection and try again, or reload the page.',
+  locked: 'Cloud is locked in this browser. Your passphrase opens it again.',
 };
 
 /** The connected step. */
 export const CONNECTED = {
   heading: 'Connected',
-  text: 'My Cloud is connected to your Telegram Saved Messages in this browser.',
+  text: 'Cloud is connected to your Telegram Saved Messages in this browser.',
   lock: 'Lock',
   lockNote: 'Lock closes the connection in this browser. Your passphrase opens it again.',
   disconnect: 'Disconnect',
   disconnecting: 'Disconnecting…',
-  status: 'My Cloud is connected.',
+  status: 'Cloud is connected.',
 } as const;
 
 /** The dialog that confirms *Disconnect*. */
 export const DISCONNECT_DIALOG = {
-  title: 'Disconnect My Cloud?',
+  title: 'Disconnect Cloud?',
   text: 'This ends Xomoni’s session in Telegram and deletes the locked copy Xomoni keeps. Your files stay in your Saved Messages, and you can connect again at any time.',
   cancel: 'Cancel',
   confirm: 'Disconnect',
@@ -176,7 +176,7 @@ function counted(count: number, noun: string): string {
 }
 
 /**
- * How long Telegram asked My Cloud to wait, as people say it: seconds under a minute, else minutes under two hours,
+ * How long Telegram asked Cloud to wait, as people say it: seconds under a minute, else minutes under two hours,
  * else hours, each rounded up so the wait is never said shorter than it is.
  */
 export function waitText(seconds: number): string {
@@ -189,15 +189,15 @@ export function waitText(seconds: number): string {
 /** The list of files in the connected step (#699). Only the person's own files: never a sample one. */
 export const FILES = {
   heading: 'Your files',
-  text: 'The files in your Telegram Saved Messages, newest first. My Cloud reads them straight from Telegram; Xomoni never receives them.',
+  text: 'The files in your Telegram Saved Messages, newest first. Cloud reads them straight from Telegram; Xomoni never receives them.',
   loading: 'Reading your files from Telegram…',
   loadingMore: 'Reading more files…',
   more: 'Show more',
   end: 'That’s all your files.',
   empty: 'No files in your Saved Messages yet',
   emptyNote: 'Files you send to your Saved Messages in Telegram show here.',
-  network: 'My Cloud couldn’t read your files from Telegram. Check your internet connection and try again.',
-  flood: (seconds: number) => `Telegram asks to wait ${waitText(seconds)} before My Cloud reads your files again.`,
+  network: 'Cloud couldn’t read your files from Telegram. Check your internet connection and try again.',
+  flood: (seconds: number) => `Telegram asks to wait ${waitText(seconds)} before Cloud reads your files again.`,
   floodOver: 'You can try again now.',
   retry: 'Try again',
   listed: (count: number, end: boolean) => `${counted(count, 'file')} listed.${end ? ' That’s all.' : ''}`,
@@ -268,13 +268,13 @@ export function openProblemText(problem: FileProblem): string {
     case 'network':
       return 'The download broke off. Check your internet connection and try again.';
     case 'flood':
-      return `Telegram asks to wait ${waitText(problem.waitSeconds)} before My Cloud downloads this file.`;
+      return `Telegram asks to wait ${waitText(problem.waitSeconds)} before Cloud downloads this file.`;
     case 'not-found':
       return 'This file is no longer in your Saved Messages.';
     case 'folder-denied':
-      return 'My Cloud can’t save files without access to your memori folder. Choose the folder again to open files.';
+      return 'Cloud can’t save files without access to your memori folder. Choose the folder again to open files.';
     case 'folder-failed':
-      return 'My Cloud couldn’t write the file to your memori folder. The disk may be full, or the folder was moved or is read-only.';
+      return 'Cloud couldn’t write the file to your memori folder. The disk may be full, or the folder was moved or is read-only.';
     case 'too-large':
       return `This file is larger than ${formatSize(problem.maxBytes)}, too large to save in this browser. To open it, use Chrome or Edge on a computer.`;
     case 'no-folder':
@@ -317,7 +317,7 @@ export const UPLOAD = {
   placed: (folder: string) => `Sent to your Saved Messages, in ${folder}.`,
   /** A file uploaded in a folder, sent but not put in it: the folder gone, or Telegram's failure. */
   notPlaced: (folder: string) =>
-    `Sent to your Saved Messages, but My Cloud couldn’t put it in ${folder}, so it’s at the top level. Use Move to to put it there.`,
+    `Sent to your Saved Messages, but Cloud couldn’t put it in ${folder}, so it’s at the top level. Use Move to to put it there.`,
   /** The line beside *Upload files* while a folder is open: what is uploaded goes into it. */
   intoFolder: (folder: string) => `Files you upload or drop here go into ${folder}.`,
   cancelled: 'Cancelled. Nothing was sent.',
@@ -334,7 +334,7 @@ export const UPLOAD = {
    * Asked before a link to another page of the site is followed while a file is sent or waits; *OK* leaves, *Cancel*
    * stays. The browser's own question, on a reload or a close, has the browser's words: no page can set them.
    */
-  leave: 'Leave My Cloud? The files still on their way to your Saved Messages won’t be sent.',
+  leave: 'Leave Cloud? The files still on their way to your Saved Messages won’t be sent.',
 } as const;
 
 /** Why a file was refused before a byte of it was sent (#701), and what the person can do instead. */
@@ -357,7 +357,7 @@ export function uploadFailureText(failure: UploadItemFailure): string {
     case 'network':
       return 'The upload broke off. Check your internet connection and try again. Nothing was sent.';
     case 'flood':
-      return `Telegram asks to wait ${waitText(failure.waitSeconds)} before My Cloud sends this file. Nothing was sent; try again after that.`;
+      return `Telegram asks to wait ${waitText(failure.waitSeconds)} before Cloud sends this file. Nothing was sent; try again after that.`;
     case 'refused':
       return 'Telegram refused this file, so it wasn’t sent.';
     case 'unreadable':
@@ -382,7 +382,7 @@ export const FOLDERS = {
   delete: 'Delete',
   /** The way back from a folder (a breadcrumb), and its landmark's name. */
   allFiles: 'All files',
-  where: 'Where you are in My Cloud',
+  where: 'Where you are in Cloud',
   empty: 'This folder is empty. Put files in it with Move to, or upload files while it is open.',
   end: 'That’s all the files in this folder.',
   /** The top level when every file read so far is in a folder. */
@@ -396,10 +396,10 @@ export const FOLDERS = {
   newer:
     'Your folders were changed by a newer version of Xomoni, so this page can’t show or change them. Reload the page to see them.',
   loadNetwork:
-    'My Cloud couldn’t read your folders from Telegram, so every file is listed below. Check your internet connection and try again.',
+    'Cloud couldn’t read your folders from Telegram, so every file is listed below. Check your internet connection and try again.',
   loadFlood: (seconds: number) =>
-    `Telegram asks to wait ${waitText(seconds)} before My Cloud reads your folders. Until then, every file is listed below.`,
-  loadRefused: 'Telegram refused My Cloud’s folder file, so every file is listed below. Try again later.',
+    `Telegram asks to wait ${waitText(seconds)} before Cloud reads your folders. Until then, every file is listed below.`,
+  loadRefused: 'Telegram refused Cloud’s folder file, so every file is listed below. Try again later.',
   retry: 'Try again',
   /** The live region inside a folder. */
   listed: (count: number, name: string, end: boolean) =>
@@ -421,7 +421,7 @@ export const FOLDER_DIALOG = {
   deleteText: (count: number) =>
     count === 0
       ? 'The folder is empty. Deleting it deletes no file.'
-      : `Its ${counted(count, 'file')} stay${count === 1 ? 's' : ''} in your Saved Messages and go${count === 1 ? 'es' : ''} back to the top level of My Cloud. Deleting a folder never deletes a file.`,
+      : `Its ${counted(count, 'file')} stay${count === 1 ? 's' : ''} in your Saved Messages and go${count === 1 ? 'es' : ''} back to the top level of Cloud. Deleting a folder never deletes a file.`,
   delete: 'Delete folder',
   deleting: 'Deleting…',
 } as const;
@@ -438,9 +438,9 @@ export function folderProblemText(problem: FolderChangeProblem | 'full'): string
     case 'gone':
       return 'That folder is gone: it was deleted, perhaps on another device.';
     case 'too-many':
-      return `You have ${String(FOLDERS_MAX)} folders, the most My Cloud keeps. Delete one to make another.`;
+      return `You have ${String(FOLDERS_MAX)} folders, the most Cloud keeps. Delete one to make another.`;
     case 'full':
-      return 'My Cloud’s folder file is full. Delete a folder, or move files out of folders, to make room.';
+      return 'Cloud’s folder file is full. Delete a folder, or move files out of folders, to make room.';
   }
 }
 
@@ -450,9 +450,9 @@ export function folderFailureText(problem: FolderIndexProblem): string {
     case 'network':
       return 'Telegram couldn’t be reached. Check your internet connection and try again.';
     case 'flood':
-      return `Telegram asks to wait ${waitText(problem.waitSeconds)} before My Cloud changes your folders. Try again after that.`;
+      return `Telegram asks to wait ${waitText(problem.waitSeconds)} before Cloud changes your folders. Try again after that.`;
     case 'refused':
-      return 'Telegram refused My Cloud’s folder file.';
+      return 'Telegram refused Cloud’s folder file.';
   }
 }
 

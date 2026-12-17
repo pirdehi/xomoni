@@ -11,9 +11,9 @@ import { SiteFooter, SiteHeader } from '@/shared/ui/site-chrome';
 export const metadata: Metadata = { title: 'Your brand tests', robots: { index: false, follow: false } };
 
 /**
- * `/brand/tests`: the four tests, each one's state, date, results and retake (#541), under *My brand*'s My Discovery (#565,
+ * `/brand/tests`: the four tests, each one's state, date, results and retake (#541), under *My brand*'s Discovery (#565,
  * #630), in the dashboard's menus (#544). Before consent, the start page. While the five tests are on, a link to them
- * (#617), and My Discovery leads to them, so this page is marked as one under it.
+ * (#617), and Discovery leads to them, so this page is marked as one under it.
  */
 export default function BrandTestsPage() {
   return (

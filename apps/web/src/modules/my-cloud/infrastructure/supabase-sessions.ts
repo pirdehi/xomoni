@@ -1,5 +1,5 @@
 import 'server-only';
-// My Cloud's sealed rows in Supabase (ADR-0069 §4), always with the person's own session: Row Level Security shows and
+// Cloud's sealed rows in Supabase (ADR-0069 §4), always with the person's own session: Row Level Security shows and
 // changes only their own row of `my_cloud_sessions`, whose owner is the database's `auth.uid()` (a column default no
 // grant lets a client set), so nothing here names a person. `my_cloud_take_unlock()` counts the caller's unlocks
 // atomically. Every Supabase error is thrown, never read as "no row", so a failure can't look like a missing session.

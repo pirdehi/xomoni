@@ -22,7 +22,7 @@ function cloudWith(text: string | null) {
   return cloud;
 }
 
-/** A cloud whose Saved Messages hold `index` as My Cloud's folder index, in message 700. */
+/** A cloud whose Saved Messages hold `index` as Cloud's folder index, in message 700. */
 const cloudWithIndex = (index: FolderIndex) => cloudWith(writeFolderIndex(index));
 
 /** A file in Saved Messages, message `id`. */
@@ -38,7 +38,7 @@ function file(id: number): CloudFile {
 }
 
 describe('loading the folders (#702)', () => {
-  it('reads My Cloud’s index, and keeps its message as the one a change replaces', async () => {
+  it('reads Cloud’s index, and keeps its message as the one a change replaces', async () => {
     const cloud = cloudWithIndex({ folders: [INVOICES] });
     expect(await loadFolders(cloud)).toEqual({ kind: 'ready', index: { folders: [INVOICES] }, replaces: 700 });
   });
@@ -47,7 +47,7 @@ describe('loading the folders (#702)', () => {
     expect(await loadFolders(fakeCloud())).toEqual({ kind: 'ready', index: EMPTY_FOLDER_INDEX, replaces: null });
   });
 
-  it('reads a file of that name that isn’t My Cloud’s as no folder, so it is never replaced', async () => {
+  it('reads a file of that name that isn’t Cloud’s as no folder, so it is never replaced', async () => {
     for (const text of [
       JSON.stringify({ app: 'someone-else', version: 1, folders: [] }),
       '{"notes": "my own json"}',
@@ -67,7 +67,7 @@ describe('loading the folders (#702)', () => {
     expect(await loadFolders(cloudWith(newer))).toEqual({ kind: 'newer' });
   });
 
-  it('steps past a file of that name that isn’t My Cloud’s, newer than the index, which it never replaces', async () => {
+  it('steps past a file of that name that isn’t Cloud’s, newer than the index, which it never replaces', async () => {
     const cloud = fakeCloud();
     // Forwarded from someone else, after the person's own index: it must not hide their folders.
     savedIn(cloud).index = { id: 900, text: '{"app":"someone-else"}' };
@@ -99,7 +99,7 @@ describe('loading the folders (#702)', () => {
     expect(cloud.saveFolderIndex).not.toHaveBeenCalled();
   });
 
-  it(`reads at most ${String(FOLDER_INDEX_CANDIDATES)} files of that name: none of them My Cloud’s is no folder`, async () => {
+  it(`reads at most ${String(FOLDER_INDEX_CANDIDATES)} files of that name: none of them Cloud’s is no folder`, async () => {
     const cloud = fakeCloud();
     const foreign = Array.from({ length: FOLDER_INDEX_CANDIDATES }, (_, at) => ({
       id: 990 - at,

@@ -1,10 +1,10 @@
 ---
 task: 702
-title: 'My Cloud: folders, kept in Telegram'
+title: 'Cloud: folders, kept in Telegram'
 crud: create, read, update, delete
 ---
 
-# My Cloud: folders, kept in Telegram
+# Cloud: folders, kept in Telegram
 
 The person keeps their files in folders, as the founder asked (#702, [ADR-0069](../adr/0069-my-cloud-telegram-saved-messages-in-the-browser-behind-two-locks.md) §6).
 
@@ -76,7 +76,7 @@ npm run test:e2e -w @xomoni/web -- --grep @task-702
 
 ## S702-07 · happy · update
 
-- Given My Cloud open in two tabs
+- Given Cloud open in two tabs
 - When the person makes a folder in one tab and then, in the other, moves a file into a folder that tab already showed
 - Then the index holds both changes, and after a reload both tabs show both
 - Test: apps/web/e2e/my-cloud-folders.spec.ts
@@ -105,7 +105,7 @@ npm run test:e2e -w @xomoni/web -- --grep @task-702
 ## S702-11 · invalid · update
 
 - Given an index written by a newer version of Xomoni
-- When the person opens My Cloud
+- When the person opens Cloud
 - Then the page says the folders were changed by a newer Xomoni and to reload the page, no folder control changes anything, and the index is left as it was
 - Test: apps/web/e2e/my-cloud-folders.spec.ts
 
@@ -119,7 +119,7 @@ npm run test:e2e -w @xomoni/web -- --grep @task-702
 ## S702-13 · error · read
 
 - Given a connected person with folders
-- When Telegram asks My Cloud to wait longer than a minute as the folders load
+- When Telegram asks Cloud to wait longer than a minute as the folders load
 - Then the files are still listed, the folders say how long to wait and offer *Try again*, and trying again shows them
 - Test: apps/web/e2e/my-cloud-folders.spec.ts
 
@@ -127,20 +127,20 @@ npm run test:e2e -w @xomoni/web -- --grep @task-702
 
 - Given a folder being deleted
 - When the session is ended from Telegram (Settings › Devices)
-- Then My Cloud says the connection ended and offers to connect again, and the index is as it was
+- Then Cloud says the connection ended and offers to connect again, and the index is as it was
 - Test: apps/web/e2e/my-cloud-folders.spec.ts
 
 ## S702-15 · security · read
 
-- Given a file in Saved Messages named `xomoni-my-cloud.json` that isn't My Cloud's (other JSON, or not JSON)
-- When the person opens My Cloud and makes a folder
+- Given a file in Saved Messages named `xomoni-my-cloud.json` that isn't Cloud's (other JSON, or not JSON)
+- When the person opens Cloud and makes a folder
 - Then the file is never read as folders, written over or deleted, and the new folder is kept in a new index
 - Test: apps/web/e2e/my-cloud-folders.spec.ts
 
 ## S702-16 · security · read
 
 - Given an index whose folder name holds markup with a script (`<img src=x onerror=…>`)
-- When the person opens My Cloud
+- When the person opens Cloud
 - Then the name is shown as plain text, and no script runs
 - Test: apps/web/e2e/my-cloud-folders.spec.ts
 
@@ -154,7 +154,7 @@ npm run test:e2e -w @xomoni/web -- --grep @task-702
 ## S702-18 · empty · read
 
 - Given a connected person with no folder
-- When they look at My Cloud
+- When they look at Cloud
 - Then it offers *New folder*, the files are listed as before, and no *Move to* shows until there is a folder
 - Test: apps/web/e2e/my-cloud-folders.spec.ts
 
@@ -196,13 +196,13 @@ npm run test:e2e -w @xomoni/web -- --grep @task-702
 ## S702-24 · browser · read
 
 - Given folders made in one browser
-- When the person unlocks My Cloud in another browser
+- When the person unlocks Cloud in another browser
 - Then the same folders hold the same files there, as the index is in their Saved Messages
 - Test: apps/web/e2e/my-cloud-folders.spec.ts
 
 ## S702-25 · persistence · read
 
 - Given folders made and files moved
-- When the person reloads the page and unlocks My Cloud again
+- When the person reloads the page and unlocks Cloud again
 - Then the folders and what each holds are as they left them
 - Test: apps/web/e2e/my-cloud-folders.spec.ts

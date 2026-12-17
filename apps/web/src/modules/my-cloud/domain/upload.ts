@@ -57,7 +57,7 @@ function cut(text: string, max: number): string {
  * - spaces at either end are trimmed;
  * - at most `UPLOAD_NAME_MAX` characters (code points), cut before an extension of up to 16 characters, which is kept;
  * - `file` when nothing is left.
- * A file named as My Cloud's folder index (`FOLDER_INDEX_NAME`), which the list never shows, is sent as
+ * A file named as Cloud's folder index (`FOLDER_INDEX_NAME`), which the list never shows, is sent as
  * `xomoni-my-cloud (2).json`, so it neither vanishes nor takes the index's place. Characters a computer's file system
  * refuses are kept: they are fine in Telegram, and `diskName` makes them safe when the file is saved again.
  */

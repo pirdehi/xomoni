@@ -1,4 +1,4 @@
-// My Cloud's page as a state machine (ADR-0069, #698): which step the person is on, and what each event moves it to.
+// Cloud's page as a state machine (ADR-0069, #698): which step the person is on, and what each event moves it to.
 // Pure: no React, no browser and no secret. The QR link is public for the minute it lives; the passphrase, the cloud
 // password and the session never enter the state, so nothing that renders or logs it can leak them. Once connected,
 // the state holds the files read so far (#699), what opening one came to (#700): the `memori` folder, the file being
@@ -25,7 +25,7 @@ import type { MemoriState } from '../application/ports';
 export type { SaveProblem, UnlockProblem } from '../application/connect';
 
 /**
- * Why the unlock form says its passphrase didn't open My Cloud: an `UnlockProblem` the person can act on there, or the
+ * Why the unlock form says its passphrase didn't open Cloud: an `UnlockProblem` the person can act on there, or the
  * page's Telegram client not loading. `none` and `ended` aren't among them: they go back to the introduction.
  */
 export type UnlockFormProblem = Exclude<UnlockProblem, 'none' | 'ended'> | 'load-failed';
@@ -39,7 +39,7 @@ export type UnlockFormProblem = Exclude<UnlockProblem, 'none' | 'ended'> | 'load
  *   Telegram's Devices;
  * - `sign-in-failed`: the QR sign-in stopped (Telegram refused, or the network went);
  * - `load-failed`: the page couldn't load its Telegram client;
- * - `locked`: the person locked My Cloud in this browser.
+ * - `locked`: the person locked Cloud in this browser.
  */
 export type MyCloudNotice =
   'ended' | 'disconnected' | 'disconnected-here' | 'sign-in-failed' | 'load-failed' | 'locked';
@@ -360,9 +360,9 @@ export function uploadPercent(item: UploadItem): number {
 
 /** One step of the page. `busy` is true while the step waits on Telegram, the lock or the server. */
 export type MyCloudView =
-  /** The server has no Telegram app or seal key: My Cloud isn't available yet. */
+  /** The server has no Telegram app or seal key: Cloud isn't available yet. */
   | { step: 'unavailable' }
-  /** Nothing kept: what My Cloud is, and *Connect Telegram*. */
+  /** Nothing kept: what Cloud is, and *Connect Telegram*. */
   | { step: 'intro'; notice: MyCloudNotice | null }
   /** Signing in: the QR code to scan, once Telegram gave one (`link` null until then). */
   | { step: 'qr'; link: string | null }
@@ -427,7 +427,7 @@ export type MyCloudEvent =
   | { type: 'unlocked' }
   /** The kept session didn't open. */
   | { type: 'unlock-failed'; problem: UnlockProblem | 'load-failed' }
-  /** The person locked My Cloud: the connection is closed, the session stays kept. */
+  /** The person locked Cloud: the connection is closed, the session stays kept. */
   | { type: 'lock' }
   /** Disconnecting (or deleting the sealed copy again) started. */
   | { type: 'disconnect-start' }

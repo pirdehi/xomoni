@@ -1,7 +1,7 @@
 import 'server-only';
-// The work of My Cloud's Server Actions (ADR-0069 §4, §5), with what they need from the request injected so tests run
+// The work of Cloud's Server Actions (ADR-0069 §4, §5), with what they need from the request injected so tests run
 // without Next.js: the brand book's switch and the signed-in person (the brand module's own checks, ADR-0069 §13),
-// My Cloud's settings, and the store on the person's own Supabase session. `actions.ts` only calls these. Nothing here
+// Cloud's settings, and the store on the person's own Supabase session. `actions.ts` only calls these. Nothing here
 // logs an envelope or a sealed value: a failure logs the action and the adapter's error, which carries neither.
 import { notFound } from 'next/navigation';
 import { brandDeps } from '@/modules/brand/server/access';
@@ -61,7 +61,7 @@ type Gate = { ok: true; userId: string; keys: SealKeys } | { ok: false; error: '
 
 /**
  * The checks before keeping or opening a session, in the brand pages' order: the site's 404 while the brand book is
- * off for this request; then signed in (`unauthenticated` otherwise); then My Cloud configured, with a seal key
+ * off for this request; then signed in (`unauthenticated` otherwise); then Cloud configured, with a seal key
  * (`unavailable` otherwise).
  */
 async function gate(deps: MyCloudDeps): Promise<Gate> {
@@ -101,7 +101,7 @@ export async function openMyCloudSessionWork(deps: MyCloudDeps = myCloudDeps): P
 }
 
 /**
- * Deletes the person's stored session. Only signed in is checked: neither the brand book's switch nor My Cloud's
+ * Deletes the person's stored session. Only signed in is checked: neither the brand book's switch nor Cloud's
  * settings, so a person can always remove what Xomoni keeps, as *Delete my brand data* can.
  */
 export async function forgetMyCloudSessionWork(deps: MyCloudDeps = myCloudDeps): Promise<ForgetMyCloudSessionResult> {

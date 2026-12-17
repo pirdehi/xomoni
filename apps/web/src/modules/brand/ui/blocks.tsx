@@ -1,7 +1,7 @@
 'use client';
 
 // The brand book's read-only renderer (#545): blocks, sections and whole documents (a book's version, an analysis),
-// for the super-admin's console now and the person's own My Brand Book later. Every text is a React text node, so
+// for the super-admin's console now and the person's own Brand Book later. Every text is a React text node, so
 // nothing stored is ever parsed as HTML and the site's Trusted Types policy is never asked (ADR-0014); a colour reaches
 // a style only once it is #RRGGBB. A palette shows its contrast check under it, and a typography block its two fonts
 // as specimens drawn in themselves (#566), each font only one of the list, self-hosted.

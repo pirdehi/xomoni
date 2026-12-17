@@ -1,6 +1,6 @@
 // The person's brand in the dashboard's menus (#544, #565, #630): while the brand book is on, the menu opens with the
-// journey, then the *My brand* group (My Brand Book, My Discovery, My Analyses, My Calendar, My Content
-// and My Cloud, Calendar and Content coming), and the phone's bottom bar holds the roadmap, the brand book, the tests
+// journey, then the *My brand* group (Brand Book, Discovery, Analysis, Calendar, Content
+// and Cloud, Calendar and Content coming), and the phone's bottom bar holds the roadmap, the brand book, the tests
 // and the analyses. The dashboard imports them from here, so the brand's own names stay in this module. Where each place leads
 // is the domain's (`brandMenu`), for the server's switches; a place whose page this build lacks is never a link. The
 // channels coming in the dashboard's *My Channels* group (#676), LinkedIn and Instagram, come from here too, as their
@@ -59,7 +59,7 @@ export interface BrandPlaces {
   readonly guides: readonly BrandPlace[];
   /** The *My brand* group, in the founder's order. */
   readonly places: readonly BrandPlace[];
-  /** The phone's bottom bar, before *More*: Roadmap, My Brand Book, My Discovery and My Analyses. */
+  /** The phone's bottom bar, before *More*: Roadmap, Brand Book, Discovery and Analysis. */
   readonly phoneBar: readonly BrandPlace[];
   /** LinkedIn and Instagram, marked *Soon*, last in the dashboard's *My Channels* group (#676). */
   readonly channels: readonly ChannelPlace[];

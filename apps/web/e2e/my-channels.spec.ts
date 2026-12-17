@@ -46,7 +46,7 @@ async function expectFoldDefaults(page: Page): Promise<void> {
   await expect(fold(page, 'My Channels')).toHaveAttribute('aria-expanded', 'false');
   await expect(xButton(page)).toHaveCount(0);
   for (const name of [/^Report/, 'Overview', /^LinkedIn/]) await expect(place(page, name)).toHaveCount(0);
-  await expect(place(page, 'My Brand Book')).toBeVisible();
+  await expect(place(page, 'Brand Book')).toBeVisible();
 }
 
 /** The Report link of the sidebar, named with its hint, All channels. */
@@ -74,12 +74,12 @@ const X_PLACES = [
 const BRAND_LINKS = [
   'Journey',
   'Brand coach',
-  'My Brand Book',
-  'My Discovery',
-  'My Analyses',
-  'My CalendarComing',
-  'My ContentComing',
-  'My Cloud',
+  'Brand Book',
+  'Discovery',
+  'Analysis',
+  'CalendarComing',
+  'ContentComing',
+  'Cloud',
 ];
 
 /** The not-found page's words. */
@@ -295,10 +295,10 @@ test.describe('My Channels (#676)', { tag: ['@task-676'] }, () => {
       await expect(page.getByRole('heading', { level: 1, name: 'LinkedIn' })).toBeVisible();
       // The server draws every tab's defaults, even on a page My Channels holds.
       await expectFoldDefaults(page);
-      await place(page, /^My Content/).click();
+      await place(page, /^Content\s*Coming/).click();
       await expect(page).toHaveURL(/\/brand\/content$/);
-      await expect(page.getByRole('heading', { level: 1, name: 'My Content' })).toBeVisible();
-      await expect(place(page, /^My Content/)).toHaveAttribute('aria-current', 'page');
+      await expect(page.getByRole('heading', { level: 1, name: 'Content' })).toBeVisible();
+      await expect(place(page, /^Content\s*Coming/)).toHaveAttribute('aria-current', 'page');
     });
   });
 
@@ -568,7 +568,7 @@ test.describe('My Channels (#676)', { tag: ['@task-676'] }, () => {
     // My brand folds the same way.
     await fold(page, 'My brand').click();
     await expect(fold(page, 'My brand')).toHaveAttribute('aria-expanded', 'false');
-    await expect(place(page, 'My Brand Book')).toHaveCount(0);
+    await expect(place(page, 'Brand Book')).toHaveCount(0);
     // The choice holds on the next page, followed from the menu, on a brand page opened at its address, and after a
     // reload.
     await place(page, 'Audience').click();

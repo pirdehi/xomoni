@@ -1,8 +1,8 @@
-// How My Cloud reaches Telegram, from the server's environment (ADR-0069 §11, §12, `apps/web/.env.example`). Pure:
-// the caller reads the environment. Missing settings make My Cloud unavailable, never break the build. The fake
+// How Cloud reaches Telegram, from the server's environment (ADR-0069 §11, §12, `apps/web/.env.example`). Pure:
+// the caller reads the environment. Missing settings make Cloud unavailable, never break the build. The fake
 // Telegram is taken only together with the end-to-end tests' own switch, and never on Vercel's production.
 
-/** The variables My Cloud reads, by name; each is documented in `apps/web/.env.example`. */
+/** The variables Cloud reads, by name; each is documented in `apps/web/.env.example`. */
 export interface MyCloudEnv {
   MY_CLOUD_TELEGRAM_API_ID?: string;
   MY_CLOUD_TELEGRAM_API_HASH?: string;
@@ -44,7 +44,7 @@ function fakeAllowed(env: MyCloudEnv): boolean {
 /**
  * Reads `MY_CLOUD_SEAL_KEY`: comma-separated `<version>:<base64 of 32 bytes>`, the first the current one, e.g.
  * `2:…,1:…` while rows sealed with key 1 remain. Null when unset or when any entry is malformed or repeated, so a
- * typo makes My Cloud unavailable rather than sealing with a wrong key.
+ * typo makes Cloud unavailable rather than sealing with a wrong key.
  */
 export function sealKeys(env: MyCloudEnv): SealKeys | null {
   const raw = env.MY_CLOUD_SEAL_KEY?.trim();

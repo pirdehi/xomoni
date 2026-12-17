@@ -190,12 +190,12 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
     expect(links).toHaveLength(BRAND_LINKS + 1 + X_LABELS.length + 2 + 3);
     expect(links.slice(0, BRAND_LINKS).map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['Journey', '/brand'],
-      ['My Brand Book', '/brand/book'],
-      ['My Discovery', '/brand/tests'],
-      ['My Analyses', '/brand/analyses'],
-      ['My CalendarComing', '/brand/calendar'],
-      ['My ContentComing', '/brand/content'],
-      ['My Cloud', '/brand/cloud'],
+      ['Brand Book', '/brand/book'],
+      ['Discovery', '/brand/tests'],
+      ['Analysis', '/brand/analyses'],
+      ['CalendarComing', '/brand/calendar'],
+      ['ContentComing', '/brand/content'],
+      ['Cloud', '/brand/cloud'],
     ]);
     // My brand's six sit under its heading, in the founder's order.
     const group = foldList('My brand');
@@ -203,7 +203,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
       within(group)
         .getAllByRole('listitem')
         .map((item) => item.textContent),
-    ).toEqual(['My Brand Book', 'My Discovery', 'My Analyses', 'My CalendarComing', 'My ContentComing', 'My Cloud']);
+    ).toEqual(['Brand Book', 'Discovery', 'Analysis', 'CalendarComing', 'ContentComing', 'Cloud']);
     expect(links.at(-3)).toHaveTextContent('Browsers');
     expect(links.at(-2)).toHaveTextContent('Settings');
     expect(links.at(-1)).toHaveTextContent('Your account');
@@ -263,7 +263,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
     );
     await userEvent.click(fold('My brand'));
     expect(fold('My brand')).toHaveAttribute('aria-expanded', 'false');
-    expect(within(sidebar()).queryByRole('link', { name: 'My Brand Book' })).not.toBeInTheDocument();
+    expect(within(sidebar()).queryByRole('link', { name: 'Brand Book' })).not.toBeInTheDocument();
     const holding = fold('My brand').className;
     rerender(
       <DashboardLayout current={{ brand: 'roadmap' }} brandBook>
@@ -407,7 +407,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
     expect(xButton()).toHaveAttribute('aria-expanded', 'true');
   });
 
-  it('marks only LinkedIn and Instagram Soon, and My Calendar and My Content Coming, all linked to their pages', async () => {
+  it('marks only LinkedIn and Instagram Soon, and Calendar and Content Coming, all linked to their pages', async () => {
     renderFrame('overview', '', ['ada'], true, true);
     await openChannels();
     const soon = within(sidebar())
@@ -421,9 +421,9 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
       .getAllByText('Coming')
       .map((badge) => badge.closest('a'));
     expect(coming.map((link) => link?.getAttribute('href'))).toEqual(['/brand/calendar', '/brand/content']);
-    expect(within(sidebar()).getByRole('link', { name: 'My Calendar Coming' })).toBeInTheDocument();
-    // My Cloud is open since #698: a link to its page that loads it as a new document, for its own policy.
-    expect(within(sidebar()).getByRole('link', { name: 'My Cloud' })).toHaveAttribute('href', '/brand/cloud');
+    expect(within(sidebar()).getByRole('link', { name: 'Calendar Coming' })).toBeInTheDocument();
+    // Cloud is open since #698: a link to its page that loads it as a new document, for its own policy.
+    expect(within(sidebar()).getByRole('link', { name: 'Cloud' })).toHaveAttribute('href', '/brand/cloud');
     expect(
       within(sidebar())
         .getAllByRole('link')
@@ -477,7 +477,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
     ).toEqual(['Audience', 'Content', 'Engagement', 'Reach']);
   });
 
-  it('leads My Discovery to the five tests while the server says BRAND_TESTS_V2 is on', () => {
+  it('leads Discovery to the five tests while the server says BRAND_TESTS_V2 is on', () => {
     setLocation('/dashboard');
     render(
       <BrandMenuProvider switches={{ testsV2: true }}>
@@ -486,11 +486,11 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
         </DashboardLayout>
       </BrandMenuProvider>,
     );
-    expect(within(sidebar()).getByRole('link', { name: 'My Discovery' })).toHaveAttribute('href', '/brand/tests/v2');
-    expect(within(bar()).getByRole('link', { name: 'My Discovery' })).toHaveAttribute('href', '/brand/tests/v2');
+    expect(within(sidebar()).getByRole('link', { name: 'Discovery' })).toHaveAttribute('href', '/brand/tests/v2');
+    expect(within(bar()).getByRole('link', { name: 'Discovery' })).toHaveAttribute('href', '/brand/tests/v2');
   });
 
-  it('gives a phone Roadmap, My Brand Book, My Discovery, My Analyses and More, with the rest in More by group', async () => {
+  it('gives a phone Roadmap, Brand Book, Discovery, Analysis and More, with the rest in More by group', async () => {
     renderFrame('audience', 'period=7d', ['ada'], true, true);
 
     expect(
@@ -499,9 +499,9 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
         .map((l) => [l.textContent, l.getAttribute('href')]),
     ).toEqual([
       ['Journey', '/brand'],
-      ['My Brand Book', '/brand/book'],
-      ['My Discovery', '/brand/tests'],
-      ['My Analyses', '/brand/analyses'],
+      ['Brand Book', '/brand/book'],
+      ['Discovery', '/brand/tests'],
+      ['Analysis', '/brand/analyses'],
     ]);
     await userEvent.click(within(bar()).getByRole('button', { name: 'More' }));
     // X is closed in More as in the sidebar, whose fold it shares, until the person opens it.
@@ -510,9 +510,9 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
     await userEvent.click(x);
     const items = await screen.findAllByRole('menuitem');
     expect(items.map((item) => item.textContent)).toEqual([
-      'My CalendarComing',
-      'My ContentComing',
-      'My Cloud',
+      'CalendarComing',
+      'ContentComing',
+      'Cloud',
       'ReportAll channels',
       'X',
       ...X_LABELS,
@@ -522,8 +522,8 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
       'Settings',
       'Your account',
     ]);
-    // More's items are plain anchors, so My Cloud loads as a new document there too, for its own policy (#698).
-    const cloud = items.find((item) => item.textContent === 'My Cloud');
+    // More's items are plain anchors, so Cloud loads as a new document there too, for its own policy (#698).
+    const cloud = items.find((item) => item.textContent === 'Cloud');
     expect(cloud?.tagName).toBe('A');
     expect(cloud).toHaveAttribute('href', '/brand/cloud');
     expect(items.find((item) => item.textContent === 'Audience')).toHaveAttribute(
@@ -568,7 +568,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
 
   it('is nowhere while the brand book is off: the menus exactly as before, Reports and all', () => {
     renderFrame('reports');
-    for (const word of ['My brand', 'Journey', 'My Channels', 'Your account', 'My Discovery', 'Coming'])
+    for (const word of ['My brand', 'Journey', 'My Channels', 'Your account', 'Discovery', 'Coming'])
       expect(screen.queryByText(word)).not.toBeInTheDocument();
     for (const word of ['LinkedIn', 'Instagram', 'All channels'])
       expect(screen.queryByText(word)).not.toBeInTheDocument();
@@ -598,21 +598,21 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
       '/dashboard/activity',
     );
     expect(within(bar()).getByRole('link', { name: 'Journey' })).toHaveAttribute('aria-current', 'page');
-    expect(within(bar()).getByRole('link', { name: 'My Brand Book' })).not.toHaveAttribute('aria-current');
+    expect(within(bar()).getByRole('link', { name: 'Brand Book' })).not.toHaveAttribute('aria-current');
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
-  it('marks the place of a page under it, such as a test’s result under My Analyses, as current but not the page', () => {
+  it('marks the place of a page under it, such as a test’s result under Analysis, as current but not the page', () => {
     setLocation('/brand/tests/x/results');
     render(
       <DashboardLayout current={{ brand: 'analyses', within: true }} brandBook>
         <h1>Result</h1>
       </DashboardLayout>,
     );
-    expect(within(sidebar()).getByRole('link', { name: 'My Analyses' })).toHaveAttribute('aria-current', 'true');
+    expect(within(sidebar()).getByRole('link', { name: 'Analysis' })).toHaveAttribute('aria-current', 'true');
     expect(within(sidebar()).queryByRole('link', { current: 'page' })).not.toBeInTheDocument();
-    expect(within(bar()).getByRole('link', { name: 'My Analyses' })).toHaveAttribute('aria-current', 'true');
+    expect(within(bar()).getByRole('link', { name: 'Analysis' })).toHaveAttribute('aria-current', 'true');
     expect(bar().querySelectorAll('[aria-current]')).toHaveLength(1);
   });
 
@@ -620,16 +620,16 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
     setLocation('/brand/content');
     render(
       <DashboardLayout current={{ brand: 'content' }} brandBook>
-        <h1>My Content</h1>
+        <h1>Content</h1>
       </DashboardLayout>,
     );
-    expect(within(sidebar()).getByRole('link', { current: 'page' })).toHaveTextContent('My Content');
+    expect(within(sidebar()).getByRole('link', { current: 'page' })).toHaveTextContent('Content');
     // Not in the bar: More is the way to it, so More is marked, and the bar's links are not.
     expect(bar().querySelectorAll('[aria-current]')).toHaveLength(0);
     await userEvent.click(within(bar()).getByRole('button', { name: 'More' }));
     const current = (await screen.findAllByRole('menuitem')).filter((item) => item.hasAttribute('aria-current'));
     expect(current.map((item) => [item.textContent, item.getAttribute('aria-current')])).toEqual([
-      ['My ContentComing', 'page'],
+      ['ContentComing', 'page'],
     ]);
   });
 });

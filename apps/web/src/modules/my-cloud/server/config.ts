@@ -1,5 +1,5 @@
 import 'server-only';
-// My Cloud's settings from the server's environment (ADR-0069 §11, §12, `apps/web/.env.example`): how the page reaches
+// Cloud's settings from the server's environment (ADR-0069 §11, §12, `apps/web/.env.example`): how the page reaches
 // Telegram, and the keys of the server's lock. None of the variables is `NEXT_PUBLIC_`; the seal key never leaves the
 // server, and only `currentMyCloudConnection()`'s answer (Xomoni's own app id and hash, or the fake) goes to the page.
 import {
@@ -34,7 +34,7 @@ export function currentMyCloudConnection(env: MyCloudEnv = myCloudEnv()): MyClou
 }
 
 /**
- * The server's lock keys now, or null when My Cloud can't seal: `MY_CLOUD_SEAL_KEY` when it is set and well formed;
+ * The server's lock keys now, or null when Cloud can't seal: `MY_CLOUD_SEAL_KEY` when it is set and well formed;
  * with the fake Telegram on and no key set, `E2E_FAKE_SEAL_KEY`. A malformed key is never replaced by the test key.
  */
 export function currentSealKeys(env: MyCloudEnv = myCloudEnv()): SealKeys | null {

@@ -33,7 +33,7 @@ import {
   keptInBrowser,
 } from './support/my-cloud';
 
-// My Cloud: connect Telegram behind two locks (#698, docs/scenarios/698-my-cloud-connect.md, ADR-0069), against the
+// Cloud: connect Telegram behind two locks (#698, docs/scenarios/698-my-cloud-connect.md, ADR-0069), against the
 // local stack, with the in-memory Telegram that XOMONI_E2E_FAKE_TELEGRAM=1 selects (e2e/support/site-env.ts): no test
 // reaches Telegram. A test steers the fake through `window.__xomoniFakeTelegram`
 // (`modules/my-cloud/infrastructure/fake-telegram.ts`): `scan: 'manual'` keeps the QR code up until `scanNow()`, and
@@ -45,12 +45,12 @@ import {
 const CLOUD_PASSWORD = 'cloud-pass';
 const CLOUD_HINT = 'the fake hint';
 
-test.describe('My Cloud: connect Telegram behind two locks (#698)', { tag: ['@task-698'] }, () => {
+test.describe('Cloud: connect Telegram behind two locks (#698)', { tag: ['@task-698'] }, () => {
   test('S698-01 connecting by QR code and a passphrase saves one sealed row, holding neither', async ({ page }) => {
     const { id } = await person(page, 'create');
     expect(await rowOf(id)).toBeNull();
     await connect(page);
-    await expect(page.getByRole('main')).toContainText('My Cloud is connected to your Telegram Saved Messages');
+    await expect(page.getByRole('main')).toContainText('Cloud is connected to your Telegram Saved Messages');
     const row = await rowOf(id);
     expect(row).not.toBeNull();
     expect(row?.key_version).toBe(1);
@@ -61,7 +61,7 @@ test.describe('My Cloud: connect Telegram behind two locks (#698)', { tag: ['@ta
     expect(all).toHaveLength(1);
   });
 
-  test('S698-02 after a reload, the passphrase opens My Cloud again with no new QR code', async ({ page }) => {
+  test('S698-02 after a reload, the passphrase opens Cloud again with no new QR code', async ({ page }) => {
     await person(page, 'read');
     await connect(page);
     const issued = (await fakeMemory(page)).issued;
@@ -112,7 +112,7 @@ test.describe('My Cloud: connect Telegram behind two locks (#698)', { tag: ['@ta
     await connect(page);
     expect(await rowOf(id)).not.toBeNull();
     await page.getByRole('button', { name: 'Disconnect', exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: 'Disconnect My Cloud?' });
+    const dialog = page.getByRole('dialog', { name: 'Disconnect Cloud?' });
     await dialog.getByRole('button', { name: 'Disconnect', exact: true }).click();
     await expect(intro(page)).toBeVisible();
     await expect(page.getByRole('main')).toContainText('Disconnected. Telegram ended Xomoni’s session');
@@ -180,7 +180,7 @@ test.describe('My Cloud: connect Telegram behind two locks (#698)', { tag: ['@ta
     await startConnect(page);
     await choosePassphrase(page, PASSPHRASE);
     await expect(alert(page)).toHaveText(
-      'My Cloud couldn’t save your connection. Check your internet connection and try again.',
+      'Cloud couldn’t save your connection. Check your internet connection and try again.',
     );
     await expect(passphraseStep(page)).toBeVisible();
     expect(await rowOf(id)).toBeNull();
@@ -245,10 +245,10 @@ test.describe('My Cloud: connect Telegram behind two locks (#698)', { tag: ['@ta
     await other.close();
   });
 
-  test('S698-14 a visitor is sent to sign in, and sees nothing of My Cloud', async ({ page }) => {
+  test('S698-14 a visitor is sent to sign in, and sees nothing of Cloud', async ({ page }) => {
     await page.goto('/brand/cloud');
     await expect(page).toHaveURL(/\/login\?next=%2Fbrand%2Fcloud$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'My Cloud' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1, name: 'Cloud' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Connect Telegram', exact: true })).toHaveCount(0);
   });
 
@@ -271,7 +271,7 @@ test.describe('My Cloud: connect Telegram behind two locks (#698)', { tag: ['@ta
     await page.reload();
     await unlock(page, PASSPHRASE);
     await expect(alert(page)).toHaveText(
-      'My Cloud was unlocked 10 times in the last hour, the most it allows. Try again later.',
+      'Cloud was unlocked 10 times in the last hour, the most it allows. Try again later.',
     );
     await expect(connected(page)).toHaveCount(0);
     expect(answers.join('\n')).toContain('rate-limited');
@@ -306,7 +306,7 @@ test.describe('My Cloud: connect Telegram behind two locks (#698)', { tag: ['@ta
     expect(bodies.some((body) => body.includes('iterations') && body.includes('salt'))).toBe(true);
   });
 
-  test('S698-17 only My Cloud’s policy lets the page reach Telegram and run WebAssembly; both keep Trusted Types', async ({
+  test('S698-17 only Cloud’s policy lets the page reach Telegram and run WebAssembly; both keep Trusted Types', async ({
     page,
   }) => {
     await existingAccount(page, 'cloud-csp');
@@ -332,7 +332,7 @@ test.describe('My Cloud: connect Telegram behind two locks (#698)', { tag: ['@ta
     await failServerActions(page, () => offline);
     await page.getByRole('button', { name: 'Disconnect', exact: true }).click();
     await page
-      .getByRole('dialog', { name: 'Disconnect My Cloud?' })
+      .getByRole('dialog', { name: 'Disconnect Cloud?' })
       .getByRole('button', { name: 'Disconnect', exact: true })
       .click();
     await expect(heading(page, 'Couldn’t finish disconnecting')).toBeVisible();
@@ -346,7 +346,7 @@ test.describe('My Cloud: connect Telegram behind two locks (#698)', { tag: ['@ta
     expect(await rowOf(id)).toBeNull();
   });
 
-  test('S698-19 never connected: what My Cloud is, what Xomoni keeps, the Telegram API line, and Connect Telegram', async ({
+  test('S698-19 never connected: what Cloud is, what Xomoni keeps, the Telegram API line, and Connect Telegram', async ({
     page,
   }) => {
     await person(page, 'empty');
@@ -355,9 +355,7 @@ test.describe('My Cloud: connect Telegram behind two locks (#698)', { tag: ['@ta
     await expect(keeps).toHaveCount(3);
     await expect(keeps.first()).toContainText('Only your Telegram session, locked twice');
     await expect(keeps.nth(1)).toContainText('Never your files, their names or your messages');
-    await expect(
-      page.getByText('My Cloud uses the Telegram API. Xomoni isn’t affiliated with Telegram.'),
-    ).toBeVisible();
+    await expect(page.getByText('Cloud uses the Telegram API. Xomoni isn’t affiliated with Telegram.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Connect Telegram', exact: true })).toBeVisible();
     await expect(unlockStep(page)).toHaveCount(0);
     await expect(page.getByRole('main').locator('input')).toHaveCount(0);
@@ -391,7 +389,7 @@ test.describe('My Cloud: connect Telegram behind two locks (#698)', { tag: ['@ta
   test('S698-22 cancelling Disconnect, or pressing Escape, stays connected and keeps the row', async ({ page }) => {
     const { id } = await person(page, 'cancel-delete');
     await connect(page);
-    const dialog = page.getByRole('dialog', { name: 'Disconnect My Cloud?' });
+    const dialog = page.getByRole('dialog', { name: 'Disconnect Cloud?' });
     await page.getByRole('button', { name: 'Disconnect', exact: true }).click();
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(dialog).toBeHidden();

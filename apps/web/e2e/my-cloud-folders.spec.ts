@@ -22,7 +22,7 @@ import {
 } from './support/my-cloud';
 import { expect, test } from './support/test';
 
-// My Cloud: folders, kept in Telegram (#702, docs/scenarios/702-my-cloud-folders.md, ADR-0069 §6), against the local
+// Cloud: folders, kept in Telegram (#702, docs/scenarios/702-my-cloud-folders.md, ADR-0069 §6), against the local
 // stack with the in-memory Telegram (XOMONI_E2E_FAKE_TELEGRAM=1). The folders are one small file in the fake's Saved
 // Messages, `xomoni-my-cloud.json`, as in the person's own: a test puts one there (`savedMessages`) and reads back
 // what Saved Messages hold after each change (`savedNow`), the index's text included. Telegram's servers keep Saved
@@ -58,7 +58,7 @@ function doc(id: number, name: string, mime: string, content: Buffer): FakeFileM
   };
 }
 
-/** A document named as the index, message `id`, holding `text`: My Cloud's index, or someone else's file. */
+/** A document named as the index, message `id`, holding `text`: Cloud's index, or someone else's file. */
 function indexFile(id: number, text: string): FakeFileMessage {
   return {
     kind: 'file',
@@ -71,7 +71,7 @@ function indexFile(id: number, text: string): FakeFileMessage {
   };
 }
 
-/** My Cloud's index of `folders`, message `id`, as My Cloud writes it; `version` 2 is a newer Xomoni's. */
+/** Cloud's index of `folders`, message `id`, as Cloud writes it; `version` 2 is a newer Xomoni's. */
 const indexOf = (id: number, folders: StoredFolder[], version = 1) =>
   indexFile(id, JSON.stringify({ app: 'xomoni-my-cloud', version, folders }));
 
@@ -179,7 +179,7 @@ async function settled(page: Page): Promise<void> {
   await expect(page.getByText('Reading your folders…')).toHaveCount(0);
 }
 
-/** A signed-in person on My Cloud with `control`, connected, the files and folders read; their id and email. */
+/** A signed-in person on Cloud with `control`, connected, the files and folders read; their id and email. */
 async function connectedWith(page: Page, label: string, control: FakeControl) {
   const account = await person(page, label, control);
   await connect(page);
@@ -257,7 +257,7 @@ async function fitsThePhone(part: Locator, what: string): Promise<void> {
   expect(cut, `${what}: nothing cut off`).toBe(false);
 }
 
-test.describe('My Cloud: folders, kept in Telegram (#702)', { tag: ['@task-702'] }, () => {
+test.describe('Cloud: folders, kept in Telegram (#702)', { tag: ['@task-702'] }, () => {
   test('S702-01 New folder Invoices: shown above the files, and kept in the index in Saved Messages', async ({
     page,
   }) => {
@@ -272,7 +272,7 @@ test.describe('My Cloud: folders, kept in Telegram (#702)', { tag: ['@task-702']
     ];
     expect(folderBox && fileBox && folderBox.y + folderBox.height <= fileBox.y, 'above the files').toBe(true);
     await expect.poll(() => topLevel(page)).toEqual(ALL);
-    // Saved Messages hold the index: My Cloud's, version 1, with the folder under an id of its own.
+    // Saved Messages hold the index: Cloud's, version 1, with the folder under an id of its own.
     const [sent] = await indexesSent(page);
     expect(sent).toMatchObject({ kind: 'file', media: 'document', name: INDEX, mime: 'application/json' });
     const index = JSON.parse(sent?.content ?? '') as { app: string; version: number; folders: StoredFolder[] };
@@ -316,7 +316,7 @@ test.describe('My Cloud: folders, kept in Telegram (#702)', { tag: ['@task-702']
       ['Logo.png', 'Picture'],
     ] as const)
       await expect(fileRow(list, name).getByRole('img', { name: kind, exact: true })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Where you are in My Cloud', exact: true })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Where you are in Cloud', exact: true })).toBeVisible();
     await expect(allFiles(page)).toBeVisible();
     await expect(announced(page)).toHaveText('3 files in Invoices. That’s all.');
     await expect(page.getByText('That’s all the files in this folder.', { exact: true })).toBeVisible();
@@ -344,7 +344,7 @@ test.describe('My Cloud: folders, kept in Telegram (#702)', { tag: ['@task-702']
     await expect.poll(() => topLevel(page)).toEqual(NO_INVOICES);
     const dialog = await askToDelete(page, 'Invoices');
     await expect(dialog).toContainText(
-      'Its 2 files stay in your Saved Messages and go back to the top level of My Cloud. Deleting a folder never deletes a file.',
+      'Its 2 files stay in your Saved Messages and go back to the top level of Cloud. Deleting a folder never deletes a file.',
     );
     await dialog.getByRole('button', { name: 'Delete folder', exact: true }).click();
     await expect(folderStatus(page)).toHaveText('Folder Invoices deleted. Its files are back at the top level.');
@@ -524,7 +524,7 @@ test.describe('My Cloud: folders, kept in Telegram (#702)', { tag: ['@task-702']
     });
     const folders = page.getByRole('region', { name: 'Folders', exact: true });
     await expect(folders.getByRole('alert')).toHaveText(
-      'Telegram asks to wait 2 minutes before My Cloud reads your folders. Until then, every file is listed below.',
+      'Telegram asks to wait 2 minutes before Cloud reads your folders. Until then, every file is listed below.',
     );
     await expect.poll(() => topLevel(page)).toEqual(ALL);
     const retry = folders.getByRole('button', { name: 'Try again', exact: true });
@@ -556,7 +556,7 @@ test.describe('My Cloud: folders, kept in Telegram (#702)', { tag: ['@task-702']
     await expect.poll(() => rowOf(id)).toBeNull();
   });
 
-  test('S702-15 a xomoni-my-cloud.json that isn’t My Cloud’s, JSON or not, is never read, written over or deleted', async ({
+  test('S702-15 a xomoni-my-cloud.json that isn’t Cloud’s, JSON or not, is never read, written over or deleted', async ({
     page,
   }) => {
     // Another app's JSON, which even lists a folder, and a note that isn't JSON at all, both newer than the files.

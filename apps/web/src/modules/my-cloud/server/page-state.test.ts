@@ -1,4 +1,4 @@
-// What My Cloud's page reads on the server (#698): the brand pages' checks, the connection, and whether a session is
+// What Cloud's page reads on the server (#698): the brand pages' checks, the connection, and whether a session is
 // kept, with every request dependency injected. Reading the row opens nothing and counts no unlock.
 import { NavigationThrow } from '@test/fakes/navigation';
 import { redirectOf } from '@test/server-helpers';
@@ -22,7 +22,7 @@ function store(row: Awaited<ReturnType<SessionStore['get']>> = null) {
   } satisfies SessionStore;
 }
 
-/** Deps for Ana with the brand book on, My Cloud live, the store `rows`, and `overrides`. */
+/** Deps for Ana with the brand book on, Cloud live, the store `rows`, and `overrides`. */
 function deps(rows = store(), overrides: Partial<MyCloudPageDeps> = {}) {
   return {
     active: vi.fn(() => Promise.resolve(true)),
@@ -33,7 +33,7 @@ function deps(rows = store(), overrides: Partial<MyCloudPageDeps> = {}) {
   } satisfies MyCloudPageDeps;
 }
 
-describe('My Cloud’s page state (#698)', () => {
+describe('Cloud’s page state (#698)', () => {
   it('gives the connection, the person and that a session is kept, reading the row without unlocking it', async () => {
     const rows = store({ sealed: 'sealed-value', keyVersion: 1 });
     const page = deps(rows);
@@ -64,7 +64,7 @@ describe('My Cloud’s page state (#698)', () => {
     expect(await myCloudPageState(page)).toEqual({ ok: true, connection: { mode: 'fake' }, userId: ANA, saved: false });
   });
 
-  it('reads nothing while My Cloud is unavailable', async () => {
+  it('reads nothing while Cloud is unavailable', async () => {
     const page = deps(store({ sealed: 'x', keyVersion: 1 }), { connection: () => ({ mode: 'unavailable' }) });
     expect(await myCloudPageState(page)).toEqual({
       ok: true,
@@ -98,13 +98,13 @@ describe('My Cloud’s page state (#698)', () => {
     expect(await myCloudPageState(page)).toEqual({ ok: false });
   });
 
-  it('comes back to My Cloud after signing in, and uses the brand module’s checks by default', () => {
+  it('comes back to Cloud after signing in, and uses the brand module’s checks by default', () => {
     expect(MY_CLOUD_PATH).toBe('/brand/cloud');
     expect(Object.keys(myCloudPageDeps).sort()).toEqual(['active', 'connection', 'requireViewer', 'store']);
   });
 
   it('reads the connection from the environment and the rows on the request’s own Supabase session', async () => {
-    // The tests' environment sets no Telegram app: My Cloud is unavailable.
+    // The tests' environment sets no Telegram app: Cloud is unavailable.
     expect(myCloudPageDeps.connection()).toEqual({ mode: 'unavailable' });
     const rows = await myCloudPageDeps.store();
     expect(typeof rows.get).toBe('function');

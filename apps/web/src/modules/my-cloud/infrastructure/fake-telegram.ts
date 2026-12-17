@@ -71,7 +71,7 @@ function fakeDate(hoursBefore: number): string {
   return new Date(Date.UTC(2026, 11, 14, 9, 5) - hoursBefore * 3_600_000).toISOString();
 }
 
-/** What a few files look like, by turn: each kind My Cloud draws, and nameless media too. */
+/** What a few files look like, by turn: each kind Cloud draws, and nameless media too. */
 const FAKE_FILE_TURNS: readonly ((n: number) => Omit<FakeFileMessage, 'kind' | 'size' | 'date'>)[] = [
   (n) => ({ media: 'document', name: `Report ${n}.pdf`, mime: 'application/pdf' }),
   () => ({ media: 'photo', mime: 'image/jpeg' }),
@@ -216,7 +216,7 @@ function remember(controls: FakeTelegramControl): void {
   controls.savedNow = messagesOf(controls);
 }
 
-/** True for My Cloud's folder index: a document named exactly `FOLDER_INDEX_NAME`. */
+/** True for Cloud's folder index: a document named exactly `FOLDER_INDEX_NAME`. */
 function isFolderIndex<Message extends FakeMessage>(message: Message): message is Message & FakeFileMessage {
   return message.kind === 'file' && message.media === 'document' && message.name === FOLDER_INDEX_NAME;
 }

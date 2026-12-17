@@ -1,5 +1,5 @@
 'use client';
-// My Cloud's page in the browser (ADR-0069, #698): the state machine (`my-cloud-machine.ts`) driven by Telegram, the
+// Cloud's page in the browser (ADR-0069, #698): the state machine (`my-cloud-machine.ts`) driven by Telegram, the
 // person's lock and the server's sealed copy, each injected (`MyCloudServices`), so the page's tests run on fakes.
 // The open connection to Telegram is held in a ref, never in state. The passphrase and the cloud password come in as
 // arguments and go straight on to the lock or to Telegram; the session string never leaves `application/connect.ts`.
@@ -60,7 +60,7 @@ import {
 
 export type { SessionVault } from '../application/connect';
 
-/** What My Cloud's page needs from the outside: Telegram (loaded only when needed), the person's lock and the server. */
+/** What Cloud's page needs from the outside: Telegram (loaded only when needed), the person's lock and the server. */
 export interface MyCloudServices {
   /** Loads the Telegram client: mtcute, or the fake for the end-to-end tests. Null when it couldn't be loaded. */
   loadConnector(): Promise<TelegramConnector | null>;
@@ -137,7 +137,7 @@ export interface MyCloudControls {
   clearUploads: () => void;
   /** *Try again* after the folders couldn't be read (#702). */
   retryFolders: () => void;
-  /** Opens folder `id` of My Cloud in the list (#702): its first page of files is read. */
+  /** Opens folder `id` of Cloud in the list (#702): its first page of files is read. */
   openFolder: (id: string) => void;
   /** Goes back from the folder open to all files. */
   closeFolder: () => void;
@@ -255,7 +255,7 @@ interface PasswordWait {
 
 /** An `AbortError`, as a cancelled sign-in rejects with. */
 function abortError(): Error {
-  return new DOMException('My Cloud sign-in cancelled', 'AbortError');
+  return new DOMException('Cloud sign-in cancelled', 'AbortError');
 }
 
 /** Lets go of a connection: a kept one is closed; one never kept is logged out of Telegram. */
@@ -265,7 +265,7 @@ function release(open: OpenCloud | null): void {
 }
 
 /**
- * My Cloud's page state and actions for the signed-in person `userId`, starting from `saved` (the server keeps a
+ * Cloud's page state and actions for the signed-in person `userId`, starting from `saved` (the server keeps a
  * session for them) and `connection` (the server's settings). `services` are fixed for the page's life.
  */
 export function useMyCloud({

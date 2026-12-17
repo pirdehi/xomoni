@@ -1,5 +1,5 @@
 import 'server-only';
-// What My Cloud's page (`/brand/cloud`, #698) needs from the server before it draws: the brand pages' checks, how the
+// What Cloud's page (`/brand/cloud`, #698) needs from the server before it draws: the brand pages' checks, how the
 // browser reaches Telegram (never the seal key), and whether the person has a locked session kept. Reading whether a
 // row exists counts no unlock and opens nothing: the sealed value stays on the server until the person unlocks.
 import { notFound } from 'next/navigation';
@@ -10,7 +10,7 @@ import type { MyCloudConnection } from '../domain/settings';
 import { supabaseSessionStore } from '../infrastructure/supabase-sessions';
 import { currentMyCloudConnection } from './config';
 
-/** My Cloud's page, where a signed-out visitor comes back to after signing in. */
+/** Cloud's page, where a signed-out visitor comes back to after signing in. */
 export const MY_CLOUD_PATH = '/brand/cloud';
 
 /** What the page draws from: the connection, the person, and whether a session is kept for them. */
@@ -42,8 +42,8 @@ export const myCloudPageDeps: MyCloudPageDeps = {
 };
 
 /**
- * My Cloud's page state for this request: the site's 404 while the brand book is off; a signed-out visitor to sign in
- * and back; then the connection and, while My Cloud is available, whether the person keeps a session. While it
+ * Cloud's page state for this request: the site's 404 while the brand book is off; a signed-out visitor to sign in
+ * and back; then the connection and, while Cloud is available, whether the person keeps a session. While it
  * isn't, nothing is read.
  */
 export async function myCloudPageState(deps: MyCloudPageDeps = myCloudPageDeps): Promise<MyCloudPageState> {

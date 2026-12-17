@@ -1,6 +1,6 @@
 'use client';
-// The page of a place that is coming (#630, #676): My Calendar and My Content in My brand, and LinkedIn and Instagram
-// in the dashboard's *My Channels*. My Cloud was one too (#696) until it opened (#698). Short and honest: what the
+// The page of a place that is coming (#630, #676): Calendar and Content in My brand, and LinkedIn and Instagram
+// in the dashboard's *My Channels*. Cloud was one too (#696) until it opened (#698). Short and honest: what the
 // place will hold, that it isn't open yet and holds nothing, and what there is today instead. No sample, no made-up data, and no date. On Fluent UI (ADR-0019).
 import { Badge, makeStyles, mergeClasses } from '@fluentui/react-components';
 import { ButtonLink } from '@/shared/ui/links';
@@ -37,20 +37,20 @@ export const SEE_POSTS_ON_X = 'See your posts on X in My Channels';
  */
 export const COMING_PAGES: Readonly<Record<ComingPageId, ComingPage>> = {
   calendar: {
-    title: 'My Calendar',
+    title: 'Calendar',
     lead: 'Your content calendar: what to share, where and when, week by week on LinkedIn and X.',
     holds: [
       'The days you choose to post, and where',
-      'Each post you plan, with its draft from My Content',
+      'Each post you plan, with its draft from Content',
       'Nothing posted without your approval',
     ],
     today: [
-      { label: 'Read your 90-day plan in My Brand Book', href: BRAND_ROUTES.book },
+      { label: 'Read your 90-day plan in your Brand Book', href: BRAND_ROUTES.book },
       { label: 'Ask Xomoni', href: BRAND_ROUTES.xomoni },
     ],
   },
   content: {
-    title: 'My Content',
+    title: 'Content',
     lead: 'Your drafts and published posts, in one place, written in your own voice from your brand book.',
     holds: [
       'Your drafts for LinkedIn and X, to edit until they read like you',
@@ -58,7 +58,7 @@ export const COMING_PAGES: Readonly<Record<ComingPageId, ComingPage>> = {
       'Nothing published without your approval',
     ],
     today: [
-      { label: 'Read your content pillars in My Brand Book', href: BRAND_ROUTES.book },
+      { label: 'Read your content pillars in your Brand Book', href: BRAND_ROUTES.book },
       { label: SEE_POSTS_ON_X, href: X_CONTENT_PATH },
     ],
   },
@@ -72,7 +72,7 @@ export const COMING_PAGES: Readonly<Record<ComingPageId, ComingPage>> = {
     ],
     today: [
       { label: SEE_POSTS_ON_X, href: X_CONTENT_PATH },
-      { label: 'Read your content pillars in My Brand Book', href: BRAND_ROUTES.book },
+      { label: 'Read your content pillars in your Brand Book', href: BRAND_ROUTES.book },
     ],
   },
   instagram: {
@@ -85,7 +85,7 @@ export const COMING_PAGES: Readonly<Record<ComingPageId, ComingPage>> = {
     ],
     today: [
       { label: SEE_POSTS_ON_X, href: X_CONTENT_PATH },
-      { label: 'Read your content pillars in My Brand Book', href: BRAND_ROUTES.book },
+      { label: 'Read your content pillars in your Brand Book', href: BRAND_ROUTES.book },
     ],
   },
 };

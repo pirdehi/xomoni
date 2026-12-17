@@ -6,7 +6,7 @@ crud: none (the pictures and the mark only show the tests' state: nothing is sav
 
 # The five tests' cards in Sky material
 
-My Discovery's five tests (`/brand/tests/v2`, #617) get the cards the four tests' page got in #690, at the founder's request of 2026-12-14: each card carries a painted picture beside its text, 232 × 236 on a computer and a 140-high band above the text on a narrow card. Personality has the five rays, values and the why the path and star, strengths and career the map, archetype and shadow the ticking dial, each the picture of the test it grew from; brand perception, other people's view, has a new one, the mirror: a door-shaped mirror the traveller looks into, three people appearing in it in turn while a light glints across the glass. The titles lose their numbers. The sun's mark sits beside the next test's title: _Start here_ before any test, _Your next test_ after, on the first test whose take isn't finished; its _Start_ or _Continue_ is the page's one primary action, and every other card's is secondary.
+Discovery's five tests (`/brand/tests/v2`, #617) get the cards the four tests' page got in #690, at the founder's request of 2026-12-14: each card carries a painted picture beside its text, 232 × 236 on a computer and a 140-high band above the text on a narrow card. Personality has the five rays, values and the why the path and star, strengths and career the map, archetype and shadow the ticking dial, each the picture of the test it grew from; brand perception, other people's view, has a new one, the mirror: a door-shaped mirror the traveller looks into, three people appearing in it in turn while a light glints across the glass. The titles lose their numbers. The sun's mark sits beside the next test's title: _Start here_ before any test, _Your next test_ after, on the first test whose take isn't finished; its _Start_ or _Continue_ is the page's one primary action, and every other card's is secondary.
 
 The pictures are decoration: hidden from screen readers, drawn by the server as inline SVG (no request, no image file), still for a person who asks for less motion (the mirror then holds all three people). They change nothing a person has stored. The tests run against the local stack with the synthetic seed's made-up five tests:
 
@@ -18,7 +18,7 @@ npm run test:e2e -w @xomoni/web -- --grep @task-712
 ## S712-01 · happy
 
 - Given a person who agreed to the brand book and the five tests, before any test
-- When they open My Discovery's five tests
+- When they open Discovery's five tests
 - Then each card shows its title without a number and its picture on the right of its text, 232 wide: the rays, the
   path, the map, the dial and the mirror, in the tests' order, the mirror with its three people
 - And personality is marked Start here, and its Start is the page's only primary action

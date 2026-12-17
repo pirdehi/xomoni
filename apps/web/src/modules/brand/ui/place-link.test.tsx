@@ -13,10 +13,10 @@ describe('a place’s link in the menus (#698)', () => {
   it('is Next.js’s client-side link for an ordinary place', () => {
     render(
       <PlaceLink href="/brand/tests" className="tab" aria-current="page">
-        My Discovery
+        Discovery
       </PlaceLink>,
     );
-    const link = screen.getByRole('link', { name: 'My Discovery' });
+    const link = screen.getByRole('link', { name: 'Discovery' });
     expect(link).toHaveAttribute('data-client-link');
     expect(link).not.toHaveAttribute('data-full-load');
     expect(link).toHaveAttribute('href', '/brand/tests');
@@ -24,13 +24,13 @@ describe('a place’s link in the menus (#698)', () => {
     expect(link).toHaveClass('tab');
   });
 
-  it('is a plain anchor, a full page load, for a place with a policy of its own (My Cloud, ADR-0069 §10)', () => {
+  it('is a plain anchor, a full page load, for a place with a policy of its own (Cloud, ADR-0069 §10)', () => {
     render(
       <PlaceLink href="/brand/cloud" reload className="tab">
-        My Cloud
+        Cloud
       </PlaceLink>,
     );
-    const link = screen.getByRole('link', { name: 'My Cloud' });
+    const link = screen.getByRole('link', { name: 'Cloud' });
     expect(link).not.toHaveAttribute('data-client-link');
     expect(link).toHaveAttribute('data-full-load');
     expect(link).toHaveAttribute('href', '/brand/cloud');
@@ -40,9 +40,9 @@ describe('a place’s link in the menus (#698)', () => {
   it('is the client-side link when reload is false', () => {
     render(
       <PlaceLink href="/brand/book" reload={false}>
-        My Brand Book
+        Brand Book
       </PlaceLink>,
     );
-    expect(screen.getByRole('link', { name: 'My Brand Book' })).toHaveAttribute('data-client-link');
+    expect(screen.getByRole('link', { name: 'Brand Book' })).toHaveAttribute('data-client-link');
   });
 });

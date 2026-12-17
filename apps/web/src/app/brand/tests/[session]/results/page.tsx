@@ -18,7 +18,7 @@ type Props = { params: Promise<{ session: string }> };
 
 /**
  * `/brand/tests/<session>/results`: a finished test's result, with the change since the take before it (#541), under
- * *My brand*'s My Analyses, where every result is (#630), in the dashboard's menus (#544, #565). Still in progress, the
+ * *My brand*'s Analysis, where every result is (#630), in the dashboard's menus (#544, #565). Still in progress, the
  * test; a session that isn't the person's, the not-found page.
  */
 export default function BrandResultsPage({ params }: Props) {

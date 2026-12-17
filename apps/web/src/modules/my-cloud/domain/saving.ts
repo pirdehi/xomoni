@@ -2,14 +2,14 @@
 // disk, the name of a second copy, whether and how the browser may show a file, and the limits.
 //
 // Two rules hold everywhere:
-// - Nothing in the person's `memori` folder is ever overwritten or deleted by My Cloud. A file that is already there
+// - Nothing in the person's `memori` folder is ever overwritten or deleted by Cloud. A file that is already there
 //   with the same name and size is opened as it is; another file with that name is saved beside it as `name (2).ext`.
 // - A file's bytes are never shown as a page. Its preview's type comes from `previewOf`, by the extension, never from
 //   the type Telegram reports: an HTML or SVG file could carry script that would run as xomoni.com.
 import { extensionOf, fileKind, type FileKind } from './files';
 import { withoutHiddenCharacters } from './names';
 
-/** The folder My Cloud saves into, and the name it looks for or makes inside the folder the person chooses. */
+/** The folder Cloud saves into, and the name it looks for or makes inside the folder the person chooses. */
 export const MEMORI_FOLDER = 'memori';
 
 /**
@@ -181,7 +181,7 @@ const PREVIEWS: Readonly<Record<string, Preview>> = {
  * How the page may show a file, or null when it can't (a Word document, an archive, HEIC…): then it is only saved,
  * and the person opens it from `memori`. Text and code are shown as plain text. A picture whose name has no extension
  * this code knows is a JPEG (`image/jpeg`), as Telegram stores every photo: a photo has no name of its own, and the
- * one My Cloud gives it (`Photo 2026-12-14 09.05`, `fallbackName`) ends in what reads as an extension, `05`.
+ * one Cloud gives it (`Photo 2026-12-14 09.05`, `fallbackName`) ends in what reads as an extension, `05`.
  */
 export function previewOf(kind: FileKind, name: string): Preview | null {
   const byExtension = PREVIEWS[extensionOf(name)];

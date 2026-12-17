@@ -1,6 +1,6 @@
 ---
 task: 635
-title: 'Tests v2: the roadmap, the interview and My Analyses read the five tests'
+title: 'Tests v2: the roadmap, the interview and Analysis read the five tests'
 crud: read
 ---
 
@@ -9,8 +9,8 @@ crud: read
 While the five tests are on (`BRAND_TESTS_V2=on`), the brand book's journey moves from the four first tests to the five
 (#635). The roadmap's step 2 is *Five tests*: each test with its level (basic or advanced) and progress, *Start*,
 *Continue* or *Open* to its page (#617) and, once a level is finished, *See results* to its report (#621). The interview
-opens once each of the five has a finished level; before that, its address and My Analyses' lead to the five tests, and
-My Analyses still waits for a finished interview after them (#542). My Analyses lists every result: each of the five
+opens once each of the five has a finished level; before that, its address and Analysis's lead to the five tests, and
+Analysis still waits for a finished interview after them (#542). Analysis lists every result: each of the five
 tests' reports, then the four earlier tests' results. A person who took the four tests before keeps their results, and
 if they finished all four, their interview and brand book carry on: the roadmap lists the four as *Your earlier tests*,
 with no Retake.
@@ -61,7 +61,7 @@ npm run test:e2e -w @xomoni/web -- --grep @task-635
 ## S635-04 · happy · read
 
 - Given a person who finished the five tests and their interview
-- When they open My Analyses
+- When they open Analysis
 - Then their three analyses are made, each built from the five tests' takes and levels, and Your test results lists the
   five tests' reports in order, each Basic level with its date and a link to its report
 - And following one opens that test's basic report
@@ -79,7 +79,7 @@ npm run test:e2e -w @xomoni/web -- --grep @task-635
 ## S635-06 · happy · read
 
 - Given a person who finished the four first tests before and then their interview
-- When they open My Analyses
+- When they open Analysis
 - Then their four earlier tests' results are listed, each with its date, and no five tests' results yet
 - And following one opens that test's results page
 - Test: apps/web/e2e/brand-five-tests-journey.spec.ts
@@ -95,7 +95,7 @@ npm run test:e2e -w @xomoni/web -- --grep @task-635
 ## S635-08 · invalid · read
 
 - Given a person who has begun none of the five tests
-- When they open My Analyses' address, then again once the five are finished
+- When they open Analysis's address, then again once the five are finished
 - Then it first leads to the five tests
 - And then to the interview, which a finished interview must come before, as before (#542)
 - Test: apps/web/e2e/brand-five-tests-journey.spec.ts
@@ -141,14 +141,14 @@ npm run test:e2e -w @xomoni/web -- --grep @task-635
 ## S635-14 · security · read
 
 - Given a visitor who isn't signed in
-- When they open the roadmap's, the interview's and My Analyses' addresses
+- When they open the roadmap's, the interview's and Analysis's addresses
 - Then each sends them to sign in, showing none of the roadmap or the results
 - Test: apps/web/e2e/brand-five-tests-journey.spec.ts
 
 ## S635-15 · security · read
 
 - Given a person who finished the five tests, for whom the brand book is then off
-- When they open the roadmap, the interview and My Analyses
+- When they open the roadmap, the interview and Analysis
 - Then each answers the site's 404
 - Test: apps/web/e2e/brand-five-tests-journey.spec.ts
 
@@ -163,8 +163,8 @@ npm run test:e2e -w @xomoni/web -- --grep @task-635
 ## S635-17 · empty · read
 
 - Given a person who took only the five tests and finished their interview
-- When they open their roadmap, then My Analyses
-- Then neither shows earlier tests: My Analyses lists only the five tests' results
+- When they open their roadmap, then Analysis
+- Then neither shows earlier tests: Analysis lists only the five tests' results
 - Test: apps/web/e2e/brand-five-tests-journey.spec.ts
 
 ## S635-18 · cancel · read
@@ -177,9 +177,9 @@ npm run test:e2e -w @xomoni/web -- --grep @task-635
 
 ## S635-19 · cancel · read
 
-- Given a person on My Analyses with their three analyses made
+- Given a person on Analysis with their three analyses made
 - When they open Personality's report from it and go back
-- Then My Analyses is as it was: the same results, no Update my analyses, and no analysis made again
+- Then Analysis is as it was: the same results, no Update my analyses, and no analysis made again
 - Test: apps/web/e2e/brand-five-tests-journey.spec.ts
 
 ## S635-20 · a11y · read
@@ -191,7 +191,7 @@ npm run test:e2e -w @xomoni/web -- --grep @task-635
 
 ## S635-21 · a11y · read
 
-- Given My Analyses of a person with the five tests' results and four earlier ones
+- Given Analysis of a person with the five tests' results and four earlier ones
 - When axe checks it in light and dark mode
 - Then Your test results is a headed section of two named lists of links, with no serious or critical violation
 - Test: apps/web/e2e/brand-five-tests-journey.spec.ts
@@ -199,7 +199,7 @@ npm run test:e2e -w @xomoni/web -- --grep @task-635
 ## S635-22 · browser · read
 
 - Given a 360 px phone with a touch screen
-- When a person with every result opens their roadmap, then My Analyses
+- When a person with every result opens their roadmap, then Analysis
 - Then the five tests and the results fit the screen with no sideways scroll, each test's and each result's link at
   least 44 px tall, and no serious accessibility violation
 - Test: apps/web/e2e/brand-five-tests-journey.spec.ts

@@ -187,7 +187,7 @@ export function privateDocumentHeaders(): Header[] {
 }
 
 /**
- * The My Cloud page (ADR-0069 §10), the only page that runs a Telegram client in the browser: it gets the site's
+ * The Cloud page (ADR-0069 §10), the only page that runs a Telegram client in the browser: it gets the site's
  * policy with `myCloudPolicy`'s additions, and every other path keeps the site's. The entries are `headers()` sources
  * (`next.config.ts`), listed after the site-wide one, whose header of the same name they replace. A policy is the
  * document's: a client-side navigation into the page keeps the policy of the page it came from, so links to it must
@@ -199,7 +199,7 @@ export const MY_CLOUD_PATHS = ['/brand/cloud'] as const;
 export const TELEGRAM_WEB_SOCKETS = 'wss://*.web.telegram.org';
 
 /**
- * The My Cloud page's policy: the site's (`contentSecurityPolicy`), identical but for these additions, Trusted Types
+ * The Cloud page's policy: the site's (`contentSecurityPolicy`), identical but for these additions, Trusted Types
  * still required outside development:
  * - `connect-src` `TELEGRAM_WEB_SOCKETS`, so the browser talks to Telegram directly;
  * - `script-src 'wasm-unsafe-eval'`, for mtcute's WebAssembly crypto; it allows compiling WebAssembly and still no

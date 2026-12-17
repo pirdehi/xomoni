@@ -1,4 +1,4 @@
-// Folders in My Cloud (#702, ADR-0069 §6), in the browser: reading the person's folder index from their own Saved
+// Folders in Cloud (#702, ADR-0069 §6), in the browser: reading the person's folder index from their own Saved
 // Messages, changing it without undoing another device's change, and reading a folder's files. Pure over its port: the
 // open connection (`TelegramCloud`). The index, the folders' names and which file is in which never reach Xomoni's
 // server. Which folder is open, the order of the person's changes and the uploads that go into a folder are the page's
@@ -20,16 +20,16 @@ import { EMPTY_PAGES_PER_READ, type ReadFilesOutcome } from './files';
 import type { StoredFolderIndex, TelegramCloud } from './ports';
 
 /**
- * The most files named `FOLDER_INDEX_NAME` read, newest first, to find My Cloud's own index: a file of that name that
- * isn't My Cloud's (forwarded from someone, or another app's) is stepped past, so it never hides the person's folders.
+ * The most files named `FOLDER_INDEX_NAME` read, newest first, to find Cloud's own index: a file of that name that
+ * isn't Cloud's (forwarded from someone, or another app's) is stepped past, so it never hides the person's folders.
  */
 export const FOLDER_INDEX_CANDIDATES = 5;
 
 /** What loading the folders came to. */
 export type LoadFoldersOutcome =
   /**
-   * The folders, and the stored index a change replaces: its message when it was read as My Cloud's index, else null,
-   * so a file of that name that isn't My Cloud's is never deleted. No index, or one that isn't My Cloud's, is no folder.
+   * The folders, and the stored index a change replaces: its message when it was read as Cloud's index, else null,
+   * so a file of that name that isn't Cloud's is never deleted. No index, or one that isn't Cloud's, is no folder.
    */
   | { kind: 'ready'; index: FolderIndex; replaces: number | null }
   /** An index written by a newer Xomoni: its folders can't be shown here, and it is never written over. */
@@ -42,16 +42,16 @@ function folderFailure(error: unknown): FolderFailure {
   return error instanceof FolderError ? error.failure : { kind: 'network' };
 }
 
-/** A stored file of the index's name, read strictly: one too large or not UTF-8 (no `text`) isn't My Cloud's. */
+/** A stored file of the index's name, read strictly: one too large or not UTF-8 (no `text`) isn't Cloud's. */
 function readStored(stored: StoredFolderIndex) {
   return stored.text === null ? ({ kind: 'foreign' } as const) : readFolderIndex(stored.text);
 }
 
 /**
- * The person's folders: the newest file named `FOLDER_INDEX_NAME` in Saved Messages that reads as My Cloud's index
+ * The person's folders: the newest file named `FOLDER_INDEX_NAME` in Saved Messages that reads as Cloud's index
  * (`readFolderIndex`), or as a newer Xomoni's, looking back past up to `FOLDER_INDEX_CANDIDATES` files of that name.
- * A file that is too large, isn't UTF-8 or isn't My Cloud's is stepped past, and never replaced. None of them My
- * Cloud's is no folder.
+ * A file that is too large, isn't UTF-8 or isn't Cloud's is stepped past, and never replaced. None of them Cloud
+ * 's is no folder.
  */
 export async function loadFolders(cloud: Pick<TelegramCloud, 'loadFolderIndex'>): Promise<LoadFoldersOutcome> {
   let before: number | null = null;

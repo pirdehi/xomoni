@@ -118,7 +118,7 @@ function Card({
 
 /**
  * The five tests' overview; `hrefOf` gives a test's address (the sample's own in the sample). With `raters`, the way to
- * other people's view follows the tests, as My Discovery holds it (#630); the sample, which saves nothing, leaves it out.
+ * other people's view follows the tests, as Discovery holds it (#630); the sample, which saves nothing, leaves it out.
  */
 export function TestsV2Overview({
   cards,

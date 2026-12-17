@@ -47,7 +47,7 @@ const nextConfig: NextConfig = {
       ...EMBEDDABLE_PATHS.map((source) => ({ source, headers: embeddableHeaders() })),
       ...PRIVATE_DOCUMENT_PATHS.map((source) => ({ source, headers: privateDocumentHeaders() })),
       ...RATER_LINK_PATHS.map((source) => ({ source, headers: raterLinkHeaders() })),
-      // My Cloud's page alone talks to Telegram (ADR-0069 §10): its policy replaces the site's there.
+      // Cloud's page alone talks to Telegram (ADR-0069 §10): its policy replaces the site's there.
       ...MY_CLOUD_PATHS.map((source) => ({ source, headers: myCloudHeaders(settings) })),
     ]);
   },

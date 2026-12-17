@@ -5,7 +5,7 @@ import { BRAND_PRIVACY_SECTION_ID } from './privacy';
 /** The brand book's pages. */
 export const BRAND_ROUTES = {
   /**
-   * Every brand page is under this prefix; the page itself is the brand roadmap (#565, before it My Brand Book's
+   * Every brand page is under this prefix; the page itself is the brand roadmap (#565, before it Brand Book's
    * overview, #544): the home a sign-in that asked for no page lands on while the brand book is on.
    */
   root: '/brand',
@@ -40,12 +40,12 @@ export const BRAND_ROUTES = {
   coach: '/brand/coach',
   /** Your journey with Xomoni's window open (#748): where the coach's old page sends, and links to the agent go. */
   xomoni: '/brand?xomoni=open',
-  /** My Calendar (#630): not built yet, so its page says what it will hold, and holds nothing. */
+  /** Calendar (#630): not built yet, so its page says what it will hold, and holds nothing. */
   calendar: '/brand/calendar',
-  /** My Content (#630): not built yet, so its page says what it will hold, and holds nothing. */
+  /** Content (#630): not built yet, so its page says what it will hold, and holds nothing. */
   content: '/brand/content',
   /**
-   * My Cloud (#696, #698): the person's Telegram Saved Messages, connected from their own browser behind two locks
+   * Cloud (#696, #698): the person's Telegram Saved Messages, connected from their own browser behind two locks
    * (ADR-0069). Its files come with #699.
    */
   cloud: '/brand/cloud',

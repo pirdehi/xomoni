@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Uploading in My Cloud (#701): *Upload files* and its picker, a drop read for its files and folders (text or a link
+// Uploading in Cloud (#701): *Upload files* and its picker, a drop read for its files and folders (text or a link
 // gives nothing), the list as a place to drop on, the window stopping a drop that misses, each file's progress,
 // *Cancel*, result and *Try again* where it can help, the live log, *Clear finished*, and leaving the page asking first
 // while a file is on its way. No Telegram here: the uploads are given.

@@ -14,12 +14,12 @@ describe('My brand’s menu (#630)', () => {
     const menu = brandMenu(SWITCHES_OFF, ALL_BUILT);
     expect(menu.guides.map((tab) => [tab.label, tab.href])).toEqual([['Journey', '/brand']]);
     expect(menu.places.map((tab) => [tab.label, tab.href])).toEqual([
-      ['My Brand Book', '/brand/book'],
-      ['My Discovery', '/brand/tests'],
-      ['My Analyses', '/brand/analyses'],
-      ['My Calendar', '/brand/calendar'],
-      ['My Content', '/brand/content'],
-      ['My Cloud', '/brand/cloud'],
+      ['Brand Book', '/brand/book'],
+      ['Discovery', '/brand/tests'],
+      ['Analysis', '/brand/analyses'],
+      ['Calendar', '/brand/calendar'],
+      ['Content', '/brand/content'],
+      ['Cloud', '/brand/cloud'],
     ]);
     expect(allPlaces(menu).map((tab) => tab.id)).toEqual([
       'roadmap',
@@ -32,19 +32,19 @@ describe('My brand’s menu (#630)', () => {
     ]);
   });
 
-  it('marks only My Calendar and My Content as coming: My Cloud is open since #698', () => {
+  it('marks only Calendar and Content as coming: Cloud is open since #698', () => {
     const coming = allPlaces(brandMenu()).filter((tab) => tab.status === 'coming');
     expect(coming.map((tab) => tab.id)).toEqual(['calendar', 'content']);
     expect(brandMenu().places.find((tab) => tab.id === 'cloud')).toEqual({
       id: 'cloud',
-      label: 'My Cloud',
+      label: 'Cloud',
       href: '/brand/cloud',
       status: 'open',
       reload: true,
     });
   });
 
-  it('loads only My Cloud as a new document, for its own Content-Security-Policy (#698, ADR-0069 §10)', () => {
+  it('loads only Cloud as a new document, for its own Content-Security-Policy (#698, ADR-0069 §10)', () => {
     for (const menu of [brandMenu(), brandMenu({ testsV2: true }, NONE_BUILT)])
       expect(
         allPlaces(menu)
@@ -53,7 +53,7 @@ describe('My brand’s menu (#630)', () => {
       ).toEqual(['cloud']);
   });
 
-  it('leads My Discovery to the five tests only while BRAND_TESTS_V2 is on, and to the four otherwise', () => {
+  it('leads Discovery to the five tests only while BRAND_TESTS_V2 is on, and to the four otherwise', () => {
     const tests = (testsV2: boolean) => brandMenu({ testsV2 }, ALL_BUILT).places.find((tab) => tab.id === 'tests');
     expect(tests(true)?.href).toBe('/brand/tests/v2');
     expect(tests(false)?.href).toBe('/brand/tests');

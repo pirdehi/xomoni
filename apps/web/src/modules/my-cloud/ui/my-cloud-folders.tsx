@@ -1,5 +1,5 @@
 'use client';
-// My Cloud's folders (#702, ADR-0069 §6), in the connected step: at the top level, the folders above the files, one row
+// Cloud's folders (#702, ADR-0069 §6), in the connected step: at the top level, the folders above the files, one row
 // each with its icon, its name as plain text and how many files it holds, sorted by name, each opened by a click or
 // Enter, with *Rename* and *Delete* in its menu, and *New folder*; inside a folder, the way back to all files; on each
 // file, *Move to*, a menu of the other folders and the top level. Making, renaming and deleting a folder each take a

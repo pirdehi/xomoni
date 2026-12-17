@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { COMING_PAGES, ComingPlace, NOT_OPEN_YET, SEE_POSTS_ON_X, comingMark, isComingChannel } from './coming';
 
 describe('the page of a coming place (#630)', () => {
-  it('shows My Calendar marked Coming, what it will hold, and that it holds nothing yet', () => {
+  it('shows Calendar marked Coming, what it will hold, and that it holds nothing yet', () => {
     render(<ComingPlace place="calendar" />);
-    expect(screen.getByRole('heading', { level: 1, name: 'My Calendar' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Calendar' })).toBeInTheDocument();
     expect(screen.getByText('Coming')).toBeInTheDocument();
     expect(screen.getByText(NOT_OPEN_YET)).toBeInTheDocument();
     const holds = screen.getByRole('region', { name: 'What it will hold' });
@@ -26,14 +26,14 @@ describe('the page of a coming place (#630)', () => {
         .getAllByRole('link')
         .map((link) => [link.textContent, link.getAttribute('href')]),
     ).toEqual([
-      ['Read your 90-day plan in My Brand Book', '/brand/book'],
+      ['Read your 90-day plan in your Brand Book', '/brand/book'],
       ['Ask Xomoni', '/brand?xomoni=open'],
     ]);
   });
 
-  it('shows My Content, with the way to the brand book and to the posts on X today', () => {
+  it('shows Content, with the way to the brand book and to the posts on X today', () => {
     render(<ComingPlace place="content" />);
-    expect(screen.getByRole('heading', { level: 1, name: 'My Content' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Content' })).toBeInTheDocument();
     expect(screen.getByText('Coming')).toBeInTheDocument();
     expect(screen.getByText('Nothing published without your approval')).toBeInTheDocument();
     const today = screen.getByRole('region', { name: 'Until then' });
@@ -43,7 +43,7 @@ describe('the page of a coming place (#630)', () => {
     );
   });
 
-  it('has no page for My Cloud, which opened (#698)', () => {
+  it('has no page for Cloud, which opened (#698)', () => {
     expect(Object.keys(COMING_PAGES)).toEqual(['calendar', 'content', 'linkedin', 'instagram']);
   });
 
@@ -91,7 +91,7 @@ describe('the page of a channel coming in My Channels (#676)', () => {
         .map((link) => [link.textContent, link.getAttribute('href')]),
     ).toEqual([
       [SEE_POSTS_ON_X, '/dashboard/content'],
-      ['Read your content pillars in My Brand Book', '/brand/book'],
+      ['Read your content pillars in your Brand Book', '/brand/book'],
     ]);
   });
 

@@ -1,4 +1,4 @@
-// Folders in My Cloud (#702, ADR-0069 §6). The person's folders, and which file is in which, are one small JSON file in
+// Folders in Cloud (#702, ADR-0069 §6). The person's folders, and which file is in which, are one small JSON file in
 // their own Saved Messages (`FOLDER_INDEX_NAME`), never on Xomoni's server. Pure: the index's format, how it is read
 // (strict about what it is, forgiving about what it holds), folder names, and the changes a person makes.
 //
@@ -7,7 +7,7 @@
 import { FOLDER_INDEX_NAME } from './files';
 import { withoutHiddenCharacters } from './names';
 
-/** What the index says it is: My Cloud's. A JSON file that says otherwise isn't read, written over or deleted. */
+/** What the index says it is: Cloud's. A JSON file that says otherwise isn't read, written over or deleted. */
 export const FOLDER_INDEX_APP = 'xomoni-my-cloud';
 
 /** The index's format. An index of a later version was written by a newer Xomoni: read as `newer`, never written over. */
@@ -18,7 +18,7 @@ export const FOLDER_INDEX_VERSION = 1;
  * its caption even where Telegram doesn't search a document's name; and it tells the person who comes across the file
  * what it is and what deleting it does. In English, as Telegram shows it as it is.
  */
-export const FOLDER_INDEX_CAPTION = `My Cloud's folders for Xomoni (${FOLDER_INDEX_NAME}). Deleting this file empties your folders in Xomoni; your files stay.`;
+export const FOLDER_INDEX_CAPTION = `Your Cloud folders in Xomoni (${FOLDER_INDEX_NAME}). Deleting this file empties your folders in Xomoni; your files stay.`;
 
 /** The largest index read or written: 1 MiB, room for about 100,000 files in folders. */
 export const FOLDER_INDEX_MAX_BYTES = 1024 * 1024;
@@ -67,11 +67,11 @@ export const EMPTY_FOLDER_INDEX: FolderIndex = { folders: [] };
 
 /** What a stored index came to once read. */
 export type ReadFolderIndex =
-  /** My Cloud's index of this version, with whatever in it was unusable left out. */
+  /** Cloud's index of this version, with whatever in it was unusable left out. */
   | { kind: 'index'; index: FolderIndex }
-  /** My Cloud's index of a later version: its folders can't be shown here, and it must not be written over. */
+  /** Cloud's index of a later version: its folders can't be shown here, and it must not be written over. */
   | { kind: 'newer' }
-  /** Not My Cloud's index (another app's file of that name, or a damaged one): never read, written over or deleted. */
+  /** Not Cloud's index (another app's file of that name, or a damaged one): never read, written over or deleted. */
   | { kind: 'foreign' };
 
 /** True for a plain object: not null, not an array. */

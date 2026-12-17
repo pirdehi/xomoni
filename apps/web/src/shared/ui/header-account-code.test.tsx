@@ -56,7 +56,7 @@ describe('HeaderAccount while a sign-in owes its code (#610)', () => {
     send('MFA_CHALLENGE_VERIFIED', { access_token: token('aal2'), user: withApp });
 
     expect(screen.getByRole('button', { name: 'Account menu for ada@example.com, A' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', ACCOUNT_PATHS.dashboard);
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', ACCOUNT_PATHS.home);
     expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument();
   });
 

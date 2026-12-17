@@ -34,7 +34,7 @@ const PROTECTED_PREFIXES: readonly string[] = [
  */
 const OPEN_PATHS: readonly string[] = [ROUTES.productSignIn, ROUTES.productDocument];
 
-/** Paths only for signed-out visitors; the proxy sends signed-in visitors to the dashboard. */
+/** Paths only for signed-out visitors; the proxy sends signed-in visitors home, through the landing (#736). */
 const GUEST_ONLY_PATHS: readonly string[] = [ROUTES.signIn, ROUTES.signUp, ROUTES.forgotPassword];
 
 const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);

@@ -337,7 +337,10 @@ test.describe('My Brand Book and the sign-up journey (#544)', { tag: ['@task-544
     await expectRoadmap(page);
     await page.getByRole('link', { name: 'Start your brand book' }).click();
     await expectBrandStart(page);
+    // The header's Dashboard goes home, through the landing: Your journey while the brand book is on (#736).
     await page.getByRole('link', { name: 'Dashboard', exact: true }).click();
+    await expectRoadmap(page);
+    await page.goto('/dashboard');
     await expectDashboard(page);
     await expect(page.getByRole('region', { name: 'Get your brand book' })).toBeVisible();
     expect(await brandStageOf(await userIdOf(context))).toBe('signed_up');

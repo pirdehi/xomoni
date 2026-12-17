@@ -21,6 +21,14 @@ export const ACCOUNT_PATHS = {
   signIn: '/login',
   signUp: '/signup',
   dashboard: '/dashboard',
+  /**
+   * Home for a signed-in person: the landing, marked as a sign-in, which decides on the server (#565). With the brand
+   * book on for them, that is Your journey, where they see which stop they are at; otherwise the dashboard. A route
+   * handler's redirect, so it is followed as a new page (a plain link), never prefetched.
+   */
+  home: '/auth/landing?from=sign-in',
+  /** Your journey, the brand book's home (`modules/brand`'s `BRAND_ROUTES.root`). */
+  journey: '/brand',
   account: '/account',
   brandBook: '/brand/book',
   signOut: '/auth/signout',
@@ -88,8 +96,9 @@ function SignUpLink({
 
 /**
  * The account corner. For a visitor: *Sign in*, a quiet link, and *Create your account* (`signUpHref`, `/signup` by
- * default) on a computer, *Create account* alone on a phone. For a signed-in person: *Dashboard* (except on the
- * dashboard) and the account menu on a computer, their avatar, leading to their account's settings, on a phone; never
+ * default) on a computer, *Create account* alone on a phone. For a signed-in person: *Dashboard* (home, decided on the
+ * server: Your journey with the brand book on, #736; never on the dashboard or the journey itself) and the account menu
+ * on a computer, their avatar, leading to their account's settings, on a phone; never
  * *Sign in* or *Create your account*. While the session is read, a placeholder holds the space and nothing is offered,
  * so neither flashes. The session comes from this browser's cookie (`useSession`), so it only decides what is shown.
  *
@@ -123,14 +132,16 @@ export function HeaderAccount({
   const name = person.email || 'your account';
   return (
     <span className={css.corner}>
-      {pathname !== ACCOUNT_PATHS.dashboard && (
-        <Link
-          href={ACCOUNT_PATHS.dashboard}
+      {pathname !== ACCOUNT_PATHS.dashboard && pathname !== ACCOUNT_PATHS.journey && (
+        // Home, decided on the server: Your journey with the brand book on, else the dashboard (a plain link, as it is
+        // a redirect).
+        <a
+          href={ACCOUNT_PATHS.home}
           className={`${css.button} ${look === 'sky' ? css.onSky : css.secondary} ${css.wideOnly}`}
           data-appearance={look === 'sky' ? 'on-sky' : 'secondary'}
         >
           Dashboard
-        </Link>
+        </a>
       )}
       <span className={css.wideOnly}>
         <AccountMenu person={person} initials={initials} />
@@ -177,7 +188,7 @@ function AccountMenu({ person, initials }: { person: SessionPerson; initials: st
         }
       >
         <MenuSeparator />
-        <MenuLink href={ACCOUNT_PATHS.dashboard} className={`${css.row} ${css.accountRow}`}>
+        <MenuLink href={ACCOUNT_PATHS.home} reload className={`${css.row} ${css.accountRow}`}>
           <SkyIcon name="home" size={20} />
           Dashboard
         </MenuLink>

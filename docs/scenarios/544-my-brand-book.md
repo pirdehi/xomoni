@@ -179,8 +179,9 @@ scenarios are [565-brand-first-website.md](565-brand-first-website.md), and the 
 ## S544-18 · cancel
 
 - Given a new account on its roadmap, which opens Start your brand book
-- When the person leaves the start for the dashboard from the header
-- Then the dashboard opens, with the Get your brand book card
+- When the person leaves the start from the header's Dashboard
+- Then they land home, on Your journey (#736; before it, the dashboard), and the dashboard's Overview, opened from the
+  menu, offers the Get your brand book card
 - And nothing is started: the stage is still signed_up
 - Test: apps/web/e2e/my-brand-book.spec.ts
 

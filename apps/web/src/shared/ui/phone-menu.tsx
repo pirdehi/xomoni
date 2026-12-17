@@ -219,15 +219,16 @@ export function PhoneMenu({
                 </>
               )}
               {person && (
-                <Link
-                  href={ACCOUNT_PATHS.dashboard}
+                // Home, decided on the server (Your journey with the brand book on): a plain link, as it redirects.
+                <a
+                  href={ACCOUNT_PATHS.home}
                   className={`${css.button} ${css.primary} ${css.big}`}
                   data-appearance="primary"
                   onClick={followed}
                 >
                   <SunMark />
                   Dashboard
-                </Link>
+                </a>
               )}
             </div>
           </div>

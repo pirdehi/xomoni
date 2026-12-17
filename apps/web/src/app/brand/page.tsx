@@ -22,7 +22,8 @@ export default function BrandRoadmapPage() {
   return (
     <>
       <SiteHeader app />
-      <MyBrandBookSection tab="roadmap">
+      {/* No tabs on a phone: the map comes first, as the founder approved it (#736). */}
+      <MyBrandBookSection tab="roadmap" tabs={false}>
         <Suspense fallback={<BrandSkeleton label="Loading your journey" />}>
           <Roadmap />
         </Suspense>

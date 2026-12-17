@@ -154,4 +154,15 @@ describe('ChannelSection (#676)', () => {
     const bar = screen.getByRole('navigation', { name: 'Dashboard, on a phone' });
     expect(bar.querySelectorAll('[aria-current]')).toHaveLength(0);
   });
+
+  it('leaves the phone’s tabs out when asked, as Your journey does, its map first (#736)', () => {
+    render(
+      <MyBrandBookSection tab="roadmap" tabs={false}>
+        <h1>Your journey</h1>
+      </MyBrandBookSection>,
+    );
+    expect(screen.queryByRole('navigation', { name: 'My brand' })).not.toBeInTheDocument();
+    // The same places are in the phone's bar.
+    expect(screen.getByRole('navigation', { name: 'Dashboard, on a phone' })).toBeInTheDocument();
+  });
 });

@@ -543,7 +543,8 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
       ]);
       await expect(phoneBar(page).getByRole('link', { name: 'Journey' })).toHaveAttribute('aria-current', 'page');
       await expectTouchTargets(phoneBar(page).locator('a, button'));
-      await expectTouchTargets(page.getByRole('navigation', { name: 'My brand' }).getByRole('link'));
+      // No tabs on the journey: its map comes first on a phone, as the founder approved it (#736).
+      await expect(page.getByRole('navigation', { name: 'My brand' })).toHaveCount(0);
       await expectTouchTargets(page.locator('main [data-appearance="primary"]'));
       await expectTouchTargets(tests(page).locator('a, button'));
       expect(await overflow(page)).toBeLessThanOrEqual(0);

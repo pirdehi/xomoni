@@ -92,6 +92,10 @@ export const ROADMAP_TITLE = 'Your journey';
 export const ROADMAP_LEAD =
   'Your personal brand comes first. Here is every step, what each gives you and how long it takes. Everything you answer is saved as you go, and it ends in your 20-section brand book.';
 
+/** The journey's lead while its map shows (#736), as the founder approved the pocket atlas: short, so the map comes first. */
+export const JOURNEY_MAP_LEAD =
+  'A pocket atlas of your brand: one page of the map for every stop. Yours is in the middle.';
+
 /** The roadmap's lead once the book is ready. */
 export const ROADMAP_READY_LEAD = 'Your brand book is ready. Here is your brand at a glance, and what comes next.';
 

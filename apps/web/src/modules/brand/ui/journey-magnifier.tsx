@@ -2,8 +2,9 @@
 // A magnifying glass over Your journey's whole map (#736): the founder asked on 2026-12-14 that every screen show the
 // pocket atlas, and that the whole chart open on demand under a magnifier, so a person can see all of it and look
 // closely at any part. Pressed (by a click, a tap, Enter or Space), the map is drawn 2.5 times larger around the point
-// pressed and follows the pointer, as a glass moved over paper; the arrow keys move it, and pressing again or Escape
-// puts it down. Only the map's own transform changes: nothing is drawn twice.
+// pressed and follows the pointer, as a glass moved over paper; on a touch screen, which has no pointer that hovers, a
+// finger dragged over the map moves it. The arrow keys move it too, and pressing again (a click, or a tap that doesn't
+// drag) or Escape puts it down. Only the map's own transform changes: nothing is drawn twice.
 import { makeStyles, tokens } from '@fluentui/react-components';
 import { type KeyboardEvent, type PointerEvent, type ReactNode, useCallback, useRef, useState } from 'react';
 
@@ -12,6 +13,9 @@ export const MAGNIFY_SCALE = 2.5;
 
 /** How far an arrow key moves the glass, in percent of the map. */
 export const MAGNIFY_STEP = 8;
+
+/** How far a finger may move, in pixels, and still count as a tap rather than a drag. */
+export const TAP_SLOP = 8;
 
 /** Where the glass is, in percent of the map from its top left. */
 export interface GlassAt {
@@ -77,6 +81,8 @@ export function JourneyMagnifier({ label, children }: { readonly label: string; 
   const frameRef = useRef<HTMLDivElement>(null);
   const [glass, setGlass] = useState<GlassAt | null>(null);
   const [following, setFollowing] = useState(false);
+  // A finger's press while the map is magnified: where it began, and whether it has dragged since.
+  const touchRef = useRef<{ readonly x: number; readonly y: number; moved: boolean } | null>(null);
   const at = useCallback((event: PointerEvent<HTMLDivElement>) => {
     const frame = frameRef.current;
     return frame ? glassAt(frame.getBoundingClientRect(), event.clientX, event.clientY) : { x: 50, y: 50 };
@@ -85,12 +91,43 @@ export function JourneyMagnifier({ label, children }: { readonly label: string; 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
     setFollowing(false);
+    // A finger on a magnified map may be about to drag the glass: whether it puts the glass down waits for its lift.
+    if (glass && event.pointerType === 'touch') {
+      touchRef.current = { x: event.clientX, y: event.clientY, moved: false };
+      // The drag stays the glass's even when the finger leaves the map. A pointer no longer active can't be captured:
+      // the drag then ends with the finger, which is no harm.
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        // Nothing to capture.
+      }
+      return;
+    }
     setGlass(glass ? null : at(event));
   };
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     if (!glass) return;
+    const touch = touchRef.current;
+    if (event.pointerType === 'touch') {
+      // Without a press, a finger doesn't hover; with one, it drags the glass once past a tap's slop.
+      if (!touch) return;
+      if (!touch.moved && Math.hypot(event.clientX - touch.x, event.clientY - touch.y) < TAP_SLOP) return;
+      touch.moved = true;
+    }
     setFollowing(true);
     setGlass(at(event));
+  };
+  const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    const touch = touchRef.current;
+    touchRef.current = null;
+    // A tap that didn't drag puts the glass down, as a click does.
+    if (event.pointerType === 'touch' && touch && !touch.moved) {
+      setFollowing(false);
+      setGlass(null);
+    }
+  };
+  const onPointerCancel = () => {
+    touchRef.current = null;
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Enter' || event.key === ' ') {
@@ -127,6 +164,8 @@ export function JourneyMagnifier({ label, children }: { readonly label: string; 
         data-magnified={glass ? '' : undefined}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerCancel}
         onKeyDown={onKeyDown}
       >
         <div
@@ -139,8 +178,8 @@ export function JourneyMagnifier({ label, children }: { readonly label: string; 
       </div>
       <p className={s.hint} aria-live="polite">
         {glass
-          ? 'Move the glass with your mouse or the arrow keys. Click, or press Escape, to put it down.'
-          : 'Click any part of the map, or press Enter, to look closer.'}
+          ? 'Move the glass with your mouse, a finger or the arrow keys. Click or tap, or press Escape, to put it down.'
+          : 'Click or tap any part of the map, or press Enter, to look closer.'}
       </p>
     </>
   );

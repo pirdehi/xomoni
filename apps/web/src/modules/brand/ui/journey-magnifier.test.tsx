@@ -79,4 +79,40 @@ describe('JourneyMagnifier (#736)', () => {
     fireEvent.keyDown(frame, { key: ' ' });
     expect(frame).toHaveAttribute('data-magnified');
   });
+
+  it('lets a finger drag the glass over the map, and a tap that doesn’t drag put it down (#736)', () => {
+    const { frame, content } = setup();
+    const finger = { pointerType: 'touch', pointerId: 7, button: 0 };
+    fireEvent.pointerDown(frame, { ...finger, clientX: 200, clientY: 100 });
+    expect(content.style.transformOrigin).toBe('25.00% 25.00%');
+    // A finger doesn't hover: lifted, its moves change nothing.
+    fireEvent.pointerUp(frame, { ...finger, clientX: 200, clientY: 100 });
+    fireEvent.pointerMove(frame, { ...finger, clientX: 400, clientY: 200 });
+    expect(content.style.transformOrigin).toBe('25.00% 25.00%');
+    // Pressed again on the magnified map, it drags the glass, and lifting it keeps the glass up.
+    fireEvent.pointerDown(frame, { ...finger, clientX: 300, clientY: 150 });
+    expect(frame).toHaveAttribute('data-magnified');
+    fireEvent.pointerMove(frame, { ...finger, clientX: 303, clientY: 151 });
+    expect(content.style.transformOrigin).toBe('25.00% 25.00%');
+    fireEvent.pointerMove(frame, { ...finger, clientX: 400, clientY: 200 });
+    expect(content.style.transformOrigin).toBe('75.00% 75.00%');
+    fireEvent.pointerUp(frame, { ...finger, clientX: 400, clientY: 200 });
+    expect(frame).toHaveAttribute('data-magnified');
+    // A tap that doesn't drag puts it down.
+    fireEvent.pointerDown(frame, { ...finger, clientX: 400, clientY: 200 });
+    fireEvent.pointerUp(frame, { ...finger, clientX: 402, clientY: 201 });
+    expect(frame).not.toHaveAttribute('data-magnified');
+    expect(content.style.transform).toBe('none');
+  });
+
+  it('forgets a finger’s press the browser takes back, without putting the glass down', () => {
+    const { frame } = setup();
+    const finger = { pointerType: 'touch', pointerId: 8, button: 0 };
+    fireEvent.pointerDown(frame, { ...finger, clientX: 200, clientY: 100 });
+    fireEvent.pointerUp(frame, finger);
+    fireEvent.pointerDown(frame, { ...finger, clientX: 200, clientY: 100 });
+    fireEvent.pointerCancel(frame, finger);
+    fireEvent.pointerUp(frame, finger);
+    expect(frame).toHaveAttribute('data-magnified');
+  });
 });

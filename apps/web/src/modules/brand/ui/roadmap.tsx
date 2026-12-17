@@ -47,6 +47,7 @@ import {
   GLANCE_NO_ARCHETYPE,
   OVERVIEW_EMPTY,
   OVERVIEW_EMPTY_FIVE,
+  JOURNEY_MAP_LEAD,
   ROADMAP_INCOMPLETE,
   ROADMAP_LEAD,
   ROADMAP_READY_LEAD,
@@ -65,6 +66,9 @@ const X_CHANNEL_PATH = '/dashboard';
 
 /** A phone or a small tablet, where touch targets grow to 44 px. */
 const NARROW = '@media (max-width: 1023.98px)';
+
+/** A computer, where the journey's title grows. */
+const WIDE = '@media (min-width: 1024px)';
 
 const useStyles = makeStyles({
   steps: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS, margin: 0, padding: 0 },
@@ -161,6 +165,19 @@ const useStyles = makeStyles({
     lineHeight: tokens.lineHeightBase500,
   },
   glanceNote: { margin: 0, color: tokens.colorNeutralForeground2 },
+  // The journey's title while its map shows (#736): Gloock, display size, as the approved pocket atlas sets it.
+  journeyTitle: {
+    margin: 0,
+    color: tokens.colorNeutralForeground1,
+    fontFamily: 'var(--sky-font-display), Georgia, serif',
+    fontSize: '36px',
+    fontWeight: 400,
+    lineHeight: 1.1,
+    letterSpacing: '-0.01em',
+    [WIDE]: { fontSize: '40px' },
+  },
+  // Its lead sits close under it, so the map starts high on a phone.
+  journeyLead: { marginTop: `calc(-1 * ${tokens.spacingVerticalM})` },
 });
 
 /** A step's status as its badge says it: Done, Now, Next, or Not open yet. */
@@ -532,8 +549,10 @@ export function BrandRoadmap({
   const done = taken.filter((step) => step.status === 'done').length;
   return (
     <>
-      <h1 className={b.title}>{ROADMAP_TITLE}</h1>
-      <p className={b.lead}>{roadmap.complete ? ROADMAP_READY_LEAD : ROADMAP_LEAD}</p>
+      <h1 className={journey ? s.journeyTitle : b.title}>{ROADMAP_TITLE}</h1>
+      <p className={mergeClasses(b.lead, journey ? s.journeyLead : undefined)}>
+        {roadmap.complete ? ROADMAP_READY_LEAD : journey ? JOURNEY_MAP_LEAD : ROADMAP_LEAD}
+      </p>
 
       {incomplete && (
         <MessageBar intent="warning">

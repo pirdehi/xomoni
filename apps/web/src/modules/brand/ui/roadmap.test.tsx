@@ -179,7 +179,8 @@ describe('BrandRoadmap (#565)', () => {
 
     const next = screen.getByRole('region', { name: 'What comes next' });
     expect(next).toHaveTextContent('Content help on LinkedIn and X isn’t open yet.');
-    expect(within(next).getByRole('link', { name: 'Ask your brand coach' })).toHaveAttribute('href', '/brand/coach');
+    // Without the agent on the page, a link to the journey with its window open (#748).
+    expect(within(next).getByRole('link', { name: 'Ask Xomoni' })).toHaveAttribute('href', '/brand?xomoni=open');
     expect(within(next).getByRole('link', { name: 'Open X in My Channels' })).toHaveAttribute('href', '/dashboard');
 
     expect(screen.getByText('7 of 7 steps done')).toBeInTheDocument();

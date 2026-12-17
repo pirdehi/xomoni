@@ -12,10 +12,10 @@ import { describe, expect, it } from 'vitest';
 import { COMING_LABEL, MY_BRAND_GROUP, SOON_LABEL, brandPlaces } from './menu-entry';
 
 describe('the person’s brand in the dashboard’s menus (#544, #565, #630)', () => {
-  it('is the roadmap and the brand coach, then the My brand group in the founder’s order, each with its icon', () => {
+  it('is the journey, then the My brand group in the founder’s order, each with its icon (#748: no coach)', () => {
     expect(MY_BRAND_GROUP).toBe('My brand');
     const { guides, places } = brandPlaces();
-    expect(guides.map((place) => place.label)).toEqual(['Journey', 'Brand coach']);
+    expect(guides.map((place) => place.label)).toEqual(['Journey']);
     expect(places.map((place) => place.label)).toEqual([
       'My Brand Book',
       'My Discovery',

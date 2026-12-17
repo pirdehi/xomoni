@@ -938,6 +938,10 @@
     {
       "issue": 736,
       "reason": "Your journey: the brand roadmap at /brand renamed and drawn as a map (the archipelago on a computer, the pocket atlas on a phone), moving as far as the person came, behind the BRAND_BOOK switch, which is preview on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
+    },
+    {
+      "issue": 748,
+      "reason": "Xomoni, the brand agent: the brand coach as a round button and a chat window with chats, each with its own memory, behind the BRAND_BOOK switch, which is preview on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
     }
   ]
 }

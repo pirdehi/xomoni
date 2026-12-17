@@ -46,7 +46,7 @@ export const COMING_PAGES: Readonly<Record<ComingPageId, ComingPage>> = {
     ],
     today: [
       { label: 'Read your 90-day plan in My Brand Book', href: BRAND_ROUTES.book },
-      { label: 'Ask your brand coach', href: BRAND_ROUTES.coach },
+      { label: 'Ask Xomoni', href: BRAND_ROUTES.xomoni },
     ],
   },
   content: {

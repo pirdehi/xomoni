@@ -157,8 +157,8 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
     document.getElementById(fold(name).getAttribute('aria-controls') ?? '') as HTMLElement;
   /** Opens My Channels, as the person would, to see what it holds. */
   const openChannels = () => userEvent.click(fold('My Channels'));
-  /** The brand's links in the sidebar: the two guides and the five places of My brand. */
-  const BRAND_LINKS = 8;
+  /** The brand's links in the sidebar: the journey and the six places of My brand (the coach left for Xomoni, #748). */
+  const BRAND_LINKS = 7;
   /** X's eleven places, under its disclosure, in order. */
   const X_LABELS = [
     'Overview',
@@ -174,7 +174,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
     'Account health',
   ];
 
-  it('opens with the roadmap and the brand coach, then My brand, My Channels and Account', async () => {
+  it('opens with the journey, then My brand, My Channels and Account (the coach is Xomoni’s button, #748)', async () => {
     renderFrame('audience', 'period=7d', ['ada'], true, true);
 
     const labels = within(sidebar())
@@ -190,7 +190,6 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
     expect(links).toHaveLength(BRAND_LINKS + 1 + X_LABELS.length + 2 + 3);
     expect(links.slice(0, BRAND_LINKS).map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['Journey', '/brand'],
-      ['Brand coach', '/brand/coach'],
       ['My Brand Book', '/brand/book'],
       ['My Discovery', '/brand/tests'],
       ['My Analyses', '/brand/analyses'],
@@ -511,7 +510,6 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
     await userEvent.click(x);
     const items = await screen.findAllByRole('menuitem');
     expect(items.map((item) => item.textContent)).toEqual([
-      'Brand coach',
       'My CalendarComing',
       'My ContentComing',
       'My Cloud',
@@ -570,7 +568,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
 
   it('is nowhere while the brand book is off: the menus exactly as before, Reports and all', () => {
     renderFrame('reports');
-    for (const word of ['My brand', 'Journey', 'My Channels', 'Your account', 'Brand coach', 'My Discovery', 'Coming'])
+    for (const word of ['My brand', 'Journey', 'My Channels', 'Your account', 'My Discovery', 'Coming'])
       expect(screen.queryByText(word)).not.toBeInTheDocument();
     for (const word of ['LinkedIn', 'Instagram', 'All channels'])
       expect(screen.queryByText(word)).not.toBeInTheDocument();

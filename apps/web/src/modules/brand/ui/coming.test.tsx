@@ -27,7 +27,7 @@ describe('the page of a coming place (#630)', () => {
         .map((link) => [link.textContent, link.getAttribute('href')]),
     ).toEqual([
       ['Read your 90-day plan in My Brand Book', '/brand/book'],
-      ['Ask your brand coach', '/brand/coach'],
+      ['Ask Xomoni', '/brand?xomoni=open'],
     ]);
   });
 

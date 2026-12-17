@@ -41,7 +41,6 @@ describe('the switches handed to My brand’s menus (#630)', () => {
     expect(screen.getByText('My Discovery /brand/tests')).toBeInTheDocument();
     expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
       'Journey /brand',
-      'Brand coach /brand/coach',
       'My Brand Book /brand/book',
       'My Discovery /brand/tests',
       'My Analyses /brand/analyses',

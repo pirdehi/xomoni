@@ -44,7 +44,7 @@ export const EDITOR_LEAD =
 
 /** The editor's note on the cover: the name and the title stay the person's own. */
 export const COVER_PRIVATE =
-  'Your book’s title and the name on its cover are never sent to Xomoni’s brand AI. The other sections are, when your brand coach answers you, so keep your name to the cover.';
+  'Your book’s title and the name on its cover are never sent to Xomoni’s brand AI. The other sections are, when Xomoni, your brand agent, answers you, so keep your name to the cover.';
 
 /** When the person leaves the editor with changes not saved. */
 export const LEAVE_UNSAVED =

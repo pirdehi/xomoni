@@ -79,25 +79,28 @@ select is(
   (select string_agg(c.relname, ', ' order by c.relname) from pg_class c
    where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relname like 'brand\_%'
      and c.relrowsecurity),
-  'brand_ai_usage, brand_analyses, brand_book_sections_jobs, brand_book_versions, brand_books, brand_coach_messages, '
-    || 'brand_consents, brand_events, brand_instruments, brand_interview_turns, brand_kb_entries, brand_profiles, '
+  'brand_ai_usage, brand_analyses, brand_book_sections_jobs, brand_book_versions, brand_books, '
+    || 'brand_coach_conversations, brand_coach_messages, brand_consents, brand_events, brand_instruments, brand_interview_turns, brand_kb_entries, brand_profiles, '
     || 'brand_prompts, brand_rater_forms, brand_rater_invites, brand_rater_responses, brand_rater_rounds, '
     || 'brand_report_narratives, brand_test_answers, brand_test_results, brand_test_sessions',
-  'all twenty-one tables (with the raters'', #619, their rounds, #637, the consents, #622, and the reports'' words, '
-    || '#636) have Row Level Security on');
+  'all twenty-two tables (with the raters'', #619, their rounds, #637, the consents, #622, the reports'' words, '
+    || '#636, and Xomoni''s chats, #748) have Row Level Security on');
 select is(
   (select string_agg(table_name || '.' || column_name || ' ' || privilege_type, ', '
      order by table_name, privilege_type, column_name)
    from information_schema.role_column_grants
    where grantee = 'authenticated' and table_schema = 'public' and table_name like 'brand\_%'
      and privilege_type <> 'SELECT'),
-  'brand_books.title INSERT, brand_books.title UPDATE, brand_coach_messages.content INSERT, '
-    || 'brand_coach_messages.in_domain INSERT, brand_coach_messages.role INSERT, brand_interview_turns.content INSERT, '
+  'brand_books.title INSERT, brand_books.title UPDATE, brand_coach_conversations.title INSERT, '
+    || 'brand_coach_conversations.title UPDATE, brand_coach_messages.content INSERT, '
+    || 'brand_coach_messages.conversation_id INSERT, brand_coach_messages.in_domain INSERT, '
+    || 'brand_coach_messages.role INSERT, brand_interview_turns.content INSERT, '
     || 'brand_interview_turns.role INSERT, brand_profiles.career_stage UPDATE, brand_profiles.goal UPDATE, '
     || 'brand_profiles.role UPDATE, brand_test_answers.item_key INSERT, brand_test_answers.session_id INSERT, '
     || 'brand_test_answers.value INSERT, brand_test_answers.item_key UPDATE, brand_test_answers.session_id UPDATE, '
     || 'brand_test_answers.value UPDATE',
-  'a person writes only what they type: goal, role and career stage, answers, interview and coach messages, a title');
+  'a person writes only what they type: goal, role and career stage, answers, interview and coach messages, a chat '
+    || 'for a message, a title');
 select is(
   (select count(*)::integer from information_schema.role_table_grants
    where grantee = 'anon' and table_schema = 'public' and table_name like 'brand\_%'), 0,

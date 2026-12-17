@@ -10,6 +10,7 @@ import {
   titleOf,
 } from '../domain/analyses';
 import type { CoachMessage } from '../domain/coach';
+import type { CoachChat } from '../domain/coach-chats';
 import type { TestRecord } from '../domain/history';
 import type { FinishedInterview, InterviewTurn } from '../domain/interview';
 import { BrandError, type BrandProblem, isAnswerProblem } from '../domain/problems';
@@ -67,6 +68,16 @@ const coachMessageOf = (row: CoachRow): CoachMessage => ({
   inDomain: row.in_domain,
   createdAt: row.created_at,
 });
+
+/** A row of `brand_coach_conversations` (#748). */
+interface ChatRow {
+  readonly id: string;
+  readonly title: string;
+  readonly updated_at: string;
+}
+
+/** A chat from its row. */
+const chatOf = (row: ChatRow): CoachChat => ({ id: row.id, title: row.title, updatedAt: row.updated_at });
 
 /** A row of `brand_analyses`, with its content's title only, or whole. */
 interface AnalysisRow {
@@ -353,10 +364,9 @@ export function createSupabaseBrandStore(supabase: Client): BrandStore {
       return data;
     },
 
-    async coachMessages(limit) {
-      const { data, error } = await supabase
-        .from('brand_coach_messages')
-        .select('id, role, content, in_domain, created_at')
+    async coachMessages(limit, chatId) {
+      const query = supabase.from('brand_coach_messages').select('id, role, content, in_domain, created_at');
+      const { data, error } = await (chatId === undefined ? query : query.eq('conversation_id', chatId))
         .order('created_at', { ascending: false })
         .order('id', { ascending: false })
         .limit(Math.max(1, Math.min(1000, Math.floor(limit))));
@@ -364,14 +374,52 @@ export function createSupabaseBrandStore(supabase: Client): BrandStore {
       return data.map(coachMessageOf).reverse();
     },
 
-    async addCoachMessage(role, content, inDomain) {
+    async addCoachMessage(role, content, inDomain, chatId) {
       const { data, error } = await supabase
         .from('brand_coach_messages')
-        .insert({ role, content, in_domain: inDomain })
+        .insert({ role, content, in_domain: inDomain, ...(chatId === undefined ? {} : { conversation_id: chatId }) })
         .select('id, role, content, in_domain, created_at')
         .single();
       if (error) fail('brand_coach_messages', error, error.code === '23514' ? 'too_large' : problemOfDbError(error));
       return coachMessageOf(data);
+    },
+
+    async coachChats(limit) {
+      const { data, error } = await supabase
+        .from('brand_coach_conversations')
+        .select('id, title, updated_at')
+        .order('updated_at', { ascending: false })
+        .order('id', { ascending: false })
+        .limit(Math.max(1, Math.min(200, Math.floor(limit))));
+      if (error) fail('brand_coach_conversations', error);
+      return data.map(chatOf);
+    },
+
+    async coachChat(id) {
+      const { data, error } = await supabase
+        .from('brand_coach_conversations')
+        .select('id, title, updated_at')
+        .eq('id', id)
+        .maybeSingle();
+      if (error) fail('brand_coach_conversations', error);
+      return data ? chatOf(data) : null;
+    },
+
+    async startCoachChat(title) {
+      const { data, error } = await supabase
+        .from('brand_coach_conversations')
+        .insert({ title })
+        .select('id, title, updated_at')
+        .single();
+      if (error)
+        fail('brand_coach_conversations', error, error.code === '23514' ? 'too_large' : problemOfDbError(error));
+      return chatOf(data);
+    },
+
+    async deleteCoachChat(id) {
+      const { data, error } = await supabase.from('brand_coach_conversations').delete().eq('id', id).select('id');
+      if (error) fail('brand_coach_conversations', error);
+      return data.length > 0;
     },
 
     async currentBook() {

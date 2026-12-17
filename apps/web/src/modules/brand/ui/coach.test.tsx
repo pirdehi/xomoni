@@ -1,13 +1,14 @@
 // @vitest-environment happy-dom
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Component, Profiler, type ReactNode } from 'react';
+import { Component, Profiler, type ReactNode, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { COACH_ANSWER, DEFAULT_REFUSAL, SAFE_FALLBACK } from '@test/fakes/brand';
 import { COACH_PROBLEM_MESSAGES, type CoachEntry, coachProblemMessage } from '../domain/coach';
 import { BRAND_PROBLEM_MESSAGES } from '../domain/problems';
-import { type CoachActionState, askCoach } from '../server/actions';
-import { CoachChat } from './coach';
+import type { CoachChat as Chat } from '../domain/coach-chats';
+import { type CoachActionState, askXomoni } from '../server/actions';
+import { XomoniConversation } from './coach';
 import {
   COACH_BOUNDARY,
   COACH_EMPTY,
@@ -20,8 +21,15 @@ import {
   questionsLeftText,
 } from './coach-content';
 
-vi.mock('../server/actions', () => ({ askCoach: vi.fn() }));
-const ask = vi.mocked(askCoach);
+vi.mock('../server/actions', () => ({ askXomoni: vi.fn() }));
+const ask = vi.mocked(askXomoni);
+
+/** The chat a first question starts. */
+const CHAT: Chat = {
+  id: '00000000-0000-4000-c000-000000000001',
+  title: 'How do I position my brand?',
+  updatedAt: '2026-12-02T09:09:00Z',
+};
 
 /** One entry of the conversation. */
 const entry = (n: number, kind: CoachEntry['kind'], text: string): CoachEntry => ({
@@ -33,15 +41,47 @@ const entry = (n: number, kind: CoachEntry['kind'], text: string): CoachEntry =>
 
 /** A question and its answer, as the action gives them back. */
 const exchange = (question: string, answer: string, kind: CoachEntry['kind'] = 'answer', left: number | null = 19) => ({
-  exchange: { question: entry(8, 'question', question), answer: entry(9, kind, answer), questionsLeft: left },
+  exchange: {
+    chat: CHAT,
+    question: entry(8, 'question', question),
+    answer: entry(9, kind, answer),
+    questionsLeft: left,
+  },
 });
 
 const box = () => screen.getByRole('textbox', { name: 'Your question' });
 const askButton = () => screen.getByRole('button', { name: /^(Ask|Asking…)$/ });
 const announcer = () => screen.getByTestId('coach-announcer');
 
-function renderChat(props: Partial<Parameters<typeof CoachChat>[0]> = {}) {
-  return render(<CoachChat entries={[]} questionsLeft={20} nextStep={null} {...props} />);
+/** What the window gives a chat, as `xomoni.tsx` keeps it: the chat, its messages and the questions left. */
+interface Props {
+  readonly chat?: Chat | null;
+  readonly entries?: readonly CoachEntry[];
+  readonly questionsLeft?: number | null;
+  readonly nextStep?: Parameters<typeof XomoniConversation>[0]['nextStep'];
+  readonly testSet?: 'four' | 'five';
+}
+
+/** The chat as the window holds it: each exchange answered joins it, and the questions left follow. */
+function Window({ chat = null, entries = [], questionsLeft = 20, nextStep = null, testSet }: Props) {
+  const [shown, setShown] = useState({ chat, entries, left: questionsLeft });
+  return (
+    <XomoniConversation
+      chat={shown.chat}
+      entries={shown.entries}
+      questionsLeft={shown.left}
+      nextStep={nextStep}
+      testSet={testSet}
+      onAsked={(x) =>
+        setShown((now) => ({ chat: x.chat, entries: [...now.entries, x.question, x.answer], left: x.questionsLeft }))
+      }
+      onSpent={() => setShown((now) => ({ ...now, left: 0 }))}
+    />
+  );
+}
+
+function renderChat(props: Props = {}) {
+  return render(<Window {...props} />);
 }
 
 beforeEach(() => {
@@ -49,11 +89,9 @@ beforeEach(() => {
   ask.mockResolvedValue(exchange('How do I position my brand?', COACH_ANSWER));
 });
 
-describe('the coach’s page (#546): empty', () => {
+describe('a chat with Xomoni (#748; the coach’s page, #546): empty', () => {
   it('says what the coach does, its boundary, and offers starter questions', () => {
     renderChat();
-    expect(screen.getByRole('heading', { level: 1, name: 'Your brand coach' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: 'Your conversation' })).toBeInTheDocument();
     expect(screen.getByText(COACH_EMPTY)).toBeInTheDocument();
     expect(screen.getByText(COACH_BOUNDARY)).toBeInTheDocument();
     expect(screen.getByText(questionsLeftText(20))).toBeInTheDocument();
@@ -68,7 +106,7 @@ describe('the coach’s page (#546): empty', () => {
     expect(box()).toHaveFocus();
     expect(ask).not.toHaveBeenCalled();
     await userEvent.click(askButton());
-    expect(ask).toHaveBeenCalledWith(COACH_STARTERS[2]);
+    expect(ask).toHaveBeenCalledWith(COACH_STARTERS[2], null);
   });
 
   it('says calmly what makes the answers better before the analyses, with a link to the next step', () => {
@@ -96,30 +134,31 @@ describe('the coach’s page (#546): empty', () => {
   });
 });
 
-describe('the coach’s page (#546): a question', () => {
+describe('a chat with Xomoni (#748; the coach’s page, #546): a question', () => {
   it('sends the question as typed, shows the answer, reads it out, and gives the focus back to the box', async () => {
     renderChat();
     await userEvent.type(box(), 'How do I position my brand?');
     await userEvent.click(askButton());
-    expect(ask).toHaveBeenCalledWith('How do I position my brand?');
+    expect(ask).toHaveBeenCalledWith('How do I position my brand?', null);
     expect(await screen.findByText(COACH_ANSWER)).toBeInTheDocument();
     expect(screen.getByText('How do I position my brand?')).toBeInTheDocument();
     expect(announcer()).toHaveAttribute('aria-live', 'polite');
-    expect(announcer()).toHaveTextContent(`The coach answered: ${COACH_ANSWER}`);
+    expect(announcer()).toHaveTextContent(`Xomoni answered: ${COACH_ANSWER}`);
     expect(box()).toHaveValue('');
     expect(box()).toHaveFocus();
     expect(screen.getByText(questionsLeftText(19))).toBeInTheDocument();
     expect(screen.queryByText(COACH_EMPTY)).not.toBeInTheDocument();
   });
 
-  it('brings a new exchange into view, and leaves the conversation as loaded where it is', async () => {
+  it('brings the latest message into view as the chat opens, and as each exchange arrives (#748)', async () => {
     const scroll = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => undefined);
     renderChat({ entries: [entry(1, 'question', 'Hi?'), entry(2, 'answer', 'Hello.')] });
-    expect(scroll).not.toHaveBeenCalled();
+    expect(scroll).toHaveBeenCalledTimes(1);
     await userEvent.type(box(), 'My brand?');
     await userEvent.click(askButton());
     await screen.findByText(COACH_ANSWER);
-    expect(scroll).toHaveBeenCalledWith({ block: 'nearest' });
+    expect(scroll).toHaveBeenCalledTimes(2);
+    expect(scroll).toHaveBeenLastCalledWith({ block: 'nearest' });
     scroll.mockRestore();
   });
 
@@ -129,7 +168,7 @@ describe('the coach’s page (#546): a question', () => {
     expect(box()).toHaveValue('First line\nsecond line');
     expect(ask).not.toHaveBeenCalled();
     await userEvent.type(box(), '{Enter}');
-    expect(ask).toHaveBeenCalledWith('First line\nsecond line');
+    expect(ask).toHaveBeenCalledWith('First line\nsecond line', null);
   });
 
   it('works by keyboard alone: Tab to Ask, then Enter', async () => {
@@ -139,7 +178,7 @@ describe('the coach’s page (#546): a question', () => {
     await userEvent.tab();
     expect(askButton()).toHaveFocus();
     await userEvent.keyboard('{Enter}');
-    expect(ask).toHaveBeenCalledWith('My brand?');
+    expect(ask).toHaveBeenCalledWith('My brand?', null);
     await waitFor(() => expect(box()).toHaveFocus());
   });
 
@@ -170,7 +209,7 @@ describe('the coach’s page (#546): a question', () => {
           if (screen.queryByText(COACH_THINKING) && screen.queryByText(COACH_ANSWER)) framesWithBoth.push(frame);
         }}
       >
-        <CoachChat entries={[]} questionsLeft={20} nextStep={null} />
+        <Window questionsLeft={20} />
       </Profiler>,
     );
     await userEvent.type(box(), 'How do I position my brand?');
@@ -181,7 +220,7 @@ describe('the coach’s page (#546): a question', () => {
   });
 });
 
-describe('the coach’s page (#546): input that can’t be sent', () => {
+describe('a chat with Xomoni (#748; the coach’s page, #546): input that can’t be sent', () => {
   it('refuses a blank question without asking', async () => {
     renderChat();
     await userEvent.type(box(), '   ');
@@ -207,7 +246,7 @@ describe('the coach’s page (#546): input that can’t be sent', () => {
   });
 });
 
-describe('the coach’s page (#546): refusals and the safe fallback', () => {
+describe('a chat with Xomoni (#748; the coach’s page, #546): refusals and the safe fallback', () => {
   it('shows a refusal calmly, tagged, never as an error', async () => {
     ask.mockResolvedValue(exchange('Give me a pasta recipe.', DEFAULT_REFUSAL, 'refusal'));
     renderChat();
@@ -215,7 +254,7 @@ describe('the coach’s page (#546): refusals and the safe fallback', () => {
     await userEvent.click(askButton());
     const refusal = (await screen.findByText(DEFAULT_REFUSAL)).closest('li');
     expect(refusal).toHaveAttribute('data-kind', 'refusal');
-    expect(refusal).toHaveTextContent(`Coach · ${REFUSAL_TAG}`);
+    expect(refusal).toHaveTextContent(`Xomoni · ${REFUSAL_TAG}`);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(announcer()).toHaveTextContent(DEFAULT_REFUSAL);
   });
@@ -227,7 +266,7 @@ describe('the coach’s page (#546): refusals and the safe fallback', () => {
     await userEvent.click(askButton());
     const fallback = (await screen.findByText(SAFE_FALLBACK)).closest('li');
     expect(fallback).toHaveAttribute('data-kind', 'safety');
-    expect(fallback).toHaveTextContent(`Coach · ${SAFETY_TAG}`);
+    expect(fallback).toHaveTextContent(`Xomoni · ${SAFETY_TAG}`);
   });
 
   it('shows a stored conversation in order, each message by who wrote it', () => {
@@ -251,7 +290,7 @@ describe('the coach’s page (#546): refusals and the safe fallback', () => {
       'safety',
     ]);
     expect(items[0]).toHaveTextContent('You');
-    expect(items[1]).toHaveTextContent('Coach');
+    expect(items[1]).toHaveTextContent('Xomoni');
     expect(screen.queryByRole('list', { name: 'Starter questions' })).not.toBeInTheDocument();
   });
 
@@ -264,7 +303,7 @@ describe('the coach’s page (#546): refusals and the safe fallback', () => {
   });
 });
 
-describe('the coach’s page (#546): failures', () => {
+describe('a chat with Xomoni (#748; the coach’s page, #546): failures', () => {
   it('says calmly why there is no answer, keeps the question, and tries again', async () => {
     ask.mockResolvedValueOnce({ error: BRAND_PROBLEM_MESSAGES.ai_busy, problem: 'ai_busy' });
     renderChat();
@@ -276,7 +315,7 @@ describe('the coach’s page (#546): failures', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText(COACH_ANSWER)).toBeInTheDocument();
     expect(ask).toHaveBeenCalledTimes(2);
-    expect(ask).toHaveBeenLastCalledWith('My brand?');
+    expect(ask).toHaveBeenLastCalledWith('My brand?', null);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
@@ -314,7 +353,7 @@ describe('the coach’s page (#546): failures', () => {
     ask.mockRejectedValueOnce(Object.assign(new Error('off'), { digest: 'NEXT_HTTP_ERROR_FALLBACK;404' }));
     render(
       <Boundary>
-        <CoachChat entries={[]} questionsLeft={20} nextStep={null} />
+        <Window questionsLeft={20} />
       </Boundary>,
     );
     await userEvent.type(box(), 'My brand?');
@@ -324,7 +363,7 @@ describe('the coach’s page (#546): failures', () => {
   });
 });
 
-describe('the coach’s page (#546): the day’s questions', () => {
+describe('a chat with Xomoni (#748; the coach’s page, #546): the day’s questions', () => {
   it('says come back tomorrow, calmly, once they are used, keeping the conversation', () => {
     renderChat({ questionsLeft: 0, entries: [entry(1, 'question', 'My brand?'), entry(2, 'answer', COACH_ANSWER)] });
     expect(screen.getByRole('status')).toHaveTextContent(COACH_PROBLEM_MESSAGES.ai_tomorrow!);
@@ -357,7 +396,7 @@ describe('the coach’s page (#546): the day’s questions', () => {
         id="coach"
         onRender={() => statusesPerFrame.push(screen.queryAllByRole('status').map((s) => s.textContent))}
       >
-        <CoachChat entries={[]} questionsLeft={1} nextStep={null} />
+        <Window questionsLeft={1} />
       </Profiler>,
     );
     await userEvent.type(box(), 'My brand?');

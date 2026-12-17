@@ -1,4 +1,4 @@
-// The coach's Server Action (#546), through the real brand AI gateway on its fake model: the session and the store are
+// Xomoni's Server Actions (#748; the coach's, #546), through the real brand AI gateway on its fake model: the session and the store are
 // played, the gateway's database calls are scripted, and every failure of the AI is set off with a marker in the
 // person's own question, as a browser test would.
 import { NavigationThrow } from '@test/fakes/navigation';
@@ -10,7 +10,7 @@ import type { BrandStore } from '../application/ports';
 import { COACH_PROBLEM_MESSAGES, coachProblemMessage } from '../domain/coach';
 import type { BrandProblem } from '../domain/problems';
 import { requireBrandSession } from './access';
-import { askCoach } from './actions';
+import { askXomoni as askCoach, deleteXomoniChat, xomoniChat, xomoniOverview } from './actions';
 
 vi.mock('./access', () => ({ requireBrandSession: vi.fn() }));
 const session = vi.mocked(requireBrandSession);
@@ -88,7 +88,7 @@ afterEach(() => {
   error.mockClear();
 });
 
-describe('askCoach (#546): access', () => {
+describe('askXomoni (#748, #546): access', () => {
   it('needs a session, and is the 404 while the brand book is off', async () => {
     session.mockRejectedValue(new NavigationThrow('/login?next=%2Fbrand%2Fcoach'));
     expect(await redirectOf(askCoach('My brand?'))).toBe('/login?next=%2Fbrand%2Fcoach');
@@ -96,12 +96,12 @@ describe('askCoach (#546): access', () => {
     expect(await redirectOf(askCoach('My brand?'))).toBe('not-found');
   });
 
-  it('sends a person who hasn’t agreed to the start page, asking nothing', async () => {
+  it('says a person who hasn’t agreed must start first, asking nothing, so the window shows the way to the start', async () => {
     const store = fakeBrandStore({
       profile: () => Promise.resolve({ ...PROFILE, consentAt: null, consentVersion: null }),
     });
     as(store);
-    expect(await redirectOf(askCoach('How do I position my brand?'))).toBe('/brand/start');
+    expect(await askCoach('How do I position my brand?')).toEqual(refusedWith('consent_required'));
     expect(store.addCoachMessage).not.toHaveBeenCalled();
     expect(callsToday.value).toBe(0);
   });
@@ -115,7 +115,7 @@ describe('askCoach (#546): access', () => {
   });
 });
 
-describe('askCoach (#546): input', () => {
+describe('askXomoni (#748, #546): input', () => {
   it.each<[unknown, BrandProblem]>([
     [undefined, 'bad_input'],
     [null, 'bad_input'],
@@ -158,7 +158,7 @@ describe('askCoach (#546): input', () => {
   });
 });
 
-describe('askCoach (#546): answers', () => {
+describe('askXomoni (#748, #546): answers', () => {
   it('answers a question about the person’s brand, stores both with in_domain true, and counts two calls', async () => {
     const store = fakeBrandStore();
     as(store);
@@ -175,7 +175,7 @@ describe('askCoach (#546): answers', () => {
       ['assistant', true],
     ]);
     expect(callsToday.value).toBe(2);
-    expect(session).toHaveBeenCalledWith('/brand/coach');
+    expect(session).toHaveBeenCalledWith('/brand');
   });
 
   it.each([
@@ -189,8 +189,8 @@ describe('askCoach (#546): answers', () => {
     const result = await askCoach(question);
     expect(result.exchange?.answer).toMatchObject({ kind: 'refusal', text: REFUSAL });
     expect(vi.mocked(store.addCoachMessage).mock.calls).toEqual([
-      ['user', question, false],
-      ['assistant', REFUSAL, false],
+      ['user', question, false, expect.any(String)],
+      ['assistant', REFUSAL, false, expect.any(String)],
     ]);
   });
 
@@ -199,7 +199,7 @@ describe('askCoach (#546): answers', () => {
     as(store);
     const result = await askCoach(`${FAKE_MARKERS.off_topic_answer} my brand`);
     expect(result.exchange?.answer).toMatchObject({ kind: 'refusal', text: REFUSAL });
-    expect(store.addCoachMessage).toHaveBeenLastCalledWith('assistant', REFUSAL, false);
+    expect(store.addCoachMessage).toHaveBeenLastCalledWith('assistant', REFUSAL, false, expect.any(String));
   });
 
   it('gives the safe fallback for a clinical answer, never the model’s words', async () => {
@@ -215,11 +215,11 @@ describe('askCoach (#546): answers', () => {
     as(store);
     const question = '<img src=x onerror=alert(1)> How do I position my brand?';
     expect((await askCoach(question)).exchange?.question.text).toBe(question);
-    expect(store.addCoachMessage).toHaveBeenCalledWith('user', question, true);
+    expect(store.addCoachMessage).toHaveBeenCalledWith('user', question, true, expect.any(String));
   });
 });
 
-describe('askCoach (#546): failures', () => {
+describe('askXomoni (#748, #546): failures', () => {
   it.each<[string, BrandProblem]>([
     [FAKE_MARKERS.rate_limited, 'ai_busy'],
     [FAKE_MARKERS.timeout, 'ai_busy'],
@@ -250,6 +250,68 @@ describe('askCoach (#546): failures', () => {
     const store = fakeBrandStore({ addCoachMessage: () => Promise.reject(new Error('down')) });
     as(store);
     expect(await askCoach('How do I position my brand?')).toEqual(refusedWith('failed'));
-    expect(error).toHaveBeenCalledWith('brand: ask coach failed', 'down');
+    expect(error).toHaveBeenCalledWith('brand: ask xomoni failed', 'down');
+  });
+});
+
+describe('Xomoni’s chats (#748)', () => {
+  it('opens the window with the person’s chats, newest first, and the questions left', async () => {
+    const store = fakeBrandStore();
+    const first = await store.startCoachChat('First');
+    const second = await store.startCoachChat('Second');
+    as(store);
+    const state = await xomoniOverview();
+    expect(state.error).toBeUndefined();
+    expect(state.overview).toMatchObject({ consented: true, questionsLeft: 30 });
+    expect(state.overview?.chats.map((chat) => chat.id)).toEqual([second.id, first.id]);
+    expect(session).toHaveBeenCalledWith('/brand');
+  });
+
+  it('asks in a chat of the person’s, whose messages are its memory, and starts a new chat without one', async () => {
+    const store = fakeBrandStore();
+    as(store);
+    const first = await askCoach('How do I position my brand?');
+    const chatId = first.exchange?.chat.id;
+    expect(first.exchange?.chat.title).toBe('How do I position my brand?');
+    const second = await askCoach('And my bio?', chatId);
+    expect(second.exchange?.chat.id).toBe(chatId);
+    expect(vi.mocked(store.coachMessages)).toHaveBeenLastCalledWith(60, chatId);
+    expect((await store.coachChats(50)).map((chat) => chat.id)).toEqual([chatId]);
+  });
+
+  it('opens one chat with its messages, and refuses anyone else’s chat or an id that is no chat’s', async () => {
+    const store = fakeBrandStore();
+    as(store);
+    const asked = await askCoach('How do I position my brand?');
+    const opened = await xomoniChat(asked.exchange?.chat.id);
+    expect(opened.view?.chat.id).toBe(asked.exchange?.chat.id);
+    for (const id of ['00000000-0000-4000-c000-000000000999', 'nope', undefined])
+      expect(await xomoniChat(id), String(id)).toEqual(refusedWith('not_found'));
+    expect(await askCoach('My brand?', 'nope')).toEqual(refusedWith('not_found'));
+  });
+
+  it('deletes a chat of the person’s, then refuses it as gone', async () => {
+    const store = fakeBrandStore();
+    as(store);
+    const asked = await askCoach('How do I position my brand?');
+    const id = asked.exchange?.chat.id;
+    expect(await deleteXomoniChat(id)).toEqual({ deleted: id });
+    expect(await deleteXomoniChat(id)).toEqual(refusedWith('not_found'));
+    expect(await xomoniChat(id)).toEqual(refusedWith('not_found'));
+  });
+
+  it('needs a session for every one of them, and each is the 404 while the brand book is off', async () => {
+    for (const action of [() => xomoniOverview(), () => xomoniChat('x'), () => deleteXomoniChat('x')]) {
+      session.mockRejectedValue(new NavigationThrow('/login?next=%2Fbrand'));
+      expect(await redirectOf(action())).toBe('/login?next=%2Fbrand');
+      session.mockRejectedValue(new NavigationThrow('not-found'));
+      expect(await redirectOf(action())).toBe('not-found');
+    }
+  });
+
+  it('says it failed when the chats can’t be read, logging only for the server', async () => {
+    as(fakeBrandStore({ coachChats: () => Promise.reject(new Error('down')) }));
+    expect(await xomoniOverview()).toEqual(refusedWith('failed'));
+    expect(error).toHaveBeenCalledWith('brand: xomoni overview failed', 'down');
   });
 });

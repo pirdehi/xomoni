@@ -3,7 +3,7 @@
 -- deletes every brand row of theirs, in every table, and nobody else's, and keeps the account. Both need a sign-in that
 -- meets the two-step rule. Run with `supabase test db`.
 begin;
-select plan(29);
+select plan(30);
 
 -- Ana and Bo each have something in every brand table. Cal has nothing. Dan has an authenticator app.
 insert into auth.users (id, email, aud, role)
@@ -64,9 +64,13 @@ begin
   update public.brand_books set current_version_id = second_version where id = book;
   insert into public.brand_book_sections_jobs (book_id, section_key, status, attempts, section)
   values (book, 'cover', 'done', 1, jsonb_build_object('key', 'cover', 'title', name || '-job', 'blocks', '[]'::jsonb));
-  insert into public.brand_coach_messages (user_id, role, content, in_domain, created_at)
-  values (who, 'user', name || '-ask', true, now() - interval '3 hours'),
-    (who, 'assistant', name || '-answer', null, now() - interval '2 hours');
+  insert into public.brand_coach_conversations (id, user_id, title, created_at)
+  values (('00000000-0000-4000-b400-00000000' || n || 'd01')::uuid, who, name || '-chat', now() - interval '3 hours');
+  insert into public.brand_coach_messages (user_id, role, content, in_domain, created_at, conversation_id)
+  values (who, 'user', name || '-ask', true, now() - interval '3 hours',
+      ('00000000-0000-4000-b400-00000000' || n || 'd01')::uuid),
+    (who, 'assistant', name || '-answer', null, now() - interval '2 hours',
+      ('00000000-0000-4000-b400-00000000' || n || 'd01')::uuid);
   insert into public.brand_events (user_id, kind, detail, created_at)
   values (who, 'started', '{}', now() - interval '3 days'), (who, 'book_edited', '{}', now() - interval '1 hour');
   insert into public.brand_ai_usage (user_id, purpose, model, tokens_in, tokens_out, ms, ok)
@@ -122,6 +126,7 @@ create function pg_temp.rows_of(who uuid) returns jsonb language sql as $$
              where j.book_id::text like '00000000-0000-4000-b200-00000000'
                || (case who when '00000000-0000-4000-b000-0000000000d1' then '1' else '2' end) || 'd01'),
     'coach', (select count(*) from public.brand_coach_messages where user_id = who),
+    'chats', (select count(*) from public.brand_coach_conversations where user_id = who),
     'events', (select count(*) from public.brand_events where user_id = who),
     'ai_usage', (select count(*) from public.brand_ai_usage where user_id = who))
 $$;
@@ -129,7 +134,7 @@ $$;
 -- ── The seed is what the test says ──────────────────────────────────────────────────────────────
 select is(pg_temp.rows_of('00000000-0000-4000-b000-0000000000d1'),
   '{"profiles": 1, "sessions": 2, "answers": 3, "results": 1, "interview": 2, "analyses": 1, "books": 1, "versions": 2,
-    "jobs": 1, "coach": 2, "events": 2, "ai_usage": 2}'::jsonb,
+    "jobs": 1, "coach": 2, "chats": 1, "events": 2, "ai_usage": 2}'::jsonb,
   'Ana has rows in every brand table');
 select is(pg_temp.rows_of('00000000-0000-4000-b000-0000000000d2'), pg_temp.rows_of('00000000-0000-4000-b000-0000000000d1'),
   'and Bo the same');
@@ -161,7 +166,8 @@ insert into exports select 'cal', public.brand_export_my_data();
 reset role;
 
 select is((select array_agg(k order by k) from exports e, jsonb_object_keys(e.body) k where e.name = 'ana'),
-  array['ai_usage', 'analyses', 'books', 'coach', 'consents', 'events', 'exported_at', 'format', 'interview', 'profile',
+  array['ai_usage', 'analyses', 'books', 'coach', 'coach_chats', 'consents', 'events', 'exported_at', 'format',
+    'interview', 'profile',
     'raters', 'report_narratives', 'tests', 'version'],
   'an export has every part of the brand data');
 select is((select jsonb_build_array(body -> 'format', body -> 'version') from exports where name = 'ana'),
@@ -197,6 +203,14 @@ select is(
     "events": ["started", "book_edited"], "ai_usage": ["coach", "interview"]}'::jsonb,
   'her interview, analyses, coach messages, timeline and AI usage, in order');
 select is(
+  (select jsonb_build_object(
+     'chats', (select jsonb_agg(c ->> 'title') from jsonb_array_elements(body -> 'coach_chats') c),
+     'in_chat', (select bool_and(m ->> 'conversation_id' = body #>> '{coach_chats,0,id}')
+                 from jsonb_array_elements(body -> 'coach') m))
+   from exports where name = 'ana'),
+  '{"chats": ["ana-chat"], "in_chat": true}'::jsonb,
+  'her chats with Xomoni (#748), each message in its chat');
+select is(
   (select jsonb_build_object('title', b -> 'title', 'current', b -> 'current_version_id',
      'versions', (select jsonb_agg(jsonb_build_array(v ->> 'source', v #>> '{sections,0,title}'))
                   from jsonb_array_elements(b -> 'versions') v))
@@ -212,7 +226,7 @@ select ok(
   'as Bo''s holds nothing of Ana''s');
 select is((select body - 'exported_at' from exports where name = 'cal'),
   '{"format": "xomoni-brand-export", "version": 1, "profile": null, "tests": [], "interview": [], "analyses": [],
-    "books": [], "coach": [], "events": [], "ai_usage": [], "consents": [], "report_narratives": [],
+    "books": [], "coach": [], "coach_chats": [], "events": [], "ai_usage": [], "consents": [], "report_narratives": [],
     "raters": {"links": [], "rounds": [], "results": {"released": false, "responses": 0, "minimum": 3}}}'::jsonb,
   'someone with no brand data gets an empty export');
 
@@ -222,7 +236,7 @@ select pg_temp.session('00000000-0000-4000-b000-0000000000d1', 'aal1');
 select lives_ok($$ select public.brand_delete_my_data() $$, 'Ana deletes her brand data');
 select is(public.brand_export_my_data() - 'exported_at',
   '{"format": "xomoni-brand-export", "version": 1, "profile": null, "tests": [], "interview": [], "analyses": [],
-    "books": [], "coach": [], "events": [], "ai_usage": [], "consents": [], "report_narratives": [],
+    "books": [], "coach": [], "coach_chats": [], "events": [], "ai_usage": [], "consents": [], "report_narratives": [],
     "raters": {"links": [], "rounds": [], "results": {"released": false, "responses": 0, "minimum": 3}}}'::jsonb,
   'and her export is empty');
 select is((select count(*)::integer from public.brand_profiles), 0, 'she reads no profile');
@@ -233,11 +247,11 @@ reset role;
 
 select is(pg_temp.rows_of('00000000-0000-4000-b000-0000000000d1'),
   '{"profiles": 0, "sessions": 0, "answers": 0, "results": 0, "interview": 0, "analyses": 0, "books": 0, "versions": 0,
-    "jobs": 0, "coach": 0, "events": 0, "ai_usage": 0}'::jsonb,
-  'every brand row of Ana''s is gone, in all twelve tables');
+    "jobs": 0, "coach": 0, "chats": 0, "events": 0, "ai_usage": 0}'::jsonb,
+  'every brand row of Ana''s is gone, in all thirteen tables');
 select is(pg_temp.rows_of('00000000-0000-4000-b000-0000000000d2'),
   '{"profiles": 1, "sessions": 2, "answers": 3, "results": 1, "interview": 2, "analyses": 1, "books": 1, "versions": 2,
-    "jobs": 1, "coach": 2, "events": 2, "ai_usage": 2}'::jsonb,
+    "jobs": 1, "coach": 2, "chats": 1, "events": 2, "ai_usage": 2}'::jsonb,
   'and none of Bo''s');
 select is((select body from exports where name = 'bo_after'), (select body from exports where name = 'bo_before'),
   'Bo''s export is just as it was');

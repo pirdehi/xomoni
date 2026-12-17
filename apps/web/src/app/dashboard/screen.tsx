@@ -4,6 +4,7 @@ import { featureAccess } from '@/modules/billing/server/plan';
 import { brandOnDashboard } from '@/modules/brand/server/entry';
 import { brandMenuSwitches } from '@/modules/brand/server/menu';
 import { BrandMenuProvider } from '@/modules/brand/ui/brand-menu';
+import { XomoniAgent } from '@/modules/brand/ui/xomoni';
 import { loadDashboardSnapshot } from '@/modules/dashboard/server/load';
 import { sectionOr404 } from '@/modules/dashboard/server/sections';
 import { Dashboard } from '@/modules/dashboard/ui/dashboard';
@@ -15,8 +16,8 @@ import { SiteFooter, SiteHeader } from '@/shared/ui/site-chrome';
  * segment (`slug`, none for Overview) is read inside the Suspense boundary, as Cache Components ask: an unknown place
  * shows the not-found page there. For Reach, the person's plan is read here, on the server, and decides whether the
  * place opens (#423, ADR-0042). The brand book's switch is read here too: while it is on, the menus are brand first
- * (#565), and Overview has its card (#544); the switches that change where My brand's places lead are handed to its
- * menus (#630).
+ * (#565), Overview has its card (#544), and Xomoni's round button and window are on every place (#748); the switches
+ * that change where My brand's places lead are handed to its menus (#630).
  */
 export function DashboardScreen({ slug }: { slug?: Promise<string> }) {
   return (
@@ -42,5 +43,7 @@ async function DashboardContent({ slug }: { slug?: Promise<string> }) {
     section.id === 'reach' ? featureAccess('reach-website') : undefined,
     brandOnDashboard(section.id === 'overview'),
   ]);
-  return <Dashboard viewer={viewer} initial={snapshot} section={section} reach={reach} brand={brand} />;
+  const dashboard = <Dashboard viewer={viewer} initial={snapshot} section={section} reach={reach} brand={brand} />;
+  // Xomoni, the brand agent (#748), on the dashboard too while the brand book is on for the person.
+  return brand.active ? <XomoniAgent>{dashboard}</XomoniAgent> : dashboard;
 }

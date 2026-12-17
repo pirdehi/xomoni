@@ -29,7 +29,8 @@ select is(
   (select string_agg(table_name || ' ' || privilege_type, ', ' order by table_name, privilege_type)::text
    from information_schema.role_table_grants where grantee = 'authenticated' and table_schema = 'public'),
   'admin_audit SELECT, brand_ai_usage SELECT, brand_analyses SELECT, brand_book_sections_jobs SELECT, '
-    || 'brand_book_versions SELECT, brand_books SELECT, brand_coach_messages SELECT, brand_consents SELECT, '
+    || 'brand_book_versions SELECT, brand_books SELECT, brand_coach_conversations DELETE, '
+    || 'brand_coach_conversations SELECT, brand_coach_messages SELECT, brand_consents SELECT, '
     || 'brand_events SELECT, '
     || 'brand_interview_turns SELECT, brand_profiles SELECT, brand_report_narratives SELECT, '
     || 'brand_test_answers DELETE, brand_test_answers SELECT, '
@@ -42,6 +43,7 @@ select is(
     || 'the console''s log and the product plan (#516), which Row Level Security keeps to super-admins, and reading '
     || 'their own brand data and clearing an answer (#539), their consents too (#622), whose writes are column grants (brand_rls.test.sql), '
     || 'their reports'' words (#636), which only a function writes (brand_report_narratives.test.sql), '
+    || 'reading and deleting their own chats with Xomoni (#748), whose writes are column grants (brand_coach_chats.test.sql), '
     || 'and reading and removing their own sealed My Cloud session (#698), whose writes are column grants (my_cloud.test.sql)');
 select is(
   (select string_agg(name, ', ' order by name) from own_functions where has_function_privilege('anon', oid, 'execute')),

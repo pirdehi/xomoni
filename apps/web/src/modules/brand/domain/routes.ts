@@ -33,8 +33,13 @@ export const BRAND_ROUTES = {
   bookPrint: '/brand/book/print',
   /** Other people's view: the person's links for raters, who answered, and revoking one (#619). */
   raters: '/brand/raters',
-  /** The brand coach: questions about the person's own brand, once they agreed (#546). */
+  /**
+   * The brand coach's old page (#546): since Xomoni, the brand agent (#748), it opens the agent's window on the journey,
+   * so a link or bookmark to it still leads somewhere.
+   */
   coach: '/brand/coach',
+  /** Your journey with Xomoni's window open (#748): where the coach's old page sends, and links to the agent go. */
+  xomoni: '/brand?xomoni=open',
   /** My Calendar (#630): not built yet, so its page says what it will hold, and holds nothing. */
   calendar: '/brand/calendar',
   /** My Content (#630): not built yet, so its page says what it will hold, and holds nothing. */

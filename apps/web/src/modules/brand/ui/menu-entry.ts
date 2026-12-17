@@ -1,5 +1,5 @@
 // The person's brand in the dashboard's menus (#544, #565, #630): while the brand book is on, the menu opens with the
-// roadmap and the brand coach, then the *My brand* group (My Brand Book, My Discovery, My Analyses, My Calendar, My Content
+// journey, then the *My brand* group (My Brand Book, My Discovery, My Analyses, My Calendar, My Content
 // and My Cloud, Calendar and Content coming), and the phone's bottom bar holds the roadmap, the brand book, the tests
 // and the analyses. The dashboard imports them from here, so the brand's own names stay in this module. Where each place leads
 // is the domain's (`brandMenu`), for the server's switches; a place whose page this build lacks is never a link. The
@@ -55,7 +55,7 @@ export interface ChannelPlace extends ComingChannel {
 
 /** The person's brand in the menus: the guides, the *My brand* group, and the phone's bar. */
 export interface BrandPlaces {
-  /** Roadmap and Brand coach, before the group. */
+  /** Journey, before the group (Xomoni, the brand agent, is its round button since #748). */
   readonly guides: readonly BrandPlace[];
   /** The *My brand* group, in the founder's order. */
   readonly places: readonly BrandPlace[];

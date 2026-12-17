@@ -6,6 +6,7 @@ import type { BrandAi, BrandStore } from '@/modules/brand/application/ports';
 import type { BrandDeps } from '@/modules/brand/server/access';
 import type { AnalysisBasis, AnalysisContent, AnalysisRecord, AnalysisSummary } from '@/modules/brand/domain/analyses';
 import type { CoachMessage } from '@/modules/brand/domain/coach';
+import type { CoachChat } from '@/modules/brand/domain/coach-chats';
 import type { TestRecord } from '@/modules/brand/domain/history';
 import type { FinishedInterview, InterviewTurn } from '@/modules/brand/domain/interview';
 import type { PublicLikert, PublicQuestionnaire } from '@/modules/brand/domain/instrument';
@@ -287,6 +288,7 @@ export function fakeBrandStore(overrides: Partial<BrandStore> = {}) {
     [OPEN_SESSION, DONE_SESSION, QUESTIONS_SESSION, PROFESSIONAL_SESSION].map((session) => [session.id, session]),
   );
   let turns = 100;
+  const chats = new Map<string, CoachChat>();
   return {
     profile: vi.fn<BrandStore['profile']>(() => Promise.resolve(PROFILE)),
     start: vi.fn<BrandStore['start']>(() => Promise.resolve()),
@@ -313,16 +315,34 @@ export function fakeBrandStore(overrides: Partial<BrandStore> = {}) {
     analysis: vi.fn<BrandStore['analysis']>(() => Promise.resolve(null)),
     saveAnalysis: vi.fn<BrandStore['saveAnalysis']>(() => Promise.resolve(ANALYSES.older)),
     coachMessages: vi.fn<BrandStore['coachMessages']>(() => Promise.resolve([])),
-    addCoachMessage: vi.fn<BrandStore['addCoachMessage']>((role, content, inDomain) => {
+    addCoachMessage: vi.fn<BrandStore['addCoachMessage']>((role, content, inDomain, chatId) => {
       turns += 1;
-      return Promise.resolve({
-        id: coachId(turns),
-        role,
-        content,
-        inDomain,
-        createdAt: `2026-12-02T10:00:00.${String(turns)}+00:00`,
-      });
+      const createdAt = `2026-12-02T10:00:00.${String(turns)}+00:00`;
+      // A message moves its chat to the top, as the database's trigger does (#748).
+      const chat = chatId === undefined ? undefined : chats.get(chatId);
+      if (chat) chats.set(chat.id, { ...chat, updatedAt: createdAt });
+      return Promise.resolve({ id: coachId(turns), role, content, inDomain, createdAt });
     }),
+    // Xomoni's chats (#748), kept in memory, newest first.
+    coachChats: vi.fn<BrandStore['coachChats']>((limit) =>
+      Promise.resolve(
+        [...chats.values()]
+          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.id.localeCompare(a.id))
+          .slice(0, limit),
+      ),
+    ),
+    coachChat: vi.fn<BrandStore['coachChat']>((id) => Promise.resolve(chats.get(id) ?? null)),
+    startCoachChat: vi.fn<BrandStore['startCoachChat']>((title) => {
+      turns += 1;
+      const chat: CoachChat = {
+        id: chatIdOf(turns),
+        title,
+        updatedAt: `2026-12-02T10:00:00.${String(turns)}+00:00`,
+      };
+      chats.set(chat.id, chat);
+      return Promise.resolve(chat);
+    }),
+    deleteCoachChat: vi.fn<BrandStore['deleteCoachChat']>((id) => Promise.resolve(chats.delete(id))),
     currentBook: vi.fn<BrandStore['currentBook']>(() => Promise.resolve(null)),
     ...overrides,
   };
@@ -356,6 +376,9 @@ export function fakeBrandDeps(over: Partial<BrandDeps> = {}, store: BrandStore =
 
 /** A coach message's id, by its place (#546). */
 export const coachId = (n: number) => `00000000-0000-4000-e000-${String(n).padStart(12, '0')}`;
+
+/** A chat's id in the fake store (#748): a UUID, as the database makes one. */
+export const chatIdOf = (n: number) => `00000000-0000-4000-c000-${String(n).padStart(12, '0')}`;
 
 /** What the made-up coach answers (#546). */
 export const COACH_ANSWER = 'Lead with one clear promise to your audience, and show proof of it in every bio.';

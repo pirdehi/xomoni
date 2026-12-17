@@ -10,7 +10,7 @@
 Three rounds of sketches followed on the design canvas. On 2026-12-14 the founder chose two of them:
 
 - **D3, the archipelago**, for a computer: an antique sea chart, eleven islands, the traveller on a ship.
-- **M3, the pocket atlas**, for a phone: a road strip over a carousel of leaning parchment cards.
+- **M3, the pocket atlas**, for a phone: a road strip over a carousel of leaning parchment cards. (On 2026-12-17 the founder moved the strip under the cards, titled *Your journey*, its numbers clickable, with no count, traveller, dots or back link, and the page's visible title and lead gone.)
 
 The animated boards were approved with "great care for the animations", and the founder asked for them to be published.
 

@@ -3,9 +3,10 @@
 // (`journey-cards.tsx`); this engine only shows, hides, moves and fades it, with the Web Animations API, inside the
 // component's own root: it finds the parts by their data attributes there and nowhere else.
 //
-// A step forward holds, stamps the stop left (if it was sealed), walks the traveller along the road strip while the
-// carousel turns in sync (sampled into keyframes every 16 ms, so the cards arrive with him), stamps every stop sealed on
-// the way as he passes it, and arrives: the gold ring pops, the chip changes, the counter ticks. Back, and for a person
+// A step forward holds, stamps the stop left (if it was sealed), turns the carousel (sampled into keyframes every 16 ms)
+// while the gold ring moves along the road strip, stamps every stop sealed on the way as it passes it, and arrives: the
+// gold ring pops and the chip changes. Since 2026-12-17 the strip has no traveller and no counter: the parts the engine
+// looks for and doesn't find are left alone. Back, and for a person
 // who asked for less motion, it is a 240 ms cross-fade. When a step ends its final look is written into the DOM and its
 // animations are cancelled in the same frame, so nothing is left with `fill: 'forwards'`. Then the gold ring's glow
 // breathes twice (5 s in all) and everything rests. Inside a card's map nothing animates opacity or transform (a

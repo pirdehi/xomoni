@@ -5,7 +5,10 @@
 // chat*, any earlier chat opened again, and a chat deleted after asking. Each chat has its own memory, as the server
 // gives the agent only that chat's messages. On a computer the window stands over the page's corner, the list beside
 // the chat; on a phone it fills the screen, the list behind *Your chats*. Escape closes it, and the focus goes back to
-// the button. `?xomoni=open` on the address opens it (the brand coach's old page sends there).
+// the button. `?xomoni=open` on the address opens it (the brand coach's old page sends there). It is always closed as
+// a page opens, and closes when the person moves to another page (the founder's, 2026-12-17). The button wears a thin
+// halo in the logo's four colours, turning for five seconds as the page opens and again while it is pointed at or
+// focused, still for a person who asked for less motion: the site's rule for motion that lasts (WCAG 2.2.2).
 import {
   Button,
   MessageBar,
@@ -28,6 +31,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { usePathname } from 'next/navigation';
 import { ButtonLink } from '@/shared/ui/links';
 import type { CoachEntry } from '../domain/coach';
 import { type CoachChat, newestFirst } from '../domain/coach-chats';
@@ -60,6 +64,28 @@ export const XOMONI_OPEN_PARAM = 'xomoni';
 /** A phone or a small tablet, where the window fills the screen and the button sits above the phone's bar. */
 const NARROW = '@media (max-width: 1023.98px)';
 
+/** A person who asked their system for less motion: the halo stands still. */
+const NO_MOTION = '@media (prefers-reduced-motion: reduce)';
+
+/** The logo's four colours (`xomoni-mark-colour.svg`), the halo's, in the order they turn. */
+export const XOMONI_HALO_COLOURS = ['#f04438', '#fdb022', '#12b76a', '#2e90fa'] as const;
+
+const HALO = `conic-gradient(from 0deg, ${[...XOMONI_HALO_COLOURS, XOMONI_HALO_COLOURS[0]].join(', ')})`;
+
+/** One turn of the halo. Two turns as the page opens make its five seconds. */
+const HALO_TURN = '2.5s';
+
+const turning = { from: { transform: 'rotate(0deg)' }, to: { transform: 'rotate(360deg)' } };
+
+/** A halo's turning: twice as the page opens, then still; the pointer or the focus turns it again. */
+const haloMotion = {
+  animationName: turning,
+  animationDuration: HALO_TURN,
+  animationTimingFunction: 'linear',
+  animationIterationCount: 2,
+  [NO_MOTION]: { animationName: 'none' },
+};
+
 const useStyles = makeStyles({
   launcher: {
     position: 'fixed',
@@ -72,12 +98,44 @@ const useStyles = makeStyles({
     width: '60px',
     height: '60px',
     padding: 0,
+    isolation: 'isolate',
     border: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
     borderRadius: '50%',
     backgroundColor: tokens.colorNeutralBackground1,
     boxShadow: tokens.shadow16,
     cursor: 'pointer',
+    // Around the button: a thin ring of the four colours, softly blurred into a glow.
+    '::before': {
+      content: '""',
+      position: 'absolute',
+      inset: '-4px',
+      zIndex: -1,
+      borderRadius: '50%',
+      backgroundImage: HALO,
+      maskImage: 'radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px))',
+      filter: 'blur(1.5px)',
+      opacity: 0.85,
+      pointerEvents: 'none',
+      ...haloMotion,
+    },
+    // Inside it: the same colours, faint, behind the mark.
+    '::after': {
+      content: '""',
+      position: 'absolute',
+      inset: '7px',
+      zIndex: 0,
+      borderRadius: '50%',
+      backgroundImage: HALO,
+      filter: 'blur(7px)',
+      opacity: 0.16,
+      pointerEvents: 'none',
+      ...haloMotion,
+    },
     ':hover': { boxShadow: tokens.shadow28 },
+    ':hover::before': { animationIterationCount: 'infinite' },
+    ':hover::after': { animationIterationCount: 'infinite' },
+    ':focus-visible::before': { animationIterationCount: 'infinite' },
+    ':focus-visible::after': { animationIterationCount: 'infinite' },
     ':focus-visible': { outline: `${tokens.strokeWidthThick} solid ${tokens.colorStrokeFocus2}`, outlineOffset: '2px' },
     [NARROW]: { right: '16px', bottom: 'calc(84px + env(safe-area-inset-bottom))' },
   },
@@ -85,6 +143,8 @@ const useStyles = makeStyles({
   launcherHidden: { [NARROW]: { display: 'none' } },
   // The site's mark, as a picture behind an empty element (as the logotype draws it), its four colours its own.
   mark: {
+    position: 'relative',
+    zIndex: 1,
     display: 'block',
     width: '32px',
     height: '32px',
@@ -353,7 +413,15 @@ function History({
  */
 export function XomoniAgent({ children }: { children?: ReactNode }) {
   const s = useStyles();
+  // Closed as every page opens: a move to another page closes it (state adjusted while rendering, as React advises for
+  // a change of a value it is given, so no frame shows it open on the new page).
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [page, setPage] = useState(pathname);
+  if (page !== pathname) {
+    setPage(pathname);
+    setOpen(false);
+  }
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [shown, setShown] = useState<Shown>({ kind: 'new' });

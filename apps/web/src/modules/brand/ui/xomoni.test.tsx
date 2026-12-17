@@ -8,7 +8,10 @@ import type { CoachEntry } from '../domain/coach';
 import type { CoachChat } from '../domain/coach-chats';
 import { askXomoni, deleteXomoniChat, xomoniChat, xomoniOverview } from '../server/actions';
 import { XOMONI_NO_CHATS, XOMONI_START_FIRST } from './coach-content';
-import { AskXomoniButton, XOMONI_MARK_SRC, XomoniAgent } from './xomoni';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { resetNavigation, setLocation } from '@test/fakes/navigation';
+import { AskXomoniButton, XOMONI_HALO_COLOURS, XOMONI_MARK_SRC, XomoniAgent } from './xomoni';
 
 vi.mock('../server/actions', () => ({
   xomoniOverview: vi.fn(),
@@ -60,6 +63,7 @@ beforeEach(() => {
 
 afterEach(() => {
   window.history.replaceState(null, '', '/');
+  resetNavigation();
 });
 
 describe('Xomoni’s round button (#748)', () => {
@@ -85,6 +89,31 @@ describe('Xomoni’s round button (#748)', () => {
     expect(launcher()).toHaveFocus();
     await userEvent.click(launcher());
     expect(overview).toHaveBeenCalledTimes(1);
+  });
+
+  it('is closed as a page opens, and closes when the person moves to another page (2026-12-17)', async () => {
+    setLocation('/brand');
+    const { rerender } = render(<XomoniAgent />);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await userEvent.click(launcher());
+    expect(dialog()).toBeInTheDocument();
+    setLocation('/brand/tests');
+    rerender(<XomoniAgent />);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(launcher()).toHaveAttribute('aria-expanded', 'false');
+    // Back on the first page, it stays closed until asked.
+    setLocation('/brand');
+    rerender(<XomoniAgent />);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('wears a halo in the logo’s own four colours', () => {
+    const mark = readFileSync(
+      path.join(import.meta.dirname, '..', '..', '..', '..', 'public', 'brand-kit', 'xomoni-mark-colour.svg'),
+      'utf8',
+    ).toLowerCase();
+    for (const colour of XOMONI_HALO_COLOURS) expect(mark, colour).toContain(colour);
+    expect(new Set(XOMONI_HALO_COLOURS).size).toBe(4);
   });
 
   it('closes with Escape, the focus back on the button', async () => {

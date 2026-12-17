@@ -22,7 +22,8 @@ On 2026-12-17 the founder asked for something else (#748):
    - The button is fixed at the bottom right, and on a phone it sits above the phone's bar.
    - On a computer, the window stands over the page's corner, with the chats beside the open one.
    - On a phone, it fills the screen and the list is behind *Your chats*.
-   - Escape closes it and returns the focus to the button.
+   - Escape closes it and returns the focus to the button. It is closed as every page opens and closes on a move to another page (the founder, 2026-12-17).
+   - The button wears a thin halo in the logo's four colours, with a faint glow inside. It turns for five seconds as a page opens, and again while the button is pointed at or focused. It stands still for less motion. A halo that never stopped would need a Pause control (WCAG 2.2.2).
    - `/brand?xomoni=open` opens it, and `/brand/coach` now redirects there, so old links still lead to the agent.
    - *Brand coach* leaves the menu; the links that pointed to the page open the window.
 3. **Chats in the database** (`20261217120000_brand_coach_chats.sql`):

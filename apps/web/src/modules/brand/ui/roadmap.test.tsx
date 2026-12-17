@@ -17,7 +17,6 @@ import { sectionAnchor } from './book-reader';
 import {
   EARLIER_TESTS_NOTE,
   EXTENSION_OPTIONAL,
-  JOURNEY_MAP_LEAD,
   NON_CLINICAL_NOTE,
   OVERVIEW_EMPTY,
   OVERVIEW_EMPTY_FIVE,
@@ -417,18 +416,18 @@ describe('BrandRoadmap with the map (#736)', () => {
   });
 });
 
-describe('the journey’s title and lead with its map (#736)', () => {
-  it('sets the title in display type and the short lead of the pocket atlas, so the map comes first on a phone', () => {
+describe('the journey’s top with its map (#736)', () => {
+  it('starts with the map: the title for assistive technology alone, and no lead', () => {
     render(<BrandRoadmap roadmap={at('started')} journey={<section aria-label="Your journey’s map" />} />);
     const title = screen.getByRole('heading', { level: 1, name: 'Your journey' });
-    expect(title.nextElementSibling).toHaveTextContent(JOURNEY_MAP_LEAD);
+    expect(title.nextElementSibling).toHaveAttribute('aria-label', 'Your journey’s map');
+    expect(screen.queryByText(/Here is every step/)).not.toBeInTheDocument();
   });
 
-  it('keeps the longer lead without a map (the five tests), and the ready lead once the book is ready', () => {
-    const { unmount } = render(<BrandRoadmap roadmap={at('started')} />);
-    expect(screen.queryByText(JOURNEY_MAP_LEAD)).not.toBeInTheDocument();
-    unmount();
-    render(<BrandRoadmap roadmap={at('book_ready')} journey={<section aria-label="Your journey’s map" />} />);
-    expect(screen.queryByText(JOURNEY_MAP_LEAD)).not.toBeInTheDocument();
+  it('keeps the visible title and its lead without a map (the five tests)', () => {
+    render(<BrandRoadmap roadmap={at('started')} />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Your journey' }).nextElementSibling).toHaveTextContent(
+      /Here is every step/,
+    );
   });
 });

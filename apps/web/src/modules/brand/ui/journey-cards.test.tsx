@@ -8,7 +8,6 @@ import { JOURNEY_STATUS_LABELS, type JourneyMap, type JourneyPosition, type Jour
 import { JourneyCards, JourneyCardsArtProvider, readyArt } from './journey-cards';
 import { JOURNEY_CARDS_ART } from './journey-cards-art';
 import { CARDS_GEOMETRY as G, type JourneyCardsArt } from './journey-cards-geometry';
-import { stripTransform } from './journey-cards-motion';
 import { JOURNEY_WIDE_QUERY, REDUCED_MOTION_QUERY } from './journey-view';
 
 // ---------------------------------------------------------------- the maps the cards are drawn for
@@ -244,31 +243,45 @@ describe('the pocket atlas on a phone (#736)', () => {
     expect(screen.queryByRole('link', { name: 'Continue your tests' })).toBeNull();
   });
 
-  it('shows the back link only once the carousel is away from the traveller’s card, and it brings him back', async () => {
+  it('turns to a stop’s card from its number on the strip under the cards, the founder’s switch (2026-12-17)', async () => {
     media.reduced = true;
     const { root, scroller } = cards(mapAt(T2));
-    const back = root.querySelector<HTMLButtonElement>('[data-back]')!;
-    expect(back).toHaveTextContent('Back to stop 3 · Values');
-    expect(back).toHaveAttribute('aria-hidden', 'true');
-    expect(back.style.pointerEvents).toBe('none');
-    expect(back.tabIndex).toBe(-1);
+    // No back link, no dots: the numbers are the way back and around.
+    expect(root.querySelector('[data-back]')).toBeNull();
+    expect(root.querySelector('[data-dot]')).toBeNull();
+    const buttons = [...root.querySelectorAll<HTMLButtonElement>('[data-stop-button]')];
+    expect(buttons).toHaveLength(11);
+    expect(buttons[3]).toHaveAccessibleName('Stop 3: Values, You are here');
+    expect(buttons[0]).toHaveAccessibleName('Start: Start, Done');
+    expect(buttons[10]).toHaveAccessibleName('Stop 10: Content help, Not open yet');
+    expect(buttons[3]).toHaveAttribute('aria-current', 'true');
     expect(scroller.scrollLeft).toBe(3 * G.pitch);
 
-    scroller.scrollLeft = 5 * G.pitch;
+    fireEvent.click(buttons[7]!);
+    expect(scroller.scrollLeft).toBe(7 * G.pitch);
     fireEvent.scroll(scroller);
     await frames();
-    expect(back).toHaveAttribute('aria-hidden', 'false');
-    expect(back.style.pointerEvents).toBe('auto');
-    expect(back.tabIndex).toBe(0);
-    expect(root.querySelector<HTMLElement>('[data-hint]')!.style.opacity).toBe('0');
-    expect(root.querySelector<HTMLElement>('[data-card="5"]')).toHaveAttribute('tabindex', '0');
+    expect(buttons[7]).toHaveAttribute('aria-current', 'true');
+    expect(buttons[3]).not.toHaveAttribute('aria-current');
+    expect(root.querySelector<HTMLElement>('[data-card="7"]')).toHaveAttribute('tabindex', '0');
 
-    fireEvent.click(back);
+    fireEvent.click(buttons[3]!);
     expect(scroller.scrollLeft).toBe(3 * G.pitch);
-    fireEvent.scroll(scroller);
-    await frames();
-    expect(back).toHaveAttribute('aria-hidden', 'true');
-    expect(back.style.pointerEvents).toBe('none');
+  });
+
+  it('says Your journey over the strip, with no count of stops and no traveller on it', () => {
+    media.reduced = true;
+    const { root } = cards(mapAt(T2));
+    expect(root).toHaveTextContent('Your journey');
+    expect(root).not.toHaveTextContent('The road');
+    expect(root.querySelector('[data-count]')).toBeNull();
+    expect(root.querySelector('[data-trav="s"]')).toBeNull();
+    // The count stays in words for assistive technology.
+    expect(root).toHaveTextContent('2 of 10 stops behind you; you are at stop 3, Values.');
+    // The cards come first, then the strip.
+    const scroller = root.querySelector('[data-scroller]')!;
+    const strip = root.querySelector('[data-stop-button]')!;
+    expect(scroller.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('moves card by card with the arrow keys, Home and End, and the focus goes with it', () => {
@@ -352,13 +365,9 @@ describe('the pocket atlas’s first frame and its move (#736)', () => {
     // the server's markup, as the page receives it
     host.innerHTML = html;
     document.body.append(host);
-    const trav = host.querySelector<SVGElement>('[data-trav="s"]')!;
-    expect(trav.style.transform).toBe(stripTransform(T1.at));
     expect(host.querySelector<HTMLElement>('[data-track]')!.style.transform).toBe(
       `translateX(${String(-2 * G.pitch)}px)`,
     );
-    expect(host.querySelector<HTMLElement>('[data-count="1"]')!.style.opacity).toBe('1');
-    expect(host.querySelector<HTMLElement>('[data-count="2"]')!.style.opacity).toBe('0');
     expect(host.querySelector('[data-chip="done"][data-in="2"]')).toHaveStyle({ opacity: '0' });
     expect(host.querySelector('[data-chip="now"][data-in="2"]')).toHaveStyle({ opacity: '1' });
 

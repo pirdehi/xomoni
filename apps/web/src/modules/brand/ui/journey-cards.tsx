@@ -1,8 +1,10 @@
 'use client';
-// Your journey on a phone (#736): the pocket atlas the founder chose on 2026-12-14 (design M3, the design library's
-// journey/project/Final-Phone.dc.html). A road strip where the traveller walks between numbered stops, a carousel of
-// eleven leaning parchment cards (one page of the chart per stop) that swipes, drags and answers the arrow keys, red
-// seals on the stops done, and the note's one button under them. Every look a stage can have is drawn here, for the
+// Your journey on every screen (#736): the pocket atlas the founder chose on 2026-12-14 (design M3, the design library's
+// journey/project/Final-Phone.dc.html), as they rearranged it on 2026-12-17: first a carousel of eleven leaning
+// parchment cards (one page of the chart per stop) that swipes, drags and answers the arrow keys, the traveller on his
+// card; under it a box titled *Your journey* with the road strip of numbered stops, each a button that turns the
+// carousel to its card (no count, no traveller, no dots or back link: the numbers do that); red seals on the stops done;
+// and the note's one button under them. Every look a stage can have is drawn here, for the
 // position the map is first drawn at (`from`, else where the person is); `journey-cards-motion.ts` moves it to where
 // the person is, as the design library's round4/MOTION.md says. The chart's art comes from the server
 // (`WithJourneyCardsArt` in `journey-cards-server.tsx`), so it never ships in this component's bundle.
@@ -39,14 +41,10 @@ import {
   type ChipLook,
   cardRoad,
   chipOf,
-  countOf,
-  dotColour,
-  dotWidth,
   lean,
   lookOf,
   stageOf,
   stripRoad,
-  stripTransform,
   titleLines,
 } from './journey-cards-motion';
 import styles from './journey-cards.module.css';
@@ -317,16 +315,15 @@ function Traveller({ figure }: { readonly figure: readonly SvgNode[] }) {
   return <SvgTree nodes={figure} />;
 }
 
-/** The road strip: eleven stops, the red road through the sealed ones, and the traveller above his stop. */
-function Strip({
-  stage,
-  art,
-  figure,
-}: {
-  readonly stage: CardsStage;
-  readonly art: JourneyCardsArt;
-  readonly figure: readonly SvgNode[];
-}) {
+/** The part of the strip drawn: its stops and their names, without the room above them the traveller once stood in. */
+const STRIP_VIEW = { y: 30, h: 54 } as const;
+
+/**
+ * The road strip under the cards (since 2026-12-17, the founder's): eleven stops and the red road through the sealed
+ * ones; the traveller is on the cards alone. Each stop is a button over its mark (`StopButtons`), which turns the
+ * carousel to its card.
+ */
+function Strip({ stage, art }: { readonly stage: CardsStage; readonly art: JourneyCardsArt }) {
   const xs = G.strip.xs;
   const y = G.strip.y;
   const x9 = xs[9];
@@ -335,9 +332,9 @@ function Strip({
   return (
     <svg
       className={styles.strip}
-      viewBox={`0 0 ${String(G.strip.w)} ${String(G.strip.h)}`}
+      viewBox={`0 ${String(STRIP_VIEW.y)} ${String(G.strip.w)} ${String(STRIP_VIEW.h)}`}
       width={G.strip.w}
-      height={G.strip.h}
+      height={STRIP_VIEW.h}
       aria-hidden="true"
       focusable="false"
     >
@@ -394,14 +391,6 @@ function Strip({
           10
         </text>
       </g>
-      <g transform={`translate(${String(xs[0] - 3)} ${String(y - 14)})`}>
-        <g data-trav="s" style={{ transform: stripTransform(stage.at) }}>
-          <ellipse cx="0" cy="1" rx="7" ry="2" fill={INK} opacity=".25" />
-          <g transform="scale(.083)">
-            <Traveller figure={figure} />
-          </g>
-        </g>
-      </g>
       <text className={styles.fellSc} x={xs[0] - 12} y={y + 27} fontSize="11" fill={INK}>
         Start
       </text>
@@ -418,6 +407,41 @@ function Strip({
         in the fog
       </text>
     </svg>
+  );
+}
+
+/**
+ * A button over each stop of the strip, each turning the carousel to its card: the founder asked on 2026-12-17 that the
+ * numbers themselves switch the cards. Placed in percent of the strip's width, so they follow it at any size; 28 px
+ * targets, the numbers 33 px apart.
+ */
+function StopButtons({
+  stops,
+  viewing,
+  onPick,
+}: {
+  readonly stops: readonly JourneyStop[];
+  readonly viewing: number;
+  readonly onPick: (index: number) => void;
+}) {
+  return (
+    <div className={styles.stopButtons}>
+      {stops.map((stop) => {
+        const x = G.strip.xs[stop.index] ?? 0;
+        return (
+          <button
+            key={stop.index}
+            type="button"
+            className={styles.stopButton}
+            style={{ left: `${((x / G.strip.w) * 100).toFixed(3)}%` }}
+            aria-label={`${stop.label}: ${stop.short}, ${CHIP_WORDS[chipFor(stop)]}`}
+            aria-current={stop.index === viewing ? 'true' : undefined}
+            data-stop-button={stop.index}
+            onClick={() => onPick(stop.index)}
+          />
+        );
+      })}
+    </div>
   );
 }
 
@@ -802,9 +826,7 @@ function Atlas({ map, from, direction, onSettled, art }: JourneyViewProps & { re
 
   const at = map.position.at;
   const here = map.stops[at];
-  const backWords = at === 0 ? 'Back to the start' : `Back to stop ${String(at)} · ${here?.short ?? ''}`;
   const whereWords = at === 0 ? 'you are at the start' : `you are at stop ${String(at)}, ${here?.short ?? ''}`;
-  const counts = [...new Set([countOf(initial), map.behind])];
   const travellers = new Set([initial.at, at]);
   const note = map.note;
   const action: ReactNode = note.action ? (
@@ -834,27 +856,6 @@ function Atlas({ map, from, direction, onSettled, art }: JourneyViewProps & { re
       <p className={styles.srOnly}>
         {`${String(map.behind)} of ${String(JOURNEY_ROAD_STOPS)} stops behind you; ${whereWords}.`}
       </p>
-      <div className={styles.road} aria-hidden="true">
-        <svg className={styles.roadPaper} focusable="false">
-          <rect width="100%" height="100%" filter={`url(#${prefix}paper-road)`} opacity=".55" />
-        </svg>
-        <div className={styles.roadHead}>
-          <span className={styles.roadTitle}>The road</span>
-          <span className={styles.roadCount}>
-            <span className={styles.counter}>
-              {counts.map((n) => (
-                <span key={n} data-count={n} style={{ opacity: n === countOf(initial) ? 1 : 0 }}>
-                  {n}
-                </span>
-              ))}
-            </span>{' '}
-            of {JOURNEY_ROAD_STOPS} stops behind you
-          </span>
-        </div>
-        <div className={styles.stripRow}>
-          <Strip stage={initial} art={art} figure={figure} />
-        </div>
-      </div>
       <div
         data-scroller=""
         className={styles.scroller}
@@ -903,38 +904,25 @@ function Atlas({ map, from, direction, onSettled, art }: JourneyViewProps & { re
           </ul>
         </div>
       </div>
-      <div className={styles.below}>
-        <div className={styles.dots} aria-hidden="true">
-          {map.stops.map((stop) => (
-            <span
-              key={stop.index}
-              data-dot={stop.index}
-              className={styles.dot}
-              style={{
-                width: `${dotWidth(stop.index, initial.at).toFixed(2)}px`,
-                backgroundColor: dotColour(stop.index, initial.at),
+      <div className={styles.road}>
+        <svg className={styles.roadPaper} aria-hidden="true" focusable="false">
+          <rect width="100%" height="100%" filter={`url(#${prefix}paper-road)`} opacity=".55" />
+        </svg>
+        <p className={styles.roadTitle} aria-hidden="true">
+          Your journey
+        </p>
+        <div className={styles.stripRow}>
+          <div className={styles.stripBox}>
+            <Strip stage={initial} art={art} />
+            <StopButtons
+              stops={map.stops}
+              viewing={active}
+              onPick={(index) => {
+                engineRef.current?.scrollToCard(index);
+                setActive(index);
               }}
             />
-          ))}
-        </div>
-        <div className={styles.hintRow}>
-          <span data-hint="" className={styles.hint} aria-hidden="true" style={{ opacity: 1 }}>
-            Swipe for the stops behind you and ahead
-          </span>
-          <button
-            type="button"
-            data-back=""
-            className={styles.back}
-            tabIndex={-1}
-            aria-hidden="true"
-            style={{ opacity: 0, pointerEvents: 'none' }}
-            onClick={() => {
-              engineRef.current?.scrollToCard(at);
-              setActive(at);
-            }}
-          >
-            {backWords}
-          </button>
+          </div>
         </div>
       </div>
       <div className={styles.note}>

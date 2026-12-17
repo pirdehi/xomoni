@@ -206,6 +206,11 @@ export type SaveFailure =
   | { kind: 'folder-denied' }
   /** The folder couldn't be written: full, removed, or read-only. */
   | { kind: 'folder-failed' }
+  /**
+   * The browser won't let a site put a file of this name in a folder: Chromium's "Name is not allowed" for the types
+   * Safe Browsing rates dangerous on its platform, such as `.ini` and `.dll` on Windows (#731).
+   */
+  | { kind: 'name-refused' }
   /** The file is over `DEVICE_DOWNLOAD_MAX` in a browser without a folder of its own. */
   | { kind: 'too-large'; maxBytes: number };
 

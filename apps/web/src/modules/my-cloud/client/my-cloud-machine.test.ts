@@ -38,7 +38,8 @@ const LIVE = { mode: 'live', apiId: 1, apiHash: '0'.repeat(32) } as const;
 
 /** A file opened as `name`, with `preview`. */
 function opened(name: string, preview: OpenedFile['preview'], more: Partial<OpenedFile> = {}): OpenedFile {
-  return { name, file: new File(['x'], name), where: 'memori', fromCopy: false, empty: false, preview, ...more };
+  const file = new File(['x'], name);
+  return { name, file, where: 'memori', folderRefused: false, fromCopy: false, empty: false, preview, ...more };
 }
 
 /** Runs `events` from `state`. */
@@ -474,12 +475,40 @@ describe('opening files (#700)', () => {
       [opened('e.txt', null, { empty: true }), { name: 'e.txt', where: 'memori', fromCopy: false, empty: true }],
       [
         opened('d.zip', null, { where: 'download' }),
-        { name: 'd.zip', where: 'download', fromCopy: false, empty: false },
+        { name: 'd.zip', where: 'download', folderRefused: false, fromCopy: false, empty: false },
+      ],
+      [
+        opened('s.ini', null, { where: 'download', folderRefused: true }),
+        { name: 's.ini', where: 'download', folderRefused: true, fromCopy: false, empty: false },
       ],
     ] as const) {
       const done = run(savingOne, { type: 'opened', id: 4, opened: file });
       expect(openOf(done)).toMatchObject({ saving: null, viewing: null, note: { id: 4, kind: 'saved', ...note } });
     }
+  });
+
+  it('shows a file the folder refused (#731) in the viewer, still saying it was downloaded instead', () => {
+    const shown = run(savingOne, {
+      type: 'opened',
+      id: 4,
+      opened: opened(
+        's.ini',
+        { kind: 'text', type: 'text/plain;charset=utf-8' },
+        { where: 'download', folderRefused: true },
+      ),
+    });
+    expect(openOf(shown)).toMatchObject({
+      note: null,
+      viewing: { id: 4, opened: { name: 's.ini', where: 'download', folderRefused: true } },
+    });
+  });
+
+  it('says on its row that a file the folder refused is too large to download (#731)', () => {
+    const failed = run(savingOne, { type: 'open-failed', id: 4, problem: { kind: 'name-refused' } });
+    expect(openOf(failed)).toMatchObject({
+      saving: null,
+      note: { id: 4, kind: 'problem', problem: { kind: 'name-refused' } },
+    });
   });
 
   it('says on its row why a file didn’t open, also before saving started (the picker closed)', () => {

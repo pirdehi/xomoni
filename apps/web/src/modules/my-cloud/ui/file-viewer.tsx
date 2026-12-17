@@ -206,7 +206,8 @@ export function savedLine(opened: Viewing['opened']): string {
 
 /**
  * The viewer of `viewing`, a modal dialog: it takes the focus, and Escape or *Close* close it (`onClose`). Nothing
- * when no file is shown. The page returns the focus to the file's *Open*.
+ * when no file is shown. The page returns the focus to the file's *Open*. Under the file it says where the file is
+ * (`savedLine`) and, for a kind of file the browser won't put in a folder (#731), why it was downloaded instead.
  */
 export function FileViewer({ viewing, onClose }: { viewing: Viewing | null; onClose: () => void }) {
   const s = useBrandStyles();
@@ -227,6 +228,7 @@ export function FileViewer({ viewing, onClose }: { viewing: Viewing | null; onCl
           <DialogContent className={own.content}>
             <Media key={viewing.id} viewing={viewing} />
             <p className={s.muted}>{savedLine(viewing.opened)}</p>
+            {viewing.opened.folderRefused && <p className={s.muted}>{VIEWER.folderRefused}</p>}
           </DialogContent>
           <DialogActions>
             <Button appearance="primary" onClick={onClose}>

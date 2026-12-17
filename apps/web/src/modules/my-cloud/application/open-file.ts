@@ -1,8 +1,9 @@
 // Opening a file of Cloud (#700, ADR-0069 §7): it is saved to the person's `memori` folder as its bytes arrive from
-// Telegram, or found there already, or, in a browser with no folder of its own, handed over as a normal download; then
-// the page may show it. Pure over its ports: the folder (`MemoriFolder`), the download (`DeviceDownload`) and
-// Telegram (`TelegramCloud.downloadFile`). Nothing is overwritten or deleted (the folder's own rule), and the type a
-// preview gives the bytes comes from `previewOf`, by the name, never from Telegram or the file.
+// Telegram, or found there already, or, in a browser with no folder of its own or for a kind of file the browser won't
+// put in a folder (#731), handed over as a normal download; then the page may show it. Pure over its ports: the folder
+// (`MemoriFolder`), the download (`DeviceDownload`) and Telegram (`TelegramCloud.downloadFile`). Nothing is overwritten
+// or deleted (the folder's own rule), and the type a preview gives the bytes comes from `previewOf`, by the name, never
+// from Telegram or the file.
 //
 // The folder must already be ready: choosing it or allowing access again (`MemoriFolder.choose`, `allow`) needs the
 // person's click, so the page asks first thing in its click handler, before this runs.
@@ -19,8 +20,16 @@ export interface OpenedFile {
   name: string;
   /** The saved bytes, read back from `memori`, or the download as it was handed over. */
   file: File;
-  /** Where it went: the `memori` folder, or the browser's downloads (a browser without a folder of its own). */
+  /**
+   * Where it went: the `memori` folder, or the browser's downloads (a browser without a folder of its own, or a kind of
+   * file the browser won't put in one).
+   */
   where: 'memori' | 'download';
+  /**
+   * True when the browser wouldn't put this kind of file in the folder (`name-refused`, #731), so it was downloaded
+   * instead; the page says why.
+   */
+  folderRefused: boolean;
   /** True when the same file was in `memori` already, so nothing was downloaded. */
   fromCopy: boolean;
   /** True for a file of 0 bytes: saved, but there is nothing to show. */
@@ -80,12 +89,19 @@ function aborted(signal: AbortSignal): boolean {
   return signal.aborted;
 }
 
+/** True for the folder's `name-refused`: the browser won't put a file of this name in a folder (#731). */
+function isNameRefused(error: unknown): boolean {
+  return error instanceof SaveError && error.failure.kind === 'name-refused';
+}
+
 /**
  * Opens `file`: under `diskName(file.name)`, the copy already in `memori` (same name and size) with nothing
  * downloaded, else the download saved there; in a browser without a folder of its own, a download of at most
- * `DEVICE_DOWNLOAD_MAX` bytes (a larger file is refused before anything downloads). Every failure is a named problem:
- * the folder's and the download's `SaveError`s, `network` for any other download failure, `folder-failed` for any
- * other failure of the folder or the device, and `cancelled` once `signal` aborts.
+ * `DEVICE_DOWNLOAD_MAX` bytes (a larger file is `too-large` before anything downloads). When the folder refuses the
+ * name (`name-refused`: a kind of file Chromium won't let a site put in a folder, #731), the file is downloaded the
+ * same way, afresh from Telegram, and `folderRefused` says so; over `DEVICE_DOWNLOAD_MAX` it is `name-refused`.
+ * Every failure is a named problem: the folder's and the download's `SaveError`s, `network` for any other download
+ * failure, `folder-failed` for any other failure of the folder or the device, and `cancelled` once `signal` aborts.
  */
 export async function openCloudFile(
   file: CloudFile,
@@ -96,25 +112,36 @@ export async function openCloudFile(
   if (signal.aborted) return { ok: false, problem: { kind: 'cancelled' } };
   const name = diskName(file.name);
   const telegram: { failure: SaveFailure | null } = { failure: null };
+  /** The browser's download of the file; over `DEVICE_DOWNLOAD_MAX`, `tooLarge` before anything downloads. */
+  const downloaded = async (tooLarge: SaveFailure): Promise<SavedFile> => {
+    if (file.size > DEVICE_DOWNLOAD_MAX) throw new SaveError(tooLarge);
+    const download = fromTelegram(deps.cloud, file.id, options, telegram);
+    return { name, file: await deps.device.download(name, download, signal) };
+  };
   try {
     let saved: SavedFile;
     let fromCopy = false;
     let where: OpenedFile['where'] = 'memori';
+    let folderRefused = false;
     if (deps.folder.supported()) {
-      const found = await deps.folder.find(name, file.size);
-      if (found) {
-        saved = { name, file: found };
-        fromCopy = true;
-      } else {
-        saved = await deps.folder.save(name, fromTelegram(deps.cloud, file.id, options, telegram), signal);
+      try {
+        const found = await deps.folder.find(name, file.size);
+        if (found) {
+          saved = { name, file: found };
+          fromCopy = true;
+        } else {
+          saved = await deps.folder.save(name, fromTelegram(deps.cloud, file.id, options, telegram), signal);
+        }
+      } catch (error) {
+        // The browser won't put this kind of file in a folder (#731): nothing was made, so it is downloaded instead.
+        if (!isNameRefused(error) || aborted(signal) || telegram.failure) throw error;
+        where = 'download';
+        folderRefused = true;
+        saved = await downloaded({ kind: 'name-refused' });
       }
     } else {
       where = 'download';
-      if (file.size > DEVICE_DOWNLOAD_MAX) {
-        return { ok: false, problem: { kind: 'too-large', maxBytes: DEVICE_DOWNLOAD_MAX } };
-      }
-      const download = fromTelegram(deps.cloud, file.id, options, telegram);
-      saved = { name, file: await deps.device.download(name, download, signal) };
+      saved = await downloaded({ kind: 'too-large', maxBytes: DEVICE_DOWNLOAD_MAX });
     }
     const empty = saved.file.size === 0;
     return {
@@ -123,6 +150,7 @@ export async function openCloudFile(
         name: saved.name,
         file: saved.file,
         where,
+        folderRefused,
         fromCopy,
         empty,
         preview: empty ? null : previewOf(file.kind, file.name),

@@ -114,6 +114,16 @@ function folderError(error: unknown): SaveError {
   return new SaveError({ kind: DENIED.has(nameOf(error)) ? 'folder-denied' : 'folder-failed' });
 }
 
+/**
+ * A failure of `getFileHandle` as a `SaveError`. Chromium answers a name it won't let a site use with a `TypeError`
+ * ("Name is not allowed"): the types Safe Browsing rates dangerous on its platform, such as `.ini` and `.dll` on
+ * Windows. It checks the name on every lookup, with `create` or without, so that is `name-refused` (#731) wherever
+ * it comes; any other failure is `folderError`'s.
+ */
+function handleError(error: unknown): SaveError {
+  return nameOf(error) === 'TypeError' ? new SaveError({ kind: 'name-refused' }) : folderError(error);
+}
+
 function cancelled(): DOMException {
   return new DOMException('The save was cancelled.', 'AbortError');
 }
@@ -208,7 +218,10 @@ export function indexedDbFolderStore(factory: () => IDBFactory = () => indexedDB
  *   writes to a hidden swap file and puts it in place on `close`). On a failure or a cancel it removes the file it
  *   made, and rethrows: the chunks' own failure (`SaveError` from Telegram, `AbortError`) as it is; `AbortError` once
  *   `signal` aborted; `folder-denied` for an access refused; `folder-failed` for anything else of the folder (full,
- *   moved, read-only, blocked by Safe Browsing).
+ *   moved, read-only, blocked by Safe Browsing on `close`).
+ * - A name the browser won't let a site use in a folder (Chromium's `TypeError` from `getFileHandle`, for the types
+ *   Safe Browsing rates dangerous on the platform, such as `.ini` on Windows) rejects `find` and `save` with
+ *   `name-refused` (#731) before anything is made.
  * - `forget` drops the kept handle.
  */
 export function fileSystemMemoriFolder(options: MemoriFolderOptions = {}): MemoriFolder {
@@ -256,7 +269,7 @@ export function fileSystemMemoriFolder(options: MemoriFolderOptions = {}): Memor
       } catch (error) {
         if (nameOf(error) === 'NotFoundError') return candidate;
         // A folder of that name (`TypeMismatchError`) takes the name too.
-        if (nameOf(error) !== 'TypeMismatchError') throw folderError(error);
+        if (nameOf(error) !== 'TypeMismatchError') throw handleError(error);
       }
     }
     throw new SaveError({ kind: 'folder-failed' });
@@ -313,8 +326,16 @@ export function fileSystemMemoriFolder(options: MemoriFolderOptions = {}): Memor
 
     async find(name: string, size: number): Promise<File | null> {
       const directory = await ready();
+      let handle: MemoriFileHandle;
       try {
-        const file = await (await directory.getFileHandle(name)).getFile();
+        handle = await directory.getFileHandle(name);
+      } catch (error) {
+        const kind = nameOf(error);
+        if (kind === 'NotFoundError' || kind === 'TypeMismatchError') return null;
+        throw handleError(error);
+      }
+      try {
+        const file = await handle.getFile();
         return file.size === size ? file : null;
       } catch (error) {
         const kind = nameOf(error);
@@ -332,7 +353,9 @@ export function fileSystemMemoriFolder(options: MemoriFolderOptions = {}): Memor
       let handle: MemoriFileHandle | null = null;
       let writable: MemoriWritable | null = null;
       try {
-        handle = await directory.getFileHandle(free, { create: true });
+        handle = await directory.getFileHandle(free, { create: true }).catch((error: unknown) => {
+          throw handleError(error);
+        });
         writable = await handle.createWritable({ keepExistingData: false });
         for await (const chunk of fromSource(chunks)) {
           if (aborted()) throw cancelled();

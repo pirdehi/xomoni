@@ -1,5 +1,6 @@
-// The brand coach's use cases (#546): reading the conversation, and asking one question. A question needs the person's
-// consent, and nothing else: the coach answers at every stage of the journey, better once the analyses are made. Each
+// The brand coach's use cases (#546), Xomoni's since #748, in chats: the person's chats, newest first; one chat's
+// messages; asking one question, in a chat or as the first of a new one; and deleting a chat. Each chat has its own
+// memory: the agent's history is that chat's messages alone. A question needs the person's consent, and nothing else: the coach answers at every stage of the journey, better once the analyses are made. Each
 // question carries what the domain's builder makes of the person's data (never their name or email), the latest
 // exchanges as context, and fits the gateway's size cap; the gateway classifies it, answers it and checks the answer.
 // The question and the answer are stored only once the brand AI answered, with the guardrail's verdict; a failure
@@ -18,10 +19,11 @@ import {
   fitCoachRequest,
   questionsLeft,
 } from '../domain/coach';
+import { CHATS_SHOWN, type CoachChat, chatTitle, isChatId } from '../domain/coach-chats';
 import { latestFinished } from '../domain/interview';
 import { aiProblemOf } from '../domain/problems';
 import { testsV2Input } from '../domain/results-ai-v2';
-import { type BrandProfile, hasCurrentConsent } from '../domain/start';
+import { hasCurrentConsent } from '../domain/start';
 import { journeyTests, professionalAnswers, readJourney } from './journey';
 import type { BrandAi, BrandStore, CoachReply, OneAtATime, RateLimiter } from './ports';
 import type { TestsV2Store } from './tests-v2';
@@ -38,11 +40,12 @@ export interface CoachDeps {
   readonly results?: Pick<TestsV2Store, 'resultInput'>;
 }
 
-/** What the coach's page shows. */
-export interface CoachPage {
-  readonly profile: BrandProfile | null;
-  /** The conversation so far, oldest first, at most {@link COACH_LIMITS.shownMessages} messages. */
-  readonly entries: readonly CoachEntry[];
+/** What Xomoni's window shows before a chat is opened (#748): the person's chats and where they are. */
+export interface CoachOverview {
+  /** Whether the person agreed to the current consent: without it, the agent can't be asked yet. */
+  readonly consented: boolean;
+  /** The person's chats, newest first, at most {@link CHATS_SHOWN}. */
+  readonly chats: readonly CoachChat[];
   /** How many questions are left today, or null when that can't be told. */
   readonly questionsLeft: number | null;
   /** Where the journey goes next for better answers, or null once the analyses are made. */
@@ -51,8 +54,19 @@ export interface CoachPage {
   readonly testSet: 'four' | 'five';
 }
 
-/** One question answered: the question and the answer as the page shows them, and the questions left today. */
+/** One chat opened (#748): the chat, and its messages as the window shows them, oldest first. */
+export interface CoachChatView {
+  readonly chat: CoachChat;
+  /** At most {@link COACH_LIMITS.shownMessages} messages: the chat's latest. */
+  readonly entries: readonly CoachEntry[];
+}
+
+/**
+ * One question answered: the chat it is in (a new one when the question started it, #748), the question and the answer
+ * as the window shows them, and the questions left today.
+ */
 export interface CoachExchange {
+  readonly chat: CoachChat;
   readonly question: CoachEntry;
   readonly answer: CoachEntry;
   readonly questionsLeft: number | null;
@@ -65,30 +79,47 @@ const HISTORY_SCAN = 60;
 const coachKey = (userId: string) => `${userId}:coach`;
 
 /**
- * The coach's page: the person's profile, their conversation, the questions left today and the journey's next step.
- * With `results` (the five tests' store, given only while `BRAND_TESTS_V2` is on, #680), the tests' step is the five,
- * done once each has a finished level.
+ * Xomoni's window (#748): whether the person can ask, their chats newest first, the questions left today and the
+ * journey's next step. With `results` (the five tests' store, given only while `BRAND_TESTS_V2` is on, #680), the tests'
+ * step is the five, done once each has a finished level.
  */
-export async function loadCoach(
+export async function loadXomoni(
   store: BrandStore,
   ai: BrandAi,
   results?: Pick<TestsV2Store, 'resultInput'>,
-): Promise<BrandResult<CoachPage>> {
+): Promise<BrandResult<CoachOverview>> {
   return guard(async () => {
-    const [profile, messages, callsLeft] = await Promise.all([
+    const [profile, chats, callsLeft] = await Promise.all([
       store.profile(),
-      store.coachMessages(COACH_LIMITS.shownMessages),
+      store.coachChats(CHATS_SHOWN),
       ai.callsLeftToday(),
     ]);
     const tests = await journeyTests(profile, results);
     return ok({
-      profile,
-      entries: coachEntries(messages, ai.safeFallback),
+      consented: hasCurrentConsent(profile),
+      chats,
       questionsLeft: questionsLeft(callsLeft),
       nextStep: coachNextStep(profile?.stage ?? '', tests),
       testSet: tests.five ? 'five' : 'four',
     });
   });
+}
+
+/** One of the person's chats and its latest messages (#748); `not_found` for an id that isn't one of their chats. */
+export async function loadChat(store: BrandStore, ai: BrandAi, chatId: unknown): Promise<BrandResult<CoachChatView>> {
+  if (!isChatId(chatId)) return refused('not_found');
+  return guard(async () => {
+    const chat = await store.coachChat(chatId);
+    if (!chat) return refused('not_found');
+    const messages = await store.coachMessages(COACH_LIMITS.shownMessages, chat.id);
+    return ok({ chat, entries: coachEntries(messages, ai.safeFallback) });
+  });
+}
+
+/** Deletes one of the person's chats and its messages (#748); `not_found` when it isn't one of theirs. */
+export async function deleteChat(store: BrandStore, chatId: unknown): Promise<BrandResult<{ readonly id: string }>> {
+  if (!isChatId(chatId)) return refused('not_found');
+  return guard(async () => ((await store.deleteCoachChat(chatId)) ? ok({ id: chatId }) : refused('not_found')));
 }
 
 /** The newest analysis of each kind among `summaries`. */
@@ -113,7 +144,9 @@ const kindOf = (reply: CoachReply): CoachEntryKind =>
 
 /**
  * Asks the coach the person's `question` (untrusted), as typed: at most {@link COACH_LIMITS.questionChars} characters,
- * not blank, kept exactly as given. Needs the consent. The brand AI gets the person's data as the domain builds it and
+ * not blank, kept exactly as given, in the chat `chatId` (untrusted; one of the person's, else `not_found`), or, when it
+ * is null or left out, as the first question of a new chat titled after it (#748), started only once the agent answered.
+ * The agent's history is that chat's own messages. Needs the consent. The brand AI gets the person's data as the domain builds it and
  * the latest exchanges as context, shortened to fit the gateway's cap; its failures come back as problems the person
  * can act on (busy, tomorrow, unavailable, try again), and nothing is stored. Answered, the question and the answer
  * (or the fixed refusal, or the safe fallback) are stored in that order with the guardrail's verdict, `in_domain`.
@@ -122,7 +155,9 @@ export async function askCoach(
   deps: CoachDeps,
   userId: string,
   question: unknown,
+  chatId: unknown = null,
 ): Promise<BrandResult<CoachExchange>> {
+  if (chatId !== null && chatId !== undefined && !isChatId(chatId)) return refused('not_found');
   const allowed = deps.allow(userId);
   if (!allowed.ok) return refused('rate_limited', { retryAfterMs: allowed.retryAfterMs });
   const checked = checkQuestion(question);
@@ -134,9 +169,12 @@ export async function askCoach(
   return guard(async () => {
     const run = await deps.once(coachKey(userId), async (): Promise<BrandResult<CoachExchange>> => {
       const { store, ai } = deps;
+      const existing = typeof chatId === 'string' ? await store.coachChat(chatId) : null;
+      if (typeof chatId === 'string' && !existing) return refused('not_found');
       const [journey, messages, analyses, book] = await Promise.all([
         readJourney(store, deps.results),
-        store.coachMessages(HISTORY_SCAN),
+        // The chat's own memory: a new chat has none.
+        existing ? store.coachMessages(HISTORY_SCAN, existing.id) : Promise.resolve([]),
         analysesContent(store),
         store.currentBook(),
       ]);
@@ -158,10 +196,13 @@ export async function askCoach(
       if (!outcome.ok) return refused(aiProblemOf(outcome.failure), { detail: `coach: ${outcome.failure}` });
 
       const reply = outcome.value;
+      // A new chat starts only now, answered, so a failure leaves no empty chat behind.
+      const chat = existing ?? (await store.startCoachChat(chatTitle(text)));
       // In this order, one after the other, so the question is always stored before its answer.
-      const asked = await store.addCoachMessage('user', text, reply.inDomain);
-      const answered = await store.addCoachMessage('assistant', reply.answer, reply.inDomain);
+      const asked = await store.addCoachMessage('user', text, reply.inDomain, chat.id);
+      const answered = await store.addCoachMessage('assistant', reply.answer, reply.inDomain, chat.id);
       return ok({
+        chat: { ...chat, updatedAt: answered.createdAt },
         question: { id: asked.id, kind: 'question', text: asked.content, at: asked.createdAt },
         answer: { id: answered.id, kind: kindOf(reply), text: answered.content, at: answered.createdAt },
         questionsLeft: questionsLeft(await ai.callsLeftToday()),

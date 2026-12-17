@@ -22,7 +22,15 @@
 import { redirect } from 'next/navigation';
 import { requireViewer } from '@/modules/auth/server/session';
 import { type AnalysisMode, makeAnalysis } from '../application/analyses';
-import { type CoachExchange, askCoach as askCoachCase } from '../application/coach';
+import {
+  type CoachChatView,
+  type CoachExchange,
+  type CoachOverview,
+  askCoach as askCoachCase,
+  deleteChat,
+  loadChat,
+  loadXomoni,
+} from '../application/coach';
 import {
   answerInterview,
   finishInterview as finishInterviewCase,
@@ -233,26 +241,70 @@ export async function regenerateAnalysis(kind: unknown): Promise<BrandActionStat
   return analysisAction(kind, 'update');
 }
 
-/** What a question to the coach gets back: the question and its answer to show, or the problem and its message. */
+// ── Xomoni, the brand agent (#748), the brand coach's successor (#546) ──────────────────────────────
+
+/** A coach problem said in the agent's own words, logged for the server when it is a fault, not the person's. */
+function coachFailure(what: string, problem: BrandProblem, detail?: string): BrandActionState {
+  if (problem === 'failed' || isAiProblem(problem)) console.error(`brand: ${what} failed`, detail);
+  return { error: coachProblemMessage(problem), problem };
+}
+
+/** What Xomoni's window reads as it opens: whether the person can ask, their chats, the questions left, or a problem. */
+export interface XomoniOverviewState extends BrandActionState {
+  readonly overview?: CoachOverview;
+}
+
+/**
+ * Xomoni's window as it opens (#748): whether the person agreed to the current consent (the window says where to start
+ * before it), their chats newest first, the questions left today and the journey's next step.
+ */
+export async function xomoniOverview(): Promise<XomoniOverviewState> {
+  const { store } = await requireBrandSession(BRAND_ROUTES.root);
+  const result = await loadXomoni(store, brandAi, await testsV2Results());
+  return result.ok ? { overview: result.value } : coachFailure('xomoni overview', result.problem, result.detail);
+}
+
+/** One chat opened: the chat and its messages, or a problem. */
+export interface XomoniChatState extends BrandActionState {
+  readonly view?: CoachChatView;
+}
+
+/** Opens one of the person's chats (#748), `chatId` from the browser: its latest messages; `not_found` for anyone else's. */
+export async function xomoniChat(chatId: unknown): Promise<XomoniChatState> {
+  const { store } = await requireBrandSession(BRAND_ROUTES.root);
+  const result = await loadChat(store, brandAi, chatId);
+  return result.ok ? { view: result.value } : coachFailure('xomoni chat', result.problem, result.detail);
+}
+
+/** What a question to the agent gets back: the chat, the question and its answer to show, or the problem. */
 export interface CoachActionState extends BrandActionState {
   readonly exchange?: CoachExchange;
 }
 
 /**
- * Asks the brand coach `question` (#546), exactly as typed, at most 2,000 characters: the gateway classifies it,
- * answers it within the brand domain, and checks the answer. Stored with the guardrail's verdict once answered: the
- * answer, the fixed refusal for a question outside the domain, or the safe fallback for a clinical one. Before consent,
- * the start page. A failure stores nothing and says what to do in the coach's own words, never the model's.
+ * Asks Xomoni `question` (#748, the coach's #546), exactly as typed, at most 2,000 characters, in the chat `chatId`
+ * (one of the person's; null or left out starts a new chat with it): the gateway classifies it, answers it within the
+ * brand domain with that chat's own messages as its memory, and checks the answer. Stored with the guardrail's verdict
+ * once answered. Before consent, `consent_required`, which the window turns into the way to the start page. A failure
+ * stores nothing and says what to do in the agent's own words, never the model's.
  */
-export async function askCoach(question: unknown): Promise<CoachActionState> {
-  const { viewer, store } = await requireBrandSession(BRAND_ROUTES.coach);
+export async function askXomoni(question: unknown, chatId: unknown = null): Promise<CoachActionState> {
+  const { viewer, store } = await requireBrandSession(BRAND_ROUTES.root);
   const deps = { store, ai: brandAi, allow: coachLimiter, once: brandOnce, results: await testsV2Results() };
-  const result = await askCoachCase(deps, viewer.id, question);
-  if (result.ok) return { exchange: result.value };
-  if (result.problem === 'consent_required') redirect(BRAND_ROUTES.start);
-  if (result.problem === 'failed' || isAiProblem(result.problem))
-    console.error('brand: ask coach failed', result.detail);
-  return { error: coachProblemMessage(result.problem), problem: result.problem };
+  const result = await askCoachCase(deps, viewer.id, question, chatId);
+  return result.ok ? { exchange: result.value } : coachFailure('ask xomoni', result.problem, result.detail);
+}
+
+/** What deleting a chat gets back: the chat's id, gone, or the problem. */
+export interface XomoniDeleteState extends BrandActionState {
+  readonly deleted?: string;
+}
+
+/** Deletes one of the person's chats and its messages (#748); `not_found` for anyone else's, or a chat already gone. */
+export async function deleteXomoniChat(chatId: unknown): Promise<XomoniDeleteState> {
+  const { store } = await requireBrandSession(BRAND_ROUTES.root);
+  const result = await deleteChat(store, chatId);
+  return result.ok ? { deleted: result.value.id } : coachFailure('delete xomoni chat', result.problem, result.detail);
 }
 
 /** What the deletion hands back to the account page's card: done, or a message safe to show. */

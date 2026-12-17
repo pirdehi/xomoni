@@ -48,9 +48,9 @@ select ok(not has_function_privilege('authenticated', 'public.require_second_fac
 select is(
   (select count(*)::int from pg_policies
    where policyname = 'Accounts with an authenticator app need aal2' and permissive = 'RESTRICTIVE'),
-  23, 'devices, jobs, daily numbers, their choice, the weekly email, the health alert (#407), the plan (#420), the '
-    || 'dashboard channel, the fourteen tables of a person''s brand (#539, their consents #622, their reports'' words #636, '
-    || 'brand_rls.test.sql) '
+  24, 'devices, jobs, daily numbers, their choice, the weekly email, the health alert (#407), the plan (#420), the '
+    || 'dashboard channel, the fifteen tables of a person''s brand (#539, their consents #622, their reports'' words #636, '
+    || 'their chats with Xomoni #748, brand_rls.test.sql) '
     || 'and their sealed My Cloud session (#698, my_cloud.test.sql) each have the rule');
 
 set local role authenticated;

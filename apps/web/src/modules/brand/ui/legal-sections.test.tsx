@@ -31,7 +31,7 @@ describe('BrandPrivacySection (#547)', () => {
       'your analyses',
       'the brand AI’s words for your test reports',
       'your brand book and every version of it',
-      'your messages with the brand coach and its answers',
+      'your chats with Xomoni, the brand agent, and its answers',
       'your activity in the brand book',
       'a count of the AI’s work for you (what it was for, its size and how long it took, never the text)',
       'on Xomoni’s server, in the same Supabase database as your account',

@@ -2,6 +2,7 @@ import type { CoachInput, PromptInput } from '../domain/ai-input';
 import type { AnalysisContent, AnalysisKind, AnalysisRecord, AnalysisSummary } from '../domain/analyses';
 import type { AnswerChanges } from '../domain/answer-write';
 import type { CoachMessage, CoachRole, CoachTurn } from '../domain/coach';
+import type { CoachChat } from '../domain/coach-chats';
 import type { TestRecord } from '../domain/history';
 import type { FinishedInterview, InterviewTurn, TurnRole } from '../domain/interview';
 import type { TestScores } from '../domain/scoring';
@@ -59,11 +60,22 @@ export interface BrandStore {
     promptVersion: number;
   }): Promise<string>;
 
-  // The brand coach (#546).
-  /** The person's latest `limit` coach messages, oldest first. */
-  coachMessages(limit: number): Promise<CoachMessage[]>;
-  /** Adds one message to the person's conversation with the coach, with the guardrail's verdict; the message as stored. */
-  addCoachMessage(role: CoachRole, content: string, inDomain: boolean): Promise<CoachMessage>;
+  // The brand coach (#546), Xomoni since #748, in chats.
+  /** The person's latest `limit` coach messages, oldest first; with `chatId`, that chat's alone (#748). */
+  coachMessages(limit: number, chatId?: string): Promise<CoachMessage[]>;
+  /**
+   * Adds one message to the person's conversation with the coach, with the guardrail's verdict, in the chat `chatId`
+   * when given (#748); the message as stored. A chat that isn't the person's refuses it.
+   */
+  addCoachMessage(role: CoachRole, content: string, inDomain: boolean, chatId?: string): Promise<CoachMessage>;
+  /** The person's chats with Xomoni (#748), newest first, at most `limit`. */
+  coachChats(limit: number): Promise<CoachChat[]>;
+  /** One of the person's chats (#748), or null when it doesn't exist or isn't theirs. */
+  coachChat(id: string): Promise<CoachChat | null>;
+  /** Starts a chat of the person's titled `title` (#748); the chat as stored. */
+  startCoachChat(title: string): Promise<CoachChat>;
+  /** Deletes one of the person's chats and its messages (#748); whether there was one of theirs to delete. */
+  deleteCoachChat(id: string): Promise<boolean>;
   /** The sections of the person's brand book's current version, as stored, or null before there is one (#543). */
   currentBook(): Promise<unknown>;
 }

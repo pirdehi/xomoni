@@ -12,8 +12,6 @@ import 'server-only';
 import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { type AnalysesPage, loadAnalyses, loadAnalysis } from '../application/analyses';
-import type { BrandAi } from '../application/ports';
-import { type CoachPage, loadCoach } from '../application/coach';
 import { type InterviewPage, loadInterview } from '../application/interview';
 import { type RoadmapRead, loadRoadmap } from '../application/roadmap';
 import {
@@ -33,7 +31,6 @@ import { BRAND_ROUTES, analysisPath, resultsPath, testPath } from '../domain/rou
 import type { TestSession } from '../domain/session';
 import { type BrandProfile, hasCurrentConsent } from '../domain/start';
 import { type BrandDeps, brandDeps, requireBrandSession } from './access';
-import { brandAi } from './ai';
 import { type TestsV2Deps, testsHomePath, testsV2Deps, testsV2Results, testsV2Switch } from './tests-v2';
 
 /** A page's data, or the message to show when it couldn't be read. */
@@ -177,17 +174,10 @@ export async function analysisPageData(
 }
 
 /**
- * The coach: the conversation so far, the questions left today, and where the journey goes next for better answers,
- * on the five tests while they are on (#680). Before consent, the start page; after it, at any stage.
+ * The coach's old page (#546): since Xomoni, the brand agent (#748), it sends the person to their journey with the
+ * agent's window open, after the same checks as every brand page (signed out, to sign in; the brand book off, the 404).
  */
-export async function coachPageData(
-  deps: BrandDeps = brandDeps,
-  ai: BrandAi = brandAi,
-  v2: TestsV2Deps = testsV2Deps,
-): Promise<PageData<CoachPage>> {
-  const { store } = await requireBrandSession(BRAND_ROUTES.coach, deps);
-  const result = await loadCoach(store, ai, await testsV2Results(v2));
-  if (!result.ok) return couldNotLoad('coach', result);
-  if (!hasCurrentConsent(result.value.profile)) redirect(BRAND_ROUTES.start);
-  return { ok: true, data: result.value };
+export async function coachPageRedirect(deps: BrandDeps = brandDeps): Promise<never> {
+  await requireBrandSession(BRAND_ROUTES.coach, deps);
+  redirect(BRAND_ROUTES.xomoni);
 }

@@ -75,3 +75,4 @@ Why Xomoni is built the way it is. Each record captures one decision; see [ADR-0
 | [0069](0069-my-cloud-telegram-saved-messages-in-the-browser-behind-two-locks.md) | My Cloud: Telegram's Saved Messages in the browser, behind two locks: the browser talks to Telegram, Xomoni's servers never do; the session locked by the person's passphrase and again by the server | Accepted |
 | [0070](0070-your-journey-is-a-painted-chart.md) | Your journey is a painted chart: an archipelago on a computer, a pocket atlas on a phone, moving as far as the person came | Accepted |
 | [0071](0071-the-reports-words-written-by-the-brand-ai-from-their-facts.md) | The reports' words written by the brand AI from their facts, checked against them, the scores the fallback | Proposed |
+| [0072](0072-xomoni-the-brand-agent-in-chats.md) | Xomoni, the brand agent: a round button, a chat window, chats with their own memory | Accepted |

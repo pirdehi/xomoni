@@ -38,7 +38,6 @@ import {
   type RoadmapStep,
   type RoadmapTest,
 } from '../domain/roadmap';
-import { BRAND_ROUTES } from '../domain/routes';
 import { NonClinicalNote, useBrandStyles } from './brand-page';
 import {
   EARLIER_TESTS_NOTE,
@@ -56,6 +55,7 @@ import {
   STEP_SOON,
 } from './content';
 import { RetakeTestButton } from './test-actions';
+import { AskXomoniButton } from './xomoni';
 
 /** The extension's checklist after it is installed (#244), `modules/extension`'s page: install, sign in, connect. */
 const WELCOME_PATH = '/welcome';
@@ -498,9 +498,7 @@ function WhatComesNext() {
       </h2>
       <p className={b.text}>{ROADMAP_WHAT_NEXT}</p>
       <div className={s.actions}>
-        <ButtonLink href={BRAND_ROUTES.coach} className={s.touch}>
-          Ask your brand coach
-        </ButtonLink>
+        <AskXomoniButton className={s.touch}>Ask Xomoni</AskXomoniButton>
         <ButtonLink href={X_CHANNEL_PATH} appearance="subtle" className={s.touch}>
           Open X in My Channels
         </ButtonLink>

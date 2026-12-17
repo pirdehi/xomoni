@@ -23,10 +23,10 @@ export function BrandPrivacySection() {
           <strong>What is stored:</strong> your goal for your brand, your role and the stage of your career; your
           consent, with when you gave it and the version of its text; each test you take, with your answers and scores;
           your interview with the brand AI; your analyses; the brand AI’s words for your test reports; your brand book
-          and every version of it; your messages with the brand coach and its answers; your activity in the brand book,
-          such as a test started or a book made; and a count of the AI’s work for you (what it was for, its size and how
-          long it took, never the text). It is stored on Xomoni’s server, in the same Supabase database as your account,
-          and protected so that only you can read it, except as the next point says.
+          and every version of it; your chats with Xomoni, the brand agent, and its answers; your activity in the brand
+          book, such as a test started or a book made; and a count of the AI’s work for you (what it was for, its size
+          and how long it took, never the text). It is stored on Xomoni’s server, in the same Supabase database as your
+          account, and protected so that only you can read it, except as the next point says.
         </li>
         <li>
           <strong>Who can see it:</strong> Xomoni’s technical and support team can view your answers, results, analyses,

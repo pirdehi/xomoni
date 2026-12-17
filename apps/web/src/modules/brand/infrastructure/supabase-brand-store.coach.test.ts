@@ -13,20 +13,21 @@ const failed = (error: DbError): Result => ({ data: null, error });
  * A scripted client for the coach's calls (#546): `from()` records each call of its chain and resolves to
  * `tables[table][operation]` (`select` or `insert`).
  */
-function fakeClient(tables: Record<string, Partial<Record<'select' | 'insert', Result>>> = {}) {
+function fakeClient(tables: Record<string, Partial<Record<'select' | 'insert' | 'delete', Result>>> = {}) {
   const calls: [string, string, unknown[]][] = [];
   const from = vi.fn((table: string) => {
-    let operation: 'select' | 'insert' = 'select';
+    let operation: 'select' | 'insert' | 'delete' = 'select';
     const done = () => Promise.resolve(tables[table]?.[operation] ?? ok(null));
     const builder: Record<string, unknown> = {
       then: (resolve: (value: Result) => unknown, reject: (reason: unknown) => unknown) => done().then(resolve, reject),
       maybeSingle: () => done(),
       single: () => done(),
     };
-    for (const method of ['select', 'order', 'limit', 'not', 'insert']) {
+    for (const method of ['select', 'order', 'limit', 'not', 'insert', 'eq', 'delete']) {
       builder[method] = (...args: unknown[]) => {
         calls.push([table, method, args]);
         if (method === 'insert') operation = 'insert';
+        if (method === 'delete') operation = 'delete';
         return builder;
       };
     }
@@ -108,6 +109,84 @@ describe('the brand store’s coach messages (#546)', () => {
       .catch((e: unknown) => e);
     expect(error).toBeInstanceOf(BrandError);
     expect(error).toMatchObject({ problem: 'failed' });
+  });
+});
+
+describe('the brand store’s chats with Xomoni (#748)', () => {
+  const CHAT = { id: 'c1', title: 'My bio', updated_at: '2026-12-17T09:00:00+00:00' };
+
+  it('reads one chat’s messages alone, and adds a message to its chat', async () => {
+    const { client, calls } = fakeClient({ brand_coach_messages: { select: ok([ROW]), insert: ok(ROW) } });
+    const store = createSupabaseBrandStore(client);
+    await store.coachMessages(60, 'c1');
+    expect(calls[1]).toEqual(['brand_coach_messages', 'eq', ['conversation_id', 'c1']]);
+    await store.addCoachMessage('user', ROW.content, true, 'c1');
+    expect(calls.find(([, method]) => method === 'insert')).toEqual([
+      'brand_coach_messages',
+      'insert',
+      [{ role: 'user', content: ROW.content, in_domain: true, conversation_id: 'c1' }],
+    ]);
+  });
+
+  it('lists the person’s chats newest first, within bounds', async () => {
+    const { client, calls } = fakeClient({ brand_coach_conversations: { select: ok([CHAT]) } });
+    const store = createSupabaseBrandStore(client);
+    expect(await store.coachChats(50)).toEqual([{ id: 'c1', title: 'My bio', updatedAt: CHAT.updated_at }]);
+    expect(calls).toEqual([
+      ['brand_coach_conversations', 'select', ['id, title, updated_at']],
+      ['brand_coach_conversations', 'order', ['updated_at', { ascending: false }]],
+      ['brand_coach_conversations', 'order', ['id', { ascending: false }]],
+      ['brand_coach_conversations', 'limit', [50]],
+    ]);
+    await store.coachChats(9999);
+    expect(calls.at(-1)).toEqual(['brand_coach_conversations', 'limit', [200]]);
+  });
+
+  it('reads one chat, or none when Row Level Security hides it', async () => {
+    const found = fakeClient({ brand_coach_conversations: { select: ok(CHAT) } });
+    expect(await createSupabaseBrandStore(found.client).coachChat('c1')).toEqual({
+      id: 'c1',
+      title: 'My bio',
+      updatedAt: CHAT.updated_at,
+    });
+    expect(found.calls[1]).toEqual(['brand_coach_conversations', 'eq', ['id', 'c1']]);
+    const hidden = fakeClient({ brand_coach_conversations: { select: ok(null) } });
+    expect(await createSupabaseBrandStore(hidden.client).coachChat('c2')).toBeNull();
+  });
+
+  it('starts a chat with its title alone, as the column grants allow', async () => {
+    const { client, calls } = fakeClient({ brand_coach_conversations: { insert: ok(CHAT) } });
+    expect(await createSupabaseBrandStore(client).startCoachChat('My bio')).toMatchObject({ id: 'c1' });
+    expect(calls[0]).toEqual(['brand_coach_conversations', 'insert', [{ title: 'My bio' }]]);
+  });
+
+  it('deletes a chat and says whether one of the person’s was there', async () => {
+    const gone = fakeClient({ brand_coach_conversations: { delete: ok([{ id: 'c1' }]) } });
+    expect(await createSupabaseBrandStore(gone.client).deleteCoachChat('c1')).toBe(true);
+    expect(gone.calls.slice(0, 2)).toEqual([
+      ['brand_coach_conversations', 'delete', []],
+      ['brand_coach_conversations', 'eq', ['id', 'c1']],
+    ]);
+    const none = fakeClient({ brand_coach_conversations: { delete: ok([]) } });
+    expect(await createSupabaseBrandStore(none.client).deleteCoachChat('c9')).toBe(false);
+  });
+
+  it('turns the database’s refusals into problems, never its words', async () => {
+    const tooLong = fakeClient({
+      brand_coach_conversations: { insert: failed({ message: 'check violated', code: '23514' }) },
+    });
+    await expect(createSupabaseBrandStore(tooLong.client).startCoachChat('x')).rejects.toMatchObject({
+      problem: 'too_large',
+    });
+    const signedOut = fakeClient({
+      brand_coach_conversations: { delete: failed({ message: 'denied', code: '42501' }) },
+    });
+    await expect(createSupabaseBrandStore(signedOut.client).deleteCoachChat('c1')).rejects.toMatchObject({
+      problem: 'signed_out',
+    });
+    const down = fakeClient({ brand_coach_conversations: { select: failed({ message: 'down', code: '08006' }) } });
+    await expect(createSupabaseBrandStore(down.client).coachChats(5)).rejects.toMatchObject({ problem: 'failed' });
+    await expect(createSupabaseBrandStore(down.client).coachChat('c1')).rejects.toMatchObject({ problem: 'failed' });
   });
 });
 

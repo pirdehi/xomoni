@@ -18,10 +18,11 @@ import {
 import { fiveResults } from '@test/fakes/brand-v2';
 import type { CoachInput } from '../domain/ai-input';
 import { COACH_LIMITS } from '../domain/coach';
+import { CHATS_SHOWN } from '../domain/coach-chats';
 import { BrandError } from '../domain/problems';
 import { TEST_KEYS } from '../domain/instrument-v2';
 import { sampleResultInputV2 } from '../domain/sample-results-v2';
-import { askCoach, loadCoach } from './coach';
+import { askCoach, deleteChat, loadChat, loadXomoni } from './coach';
 import { oneAtATime } from './one-at-a-time';
 import type { BrandStore, OneAtATime, RateLimiter } from './ports';
 
@@ -49,11 +50,58 @@ const reply = (answer: string, inDomain: boolean, guarded: 'none' | 'refused' | 
 /** A failure of the brand AI's. */
 const failure = (kind: string) => Promise.resolve({ ok: false as const, failure: kind });
 
-describe('loadCoach (#546)', () => {
-  it('shows the conversation with each message’s kind, the questions left and the next step', async () => {
+describe('loadXomoni: the window before a chat is opened (#748)', () => {
+  it('lists the person’s chats newest first, with the questions left and the next step', async () => {
+    const store = fakeBrandStore();
+    const older = await store.startCoachChat('Older chat');
+    const newer = await store.startCoachChat('Newer chat');
+    const result = await loadXomoni(store, fakeBrandAi());
+    expect(result).toMatchObject({ ok: true, value: { consented: true, questionsLeft: 20, nextStep: 'tests' } });
+    if (!result.ok) throw new Error('loaded');
+    expect(result.value.chats.map((chat) => chat.id)).toEqual([newer.id, older.id]);
+    expect(store.coachChats).toHaveBeenCalledWith(CHATS_SHOWN);
+  });
+
+  it('has no chats before the first question, and no count when the budget can’t be read', async () => {
+    const ai = fakeBrandAi({ callsLeftToday: () => Promise.resolve(null) });
+    expect(await loadXomoni(fakeBrandStore(), ai)).toMatchObject({
+      ok: true,
+      value: { chats: [], questionsLeft: null },
+    });
+  });
+
+  it('says no questions are left once the day’s calls are under two', async () => {
+    const ai = fakeBrandAi({ callsLeftToday: () => Promise.resolve(1) });
+    expect(await loadXomoni(fakeBrandStore(), ai)).toMatchObject({ ok: true, value: { questionsLeft: 0 } });
+  });
+
+  it('says a person without the consent can’t ask yet, and has no next step once the analyses are made', async () => {
+    const none = fakeBrandStore({ profile: () => Promise.resolve(null) });
+    expect(await loadXomoni(none, fakeBrandAi())).toMatchObject({ ok: true, value: { consented: false } });
+    const analysed = fakeBrandStore({ profile: () => Promise.resolve({ ...PROFILE, stage: 'analysed' }) });
+    expect(await loadXomoni(analysed, fakeBrandAi())).toMatchObject({ ok: true, value: { nextStep: null } });
+  });
+
+  it('turns a store that failed into a problem', async () => {
+    const store = fakeBrandStore({ coachChats: () => Promise.reject(new Error('down')) });
+    expect(await loadXomoni(store, fakeBrandAi())).toMatchObject({ ok: false, problem: 'failed', detail: 'down' });
+  });
+
+  it('points to the five tests until each has a finished level (#680)', async () => {
+    expect(await loadXomoni(fakeBrandStore(), fakeBrandAi(), fiveResults('basic', TEST_KEYS.slice(1)))).toMatchObject({
+      ok: true,
+      value: { nextStep: 'tests', testSet: 'five' },
+    });
+    expect(await loadXomoni(fakeBrandStore(), fakeBrandAi())).toMatchObject({ ok: true, value: { testSet: 'four' } });
+  });
+});
+
+describe('loadChat: one chat opened (#748)', () => {
+  it('shows the chat’s own messages with each one’s kind, read for that chat alone', async () => {
     const store = fakeBrandStore({ coachMessages: vi.fn(() => Promise.resolve(COACH_MESSAGES)) });
-    const result = await loadCoach(store, fakeBrandAi());
-    expect(result).toMatchObject({ ok: true, value: { profile: PROFILE, questionsLeft: 20, nextStep: 'tests' } });
+    const chat = await store.startCoachChat('My bio');
+    const result = await loadChat(store, fakeBrandAi(), chat.id);
+    expect(result).toMatchObject({ ok: true, value: { chat: { id: chat.id, title: 'My bio' } } });
     if (!result.ok) throw new Error('loaded');
     expect(result.value.entries.map((entry) => entry.kind)).toEqual([
       'question',
@@ -65,73 +113,49 @@ describe('loadCoach (#546)', () => {
       'question',
       'answer',
     ]);
-    expect(store.coachMessages).toHaveBeenCalledWith(COACH_LIMITS.shownMessages);
+    expect(store.coachMessages).toHaveBeenCalledWith(COACH_LIMITS.shownMessages, chat.id);
   });
 
-  it('is empty before the first question, with no count when the budget can’t be read', async () => {
-    const ai = fakeBrandAi({ callsLeftToday: () => Promise.resolve(null) });
-    const result = await loadCoach(fakeBrandStore(), ai);
-    expect(result).toMatchObject({ ok: true, value: { entries: [], questionsLeft: null } });
-  });
-
-  it('says no questions are left once the day’s calls are under two', async () => {
-    const ai = fakeBrandAi({ callsLeftToday: () => Promise.resolve(1) });
-    expect(await loadCoach(fakeBrandStore(), ai)).toMatchObject({ ok: true, value: { questionsLeft: 0 } });
-  });
-
-  it('has no next step once the analyses are made, and the start for no profile', async () => {
-    const analysed = fakeBrandStore({ profile: () => Promise.resolve({ ...PROFILE, stage: 'analysed' }) });
-    expect(await loadCoach(analysed, fakeBrandAi())).toMatchObject({ ok: true, value: { nextStep: null } });
-    const none = fakeBrandStore({ profile: () => Promise.resolve(null) });
-    expect(await loadCoach(none, fakeBrandAi())).toMatchObject({
-      ok: true,
-      value: { profile: null, nextStep: 'tests' },
-    });
+  it('is not found for a chat that isn’t the person’s, or an id that is no chat’s, reading no message', async () => {
+    const store = fakeBrandStore();
+    for (const id of ['00000000-0000-4000-c000-000000000999', 'not-an-id', null, 7])
+      expect(await loadChat(store, fakeBrandAi(), id), String(id)).toMatchObject({ ok: false, problem: 'not_found' });
+    expect(store.coachMessages).not.toHaveBeenCalled();
   });
 
   it('turns a store that failed into a problem', async () => {
-    const store = fakeBrandStore({ coachMessages: () => Promise.reject(new Error('down')) });
-    expect(await loadCoach(store, fakeBrandAi())).toMatchObject({ ok: false, problem: 'failed', detail: 'down' });
-  });
-
-  it('is on the four while the five tests are off or a sample (no store given)', async () => {
-    expect(await loadCoach(fakeBrandStore(), fakeBrandAi())).toMatchObject({
-      ok: true,
-      value: { nextStep: 'tests', testSet: 'four' },
+    const store = fakeBrandStore({ coachChat: () => Promise.reject(new Error('down')) });
+    expect(await loadChat(store, fakeBrandAi(), '00000000-0000-4000-c000-000000000001')).toMatchObject({
+      ok: false,
+      problem: 'failed',
     });
   });
 });
 
-describe('loadCoach on the five tests (#680)', () => {
-  it('points to the five tests until each has a finished level', async () => {
-    expect(await loadCoach(fakeBrandStore(), fakeBrandAi(), fiveResults('basic', TEST_KEYS.slice(1)))).toMatchObject({
-      ok: true,
-      value: { nextStep: 'tests', testSet: 'five' },
-    });
-    expect(await loadCoach(fakeBrandStore(), fakeBrandAi(), fiveResults('basic'))).toMatchObject({
-      ok: true,
-      value: { nextStep: 'interview', testSet: 'five' },
-    });
+describe('deleteChat (#748)', () => {
+  it('deletes one of the person’s chats, which is then gone from the history', async () => {
+    const store = fakeBrandStore();
+    const chat = await store.startCoachChat('To delete');
+    expect(await deleteChat(store, chat.id)).toEqual({ ok: true, value: { id: chat.id } });
+    expect(await store.coachChats(50)).toEqual([]);
   });
 
-  it('keeps the journey of a person who finished the four before, reading none of the five', async () => {
-    const results = fiveResults('basic', []);
-    const tested = fakeBrandStore({ profile: () => Promise.resolve({ ...PROFILE, stage: 'tested' }) });
-    expect(await loadCoach(tested, fakeBrandAi(), results)).toMatchObject({
-      ok: true,
-      value: { nextStep: 'interview', testSet: 'five' },
+  it('is not found for a chat that isn’t the person’s, or an id that is no chat’s', async () => {
+    const store = fakeBrandStore();
+    expect(await deleteChat(store, '00000000-0000-4000-c000-000000000999')).toMatchObject({
+      ok: false,
+      problem: 'not_found',
     });
-    expect(results.resultInput).not.toHaveBeenCalled();
+    expect(await deleteChat(store, "x' or 1=1")).toMatchObject({ ok: false, problem: 'not_found' });
+    expect(store.deleteCoachChat).toHaveBeenCalledTimes(1);
   });
 
-  it('points to the tests when the five can’t be read, rather than failing the page', async () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const down = { resultInput: vi.fn(() => Promise.reject(new Error('down'))) };
-    expect(await loadCoach(fakeBrandStore(), fakeBrandAi(), down)).toMatchObject({
-      ok: true,
-      value: { nextStep: 'tests', testSet: 'five' },
+  it('turns a store that failed into a problem', async () => {
+    const store = fakeBrandStore({ deleteCoachChat: () => Promise.reject(new Error('down')) });
+    expect(await deleteChat(store, '00000000-0000-4000-c000-000000000001')).toMatchObject({
+      ok: false,
+      problem: 'failed',
     });
-    error.mockRestore();
   });
 });
 
@@ -199,14 +223,19 @@ describe('askCoach: the answer (#546)', () => {
     expect(result).toMatchObject({
       ok: true,
       value: {
+        chat: { title: '<b>How</b> do I position my brand?' },
         question: { kind: 'question', text: question },
         answer: { kind: 'answer', text: COACH_ANSWER },
         questionsLeft: 20,
       },
     });
+    // The first question started a chat, titled after it, and both messages are in it (#748).
+    const chats = await store.coachChats(50);
+    expect(chats).toHaveLength(1);
+    const chatId = chats[0]?.id;
     expect(vi.mocked(store.addCoachMessage).mock.calls).toEqual([
-      ['user', question, true],
-      ['assistant', COACH_ANSWER, true],
+      ['user', question, true, chatId],
+      ['assistant', COACH_ANSWER, true, chatId],
     ]);
     expect(told(ai).question).toBe(question);
   });
@@ -217,8 +246,8 @@ describe('askCoach: the answer (#546)', () => {
     const result = await askCoach(deps(store, { ai }), ADA_ID, 'Give me a pasta recipe.');
     expect(result).toMatchObject({ ok: true, value: { answer: { kind: 'refusal', text: DEFAULT_REFUSAL } } });
     expect(vi.mocked(store.addCoachMessage).mock.calls).toEqual([
-      ['user', 'Give me a pasta recipe.', false],
-      ['assistant', DEFAULT_REFUSAL, false],
+      ['user', 'Give me a pasta recipe.', false, expect.any(String)],
+      ['assistant', DEFAULT_REFUSAL, false, expect.any(String)],
     ]);
   });
 
@@ -227,7 +256,7 @@ describe('askCoach: the answer (#546)', () => {
     const ai = fakeBrandAi({ coach: vi.fn(() => reply(SAFE_FALLBACK, true, 'unsafe')) });
     const result = await askCoach(deps(store, { ai }), ADA_ID, 'Is my personality a disorder?');
     expect(result).toMatchObject({ ok: true, value: { answer: { kind: 'safety', text: SAFE_FALLBACK } } });
-    expect(store.addCoachMessage).toHaveBeenLastCalledWith('assistant', SAFE_FALLBACK, true);
+    expect(store.addCoachMessage).toHaveBeenLastCalledWith('assistant', SAFE_FALLBACK, true, expect.any(String));
   });
 
   it.each([
@@ -264,14 +293,16 @@ describe('askCoach: what the brand AI is told (#546)', () => {
   it('sends the latest good exchanges as history, never a refused one or a safe fallback', async () => {
     const store = fakeBrandStore({ coachMessages: vi.fn(() => Promise.resolve(COACH_MESSAGES)) });
     const ai = fakeBrandAi();
-    await askCoach(deps(store, { ai }), ADA_ID, 'And my bio?');
+    const chat = await store.startCoachChat('My bio');
+    await askCoach(deps(store, { ai }), ADA_ID, 'And my bio?', chat.id);
     expect(told(ai).history).toEqual([
       { role: 'user', content: 'How do I describe my brand?' },
       { role: 'assistant', content: COACH_ANSWER },
       { role: 'user', content: 'What headline fits my results?' },
       { role: 'assistant', content: 'Try: Technical writer who makes APIs feel obvious.' },
     ]);
-    expect(store.coachMessages).toHaveBeenCalledWith(60);
+    // That chat's own memory alone (#748).
+    expect(store.coachMessages).toHaveBeenCalledWith(60, chat.id);
   });
 
   it('sends what the person has so far, before the tests are done: no session, interview or analysis read', async () => {
@@ -377,5 +408,45 @@ describe('askCoach: what the brand AI is told (#546)', () => {
       ok: true,
       value: { questionsLeft: null },
     });
+  });
+});
+
+describe('askCoach in chats (#748)', () => {
+  it('asks in an earlier chat, which keeps its title and moves to the top, its messages in it', async () => {
+    const store = fakeBrandStore();
+    const first = await store.startCoachChat('First chat');
+    const second = await store.startCoachChat('Second chat');
+    const result = await askCoach(deps(store), ADA_ID, 'And my headline?', first.id);
+    expect(result).toMatchObject({ ok: true, value: { chat: { id: first.id, title: 'First chat' } } });
+    expect(vi.mocked(store.addCoachMessage).mock.calls.map((call) => call[3])).toEqual([first.id, first.id]);
+    expect((await store.coachChats(50)).map((chat) => chat.id)).toEqual([first.id, second.id]);
+  });
+
+  it('gives a new chat no memory: no message is read for its history', async () => {
+    const store = fakeBrandStore({ coachMessages: vi.fn(() => Promise.resolve(COACH_MESSAGES)) });
+    const ai = fakeBrandAi();
+    await askCoach(deps(store, { ai }), ADA_ID, 'A fresh question');
+    expect(told(ai).history).toEqual([]);
+    expect(store.coachMessages).not.toHaveBeenCalled();
+  });
+
+  it('is not found in a chat that isn’t the person’s, or for an id that is no chat’s, asking the agent nothing', async () => {
+    const store = fakeBrandStore();
+    const ai = fakeBrandAi();
+    for (const id of ['00000000-0000-4000-c000-000000000999', 'not-an-id', 42])
+      expect(await askCoach(deps(store, { ai }), ADA_ID, 'My brand?', id), String(id)).toMatchObject({
+        ok: false,
+        problem: 'not_found',
+      });
+    expect(ai.coach).not.toHaveBeenCalled();
+    expect(store.addCoachMessage).not.toHaveBeenCalled();
+  });
+
+  it('starts no chat when the agent fails, so nothing empty is left in the history', async () => {
+    const store = fakeBrandStore();
+    const ai = fakeBrandAi({ coach: () => failure('busy') });
+    expect(await askCoach(deps(store, { ai }), ADA_ID, 'My brand?')).toMatchObject({ ok: false });
+    expect(store.startCoachChat).not.toHaveBeenCalled();
+    expect(await store.coachChats(50)).toEqual([]);
   });
 });

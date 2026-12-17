@@ -1,6 +1,6 @@
 // My brand's menu (#630, the founder's structure of 2026-12-07): the person's brand in the dashboard's menus, one
-// place for each thing. First the two guides that are not things a person owns, the roadmap (home after sign-in) and
-// the brand coach; then the *My brand* group in the founder's order: My Brand Book, My Discovery, My Analyses, My Calendar,
+// place for each thing. First the guide that is no thing a person owns, the journey (home after sign-in; the brand
+// coach left it for Xomoni's round button, #748); then the *My brand* group in the founder's order: My Brand Book, My Discovery, My Analyses, My Calendar,
 // My Content and My Cloud (#696). Calendar and Content are coming: each has a page that says what it will hold, and
 // holds nothing. My Cloud is open since #698: it connects the person's Telegram Saved Messages (ADR-0069).
 // Where a place leads depends on the server's switches (`BRAND_TESTS_V2` for My Discovery), so the menu never links to a
@@ -67,7 +67,7 @@ export const SWITCHES_OFF: BrandMenuSwitches = { testsV2: false };
 
 /** The person's brand in the menus: the guides before the group, then the *My brand* group's places. */
 export interface BrandMenu {
-  /** Roadmap and Brand coach, before *My brand*. */
+  /** Journey, before *My brand* (the brand coach left the menu for Xomoni's round button, #748). */
   readonly guides: readonly BrandTab[];
   /** My Brand Book, My Discovery, My Analyses, My Calendar, My Content and My Cloud, in that order. */
   readonly places: readonly BrandTab[];
@@ -97,10 +97,7 @@ export function brandMenu(
   built: Readonly<Record<LaterPage, boolean>> = BUILT_PAGES,
 ): BrandMenu {
   return {
-    guides: [
-      { id: 'roadmap', label: 'Journey', href: BRAND_ROUTES.root, status: 'open' },
-      { id: 'coach', label: 'Brand coach', href: builtOr(built, 'coach', BRAND_ROUTES.coach), status: 'open' },
-    ],
+    guides: [{ id: 'roadmap', label: 'Journey', href: BRAND_ROUTES.root, status: 'open' }],
     places: [
       { id: 'book', label: 'My Brand Book', href: builtOr(built, 'book', BRAND_ROUTES.book), status: 'open' },
       {

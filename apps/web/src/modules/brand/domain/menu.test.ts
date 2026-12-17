@@ -10,12 +10,9 @@ const NONE_BUILT: Record<LaterPage, boolean> = { interview: false, analyses: fal
 const ALL_BUILT: Record<LaterPage, boolean> = { interview: true, analyses: true, book: true, coach: true };
 
 describe('My brand’s menu (#630)', () => {
-  it('lists the founder’s six places in order, after the roadmap and the brand coach', () => {
+  it('lists the founder’s six places in order, after the journey (the brand coach is Xomoni’s button, #748)', () => {
     const menu = brandMenu(SWITCHES_OFF, ALL_BUILT);
-    expect(menu.guides.map((tab) => [tab.label, tab.href])).toEqual([
-      ['Journey', '/brand'],
-      ['Brand coach', '/brand/coach'],
-    ]);
+    expect(menu.guides.map((tab) => [tab.label, tab.href])).toEqual([['Journey', '/brand']]);
     expect(menu.places.map((tab) => [tab.label, tab.href])).toEqual([
       ['My Brand Book', '/brand/book'],
       ['My Discovery', '/brand/tests'],
@@ -26,7 +23,6 @@ describe('My brand’s menu (#630)', () => {
     ]);
     expect(allPlaces(menu).map((tab) => tab.id)).toEqual([
       'roadmap',
-      'coach',
       'book',
       'tests',
       'analyses',
@@ -78,7 +74,6 @@ describe('My brand’s menu (#630)', () => {
     const menu = brandMenu({ testsV2: true }, NONE_BUILT);
     expect(allPlaces(menu).map((tab) => [tab.id, tab.href])).toEqual([
       ['roadmap', '/brand'],
-      ['coach', null],
       ['book', null],
       ['tests', '/brand/tests/v2'],
       ['analyses', null],

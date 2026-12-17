@@ -4,7 +4,7 @@
 // its progress shown; a failure in one leaves the others alone and offers *Try again* for that one. Closing the tab
 // loses nothing: an analysis already made is kept, and the page makes the rest when it opens again. After a test or the
 // interview is retaken, *Update my analyses* makes new ones, asking first; the old ones stay. While the five tests are
-// on, it is My Analyses (#630, #635): every result too, each test's latest finished level with its report, and the
+// on, it is Analysis (#630, #635): every result too, each test's latest finished level with its report, and the
 // four first tests' results the person had before the five.
 import {
   Badge,
@@ -242,8 +242,8 @@ export function TestResults({ results }: { results: readonly TestResultLink[] })
 }
 
 /**
- * The analyses' page; with `results` (while the five tests are on, #635), every test result after the analyses, as My
- * Analyses holds them.
+ * The analyses' page; with `results` (while the five tests are on, #635), every test result after the analyses, as Analysis
+ * holds them.
  */
 export function AnalysesOverview({
   cards,

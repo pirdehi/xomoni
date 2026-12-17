@@ -18,7 +18,7 @@ import {
 } from './support/my-cloud';
 import { expect, test } from './support/test';
 
-// My Cloud: save to memori and open (#700, docs/scenarios/700-my-cloud-memori.md, ADR-0069 §7), against the local
+// Cloud: save to memori and open (#700, docs/scenarios/700-my-cloud-memori.md, ADR-0069 §7), against the local
 // stack with the in-memory Telegram (XOMONI_E2E_FAKE_TELEGRAM=1). The fake also stands in for the folder picker, which
 // no test can click (`modules/my-cloud/infrastructure/fake-memori-folder.ts`): `memoriPick` hands over a folder of the
 // browser's own private file system (OPFS) as the folder the person chose, or closes the picker, and
@@ -216,7 +216,7 @@ async function storedInBrowser(page: Page) {
 
 // ——— The tests ———
 
-/** A signed-in person on My Cloud with `control`, connected; their id and email. */
+/** A signed-in person on Cloud with `control`, connected; their id and email. */
 async function connectedWith(page: Page, label: string, control: FakeControl) {
   const account = await person(page, label, control);
   await connect(page);
@@ -238,7 +238,7 @@ const ZIP = file('Backup.zip', 'application/zip', Buffer.from('PK\u0003\u0004 a 
 /** The base64 of `message`'s bytes. */
 const base64Of = (message: FakeMessage) => bytesOf(message).toString('base64');
 
-test.describe('My Cloud: save to memori and open (#700)', { tag: ['@task-700'] }, () => {
+test.describe('Cloud: save to memori and open (#700)', { tag: ['@task-700'] }, () => {
   test('S700-01 the first Open asks for a folder, makes memori in it, saves the PDF byte for byte and shows it', async ({
     page,
   }) => {
@@ -420,7 +420,7 @@ test.describe('My Cloud: save to memori and open (#700)', { tag: ['@task-700'] }
     });
     await openOf(page, 'Backup.zip').click();
     await expect(rowNamed(page, 'Backup.zip').getByRole('alert')).toHaveText(
-      'Telegram asks to wait 2 minutes before My Cloud downloads this file.',
+      'Telegram asks to wait 2 minutes before Cloud downloads this file.',
     );
     expect(await folderFiles(page, 'Documents', 'memori')).toEqual({});
   });
@@ -451,7 +451,7 @@ test.describe('My Cloud: save to memori and open (#700)', { tag: ['@task-700'] }
     await openOf(page, 'Backup.zip').click();
     const row = rowNamed(page, 'Backup.zip');
     await expect(row.getByRole('alert')).toHaveText(
-      'My Cloud can’t save files without access to your memori folder. Choose the folder again to open files.',
+      'Cloud can’t save files without access to your memori folder. Choose the folder again to open files.',
     );
     await expect(row.getByRole('button', { name: 'Choose folder', exact: true })).toBeVisible();
     expect(await folderFiles(page, 'Documents', 'memori')).toEqual({ 'Plan.pdf': base64Of(PLAN) });
@@ -523,7 +523,7 @@ test.describe('My Cloud: save to memori and open (#700)', { tag: ['@task-700'] }
     expect(await objectUrlTypes(page)).toEqual(['image/svg+xml']);
   });
 
-  test('S700-15 the browser keeps the folder’s handle and nothing else of My Cloud', async ({ page, context }) => {
+  test('S700-15 the browser keeps the folder’s handle and nothing else of Cloud', async ({ page, context }) => {
     const notes = file('Notes.txt', 'text/plain', 'violet heron 42');
     await connectedWith(page, 'memori-storage', { savedMessages: [notes, ZIP], memoriPick: DOCUMENTS });
     await openAndView(page, 'Notes.txt');

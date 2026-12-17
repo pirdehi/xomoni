@@ -1,15 +1,15 @@
 ---
 task: 544
-title: 'My Brand Book in the dashboard, and the sign-up journey: new accounts start with the brand book'
+title: 'Brand Book in the dashboard, and the sign-up journey: new accounts start with the brand book'
 ---
 
-# My Brand Book and the sign-up journey
+# Brand Book and the sign-up journey
 
 With the brand book on, a new account starts with it (#544): an email sign-up's confirmation and a Google sign-in go
 through `/auth/landing`, which records the account as signed up, once, and sends it to `/brand/start`, unless it asked
 for another page, such as `/connect` or `/welcome` from the extension. A new account is one with no brand profile whose
 email was confirmed within the last 30 minutes; everyone else lands where they did before, and a password sign-in never
-goes through the landing. The dashboard shows *My Brand Book* first in its sidebar, its phone bar and *More*, and its
+goes through the landing. The dashboard shows *Brand Book* first in its sidebar, its phone bar and *More*, and its
 Overview has a card, *Get your brand book* or the person's next step, until the brand book is ready. `/brand` is My Brand
 Book's overview, inside the dashboard's menus: the journey from the stored stage, one button for the next step, the note
 that this is brand insight and not a diagnosis, and the extension as an optional, later step. Its tabs are Overview,
@@ -17,7 +17,7 @@ Brand book, Tests and Analyses; a tab or a step whose page isn't in the build ye
 `BRAND_BOOK` switch is off, nothing of it shows and every sign-up lands on the dashboard, as before.
 
 The tests run against the local stack. Stages past the tests are written as the database's functions leave them (a
-profile at that stage, agreed to the current consent), since what My Brand Book shows depends on the stage alone.
+profile at that stage, agreed to the current consent), since what Brand Book shows depends on the stage alone.
 `playwright.config.ts` turns the brand book on; a test turns it off for its own browser with the tests' cookie, which
 only the local test build honours. A Google sign-in can't run in a browser test; the landing it goes through is the
 same, and the callback's choice is covered by `modules/auth`'s unit tests.
@@ -33,8 +33,8 @@ The brand-first website (#565) changed what some of these see, and their scenari
 no page, a new account's included, now lands home on the brand roadmap at `/brand` (the 30-minute rule now decides only
 whether a new account is recorded as signed up), `/brand` is Your brand roadmap, and the menus are brand first (*My
 brand*, *Tools for X*, *Account*), the phone's bar Roadmap, Brand book, Coach and More. My brand's menu (#630) then named
-and ordered its places (Roadmap and Brand coach, then My Brand Book, My Discovery, My Analyses, My Calendar and My
-Content), and the phone's bar became Roadmap, My Brand Book, My Discovery, My Analyses and More. My Channels (#676) then
+and ordered its places (Roadmap and Brand coach, then Brand Book, Discovery, Analysis, Calendar and Content
+), and the phone's bar became Roadmap, Brand Book, Discovery, Analysis and More. My Channels (#676) then
 took *Tools for X*'s place: Report, X with its places under it, LinkedIn and Instagram. The roadmap's own
 scenarios are [565-brand-first-website.md](565-brand-first-website.md), and the menu's
 [630-my-brand-menu.md](630-my-brand-menu.md).
@@ -75,7 +75,7 @@ scenarios are [565-brand-first-website.md](565-brand-first-website.md), and the 
 ## S544-05 · happy
 
 - Given a person who finished all four tests
-- When they open My Brand Book
+- When they open Brand Book
 - Then the tests are Done and the interview is the current step
 - And its button opens the interview once that page is built; until then it says the step opens soon, and neither it
   nor the step is a link
@@ -98,7 +98,7 @@ scenarios are [565-brand-first-website.md](565-brand-first-website.md), and the 
 ## S544-08 · invalid
 
 - Given a signed-in person
-- When they open an address under My Brand Book that names no page
+- When they open an address under Brand Book that names no page
 - Then the site's not-found page answers with a 404
 - And My brand's tabs, on a phone, link only to pages that answer, the others shown as Soon (#565)
 - Test: apps/web/e2e/my-brand-book.spec.ts
@@ -124,7 +124,7 @@ scenarios are [565-brand-first-website.md](565-brand-first-website.md), and the 
 - Given a person signing in with Google
 - When Google refuses, or the code it sends back is bad
 - Then they are back on sign-in with the message, not signed in
-- And My Brand Book sends them to sign in
+- And Brand Book sends them to sign in
 - Test: apps/web/e2e/my-brand-book.spec.ts
 
 ## S544-12 · security
@@ -138,9 +138,9 @@ scenarios are [565-brand-first-website.md](565-brand-first-website.md), and the 
 ## S544-13 · security
 
 - Given a visitor who isn't signed in
-- When they open the landing, then My Brand Book
-- Then the landing sends them to sign in, recording nothing, and My Brand Book does too
-- And after signing in they are back on the roadmap, My Brand Book's page
+- When they open the landing, then Brand Book
+- Then the landing sends them to sign in, recording nothing, and Brand Book does too
+- And after signing in they are back on the roadmap, Brand Book's page
 - Test: apps/web/e2e/my-brand-book.spec.ts
 
 ## S544-14 · security
@@ -155,14 +155,14 @@ scenarios are [565-brand-first-website.md](565-brand-first-website.md), and the 
 ## S544-15 · security
 
 - Given two people, one who started their brand book and one who didn't
-- When each opens My Brand Book
+- When each opens Brand Book
 - Then the first sees Take your tests and the second Start here: each only their own journey
 - Test: apps/web/e2e/my-brand-book.spec.ts
 
 ## S544-16 · empty
 
 - Given a person who never started
-- When they open My Brand Book
+- When they open Brand Book
 - Then it says calmly that they haven't started, with Start your brand book as the one button
 - And every later step waits, Next or Not open yet (#565), with no link, the note says Brand insight, not a
   psychological assessment, and the extension is offered as optional
@@ -195,7 +195,7 @@ scenarios are [565-brand-first-website.md](565-brand-first-website.md), and the 
 
 ## S544-20 · a11y
 
-- Given the dashboard with My Brand Book and its card, My Brand Book empty and on its way, and the tests in its menus
+- Given the dashboard with Brand Book and its card, Brand Book empty and on its way, and the tests in its menus
 - When axe checks each, in light and in dark mode
 - Then it finds no serious or critical accessibility violation
 - Test: apps/web/e2e/my-brand-book.spec.ts

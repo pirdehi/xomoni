@@ -60,7 +60,7 @@ describe('constants', () => {
 
   it('caption the index in English: what it is, its file name, and that deleting it keeps the files', () => {
     expect(FOLDER_INDEX_CAPTION).toBe(
-      "My Cloud's folders for Xomoni (xomoni-my-cloud.json). Deleting this file empties your folders in Xomoni; your files stay.",
+      'Your Cloud folders in Xomoni (xomoni-my-cloud.json). Deleting this file empties your folders in Xomoni; your files stay.',
     );
     // The file's name is in the caption, so a text search finds the index by its caption as well.
     expect(FOLDER_INDEX_CAPTION).toContain(`(${FOLDER_INDEX_NAME})`);

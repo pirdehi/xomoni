@@ -19,7 +19,7 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe('My Cloud’s browser services (#698)', () => {
+describe('Cloud’s browser services (#698)', () => {
   it('loads Telegram’s client only when asked, for the server’s connection', async () => {
     const connection = { mode: 'fake' } as const;
     const services = myCloudServices(connection, fakeVault().vault);

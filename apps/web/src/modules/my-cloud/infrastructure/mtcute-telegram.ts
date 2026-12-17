@@ -1,9 +1,9 @@
-// My Cloud's Telegram adapter (ADR-0069 §1, §2), with mtcute in the person's browser. The only code in Xomoni that
+// Cloud's Telegram adapter (ADR-0069 §1, §2), with mtcute in the person's browser. The only code in Xomoni that
 // calls Telegram. It reaches nothing but the person's own account and, from #699, their own Saved Messages ('me'):
 // `mtcute-telegram.test.ts` reads this file and fails on any client method outside its allowlist or any peer but 'me'.
 // So keep every Telegram call written as `client.<method>(…)` on a client made by `newClient`.
 //
-// Loaded only by `load-telegram.ts`'s dynamic import, so mtcute and its WebAssembly crypto are in the My Cloud page's
+// Loaded only by `load-telegram.ts`'s dynamic import, so mtcute and its WebAssembly crypto are in the Cloud page's
 // chunks alone.
 import {
   BaseTelegramClient,
@@ -219,7 +219,7 @@ function listFailure(error: unknown): ListFilesFailure {
 
 /**
  * The file a message holds, or null when it holds none: no media, media that isn't a file (sticker, contact,
- * location, poll, dice, web page, game, invoice, story, paid media…), or My Cloud's own folder index. mtcute's types:
+ * location, poll, dice, web page, game, invoice, story, paid media…), or Cloud's own folder index. mtcute's types:
  * `Photo` (no name or MIME type; Telegram's photos are JPEG), `Video` (round video messages too; `isAnimation` for
  * GIFs and silent MP4s), `Audio`, `Voice` and `Document`, each a `RawDocument` with `fileName`, `mimeType` and
  * `fileSize`.
@@ -286,7 +286,7 @@ async function listFiles(
   }
 }
 
-/** The media of a message that is a file My Cloud lists, or null: the same kinds as `fileOf`. */
+/** The media of a message that is a file Cloud lists, or null: the same kinds as `fileOf`. */
 function fileMediaOf(message: Message | null | undefined) {
   const media = message?.media;
   if (!media) return null;
@@ -592,7 +592,7 @@ function folderFailure(error: unknown, saving: boolean): FolderFailure {
 }
 
 /**
- * The document of a message that is My Cloud's folder index (#702): a document named exactly `FOLDER_INDEX_NAME`, in
+ * The document of a message that is Cloud's folder index (#702): a document named exactly `FOLDER_INDEX_NAME`, in
  * the person's own chat. Else null. mtcute's `getMessages('me', …)` already answers null for a message of another
  * chat; its `searchMessages` doesn't check, so the chat is checked here too.
  */
@@ -688,7 +688,7 @@ async function loadFolderIndex(
 }
 
 /**
- * Deletes `replaces`, the index a new one has just replaced, only if Saved Messages still holds My Cloud's index there:
+ * Deletes `replaces`, the index a new one has just replaced, only if Saved Messages still holds Cloud's index there:
  * a message that is gone, or that holds anything else, is left alone. A failure is ignored, as the new index is the
  * newest, so the one read; an old one left behind changes nothing.
  */
@@ -814,7 +814,7 @@ function cloudOf(client: TelegramClient, deps: Required<MtcuteDeps>): TelegramCl
  *   `session-ended`, `refused`, `network`), or `AbortError` when cancelled, leaving nothing in Saved Messages.
  * - A cloud's `loadFolderIndex` searches `'me'` alone for the newest document named `FOLDER_INDEX_NAME`, below
  *   message `before` when given, and reads it; its `saveFolderIndex` sends a new one there and deletes the one it
- *   replaces, only if that message is still My Cloud's index; see both above. They reject with `FolderError` (`flood`,
+ *   replaces, only if that message is still Cloud's index; see both above. They reject with `FolderError` (`flood`,
  *   `session-ended`, `network`, and for a save `refused`). The connection remembers the last index it sent, so a load
  *   right after a save finds it, stepping back too, even when Telegram's search doesn't show it yet.
  * - A cloud's `filesById` reads given messages of `'me'`, 100 a request, and gives the files among them, newest first;

@@ -112,9 +112,9 @@ npm run test:e2e -w @xomoni/web -- --grep @task-676
 ## S676-09 · error
 
 - Given a browser where the site's scripts fail to load
-- When a person on LinkedIn's page looks at the menu the server sent, then follows My Content in it
+- When a person on LinkedIn's page looks at the menu the server sent, then follows Content in it
 - Then the menu shows the folds' defaults, My brand open and My Channels closed, even on a page My Channels holds
-- And My Content's page opens, marked current
+- And Content's page opens, marked current
 - Test: apps/web/e2e/my-channels.spec.ts
 
 ## S676-10 · error

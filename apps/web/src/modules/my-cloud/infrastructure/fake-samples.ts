@@ -131,9 +131,7 @@ function text(length: number): Segment {
     const number = Math.floor(index / 64);
     if (number !== cached) {
       cached = number;
-      line = encoder.encode(
-        `Line ${String(number + 1).padStart(6, '0')} of My Cloud's test text.`.padEnd(63, ' ') + '\n',
-      );
+      line = encoder.encode(`Line ${String(number + 1).padStart(6, '0')} of Cloud's test text.`.padEnd(63, ' ') + '\n');
     }
     return line[index % 64] ?? 0x20;
   });
@@ -142,7 +140,7 @@ function text(length: number): Segment {
 /** A one-page PDF saying it is the fake's, padded with comment lines after its header to exactly `size` bytes. */
 function pdf(size: number): FakeBytes | null {
   const header = '%PDF-1.4\n';
-  const text = 'BT /F1 18 Tf 24 72 Td (My Cloud test PDF) Tj ET';
+  const text = 'BT /F1 18 Tf 24 72 Td (Cloud test PDF) Tj ET';
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',

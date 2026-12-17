@@ -1,4 +1,4 @@
-// Reading the files in Saved Messages for My Cloud's list (#699, ADR-0069 §2): one page at a time, through the open
+// Reading the files in Saved Messages for Cloud's list (#699, ADR-0069 §2): one page at a time, through the open
 // connection, in the browser. Nothing read here is sent to Xomoni's server or kept in the browser's storage.
 import { type FilesCursor, type FilesPage, ListFilesError, type ListFilesFailure } from '../domain/files';
 import type { TelegramCloud } from './ports';

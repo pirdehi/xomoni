@@ -8,9 +8,9 @@ vi.mock('@/shared/supabase/server', () => ({ createServerSupabase: vi.fn() }));
 vi.mock('@/modules/auth/server/session', () => ({ requireViewer: vi.fn(), currentViewer: vi.fn() }));
 
 describe('My brand’s menu on the server (#630)', () => {
-  it('leads My Discovery to the five tests only while BRAND_TESTS_V2 is exactly on', () => {
+  it('leads Discovery to the five tests only while BRAND_TESTS_V2 is exactly on', () => {
     expect(brandMenuSwitches({ BRAND_TESTS_V2: 'on' })).toEqual({ testsV2: true });
-    // The sample's pages are not the five tests' own: My Discovery stays on the four.
+    // The sample's pages are not the five tests' own: Discovery stays on the four.
     for (const value of ['sample', 'off', 'ON', '', undefined])
       expect(brandMenuSwitches({ BRAND_TESTS_V2: value }), String(value)).toEqual({ testsV2: false });
     expect(brandMenuSwitches({ VERCEL_ENV: 'preview' })).toEqual({ testsV2: false });

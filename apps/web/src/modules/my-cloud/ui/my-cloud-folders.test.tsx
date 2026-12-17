@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// My Cloud's folders (#702): the folders' section at the top level (each folder's row, *New folder*, *Rename* and
+// Cloud's folders (#702): the folders' section at the top level (each folder's row, *New folder*, *Rename* and
 // *Delete* in its menu, and what the section says while the folders are read, a newer Xomoni's, or couldn't be read),
 // the dialogs, each checking the name as it is typed and giving the focus back, the way back from a folder, and *Move
 // to* on a file. No Telegram here: the state is given, and each action is a spy.

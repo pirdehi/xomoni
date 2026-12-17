@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// My Cloud's viewer (#700): each kind shown in its own element, from a Blob of the preview's type alone (never the
+// Cloud's viewer (#700): each kind shown in its own element, from a Blob of the preview's type alone (never the
 // file's own type, which here always says HTML), an SVG only as a picture, HTML shown as its text, the object URLs
 // revoked when the viewer goes, and where the file was saved.
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';

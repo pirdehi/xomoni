@@ -24,7 +24,7 @@ import {
 } from './support/my-cloud';
 import { expect, test } from './support/test';
 
-// My Cloud: the files in Saved Messages, with icons by kind (#699, docs/scenarios/699-my-cloud-files.md, ADR-0069 §2),
+// Cloud: the files in Saved Messages, with icons by kind (#699, docs/scenarios/699-my-cloud-files.md, ADR-0069 §2),
 // against the local stack with the in-memory Telegram (XOMONI_E2E_FAKE_TELEGRAM=1). Each test fills the fake's Saved
 // Messages through `window.__xomoniFakeTelegram` (`savedMessages`, or `fileCount` for many files) and makes its
 // reads fail or wait (`listFails`, `listDelayMs`). The browser reads the list from the fake; no test reaches Telegram.
@@ -97,7 +97,7 @@ async function scrollReads(page: Page, on: boolean): Promise<void> {
 }
 
 /**
- * A signed-in person on My Cloud with `control`, connected; their id and email. Reading more on scroll is on, and
+ * A signed-in person on Cloud with `control`, connected; their id and email. Reading more on scroll is on, and
  * can be turned off with `scrollReads`.
  */
 async function connectedWith(page: Page, label: string, control: FakeControl) {
@@ -142,7 +142,7 @@ const EACH_KIND: [FakeMessage, string, string][] = (
   kind,
 ]);
 
-test.describe('My Cloud: the files in Saved Messages (#699)', { tag: ['@task-699'] }, () => {
+test.describe('Cloud: the files in Saved Messages (#699)', { tag: ['@task-699'] }, () => {
   test('S699-01 lists the files newest first, each with its name, kind, size and date', async ({ page }) => {
     await connectedWith(page, 'files-list', { savedMessages: [BRAND_BOOK, TEASER, PLAN] });
     await expect(rows(page)).toHaveCount(3);
@@ -224,7 +224,7 @@ test.describe('My Cloud: the files in Saved Messages (#699)', { tag: ['@task-699
     expect(await namesListed(page)).toEqual(['Brand book.pdf', 'Launch teaser.mp4']);
   });
 
-  test('S699-06 My Cloud’s folder index isn’t among the files', async ({ page }) => {
+  test('S699-06 Cloud’s folder index isn’t among the files', async ({ page }) => {
     await connectedWith(page, 'files-index', {
       savedMessages: [
         BRAND_BOOK,
@@ -237,7 +237,7 @@ test.describe('My Cloud: the files in Saved Messages (#699)', { tag: ['@task-699
     await expect(page.getByText('xomoni-my-cloud.json')).toHaveCount(0);
   });
 
-  test('S699-07 another person opening My Cloud sees its introduction, never the first person’s files', async ({
+  test('S699-07 another person opening Cloud sees its introduction, never the first person’s files', async ({
     page,
     browser,
   }) => {
@@ -255,12 +255,12 @@ test.describe('My Cloud: the files in Saved Messages (#699)', { tag: ['@task-699
     await other.close();
   });
 
-  test('S699-08 Telegram out of reach: My Cloud says it couldn’t read the files, and Try again lists them', async ({
+  test('S699-08 Telegram out of reach: Cloud says it couldn’t read the files, and Try again lists them', async ({
     page,
   }) => {
     await connectedWith(page, 'files-offline', { savedMessages: [BRAND_BOOK], listFails: 'network' });
     await expect(alert(page)).toHaveText(
-      'My Cloud couldn’t read your files from Telegram. Check your internet connection and try again.',
+      'Cloud couldn’t read your files from Telegram. Check your internet connection and try again.',
     );
     await expect(rows(page)).toHaveCount(0);
     await page.getByRole('button', { name: 'Try again', exact: true }).click();
@@ -269,12 +269,12 @@ test.describe('My Cloud: the files in Saved Messages (#699)', { tag: ['@task-699
     expect(await namesListed(page)).toEqual(['Brand book.pdf']);
   });
 
-  test('S699-09 Telegram asks to wait: My Cloud says how long, and offers Try again once that time has passed', async ({
+  test('S699-09 Telegram asks to wait: Cloud says how long, and offers Try again once that time has passed', async ({
     page,
   }) => {
     await page.clock.install();
     await connectedWith(page, 'files-flood', { savedMessages: [BRAND_BOOK], listFails: { flood: 90 } });
-    await expect(alert(page)).toHaveText('Telegram asks to wait 2 minutes before My Cloud reads your files again.');
+    await expect(alert(page)).toHaveText('Telegram asks to wait 2 minutes before Cloud reads your files again.');
     const retry = page.getByRole('button', { name: 'Try again', exact: true });
     await expect(retry).toHaveAttribute('aria-disabled', 'true');
     await page.clock.fastForward(60_000);
@@ -286,13 +286,13 @@ test.describe('My Cloud: the files in Saved Messages (#699)', { tag: ['@task-699
     await expect(rows(page)).toHaveCount(1);
   });
 
-  test('S699-10 a session ended in Telegram: My Cloud says so, deletes the saved session and offers to connect again', async ({
+  test('S699-10 a session ended in Telegram: Cloud says so, deletes the saved session and offers to connect again', async ({
     page,
   }) => {
     const { id } = await connectedWith(page, 'files-ended', { fileCount: 60 });
     await expect(rows(page)).toHaveCount(50);
     expect(await rowOf(id)).not.toBeNull();
-    // The person ends Xomoni's session from Telegram's Devices; My Cloud learns it as it next reads the files.
+    // The person ends Xomoni's session from Telegram's Devices; Cloud learns it as it next reads the files.
     await steer(page, { listFails: 'session-ended' });
     await scrollReads(page, false);
     await showMore(page).click();
@@ -398,7 +398,7 @@ test.describe('My Cloud: the files in Saved Messages (#699)', { tag: ['@task-699
     await connectedWith(page, 'files-disconnect', { savedMessages: [BRAND_BOOK, TEASER] });
     await expect(rows(page)).toHaveCount(2);
     await page.getByRole('button', { name: 'Disconnect', exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: 'Disconnect My Cloud?' });
+    const dialog = page.getByRole('dialog', { name: 'Disconnect Cloud?' });
     await dialog.getByRole('button', { name: 'Disconnect', exact: true }).click();
     await expect(intro(page)).toBeVisible();
     await expect(filesRegion(page)).toHaveCount(0);

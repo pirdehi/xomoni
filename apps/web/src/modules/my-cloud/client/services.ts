@@ -1,4 +1,4 @@
-// My Cloud's browser composition root (ADR-0069): the page's real services. Telegram's client is loaded only when the
+// Cloud's browser composition root (ADR-0069): the page's real services. Telegram's client is loaded only when the
 // person connects or unlocks (`loadTelegramConnector`, mtcute or the end-to-end tests' fake), the person's lock is
 // WebCrypto's, and the server's sealed copy is reached through the Server Actions the page hands in (a client module
 // may not import server code). Opened files go to the person's `memori` folder through the File System Access API, or,
@@ -13,7 +13,7 @@ import type { MyCloudConnection } from '../domain/settings';
 import type { MyCloudServices, SessionVault } from './use-my-cloud';
 
 /**
- * The services of My Cloud's page for `connection`, with `vault` the server's three actions. Nothing here touches the
+ * The services of Cloud's page for `connection`, with `vault` the server's three actions. Nothing here touches the
  * browser until it is used, so the page can make them while it renders on the server.
  */
 export function myCloudServices(connection: MyCloudConnection, vault: SessionVault): MyCloudServices {

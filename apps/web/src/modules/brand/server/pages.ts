@@ -1,6 +1,6 @@
 import 'server-only';
 // What each brand page reads on the server (#541), after the brand book's access check: the brand roadmap, home (#565,
-// before it My Brand Book's overview, #544), the start page, the tests' overview, a test in progress and a result. Each sends the person where they belong
+// before it Brand Book's overview, #544), the start page, the tests' overview, a test in progress and a result. Each sends the person where they belong
 // first: to the start page before consent to the current text, to a result once a test is finished, to the test while
 // it isn't; a session that isn't theirs is the site's not-found page, the same as one that doesn't exist.
 //

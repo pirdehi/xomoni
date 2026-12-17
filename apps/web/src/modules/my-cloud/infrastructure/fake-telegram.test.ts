@@ -362,7 +362,7 @@ describe('fakeTelegramConnector: listFiles', () => {
     expect(fakeFiles(-3)).toEqual([]);
   });
 
-  it('covers every kind My Cloud draws within a dozen files', async () => {
+  it('covers every kind Cloud draws within a dozen files', async () => {
     const page = await (await cloudWith({ fileCount: 12 })).listFiles(null);
     expect(new Set(page.files.map((file) => file.kind))).toEqual(new Set(FILE_KINDS));
   });
@@ -1250,7 +1250,7 @@ describe('fakeTelegramConnector: the folder index (#702)', () => {
       },
     );
 
-    it('gives the default file of that name as its text, another app’s file and not My Cloud’s index', async () => {
+    it('gives the default file of that name as its text, another app’s file and not Cloud’s index', async () => {
       const cloud = await cloudWith({});
       const at = FAKE_DEFAULT_SAVED_MESSAGES.findIndex((m) => m.kind === 'file' && m.name === FOLDER_INDEX_NAME);
       const stored = await cloud.loadFolderIndex();

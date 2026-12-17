@@ -21,10 +21,10 @@ export const SALT_BYTES = 16;
 /** Bytes of random IV for AES-256-GCM. */
 export const IV_BYTES = 12;
 
-/** The shortest passphrase My Cloud accepts. */
+/** The shortest passphrase Cloud accepts. */
 export const PASSPHRASE_MIN = 8;
 
-/** The longest passphrase My Cloud accepts, so a paste of a whole file is refused rather than hashed. */
+/** The longest passphrase Cloud accepts, so a paste of a whole file is refused rather than hashed. */
 export const PASSPHRASE_MAX = 256;
 
 /**

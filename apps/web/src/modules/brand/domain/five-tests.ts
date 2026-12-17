@@ -1,5 +1,5 @@
-// The five tests on the brand journey (#635): while `BRAND_TESTS_V2` is on, the roadmap, the interview and My
-// Analyses move from the four first tests to the five (#617, #621). A test counts as taken once a level of it is
+// The five tests on the brand journey (#635): while `BRAND_TESTS_V2` is on, the roadmap, the interview and Analysis
+// move from the four first tests to the five (#617, #621). A test counts as taken once a level of it is
 // finished (basic, or advanced), as its results page reads it (`brand_result_input_v2`): a take finished at its level,
 // or going on at advanced, whose basic level is finished. The four first tests are kept for people who took them
 // before the switch: their results stay theirs to see, and the four done still lead on to the interview. Pure.
@@ -13,7 +13,7 @@ import { type MyTestV2, type TakeV2, type TestV2Listing, takeProgress } from './
  */
 export type TestsV2Switch = 'on' | 'sample' | 'off';
 
-/** The five tests' names on the roadmap and My Analyses, by key: short, and the same whatever the tests' own titles. */
+/** The five tests' names on the roadmap and Analysis, by key: short, and the same whatever the tests' own titles. */
 export const FIVE_TEST_NAMES: Readonly<Record<TestKey, string>> = {
   personality: 'Personality',
   'values-why': 'Values and why',

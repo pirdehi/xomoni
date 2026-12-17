@@ -1,4 +1,4 @@
-// Opening a file of My Cloud (#700, ADR-0069 §7): it is saved to the person's `memori` folder as its bytes arrive from
+// Opening a file of Cloud (#700, ADR-0069 §7): it is saved to the person's `memori` folder as its bytes arrive from
 // Telegram, or found there already, or, in a browser with no folder of its own, handed over as a normal download; then
 // the page may show it. Pure over its ports: the folder (`MemoriFolder`), the download (`DeviceDownload`) and
 // Telegram (`TelegramCloud.downloadFile`). Nothing is overwritten or deleted (the folder's own rule), and the type a

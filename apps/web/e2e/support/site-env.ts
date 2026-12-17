@@ -77,7 +77,7 @@ export function buildEnv(stack: LocalStack): Record<string, string> {
     // The five tests of Phase 23 (#617): on, so their scenarios run against the synthetic v2 seed; the four first tests
     // keep working beside them.
     BRAND_TESTS_V2: 'on',
-    // My Cloud (#698, ADR-0069 §12): the page uses the fake Telegram, never the real one, and the server seals with the
+    // Cloud (#698, ADR-0069 §12): the page uses the fake Telegram, never the real one, and the server seals with the
     // fixed test key (modules/my-cloud/server/config.ts), since no MY_CLOUD_SEAL_KEY is set here.
     XOMONI_E2E_FAKE_TELEGRAM: '1',
     // The billing webhook (#421): the tests' secret and Xomoni's products under the tests' made-up ids.

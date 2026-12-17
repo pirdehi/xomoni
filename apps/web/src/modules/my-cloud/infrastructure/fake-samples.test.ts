@@ -167,7 +167,7 @@ describe('sampleBytes: real files of the kinds the page shows', () => {
 
   it('makes text of numbered ASCII lines', () => {
     const text = ascii(all(sampleBytes(file('Notes.txt', 'text/plain', 200))));
-    expect(text.startsWith("Line 000001 of My Cloud's test text.")).toBe(true);
+    expect(text.startsWith("Line 000001 of Cloud's test text.")).toBe(true);
     expect(text.slice(64, 75)).toBe('Line 000002');
     expect(text[63]).toBe('\n');
     expect(/^[\x20-\x7e\n]*$/.test(text)).toBe(true);

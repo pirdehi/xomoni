@@ -6,10 +6,10 @@ import { MyBrandBookSection } from '@/modules/brand/ui/brand-section';
 import { ComingPlace } from '@/modules/brand/ui/coming';
 import { SiteFooter, SiteHeader } from '@/shared/ui/site-chrome';
 
-export const metadata: Metadata = { title: 'My Content', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: 'Content', robots: { index: false, follow: false } };
 
 /**
- * `/brand/content`: My Content (#630), drafts and published posts, in *My brand*'s menu and marked
+ * `/brand/content`: Content (#630), drafts and published posts, in *My brand*'s menu and marked
  * *Coming*. Not built yet, so the page says what it will hold and holds nothing: no sample and no made-up data.
  * Behind the `BRAND_BOOK` switch (the proxy answers 404 while it is off) and a session (signed out, to sign in and
  * back); it needs no consent, as it reads nothing.
@@ -19,7 +19,7 @@ export default function BrandContentPage() {
     <>
       <SiteHeader app />
       <MyBrandBookSection tab="content">
-        <Suspense fallback={<BrandSkeleton label="Loading My Content" />}>
+        <Suspense fallback={<BrandSkeleton label="Loading Content" />}>
           <Coming />
         </Suspense>
       </MyBrandBookSection>

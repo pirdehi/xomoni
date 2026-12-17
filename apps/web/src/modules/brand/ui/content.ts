@@ -55,7 +55,7 @@ export const ALL_DONE =
 export const RETAKE_EXPLAINED =
   'You’ll answer every question again from the start. Your earlier result is kept, and your new result shows how it changed.';
 
-// My Brand Book (#544), now the brand roadmap (#565).
+// Brand Book (#544), now the brand roadmap (#565).
 
 /** The overview for a person who hasn't started: calm, with what to expect. */
 export const OVERVIEW_EMPTY =
@@ -145,7 +145,7 @@ export const INTERVIEW_RETAKE_EXPLAINED =
 export const ANALYSES_LEAD =
   'Three short analyses from your tests and interview, each one to two pages: your archetype, your personality and your professional profile. Each takes up to a minute to make, and every one is kept.';
 
-/** My Analyses' test results (#635): what they are. */
+/** Analysis's test results (#635): what they are. */
 export const RESULTS_LEAD =
   'Each test’s report, from the level you finished last. Your analyses above are built from them and your interview.';
 

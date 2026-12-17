@@ -1,6 +1,6 @@
 import 'server-only';
 // My brand's menu on the server (#630): the switches that change where its places lead, and the check for the pages of
-// the places that are coming (My Calendar and My Content, and the channels LinkedIn and Instagram, #676). The switches are read where the routes wrap the menus
+// the places that are coming (Calendar and Content, and the channels LinkedIn and Instagram, #676). The switches are read where the routes wrap the menus
 // (`app/brand/layout.tsx`, `app/dashboard/screen.tsx`), outside any Suspense boundary: they are part of the page's
 // static shell, so a change to `BRAND_TESTS_V2` reaches the menus with the next deployment, as Vercel applies a changed
 // variable only to a new deployment anyway.

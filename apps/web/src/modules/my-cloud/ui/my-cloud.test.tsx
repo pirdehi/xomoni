@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// My Cloud's page (#698, #700, #701, #702): every step drawn, every way through it and back, every error said, the
+// Cloud's page (#698, #700, #701, #702): every step drawn, every way through it and back, every error said, the
 // focus on each step's heading, uploads only once connected, a drop that misses never leaving the page, folders made,
 // filled, opened, renamed and deleted, and nothing invented or kept: Telegram, the lock and the server are the fakes in
 // test/fakes/my-cloud.ts.
@@ -147,10 +147,10 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('My Cloud before it is set up (#698)', () => {
+describe('Cloud before it is set up (#698)', () => {
   it('says calmly that it isn’t available yet, and offers nothing to do', async () => {
     const page = await setup({ connection: { mode: 'unavailable' } });
-    expect(screen.getByRole('heading', { level: 1, name: 'My Cloud' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Cloud' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: UNAVAILABLE.heading })).toBeInTheDocument();
     expect(screen.getByText(UNAVAILABLE.text)).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
@@ -159,8 +159,8 @@ describe('My Cloud before it is set up (#698)', () => {
   });
 });
 
-describe('My Cloud’s introduction (#698)', () => {
-  it('says what My Cloud is, what Xomoni keeps and never keeps, that it isn’t Telegram, and offers Connect Telegram', async () => {
+describe('Cloud’s introduction (#698)', () => {
+  it('says what Cloud is, what Xomoni keeps and never keeps, that it isn’t Telegram, and offers Connect Telegram', async () => {
     const { container } = await setup();
     expect(screen.getByRole('heading', { level: 2, name: INTRO.heading })).toBeInTheDocument();
     expect(screen.getByText(INTRO.lead)).toBeInTheDocument();
@@ -394,7 +394,7 @@ describe('choosing a passphrase (#698)', () => {
     expect(page.vault.save).toHaveBeenCalledTimes(2);
   });
 
-  it('says when the Xomoni sign-in ended, or My Cloud is unavailable on the server', async () => {
+  it('says when the Xomoni sign-in ended, or Cloud is unavailable on the server', async () => {
     for (const error of ['unauthenticated', 'unavailable'] as const) {
       const page = await setup();
       await signIn(page);
@@ -704,7 +704,7 @@ describe('connected (#698)', () => {
   });
 });
 
-describe('what My Cloud keeps, and leaving it (#698)', () => {
+describe('what Cloud keeps, and leaving it (#698)', () => {
   it('keeps nothing in the browser’s storage and logs nothing of the passphrase or session', async () => {
     const page = await setup();
     await connect(page);

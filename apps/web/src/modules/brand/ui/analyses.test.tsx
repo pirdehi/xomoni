@@ -238,7 +238,7 @@ describe('the analyses’ page: the way on (#543)', () => {
   });
 });
 
-describe('My Analyses: every result (#635)', () => {
+describe('Analysis: every result (#635)', () => {
   const RESULTS: TestResultLink[] = [
     {
       key: 'personality',

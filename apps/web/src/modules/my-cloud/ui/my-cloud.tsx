@@ -1,5 +1,5 @@
 'use client';
-// My Cloud's page (#698, ADR-0069): the person connects their Telegram Saved Messages from this browser, behind two
+// Cloud's page (#698, ADR-0069): the person connects their Telegram Saved Messages from this browser, behind two
 // locks. One step at a time, each a card with its own heading, which takes the focus when the step changes; a live
 // region says what is happening. The steps: not available yet, the introduction, the QR code, the cloud password,
 // choosing a passphrase, unlocking, connected (with the files in Saved Messages, #699, `my-cloud-files.tsx`,
@@ -648,7 +648,7 @@ function Step({ view, ...props }: StepProps & { view: MyCloudView }) {
 }
 
 /**
- * My Cloud's page for the signed-in person `userId`: `connection` is how the browser reaches Telegram (from the
+ * Cloud's page for the signed-in person `userId`: `connection` is how the browser reaches Telegram (from the
  * server's settings), `saved` whether the server keeps a locked session for them. `services` replace Telegram, the
  * lock and the server in tests; the page's own are mtcute (or the end-to-end tests' fake), WebCrypto and the Server
  * Actions.

@@ -168,7 +168,7 @@ export async function postAnswers(page: Page, body: unknown, origin = new URL(pa
   });
 }
 
-// ── My Brand Book and the sign-up journey (#544) ────────────────────────────────────────────────────────────────────
+// ── Brand Book and the sign-up journey (#544) ────────────────────────────────────────────────────────────────────
 
 /** The tests' cookie that turns the brand book off for one browser, which only the local test build honours. */
 export async function brandBookOff(context: BrowserContext): Promise<void> {
@@ -205,7 +205,7 @@ export async function brandStageOf(userId: string): Promise<string | null> {
 
 /**
  * Gives `userId` a brand profile at `stage`, agreed to the current consent, as the database's functions would leave it
- * after the work of each stage: what My Brand Book shows depends on the stage alone.
+ * after the work of each stage: what Brand Book shows depends on the stage alone.
  */
 export async function seedBrandStage(userId: string, stage: string): Promise<void> {
   await rest('brand_profiles?on_conflict=user_id', {

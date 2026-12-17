@@ -1,4 +1,4 @@
-// Every test result a person has, as My Analyses lists them (#635, the founder's structure of #630: "every result and
+// Every test result a person has, as Analysis lists them (#635, the founder's structure of #630: "every result and
 // report, each test's and the brand book's analyses"): each of the five tests' latest finished level, with its results
 // page (#621), then each of the four first tests the person finished before the five, with its latest result, so a
 // result taken before the switch is never lost. Pure.
@@ -18,7 +18,7 @@ export interface FinishedLevelV2 {
   readonly completedAt: string | null;
 }
 
-/** One result on My Analyses: its test, the level for one of the five, when it was finished, and its page. */
+/** One result on Analysis: its test, the level for one of the five, when it was finished, and its page. */
 export interface TestResultLink {
   readonly key: string;
   readonly name: string;
@@ -35,7 +35,7 @@ export interface TestResultLink {
 
 /**
  * Every result in order: the five tests finished, in the order they are taken, then the four first tests finished, in
- * theirs. A test with no finished level or take is left out: My Discovery holds the tests themselves.
+ * theirs. A test with no finished level or take is left out: Discovery holds the tests themselves.
  */
 export function testResultLinks(five: readonly FinishedLevelV2[], takes: LatestTakes): TestResultLink[] {
   const fives = TEST_KEYS.flatMap((key): TestResultLink[] => {

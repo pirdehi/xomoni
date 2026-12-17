@@ -112,7 +112,7 @@ const ALL_EVENTS: MyCloudEvent[] = [
 /** The folders of a connection just opened, with nothing open in them and no change: being read (#702). */
 const NO_FOLDERS_YET = { folders: FIRST_FOLDERS, inFolder: null, folderWork: null } as const;
 
-describe('My Cloud’s first step (#698)', () => {
+describe('Cloud’s first step (#698)', () => {
   it('is unavailable without the server’s settings, whatever is kept', () => {
     for (const saved of [false, true])
       expect(initialMyCloudState({ mode: 'unavailable' }, saved)).toEqual({ saved, view: { step: 'unavailable' } });

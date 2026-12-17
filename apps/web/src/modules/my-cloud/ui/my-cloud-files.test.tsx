@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// My Cloud's list of files (#699, #700, #701, #702): each state drawn from the page's files state, each file's icon
+// Cloud's list of files (#699, #700, #701, #702): each state drawn from the page's files state, each file's icon
 // named by its kind, its name only ever text, the end of the list reading more, and nothing invented; each file's
 // *Open*, its progress and *Cancel*, what its row says after, and the `memori` line; *Upload files*, the files on their
 // way, and the list taking files dropped on it; the folders above the files, the files in none at the top level, an
@@ -89,7 +89,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('My Cloud’s files while the first page is read (#699)', () => {
+describe('Cloud’s files while the first page is read (#699)', () => {
   it('says it is reading, and shows no list, no empty state and no Show more', () => {
     draw(FIRST_FILES);
     expect(screen.getByRole('region', { name: FILES.heading })).toHaveAttribute('aria-busy', 'true');
@@ -100,7 +100,7 @@ describe('My Cloud’s files while the first page is read (#699)', () => {
   });
 });
 
-describe('My Cloud’s listed files (#699)', () => {
+describe('Cloud’s listed files (#699)', () => {
   it('lists each file in a list labelled by its heading, in the order given', () => {
     draw(listed([file(3), file(2), file(1)], 1));
     const items = within(list()).getAllByRole('listitem');
@@ -172,7 +172,7 @@ describe('My Cloud’s listed files (#699)', () => {
   });
 });
 
-describe('My Cloud with no files (#699)', () => {
+describe('Cloud with no files (#699)', () => {
   it('says there are none yet, with no list, no Show more and no sample file', () => {
     const { container } = draw(listed([]));
     expect(screen.getByText(FILES.empty)).toBeInTheDocument();
@@ -189,7 +189,7 @@ describe('My Cloud with no files (#699)', () => {
   });
 });
 
-describe('My Cloud’s files when a read fails (#699)', () => {
+describe('Cloud’s files when a read fails (#699)', () => {
   it('says Telegram couldn’t be reached and offers Try again at once, keeping what is listed', async () => {
     const { onMore } = draw({ ...listed([file(2)], 2), problem: { kind: 'network' } });
     expect(screen.getByRole('alert')).toHaveTextContent(FILES.network);
@@ -221,7 +221,7 @@ describe('My Cloud’s files when a read fails (#699)', () => {
   });
 });
 
-describe('My Cloud’s files read as the end scrolls into view (#699)', () => {
+describe('Cloud’s files read as the end scrolls into view (#699)', () => {
   /** A stand-in IntersectionObserver whose watched element the test scrolls into view. */
   function watchScrolling() {
     const observers: { callback: IntersectionObserverCallback; disconnect: ReturnType<typeof vi.fn> }[] = [];

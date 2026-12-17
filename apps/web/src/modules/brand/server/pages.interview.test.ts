@@ -141,7 +141,7 @@ describe('the interview’s and the analyses’ pages on the five tests (#635)',
     expect(await redirectOf(analysesPageData(fakeBrandDeps({}, fiveOnly()), on()))).toBe('/brand/interview');
   });
 
-  it('lists every result on My Analyses once the interview is finished, and none while off', async () => {
+  it('lists every result on Analysis once the interview is finished, and none while off', async () => {
     const store = () =>
       testedStore({ answered: 6, finished: true }, { analyses: () => Promise.resolve([analysisSummary('archetype')]) });
     const page = await analysesPageData(fakeBrandDeps({}, store()), on(fiveResults('basic', ['values-why'])));

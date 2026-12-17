@@ -1,12 +1,12 @@
 ---
 task: 700
-title: 'My Cloud: save to memori and open'
+title: 'Cloud: save to memori and open'
 crud: create, read
 ---
 
-# My Cloud: save to memori and open
+# Cloud: save to memori and open
 
-A file in My Cloud opens once it is saved to a folder named `memori` on the person's computer, as the founder asked (#700, [ADR-0069](../adr/0069-my-cloud-telegram-saved-messages-in-the-browser-behind-two-locks.md) §7).
+A file in Cloud opens once it is saved to a folder named `memori` on the person's computer, as the founder asked (#700, [ADR-0069](../adr/0069-my-cloud-telegram-saved-messages-in-the-browser-behind-two-locks.md) §7).
 
 **In Chrome or Edge on a computer:**
 - The person chooses a folder once. A folder named `memori` is used as it is; inside any other, `memori` is found or made.
@@ -16,7 +16,7 @@ A file in My Cloud opens once it is saved to a folder named `memori` on the pers
 
 **Elsewhere** (Safari, Firefox, phones), *Open* is a normal download, of up to 512 MB.
 
-**What My Cloud never does:**
+**What Cloud never does:**
 - It never overwrites or deletes anything in `memori`. Another file with a taken name is saved as `name (2).ext`.
 - It never shows a file's bytes as a page. The type comes from the file's extension: an HTML file is shown as text, and an SVG only as a picture.
 
@@ -95,7 +95,7 @@ npm run test:e2e -w @xomoni/web -- --grep @task-700
 ## S700-10 · error
 
 - Given a connected person opening a file
-- When Telegram asks My Cloud to wait longer than a minute
+- When Telegram asks Cloud to wait longer than a minute
 - Then the page says how long, and nothing is left in `memori`
 - Test: apps/web/e2e/my-cloud-memori.spec.ts
 
@@ -110,7 +110,7 @@ npm run test:e2e -w @xomoni/web -- --grep @task-700
 
 - Given a person whose browser no longer has access to their `memori` folder
 - When they open a file and refuse access
-- Then the page says My Cloud can't save without the folder and offers to choose one again, and nothing is saved
+- Then the page says Cloud can't save without the folder and offers to choose one again, and nothing is saved
 - Test: apps/web/e2e/my-cloud-memori.spec.ts
 
 ## S700-13 · security
@@ -131,13 +131,13 @@ npm run test:e2e -w @xomoni/web -- --grep @task-700
 
 - Given a person who has chosen a folder and saved files
 - When the site's storage in the browser is read
-- Then it holds the folder's handle and nothing else of My Cloud: no file's name or bytes, and no session
+- Then it holds the folder's handle and nothing else of Cloud: no file's name or bytes, and no session
 - Test: apps/web/e2e/my-cloud-memori.spec.ts
 
 ## S700-16 · empty
 
 - Given a connected person in Chrome on a computer who never chose a folder
-- When they look at My Cloud
+- When they look at Cloud
 - Then it says where files will be saved and that a folder is chosen on the first *Open*, with no folder named yet
 - Test: apps/web/e2e/my-cloud-memori.spec.ts
 
@@ -186,7 +186,7 @@ npm run test:e2e -w @xomoni/web -- --grep @task-700
 ## S700-23 · persistence · read
 
 - Given a person who saved files to `memori` and then closed the browser
-- When they come back, unlock My Cloud and open one of those files, allowing access to the folder if the browser asks
+- When they come back, unlock Cloud and open one of those files, allowing access to the folder if the browser asks
 - Then the same folder is used, and the file opens from the saved copy with nothing downloaded
 - Test: apps/web/e2e/my-cloud-memori.spec.ts
 

@@ -29,7 +29,7 @@ import { hydrated } from './support/hydration';
 import { confirmLink, waitForEmail } from './support/mailpit';
 import { expect, test } from './support/test';
 
-// My Brand Book in the dashboard and the sign-up journey (#544), against the local stack, as the brand-first website
+// Brand Book in the dashboard and the sign-up journey (#544), against the local stack, as the brand-first website
 // (#565) changed it: a new account lands home on its brand roadmap (no longer the start), recorded once, a page it asked
 // for still wins, the dashboard's brand-first menus and its card lead to the roadmap, which shows the journey from the
 // stored stage, and nothing of it shows while the BRAND_BOOK switch is off. playwright.config.ts turns the brand book
@@ -56,7 +56,7 @@ async function tabTo(page: Page, target: Locator, max = 60): Promise<number> {
   throw new Error(`Tab never reached ${target.toString()}`);
 }
 
-test.describe('My Brand Book and the sign-up journey (#544)', { tag: ['@task-544'] }, () => {
+test.describe('Brand Book and the sign-up journey (#544)', { tag: ['@task-544'] }, () => {
   test('S544-01 a new account confirms its email and lands on its brand roadmap, recorded once', async ({
     page,
     context,
@@ -81,7 +81,7 @@ test.describe('My Brand Book and the sign-up journey (#544)', { tag: ['@task-544
     await expect(page.getByRole('region', { name: 'Start here' })).toBeVisible();
   });
 
-  test('S544-03 a person on their way opens My Brand Book from the sidebar and goes on to their tests', async ({
+  test('S544-03 a person on their way opens Brand Book from the sidebar and goes on to their tests', async ({
     page,
   }) => {
     const { id } = await existingAccount(page, 'on-the-way');
@@ -93,12 +93,12 @@ test.describe('My Brand Book and the sign-up journey (#544)', { tag: ['@task-544
     await expect(steps(page).nth(1)).toHaveAttribute('aria-current', 'step');
     const next = page.getByRole('region', { name: 'Your next step' });
     await next.getByRole('link', { name: 'Continue your tests' }).click();
-    // The tests' build has the five tests on, so the tests step is the five (#635), and My Discovery is their page (#630).
+    // The tests' build has the five tests on, so the tests step is the five (#635), and Discovery is their page (#630).
     await expect(page).toHaveURL(/\/brand\/tests\/v2$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Before your five tests' })).toBeVisible();
-    // Inside the dashboard: its sidebar, brand first, with My Discovery current (on a computer the sidebar lists the places
+    // Inside the dashboard: its sidebar, brand first, with Discovery current (on a computer the sidebar lists the places
     // the phone shows as tabs, #565).
-    await expect(sidebar(page).getByRole('link', { name: 'My Discovery' })).toHaveAttribute('aria-current', 'page');
+    await expect(sidebar(page).getByRole('link', { name: 'Discovery' })).toHaveAttribute('aria-current', 'page');
     await expect(sidebar(page).getByRole('link', { name: 'Journey' })).not.toHaveAttribute('aria-current');
   });
 
@@ -153,7 +153,7 @@ test.describe('My Brand Book and the sign-up journey (#544)', { tag: ['@task-544
     }
   });
 
-  test('S544-08 an address under My Brand Book that names no page is not found, and no tab leads to one', async ({
+  test('S544-08 an address under Brand Book that names no page is not found, and no tab leads to one', async ({
     page,
   }) => {
     await existingAccount(page, 'no-page');
@@ -242,7 +242,7 @@ test.describe('My Brand Book and the sign-up journey (#544)', { tag: ['@task-544
     await other.close();
   });
 
-  test('S544-13 a visitor is sent to sign in and back to My Brand Book, and the landing records nothing', async ({
+  test('S544-13 a visitor is sent to sign in and back to Brand Book, and the landing records nothing', async ({
     page,
   }) => {
     const email = uniqueEmail('brand-visitor');
@@ -360,7 +360,7 @@ test.describe('My Brand Book and the sign-up journey (#544)', { tag: ['@task-544
     expect(await brandEventsOf(id)).toEqual(['signed_up']);
   });
 
-  test('S544-20 no serious accessibility violation on My Brand Book, its tests and the dashboard, light and dark', async ({
+  test('S544-20 no serious accessibility violation on Brand Book, its tests and the dashboard, light and dark', async ({
     page,
   }) => {
     // Many axe scans in a row (light and dark, several pages): each takes about 5 s in Edge on CI's runners, so this
@@ -422,7 +422,7 @@ test.describe('My Brand Book and the sign-up journey (#544)', { tag: ['@task-544
       await expect(bar.getByRole('link').first()).toHaveText('Journey');
       await expect(bar.getByRole('link', { name: 'Journey' })).toHaveAttribute('href', '/brand');
       await bar.getByRole('button', { name: 'More' }).tap();
-      // The bar holds Roadmap, My Brand Book, My Discovery and My Analyses, so More starts with the brand coach (#630).
+      // The bar holds Roadmap, Brand Book, Discovery and Analysis, so More starts with the brand coach (#630).
       const first = page.getByRole('menuitem').first();
       await expect(first).toHaveText('Brand coach');
       await page.keyboard.press('Escape');

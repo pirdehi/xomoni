@@ -1,10 +1,10 @@
 ---
 task: 701
-title: 'My Cloud: upload from the computer'
+title: 'Cloud: upload from the computer'
 crud: create
 ---
 
-# My Cloud: upload from the computer
+# Cloud: upload from the computer
 
 The person sends files from their computer to their Saved Messages from inside Xomoni, as the founder asked (#701, [ADR-0069](../adr/0069-my-cloud-telegram-saved-messages-in-the-browser-behind-two-locks.md) §8). They can do it two ways:
 
@@ -93,7 +93,7 @@ npm run test:e2e -w @xomoni/web -- --grep @task-701
 ## S701-09 · error · create
 
 - Given a file being sent
-- When Telegram asks My Cloud to wait longer than a minute
+- When Telegram asks Cloud to wait longer than a minute
 - Then the page says how long to wait, the file is not sent, and it can be tried again later
 - Test: apps/web/e2e/my-cloud-upload.spec.ts
 
@@ -101,7 +101,7 @@ npm run test:e2e -w @xomoni/web -- --grep @task-701
 
 - Given a file being sent
 - When the session is ended from Telegram (Settings › Devices)
-- Then My Cloud says the connection ended and offers to connect again, as it does when listing, and nothing is sent
+- Then Cloud says the connection ended and offers to connect again, as it does when listing, and nothing is sent
 - Test: apps/web/e2e/my-cloud-upload.spec.ts
 
 ## S701-11 · error · create
@@ -127,14 +127,14 @@ npm run test:e2e -w @xomoni/web -- --grep @task-701
 
 ## S701-14 · security · create
 
-- Given a file named `xomoni-my-cloud.json`, the name of the index My Cloud keeps its folders in
+- Given a file named `xomoni-my-cloud.json`, the name of the index Cloud keeps its folders in
 - When the person uploads it
 - Then it is sent as `xomoni-my-cloud (2).json` and listed, so it can't take the index's place
 - Test: apps/web/e2e/my-cloud-upload.spec.ts
 
 ## S701-15 · security · create
 
-- Given My Cloud locked, before the person enters their passphrase
+- Given Cloud locked, before the person enters their passphrase
 - When a file is dropped on the page
 - Then nothing is sent, the browser stays on the page, and no upload control shows
 - Test: apps/web/e2e/my-cloud-upload.spec.ts
@@ -142,7 +142,7 @@ npm run test:e2e -w @xomoni/web -- --grep @task-701
 ## S701-16 · empty · create
 
 - Given a connected person whose Saved Messages hold no files
-- When they look at My Cloud
+- When they look at Cloud
 - Then it offers *Upload files* and says files can be dropped there, and a file uploaded from there becomes the only one in the list
 - Test: apps/web/e2e/my-cloud-upload.spec.ts
 
@@ -198,6 +198,6 @@ npm run test:e2e -w @xomoni/web -- --grep @task-701
 ## S701-24 · persistence · create
 
 - Given a file the person uploaded
-- When they reload the page and unlock My Cloud again
+- When they reload the page and unlock Cloud again
 - Then the file is still at the top of the list under its name, as their Saved Messages keep it
 - Test: apps/web/e2e/my-cloud-upload.spec.ts

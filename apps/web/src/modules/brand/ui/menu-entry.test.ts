@@ -17,12 +17,12 @@ describe('the person’s brand in the dashboard’s menus (#544, #565, #630)', (
     const { guides, places } = brandPlaces();
     expect(guides.map((place) => place.label)).toEqual(['Journey']);
     expect(places.map((place) => place.label)).toEqual([
-      'My Brand Book',
-      'My Discovery',
-      'My Analyses',
-      'My Calendar',
-      'My Content',
-      'My Cloud',
+      'Brand Book',
+      'Discovery',
+      'Analysis',
+      'Calendar',
+      'Content',
+      'Cloud',
     ]);
     expect(guides[0]?.icon).toBe(Map20Regular);
     expect(places[3]?.icon).toBe(CalendarLtr20Regular);
@@ -31,19 +31,19 @@ describe('the person’s brand in the dashboard’s menus (#544, #565, #630)', (
     expect(new Set(icons).size).toBe(icons.length);
   });
 
-  it('marks My Calendar and My Content as coming, and My Cloud as open (#698)', () => {
+  it('marks Calendar and Content as coming, and Cloud as open (#698)', () => {
     expect(COMING_LABEL).toBe('Coming');
     expect(
       brandPlaces()
         .places.filter((place) => place.status === 'coming')
         .map((place) => place.label),
-    ).toEqual(['My Calendar', 'My Content']);
+    ).toEqual(['Calendar', 'Content']);
     expect(brandPlaces().places.find((place) => place.id === 'cloud')?.status).toBe('open');
   });
 
   it('puts the roadmap, the brand book, the tests and the analyses in the phone’s bottom bar', () => {
     const { phoneBar } = brandPlaces();
-    expect(phoneBar.map((place) => place.label)).toEqual(['Journey', 'My Brand Book', 'My Discovery', 'My Analyses']);
+    expect(phoneBar.map((place) => place.label)).toEqual(['Journey', 'Brand Book', 'Discovery', 'Analysis']);
     expect(phoneBar.map((place) => place.icon)).toEqual([
       Map20Regular,
       BookStar20Regular,
@@ -52,7 +52,7 @@ describe('the person’s brand in the dashboard’s menus (#544, #565, #630)', (
     ]);
   });
 
-  it('leads My Discovery where the switch says, in the group and in the bar alike', () => {
+  it('leads Discovery where the switch says, in the group and in the bar alike', () => {
     const href = (testsV2: boolean) =>
       [brandPlaces({ testsV2 }).places, brandPlaces({ testsV2 }).phoneBar].map(
         (list) => list.find((place) => place.id === 'tests')?.href,

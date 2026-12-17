@@ -1,6 +1,6 @@
-// My Brand Book's journey (#544): the brand book's five steps, from the start to the book (PRD §5), read from the
+// Brand Book's journey (#544): the brand book's five steps, from the start to the book (PRD §5), read from the
 // stage the database keeps (`stages.ts`) and the consent the person gave, with what is done, what comes next and where
-// each step's page is. A page that isn't in this build yet (`BUILT_PAGES`) is never a link, so nothing on My Brand Book
+// each step's page is. A page that isn't in this build yet (`BUILT_PAGES`) is never a link, so nothing on Brand Book
 // leads to a page that doesn't exist. Pure.
 import { BRAND_ROUTES } from './routes';
 import { type BrandStage, isBrandStage, stageRank } from './stages';
@@ -11,7 +11,7 @@ export type LaterPage = 'interview' | 'analyses' | 'book' | 'coach';
 
 /**
  * Which of the later brand pages this build has. Each task turns its own on in the pull request that adds its page;
- * until then My Brand Book shows its step and tab without a link, as *Soon*.
+ * until then Brand Book shows its step and tab without a link, as *Soon*.
  */
 export const BUILT_PAGES: Readonly<Record<LaterPage, boolean>> = {
   interview: true,
@@ -29,7 +29,7 @@ export type JourneyStepId = (typeof JOURNEY_STEP_IDS)[number];
 /** Where a person is with a step: done, the one to do now, or one after it. */
 export type StepStatus = 'done' | 'current' | 'upcoming';
 
-/** One step as My Brand Book shows it. */
+/** One step as Brand Book shows it. */
 export interface JourneyStep {
   readonly id: JourneyStepId;
   readonly title: string;
@@ -46,7 +46,7 @@ export interface JourneyStep {
 export interface NextStep {
   readonly step: JourneyStepId;
   readonly label: string;
-  /** Null while the step's page isn't in this build: My Brand Book says it opens soon instead of linking. */
+  /** Null while the step's page isn't in this build: Brand Book says it opens soon instead of linking. */
   readonly href: string | null;
   readonly note: string;
 }

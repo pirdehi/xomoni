@@ -18,7 +18,7 @@ vi.mock('./mtcute-telegram', () => {
 beforeEach(() => vi.clearAllMocks());
 
 describe('loadTelegramConnector', () => {
-  it('gives nothing, and loads no mtcute, when My Cloud is unavailable', async () => {
+  it('gives nothing, and loads no mtcute, when Cloud is unavailable', async () => {
     await expect(loadTelegramConnector({ mode: 'unavailable' })).resolves.toBeNull();
     expect(h.loaded).toBe(0);
   });

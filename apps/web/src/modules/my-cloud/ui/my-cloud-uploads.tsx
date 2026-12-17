@@ -1,5 +1,5 @@
 'use client';
-// Uploading in My Cloud's connected step (#701, ADR-0069 §8): *Upload files* opens the browser's own file picker, and
+// Uploading in Cloud's connected step (#701, ADR-0069 §8): *Upload files* opens the browser's own file picker, and
 // the list of files takes files dropped on it, with a visible state while files are dragged over it. Each file on its
 // way shows its name, its progress with *Cancel*, and what it came to: sent, refused before a byte was sent (empty,
 // over Telegram's limit, a folder), failed (with *Try again* where trying again can help) or cancelled. A polite live

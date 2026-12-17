@@ -23,7 +23,7 @@ import {
 } from './support/my-cloud';
 import { expect, test } from './support/test';
 
-// My Cloud: upload from the computer (#701, docs/scenarios/701-my-cloud-upload.md, ADR-0069 §8), against the local
+// Cloud: upload from the computer (#701, docs/scenarios/701-my-cloud-upload.md, ADR-0069 §8), against the local
 // stack with the in-memory Telegram (XOMONI_E2E_FAKE_TELEGRAM=1). Files are chosen through the page's own *Upload
 // files* and the browser's file chooser (paths on this disk, read by the browser as the person's files, or files made
 // in memory), or dropped on the list as an in-page drop (a `DataTransfer` carried by dragenter, dragover and drop). A
@@ -148,7 +148,7 @@ const listedRow = (page: Page, name: string) =>
 const sentLine = (name: string) => `${name}: Sent to your Saved Messages.`;
 
 /** What the page asks before a link to another page of the site is followed while a file is on its way. */
-const LEAVE = 'Leave My Cloud? The files still on their way to your Saved Messages won’t be sent.';
+const LEAVE = 'Leave Cloud? The files still on their way to your Saved Messages won’t be sent.';
 
 /** The names of the files listed, top first. */
 const listedNames = (page: Page) =>
@@ -213,7 +213,7 @@ async function drop(target: Locator, what: Dropped): Promise<{ dragover: boolean
   }, what);
 }
 
-/** A signed-in person on My Cloud with `control`, connected, the list read; their id and email. */
+/** A signed-in person on Cloud with `control`, connected, the list read; their id and email. */
 async function connectedWith(page: Page, label: string, control: FakeControl) {
   const account = await person(page, label, control);
   await connect(page);
@@ -231,7 +231,7 @@ const MIRRORED = 'photo\u202E\u200Bgpj.exe';
 /** The folder the fake picker hands over: `Documents` in the browser's private file system. */
 const DOCUMENTS = { folder: 'Documents' } as const;
 
-test.describe('My Cloud: upload from the computer (#701)', { tag: ['@task-701'] }, () => {
+test.describe('Cloud: upload from the computer (#701)', { tag: ['@task-701'] }, () => {
   test('S701-01 Upload files sends a 3 MB PDF with its progress, byte for byte, to the top of the list', async ({
     page,
   }, testInfo) => {
@@ -384,7 +384,7 @@ test.describe('My Cloud: upload from the computer (#701)', { tag: ['@task-701'] 
     await choose(page, [inMemory('Notes.txt', 'text/plain', text('the notes'))]);
     const row = uploadRow(page, 'Notes.txt');
     await expect(row).toContainText(
-      'Telegram asks to wait 2 minutes before My Cloud sends this file. Nothing was sent; try again after that.',
+      'Telegram asks to wait 2 minutes before Cloud sends this file. Nothing was sent; try again after that.',
     );
     const again = row.getByRole('button', { name: 'Try again Notes.txt', exact: true });
     await expect(again).toHaveAttribute('aria-disabled', 'true');
@@ -482,7 +482,7 @@ test.describe('My Cloud: upload from the computer (#701)', { tag: ['@task-701'] 
     expect(await listedNames(page)).toEqual(['photogpj.exe', 'Plan.pdf']);
   });
 
-  test('S701-14 a file named as My Cloud’s index is sent as xomoni-my-cloud (2).json, and listed', async ({ page }) => {
+  test('S701-14 a file named as Cloud’s index is sent as xomoni-my-cloud (2).json, and listed', async ({ page }) => {
     await connectedWith(page, 'upload-index-name', { savedMessages: [PLAN] });
     await choose(page, [inMemory('xomoni-my-cloud.json', 'application/json', text('{"folders":[]}'))]);
     await expect(uploadLog(page)).toContainText(sentLine('xomoni-my-cloud (2).json'));
@@ -497,7 +497,7 @@ test.describe('My Cloud: upload from the computer (#701)', { tag: ['@task-701'] 
     await page.getByRole('button', { name: 'Lock', exact: true }).click();
     await expect(unlockStep(page)).toBeVisible();
     const url = page.url();
-    for (const target of [unlockStep(page), page.getByRole('heading', { level: 1, name: 'My Cloud' })]) {
+    for (const target of [unlockStep(page), page.getByRole('heading', { level: 1, name: 'Cloud' })]) {
       const stopped = await drop(target, { files: [droppedFile('Notes.txt', 'text/plain', text('the notes'))] });
       expect(stopped).toEqual({ dragover: true, drop: true });
     }
@@ -575,7 +575,7 @@ test.describe('My Cloud: upload from the computer (#701)', { tag: ['@task-701'] 
     await choose(page, [await onDisk(testInfo, 'Brand book.pdf', BRAND_BOOK)]);
     await expect(progressOf(page, 'Brand book.pdf')).toBeVisible();
     // The browser asks only on a page the person has used: a click on it.
-    await page.getByRole('heading', { level: 1, name: 'My Cloud' }).click();
+    await page.getByRole('heading', { level: 1, name: 'Cloud' }).click();
     // Each question, with the page's own words where it has some, each answered Cancel: stay.
     const asked: string[] = [];
     page.on('dialog', (dialog) => {

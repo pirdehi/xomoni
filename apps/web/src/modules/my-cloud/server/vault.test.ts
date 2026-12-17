@@ -1,5 +1,5 @@
-// The work of My Cloud's Server Actions (ADR-0069 §4, §5), with every request dependency injected: the brand book's
-// switch, the session, My Cloud's settings and the store. Every success and every refusal.
+// The work of Cloud's Server Actions (ADR-0069 §4, §5), with every request dependency injected: the brand book's
+// switch, the session, Cloud's settings and the store. Every success and every refusal.
 import { NavigationThrow } from '@test/fakes/navigation';
 import { describe, expect, it, vi } from 'vitest';
 import type { SessionStore, StoredSession } from '../application/ports';
@@ -17,7 +17,7 @@ const KEYS: SealKeys = (() => {
   return { current, byVersion: new Map([[1, current]]) };
 })();
 
-/** Deps for Ana with the brand book on and My Cloud live, a store in memory, and `overrides`. */
+/** Deps for Ana with the brand book on and Cloud live, a store in memory, and `overrides`. */
 function setup(overrides: Partial<MyCloudDeps> = {}, options: { row?: StoredSession | null; unlocks?: number } = {}) {
   let row = options.row ?? null;
   let unlocks = options.unlocks ?? 10;
@@ -79,7 +79,7 @@ describe.each([
     expect(store.put).not.toHaveBeenCalled();
   });
 
-  it('answers unavailable while My Cloud isn’t set up, or has no seal key', async () => {
+  it('answers unavailable while Cloud isn’t set up, or has no seal key', async () => {
     const noApp = setup({ connection: () => ({ mode: 'unavailable' }) });
     await expect(act(noApp.deps)).resolves.toEqual({ ok: false, error: 'unavailable' });
     const noKey = setup({ connection: () => ({ mode: 'fake' }), sealKeys: () => null });
@@ -154,7 +154,7 @@ describe('forgetMyCloudSessionWork', () => {
     expect(row()).toBeNull();
   });
 
-  it('works while the brand book is off and My Cloud isn’t set up: a person can always remove their data', async () => {
+  it('works while the brand book is off and Cloud isn’t set up: a person can always remove their data', async () => {
     const { deps, row } = setup(
       { active: async () => false, connection: () => ({ mode: 'unavailable' }), sealKeys: () => null },
       { row: { sealed: 'S', keyVersion: 1 } },

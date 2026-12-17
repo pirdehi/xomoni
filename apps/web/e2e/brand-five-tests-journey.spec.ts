@@ -12,16 +12,16 @@ import { PASSWORD, expectRoadmap, passwordInput, signIn, signOut, submit } from 
 import { hydrated } from './support/hydration';
 import { expect, test } from './support/test';
 
-// The roadmap, the interview and My Analyses on the five tests (#635, docs/scenarios/635-five-tests-journey.md),
+// The roadmap, the interview and Analysis on the five tests (#635, docs/scenarios/635-five-tests-journey.md),
 // against the local stack with the synthetic seeds' made-up tests. playwright.config.ts turns the brand book and the
 // five tests on (BRAND_TESTS_V2=on), so the journey's tests step is the five: each listed with its level and progress,
-// the interview open once each has a finished level, and My Analyses listing every result. People who took the four
+// the interview open once each has a finished level, and Analysis listing every result. People who took the four
 // first tests before keep their results. A person gets anywhere through the database's own functions, as themselves
 // (`finishV2Basic` answers a test's basic level as its pages would); the pages are then used as a person uses them.
 // With the five tests off or shown only as a sample, the unit tests prove the roadmap unchanged (domain/roadmap.test.ts,
 // server/pages.roadmap.test.ts).
 
-/** The five tests' names on the roadmap and My Analyses, in the order they are taken. */
+/** The five tests' names on the roadmap and Analysis, in the order they are taken. */
 const FIVE = ['Personality', 'Values and why', 'Strengths and career', 'Archetype and shadow', 'Brand perception'];
 
 /** The roadmap's steps, without their sub-steps. */
@@ -41,14 +41,14 @@ const earlierTests = (page: Page) =>
 /** The roadmap's card of the step to do now. */
 const nextStep = (page: Page) => page.getByRole('region', { name: 'Your next step' });
 
-/** My Analyses' results. */
+/** Analysis's results. */
 const results = (page: Page) => page.getByRole('region', { name: 'Your test results' });
 
-/** My Analyses' five tests' results. */
+/** Analysis's five tests' results. */
 const fiveResults = (page: Page) =>
   results(page).getByRole('list', { name: 'Your five tests’ results' }).getByRole('listitem');
 
-/** My Analyses' earlier tests' results. */
+/** Analysis's earlier tests' results. */
 const earlierResults = (page: Page) =>
   results(page).getByRole('list', { name: 'Your earlier tests’ results' }).getByRole('listitem');
 
@@ -120,7 +120,7 @@ async function fivePerson(
   return { ...person, fourIds };
 }
 
-test.describe('The roadmap, the interview and My Analyses on the five tests (#635)', { tag: ['@task-635'] }, () => {
+test.describe('The roadmap, the interview and Analysis on the five tests (#635)', { tag: ['@task-635'] }, () => {
   test('S635-01 a person who agreed sees step 2 as the five tests, each not started, and one button to them', async ({
     page,
   }) => {
@@ -190,7 +190,7 @@ test.describe('The roadmap, the interview and My Analyses on the five tests (#63
     await expect(page.getByRole('heading', { level: 2, name: FAKE_QUESTIONS[0] })).toBeVisible();
   });
 
-  test('S635-04 My Analyses holds the brand book’s analyses and every test’s result, each opening its report', async ({
+  test('S635-04 Analysis holds the brand book’s analyses and every test’s result, each opening its report', async ({
     page,
   }) => {
     const { id, client } = await fivePerson(page, 'analyses', { finished: TEST_KEYS });
@@ -237,7 +237,7 @@ test.describe('The roadmap, the interview and My Analyses on the five tests (#63
     await expect(page.getByText('Question 1 of 6')).toBeVisible();
   });
 
-  test('S635-06 My Analyses keeps the four earlier tests’ results, each opening its page', async ({ page }) => {
+  test('S635-06 Analysis keeps the four earlier tests’ results, each opening its page', async ({ page }) => {
     const { client, fourIds } = await fivePerson(page, 'four-results', { four: true });
     await finishedInterview(client);
     await page.goto('/brand/analyses');
@@ -262,7 +262,7 @@ test.describe('The roadmap, the interview and My Analyses on the five tests (#63
     await expect(page.getByText('Question 1 of 6')).toHaveCount(0);
   });
 
-  test('S635-08 My Analyses waits for the five tests, then for a finished interview, as before', async ({ page }) => {
+  test('S635-08 Analysis waits for the five tests, then for a finished interview, as before', async ({ page }) => {
     const { client } = await fivePerson(page, 'analyses-order');
     await page.goto('/brand/analyses');
     await expect(page).toHaveURL(/\/brand\/tests\/v2$/);
@@ -354,7 +354,7 @@ test.describe('The roadmap, the interview and My Analyses on the five tests (#63
     }
   });
 
-  test('S635-14 a visitor is sent to sign in before the roadmap, the interview and My Analyses', async ({ page }) => {
+  test('S635-14 a visitor is sent to sign in before the roadmap, the interview and Analysis', async ({ page }) => {
     for (const path of ['/brand', '/brand/interview', '/brand/analyses']) {
       await page.goto(path);
       await expect(page).toHaveURL(new RegExp(`/login\\?next=${encodeURIComponent(path)}$`));
@@ -363,7 +363,7 @@ test.describe('The roadmap, the interview and My Analyses on the five tests (#63
     }
   });
 
-  test('S635-15 while the brand book is off for a person, the roadmap, the interview and My Analyses are not found', async ({
+  test('S635-15 while the brand book is off for a person, the roadmap, the interview and Analysis are not found', async ({
     page,
     context,
   }) => {
@@ -389,7 +389,7 @@ test.describe('The roadmap, the interview and My Analyses on the five tests (#63
     await expect(earlierTests(page)).toHaveCount(0);
   });
 
-  test('S635-17 a person who took only the five has no earlier tests, on the roadmap or in My Analyses', async ({
+  test('S635-17 a person who took only the five has no earlier tests, on the roadmap or in Analysis', async ({
     page,
   }) => {
     const { client } = await fivePerson(page, 'only-five', { finished: TEST_KEYS });
@@ -411,7 +411,7 @@ test.describe('The roadmap, the interview and My Analyses on the five tests (#63
     expect(await takeOf(id, 'strengths-career')).toBeNull();
   });
 
-  test('S635-19 a person who opens a result from My Analyses and goes back finds it as it was, nothing made again', async ({
+  test('S635-19 a person who opens a result from Analysis and goes back finds it as it was, nothing made again', async ({
     page,
   }) => {
     const { id, client } = await fivePerson(page, 'result-back', { finished: TEST_KEYS });
@@ -443,7 +443,7 @@ test.describe('The roadmap, the interview and My Analyses on the five tests (#63
     await expect(page).toHaveURL(/\/brand\/tests\/v2\/personality\/results$/);
   });
 
-  test('S635-21 My Analyses’ results are named lists of links with no serious violation, light and dark', async ({
+  test('S635-21 Analysis’s results are named lists of links with no serious violation, light and dark', async ({
     page,
   }) => {
     const { client } = await fivePerson(page, 'a11y-analyses', { finished: TEST_KEYS, four: true });
@@ -462,7 +462,7 @@ test.describe('The roadmap, the interview and My Analyses on the five tests (#63
   test.describe('on a 360 px phone', () => {
     test.use({ viewport: { width: 360, height: 740 }, hasTouch: true });
 
-    test('S635-22 the roadmap’s five tests and My Analyses’ results fit the screen, each link a touch target', async ({
+    test('S635-22 the roadmap’s five tests and Analysis’s results fit the screen, each link a touch target', async ({
       page,
     }) => {
       const { client } = await fivePerson(page, 'phone', { finished: TEST_KEYS, four: true });

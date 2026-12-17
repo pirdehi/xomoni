@@ -248,11 +248,11 @@ describe('private documents (ADR-0048)', () => {
   });
 });
 
-describe('My Cloud’s page (ADR-0069 §10)', () => {
+describe('Cloud’s page (ADR-0069 §10)', () => {
   const site = directives(contentSecurityPolicy(PRODUCTION));
   const page = directives(myCloudPolicy(PRODUCTION));
 
-  /** Whether Next.js gives `pathname` My Cloud's headers. */
+  /** Whether Next.js gives `pathname` Cloud's headers. */
   const matches = (pathname: string) =>
     MY_CLOUD_PATHS.some((source) => getPathMatch(source, { strict: true, removeUnnamedParams: true })(pathname));
 
@@ -282,7 +282,7 @@ describe('My Cloud’s page (ADR-0069 §10)', () => {
     expect(page.get('trusted-types')).toEqual(['default']);
   });
 
-  it('allows no JavaScript eval outside development, and leaves the site’s policy without My Cloud’s additions', () => {
+  it('allows no JavaScript eval outside development, and leaves the site’s policy without Cloud’s additions', () => {
     expect(myCloudPolicy(PRODUCTION)).not.toContain("'unsafe-eval'");
     expect(directives(myCloudPolicy(LOCAL)).get('script-src')).toContain("'unsafe-eval'");
     const policy = contentSecurityPolicy(PRODUCTION);

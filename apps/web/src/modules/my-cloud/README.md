@@ -1,6 +1,6 @@
-# `modules/my-cloud`: My Cloud, the person's Telegram Saved Messages
+# `modules/my-cloud`: Cloud, the person's Telegram Saved Messages
 
-**My Cloud** is the person's own cloud on Telegram, Saved Messages, inside Xomoni under _My brand_, at `/brand/cloud` (Phase 24). Its design is [ADR-0069](../../../../../docs/adr/0069-my-cloud-telegram-saved-messages-in-the-browser-behind-two-locks.md):
+**Cloud** is the person's own cloud on Telegram, Saved Messages, inside Xomoni under _My brand_, at `/brand/cloud` (Phase 24). Its design is [ADR-0069](../../../../../docs/adr/0069-my-cloud-telegram-saved-messages-in-the-browser-behind-two-locks.md):
 
 - **The browser talks to Telegram and Xomoni's servers never do.** The page runs mtcute in the person's browser, over secure WebSockets to `*.web.telegram.org`. Files travel only between the browser and Telegram.
 - **Only Saved Messages.** The Telegram adapter acts only on the person's own chat (`'me'`). A unit test reads its source and fails on any other client method or chat.
@@ -25,7 +25,7 @@ Once connected, the page lists the files in Saved Messages (#699): newest first,
 - **Each row** shows the name, an icon for its kind, the size and the date (`domain/files.ts`).
 - **The kind** comes from Telegram's media type first, then the extension, then the MIME type: picture, video, audio, PDF, document, spreadsheet, presentation, archive, code, text or other.
 - **A file Telegram gives no name**, such as a photo or a voice message, is named by its kind and the time it was sent.
-- **What isn't listed:** text messages, stickers, contacts, locations, polls and the rest, and My Cloud's own folder index (`xomoni-my-cloud.json`, #702).
+- **What isn't listed:** text messages, stickers, contacts, locations, polls and the rest, and Cloud's own folder index (`xomoni-my-cloud.json`, #702).
 
 **How the adapter reads.** It reads the history of `'me'` in pages of 100 messages, at most five a call, so a page of files may be short while more remain. Its cursor is a message id, so no file is read twice or skipped.
 
@@ -67,9 +67,9 @@ The person sends files from their computer to Saved Messages (#701, ADR-0069 §8
 
 - **Refused before a byte is sent** (`domain/upload.ts`, `uploadProblem`): an empty file, which Telegram doesn't keep, and a file over Telegram's limit. The limit is 4,000 parts of 512 KiB, 2,097,152,000 bytes, or twice that with Telegram Premium (`uploadMaxBytes`); the account's Premium is read from Telegram once it is unlocked. A dropped folder is refused too.
 - **Sent as a file.** `TelegramCloud.uploadFile` sends to `'me'` only, as a document with Telegram's `force_file` flag, so a picture or a video is never turned into a compressed photo or video and keeps its bytes and its name. The browser reads the file from the disk part by part as it is sent, never whole into memory.
-- **The name it is sent under** (`uploadName`): its own, without control characters or the characters that hide in a name (`domain/names.ts`), but for a zero-width non-joiner or joiner between two characters beyond ASCII, which Persian (its half-space), Arabic, the Indic scripts and emoji need; trimmed, at most 255 characters with the extension kept. A file named as My Cloud's folder index (`xomoni-my-cloud.json`), which the list never shows, is sent as `xomoni-my-cloud (2).json`.
+- **The name it is sent under** (`uploadName`): its own, without control characters or the characters that hide in a name (`domain/names.ts`), but for a zero-width non-joiner or joiner between two characters beyond ASCII, which Persian (its half-space), Arabic, the Indic scripts and emoji need; trimmed, at most 255 characters with the extension kept. A file named as Cloud's folder index (`xomoni-my-cloud.json`), which the list never shows, is sent as `xomoni-my-cloud (2).json`.
 - **One file at a time.** Each shows its progress and can be cancelled; a cancelled upload leaves nothing in Saved Messages. The adapter uploads the parts, then sends one message to `'me'`. If a cancel or a stall comes while Telegram is already creating that message, the adapter deletes it once it exists (`deleteMessagesById('me', [id])`). The allowlist permits only this delete and that of a folder index replaced (#702). An upload with no progress for 90 seconds (`UPLOAD_STALL_MS`) counts as a broken connection. A failure says why (Telegram unreachable, a wait it asks for, the session ended, the file refused by Telegram, or the file no longer readable on the computer) and offers _Try again_ where it can help. A sent file appears at the top of the list.
-- **The page stays.** While My Cloud is open, a drop that misses the list does nothing, instead of the browser opening the file in place of the page. While files are being sent or wait, leaving asks first. On a reload, a close or a typed address, the browser asks. On a link to another page of Xomoni, which Next.js follows without reloading the page, the page asks itself (`window.confirm`, its words in `my-cloud-content.ts`). A link opened in a new tab, or a download, asks nothing. The browser's Back and Forward buttons can't be asked about.
+- **The page stays.** While Cloud is open, a drop that misses the list does nothing, instead of the browser opening the file in place of the page. While files are being sent or wait, leaving asks first. On a reload, a close or a typed address, the browser asks. On a link to another page of Xomoni, which Next.js follows without reloading the page, the page asks itself (`window.confirm`, its words in `my-cloud-content.ts`). A link opened in a new tab, or a download, asks nothing. The browser's Back and Forward buttons can't be asked about.
 
 Like the list, the uploads' names, sizes and bytes stay between the browser and Telegram: nothing of them reaches Xomoni or the browser's storage.
 
@@ -79,7 +79,7 @@ The person keeps files in folders (#702, ADR-0069 §6). The folders, and which f
 
 - **The format** (`domain/folders.ts`): `{ "app": "xomoni-my-cloud", "version": 1, "folders": [{ "id", "name", "files": [message ids] }] }`. Version 1 is flat: folders hold files, not folders. A file is in one folder at most; a file in none is at the top level. Limits: 500 folders (`FOLDERS_MAX`), names of up to 100 characters (`FOLDER_NAME_MAX`), an index of up to 1 MiB (`FOLDER_INDEX_MAX_BYTES`).
 - **Read strictly** (`readFolderIndex`).
-  - A file of that name whose `app` and `version` aren't My Cloud's is `foreign`: never read as folders, written over or deleted. Loading steps back past up to five of them (`loadFolderIndex(before)`) to the newest index that is My Cloud's, so a forwarded file of that name can't hide the person's folders. Changes are kept in a new index.
+  - A file of that name whose `app` and `version` aren't Cloud's is `foreign`: never read as folders, written over or deleted. Loading steps back past up to five of them (`loadFolderIndex(before)`) to the newest index that is Cloud's, so a forwarded file of that name can't hide the person's folders. Changes are kept in a new index.
   - An index of a later version is `newer`: its folders aren't shown, nothing is written, and the page asks to reload.
   - Within an index of this version, a bad entry is left out and the rest kept.
 - **Folder names** (`folderName`): NFC; a tab, a line or page break, or a line or paragraph separator becomes a space, before the rest is cleaned; without control or hidden characters (`domain/names.ts`, so a Persian half-space stays); every run of spaces one space. Another folder's name in another case is taken.
@@ -113,18 +113,18 @@ The `/brand/cloud` page alone gets a wider Content-Security-Policy (`shared/conf
 - `'wasm-unsafe-eval'` for mtcute's WebAssembly crypto;
 - `blob:` for previews.
 
-Trusted Types stay on. A policy belongs to the document first loaded, so every link into My Cloud is a full page load (`brand/ui/place-link.tsx`).
+Trusted Types stay on. A policy belongs to the document first loaded, so every link into Cloud is a full page load (`brand/ui/place-link.tsx`).
 
 mtcute (about 300 KB gzipped, and two 56 KB WebAssembly files) is imported only by `infrastructure/load-telegram.ts`, on that page, when the person connects or unlocks.
 
 ## Configuration
 
-These variables are documented in `apps/web/.env.example`. Without them, the page says My Cloud isn't available yet.
+These variables are documented in `apps/web/.env.example`. Without them, the page says Cloud isn't available yet.
 
 | Variable                                                 | What                                                                                                                                                                                                                                              |
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `MY_CLOUD_TELEGRAM_API_ID`, `MY_CLOUD_TELEGRAM_API_HASH` | Xomoni's own Telegram app, from my.telegram.org, titled "Xomoni" (Telegram's terms forbid a title that starts with "Telegram"). They name the app, not a person, and reach the browser as in every Telegram web client.                           |
-| `MY_CLOUD_SEAL_KEY`                                      | The server's lock: comma-separated `<version>:<base64 of 32 bytes>`, the first one current (`openssl rand -base64 32`). To rotate, put the new key first and keep the old one until no row names it. A malformed list makes My Cloud unavailable. |
+| `MY_CLOUD_SEAL_KEY`                                      | The server's lock: comma-separated `<version>:<base64 of 32 bytes>`, the first one current (`openssl rand -base64 32`). To rotate, put the new key first and keep the old one until no row names it. A malformed list makes Cloud unavailable. |
 | `XOMONI_E2E_FAKE_TELEGRAM`                               | `1` makes the page use the in-memory Telegram (`infrastructure/fake-telegram.ts`), never when `VERCEL_ENV` is `production`. Only in that mode, with no seal key set, the server uses a labelled public test key.                                  |
 
 ## Layers

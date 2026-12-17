@@ -837,7 +837,7 @@
     },
     {
       "issue": 544,
-      "reason": "My Brand Book in the dashboard and new accounts starting with the brand book, behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
+      "reason": "Brand Book in the dashboard and new accounts starting with the brand book, behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
     },
     {
       "issue": 542,
@@ -897,31 +897,31 @@
     },
     {
       "issue": 630,
-      "reason": "My brand's menu (My Brand Book, My Discovery, My Analyses, and My Calendar and My Content marked Coming, with pages that hold nothing yet), behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
+      "reason": "My brand's menu (Brand Book, Discovery, Analysis, and Calendar and Content marked Coming, with pages that hold nothing yet), behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
     },
     {
       "issue": 702,
-      "reason": "My Cloud's folders, kept as an index file in the person's own Telegram Saved Messages and never on Xomoni's server (ADR-0069 §6), behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches, and unavailable until Xomoni's own Telegram app is configured. The brand book becomes a feature when it ships (#548)."
+      "reason": "Cloud's folders, kept as an index file in the person's own Telegram Saved Messages and never on Xomoni's server (ADR-0069 §6), behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches, and unavailable until Xomoni's own Telegram app is configured. The brand book becomes a feature when it ships (#548)."
     },
     {
       "issue": 701,
-      "reason": "My Cloud uploads files from the person's computer to their Telegram Saved Messages, sent by their browser straight to Telegram (ADR-0069 §8), behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches, and unavailable until Xomoni's own Telegram app is configured. The brand book becomes a feature when it ships (#548)."
+      "reason": "Cloud uploads files from the person's computer to their Telegram Saved Messages, sent by their browser straight to Telegram (ADR-0069 §8), behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches, and unavailable until Xomoni's own Telegram app is configured. The brand book becomes a feature when it ships (#548)."
     },
     {
       "issue": 700,
-      "reason": "My Cloud saves a file to the person's memori folder on their computer and shows it in the page when the browser can (ADR-0069 §7), behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches, and unavailable until Xomoni's own Telegram app is configured. The brand book becomes a feature when it ships (#548)."
+      "reason": "Cloud saves a file to the person's memori folder on their computer and shows it in the page when the browser can (ADR-0069 §7), behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches, and unavailable until Xomoni's own Telegram app is configured. The brand book becomes a feature when it ships (#548)."
     },
     {
       "issue": 699,
-      "reason": "My Cloud lists the files in the person's Telegram Saved Messages, read by their browser straight from Telegram (ADR-0069), behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches, and unavailable until Xomoni's own Telegram app is configured. The brand book becomes a feature when it ships (#548)."
+      "reason": "Cloud lists the files in the person's Telegram Saved Messages, read by their browser straight from Telegram (ADR-0069), behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches, and unavailable until Xomoni's own Telegram app is configured. The brand book becomes a feature when it ships (#548)."
     },
     {
       "issue": 698,
-      "reason": "My Cloud connects the person's Telegram Saved Messages from their browser, the session locked by their passphrase and sealed again by the server (ADR-0069), behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches, and unavailable until Xomoni's own Telegram app is configured. The brand book becomes a feature when it ships (#548)."
+      "reason": "Cloud connects the person's Telegram Saved Messages from their browser, the session locked by their passphrase and sealed again by the server (ADR-0069), behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches, and unavailable until Xomoni's own Telegram app is configured. The brand book becomes a feature when it ships (#548)."
     },
     {
       "issue": 696,
-      "reason": "My Cloud in My brand's menu, marked Coming, with a page that says what it will hold (the person's files from their own cloud on Telegram, folders, the memori folder, uploads) and holds nothing yet, behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
+      "reason": "Cloud in My brand's menu, marked Coming, with a page that says what it will hold (the person's files from their own cloud on Telegram, folders, the memori folder, uploads) and holds nothing yet, behind the BRAND_BOOK switch, which stays off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
     },
     {
       "issue": 676,
@@ -933,7 +933,7 @@
     },
     {
       "issue": 635,
-      "reason": "The roadmap, the interview and My Analyses read the five tests instead of the four, keeping the four earlier tests' results, behind the BRAND_BOOK and BRAND_TESTS_V2 switches, which stay off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
+      "reason": "The roadmap, the interview and Analysis read the five tests instead of the four, keeping the four earlier tests' results, behind the BRAND_BOOK and BRAND_TESTS_V2 switches, which stay off on xomoni.com until the brand book launches. The brand book becomes a feature when it ships (#548)."
     },
     {
       "issue": 736,

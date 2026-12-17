@@ -348,7 +348,7 @@ describe('previewOf', () => {
     }
   });
 
-  it('shows a photo Telegram names nothing as a JPEG, under the name My Cloud gives it', () => {
+  it('shows a photo Telegram names nothing as a JPEG, under the name Cloud gives it', () => {
     const jpeg = { kind: 'image', type: 'image/jpeg' };
     expect(previewOf('picture', fallbackName('photo', new Date('2026-12-14T09:05:00Z')))).toEqual(jpeg);
     expect(previewOf('picture', '')).toEqual(jpeg);

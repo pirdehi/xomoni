@@ -1871,7 +1871,7 @@ describe('mtcuteConnector: the folder index', () => {
       expect(failureOf(await folders.loadFolderIndex().catch((e: unknown) => e))).toEqual(failure);
     });
 
-    describe('below a message (`before`), to step back past a file of that name that isn’t My Cloud’s', () => {
+    describe('below a message (`before`), to step back past a file of that name that isn’t Cloud’s', () => {
       const FOREIGN = '{"app":"another-app"}';
 
       it('searches from `before` as Telegram’s offset, and reads the newest index below it', async () => {
@@ -2405,7 +2405,7 @@ describe('ADR-0069 §2: only the person’s own chat', () => {
       "client.deleteMessagesById('me', [sent.id])",
       "client.deleteMessagesById('me', [replaces])",
     ]);
-    // The index it replaced: only once read again from `'me'` and found to be My Cloud's index still.
+    // The index it replaced: only once read again from `'me'` and found to be Cloud's index still.
     expect(source).toMatch(
       /const \[message\] = await client\.getMessages\('me', replaces\);\s*if \(folderIndexOf\(message\) === null\) return;\s*await client\.deleteMessagesById\('me', \[replaces\]\);/,
     );

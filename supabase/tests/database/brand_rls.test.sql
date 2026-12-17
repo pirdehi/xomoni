@@ -107,9 +107,9 @@ select is(
   'anon has no privilege on any brand table');
 select is(
   (select count(*)::integer from pg_policies
-   where tablename like 'brand\_%' and permissive = 'RESTRICTIVE' and qual ~ 'mfa_satisfied'), 14,
-  'each of the fourteen tables of a person''s brand (its consents too, #622, and its reports'' words, #636) adds the '
-    || 'two-step rule');
+   where tablename like 'brand\_%' and permissive = 'RESTRICTIVE' and qual ~ 'mfa_satisfied'), 15,
+  'each of the fifteen tables of a person''s brand (its consents too, #622, its reports'' words, #636, and its chats '
+    || 'with Xomoni, #748) adds the two-step rule');
 
 -- ── Ada reads her own rows, in every table, and none of Bob's ───────────────────────────────────
 set local role authenticated;

@@ -152,10 +152,11 @@ test.describe('sign-in', () => {
     await submit(page, 'Sign in');
     await expect(page).toHaveURL(/\/account$/);
 
-    // Signed in: the guest-only pages send you to the dashboard.
+    // Signed in: the guest-only pages send you home, through the landing: Your journey, as the brand book is on in
+    // the tests' build (#736).
     for (const path of ['/login', '/signup', '/forgot-password']) {
       await page.goto(path);
-      await expect(page).toHaveURL(/\/dashboard$/);
+      await expect(page).toHaveURL(/\/brand$/);
     }
 
     await signOut(page);

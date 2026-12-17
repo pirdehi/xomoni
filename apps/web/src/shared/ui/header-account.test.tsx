@@ -90,7 +90,7 @@ describe('HeaderAccount', () => {
     expect(screen.queryByRole('link', { name: /Create/ })).not.toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/Create (your )?account/);
     const dashboard = screen.getByRole('link', { name: 'Dashboard' });
-    expect(dashboard).toHaveAttribute('href', ACCOUNT_PATHS.dashboard);
+    expect(dashboard).toHaveAttribute('href', ACCOUNT_PATHS.home);
     expect(dashboard).toHaveAttribute('data-appearance', 'on-sky');
   });
 
@@ -132,7 +132,7 @@ describe('HeaderAccount', () => {
         .getAllByRole('menuitem')
         .map((item) => [item.textContent, item.getAttribute('href')]),
     ).toEqual([
-      ['Dashboard', ACCOUNT_PATHS.dashboard],
+      ['Dashboard', ACCOUNT_PATHS.home],
       ['Your brand book', ACCOUNT_PATHS.brandBook],
       ['Settings', ACCOUNT_PATHS.account],
       ['Sign out', null],
@@ -152,6 +152,24 @@ describe('HeaderAccount', () => {
     // Without a display name, the email names them, once.
     expect(menu.parentElement).toHaveTextContent('Signed in as ada@example.com');
     expect(menu.parentElement!.textContent.match(/ada@example\.com/g)).toHaveLength(1);
+  });
+
+  it('leaves the Dashboard button out on Your journey too, home with the brand book on (#736)', () => {
+    setLocation('/brand');
+    render(<HeaderAccount />);
+    signedIn('ada@example.com');
+
+    expect(screen.queryByRole('link', { name: 'Dashboard' })).not.toBeInTheDocument();
+  });
+
+  it('sends Dashboard home through the landing, as a plain link, never to the dashboard itself (#736)', () => {
+    setLocation('/');
+    render(<HeaderAccount />);
+    signedIn('ada@example.com');
+
+    const home = screen.getByRole('link', { name: 'Dashboard' });
+    expect(home).toHaveAttribute('href', '/auth/landing?from=sign-in');
+    expect(home).not.toHaveAttribute('href', ACCOUNT_PATHS.dashboard);
   });
 
   it('leaves the Dashboard button out on the dashboard itself', () => {

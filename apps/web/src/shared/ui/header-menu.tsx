@@ -162,16 +162,22 @@ export function HeaderMenu({
   );
 }
 
-/** One link of a {@link HeaderMenu}: a site page through next/link, chosen with a click or Enter. */
+/**
+ * One link of a {@link HeaderMenu}: a site page through next/link, chosen with a click or Enter; with `reload`, a plain
+ * link loaded as a new page, for an address that redirects (home, the landing), which next/link must not prefetch.
+ */
 export function MenuLink({
   href,
   className,
   current = false,
+  reload = false,
   style,
   children,
 }: {
   href: string;
   className?: string;
+  /** A plain link, loaded as a new page: for a route handler's redirect. */
+  reload?: boolean;
   /** The page the person is on: `aria-current="page"` and the sun dot. */
   current?: boolean;
   /** Custom properties for the row, such as its hour's wash. */
@@ -179,19 +185,16 @@ export function MenuLink({
   children: ReactNode;
 }) {
   const close = useContext(CloseMenu);
-  return (
-    <Link
-      href={href}
-      role="menuitem"
-      tabIndex={-1}
-      className={className}
-      aria-current={current ? 'page' : undefined}
-      style={style}
-      onClick={close}
-    >
-      {children}
-    </Link>
-  );
+  const props = {
+    href,
+    role: 'menuitem',
+    tabIndex: -1,
+    className,
+    'aria-current': current ? ('page' as const) : undefined,
+    style,
+    onClick: close,
+  };
+  return reload ? <a {...props}>{children}</a> : <Link {...props}>{children}</Link>;
 }
 
 /** One action of a {@link HeaderMenu} that isn't a link, such as *Sign out*. The menu closes as it runs. */

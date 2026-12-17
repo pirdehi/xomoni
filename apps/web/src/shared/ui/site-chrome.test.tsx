@@ -103,7 +103,10 @@ describe('SiteHeader (#687)', () => {
     session.email = 'ada@example.com';
     render(<SiteHeader hero={HERO} />);
 
-    expect(await within(banner()).findByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/dashboard');
+    expect(await within(banner()).findByRole('link', { name: 'Dashboard' })).toHaveAttribute(
+      'href',
+      '/auth/landing?from=sign-in',
+    );
     expect(within(banner()).getByRole('button', { name: 'Account menu for ada@example.com, A' })).toBeInTheDocument();
     for (const name of ['Create your account', 'Create account', 'Sign in'])
       expect(within(banner()).queryByRole('link', { name })).not.toBeInTheDocument();

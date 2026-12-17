@@ -2,6 +2,7 @@ import 'server-only';
 import type { NextRequest, NextResponse } from 'next/server';
 import { createProxySupabase } from '@/shared/supabase/proxy';
 import {
+  afterSignInPath,
   isConsolePage,
   isGuestOnly,
   NOT_FOUND_PATH,
@@ -18,7 +19,8 @@ import { createSupabaseTwoFactorGateway } from '../infrastructure/supabase-two-f
 /**
  * Runs in the proxy for auth-related paths: refreshes the session cookie, then does the optimistic
  * redirects (signed out on a protected page → sign in, on the console's own sign-in page for the console's pages, #516;
- * signed in on a guest-only page → dashboard; a session that still owes a code from the account's authenticator app →
+ * signed in on a guest-only page → home, the landing, which decides on the server: Your journey while the brand book is
+ * on for them, #736, else the dashboard; or the page its own `next` asked for; a session that still owes a code from the account's authenticator app →
  * the code page, #173). Pages still verify the viewer themselves (`requireViewer`); this is not the security boundary.
  *
  * The super-admin console's pages (#516) open only to a super-admin: anyone else signed in gets the site's 404 page with
@@ -78,7 +80,10 @@ export async function updateSession(
       const next = safeNextPath(requiresSession(path) ? here : request.nextUrl.searchParams.get('next'));
       return redirect(onThisSite(ROUTES.twoFactor, next === ROUTES.dashboard ? undefined : next));
     }
-    if (isGuestOnly(path)) return redirect(onThisSite(ROUTES.dashboard));
+    // Home, as a sign-in goes (#565): the page its own `next` asked for, else the landing, which decides on the server
+    // (Your journey while the brand book is on for them, #736; the dashboard otherwise). Only a same-site path is kept.
+    if (isGuestOnly(path))
+      return redirect(new URL(afterSignInPath(request.nextUrl.searchParams.get('next')), request.nextUrl.origin));
   }
 
   const res = response();

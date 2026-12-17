@@ -134,7 +134,11 @@ describe('PhoneMenu, the phone’s drawer (#687)', () => {
     expect(signOut).toHaveAttribute('type', 'submit');
     expect(signOut.closest('form')).toHaveAttribute('action', '/auth/signout');
     expect(signOut.closest('form')).toHaveAttribute('method', 'post');
-    expect(within(dialog).getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/dashboard');
+    // Home, decided on the server: Your journey while the brand book is on (#736).
+    expect(within(dialog).getByRole('link', { name: 'Dashboard' })).toHaveAttribute(
+      'href',
+      '/auth/landing?from=sign-in',
+    );
     for (const name of ['Create your account', 'Sign in'])
       expect(within(dialog).queryByRole('link', { name })).not.toBeInTheDocument();
   });

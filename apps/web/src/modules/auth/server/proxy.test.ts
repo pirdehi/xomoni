@@ -127,17 +127,29 @@ describe('updateSession: signed-out visitors', () => {
 describe('updateSession: signed-in visitors', () => {
   beforeEach(() => supabaseSession(true));
 
-  it.each(['/login', '/signup', '/forgot-password'])('sends %s to the dashboard', async (path) => {
+  // Home, through the landing, which decides on the server: Your journey while the brand book is on for them (#736).
+  const HOME = `${SITE}/auth/landing?from=sign-in`;
+
+  it.each(['/login', '/signup', '/forgot-password'])('sends %s home, through the landing (#736)', async (path) => {
     const target = redirectTarget(await visit(path));
 
-    expect(target.href).toBe(`${SITE}/dashboard`);
+    expect(target.href).toBe(HOME);
   });
 
-  it('drops the guest page’s query instead of following an untrusted next', async () => {
-    const target = redirectTarget(await visit(`/login?next=${encodeURIComponent('https://evil.example')}`));
+  it('follows the guest page’s own next when it is a page of this site, as a sign-in would', async () => {
+    const target = redirectTarget(await visit(`/login?next=${encodeURIComponent('/brand/tests')}`));
 
-    expect(target.href).toBe(`${SITE}/dashboard`);
+    expect(target.href).toBe(`${SITE}/brand/tests`);
   });
+
+  it.each(['https://evil.example', '//evil.example', '/\\evil.example', '/dashboard'])(
+    'goes home instead of following a next of %s',
+    async (next) => {
+      const target = redirectTarget(await visit(`/login?next=${encodeURIComponent(next)}`));
+
+      expect(target.href).toBe(HOME);
+    },
+  );
 
   it.each(['/dashboard', '/account', '/reset-password'])('lets them open %s, never cached', async (path) => {
     expectPassThrough(await visit(path));
@@ -152,12 +164,12 @@ describe('updateSession: signed-in visitors', () => {
     expect(response.headers.get('set-cookie')).toMatch(/^sb-auth-token=fresh;.*HttpOnly/i);
   });
 
-  it('passes a renewed session cookie on with the redirect to the dashboard', async () => {
+  it('passes a renewed session cookie on with the redirect home', async () => {
     supabaseSession(true, [{ name: 'sb-auth-token', value: 'fresh', options: { path: '/', httpOnly: true } }]);
 
     const response = await visit('/login');
 
-    expect(redirectTarget(response).pathname).toBe('/dashboard');
+    expect(redirectTarget(response).href).toBe(`${SITE}/auth/landing?from=sign-in`);
     expect(response.headers.get('set-cookie')).toMatch(/^sb-auth-token=fresh;/);
   });
 });
@@ -205,7 +217,7 @@ describe('updateSession: a session that owes a code from the account’s authent
     supabaseSession(true, undefined, { aal: 'aal1', factors: [{ ...PHONE, status: 'unverified' }] });
 
     expectPassThrough(await visit('/account'));
-    expect(redirectTarget(await visit('/login')).href).toBe(`${SITE}/dashboard`);
+    expect(redirectTarget(await visit('/login')).href).toBe(`${SITE}/auth/landing?from=sign-in`);
   });
 
   it('treats a token the provider no longer knows as signed out, so sign-in and the page never loop', async () => {

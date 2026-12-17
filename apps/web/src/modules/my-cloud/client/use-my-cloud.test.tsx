@@ -406,6 +406,7 @@ describe('Cloud’s hook: opening files (#700)', () => {
       kind: 'saved',
       name: 'Backup.zip',
       where: 'memori',
+      folderRefused: false,
       fromCopy: false,
       empty: false,
     });
@@ -550,6 +551,27 @@ describe('Cloud’s hook: opening files (#700)', () => {
     await waitFor(() =>
       expect(openOf(page.hook.result.current).note).toMatchObject({ problem: { kind: 'too-large' } }),
     );
+  });
+
+  it('downloads a kind of file the folder refuses instead, saying so, and refuses one too large (#731)', async () => {
+    const page = await opened({ state: { kind: 'ready', name: 'memori' } });
+    page.memori.folder.save.mockRejectedValueOnce(new SaveError({ kind: 'name-refused' }));
+    act(() => page.hook.result.current.openFile(PDF));
+    await waitFor(() => expect(openOf(page.hook.result.current).viewing?.opened.folderRefused).toBe(true));
+    expect(openOf(page.hook.result.current).viewing?.opened.where).toBe('download');
+    expect(page.device.downloads.map((d) => d.name)).toEqual(['Plan.pdf']);
+    expect(page.memori.files.size).toBe(0);
+    act(() => page.hook.result.current.closeViewer());
+    page.memori.folder.save.mockRejectedValueOnce(new SaveError({ kind: 'name-refused' }));
+    act(() => page.hook.result.current.openFile({ ...ZIP, size: 600 * 1024 * 1024 }));
+    await waitFor(() =>
+      expect(openOf(page.hook.result.current).note).toEqual({
+        id: 22,
+        kind: 'problem',
+        problem: { kind: 'name-refused' },
+      }),
+    );
+    expect(page.device.downloads).toHaveLength(1);
   });
 
   it('opens nothing before the folder is known, or with no connection', async () => {

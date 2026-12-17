@@ -235,6 +235,8 @@ export type OpenNote =
       readonly kind: 'saved';
       readonly name: string;
       readonly where: OpenedFile['where'];
+      /** Downloaded because the browser won't put this kind of file in a folder (#731). */
+      readonly folderRefused: boolean;
       readonly fromCopy: boolean;
       readonly empty: boolean;
     }
@@ -586,8 +588,9 @@ function withOpened(open: OpenState, id: number, opened: OpenedFile): OpenState 
     const title = open.saving?.id === id ? open.saving.title : opened.name;
     return { ...open, saving: null, note: null, viewing: { id, title, opened: { ...opened, preview } } };
   }
-  const { name, where, fromCopy, empty } = opened;
-  return { ...open, saving: null, viewing: null, note: { id, kind: 'saved', name, where, fromCopy, empty } };
+  const { name, where, folderRefused, fromCopy, empty } = opened;
+  const note = { id, kind: 'saved', name, where, folderRefused, fromCopy, empty } as const;
+  return { ...open, saving: null, viewing: null, note };
 }
 
 /** The connected step's `open` changed by `change`, or `state` itself when it isn't connected or is disconnecting. */

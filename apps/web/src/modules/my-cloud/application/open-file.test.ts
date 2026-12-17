@@ -31,6 +31,7 @@ describe('opening a file into memori (#700)', () => {
       opened: {
         name: 'a_b_report_.pdf',
         where: 'memori',
+        folderRefused: false,
         fromCopy: false,
         empty: false,
         preview: { kind: 'pdf', type: 'application/pdf' },
@@ -116,7 +117,13 @@ describe('opening a file in a browser without a folder (#700)', () => {
     const outcome = await openCloudFile(file('CON.gif', 6, 'picture'), { cloud, folder, device }, { signal: signal() });
     expect(outcome).toMatchObject({
       ok: true,
-      opened: { name: '_CON.gif', where: 'download', fromCopy: false, preview: { kind: 'image', type: 'image/gif' } },
+      opened: {
+        name: '_CON.gif',
+        where: 'download',
+        folderRefused: false,
+        fromCopy: false,
+        preview: { kind: 'image', type: 'image/gif' },
+      },
     });
     expect(downloads.map((d) => d.name)).toEqual(['_CON.gif']);
     expect(folder.find).not.toHaveBeenCalled();
@@ -146,6 +153,197 @@ describe('opening a file in a browser without a folder (#700)', () => {
     );
     expect(outcome.ok).toBe(true);
     expect(device.download).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a kind of file the browser won’t put in a folder (#731)', () => {
+  const ready = () => fakeFolder({ state: { kind: 'ready', name: 'memori' } });
+  const refused = () => new SaveError({ kind: 'name-refused' });
+  const ini = '[general]\nlanguage=fa\n';
+
+  it('downloads it instead, byte for byte under its safe name, saying why, and still shows it', async () => {
+    const cloud = fakeCloud();
+    cloud.downloadFile.mockImplementation(download([bytes('[general]\n'), bytes('language=fa\n')]));
+    const { folder, files } = ready();
+    folder.save.mockRejectedValueOnce(refused());
+    const { device, downloads } = fakeDevice();
+    const progress = vi.fn();
+    const outcome = await openCloudFile(
+      { ...file('settings.ini', ini.length, 'text'), mime: 'text/plain' },
+      { cloud, folder, device },
+      { signal: signal(), onProgress: progress },
+    );
+    expect(outcome).toMatchObject({
+      ok: true,
+      opened: {
+        name: 'settings.ini',
+        where: 'download',
+        folderRefused: true,
+        fromCopy: false,
+        empty: false,
+        preview: { kind: 'text', type: 'text/plain;charset=utf-8' },
+      },
+    });
+    expect(outcome.ok && (await textOf(outcome.opened.file))).toBe(ini);
+    expect(downloads.map((d) => d.name)).toEqual(['settings.ini']);
+    expect(await textOf(downloads[0]!.file)).toBe(ini);
+    expect(folder.save).toHaveBeenCalledWith('settings.ini', expect.anything(), expect.any(AbortSignal));
+    expect(files.size).toBe(0);
+    expect(cloud.downloadFile).toHaveBeenCalledTimes(1);
+    expect(progress.mock.calls).toEqual([[10], [22]]);
+  });
+
+  it('downloads it when the folder refuses even to look the name up, saving nothing', async () => {
+    const cloud = fakeCloud();
+    cloud.downloadFile.mockImplementation(download([bytes('x')]));
+    const { folder } = ready();
+    folder.find.mockRejectedValueOnce(refused());
+    const { device, downloads } = fakeDevice();
+    const outcome = await openCloudFile(file('a:b.dll', 1, 'other'), { cloud, folder, device }, { signal: signal() });
+    expect(outcome).toMatchObject({
+      ok: true,
+      opened: { name: 'a_b.dll', where: 'download', folderRefused: true, preview: null },
+    });
+    expect(downloads.map((d) => d.name)).toEqual(['a_b.dll']);
+    expect(folder.save).not.toHaveBeenCalled();
+  });
+
+  it('starts the download afresh from Telegram, whatever the folder took of it first', async () => {
+    const cloud = fakeCloud();
+    cloud.downloadFile.mockImplementation(download([bytes('one'), bytes('two')]));
+    const { folder } = ready();
+    folder.save.mockImplementationOnce(async (_name, chunks) => {
+      for await (const _chunk of chunks) break;
+      throw refused();
+    });
+    const { device, downloads } = fakeDevice();
+    const outcome = await openCloudFile(file('a.ini', 6, 'other'), { cloud, folder, device }, { signal: signal() });
+    expect(outcome.ok).toBe(true);
+    expect(cloud.downloadFile).toHaveBeenCalledTimes(2);
+    expect(await textOf(downloads[0]!.file)).toBe('onetwo');
+  });
+
+  it('says an empty file is empty, downloaded instead, with nothing to show', async () => {
+    const { folder } = ready();
+    folder.save.mockRejectedValueOnce(refused());
+    const outcome = await openCloudFile(
+      file('empty.ini', 0, 'text'),
+      { cloud: fakeCloud(), folder, device: fakeDevice().device },
+      { signal: signal() },
+    );
+    expect(outcome).toMatchObject({ ok: true, opened: { empty: true, folderRefused: true, preview: null } });
+  });
+
+  it('is name-refused over the download limit, downloading nothing', async () => {
+    const cloud = fakeCloud();
+    const { folder } = ready();
+    folder.save.mockRejectedValueOnce(refused());
+    const { device } = fakeDevice();
+    const outcome = await openCloudFile(
+      file('huge.ini', DEVICE_DOWNLOAD_MAX + 1, 'other'),
+      { cloud, folder, device },
+      { signal: signal() },
+    );
+    expect(outcome).toEqual({ ok: false, problem: { kind: 'name-refused' } });
+    expect(cloud.downloadFile).not.toHaveBeenCalled();
+    expect(device.download).not.toHaveBeenCalled();
+  });
+
+  it('downloads a file of exactly the limit', async () => {
+    const { folder } = ready();
+    folder.save.mockRejectedValueOnce(refused());
+    const { device } = fakeDevice();
+    const outcome = await openCloudFile(
+      file('big.ini', DEVICE_DOWNLOAD_MAX, 'other'),
+      { cloud: fakeCloud(), folder, device },
+      { signal: signal() },
+    );
+    expect(outcome).toMatchObject({ ok: true, opened: { folderRefused: true } });
+    expect(device.download).toHaveBeenCalledTimes(1);
+  });
+
+  it('names a failure of the download it falls back to, as for any download', async () => {
+    for (const failure of [{ kind: 'network' }, { kind: 'flood', waitSeconds: 60 }, { kind: 'not-found' }] as const) {
+      const cloud = fakeCloud();
+      cloud.downloadFile.mockImplementation(download([bytes('half')], { failure }));
+      const { folder } = ready();
+      folder.save.mockRejectedValueOnce(refused());
+      const { device, downloads } = fakeDevice();
+      expect(await openCloudFile(file('a.ini', 9), { cloud, folder, device }, { signal: signal() })).toEqual({
+        ok: false,
+        problem: failure,
+      });
+      expect(downloads).toEqual([]);
+    }
+  });
+
+  it('says the device failed when it couldn’t hand the download over', async () => {
+    const { folder } = ready();
+    folder.save.mockRejectedValueOnce(refused());
+    const { device } = fakeDevice();
+    device.download.mockRejectedValueOnce(new RangeError('Array buffer allocation failed'));
+    expect(await openCloudFile(file('a.ini', 1), { cloud: fakeCloud(), folder, device }, { signal: signal() })).toEqual(
+      { ok: false, problem: { kind: 'folder-failed' } },
+    );
+  });
+
+  it('is cancelled, downloading nothing, when the person cancelled as the folder refused', async () => {
+    const controller = new AbortController();
+    const { folder } = ready();
+    folder.save.mockImplementationOnce(() => {
+      controller.abort();
+      return Promise.reject(refused());
+    });
+    const { device } = fakeDevice();
+    expect(
+      await openCloudFile(file('a.ini', 1), { cloud: fakeCloud(), folder, device }, { signal: controller.signal }),
+    ).toEqual({ ok: false, problem: { kind: 'cancelled' } });
+    expect(device.download).not.toHaveBeenCalled();
+  });
+
+  it('is cancelled when the signal aborts during the download it falls back to', async () => {
+    const controller = new AbortController();
+    const cloud = fakeCloud();
+    cloud.downloadFile.mockImplementation(
+      download([bytes('one'), bytes('two')], {
+        wait: () => {
+          controller.abort();
+          return Promise.resolve();
+        },
+      }),
+    );
+    const { folder } = ready();
+    folder.save.mockRejectedValueOnce(refused());
+    const { device, downloads } = fakeDevice();
+    expect(await openCloudFile(file('a.ini', 6), { cloud, folder, device }, { signal: controller.signal })).toEqual({
+      ok: false,
+      problem: { kind: 'cancelled' },
+    });
+    expect(downloads).toEqual([]);
+  });
+
+  it('falls back for name-refused alone: the folder’s other failures download nothing', async () => {
+    for (const failure of [{ kind: 'folder-denied' }, { kind: 'folder-failed' }] as const) {
+      const { folder } = ready();
+      folder.save.mockRejectedValueOnce(new SaveError(failure));
+      const { device } = fakeDevice();
+      expect(
+        await openCloudFile(file('a.pdf', 1), { cloud: fakeCloud(), folder, device }, { signal: signal() }),
+      ).toEqual({ ok: false, problem: failure });
+      expect(device.download).not.toHaveBeenCalled();
+    }
+  });
+
+  it('doesn’t fall back for a name-refused of Telegram’s side, only of the folder’s', async () => {
+    const cloud = fakeCloud();
+    cloud.downloadFile.mockImplementation(download([], { failure: { kind: 'name-refused' } }));
+    const { folder } = ready();
+    const { device } = fakeDevice();
+    expect(await openCloudFile(file('a.ini', 1), { cloud, folder, device }, { signal: signal() })).toEqual({
+      ok: false,
+      problem: { kind: 'name-refused' },
+    });
+    expect(device.download).not.toHaveBeenCalled();
   });
 });
 

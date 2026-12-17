@@ -12,7 +12,7 @@ shows eight steps, each with what it gives, how long it takes and its status (Do
 
 1. the goal and consent;
 2. the tests: while the five tests are on, as `playwright.config.ts` has them, the five, each with its level and
-   progress, and the four first tests a person began under *Your earlier tests*, with their results and no Retake
+   progress, and the four first tests a person began under _Your earlier tests_, with their results and no Retake
    (#635, [635](635-five-tests-journey.md)); with the five off, the four tests, each a sub-step with its status, its
    result and Retake, which the unit tests prove;
 3. the interview with the brand AI;
@@ -23,9 +23,9 @@ shows eight steps, each with what it gives, how long it takes and its status (Do
 8. content help on LinkedIn and X, which isn't open yet.
 
 There is one primary button, for the step to do now. Once the book is ready, home shows the brand at a glance first
-(#566's card) and what comes next. The menu is brand first: the roadmap and the brand coach, then *My brand* (My Brand
-Book, My Discovery, My Analyses, My Calendar and My Content, as #630 named and ordered them), then *My Channels* (#676:
-Report, X with every place about X under it, LinkedIn and Instagram), then *Account*. Every old address still works. On a phone, a bottom bar holds Roadmap, My Brand Book, My
+(#566's card) and what comes next. The menu is brand first: the roadmap and the brand coach, then _My brand_ (My Brand
+Book, My Discovery, My Analyses, My Calendar and My Content, as #630 named and ordered them), then _My Channels_ (#676:
+Report, X with every place about X under it, LinkedIn and Instagram), then _Account_. Every old address still works. On a phone, a bottom bar holds Roadmap, My Brand Book, My
 Tests, My Analyses and More (#630), with touch targets of at least 44 px and nothing wider than a 360 px screen. While
 the brand book is off for the person, the dashboard is as it was.
 
@@ -226,11 +226,11 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 ## S565-23 · browser
 
 - Given a 360 px phone with a touch screen
-- When a person midway through their tests opens their roadmap
-- Then the bottom bar holds Roadmap, My Brand Book, My Discovery, My Analyses and More (#630), with Roadmap current, and
-  More lists the rest under My brand, My Channels and Account
-- And the bar, the tabs, the primary button, each test's buttons and More's items are at least 44 px tall, and no page
-  scrolls sideways: the roadmap, the tests, a test, the coach and the dashboard
+- When a person midway through their tests opens their journey
+- Then the bottom bar holds Journey, My Brand Book, My Discovery, My Analyses and More (#630), with Journey current, and
+  More lists the rest under My brand, My Channels and Account; the journey has no tabs, its map coming first (#736)
+- And the bar, the primary button, each test's buttons and More's items are at least 44 px tall, and no page scrolls
+  sideways: the journey, the tests, a test, the coach and the dashboard
 - Test: apps/web/e2e/brand-roadmap.spec.ts
 
 ## S565-24 · persistence

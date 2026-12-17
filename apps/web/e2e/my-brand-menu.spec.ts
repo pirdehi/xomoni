@@ -558,6 +558,9 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
           'My Analyses',
         ]);
         await expect(phoneBar(page).getByRole('link', { name: 'Journey' })).toHaveAttribute('aria-current', 'page');
+        // The journey has no tabs: its map comes first (#736). Every other page of My brand has them.
+        await expect(tabs(page)).toHaveCount(0);
+        await page.goto('/brand/calendar');
         await expect(tabs(page).getByRole('listitem')).toHaveText([
           'My Brand Book',
           'My Discovery',

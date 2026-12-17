@@ -123,17 +123,23 @@ function BrandTabs({ current, within }: { current: BrandTabId; within: boolean }
 export function MyBrandBookSection({
   tab,
   within = false,
+  tabs = true,
   children,
 }: {
   tab: BrandTabId;
   within?: boolean;
+  /**
+   * Whether the phone's tabs show above the page. Your journey leaves them out (#736): its map comes first on a phone,
+   * as the founder approved it, and the same places are in the phone's bar and its *More*.
+   */
+  tabs?: boolean;
   children: ReactNode;
 }) {
   const s = useStyles();
   return (
     <DashboardMain>
       <DashboardLayout current={{ brand: tab, within }} brandBook>
-        <BrandTabs current={tab} within={within} />
+        {tabs && <BrandTabs current={tab} within={within} />}
         <div className={s.page}>{children}</div>
       </DashboardLayout>
     </DashboardMain>

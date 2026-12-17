@@ -7,18 +7,18 @@ crud: none (a menu, and two pages that say what they will hold; nothing of a per
 # My brand menu
 
 The founder's structure for the dashboard's menu (2026-12-07): one place for each thing, mobile first (#630). While the
-brand book is on, the sidebar opens with **Roadmap** (home after sign-in) and **Brand coach**, then the *My brand* group
+brand book is on, the sidebar opens with **Roadmap** (home after sign-in) and **Brand coach**, then the _My brand_ group
 in this order:
 
 1. **My Brand Book**: the book, its editor, versions and print view;
 2. **My Discovery**: the tests with each one's level and progress (the five tests while `BRAND_TESTS_V2` is on, the four
    otherwise), and other people's view (#619), which both tests' pages lead to;
 3. **My Analyses**: every result, the four tests' and the five's, and the brand book's three analyses;
-4. **My Calendar**, marked *Coming*;
-5. **My Content**, marked *Coming*;
+4. **My Calendar**, marked _Coming_;
+5. **My Content**, marked _Coming_;
 
-then *My Channels* ([676](676-my-channels.md), in *Tools for X*'s place since) and *Account*. The headings *My brand*
-and *My Channels* are buttons that fold their groups (founder, 2026-12-13): *My brand* starts open and *My Channels*
+then _My Channels_ ([676](676-my-channels.md), in _Tools for X_'s place since) and _Account_. The headings _My brand_
+and _My Channels_ are buttons that fold their groups (founder, 2026-12-13): _My brand_ starts open and _My Channels_
 closed on every page, and the person's choice lasts for the tab, a new tab starting from those defaults. My Calendar and My Content each open a short page that says what it will
 hold, that it isn't open yet and holds nothing, and what there is today instead: no sample, no made-up data, no date. On
 a phone, the bottom bar holds Roadmap, My Brand Book, My Discovery, My Analyses and More, with everything else in More by
@@ -208,9 +208,9 @@ npm run test:e2e -w @xomoni/web -- --grep @task-630
 ## S630-21 · browser
 
 - Given a 390 px phone with a touch screen, then a 360 px one
-- When a person opens their roadmap, My Calendar and My Content
-- Then the bottom bar holds Roadmap, My Brand Book, My Discovery, My Analyses and More, and the tabs My brand's five with
-  Coming on the last two
+- When a person opens their journey, My Calendar and My Content
+- Then the bottom bar holds Journey, My Brand Book, My Discovery, My Analyses and More; the journey has no tabs (its map
+  comes first, #736), and every other page has the tabs, My brand's places with Coming on My Calendar and My Content
 - And the bar, the tabs, More's items and the pages' buttons are at least 44 px tall, and no page scrolls sideways
 - Test: apps/web/e2e/my-brand-menu.spec.ts
 

@@ -530,8 +530,8 @@ export function BrandRoadmap({
   const done = taken.filter((step) => step.status === 'done').length;
   return (
     <>
-      {/* With the map, the page starts with its cards (the founder's, 2026-12-17): the title is for assistive technology
-          alone, and the atlas's own box under the cards says *Your journey*. */}
+      {/* With the map, the page starts with the atlas (the founder's, 2026-12-17): this title is for assistive technology
+          alone, and the atlas's own title above its cards says *Your journey* (2026-12-18, #756). */}
       <h1 className={journey ? b.visuallyHidden : b.title}>{ROADMAP_TITLE}</h1>
       {!journey && <p className={b.lead}>{roadmap.complete ? ROADMAP_READY_LEAD : ROADMAP_LEAD}</p>}
 

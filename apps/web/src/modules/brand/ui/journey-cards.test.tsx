@@ -295,7 +295,7 @@ describe('the pocket atlas on a phone (#736)', () => {
     expect(scroller.scrollLeft).toBe(3 * G.pitch);
   });
 
-  it('says Your journey over the strip, with no count of stops and no traveller on it', () => {
+  it('says Your journey over the cards, with no count of stops and no traveller on the strip', () => {
     media.reduced = true;
     const { root } = cards(mapAt(T2));
     expect(root).toHaveTextContent('Your journey');
@@ -304,10 +304,28 @@ describe('the pocket atlas on a phone (#736)', () => {
     expect(root.querySelector('[data-trav="s"]')).toBeNull();
     // The count stays in words for assistive technology.
     expect(root).toHaveTextContent('2 of 10 stops behind you; you are at stop 3, Values.');
-    // The cards come first, then the strip.
+    // The title first, then the cards, then the strip (the founder's, 2026-12-18, #756).
+    const title = root.querySelector('[data-atlas-title]')!;
     const scroller = root.querySelector('[data-scroller]')!;
     const strip = root.querySelector('[data-stop-button]')!;
+    expect(title).toHaveTextContent('Your journey');
+    expect(title.compareDocumentPosition(scroller) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(scroller.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The page's h1 already says it: the visible title is not read a second time.
+    expect(title).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('draws the strip on the page’s own ground, with no paper box and no title inside it (2026-12-18, #756)', () => {
+    media.reduced = true;
+    const { root } = cards(mapAt(T2));
+    const road = root.querySelector('[data-road-strip]')!;
+    expect(road).not.toBeNull();
+    expect(road.querySelector('[data-stop-button]')).not.toBeNull();
+    // No paper behind it: the paper filter is the cards' alone.
+    expect(root.querySelector('[filter*="paper-road"]')).toBeNull();
+    expect(road).not.toHaveTextContent('Your journey');
+    // The parchment cards keep their paper.
+    expect(root.querySelector('[filter*="paper-card"]')).not.toBeNull();
   });
 
   it('moves card by card with the arrow keys, Home and End, and the focus goes with it', () => {

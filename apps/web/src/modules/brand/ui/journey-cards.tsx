@@ -1,10 +1,10 @@
 'use client';
 // Your journey on every screen (#736): the pocket atlas the founder chose on 2026-12-14 (design M3, the design library's
-// journey/project/Final-Phone.dc.html), as they rearranged it on 2026-12-17: first a carousel of eleven leaning
-// parchment cards (one page of the chart per stop) that swipes, drags and answers the arrow keys, the traveller on his
-// card; under it a box titled *Your journey* with the road strip of numbered stops, each a button that turns the
-// carousel to its card (no count, no traveller, no dots or back link: the numbers do that); red seals on the stops done;
-// and the note's one button under them. Every look a stage can have is drawn here, for the
+// journey/project/Final-Phone.dc.html), as they rearranged it on 2026-12-17 and 2026-12-18: the title *Your journey*;
+// a carousel of eleven leaning parchment cards (one page of the chart per stop) that swipes, drags and answers the arrow
+// keys, the traveller on his card; under it the road strip of numbered stops on the page's own ground, no box, each a
+// button that turns the carousel to its card (no count, no traveller, no dots or back link: the numbers do that); red
+// seals on the stops done; and the note's one button under them. Every look a stage can have is drawn here, for the
 // position the map is first drawn at (`from`, else where the person is); `journey-cards-motion.ts` moves it to where
 // the person is, as the design library's round4/MOTION.md says. The chart's art comes from the server
 // (`WithJourneyCardsArt` in `journey-cards-server.tsx`), so it never ships in this component's bundle.
@@ -221,7 +221,7 @@ function StripMark({
           style={{ fillOpacity: look === 'now' ? G.glowStrip : 0 }}
         />
         <circle r="10.5" fill={LAND} stroke={GOLD} strokeWidth="2.9" />
-        <circle r="12.4" fill="none" stroke={INK} strokeWidth=".7" />
+        <circle className={styles.stripInk} r="12.4" fill="none" stroke={INK} strokeWidth=".7" />
         <circle
           data-arc="s"
           data-stop={i}
@@ -330,7 +330,8 @@ const STRIP_VIEW = { y: 30, h: 54 } as const;
 /**
  * The road strip under the cards (since 2026-12-17, the founder's): eleven stops and the red road through the sealed
  * ones; the traveller is on the cards alone. Each stop is a button over its mark (`StopButtons`), which turns the
- * carousel to its card.
+ * carousel to its card. It stands on the page's own ground since 2026-12-18 (#756), with no parchment behind it, so its
+ * road, its words and the ring of the card shown carry the classes the dark theme turns light.
  */
 function Strip({ stage, art }: { readonly stage: CardsStage; readonly art: JourneyCardsArt }) {
   const xs = G.strip.xs;
@@ -347,8 +348,9 @@ function Strip({ stage, art }: { readonly stage: CardsStage; readonly art: Journ
       aria-hidden="true"
       focusable="false"
     >
-      <path d={road} stroke={INK} strokeWidth="1.6" strokeDasharray="4 3.6" opacity=".8" />
+      <path className={styles.stripInk} d={road} stroke={INK} strokeWidth="1.6" strokeDasharray="4 3.6" opacity=".8" />
       <path
+        className={styles.stripInk}
         d={`M${String(x9)} ${String(y)}H${String(x10)}`}
         stroke={INK}
         strokeWidth="2"
@@ -381,6 +383,7 @@ function Strip({ stage, art }: { readonly stage: CardsStage; readonly art: Journ
       {xs.map((x, k) => (
         <circle
           key={k}
+          className={styles.viewRing}
           data-view={k}
           cx={x}
           cy={y}
@@ -400,11 +403,11 @@ function Strip({ stage, art }: { readonly stage: CardsStage; readonly art: Journ
           10
         </text>
       </g>
-      <text className={styles.fellSc} x={xs[0] - 12} y={y + 27} fontSize="11" fill={INK}>
+      <text className={`${styles.fellSc} ${styles.stripWords}`} x={xs[0] - 12} y={y + 27} fontSize="11" fill={INK}>
         Start
       </text>
       <text
-        className={styles.fell}
+        className={`${styles.fell} ${styles.stripWords}`}
         x={x10 + 12}
         y={y + 27}
         textAnchor="end"
@@ -724,9 +727,9 @@ function Card({
 }
 
 /**
- * The pocket atlas (M3), on every screen since the founder chose it for computers too (2026-12-14): the road strip, the carousel of eleven leaning cards
- * (swipe, drag, click a side card, or the arrow keys), the dots, the *Back to stop N* link when the person is away from
- * their stop, and the note's one button. It draws `from` (else `map.position`) first, on the server too, then moves to
+ * The pocket atlas (M3), on every screen since the founder chose it for computers too (2026-12-14): the title *Your
+ * journey*, the carousel of eleven leaning cards (swipe, drag, click a side card, or the arrow keys), the road strip
+ * under them, whose numbers turn the cards, and the note's one button. It draws `from` (else `map.position`) first, on the server too, then moves to
  * `map.position` on mount: the whole step forward, or a 240 ms cross-fade back and for less motion. `onSettled` is called once the map shows where the person
  * is. Needs `JOURNEY_FONT_CLASSES` (`journey-fonts.ts`) on an ancestor, and the art from the server: under
  * `WithJourneyCardsArt`, or as `art`.
@@ -865,6 +868,10 @@ function Atlas({ map, from, direction, onSettled, art }: JourneyViewProps & { re
       <p className={styles.srOnly}>
         {`${String(map.behind)} of ${String(JOURNEY_ROAD_STOPS)} stops behind you; ${whereWords}.`}
       </p>
+      {/* Above the cards since 2026-12-18 (#756, the founder's): the page's h1 says it to assistive technology. */}
+      <p className={styles.atlasTitle} data-atlas-title="" aria-hidden="true">
+        Your journey
+      </p>
       <div
         data-scroller=""
         className={styles.scroller}
@@ -913,25 +920,17 @@ function Atlas({ map, from, direction, onSettled, art }: JourneyViewProps & { re
           </ul>
         </div>
       </div>
-      <div className={styles.road}>
-        <svg className={styles.roadPaper} aria-hidden="true" focusable="false">
-          <rect width="100%" height="100%" filter={`url(#${prefix}paper-road)`} opacity=".55" />
-        </svg>
-        <p className={styles.roadTitle} aria-hidden="true">
-          Your journey
-        </p>
-        <div className={styles.stripRow}>
-          <div className={styles.stripBox}>
-            <Strip stage={initial} art={art} />
-            <StopButtons
-              stops={map.stops}
-              viewing={active}
-              onPick={(index) => {
-                engineRef.current?.scrollToCard(index);
-                setActive(index);
-              }}
-            />
-          </div>
+      <div className={styles.road} data-road-strip="">
+        <div className={styles.stripBox}>
+          <Strip stage={initial} art={art} />
+          <StopButtons
+            stops={map.stops}
+            viewing={active}
+            onPick={(index) => {
+              engineRef.current?.scrollToCard(index);
+              setActive(index);
+            }}
+          />
         </div>
       </div>
       <div className={styles.note}>

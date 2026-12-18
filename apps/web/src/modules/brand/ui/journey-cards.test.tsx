@@ -221,6 +221,32 @@ describe('the pocket atlas on a phone (#736)', () => {
     expect(arc.style.strokeDashoffset).toBe('50');
   });
 
+  it('marks the start with Xomoni’s X and its head dot, not an anchor, on the cards and on the strip (2026-12-18)', () => {
+    const { root } = cards(mapAt(T1));
+    // Two arms, each one curve (M and C only, so the stamp can turn them), and the dot in the colour of its look.
+    const arms = /^M[^A-Za-z]+C[^A-Za-z]+M[^A-Za-z]+C[^A-Za-z]+$/;
+    const looks: readonly (readonly [string, string, string])[] = [
+      ['[data-m="s"][data-stop="0"][data-look="done"]', '#F0C7B4', 'strip, sealed'],
+      ['[data-m="c"][data-stop="0"][data-look="done"]', '#F0C7B4', 'card, sealed'],
+      ['[data-m="c"][data-stop="0"][data-look="now"]', '#3D2918', 'card, here'],
+      ['[data-m="c"][data-stop="0"][data-look="ahead"]', '#3D2918', 'card, ahead'],
+    ];
+    for (const [selector, colour, where] of looks) {
+      const marks = root.querySelectorAll(selector);
+      expect(marks.length, where).toBeGreaterThan(0);
+      for (const mark of marks) {
+        const x = [...mark.querySelectorAll('path')].filter((p) => arms.test(p.getAttribute('d') ?? ''));
+        expect(x, where).toHaveLength(1);
+        expect(x[0], where).toHaveAttribute('stroke-linecap', 'round');
+        expect(mark.querySelectorAll(`circle[fill="${colour}"][stroke="none"]`), where).toHaveLength(1);
+        // The anchor's shank and stock were straight lines (V, H) and its ring an open circle: none of it is left.
+        for (const p of mark.querySelectorAll('path')) expect(p.getAttribute('d') ?? '', where).not.toMatch(/[VH]/);
+      }
+    }
+    // Every other stop keeps its number.
+    expect(root.querySelector('[data-m="s"][data-stop="1"][data-look="done"]')).toHaveTextContent('1');
+  });
+
   it('shows the book ready: every stop sealed, content help not open yet', () => {
     const { root, card } = cards(mapAt(BOOK, { complete: true }));
     for (let j = 0; j < 10; j++) expect(chip(card(j))).toBe('Done');

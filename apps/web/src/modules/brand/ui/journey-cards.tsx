@@ -78,8 +78,14 @@ const LAND = '#F1DFB2';
 const RED = '#8F2417';
 const GOLD = '#FDB022';
 const ARC = '#9C5B12';
-const ANCHOR = 'M0 -6.4V5.4M-3.4 -3.6H3.4M-5.8 1.6Q-5 6.4 0 6.4Q5 6.4 5.8 1.6';
-const STRIP_ANCHOR = 'M0 -5.2V4.4M-2.8 -2.9H2.8M-4.7 1.3Q-4.2 5.2 0 5.2Q4.2 5.2 4.7 1.3';
+// The start's mark (since 2026-12-18, the founder's, in place of the anchor): Xomoni's X, the logo's two arms turned 11°
+// and its head dot, drawn in line at the anchor's size and weight (the design library's round4 xmark). Only M and C, so
+// the stamp can scale and turn it through its geometry (`transformPath`).
+const X_ARMS = 'M-2.77 -5.24C-2.14 -0.8 3.73 3.03 2.77 8.23M5.09 -3.71C2.85 0.17 -4.03 1.52 -5.09 6.7';
+const X_DOT = { cx: '1.62', cy: '-6.83', r: '1.4' } as const;
+// The same on the road strip, .8125 of it, as the anchor was there (closer.seal at r = 10.5).
+const STRIP_X_ARMS = 'M-2.25 -4.26C-1.74 -0.65 3.03 2.46 2.25 6.69M4.14 -3.01C2.32 0.14 -3.27 1.24 -4.14 5.44';
+const STRIP_X_DOT = { cx: '1.32', cy: '-5.55', r: '1.14' } as const;
 const CHIP_WORDS: Readonly<Record<ChipLook, string>> = {
   done: JOURNEY_STATUS_LABELS.done,
   now: JOURNEY_STATUS_LABELS.here,
@@ -236,7 +242,10 @@ function StripMark({
         <path d={seal[1]} fill={RED} />
         <circle r="7.6" fill="none" stroke="#C35A47" strokeWidth="1" />
         {i === 0 ? (
-          <path d={STRIP_ANCHOR} stroke="#F0C7B4" strokeWidth="1.16" fill="none" />
+          <>
+            <path d={STRIP_X_ARMS} stroke="#F0C7B4" strokeWidth="1.16" strokeLinecap="round" fill="none" />
+            <circle {...STRIP_X_DOT} fill="#F0C7B4" stroke="none" />
+          </>
         ) : (
           <Num i={i} size="11" y="4" fill="#F3CDB9" />
         )}
@@ -260,13 +269,13 @@ function ChartMark({
   const [x, y] = G.stops[i] ?? [0, 0];
   const look = lookOf(stage, i);
   const att = { 'data-in': card, 'data-stop': i };
-  const anchor = (scale: string, stroke?: string) => (
-    <g transform={`scale(${scale})`} {...(stroke ? { stroke } : {})}>
-      <path d={ANCHOR} strokeWidth="1.5" />
-      <circle cx="0" cy="-7.6" r="1.8" strokeWidth="1.2" />
+  const xMark = (scale: string, colour?: string) => (
+    <g transform={`scale(${scale})`} {...(colour ? { stroke: colour } : {})}>
+      <path d={X_ARMS} strokeWidth="1.5" strokeLinecap="round" />
+      <circle {...X_DOT} fill={colour ?? INK} stroke="none" />
     </g>
   );
-  const num = (size: string, dy: string) => (i === 0 ? anchor('.9') : <Num i={i} size={size} y={dy} fill={INK} />);
+  const num = (size: string, dy: string) => (i === 0 ? xMark('.9') : <Num i={i} size={size} y={dy} fill={INK} />);
   return (
     <g transform={`translate(${String(x)} ${String(y)})`}>
       <circle data-ink="c" {...att} r="13" stroke={RED} strokeWidth="1.6" fill="none" style={{ strokeOpacity: 0 }} />
@@ -304,7 +313,7 @@ function ChartMark({
         <path d={seal[0]} fill={INK} stroke="none" opacity=".3" />
         <path d={seal[1]} fill={RED} stroke="none" />
         <circle r="8.6" stroke="#C35A47" strokeWidth="1.2" />
-        {i === 0 ? anchor('.82', '#F0C7B4') : <Num i={i} size="13" y="4.6" fill="#F3CDB9" />}
+        {i === 0 ? xMark('.82', '#F0C7B4') : <Num i={i} size="13" y="4.6" fill="#F3CDB9" />}
       </g>
     </g>
   );

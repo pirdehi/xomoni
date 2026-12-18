@@ -36,6 +36,27 @@ describe('the chart’s marks and measures (#736), generated from the approved b
     }
   });
 
+  it('marks the start with Xomoni’s X and its head dot in each look, not an anchor (2026-12-18)', () => {
+    const start = CHART_MARKS.seals[0]!;
+    const arms = /^M[^A-Za-z]+C[^A-Za-z]+M[^A-Za-z]+C[^A-Za-z]+$/;
+    for (const [look, colour] of [
+      [start.ahead, '#3D2918'],
+      [start.mark, '#3D2918'],
+      [start.done, '#F0C7B4'],
+    ] as const) {
+      const nodes = svgNodes(look);
+      const x = nodes.filter((n) => n.tag === 'path' && arms.test(n.attrs.d ?? ''));
+      expect(x).toHaveLength(1);
+      expect(x[0]?.attrs['stroke-linecap']).toBe('round');
+      const dots = nodes.filter((n) => n.tag === 'circle' && n.attrs.fill === colour && n.attrs.stroke === 'none');
+      expect(dots).toHaveLength(1);
+      for (const n of nodes) if (n.tag === 'path') expect(n.attrs.d ?? '').not.toMatch(/[VH]/);
+    }
+    // the other stops keep their numbers
+    const one = svgNodes(CHART_MARKS.seals[1]!.done).find((n) => n.tag === 'text');
+    expect(one?.text).toBe('1');
+  });
+
   it('measures the course in nine legs, quay 0 to quay 9, each further along', () => {
     expect(G.segments).toHaveLength(9);
     for (const segment of G.segments) expect(segment).toHaveLength(4);

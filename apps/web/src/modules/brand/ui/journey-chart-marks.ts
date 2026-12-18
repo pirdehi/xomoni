@@ -68,9 +68,13 @@ export const CHART_MARKS: {
           children: [
             {
               tag: 'path',
-              attrs: { d: 'M0-6.4V5.4M-3.4-3.6H3.4M-5.8 1.6Q-5 6.4 0 6.4Q5 6.4 5.8 1.6', 'stroke-width': '1.5' },
+              attrs: {
+                d: 'M-2.8-5.2C-2.1-0.8 3.7 3 2.8 8.2M5.1-3.7C2.9 0.2-4 1.5-5.1 6.7',
+                'stroke-width': '1.5',
+                'stroke-linecap': 'round',
+              },
             },
-            { tag: 'circle', attrs: { cx: '0', cy: '-7.6', r: '1.8', 'stroke-width': '1.2' } },
+            { tag: 'circle', attrs: { cx: '1.62', cy: '-6.83', r: '1.4', fill: '#3D2918', stroke: 'none' } },
           ],
         },
       ],
@@ -85,9 +89,13 @@ export const CHART_MARKS: {
           children: [
             {
               tag: 'path',
-              attrs: { d: 'M0-6.4V5.4M-3.4-3.6H3.4M-5.8 1.6Q-5 6.4 0 6.4Q5 6.4 5.8 1.6', 'stroke-width': '1.5' },
+              attrs: {
+                d: 'M-2.8-5.2C-2.1-0.8 3.7 3 2.8 8.2M5.1-3.7C2.9 0.2-4 1.5-5.1 6.7',
+                'stroke-width': '1.5',
+                'stroke-linecap': 'round',
+              },
             },
-            { tag: 'circle', attrs: { cx: '0', cy: '-7.6', r: '1.8', 'stroke-width': '1.2' } },
+            { tag: 'circle', attrs: { cx: '1.62', cy: '-6.83', r: '1.4', fill: '#3D2918', stroke: 'none' } },
           ],
         },
       ],
@@ -116,9 +124,13 @@ export const CHART_MARKS: {
           children: [
             {
               tag: 'path',
-              attrs: { d: 'M0-6.4V5.4M-3.4-3.6H3.4M-5.8 1.6Q-5 6.4 0 6.4Q5 6.4 5.8 1.6', 'stroke-width': '1.5' },
+              attrs: {
+                d: 'M-2.8-5.2C-2.1-0.8 3.7 3 2.8 8.2M5.1-3.7C2.9 0.2-4 1.5-5.1 6.7',
+                'stroke-width': '1.5',
+                'stroke-linecap': 'round',
+              },
             },
-            { tag: 'circle', attrs: { cx: '0', cy: '-7.6', r: '1.8', 'stroke-width': '1.2' } },
+            { tag: 'circle', attrs: { cx: '1.62', cy: '-6.83', r: '1.4', fill: '#F0C7B4', stroke: 'none' } },
           ],
         },
       ],

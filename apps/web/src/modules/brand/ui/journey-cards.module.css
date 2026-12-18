@@ -1,10 +1,12 @@
 /*
   Your journey on a phone (#736), M3, the pocket atlas, as the founder approved the board on 2026-12-14 (the design
   library's journey/project/Final-Phone.dc.html, 390 px wide), as the founder rearranged it on 2026-12-17 and
-  2026-12-18 (#756): the title, the carousel of eleven leaning cards (a scroller that snaps a card to the middle; the
-  cards stand on a track as wide as the scroller plus ten pitches, placed in container units so the middle is the
-  middle at any width), the road strip under them on the page's own ground, with no box, and the note's one button. Sizes, colours and fonts are the board's: Onest for the page's words, IM Fell
-  English and its small capitals for the atlas's. The motion (`journey-cards-motion.ts`) writes the inline styles.
+  2026-12-18 (#756, #758): the title, the carousel of eleven leaning cards (a scroller that snaps a card to the middle;
+  the cards stand on a track as wide as the scroller plus ten pitches, placed in container units so the middle is the
+  middle at any width), the road strip under them on the page's own ground, with no box, its stops twice the board's
+  size and sliding sideways where the page is narrower, and the note's one button. Sizes, colours and fonts are the
+  board's: Onest for the page's words, IM Fell English and its small capitals for the atlas's. The motion
+  (`journey-cards-motion.ts`) writes the inline styles.
 */
 .root {
   position: relative;
@@ -67,19 +69,48 @@
 }
 
 /* ---------------------------------------------------------------- the road strip, under the cards (2026-12-17) */
-/* On the page's own ground since 2026-12-18 (#756): no frame and no paper behind it. */
+/*
+  On the page's own ground since 2026-12-18 (#756): no frame and no paper behind it. Its stops twice the board's size
+  since #758 (636 px, `--journey-strip-w`, set by the component): as wide as the strip where the page's column has room,
+  wider than the atlas's 520 px on a computer, and centred under it; else the column's width, edge to edge like the
+  cards (the bleed), sliding sideways, with the stop of the card shown kept in the middle by the component. The column
+  is the container (`journey-layouts.tsx`).
+*/
 .road {
+  --journey-road-w: min(var(--journey-strip-w, 636px), calc(100cqw + 2 * var(--journey-cards-bleed, 12px)));
+
   position: relative;
-  display: flex;
-  justify-content: center;
-  margin-top: 8px;
+  width: var(--journey-road-w);
+  margin: 8px calc((100% - var(--journey-road-w)) / 2) 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
-/* The strip and its stops' buttons, laid over the marks in percent of its width. */
+.road::-webkit-scrollbar {
+  display: none;
+}
+
+/* The side with stops beyond it fades, to say there is more. */
+.road[data-more-start] {
+  mask-image: linear-gradient(to right, transparent, #000 32px);
+}
+
+.road[data-more-end] {
+  mask-image: linear-gradient(to left, transparent, #000 32px);
+}
+
+.road[data-more-start][data-more-end] {
+  mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+}
+
+/* The strip and its stops' buttons, laid over the marks in percent of its size; centred when the road is wider. */
 .stripBox {
   position: relative;
-  width: 100%;
-  max-width: 366px;
+  width: var(--journey-strip-w, 636px);
+  margin-inline: auto;
 }
 
 .stopButtons {
@@ -87,12 +118,12 @@
   inset: 0;
 }
 
-/* The number's own circle, as a 28 px target; the stop's mark under it shows what it is. */
+/* The number's own circle, as a 44 px target since #758 (the disc is 42 px); the stop's mark under it shows what it is.
+   Its line (`top`) comes from the component. */
 .stopButton {
   position: absolute;
-  top: 37%;
-  width: 28px;
-  height: 28px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -113,11 +144,9 @@
     0 0 0 4px #161b3d;
 }
 
-/* 366 px as drawn; narrower on a 360 px phone, where the box is 336 px. */
 .strip {
   display: block;
   width: 100%;
-  max-width: 366px;
   height: auto;
   overflow: visible;
 }

@@ -14,6 +14,9 @@ import { JourneyWholeMap } from './journey-whole-map';
 
 const useStyles = makeStyles({
   layouts: { display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: tokens.spacingVerticalM },
+  // The page's column as a container: the atlas's strip is as wide as it allows, wider than the atlas itself on a
+  // computer, and slides sideways where it is narrower than the strip (#758).
+  cards: { containerType: 'inline-size' },
 });
 
 /**
@@ -34,7 +37,7 @@ export function JourneyLayouts({
   const settled = useCallback(() => rememberJourney(position), [position]);
   return (
     <div className={s.layouts}>
-      <div data-journey-layout="cards">
+      <div className={s.cards} data-journey-layout="cards">
         <JourneyCards map={map} from={from} direction={direction} onSettled={settled} />
       </div>
       <JourneyWholeMap map={map} />

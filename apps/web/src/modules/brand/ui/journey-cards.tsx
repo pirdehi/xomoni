@@ -3,19 +3,22 @@
 // journey/project/Final-Phone.dc.html), as they rearranged it on 2026-12-17 and 2026-12-18: the title *Your journey*;
 // a carousel of eleven leaning parchment cards (one page of the chart per stop) that swipes, drags and answers the arrow
 // keys, the traveller on his card; under it the road strip of numbered stops on the page's own ground, no box, each a
-// button that turns the carousel to its card (no count, no traveller, no dots or back link: the numbers do that); red
-// seals on the stops done; and the note's one button under them. Every look a stage can have is drawn here, for the
-// position the map is first drawn at (`from`, else where the person is); `journey-cards-motion.ts` moves it to where
-// the person is, as the design library's round4/MOTION.md says. The chart's art comes from the server
+// button that turns the carousel to its card (no count, no traveller, no dots or back link: the numbers do that), twice
+// the board's size since #758 and sliding sideways where the page is narrower than it, the stop of the card shown kept
+// in the middle; red seals on the stops done; and the note's one button under them. Every look a stage can have is
+// drawn here, for the position the map is first drawn at (`from`, else where the person is); `journey-cards-motion.ts`
+// moves it to where the person is, as the design library's round4/MOTION.md says. The chart's art comes from the server
 // (`WithJourneyCardsArt` in `journey-cards-server.tsx`), so it never ships in this component's bundle.
 import Link from 'next/link';
 import {
+  type CSSProperties,
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useId,
   useLayoutEffect,
   useMemo,
@@ -197,7 +200,7 @@ function StripMark({
   const look = lookOf(stage, i);
   const num = (fill: string) => (i === 0 ? null : <Num i={i} size="11" y="4" fill={fill} />);
   return (
-    <g transform={`translate(${String(x)} ${String(G.strip.y)})`}>
+    <g transform={`translate(${String(x)} ${String(STRIP.y)})`}>
       <circle
         data-ink="s"
         data-stop={i}
@@ -324,8 +327,31 @@ function Traveller({ figure }: { readonly figure: readonly SvgNode[] }) {
   return <SvgTree nodes={figure} />;
 }
 
-/** The part of the strip drawn: its stops and their names, without the room above them the traveller once stood in. */
-const STRIP_VIEW = { y: 30, h: 54 } as const;
+/**
+ * The strip's own layout since 2026-12-18 (#758, the founder's: each stop twice the size, easier to tap and to see), in
+ * place of the board's (`G.strip`, which the motion's traveller numbers keep). In the board's units, drawn at `scale`
+ * px each: discs of 21 units (42 px), 27 units (54 px) apart, so every number is a 44 px target with room between; the
+ * ring of the card shown (15.5 + .8) and the glow of the stop now (16.3) stop short of the next disc (27 − 10.5). The
+ * first and last stops 24 units in, so that ring keeps 15 px from the screen's edge on a phone, where the strip runs
+ * edge to edge. The view is the stops and their names: 318 × 46 units, 636 × 92 px.
+ */
+const STRIP = { scale: 2, x0: 24, dx: 27, y: 50, w: 318, view: { y: 32, h: 46 } } as const;
+/** Each stop's x on the strip, in units. */
+const STRIP_XS: readonly number[] = Array.from({ length: 11 }, (_, k) => STRIP.x0 + k * STRIP.dx);
+/** The strip's size on the page, px. */
+const STRIP_PX = { w: STRIP.w * STRIP.scale, h: STRIP.view.h * STRIP.scale } as const;
+/** Where a stop's centre is on the strip, px from its left edge. */
+export function stripStopPx(index: number): number {
+  return (STRIP_XS[index] ?? 0) * STRIP.scale;
+}
+/**
+ * How far to scroll a strip `view` px wide, holding `content` px, so that `index`'s stop is in the middle: never before
+ * the start or past the end, and 0 when the whole strip shows.
+ */
+export function stripScrollFor(index: number, view: number, content: number): number {
+  const max = Math.max(0, content - view);
+  return Math.round(Math.min(max, Math.max(0, stripStopPx(index) - view / 2)));
+}
 
 /**
  * The road strip under the cards (since 2026-12-17, the founder's): eleven stops and the red road through the sealed
@@ -334,17 +360,18 @@ const STRIP_VIEW = { y: 30, h: 54 } as const;
  * road, its words and the ring of the card shown carry the classes the dark theme turns light.
  */
 function Strip({ stage, art }: { readonly stage: CardsStage; readonly art: JourneyCardsArt }) {
-  const xs = G.strip.xs;
-  const y = G.strip.y;
-  const x9 = xs[9];
-  const x10 = xs[10];
-  const road = `M${String(xs[0])} ${String(y)}H${String(x9)}`;
+  const xs = STRIP_XS;
+  const y = STRIP.y;
+  const x0 = xs[0] ?? 0;
+  const x9 = xs[9] ?? 0;
+  const x10 = xs[10] ?? 0;
+  const road = `M${String(x0)} ${String(y)}H${String(x9)}`;
   return (
     <svg
       className={styles.strip}
-      viewBox={`0 ${String(STRIP_VIEW.y)} ${String(G.strip.w)} ${String(STRIP_VIEW.h)}`}
-      width={G.strip.w}
-      height={STRIP_VIEW.h}
+      viewBox={`0 ${String(STRIP.view.y)} ${String(STRIP.w)} ${String(STRIP.view.h)}`}
+      width={STRIP_PX.w}
+      height={STRIP_PX.h}
       aria-hidden="true"
       focusable="false"
     >
@@ -403,16 +430,17 @@ function Strip({ stage, art }: { readonly stage: CardsStage; readonly art: Journ
           10
         </text>
       </g>
-      <text className={`${styles.fellSc} ${styles.stripWords}`} x={xs[0] - 12} y={y + 27} fontSize="11" fill={INK}>
+      {/* The names under the ends at 16 px, not twice the board's 11: the stops are what grew. */}
+      <text className={`${styles.fellSc} ${styles.stripWords}`} x={x0 - 10.5} y={y + 24} fontSize="8" fill={INK}>
         Start
       </text>
       <text
         className={`${styles.fell} ${styles.stripWords}`}
-        x={x10 + 12}
-        y={y + 27}
+        x={x10 + 10.5}
+        y={y + 24}
         textAnchor="end"
         fontStyle="italic"
-        fontSize="11.5"
+        fontSize="8.4"
         fill={INK}
         opacity=".85"
       >
@@ -424,9 +452,12 @@ function Strip({ stage, art }: { readonly stage: CardsStage; readonly art: Journ
 
 /**
  * A button over each stop of the strip, each turning the carousel to its card: the founder asked on 2026-12-17 that the
- * numbers themselves switch the cards. Placed in percent of the strip's width, so they follow it at any size; 28 px
- * targets, the numbers 33 px apart.
+ * numbers themselves switch the cards. Placed in percent of the strip's size; 44 px targets, the numbers 54 px apart
+ * since #758 (28 px and 33 px before).
  */
+/** The stops' line, in percent of the strip's height. */
+const BUTTON_TOP = `${(((STRIP.y - STRIP.view.y) / STRIP.view.h) * 100).toFixed(3)}%`;
+
 function StopButtons({
   stops,
   viewing,
@@ -439,13 +470,13 @@ function StopButtons({
   return (
     <div className={styles.stopButtons}>
       {stops.map((stop) => {
-        const x = G.strip.xs[stop.index] ?? 0;
+        const x = STRIP_XS[stop.index] ?? 0;
         return (
           <button
             key={stop.index}
             type="button"
             className={styles.stopButton}
-            style={{ left: `${((x / G.strip.w) * 100).toFixed(3)}%` }}
+            style={{ left: `${((x / STRIP.w) * 100).toFixed(3)}%`, top: BUTTON_TOP }}
             aria-label={`${stop.label}: ${stop.short}, ${CHIP_WORDS[chipFor(stop)]}`}
             aria-current={stop.index === viewing ? 'true' : undefined}
             data-stop-button={stop.index}
@@ -727,6 +758,16 @@ function Card({
 }
 
 /**
+ * Marks the sides of the sliding strip that have stops beyond them (`data-more-start`, `data-more-end`), which its CSS
+ * fades: none when the whole strip shows.
+ */
+function markRoadEdges(road: HTMLElement): void {
+  const max = road.scrollWidth - road.clientWidth;
+  road.toggleAttribute('data-more-start', max > 1 && road.scrollLeft > 1);
+  road.toggleAttribute('data-more-end', max > 1 && road.scrollLeft < max - 1);
+}
+
+/**
  * The pocket atlas (M3), on every screen since the founder chose it for computers too (2026-12-14): the title *Your
  * journey*, the carousel of eleven leaning cards (swipe, drag, click a side card, or the arrow keys), the road strip
  * under them, whose numbers turn the cards, and the note's one button. It draws `from` (else `map.position`) first, on the server too, then moves to
@@ -749,6 +790,8 @@ function Atlas({ map, from, direction, onSettled, art }: JourneyViewProps & { re
   const [initial] = useState(() => stageOf(from ?? map.position));
   const [active, setActive] = useState(initial.at);
   const rootRef = useRef<HTMLElement>(null);
+  const roadRef = useRef<HTMLDivElement>(null);
+  const roadMovedRef = useRef(false);
   const engineRef = useRef<CardsMotion | null>(null);
   const shownRef = useRef<CardsStage>(initial);
   const firstRef = useRef(true);
@@ -805,6 +848,31 @@ function Atlas({ map, from, direction, onSettled, art }: JourneyViewProps & { re
       engineRef.current = null;
     };
   }, [targetKey]);
+
+  // The strip follows the card shown (#758): where the page is narrower than the strip (a phone), its stop comes to the
+  // middle, at once on the first render and smoothly after, unless the person asked for less motion.
+  useLayoutEffect(() => {
+    const road = roadRef.current;
+    if (!road) return;
+    const left = stripScrollFor(active, road.clientWidth, road.scrollWidth);
+    const reduced = typeof window.matchMedia === 'function' && window.matchMedia(REDUCED_MOTION_QUERY).matches;
+    const smooth = roadMovedRef.current && !reduced;
+    roadMovedRef.current = true;
+    if (typeof road.scrollTo === 'function') road.scrollTo({ left, behavior: smooth ? 'smooth' : 'auto' });
+    else road.scrollLeft = left;
+    markRoadEdges(road);
+  }, [active]);
+
+  useEffect(() => {
+    const onResize = () => {
+      const road = roadRef.current;
+      if (!road) return;
+      road.scrollLeft = stripScrollFor(active, road.clientWidth, road.scrollWidth);
+      markRoadEdges(road);
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [active]);
 
   const focusCard = useCallback((j: number) => {
     const card = rootRef.current?.querySelector<HTMLElement>(`[data-card="${String(j)}"]`);
@@ -920,7 +988,13 @@ function Atlas({ map, from, direction, onSettled, art }: JourneyViewProps & { re
           </ul>
         </div>
       </div>
-      <div className={styles.road} data-road-strip="">
+      <div
+        ref={roadRef}
+        className={styles.road}
+        data-road-strip=""
+        style={{ '--journey-strip-w': `${String(STRIP_PX.w)}px` } as CSSProperties}
+        onScroll={(e) => markRoadEdges(e.currentTarget)}
+      >
         <div className={styles.stripBox}>
           <Strip stage={initial} art={art} />
           <StopButtons

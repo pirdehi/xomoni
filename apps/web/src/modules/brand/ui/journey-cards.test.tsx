@@ -5,7 +5,7 @@ import { hydrateRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { svgNodes } from '@/modules/landing/domain/svg-tree';
 import { JOURNEY_STATUS_LABELS, type JourneyMap, type JourneyPosition, type JourneyStop } from '../domain/journey-map';
-import { JourneyCards, JourneyCardsArtProvider, readyArt } from './journey-cards';
+import { JourneyCards, JourneyCardsArtProvider, readyArt, stripScrollFor, stripStopPx } from './journey-cards';
 import { JOURNEY_CARDS_ART } from './journey-cards-art';
 import { CARDS_GEOMETRY as G, type JourneyCardsArt } from './journey-cards-geometry';
 import { JOURNEY_WIDE_QUERY, REDUCED_MOTION_QUERY } from './journey-view';
@@ -326,6 +326,85 @@ describe('the pocket atlas on a phone (#736)', () => {
     expect(road).not.toHaveTextContent('Your journey');
     // The parchment cards keep their paper.
     expect(root.querySelector('[filter*="paper-card"]')).not.toBeNull();
+  });
+
+  it('draws each stop twice the board’s size: 42 px discs, 54 px apart, each a 44 px target (2026-12-18, #758)', () => {
+    media.reduced = true;
+    const { root } = cards(mapAt(T2));
+    const strip = root.querySelector<SVGSVGElement>('[data-road-strip] svg')!;
+    // 318 units drawn at 636 px: two px a unit.
+    expect(strip.getAttribute('viewBox')).toBe('0 32 318 46');
+    expect(strip.getAttribute('width')).toBe('636');
+    expect(strip.getAttribute('height')).toBe('92');
+    // A disc is 10.5 units, so 21 px: 42 px across.
+    expect(root.querySelector('[data-m="s"][data-stop="4"][data-look="ahead"] circle')).toHaveAttribute('r', '10.5');
+    // The stops 27 units apart, 54 px, so 44 px targets never touch; the first and last 48 px in, so the ring of the
+    // card shown (16.3 units, 33 px) keeps 15 px from a phone's edge.
+    for (let k = 1; k < 11; k++) expect(stripStopPx(k) - stripStopPx(k - 1)).toBe(54);
+    expect(stripStopPx(0)).toBe(48);
+    expect(636 - stripStopPx(10)).toBe(48);
+    // Each button over its stop, on the stops' line.
+    const buttons = [...root.querySelectorAll<HTMLButtonElement>('[data-stop-button]')];
+    buttons.forEach((button, k) => {
+      expect(parseFloat(button.style.left) * 6.36).toBeCloseTo(stripStopPx(k), 1);
+      expect(parseFloat(button.style.top)).toBeCloseTo((18 / 46) * 100, 2);
+    });
+  });
+
+  it('scrolls a narrow strip so the stop asked for is in the middle, never past its ends (#758)', () => {
+    // A 390 px phone: the strip's 636 px slide.
+    expect(stripScrollFor(0, 390, 636)).toBe(0);
+    expect(stripScrollFor(2, 390, 636)).toBe(0);
+    expect(stripScrollFor(5, 390, 636)).toBe(stripStopPx(5) - 195);
+    expect(stripScrollFor(10, 390, 636)).toBe(246);
+    // A 360 px phone, edge to edge.
+    expect(stripScrollFor(10, 360, 636)).toBe(276);
+    // A computer: the whole strip shows, so it never scrolls.
+    expect(stripScrollFor(10, 636, 636)).toBe(0);
+    expect(stripScrollFor(7, 900, 636)).toBe(0);
+  });
+
+  it('keeps the stop of the card shown in the middle of the strip on a phone, and fades the side with more (#758)', async () => {
+    media.reduced = true;
+    const { root, scroller } = cards(mapAt(T2));
+    const road = root.querySelector<HTMLElement>('[data-road-strip]')!;
+    // What a 390 px phone lays out: the road 390 px wide, holding the 636 px strip.
+    Object.defineProperty(road, 'clientWidth', { configurable: true, value: 390 });
+    Object.defineProperty(road, 'scrollWidth', { configurable: true, value: 636 });
+    const buttons = [...root.querySelectorAll<HTMLButtonElement>('[data-stop-button]')];
+
+    // A number tapped: its stop comes to the middle.
+    fireEvent.click(buttons[6]!);
+    expect(road.scrollLeft).toBe(stripStopPx(6) - 195);
+    expect(road).toHaveAttribute('data-more-start');
+    expect(road).toHaveAttribute('data-more-end');
+
+    // The cards turned with the keys: the strip follows.
+    fireEvent.keyDown(scroller, { key: 'End' });
+    expect(road.scrollLeft).toBe(246);
+    expect(road).toHaveAttribute('data-more-start');
+    expect(road).not.toHaveAttribute('data-more-end');
+
+    fireEvent.click(buttons[0]!);
+    expect(road.scrollLeft).toBe(0);
+    expect(road).not.toHaveAttribute('data-more-start');
+    expect(road).toHaveAttribute('data-more-end');
+
+    // The person slides the strip by hand: the fades follow, the cards stay.
+    road.scrollLeft = 100;
+    fireEvent.scroll(road);
+    expect(road).toHaveAttribute('data-more-start');
+    expect(road).toHaveAttribute('data-more-end');
+    expect(buttons[0]).toHaveAttribute('aria-current', 'true');
+
+    // Turned to a computer's width, the whole strip shows: no scroll, no fade.
+    Object.defineProperty(road, 'clientWidth', { configurable: true, value: 636 });
+    await act(async () => {
+      window.dispatchEvent(new Event('resize'));
+    });
+    expect(road.scrollLeft).toBe(0);
+    expect(road).not.toHaveAttribute('data-more-start');
+    expect(road).not.toHaveAttribute('data-more-end');
   });
 
   it('moves card by card with the arrow keys, Home and End, and the focus goes with it', () => {

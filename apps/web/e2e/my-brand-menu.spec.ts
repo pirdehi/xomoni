@@ -132,12 +132,11 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
       'Nothing posted without your approval',
     );
     await expect(place(page, /^Calendar/)).toHaveAttribute('aria-current', 'page');
-    // The coach's page made way for Xomoni (#748): Ask Xomoni opens its window on the journey, and the address drops
-    // the parameter that opened it.
-    await page.getByRole('region', { name: 'Until then' }).getByRole('link', { name: 'Ask Xomoni' }).click();
+    // The coach's page made way for Xomoni (#748): Ask Xomoni opens its window over Calendar, which stays current.
+    await page.getByRole('region', { name: 'Until then' }).getByRole('button', { name: 'Ask Xomoni' }).click();
     await expect(page.getByRole('dialog', { name: 'Xomoni' })).toBeVisible();
-    await expect(page).toHaveURL(/\/brand$/);
-    await expect(place(page, 'Journey')).toHaveAttribute('aria-current', 'page');
+    await expect(page).toHaveURL(/\/brand\/calendar$/);
+    await expect(place(page, /^Calendar/)).toHaveAttribute('aria-current', 'page');
   });
 
   test('S630-04 Content says what it will hold, and leads to X’s Content in My Channels, a place of its own', async ({

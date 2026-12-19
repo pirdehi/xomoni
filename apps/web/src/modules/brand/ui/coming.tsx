@@ -8,6 +8,7 @@ import type { ComingChannelId, ComingPageId } from '../domain/menu';
 import { BRAND_ROUTES } from '../domain/routes';
 import { useBrandStyles } from './brand-page';
 import { COMING_LABEL, SOON_LABEL } from './menu-entry';
+import { AskXomoniButton } from './xomoni';
 
 /** A coming place's words: its title, what it is, what it will hold, and the ways to what there is today. */
 export interface ComingPage {
@@ -145,16 +146,24 @@ export function ComingPlace({ place }: { place: ComingPageId }) {
           Until then
         </h2>
         <div className={s.row}>
-          {page.today.map((link, index) => (
-            <ButtonLink
-              key={link.href}
-              href={link.href}
-              appearance={index === 0 ? 'primary' : 'secondary'}
-              className={mergeClasses(own.touch, own.wrap)}
-            >
-              {link.label}
-            </ButtonLink>
-          ))}
+          {page.today.map((link, index) =>
+            // Xomoni's way opens its window where the person is (#748): a link to `?xomoni=open` from a brand page
+            // moves inside the same layout, whose window reads the address only as it first loads, so it stayed shut.
+            link.href === BRAND_ROUTES.xomoni ? (
+              <AskXomoniButton key={link.href} className={mergeClasses(own.touch, own.wrap)}>
+                {link.label}
+              </AskXomoniButton>
+            ) : (
+              <ButtonLink
+                key={link.href}
+                href={link.href}
+                appearance={index === 0 ? 'primary' : 'secondary'}
+                className={mergeClasses(own.touch, own.wrap)}
+              >
+                {link.label}
+              </ButtonLink>
+            ),
+          )}
         </div>
       </section>
     </>

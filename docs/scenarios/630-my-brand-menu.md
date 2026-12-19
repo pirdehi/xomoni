@@ -63,7 +63,8 @@ npm run test:e2e -w @xomoni/web -- --grep @task-630
 - When they open Calendar from the menu
 - Then the page says Calendar, Coming, that it isn't open yet and holds nothing, and lists what it will hold, nothing
   posted without their approval among it
-- And Calendar is marked current, and Ask Xomoni, under Until then, opens Xomoni's window on the journey (#748)
+- And Calendar is marked current, and Ask Xomoni, under Until then, opens Xomoni's window over Calendar, which
+  stays current (#748)
 - Test: apps/web/e2e/my-brand-menu.spec.ts
 
 ## S630-04 · happy

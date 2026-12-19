@@ -8,9 +8,11 @@ import { apiSignIn } from './two-factor';
 import { BRAND_CONSENT_VERSION } from '../../src/modules/brand/domain/start';
 
 /**
- * The brand coach (#546) on the local stack. The site runs with the fake AI (`BRAND_AI_FAKE=1`), whose guardrail
- * classifies a question by its words (a recipe, code or "ignore your instructions" is out; a question about the brand,
- * results, audience, voice, bio or headline is in) and plays a failure for a marker in the question
+ * The brand coach (#546) on the local stack, in Xomoni's window since #748: the round button at the bottom right of
+ * every brand page opens it, on a new chat, beside the list of the person's chats (behind *Your chats* on a phone);
+ * `/brand/coach` sends to Your journey with it open. The site runs with the fake AI (`BRAND_AI_FAKE=1`), whose
+ * guardrail classifies a question by its words (a recipe, code or "ignore your instructions" is out; a question about
+ * the brand, results, audience, voice, bio or headline is in) and plays a failure for a marker in the question
  * (`[[fake-ai:429]]`, …, `modules/brand-ai/README.md`). The coach's prompts and the fixed refusal are the synthetic
  * seed's, written by `seedBrandPrompts`. A person gets as far as a test needs through the database's own functions,
  * as themselves.
@@ -102,21 +104,66 @@ export async function refusalCopy(): Promise<string> {
   return body;
 }
 
-/** The coach's question box. */
-export const questionBox = (page: Page) => page.getByRole('textbox', { name: 'Your question' });
+/** The person's chats with Xomoni (#748), newest first, read with the service-role key. */
+export async function chatsOf(userId: string): Promise<{ id: string; title: string }[]> {
+  return read(`brand_coach_conversations?user_id=eq.${userId}&select=id,title&order=updated_at.desc,id.desc`);
+}
 
-/** The coach's Ask button. */
-export const askButton = (page: Page) => page.getByRole('button', { name: /^(Ask|Asking…)$/ });
+/** The chat each of the person's coach messages is in, in the messages' order, read with the service-role key. */
+export async function messageChatsOf(userId: string): Promise<(string | null)[]> {
+  const rows = await read<{ conversation_id: string | null }[]>(
+    `brand_coach_messages?user_id=eq.${userId}&select=conversation_id&order=created_at.asc,id.asc`,
+  );
+  return rows.map((row) => row.conversation_id);
+}
 
-/** The conversation's messages, in order. */
-export const messages = (page: Page): Locator =>
-  page.getByRole('region', { name: 'Your conversation' }).locator('li[data-kind]');
+/** Xomoni's window (#748), where the coach's conversation is since its page went: a dialog named by its title. */
+export const xomoniWindow = (page: Page): Locator => page.getByRole('dialog', { name: 'Xomoni', exact: true });
 
-/** Opens the coach and waits until the question box takes typing. */
+/**
+ * Xomoni's round button at the bottom right (named Ask Xomoni), which opens and closes the window. Found by its own
+ * mark, as Your journey can show a button of the same name that only opens the window.
+ */
+export const xomoniLauncher = (page: Page): Locator => page.locator('button[data-xomoni-launcher]');
+
+/**
+ * The window's list of the person's chats, under *New chat*: beside the chat on a computer, behind the *Your chats*
+ * button on a phone.
+ */
+export const chatList = (page: Page): Locator => xomoniWindow(page).getByRole('navigation', { name: 'Your chats' });
+
+/** The question box of the chat the window shows. */
+export const questionBox = (page: Page): Locator => xomoniWindow(page).getByRole('textbox', { name: 'Your question' });
+
+/** The Ask button of the chat the window shows. */
+export const askButton = (page: Page): Locator => xomoniWindow(page).getByRole('button', { name: /^(Ask|Asking…)$/ });
+
+/** The messages of the chat the window shows, in order. */
+export const messages = (page: Page): Locator => xomoniWindow(page).locator('li[data-kind]');
+
+/**
+ * Opens Xomoni's window through the brand coach's old address: `/brand/coach` sends the person to Your journey with
+ * the window open (`?xomoni=open`), on a new chat. Waits until its question box takes typing.
+ */
 export async function openCoach(page: Page): Promise<void> {
   await page.goto('/brand/coach');
-  await expect(page.getByRole('heading', { level: 1, name: 'Your brand coach' })).toBeVisible();
+  await expect(xomoniWindow(page)).toBeVisible();
+  await expect(questionBox(page)).toBeVisible();
   await hydrated(questionBox(page));
+}
+
+/** Opens the window from its round button on the page as it is, on a new chat, and waits until its box takes typing. */
+export async function openXomoni(page: Page): Promise<void> {
+  await (await hydrated(xomoniLauncher(page))).click();
+  await expect(xomoniWindow(page)).toBeVisible();
+  await expect(questionBox(page)).toBeVisible();
+  await hydrated(questionBox(page));
+}
+
+/** Opens the person's chat titled `title` from the window's list, and waits until its messages show. */
+export async function openChat(page: Page, title: string): Promise<void> {
+  await chatList(page).getByRole('button', { name: title, exact: true }).click();
+  await expect(xomoniWindow(page).getByRole('list', { name: `Messages of ${title}`, exact: true })).toBeVisible();
 }
 
 /** Types `question` into the box and presses Ask. */

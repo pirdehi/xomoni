@@ -160,9 +160,10 @@ test.describe('Brand Book and the sign-up journey (#544)', { tag: ['@task-544'] 
     const response = await page.goto('/brand/nothing-here');
     expect(response?.status()).toBe(404);
     await expect(notFoundText(page)).toBeVisible();
-    // My brand's places are tabs on a phone, and the sidebar's My brand group on a computer (#565, #630).
+    // My brand's places are tabs on a phone, and the sidebar's My brand group on a computer (#565, #630). The journey
+    // shows no tabs on a phone (its map comes first, #736), so a page of My brand's own shows them.
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/brand');
+    await page.goto('/brand/calendar');
     const tabs = page.getByRole('navigation', { name: 'My brand' });
     await expect(tabs.getByRole('listitem')).toHaveCount(brandMenu().places.length);
     if (!BUILT_PAGES.book) await expect(tabs.getByRole('link', { name: /Brand Book/ })).toHaveCount(0);
@@ -422,9 +423,10 @@ test.describe('Brand Book and the sign-up journey (#544)', { tag: ['@task-544'] 
       await expect(bar.getByRole('link').first()).toHaveText('Journey');
       await expect(bar.getByRole('link', { name: 'Journey' })).toHaveAttribute('href', '/brand');
       await bar.getByRole('button', { name: 'More' }).tap();
-      // The bar holds Roadmap, Brand Book, Discovery and Analysis, so More starts with the brand coach (#630).
+      // The bar holds Journey, Brand Book, Discovery and Analysis, so More starts with Calendar (#630; the brand coach
+      // left the menu for Xomoni, #748).
       const first = page.getByRole('menuitem').first();
-      await expect(first).toHaveText('Brand coach');
+      await expect(first).toHaveText(/^Calendar/);
       await page.keyboard.press('Escape');
       // Tapped towards its right edge (a fifth of the bar, 78 px wide): in a local dev build, Next.js's own indicator
       // covers the bar's left corner.

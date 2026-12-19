@@ -33,6 +33,12 @@ const LINKS = [
 /** The drawer's site links, the same for a visitor and a signed-in person: the services, then the main menu's. */
 const MENU = [...SERVICES, ...LINKS] as const;
 
+/**
+ * Where a signed-in person's Dashboard leads (#736): home through the landing, which decides on the server (Your
+ * journey while the brand book is on, the dashboard otherwise).
+ */
+const HOME_LANDING = '/auth/landing?from=sign-in';
+
 /** What left the header for the footer with #687. */
 const MOVED = ['GitHub', 'Install', 'Privacy'] as const;
 
@@ -367,7 +373,7 @@ test.describe('xomoni.com on a phone', { tag: ['@task-242'] }, () => {
     await expect(avatarLink(page)).toBeVisible();
     await openMenu(page);
     expect(await drawerSiteLinks(page)).toEqual(MENU.map(([name, href]) => [name, href]));
-    await expect(drawerLink(page, 'Dashboard')).toHaveAttribute('href', '/dashboard');
+    await expect(drawerLink(page, 'Dashboard')).toHaveAttribute('href', HOME_LANDING);
     await drawerLink(page, 'Resources').click();
     await expect(page).toHaveURL(/\/resources$/);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -471,7 +477,7 @@ test.describe('xomoni.com on a phone', { tag: ['@task-242'] }, () => {
     await expect(createAccount(page)).toHaveCount(0);
     await openMenu(page);
     const menuLinks = await drawerLinks(page);
-    expect(menuLinks).toEqual([...MENU.map(([name, href]) => [name, href]), ['Dashboard', '/dashboard']]);
+    expect(menuLinks).toEqual([...MENU.map(([name, href]) => [name, href]), ['Dashboard', HOME_LANDING]]);
     await expect(drawer(page).getByRole('button', { name: 'Sign out' })).toBeVisible();
     for (const name of ['Create your account', 'Sign in']) await expect(drawerLink(page, name)).toHaveCount(0);
     const links = await footerLinks(page);

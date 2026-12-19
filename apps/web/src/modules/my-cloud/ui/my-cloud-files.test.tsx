@@ -372,11 +372,28 @@ describe('opening a file from its row (#700)', () => {
 
   it('says on the row where a file went that the browser can’t show', () => {
     for (const [note, text] of [
-      [{ name: 'a.zip', where: 'memori', fromCopy: false, empty: false }, OPEN.saved('a.zip')],
-      [{ name: 'a.zip', where: 'memori', fromCopy: true, empty: false }, OPEN.found('a.zip')],
-      [{ name: 'a.zip', where: 'download', fromCopy: false, empty: false }, OPEN.downloaded('a.zip')],
-      [{ name: 'e.txt', where: 'memori', fromCopy: false, empty: true }, OPEN.emptySaved('e.txt')],
-      [{ name: 'e.txt', where: 'download', fromCopy: false, empty: true }, OPEN.emptyDownloaded('e.txt')],
+      [{ name: 'a.zip', where: 'memori', folderRefused: false, fromCopy: false, empty: false }, OPEN.saved('a.zip')],
+      [{ name: 'a.zip', where: 'memori', folderRefused: false, fromCopy: true, empty: false }, OPEN.found('a.zip')],
+      [
+        { name: 'a.zip', where: 'download', folderRefused: false, fromCopy: false, empty: false },
+        OPEN.downloaded('a.zip'),
+      ],
+      [
+        { name: 'e.txt', where: 'memori', folderRefused: false, fromCopy: false, empty: true },
+        OPEN.emptySaved('e.txt'),
+      ],
+      [
+        { name: 'e.txt', where: 'download', folderRefused: false, fromCopy: false, empty: true },
+        OPEN.emptyDownloaded('e.txt'),
+      ],
+      [
+        { name: 'a.ini', where: 'download', folderRefused: true, fromCopy: false, empty: false },
+        OPEN.refusedDownloaded('a.ini'),
+      ],
+      [
+        { name: 'e.ini', where: 'download', folderRefused: true, fromCopy: false, empty: true },
+        OPEN.emptyRefusedDownloaded('e.ini'),
+      ],
     ] as const) {
       const { unmount } = draw(listed([file(1)]), { note: { id: 1, kind: 'saved', ...note } });
       const row = openButton('file-1.pdf').closest('li');
@@ -386,6 +403,10 @@ describe('opening a file from its row (#700)', () => {
     }
     expect(OPEN.saved('a.zip')).toBe('Saved to memori/a.zip. Open it from that folder on your computer.');
     expect(OPEN.emptySaved('e.txt')).toContain('This file is empty.');
+    expect(OPEN.refusedDownloaded('a.ini')).toBe(
+      'Your browser doesn’t let websites put this kind of file in a folder, so it was downloaded as a.ini.',
+    );
+    expect(OPEN.emptyRefusedDownloaded('e.ini')).toContain('This file is empty.');
   });
 
   it('says why a file didn’t open, with Try again where trying again can help', async () => {
@@ -410,7 +431,11 @@ describe('opening a file from its row (#700)', () => {
   });
 
   it('says a file is gone or too large with nothing to try again', () => {
-    for (const problem of [{ kind: 'not-found' }, { kind: 'too-large', maxBytes: DEVICE_DOWNLOAD_MAX }] as const) {
+    for (const problem of [
+      { kind: 'not-found' },
+      { kind: 'too-large', maxBytes: DEVICE_DOWNLOAD_MAX },
+      { kind: 'name-refused' },
+    ] as const) {
       const { unmount } = draw(listed([file(1)]), { note: { id: 1, kind: 'problem', problem } });
       expect(screen.getByRole('alert')).toHaveTextContent(openProblemText(problem));
       expect(screen.queryByRole('button', { name: OPEN.retry })).not.toBeInTheDocument();
@@ -420,6 +445,10 @@ describe('opening a file from its row (#700)', () => {
     expect(openProblemText({ kind: 'not-found' })).toBe('This file is no longer in your Saved Messages.');
     expect(openProblemText({ kind: 'too-large', maxBytes: DEVICE_DOWNLOAD_MAX })).toContain(
       'Chrome or Edge on a computer',
+    );
+    // A kind of file the browser won't put in a folder, too large to download instead (#731).
+    expect(openProblemText({ kind: 'name-refused' })).toBe(
+      'Your browser doesn’t let websites put this kind of file in a folder, and at more than 512 MB it is too large to download here instead. To get it, save it from the Telegram app.',
     );
   });
 
@@ -455,6 +484,7 @@ describe('the viewer from the list (#700)', () => {
       name: 'file-1.pdf',
       file: new File(['hello'], 'file-1.pdf'),
       where: 'memori' as const,
+      folderRefused: false,
       fromCopy: false,
       empty: false,
       preview: { kind: 'text' as const, type: 'text/plain;charset=utf-8' },

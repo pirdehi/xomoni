@@ -385,7 +385,14 @@ describe('SaveError', () => {
   });
 
   it('says nothing of the file in its message', () => {
-    for (const kind of ['not-found', 'network', 'folder-denied', 'folder-failed', 'session-ended'] as const) {
+    for (const kind of [
+      'not-found',
+      'network',
+      'folder-denied',
+      'folder-failed',
+      'name-refused',
+      'session-ended',
+    ] as const) {
       expect(new SaveError({ kind }).message).toBe(`save: ${kind}`);
     }
     expect(new SaveError({ kind: 'flood', waitSeconds: 90 }).failure).toEqual({ kind: 'flood', waitSeconds: 90 });

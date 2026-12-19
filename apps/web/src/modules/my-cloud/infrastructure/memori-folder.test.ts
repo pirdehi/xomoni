@@ -354,6 +354,20 @@ describe('fileSystemMemoriFolder: find', () => {
     vi.spyOn(memori, 'queryPermission').mockRejectedValueOnce(new Error('broken'));
     expect(await failureOf(folder.find('a.txt', 1))).toEqual({ kind: 'folder-failed' });
   });
+
+  it('says name-refused when the browser won’t look up the name, as Chromium for .ini on Windows (#731)', async () => {
+    const { folder, memori } = chosen();
+    memori.fs.faults.lookupFails = new TypeError('Name is not allowed.');
+    expect(await failureOf(folder.find('settings.ini', 4))).toEqual({ kind: 'name-refused' });
+    expect(memori.fs.log).toEqual([]);
+  });
+
+  it('keeps a TypeError of reading the file found as folder-failed, not name-refused', async () => {
+    const { folder, memori } = chosen();
+    memori.put('a.txt', bytes('a'));
+    memori.fs.faults.readFails = new TypeError('broken');
+    expect(await failureOf(folder.find('a.txt', 1))).toEqual({ kind: 'folder-failed' });
+  });
 });
 
 describe('fileSystemMemoriFolder: save', () => {
@@ -501,6 +515,53 @@ describe('fileSystemMemoriFolder: save', () => {
     expect(seen.given === 0 || seen.stopped).toBe(true);
     expect(memori.names()).toEqual(['keep.txt']);
     expect(memori.bytesOf('keep.txt')).toEqual(bytes('keep'));
+  });
+
+  it('says name-refused, reading, making and removing nothing, when the browser won’t create the name (#731)', async () => {
+    const { folder, memori } = chosen();
+    memori.put('keep.txt', bytes('keep'));
+    memori.fs.faults.createFails = new TypeError('Name is not allowed.');
+    const { chunks, seen } = source([bytes('[general]')]);
+    expect(await failureOf(folder.save('settings.ini', chunks, signal()))).toEqual({ kind: 'name-refused' });
+    expect(seen.given).toBe(0);
+    expect(memori.names()).toEqual(['keep.txt']);
+    expect(memori.fs.log).toEqual([]);
+  });
+
+  it('says name-refused, reading nothing, when the browser won’t look up the name for a free one (#731)', async () => {
+    const { folder, memori } = chosen();
+    memori.fs.faults.lookupFails = new TypeError('Name is not allowed.');
+    const { chunks, seen } = source([bytes('[general]')]);
+    expect(await failureOf(folder.save('settings.ini', chunks, signal()))).toEqual({ kind: 'name-refused' });
+    expect(seen.given).toBe(0);
+    expect(memori.fs.log).toEqual([]);
+  });
+
+  it('says AbortError, not name-refused, when the person cancelled as the browser refused the name', async () => {
+    const { folder, memori } = chosen();
+    const controller = new AbortController();
+    vi.spyOn(memori, 'getFileHandle').mockImplementation((_name, options) => {
+      if (!options?.create) return Promise.reject(new DOMException('none', 'NotFoundError'));
+      controller.abort();
+      return Promise.reject(new TypeError('Name is not allowed.'));
+    });
+    const error = await folder
+      .save('settings.ini', source([bytes('a')]).chunks, controller.signal)
+      .catch((e: unknown) => e);
+    expect(error).toMatchObject({ name: 'AbortError' });
+  });
+
+  it.each([
+    ['writing to a closed stream', { writeFails: { bytes: 0, error: new TypeError('The stream is closed.') } }],
+    ['opening the file to write', { writableFails: new TypeError('broken') }],
+    ['closing the file', { closeFails: new TypeError('The stream is closed.') }],
+  ])('keeps any other TypeError, %s, as folder-failed, removing the partial file', async (_, faults) => {
+    const { folder, memori } = chosen();
+    Object.assign(memori.fs.faults, faults);
+    expect(await failureOf(folder.save('file.txt', source([bytes('a')]).chunks, signal()))).toEqual({
+      kind: 'folder-failed',
+    });
+    expect(memori.names()).toEqual([]);
   });
 
   it('says folder-denied when the browser takes access back while writing', async () => {

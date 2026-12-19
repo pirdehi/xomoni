@@ -5,7 +5,7 @@ import { PASSPHRASE_MAX, PASSPHRASE_MIN, type PassphraseProblem } from '../domai
 import { UNLOCKS_PER_HOUR } from '../domain/limits';
 import { type FileKind, formatSize } from '../domain/files';
 import { FOLDERS_MAX, FOLDER_NAME_MAX, type FolderChangeProblem } from '../domain/folders';
-import { MEMORI_FOLDER, TEXT_PREVIEW_MAX } from '../domain/saving';
+import { DEVICE_DOWNLOAD_MAX, MEMORI_FOLDER, TEXT_PREVIEW_MAX } from '../domain/saving';
 import type {
   FileProblem,
   FolderAsk,
@@ -242,6 +242,9 @@ export const MEMORI = {
     'This browser downloads files instead of keeping a memori folder. For a memori folder, use Chrome or Edge on a computer.',
 } as const;
 
+/** Why a file was downloaded and not saved to `memori` (#731): Chromium won't let a site put its kind in a folder. */
+const FOLDER_REFUSED = 'Your browser doesn’t let websites put this kind of file in a folder';
+
 /** A file's *Open*, its progress, and what its row says after (#700). */
 export const OPEN = {
   open: 'Open',
@@ -257,6 +260,10 @@ export const OPEN = {
   downloaded: (name: string) => `Downloaded as ${name}.`,
   emptySaved: (name: string) => `This file is empty. It was saved to ${inMemori(name)}.`,
   emptyDownloaded: (name: string) => `This file is empty. It was downloaded as ${name}.`,
+  /** A kind of file the browser won't put in a folder (#731), downloaded instead. */
+  refusedDownloaded: (name: string) => `${FOLDER_REFUSED}, so it was downloaded as ${name}.`,
+  /** The same, for a file of 0 bytes. */
+  emptyRefusedDownloaded: (name: string) => `This file is empty. ${FOLDER_REFUSED}, so it was downloaded as ${name}.`,
   opened: (name: string) => `Opened ${name}.`,
   retry: 'Try again',
   chooseFolder: 'Choose folder',
@@ -277,6 +284,8 @@ export function openProblemText(problem: FileProblem): string {
       return 'Cloud couldn’t write the file to your memori folder. The disk may be full, or the folder was moved or is read-only.';
     case 'too-large':
       return `This file is larger than ${formatSize(problem.maxBytes)}, too large to save in this browser. To open it, use Chrome or Edge on a computer.`;
+    case 'name-refused':
+      return `${FOLDER_REFUSED}, and at more than ${formatSize(DEVICE_DOWNLOAD_MAX)} it is too large to download here instead. To get it, save it from the Telegram app.`;
     case 'no-folder':
       return 'A folder is needed to open files. Choose Open again to pick where your memori folder is.';
   }
@@ -288,6 +297,8 @@ export const VIEWER = {
   saved: (name: string) => `Saved to ${inMemori(name)}`,
   fromCopy: (name: string) => `Opened from ${inMemori(name)}`,
   downloaded: (name: string) => `Downloaded as ${name}`,
+  /** Said under `downloaded` for a kind of file the browser won't put in a folder (#731). */
+  folderRefused: `${FOLDER_REFUSED}, so it was downloaded instead.`,
   pdf: (name: string) => `${name} (PDF)`,
   reading: 'Reading the file…',
   badPicture: 'This browser can’t show this picture.',

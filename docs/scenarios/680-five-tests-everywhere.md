@@ -41,8 +41,8 @@ npm run test:e2e -w @xomoni/web -- --grep @task-680
 ## S680-01 · happy
 
 - Given a person who agreed to the brand book and took no test
-- When they open the brand coach
-- Then its note says the coach's answers get better with their five tests, and *Go to your tests* opens the five tests'
+- When they open the brand coach, Xomoni's window since #748
+- Then its note says its answers get better with their five tests, and *Go to your tests* opens the five tests'
   page
 - Test: apps/web/e2e/brand-five-tests-everywhere.spec.ts
 
@@ -112,9 +112,10 @@ npm run test:e2e -w @xomoni/web -- --grep @task-680
 
 ## S680-11 · error
 
-- Given a person on the coach whose browser fails to load the site's scripts
-- When they press *Go to your tests*
-- Then the five tests' page still opens: the link is plain HTML from the server
+- Given a person who agreed, whose browser fails to load the site's scripts
+- When they open the coach's address, /brand/coach
+- Then the server still sends them to Your journey (Xomoni's window needs the scripts, #748), whose next step, plain
+  HTML from the server, opens the five tests' page
 - Test: apps/web/e2e/brand-five-tests-everywhere.spec.ts
 
 ## S680-12 · error
@@ -168,15 +169,16 @@ npm run test:e2e -w @xomoni/web -- --grep @task-680
 
 ## S680-19 · cancel
 
-- Given a person on the coach who asked nothing
+- Given a person in Xomoni's window who asked nothing
 - When they follow *Go to your tests*, then Back
-- Then the coach is as it was, with no message on the page or kept
+- Then they are on Your journey with the window closed; opened again, it is a new chat that still leads to the five
+  tests, with no message on the page or kept
 - Test: apps/web/e2e/brand-five-tests-everywhere.spec.ts
 
 ## S680-20 · a11y
 
 - Given a person on the coach before their tests
-- When axe checks the page and they Tab to *Go to your tests* and press Enter
+- When axe checks the page and, from the window's question box, they Shift+Tab to *Go to your tests* and press Enter
 - Then there is no serious or critical violation, and the five tests' page opens
 - Test: apps/web/e2e/brand-five-tests-everywhere.spec.ts
 
@@ -204,6 +206,7 @@ npm run test:e2e -w @xomoni/web -- --grep @task-680
 ## S680-24 · persistence · read
 
 - Given a person on the coach before their tests
-- When they reload, then open the coach and the brand book's address in a second tab
+- When they reload and open Xomoni again from its round button, then open the coach and the brand book's address in
+  a second tab
 - Then *Go to your tests* leads to the five tests each time, and the book's address does too
 - Test: apps/web/e2e/brand-five-tests-everywhere.spec.ts

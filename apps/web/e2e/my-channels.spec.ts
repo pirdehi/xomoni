@@ -70,17 +70,8 @@ const X_PLACES = [
   'Account health',
 ];
 
-/** The sidebar's links before My Channels: the guides and My brand's five. */
-const BRAND_LINKS = [
-  'Journey',
-  'Brand coach',
-  'Brand Book',
-  'Discovery',
-  'Analysis',
-  'CalendarComing',
-  'ContentComing',
-  'Cloud',
-];
+/** The sidebar's links before My Channels: the journey and My brand's six (the brand coach left the menu, #748). */
+const BRAND_LINKS = ['Journey', 'Brand Book', 'Discovery', 'Analysis', 'CalendarComing', 'ContentComing', 'Cloud'];
 
 /** The not-found page's words. */
 const notFoundText = (page: Page) => page.getByText('This page could not be found.');

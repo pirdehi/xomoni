@@ -146,7 +146,12 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
       await glance.evaluate((card, after) => !!(card.compareDocumentPosition(after) & 4), await next.elementHandle()),
     ).toBe(true);
     await expect(next).toContainText('Content help on LinkedIn and X isn’t open yet.');
-    await expect(next.getByRole('link', { name: 'Ask your brand coach' })).toHaveAttribute('href', '/brand/coach');
+    // The brand coach's page made way for Xomoni (#748): Ask Xomoni opens its window over the page, and closes again.
+    await next.getByRole('button', { name: 'Ask Xomoni' }).click();
+    const xomoni = page.getByRole('dialog', { name: 'Xomoni' });
+    await expect(xomoni).toBeVisible();
+    await xomoni.getByRole('button', { name: 'Close Xomoni' }).click();
+    await expect(xomoni).toHaveCount(0);
     await expect(page.getByText('7 of 7 steps done')).toBeVisible();
     await expect(
       step(page, 'Your goals and 90-day plan').getByRole('link', { name: 'See your 90-day plan' }),
@@ -175,17 +180,9 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
       'true',
     );
     await expect(myChannels).toHaveAttribute('aria-expanded', 'false');
-    // The roadmap and the brand coach, then My brand's five (#630), My Channels closed (#676), then Account.
-    const brandLinks = [
-      'Journey',
-      'Brand coach',
-      'Brand Book',
-      'Discovery',
-      'Analysis',
-      'CalendarComing',
-      'ContentComing',
-      'Cloud',
-    ];
+    // The journey, then My brand's six (#630; the brand coach left the menu for Xomoni, #748), My Channels closed (#676),
+    // then Account.
+    const brandLinks = ['Journey', 'Brand Book', 'Discovery', 'Analysis', 'CalendarComing', 'ContentComing', 'Cloud'];
     const accountLinks = ['Browsers', 'Settings', 'Your account'];
     await expect(sidebar(page).getByRole('link')).toHaveText([...brandLinks, ...accountLinks]);
     // Opened, My Channels holds Report, X (closed) and the two channels coming.
@@ -548,10 +545,10 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
       const menu = page.getByRole('menu');
       for (const group of ['My brand', 'My Channels', 'Account']) await expect(menu).toContainText(group);
       await expectTouchTargets(page.getByRole('menuitem'));
-      await page.getByRole('menuitem', { name: 'Brand coach' }).tap();
-      await expect(page).toHaveURL(/\/brand\/coach$/);
+      await page.getByRole('menuitem', { name: /^Calendar/ }).tap();
+      await expect(page).toHaveURL(/\/brand\/calendar$/);
       expect(await overflow(page)).toBeLessThanOrEqual(0);
-      for (const path of ['/dashboard', '/dashboard/audience', `/brand/tests/${open}`, '/brand/coach', '/brand']) {
+      for (const path of ['/dashboard', '/dashboard/audience', `/brand/tests/${open}`, '/brand/content', '/brand']) {
         await page.goto(path);
         await expect(page.getByRole('heading', { level: 1 }), path).toBeVisible();
         expect(await overflow(page), path).toBeLessThanOrEqual(0);

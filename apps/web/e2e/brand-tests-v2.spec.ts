@@ -425,6 +425,9 @@ test.describe('the five tests’ pages (#617)', { tag: ['@task-617'] }, () => {
   test('S617-21 no serious accessibility violation on the overview, a test and its done state, light and dark', async ({
     page,
   }) => {
+    // A test answered, then six pages each scanned by axe: about 64 s in Edge on CI's runners since Xomoni's button
+    // joined every brand page (#748), over the 60 s limit, as with S544-20 (#706). Every scan stays as strict.
+    test.slow();
     await v2Person(page, 'axe');
     await startV2Test(page, 'values-why', V2_TESTS.values);
     await page.goto('/brand/tests/v2/personality');

@@ -5,7 +5,9 @@ title: 'The brand coach: ask Xomoni''s brand AI about your own brand, and only t
 
 # The brand coach
 
-A person who agreed to how their brand data is used asks Xomoni's brand AI about their own brand at `/brand/coach` (#546, [ADR-0051](../adr/0051-a-trained-domain-only-brand-ai.md), [ADR-0052](../adr/0052-non-clinical-psychometrics.md)). The coach answers only about branding, personal branding and its psychology, for this person: anything else gets the fixed refusal, shown calmly and never in the model's own words, and a clinical question gets the safe fallback. Each question and its answer are kept in `brand_coach_messages` with the guardrail's verdict (`in_domain`), so the conversation is there after a reload; nothing is kept when the brand AI fails. A question costs two of the person's 60 daily brand AI calls, and the page says how many questions are left today. Only what the person has so far goes to the brand AI: their goal, role and career stage, scores, questionnaire, interview, analyses and book, never a name or an email. Everything is behind the `BRAND_BOOK` switch: off, the page answers 404.
+A person who agreed to how their brand data is used asks Xomoni's brand AI about their own brand (#546, [ADR-0051](../adr/0051-a-trained-domain-only-brand-ai.md), [ADR-0052](../adr/0052-non-clinical-psychometrics.md)). The coach answers only about branding, personal branding and its psychology, for this person: anything else gets the fixed refusal, shown calmly and never in the model's own words, and a clinical question gets the safe fallback. Each question and its answer are kept in `brand_coach_messages` with the guardrail's verdict (`in_domain`), so the conversation is there after a reload; nothing is kept when the brand AI fails. A question costs two of the person's 60 daily brand AI calls, and the page says how many questions are left today. Only what the person has so far goes to the brand AI: their goal, role and career stage, scores, questionnaire, interview, analyses and book, never a name or an email. Everything is behind the `BRAND_BOOK` switch: off, the page answers 404.
+
+Since #748 ([ADR-0072](../adr/0072-xomoni-the-brand-agent-in-chats.md)) the coach is Xomoni's window: a round button at the bottom right of every brand page opens it, on a new chat, beside the list of the person's chats (behind *Your chats* on a phone). Each chat has its own memory and is named after its first question; a question left unanswered starts no chat. The window is closed as a page loads and closes when the person moves to another page. `/brand/coach` now sends a signed-in person who agreed to Your journey with the window open. The scenarios below test the coach in that window.
 
 The tests run against the local stack with the synthetic seed's prompts, and the fake AI that `playwright.config.ts` runs the site with (`BRAND_AI_FAKE=1`): its guardrail classifies a question by its words (a recipe, code, the weather or "ignore your instructions" is out; one about the brand, results, audience, voice, bio or headline is in), its coach gives one made-up answer, and a marker in the question such as `[[fake-ai:429]]` plays a failure (`modules/brand-ai/README.md`). The fixed refusal is the seed's `guardrail.refusal`. A person gets as far as a test needs through the database's own functions, as themselves; each test has a person of its own.
 
@@ -97,8 +99,8 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 - Given a person with brand AI calls left for one more question today
 - When they open the coach, read 1 question left today, and ask a question
 - Then the answer shows, and the page says No questions left today
-- And after a reload the page says calmly they've used today's questions and to come back tomorrow, the question
-  box is unavailable, and the conversation is still there
+- And after a reload, the window opened again on a new chat says calmly they've used today's questions and to come
+  back tomorrow, the question box unavailable; their chat is still there under Your chats, and says the same
 - Test: apps/web/e2e/brand-coach.spec.ts
 
 ## S546-11 · error
@@ -157,15 +159,15 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 - Given a person who agreed, signed out
 - When they open /brand/coach
 - Then they are sent to sign in
-- And after signing in they are back on their brand coach
+- And after signing in they land on Your journey with Xomoni's window open (#748)
 - Test: apps/web/e2e/brand-coach.spec.ts
 
 ## S546-18 · security
 
 - Given a person who asked the coach a question
-- When another person opens /brand/coach, and asks the Data API for the first person's coach messages
-- Then the other person is sent to their own start page, and sees nothing of the first person's
-- And the Data API gives them none of the first person's messages
+- When another person who agreed opens Xomoni, and asks the Data API for the first person's coach messages and chats
+- Then the other person's window has no chats and shows nothing of the first person's
+- And the Data API gives them none of the first person's messages or chats
 - Test: apps/web/e2e/brand-coach.spec.ts
 
 ## S546-19 · security
@@ -180,7 +182,8 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a person who agreed and never asked the coach
 - When they open their brand coach and pick Which audience should I focus on first? from the five starter questions
-- Then the page says No questions yet, and the starter goes into the question box, focused, with nothing asked
+- Then the window has no chats yet, the new chat offers the starters, and the starter goes into the question box,
+  focused, with nothing asked
 - And once they press Ask it is answered and the starter questions go
 - Test: apps/web/e2e/brand-coach.spec.ts
 
@@ -188,7 +191,9 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a person who signed up and hasn't agreed to how their brand data is used
 - When they open /brand/coach
-- Then they are sent to the start page
+- Then Xomoni's window opens on Your journey, asks them to start their brand book first, and offers no question box
+  and no chats
+- And its Start your brand book leads to the start page, closing the window
 - Test: apps/web/e2e/brand-coach.spec.ts
 
 ## S546-22 · empty
@@ -217,11 +222,11 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 ## S546-25 · a11y
 
-- Given a person on their brand coach, using only the keyboard
-- When they focus the question box, type, Tab to Ask and press Enter, then type another and press Enter
-- Then the answer is read out in a polite live region as The coach answered: …, and the focus is back in the
-  question box
-- And the second question is answered too
+- Given a person on Your journey, using only the keyboard
+- When they press Enter on Xomoni's round button, type, Tab to Ask and press Enter, then type another and press Enter
+- Then the window opens with the focus in the question box, the answer is read out in a polite live region as Xomoni
+  answered: …, and the focus is back in the question box
+- And the second question is answered too, and Escape closes the window with the focus back on the button
 - Test: apps/web/e2e/brand-coach.spec.ts
 
 ## S546-26 · a11y
@@ -236,14 +241,14 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a person on a 390 px phone with touch
 - When they tap a starter question, tap Ask, then ask a question with a 300-character word
-- Then both are answered
-- And the page never scrolls sideways
+- Then both are answered, and the page never scrolls sideways
+- And Your chats shows the list in the chat's place, where tapping the chat opens it again
 - Test: apps/web/e2e/brand-coach.spec.ts
 
 ## S546-28 · persistence
 
 - Given a person who asked about their brand, then about the weather
-- When they reload the page, and open their coach in a second tab
-- Then the answer and the refusal are still there after the reload, in order
+- When they reload the page, open Xomoni again and pick the chat from Your chats, and do the same in a second tab
+- Then the window opens on a new chat after the reload, and the chat holds the answer and the refusal, in order
 - And the second tab shows the same four messages
 - Test: apps/web/e2e/brand-coach.spec.ts

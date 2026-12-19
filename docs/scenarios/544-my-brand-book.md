@@ -100,7 +100,8 @@ scenarios are [565-brand-first-website.md](565-brand-first-website.md), and the 
 - Given a signed-in person
 - When they open an address under Brand Book that names no page
 - Then the site's not-found page answers with a 404
-- And My brand's tabs, on a phone, link only to pages that answer, the others shown as Soon (#565)
+- And My brand's tabs, on a phone on a page of My brand (the journey shows none, #736), link only to pages that
+  answer, the others shown as Soon (#565)
 - Test: apps/web/e2e/my-brand-book.spec.ts
 
 ## S544-09 · error
@@ -213,9 +214,9 @@ scenarios are [565-brand-first-website.md](565-brand-first-website.md), and the 
 
 - Given a 390 px phone with a touch screen
 - When a person opens the dashboard
-- Then Roadmap comes first in the bottom bar, and More begins with My brand's other places, Brand coach first (#565,
-  #630)
-- And tapping Roadmap opens it, fitting the screen with no sideways scrolling, Roadmap marked current
+- Then Journey comes first in the bottom bar, and More begins with My brand's other places, Calendar first (#565,
+  #630; the brand coach left the menu for Xomoni, #748)
+- And tapping Journey opens it, fitting the screen with no sideways scrolling, Journey marked current
 - Test: apps/web/e2e/my-brand-book.spec.ts
 
 ## S544-23 · persistence

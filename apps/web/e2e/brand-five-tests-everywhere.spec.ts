@@ -5,7 +5,15 @@ import { expectNoSeriousA11yViolations } from './support/a11y';
 import { brandBookOff } from './support/brand';
 import { FAKE_QUESTIONS, seedBrandPrompts, testedPerson, turnsOf } from './support/brand-ai';
 import { analysedPerson, bookPerson, madeBook } from './support/brand-book';
-import { coachOf, consentedPerson, messages, openCoach } from './support/brand-coach';
+import {
+  coachOf,
+  consentedPerson,
+  messages,
+  openCoach,
+  openXomoni,
+  questionBox,
+  xomoniWindow,
+} from './support/brand-coach';
 import { agree, freshAccount } from './support/brand-roadmap';
 import { finishV2Basic, giveV2Consent, seedV2Tests } from './support/brand-v2';
 import { PASSWORD, expectRoadmap, passwordInput, signIn, submit } from './support/flows';
@@ -36,9 +44,9 @@ const CLOSING =
 const DESCRIPTION =
   'Design your personal brand with Xomoni: five tests and an interview, then a 20-section brand book you can edit and download.';
 
-/** The coach's note before the tests, on the five. */
+/** The coach's note before the tests, on the five, in Xomoni's own words since #748. */
 const COACH_FIVE =
-  'You can ask now. The coach’s answers get better as you go: your five tests, your interview and your analyses tell it about your brand.';
+  'You can ask now. My answers get better as you go: your five tests, your interview and your analyses tell me about your brand.';
 
 /** The dashboard card's lead for a person who never started, on the five. */
 const CARD_LEAD_FIVE =
@@ -53,8 +61,11 @@ const HARE = { a01: 1, a02: 1, a03: 5 } as const;
 /** The site's own not-found page. */
 const notFoundText = (page: Page) => page.getByText('This page could not be found.');
 
-/** The coach's way to the tests. */
-const toTests = (page: Page) => page.getByRole('main').getByRole('link', { name: 'Go to your tests' });
+/** The coach's way to the tests, in Xomoni's window (#748). */
+const toTests = (page: Page) => xomoniWindow(page).getByRole('link', { name: 'Go to your tests' });
+
+/** The coach's way to the interview, in Xomoni's window (#748). */
+const toInterview = (page: Page) => xomoniWindow(page).getByRole('link', { name: 'Go to your interview' });
 
 /** The interview's *Finish later*. */
 const finishLater = (page: Page) => page.getByRole('link', { name: 'Finish later' });
@@ -87,10 +98,10 @@ async function atFirstQuestion(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { level: 2, name: FAKE_QUESTIONS[0] })).toBeVisible();
 }
 
-/** Presses Tab until `target` has the focus, at most `max` times. */
-async function tabTo(page: Page, target: Locator, max = 150): Promise<void> {
+/** Presses Tab (or `key`, such as Shift+Tab) until `target` has the focus, at most `max` times. */
+async function tabTo(page: Page, target: Locator, max = 150, key = 'Tab'): Promise<void> {
   for (let presses = 1; presses <= max; presses++) {
-    await page.keyboard.press('Tab');
+    await page.keyboard.press(key);
     if (await target.evaluate((element) => element === document.activeElement)) return;
   }
   throw new Error(`Tab never reached ${target.toString()}`);
@@ -132,7 +143,7 @@ test.describe('the five tests everywhere (#680)', { tag: ['@task-680'] }, () => 
   test('S680-01 the coach’s Go to your tests leads to the five tests, its note naming them', async ({ page }) => {
     await consentedPerson(page, '680-coach');
     await openCoach(page);
-    await expect(page.getByText(COACH_FIVE)).toBeVisible();
+    await expect(xomoniWindow(page).getByText(COACH_FIVE)).toBeVisible();
     await expect(toTests(page)).toHaveAttribute('href', '/brand/tests/v2');
     await toTests(page).click();
     await expectFiveTests(page);
@@ -203,10 +214,7 @@ test.describe('the five tests everywhere (#680)', { tag: ['@task-680'] }, () => 
     await expect(page).toHaveURL(/\/brand\/interview$/);
     await openCoach(page);
     await expect(toTests(page)).toHaveCount(0);
-    await expect(page.getByRole('main').getByRole('link', { name: 'Go to your interview' })).toHaveAttribute(
-      'href',
-      '/brand/interview',
-    );
+    await expect(toInterview(page)).toHaveAttribute('href', '/brand/interview');
   });
 
   test('S680-09 a person who finished the four first tests before keeps them done: the interview next, not the tests', async ({
@@ -217,7 +225,7 @@ test.describe('the five tests everywhere (#680)', { tag: ['@task-680'] }, () => 
     await expect(page).toHaveURL(/\/brand\/interview$/);
     await openCoach(page);
     await expect(toTests(page)).toHaveCount(0);
-    await expect(page.getByRole('main').getByRole('link', { name: 'Go to your interview' })).toBeVisible();
+    await expect(toInterview(page)).toBeVisible();
   });
 
   test('S680-10 when the session ends on the coach, Go to your tests asks to sign in, then opens the five tests', async ({
@@ -237,14 +245,19 @@ test.describe('the five tests everywhere (#680)', { tag: ['@task-680'] }, () => 
     await expectFiveTests(page);
   });
 
-  test('S680-11 with the site’s scripts failing to load, the coach’s Go to your tests still opens the five tests', async ({
+  test('S680-11 with the site’s scripts failing to load, the coach’s address still leads on to the five tests', async ({
     page,
   }) => {
     await consentedPerson(page, '680-no-scripts');
     await page.route('**/_next/static/**/*.js', (route) => route.abort());
+    // Xomoni's window needs the scripts (#748); the coach's old address still sends to Your journey from the server,
+    // whose next step is plain HTML.
     await page.goto('/brand/coach');
-    await expect(page.getByRole('heading', { level: 1, name: 'Your brand coach' })).toBeVisible();
-    await toTests(page).click();
+    await expect(page).toHaveURL(/\/brand(\?xomoni=open)?$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Your journey' })).toBeVisible();
+    const next = page.getByRole('region', { name: 'Your next step' }).getByRole('link', { name: /your tests$/ });
+    await expect(next).toHaveAttribute('href', '/brand/tests/v2');
+    await next.click();
     await expect(page).toHaveURL(/\/brand\/tests\/v2$/);
   });
 
@@ -330,14 +343,21 @@ test.describe('the five tests everywhere (#680)', { tag: ['@task-680'] }, () => 
     expect((await turnsOf(id)).filter((turn) => turn.role === 'user')).toEqual([]);
   });
 
-  test('S680-19 the coach’s Go to your tests, then Back: the coach as it was, nothing asked', async ({ page }) => {
+  test('S680-19 the coach’s Go to your tests, then Back: the journey, Xomoni’s new chat as it was, nothing asked', async ({
+    page,
+  }) => {
     const { id } = await consentedPerson(page, '680-coach-back');
     await openCoach(page);
     await toTests(page).click();
     await expectFiveTests(page);
+    // Moving to another page closed the window; Back is on Your journey, and the window opens on a new chat again.
     await page.goBack();
-    await expect(page.getByRole('heading', { level: 1, name: 'Your brand coach' })).toBeVisible();
+    await expect(page).toHaveURL(/\/brand$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Your journey' })).toBeVisible();
+    await expect(xomoniWindow(page)).toHaveCount(0);
+    await openXomoni(page);
     await expect(messages(page)).toHaveCount(0);
+    await expect(toTests(page)).toHaveAttribute('href', '/brand/tests/v2');
     expect(await coachOf(id)).toEqual([]);
   });
 
@@ -347,7 +367,9 @@ test.describe('the five tests everywhere (#680)', { tag: ['@task-680'] }, () => 
     await consentedPerson(page, '680-keyboard');
     await openCoach(page);
     await expectNoSeriousA11yViolations(page);
-    await tabTo(page, toTests(page));
+    // The window opens with the focus in its question box, below the note: Shift+Tab goes back up to the link.
+    await expect(questionBox(page)).toBeFocused();
+    await tabTo(page, toTests(page), 30, 'Shift+Tab');
     await page.keyboard.press('Enter');
     await expectFiveTests(page);
   });
@@ -400,7 +422,9 @@ test.describe('the five tests everywhere (#680)', { tag: ['@task-680'] }, () => 
     await consentedPerson(page, '680-again');
     await openCoach(page);
     await expect(toTests(page)).toHaveAttribute('href', '/brand/tests/v2');
+    // The window is closed as the page loads again; opened from its round button, it leads to the five tests still.
     await page.reload();
+    await openXomoni(page);
     await expect(toTests(page)).toHaveAttribute('href', '/brand/tests/v2');
     const tab = await context.newPage();
     await openCoach(tab);

@@ -65,16 +65,17 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 - Given a person whose brand book is ready
 - When they open the roadmap
 - Then it shows Your brand at a glance first, #566's card, with their primary archetype and Open your brand book
-- And What comes next follows it, saying content help on LinkedIn and X isn't open yet; all seven steps are done, and
-  step 6's See your visual identity opens the book at its Visual direction section
+- And What comes next follows it, saying content help on LinkedIn and X isn't open yet, its Ask Xomoni opening
+  Xomoni's window over the page (#748); all seven steps are done, and step 6's See your visual identity opens the book
+  at its Visual direction section
 - Test: apps/web/e2e/brand-roadmap.spec.ts
 
 ## S565-04 · happy
 
 - Given a signed-in person on the dashboard
 - When they look at the sidebar
-- Then it is brand first: Roadmap and Brand coach, then My brand, open (Brand Book, Discovery, Analysis, Calendar
-  and Content, #630), then My Channels, closed until opened (#676: Report, X, which holds every other place
+- Then it is brand first: Journey (the brand coach left the menu for Xomoni, #748), then My brand, open (Brand Book,
+  Discovery, Analysis, Calendar, Content and Cloud, #630), then My Channels, closed until opened (#676: Report, X, which holds every other place
   of the dashboard about X, LinkedIn and Instagram), then Account (Browsers, Settings, Your account)
 - And every old address of the dashboard still answers, and each place opens, X's after opening My Channels and X, and
   is marked current
@@ -230,7 +231,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 - Then the bottom bar holds Journey, Brand Book, Discovery, Analysis and More (#630), with Journey current, and
   More lists the rest under My brand, My Channels and Account; the journey has no tabs, its map coming first (#736)
 - And the bar, the primary button, each test's buttons and More's items are at least 44 px tall, and no page scrolls
-  sideways: the journey, the tests, a test, the coach and the dashboard
+  sideways: the journey, Calendar opened from More, the tests, a test, Content and the dashboard
 - Test: apps/web/e2e/brand-roadmap.spec.ts
 
 ## S565-24 · persistence

@@ -7,8 +7,8 @@ crud: none (a menu, and two pages that say what they will hold; nothing of a per
 # My brand menu
 
 The founder's structure for the dashboard's menu (2026-12-07): one place for each thing, mobile first (#630). While the
-brand book is on, the sidebar opens with **Roadmap** (home after sign-in) and **Brand coach**, then the _My brand_ group
-in this order:
+brand book is on, the sidebar opens with **Journey** (home after sign-in), then the _My brand_ group in this order (the
+**Brand coach** left the menu for Xomoni's round button, [748](../adr/0072-xomoni-the-brand-agent-in-chats.md)):
 
 1. **Brand Book**: the book, its editor, versions and print view;
 2. **Discovery**: the tests with each one's level and progress (the five tests while `BRAND_TESTS_V2` is on, the four
@@ -44,16 +44,16 @@ npm run test:e2e -w @xomoni/web -- --grep @task-630
 
 - Given a signed-in person on the dashboard, on a computer
 - When they look at the sidebar
-- Then it opens with Roadmap and Brand coach, then My brand, open, with Brand Book, Discovery, Analysis, Calendar
-  and Content in that order, the last two marked Coming
+- Then it opens with Journey, then My brand, open, with Brand Book, Discovery, Analysis, Calendar, Content and Cloud
+  in that order, Calendar and Content marked Coming, and no Brand coach (#748)
 - And then My Channels, closed, its places out of sight (#676), and Account with Browsers, Settings and Your account
 - Test: apps/web/e2e/my-brand-menu.spec.ts
 
 ## S630-02 · happy
 
 - Given a person whose three analyses are made, who agreed to the five tests (#622)
-- When they follow each place of the menu in turn: Roadmap, Brand coach, Brand Book, Discovery and Analysis
-- Then each opens its page (the roadmap, the coach, the brand book, the five tests and the analyses), and that place,
+- When they follow each place of the menu in turn: Journey, Brand Book, Discovery and Analysis
+- Then each opens its page (the journey, the brand book, the five tests and the analyses), and that place,
   and only it, is marked as the current page
 - Test: apps/web/e2e/my-brand-menu.spec.ts
 
@@ -63,7 +63,8 @@ npm run test:e2e -w @xomoni/web -- --grep @task-630
 - When they open Calendar from the menu
 - Then the page says Calendar, Coming, that it isn't open yet and holds nothing, and lists what it will hold, nothing
   posted without their approval among it
-- And Calendar is marked current, and Ask your brand coach, under Until then, opens the coach
+- And Calendar is marked current, and Ask Xomoni, under Until then, opens Xomoni's window over Calendar, which
+  stays current (#748)
 - Test: apps/web/e2e/my-brand-menu.spec.ts
 
 ## S630-04 · happy
@@ -170,7 +171,8 @@ npm run test:e2e -w @xomoni/web -- --grep @task-630
 - Given a signed-in person on Calendar, then Content
 - When the page shows
 - Then it holds nothing made up: no post, no date, no number but the brand book's 90-day plan, no field and no button
-  but the two headings that fold My brand and My Channels in the sidebar, and the ways to what there is today
+  but the two headings that fold My brand and My Channels in the sidebar, and the ways to what there is today: on
+  Calendar, Ask Xomoni is a button that opens Xomoni's window in place (#746)
 - Test: apps/web/e2e/my-brand-menu.spec.ts
 
 ## S630-17 · cancel

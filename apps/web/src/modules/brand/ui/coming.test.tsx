@@ -1,7 +1,17 @@
 // @vitest-environment happy-dom
 import { render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { xomoniOverview } from '../server/actions';
 import { COMING_PAGES, ComingPlace, NOT_OPEN_YET, SEE_POSTS_ON_X, comingMark, isComingChannel } from './coming';
+import { XomoniAgent } from './xomoni';
+
+vi.mock('../server/actions', () => ({
+  xomoniOverview: vi.fn(),
+  xomoniChat: vi.fn(),
+  askXomoni: vi.fn(),
+  deleteXomoniChat: vi.fn(),
+}));
 
 describe('the page of a coming place (#630)', () => {
   it('shows Calendar marked Coming, what it will hold, and that it holds nothing yet', () => {
@@ -29,6 +39,21 @@ describe('the page of a coming place (#630)', () => {
       ['Read your 90-day plan in your Brand Book', '/brand/book'],
       ['Ask Xomoni', '/brand?xomoni=open'],
     ]);
+  });
+
+  it('opens Xomoni’s window in place from Ask Xomoni on a brand page, where the agent is (#748)', async () => {
+    vi.mocked(xomoniOverview).mockResolvedValue({
+      overview: { consented: true, chats: [], questionsLeft: 30, nextStep: null, testSet: 'five' },
+    });
+    render(
+      <XomoniAgent>
+        <ComingPlace place="calendar" />
+      </XomoniAgent>,
+    );
+    const today = screen.getByRole('region', { name: 'Until then' });
+    expect(within(today).queryByRole('link', { name: 'Ask Xomoni' })).not.toBeInTheDocument();
+    await userEvent.click(within(today).getByRole('button', { name: 'Ask Xomoni' }));
+    expect(screen.getByRole('dialog', { name: 'Xomoni' })).toBeInTheDocument();
   });
 
   it('shows Content, with the way to the brand book and to the posts on X today', () => {

@@ -363,21 +363,27 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
 
   test('S630-16 a coming page holds nothing made up: no post, date, number, field or button', async ({ page }) => {
     await existingAccount(page, 'menu-empty');
-    for (const path of ['/brand/calendar', '/brand/content']) {
+    // Calendar's Ask Xomoni is a button that opens Xomoni's window where the person is (#746); Content's two ways are links.
+    for (const [path, ways] of [
+      ['/brand/calendar', ['Ask Xomoni']],
+      ['/brand/content', []],
+    ] as const) {
       await page.goto(path);
       await expect(page.getByRole('heading', { level: 1 }), path).toBeVisible();
       const main = page.getByRole('main');
       // The only digits are the brand book's 90-day plan, a section's name.
       expect((await main.innerText()).replace('90-day', ''), path).not.toMatch(/\d/);
       // The sidebar sits in the page's <main>: its only buttons are the headings that fold My brand and My Channels,
-      // X's disclosure out of sight in My Channels, closed (#676).
-      await expect(main.getByRole('button'), `${path} button`).toHaveText(['My brand', 'My Channels']);
+      // X's disclosure out of sight in My Channels, closed (#676), and the ways to today that are buttons.
+      await expect(main.getByRole('button'), `${path} button`).toHaveText(['My brand', 'My Channels', ...ways]);
       for (const role of ['textbox', 'combobox', 'checkbox', 'table', 'article'] as const)
         await expect(main.getByRole(role), `${path} ${role}`).toHaveCount(0);
       await expect(main.locator('time'), path).toHaveCount(0);
       // The only lists in the page's column: what it will hold.
       await expect(main.getByRole('region', { name: 'What it will hold' }).getByRole('listitem')).toHaveCount(3);
-      await expect(main.getByRole('region', { name: 'Until then' }).getByRole('link')).toHaveCount(2);
+      const until = main.getByRole('region', { name: 'Until then' });
+      await expect(until.getByRole('link')).toHaveCount(2 - ways.length);
+      await expect(until.getByRole('button')).toHaveText([...ways]);
     }
   });
 
@@ -557,7 +563,7 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
           await page.goto(path);
           await expect(page.getByRole('heading', { level: 1 }), `${path} at ${String(width)}`).toBeVisible();
           if (path === '/brand/calendar' || path === '/brand/content')
-            await expectTouchTargets(page.getByRole('region', { name: 'Until then' }).getByRole('link'));
+            await expectTouchTargets(page.getByRole('region', { name: 'Until then' }).locator('a, button'));
           if (path === '/brand/cloud') await expectTouchTargets(page.getByRole('button', { name: 'Connect Telegram' }));
           expect(await overflow(page), `${path} at ${String(width)}`).toBeLessThanOrEqual(0);
         }

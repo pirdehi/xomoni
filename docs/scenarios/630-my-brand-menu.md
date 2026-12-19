@@ -171,7 +171,8 @@ npm run test:e2e -w @xomoni/web -- --grep @task-630
 - Given a signed-in person on Calendar, then Content
 - When the page shows
 - Then it holds nothing made up: no post, no date, no number but the brand book's 90-day plan, no field and no button
-  but the two headings that fold My brand and My Channels in the sidebar, and the ways to what there is today
+  but the two headings that fold My brand and My Channels in the sidebar, and the ways to what there is today: on
+  Calendar, Ask Xomoni is a button that opens Xomoni's window in place (#746)
 - Test: apps/web/e2e/my-brand-menu.spec.ts
 
 ## S630-17 · cancel

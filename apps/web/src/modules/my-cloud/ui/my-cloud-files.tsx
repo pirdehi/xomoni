@@ -205,8 +205,14 @@ function SavingProgress({ saving, onCancel }: { saving: Saving; onCancel: () => 
   );
 }
 
-/** What a row says once its file is saved but not shown: where it went, and whether it is empty. */
+/**
+ * What a row says once its file is saved but not shown: where it went, whether it is empty, and, for a kind of file
+ * the browser won't put in a folder (#731), why it was downloaded instead.
+ */
 export function savedNoteText(note: Extract<OpenNote, { kind: 'saved' }>): string {
+  if (note.folderRefused) {
+    return note.empty ? OPEN.emptyRefusedDownloaded(note.name) : OPEN.refusedDownloaded(note.name);
+  }
   if (note.where === 'download') return note.empty ? OPEN.emptyDownloaded(note.name) : OPEN.downloaded(note.name);
   if (note.empty) return OPEN.emptySaved(note.name);
   return note.fromCopy ? OPEN.found(note.name) : OPEN.saved(note.name);

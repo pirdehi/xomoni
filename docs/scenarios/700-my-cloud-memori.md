@@ -14,7 +14,7 @@ A file in Cloud opens once it is saved to a folder named `memori` on the person'
 - *Open* writes the file there as its bytes arrive from Telegram, then shows it in the page if the browser can: a picture, a PDF, a video, a sound, or text. A kind the browser can't show stays saved, and the page says where.
 - A file already in `memori` with the same name and size opens at once, with nothing downloaded.
 
-**Elsewhere** (Safari, Firefox, phones), *Open* is a normal download, of up to 512 MB.
+**Elsewhere** (Safari, Firefox, phones), *Open* is a normal download, of up to 512 MB. So is a kind of file Chrome won't let a site put in a folder, such as `.ini` or `.dll` on Windows (#731).
 
 **What Cloud never does:**
 - It never overwrites or deletes anything in `memori`. Another file with a taken name is saved as `name (2).ext`.
@@ -195,4 +195,11 @@ npm run test:e2e -w @xomoni/web -- --grep @task-700
 - Given a person whose files go to a `memori` folder
 - When they choose *Change folder* and pick another
 - Then the next file is saved to the new folder's `memori`, and nothing in the first folder changes
+- Test: apps/web/e2e/my-cloud-memori.spec.ts
+
+## S700-25 · browser · create
+
+- Given Chrome refusing to let a site put a `.ini` file in a folder, as it does on Windows (#731)
+- When the person opens `settings.ini`
+- Then it is downloaded instead, byte for byte under its name, and the page says why and shows it as text
 - Test: apps/web/e2e/my-cloud-memori.spec.ts

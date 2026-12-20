@@ -24,6 +24,7 @@ function viewingOf(
       name,
       file: new File([body], name, { type: 'text/html' }),
       where: 'memori',
+      folderRefused: false,
       fromCopy: false,
       empty: false,
       preview,
@@ -154,6 +155,26 @@ describe('the viewer of an opened file (#700)', () => {
     await userEvent.click(within(shown).getByRole('button', { name: VIEWER.close }));
     fireEvent.keyDown(shown, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('says why a kind of file the browser won’t put in a folder was downloaded instead (#731)', async () => {
+    const text: Preview = { kind: 'text', type: 'text/plain;charset=utf-8' };
+    const refused = viewingOf('settings.ini', text, '[general]', { where: 'download', folderRefused: true });
+    render(<FileViewer viewing={refused} onClose={vi.fn()} />);
+    const shown = await dialog();
+    expect(within(shown).getByText(VIEWER.downloaded('settings.ini'))).toBeInTheDocument();
+    expect(within(shown).getByText(VIEWER.folderRefused)).toBeInTheDocument();
+    expect(VIEWER.folderRefused).toBe(
+      'Your browser doesn’t let websites put this kind of file in a folder, so it was downloaded instead.',
+    );
+  });
+
+  it('says nothing of a refusal for a file downloaded in a browser without a folder', async () => {
+    const text: Preview = { kind: 'text', type: 'text/plain;charset=utf-8' };
+    render(<FileViewer viewing={viewingOf('a.txt', text, 'x', { where: 'download' })} onClose={vi.fn()} />);
+    const shown = await dialog();
+    expect(within(shown).getByText(VIEWER.downloaded('a.txt'))).toBeInTheDocument();
+    expect(within(shown).queryByText(VIEWER.folderRefused)).not.toBeInTheDocument();
   });
 
   it('shows nothing when no file is open', () => {

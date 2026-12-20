@@ -99,6 +99,7 @@ The founder approved the model below on 2026-12-13.
      - A partial file is removed when its download fails or is cancelled.
      - Names are made safe for every system, and bidirectional controls are removed.
    - Without a folder of its own, the browser saves a normal download of at most 512 MiB, gathered in memory.
+   - A kind of file Chromium won't let a site create in a folder (Safe Browsing's dangerous types for the platform, such as `.ini` or `.dll` on Windows) is downloaded the same way, and the page says why (#731).
 8. **Uploads** (detailed in #701).
    - The person chooses files or drops them on the page.
    - Refused before anything is sent:

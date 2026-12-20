@@ -45,6 +45,7 @@ A file opens once it is saved to a folder named `memori` on the person's compute
 - **Saving.** _Open_ writes the file there as its bytes arrive from Telegram (`TelegramCloud.downloadFile`). The file appears only once it is complete: a failure or a cancel removes the partial file. A file already there with the same name and size opens at once, with nothing downloaded.
 - **Showing.** The page then shows it in a viewer, when the browser can: a picture, a PDF, a video, a sound, or text. Otherwise it says where the file was saved, since a web page can't start a program on the computer.
 - **Elsewhere** (Safari, Firefox, phones), _Open_ is a normal download built in memory, of at most 512 MiB (`DEVICE_DOWNLOAD_MAX`, `infrastructure/device-download.ts`).
+- **A kind Chrome won't put in a folder.** Chromium refuses to create some types in a folder for a site: the types Safe Browsing rates dangerous on the platform, such as `.ini` and `.dll` on Windows. `getFileHandle` then throws a `TypeError`, which is `name-refused`. _Open_ then downloads the file the same way, up to 512 MiB, and says why (#731).
 
 Two rules hold (`domain/saving.ts`):
 

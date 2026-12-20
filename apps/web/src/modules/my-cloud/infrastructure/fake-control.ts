@@ -180,6 +180,13 @@ export interface FakeTelegramControl {
   memoriPermission?: 'granted' | 'prompt' | 'denied';
   /** The browser keeps no folder (Safari, Firefox, phones): files are normal downloads. */
   memoriUnsupported?: boolean;
+  /**
+   * File extensions (`['ini']`; no dot, any case) the fake folder refuses as Chromium refuses the types Safe Browsing
+   * rates dangerous on Windows (#731): every `getFileHandle` of such a name in the folder, with `create` or without,
+   * throws `TypeError('Name is not allowed.')`, so `find` and `save` reject with `name-refused` and _Open_ downloads
+   * the file instead.
+   */
+  memoriRefusedExtensions?: string[];
 }
 
 /** The controls set on this page, if any: `globalThis.__xomoniFakeTelegram`, read each time. */

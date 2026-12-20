@@ -24,7 +24,9 @@ import { expect, test } from './support/test';
 // browser's own private file system (OPFS) as the folder the person chose, or closes the picker, and
 // `memoriPermission` plays the browser's answers about access after a restart. The rest is the real adapter: the tests
 // read back what it wrote there, byte for byte. A browser without a folder of its own is the same fake with the folder
-// API turned off (`memoriUnsupported`), its download read from Playwright's `download` event. Each file's bytes are
+// API turned off (`memoriUnsupported`), its download read from Playwright's `download` event; a kind of file Chromium
+// won't let a site put in a folder, as `.ini` on Windows (#731), is the fake refusing its extension
+// (`memoriRefusedExtensions`), as the private file system refuses none. Each file's bytes are
 // made here and handed to the fake (`contentBase64`), whose downloads can wait, fail or break off, and count
 // themselves (`downloads`). No test reaches Telegram.
 
@@ -684,5 +686,34 @@ test.describe('Cloud: save to memori and open (#700)', { tag: ['@task-700'] }, (
     await expect(rowNamed(page, 'Backup.zip').getByRole('status')).toContainText('Saved to memori/Backup.zip.');
     expect(await folderFiles(page, 'Pictures', 'memori')).toEqual({ 'Backup.zip': base64Of(ZIP) });
     expect(await folderFiles(page, 'Documents', 'memori')).toEqual({ 'Plan.pdf': base64Of(PLAN) });
+  });
+
+  test('S700-25 a kind of file Chrome won’t put in a folder is downloaded instead, and the page says why', async ({
+    page,
+  }) => {
+    const settings = file('settings.ini', 'text/plain', '[general]\nlanguage=fa\n');
+    await connectedWith(page, 'memori-refused', {
+      savedMessages: [settings],
+      memoriPick: DOCUMENTS,
+      memoriRefusedExtensions: ['ini'],
+    });
+    const [download] = await Promise.all([page.waitForEvent('download'), openOf(page, 'settings.ini').click()]);
+    expect(download.suggestedFilename()).toBe('settings.ini');
+    expect((await readFile(await download.path())).toString('base64')).toBe(base64Of(settings));
+    const shown = viewer(page, 'settings.ini');
+    await expect(shown.locator('pre')).toHaveText('[general]\nlanguage=fa\n');
+    await expect(shown.getByText('Downloaded as settings.ini', { exact: true })).toBeVisible();
+    await expect(
+      shown.getByText(
+        'Your browser doesn’t let websites put this kind of file in a folder, so it was downloaded instead.',
+        {
+          exact: true,
+        },
+      ),
+    ).toBeVisible();
+    // The folder was chosen and memori made, but nothing was put in it; Telegram served the file once.
+    expect(await folderFiles(page, 'Documents', 'memori')).toEqual({});
+    expect(await downloadsServed(page)).toBe(1);
+    await expectNoSeriousA11yViolations(page);
   });
 });

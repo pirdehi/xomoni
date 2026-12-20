@@ -881,6 +881,7 @@ describe('the live region while a file opens (#700)', () => {
         name: 'Plan.pdf',
         file: new File(['x'], 'Plan.pdf'),
         where: 'memori',
+        folderRefused: false,
         fromCopy: false,
         empty: false,
         preview: { kind: 'pdf', type: 'application/pdf' },

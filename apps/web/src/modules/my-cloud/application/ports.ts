@@ -122,12 +122,16 @@ export interface MemoriFolder {
   choose(): Promise<MemoriState>;
   /** Asks the person again for access to the remembered folder; like `choose`, only right after a click. */
   allow(): Promise<MemoriState>;
-  /** The saved copy of a file: the file of exactly `name` and `size` bytes in the folder, or null. */
+  /**
+   * The saved copy of a file: the file of exactly `name` and `size` bytes in the folder, or null. Rejects with
+   * `SaveError` `name-refused` when the browser won't let a site touch a file of that name (#731).
+   */
   find(name: string, size: number): Promise<File | null>;
   /**
    * Writes `chunks` to a new file named `name`, or `copyName(name, n)` for the first free `n` when the name is taken,
    * and returns the saved file and the name it got. The file appears only once complete: on a failure or an abort it
-   * is removed, and the error passes on (`SaveError` `folder-failed` or `folder-denied` for the folder's own).
+   * is removed, and the error passes on (`SaveError` `folder-failed` or `folder-denied` for the folder's own;
+   * `name-refused`, with nothing made, when the browser won't put a file of that name in a folder).
    */
   save(name: string, chunks: AsyncIterable<Uint8Array>, signal: AbortSignal): Promise<SavedFile>;
   /** Forgets the remembered folder in this browser, so the next save asks for one (*Change folder*). */

@@ -139,6 +139,56 @@ describe('fakeMemoriFolder: a browser without a folder', () => {
   });
 });
 
+describe('fakeMemoriFolder: kinds of file the browser refuses (#731)', () => {
+  it('refuses a name with an extension of memoriRefusedExtensions, in any case, as Chromium does: name-refused', async () => {
+    const { top, page } = browser({ memoriRefusedExtensions: ['ini', '.DLL'] });
+    const folder = page();
+    await folder.choose();
+    await expect(folder.find('settings.ini', 4)).rejects.toMatchObject({ failure: { kind: 'name-refused' } });
+    await expect(folder.save('Settings.INI', chunks('[a]'), signal())).rejects.toMatchObject({
+      failure: { kind: 'name-refused' },
+    });
+    await expect(folder.save('a.dll', chunks('MZ'), signal())).rejects.toMatchObject({
+      failure: { kind: 'name-refused' },
+    });
+    expect(top.folder('memori').names()).toEqual([]);
+    await expect(folder.save('ini', chunks('no extension'), signal())).resolves.toMatchObject({ name: 'ini' });
+    await expect(folder.save('notes.ini.txt', chunks('t'), signal())).resolves.toMatchObject({ name: 'notes.ini.txt' });
+  });
+
+  it('throws Chromium’s TypeError from getFileHandle, with create or without, in a folder made inside', async () => {
+    const { top, store, page } = browser({ memoriPick: { folder: 'Documents' }, memoriRefusedExtensions: ['ini'] });
+    await page().choose();
+    // The kept handle is the private folder's own, as IndexedDB can only keep that.
+    expect(store.value).toBe(top.folder('Documents').entries.get('memori'));
+    const kept = await page().current();
+    expect(kept).toEqual({ kind: 'ready', name: 'memori' });
+    const reloaded = page();
+    await expect(reloaded.find('a.ini', 1)).rejects.toMatchObject({ failure: { kind: 'name-refused' } });
+    await expect(reloaded.save('a.txt', chunks('a'), signal())).resolves.toMatchObject({ name: 'a.txt' });
+    expect(top.folder('Documents').folder('memori').names()).toEqual(['a.txt']);
+  });
+
+  it('reads the control at each call, and refuses nothing without it', async () => {
+    const { top, page, controls } = browser();
+    const folder = page();
+    await folder.choose();
+    await expect(folder.save('a.ini', chunks('a'), signal())).resolves.toMatchObject({ name: 'a.ini' });
+    controls.memoriRefusedExtensions = ['ini'];
+    await expect(folder.find('a.ini', 1)).rejects.toMatchObject({ failure: { kind: 'name-refused' } });
+    controls.memoriRefusedExtensions = [];
+    await expect(folder.find('a.ini', 1)).resolves.toBeInstanceOf(File);
+    expect(top.folder('memori').names()).toEqual(['a.ini']);
+  });
+
+  it('keeps a value that is no folder as it is', async () => {
+    const { store, page } = browser();
+    store.value = 'old';
+    await expect(page().current()).resolves.toEqual({ kind: 'none' });
+    expect(store.value).toBe('old');
+  });
+});
+
 describe('fakeMemoriFolder: defaults', () => {
   it('reads window.__xomoniFakeTelegram and the browser’s private folder', async () => {
     const top = FakeDirectory.root('');

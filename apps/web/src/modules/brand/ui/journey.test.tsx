@@ -51,7 +51,7 @@ describe('Your journey’s map on the page (#736)', () => {
       </WithJourneyChartArt>,
     );
     await waitFor(() =>
-      expect(set).toHaveBeenCalledWith(expect.stringContaining(`${JOURNEY_SEEN_COOKIE}=v1_1_0_n; Path=/brand`)),
+      expect(set).toHaveBeenCalledWith(expect.stringContaining(`${JOURNEY_SEEN_COOKIE}=v1_1_0_n; Path=/journey`)),
     );
   }, 120_000);
 });

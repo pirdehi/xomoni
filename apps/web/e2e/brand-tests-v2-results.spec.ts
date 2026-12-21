@@ -18,7 +18,7 @@ import { expect, test } from './support/test';
 // 40th percentile for everyone, the 45th for Synthetic group A and the 35th for Synthetic group B. Sea has no table.
 
 /** The personality test's results page. */
-const RESULTS = '/brand/tests/v2/personality/results';
+const RESULTS = '/tests/v2/personality/results';
 
 /** The population comparison for the fixture's 1,000 people: exactly 1,000, so never "more than". */
 const POPULATION = 'compared with 1,000 people internationally who took this test';
@@ -63,7 +63,7 @@ async function finishPersonalityAdvanced(page: Page): Promise<void> {
 /** Opens the results from a finished level's done state, by its link. */
 async function seeResults(page: Page, key = 'personality'): Promise<void> {
   await page.getByRole('link', { name: 'See your results' }).click();
-  await expect(page).toHaveURL(new RegExp(`/brand/tests/v2/${key}/results$`));
+  await expect(page).toHaveURL(new RegExp(`/tests/v2/${key}/results$`));
 }
 
 /** Expects the basic report of the fixture personality test, compared with everyone. */
@@ -99,7 +99,7 @@ const SAMPLES = [
 async function eachSample(page: Page, check: () => Promise<void>): Promise<void> {
   for (const [key, title] of SAMPLES)
     for (const level of ['basic', 'advanced'] as const) {
-      await page.goto(`/brand/tests/v2/sample/results?test=${key}&level=${level}`);
+      await page.goto(`/tests/v2/sample/results?test=${key}&level=${level}`);
       await expect(page.getByRole('heading', { level: 1, name: `${title}: your ${level} results` })).toBeVisible();
       await expect(page.getByRole('region', { name: 'Scientific and research sources' })).toBeVisible();
       await check();
@@ -159,7 +159,7 @@ test.describe('the five tests’ results pages (#621)', { tag: ['@task-621'] }, 
     await seeResults(page);
     await groupPicker(page).selectOption({ label: 'Synthetic group A' });
     await page.getByRole('button', { name: 'Compare', exact: true }).click();
-    await expect(page).toHaveURL(/\/brand\/tests\/v2\/personality\/results\?group=f-18-34$/);
+    await expect(page).toHaveURL(/\/tests\/v2\/personality\/results\?group=f-18-34$/);
     const domains = sectionOf(page, 'Your 2 domains');
     await expect(domains).toContainText(`${POPULATION}, among them only the group Synthetic group A`);
     await expect(domains).toContainText('45th percentile · Your own position: 2nd of your 2 domains');
@@ -211,19 +211,19 @@ test.describe('the five tests’ results pages (#621)', { tag: ['@task-621'] }, 
     page.on('request', (request) => {
       if (request.url().includes('/api/brand/')) calls.push(request.url());
     });
-    await page.goto('/brand/tests/v2/sample/results');
+    await page.goto('/tests/v2/sample/results');
     await expect(page.getByText(/^Sample for review/)).toBeVisible();
     await expect(
       page.getByRole('heading', { level: 1, name: 'Sample: your personality: your basic results' }),
     ).toBeVisible();
     const switcher = page.getByRole('navigation', { name: 'Sample results' });
     await switcher.getByRole('link', { name: 'Values and why', exact: true }).click();
-    await expect(page).toHaveURL(/\/brand\/tests\/v2\/sample\/results\?test=values-why&level=basic$/);
+    await expect(page).toHaveURL(/\/tests\/v2\/sample\/results\?test=values-why&level=basic$/);
     await expect(
       page.getByRole('heading', { level: 1, name: 'Sample: your values and your why: your basic results' }),
     ).toBeVisible();
     await switcher.getByRole('link', { name: 'see the advanced report' }).click();
-    await expect(page).toHaveURL(/\/brand\/tests\/v2\/sample\/results\?test=values-why&level=advanced$/);
+    await expect(page).toHaveURL(/\/tests\/v2\/sample\/results\?test=values-why&level=advanced$/);
     await expect(
       page.getByRole('heading', { level: 1, name: 'Sample: your values and your why: your advanced results' }),
     ).toBeVisible();
@@ -233,7 +233,7 @@ test.describe('the five tests’ results pages (#621)', { tag: ['@task-621'] }, 
 
   test('S621-07 an address that names no test of the five is the site’s not-found page', async ({ page }) => {
     await v2Person(page, 'results-unknown');
-    for (const path of ['/brand/tests/v2/not-a-test/results', '/brand/tests/v2/Personality/results']) {
+    for (const path of ['/tests/v2/not-a-test/results', '/tests/v2/Personality/results']) {
       await page.goto(path);
       await expect(notFoundText(page), path).toBeVisible();
       await expect(page.getByRole('heading', { name: /your (basic|advanced) results/ }), path).toHaveCount(0);
@@ -255,13 +255,13 @@ test.describe('the five tests’ results pages (#621)', { tag: ['@task-621'] }, 
     page,
   }) => {
     await brandPerson(page, 'v2-sample-bad-query');
-    await page.goto('/brand/tests/v2/sample/results?test=not-a-test&level=expert');
+    await page.goto('/tests/v2/sample/results?test=not-a-test&level=expert');
     await expect(
       page.getByRole('heading', { level: 1, name: 'Sample: your personality: your basic results' }),
     ).toBeVisible();
     await expect(page.getByRole('link', { name: 'see the advanced report' })).toHaveAttribute(
       'href',
-      '/brand/tests/v2/sample/results?test=personality&level=advanced',
+      '/tests/v2/sample/results?test=personality&level=advanced',
     );
   });
 
@@ -287,12 +287,12 @@ test.describe('the five tests’ results pages (#621)', { tag: ['@task-621'] }, 
       ({ email } = await v2Person(setup, 'results-visitor'));
     });
     await page.goto(RESULTS);
-    await expect(page).toHaveURL(/\/login\?next=%2Fbrand%2Ftests%2Fv2%2Fpersonality%2Fresults$/);
+    await expect(page).toHaveURL(/\/login\?next=%2Ftests%2Fv2%2Fpersonality%2Fresults$/);
     await expect(page.getByText(/percentile/)).toHaveCount(0);
     await page.getByRole('textbox', { name: 'Email', exact: true }).fill(email);
     await passwordInput(page).fill(PASSWORD);
     await submit(page, 'Sign in');
-    await expect(page).toHaveURL(/\/brand\/tests\/v2\/personality\/results$/);
+    await expect(page).toHaveURL(/\/tests\/v2\/personality\/results$/);
     await expect(page.getByText(FINISH_FIRST)).toBeVisible();
   });
 
@@ -367,7 +367,7 @@ test.describe('the five tests’ results pages (#621)', { tag: ['@task-621'] }, 
     await v2Person(page, 'results-switched-off');
     await finishPersonalityBasic(page);
     await brandBookOff(context);
-    for (const path of [RESULTS, '/brand/tests/v2/sample/results', '/brand/tests/v2/sample/results?level=advanced']) {
+    for (const path of [RESULTS, '/tests/v2/sample/results', '/tests/v2/sample/results?level=advanced']) {
       const response = await page.goto(path);
       expect(response?.status(), path).toBe(404);
       await expect(notFoundText(page), path).toBeVisible();
@@ -386,7 +386,7 @@ test.describe('the five tests’ results pages (#621)', { tag: ['@task-621'] }, 
     await expect(page.getByText(FINISH_FIRST)).toBeVisible();
     await expect(page.getByRole('region', { name: 'Scientific and research sources' })).toBeVisible();
     await page.getByRole('link', { name: 'Go to the test' }).click();
-    await expect(page).toHaveURL(/\/brand\/tests\/v2\/personality$/);
+    await expect(page).toHaveURL(/\/tests\/v2\/personality$/);
     await expect(v2Statement(page, 2).getByRole('radio', { name: 'Agree', exact: true })).toBeChecked();
   });
 
@@ -394,7 +394,7 @@ test.describe('the five tests’ results pages (#621)', { tag: ['@task-621'] }, 
     await seedV2Tests();
     await brandPerson(page, 'v2-results-no-consent');
     await page.goto(RESULTS);
-    await expect(page).toHaveURL(/\/brand\/start$/);
+    await expect(page).toHaveURL(/\/start$/);
   });
 
   test('S621-19 Everyone again takes the group out of the comparison', async ({ page }) => {
@@ -404,7 +404,7 @@ test.describe('the five tests’ results pages (#621)', { tag: ['@task-621'] }, 
     await expect(sectionOf(page, 'Your 2 domains')).toContainText('45th percentile');
     await groupPicker(page).selectOption({ label: 'Everyone' });
     await page.getByRole('button', { name: 'Compare', exact: true }).click();
-    await expect(page).toHaveURL(/\/brand\/tests\/v2\/personality\/results\?group=$/);
+    await expect(page).toHaveURL(/\/tests\/v2\/personality\/results\?group=$/);
     await expectBasicPersonality(page);
     await expect(sectionOf(page, 'Your 2 domains')).not.toContainText('among them only the group');
   });
@@ -414,7 +414,7 @@ test.describe('the five tests’ results pages (#621)', { tag: ['@task-621'] }, 
     await finishPersonalityBasic(page);
     await seeResults(page);
     await page.getByRole('link', { name: 'Back to the test' }).click();
-    await expect(page).toHaveURL(/\/brand\/tests\/v2\/personality$/);
+    await expect(page).toHaveURL(/\/tests\/v2\/personality$/);
     await expect(page.getByRole('heading', { name: 'Basic level done' })).toBeVisible();
     expect(await takeOf(id, 'personality')).toMatchObject({ level: 'basic', status: 'completed' });
   });
@@ -441,7 +441,7 @@ test.describe('the five tests’ results pages (#621)', { tag: ['@task-621'] }, 
     await finishPersonalityBasic(page);
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
-      for (const path of [RESULTS, `${RESULTS}?group=f-18-34`, '/brand/tests/v2/values-why/results']) {
+      for (const path of [RESULTS, `${RESULTS}?group=f-18-34`, '/tests/v2/values-why/results']) {
         await page.goto(path);
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
         await expectNoSeriousA11yViolations(page, { soft: true });

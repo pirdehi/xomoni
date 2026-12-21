@@ -24,7 +24,7 @@ describe('MyBrandBookSection (#544, #565, #630)', () => {
     const sidebar = screen.getByRole('navigation', { name: 'Dashboard' });
     const links = within(sidebar).getAllByRole('link');
     expect(links[0]).toHaveTextContent('Journey');
-    expect(links[0]).toHaveAttribute('href', '/brand');
+    expect(links[0]).toHaveAttribute('href', '/journey');
     expect(links[0]).toHaveAttribute('aria-current', 'page');
     // My brand is open; X's places are under X, inside My Channels, both closed (#676, #694).
     expect(within(sidebar).getByRole('button', { name: 'My brand' })).toHaveAttribute('aria-expanded', 'true');
@@ -58,9 +58,9 @@ describe('MyBrandBookSection (#544, #565, #630)', () => {
     ]);
     expect(within(tabs).getByRole('link', { name: 'Discovery' })).toHaveAttribute('aria-current', 'page');
     expect(tabs.querySelectorAll('[aria-current]')).toHaveLength(1);
-    expect(within(tabs).getByRole('link', { name: 'Calendar Coming' })).toHaveAttribute('href', '/brand/calendar');
-    expect(within(tabs).getByRole('link', { name: 'Content Coming' })).toHaveAttribute('href', '/brand/content');
-    expect(within(tabs).getByRole('link', { name: 'Cloud' })).toHaveAttribute('href', '/brand/cloud');
+    expect(within(tabs).getByRole('link', { name: 'Calendar Coming' })).toHaveAttribute('href', '/calendar');
+    expect(within(tabs).getByRole('link', { name: 'Content Coming' })).toHaveAttribute('href', '/content');
+    expect(within(tabs).getByRole('link', { name: 'Cloud' })).toHaveAttribute('href', '/cloud');
     // Cloud loads as a new document, for its own Content-Security-Policy (#698); every other tab moves in the page.
     expect(
       within(tabs)
@@ -69,7 +69,7 @@ describe('MyBrandBookSection (#544, #565, #630)', () => {
         .map((link) => link.textContent),
     ).toEqual(['Cloud']);
     if (!BUILT_PAGES.book) expect(within(tabs).queryByRole('link', { name: /Brand Book/ })).not.toBeInTheDocument();
-    else expect(within(tabs).getByRole('link', { name: 'Brand Book' })).toHaveAttribute('href', '/brand/book');
+    else expect(within(tabs).getByRole('link', { name: 'Brand Book' })).toHaveAttribute('href', '/book');
     // The roadmap and the coach are the bar's and More's, not tabs.
     expect(within(tabs).queryByRole('link', { name: /Roadmap|coach/ })).not.toBeInTheDocument();
     // The sidebar marks the same place.
@@ -115,7 +115,7 @@ describe('MyBrandBookSection (#544, #565, #630)', () => {
         </MyBrandBookSection>
       </BrandMenuProvider>,
     );
-    expect(hrefs()).toEqual(['/brand/tests/v2', '/brand/tests/v2', '/brand/tests/v2']);
+    expect(hrefs()).toEqual(['/tests/v2', '/tests/v2', '/tests/v2']);
     unmount();
     render(
       <BrandMenuProvider switches={{ testsV2: false }}>
@@ -124,7 +124,7 @@ describe('MyBrandBookSection (#544, #565, #630)', () => {
         </MyBrandBookSection>
       </BrandMenuProvider>,
     );
-    expect(hrefs()).toEqual(['/brand/tests', '/brand/tests', '/brand/tests']);
+    expect(hrefs()).toEqual(['/tests', '/tests', '/tests']);
   });
 });
 

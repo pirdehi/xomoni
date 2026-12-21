@@ -34,8 +34,8 @@ describe('the brand book’s Server Actions (#541)', () => {
 
   describe('startBrand', () => {
     it('records the start with the consent’s version, then opens the tests', async () => {
-      expect(await redirectOf(startBrand({}, form(FILLED)))).toBe('/brand/tests');
-      expect(session).toHaveBeenCalledWith('/brand/start');
+      expect(await redirectOf(startBrand({}, form(FILLED)))).toBe('/tests');
+      expect(session).toHaveBeenCalledWith('/start');
       expect(store.start).toHaveBeenCalledWith(
         { goal: 'Be known', role: 'Writer', careerStage: 'Mid-career' },
         BRAND_CONSENT_VERSION,
@@ -43,8 +43,8 @@ describe('the brand book’s Server Actions (#541)', () => {
     });
 
     it('needs a session: a visitor goes to sign in, and nothing is recorded', async () => {
-      session.mockRejectedValue(new NavigationThrow('/login?next=%2Fbrand%2Fstart'));
-      expect(await redirectOf(startBrand({}, form(FILLED)))).toBe('/login?next=%2Fbrand%2Fstart');
+      session.mockRejectedValue(new NavigationThrow('/login?next=%2Fstart'));
+      expect(await redirectOf(startBrand({}, form(FILLED)))).toBe('/login?next=%2Fstart');
       expect(store.start).not.toHaveBeenCalled();
     });
 
@@ -74,8 +74,8 @@ describe('the brand book’s Server Actions (#541)', () => {
 
   describe('startTest', () => {
     it('opens the test’s session: a new take, a retake or the one in progress', async () => {
-      expect(await redirectOf(startTest('archetypes'))).toBe(`/brand/tests/${SESSIONS.open}`);
-      expect(session).toHaveBeenCalledWith('/brand/tests');
+      expect(await redirectOf(startTest('archetypes'))).toBe(`/tests/${SESSIONS.open}`);
+      expect(session).toHaveBeenCalledWith('/tests');
       expect(store.startTest).toHaveBeenCalledWith('archetypes');
     });
 
@@ -87,12 +87,12 @@ describe('the brand book’s Server Actions (#541)', () => {
 
     it('sends a person without consent to the start page', async () => {
       as(fakeBrandStore({ startTest: () => Promise.reject(new BrandError('consent_required', 'hint')) }));
-      expect(await redirectOf(startTest('values'))).toBe('/brand/start');
+      expect(await redirectOf(startTest('values'))).toBe('/start');
     });
 
     it('needs a session', async () => {
-      session.mockRejectedValue(new NavigationThrow('/login?next=%2Fbrand%2Ftests'));
-      expect(await redirectOf(startTest('values'))).toBe('/login?next=%2Fbrand%2Ftests');
+      session.mockRejectedValue(new NavigationThrow('/login?next=%2Ftests'));
+      expect(await redirectOf(startTest('values'))).toBe('/login?next=%2Ftests');
       expect(store.startTest).not.toHaveBeenCalled();
     });
 
@@ -108,14 +108,14 @@ describe('the brand book’s Server Actions (#541)', () => {
   describe('finishTest', () => {
     it('finishes a complete test and opens its result; only the id is sent, never a score', async () => {
       as(fakeBrandStore({ session: () => Promise.resolve(complete) }));
-      expect(await redirectOf(finishTest(SESSIONS.open))).toBe(`/brand/tests/${SESSIONS.open}/results`);
-      expect(session).toHaveBeenCalledWith(`/brand/tests/${SESSIONS.open}`);
+      expect(await redirectOf(finishTest(SESSIONS.open))).toBe(`/tests/${SESSIONS.open}/results`);
+      expect(session).toHaveBeenCalledWith(`/tests/${SESSIONS.open}`);
     });
 
     it('refuses another person’s session, and an id that isn’t one', async () => {
       expect(await finishTest(OTHER)).toEqual({ error: BRAND_PROBLEM_MESSAGES.not_found });
       expect(await finishTest({ id: SESSIONS.open })).toEqual({ error: BRAND_PROBLEM_MESSAGES.not_found });
-      expect(session).toHaveBeenLastCalledWith('/brand/tests');
+      expect(session).toHaveBeenLastCalledWith('/tests');
       expect(store.completeTest).not.toHaveBeenCalled();
     });
 

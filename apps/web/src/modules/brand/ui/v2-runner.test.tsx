@@ -178,19 +178,15 @@ describe('TestV2Runner (#617)', () => {
     expect(done).toHaveTextContent(V2_WORDS.doneLead);
     expect(within(done).getByRole('link', { name: V2_WORDS.seeResults })).toHaveAttribute(
       'href',
-      '/brand/tests/v2/values-why/results',
+      '/tests/v2/values-why/results',
     );
     cleanup();
-    run(
-      v2Take({ status: 'completed', level: 'advanced', answers: BASIC_ANSWERS }),
-      'none',
-      '/brand/tests/v2/sample/results',
-    );
+    run(v2Take({ status: 'completed', level: 'advanced', answers: BASIC_ANSWERS }), 'none', '/tests/v2/sample/results');
     expect(
       within(screen.getByRole('region', { name: V2_WORDS.advancedDone })).getByRole('link', {
         name: V2_WORDS.seeResults,
       }),
-    ).toHaveAttribute('href', '/brand/tests/v2/sample/results');
+    ).toHaveAttribute('href', '/tests/v2/sample/results');
   });
 
   it('shows no results link while the level is open', () => {
@@ -340,14 +336,14 @@ describe('TestV2Runner (#617)', () => {
         take={v2Take({ status: 'completed', level: 'advanced', answers: BASIC_ANSWERS })}
         access="active"
         actions={noActions()}
-        next={{ title: 'Strengths and career interests', href: '/brand/tests/v2/strengths-career' }}
+        next={{ title: 'Strengths and career interests', href: '/tests/v2/strengths-career' }}
       />,
     );
     const done = screen.getByRole('region', { name: V2_WORDS.advancedDone });
     expect(done).toHaveTextContent(V2_WORDS.doneLead);
     expect(within(done).getByRole('link', { name: 'Strengths and career interests' })).toHaveAttribute(
       'href',
-      '/brand/tests/v2/strengths-career',
+      '/tests/v2/strengths-career',
     );
   });
 

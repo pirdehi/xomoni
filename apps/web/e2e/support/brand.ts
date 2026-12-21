@@ -99,7 +99,7 @@ export async function brandPerson(page: Page, label: string): Promise<{ email: s
 
 /** Fills in the start page and agrees, ending on the tests' overview. */
 export async function startBrand(page: Page): Promise<void> {
-  await page.goto('/brand/start');
+  await page.goto('/start');
   const form = page.getByRole('form', { name: 'Start your brand book' });
   await hydrated(form.getByRole('button', { name: 'Agree and continue' }));
   await form.getByLabel('What do you want your brand to do for you?').fill('Be known for clear product writing');
@@ -108,7 +108,7 @@ export async function startBrand(page: Page): Promise<void> {
   await form.getByRole('checkbox', { name: 'I am 18 or over.' }).check();
   await form.getByRole('checkbox', { name: /I agree to how my brand data is used/ }).check();
   await form.getByRole('button', { name: 'Agree and continue' }).click();
-  await expect(page).toHaveURL(/\/brand\/tests$/);
+  await expect(page).toHaveURL(/\/tests$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Your brand tests' })).toBeVisible();
 }
 
@@ -126,14 +126,14 @@ export async function openTest(page: Page, title: string, how: 'start' | 'retake
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: 'Retake the test' }).click();
   }
-  await expect(page).toHaveURL(/\/brand\/tests\/[0-9a-f-]{36}$/);
+  await expect(page).toHaveURL(/\/tests\/[0-9a-f-]{36}$/);
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
   return sessionIdOf(page);
 }
 
 /** The session id in the page's address. */
 export function sessionIdOf(page: Page): string {
-  const match = /\/brand\/tests\/([0-9a-f-]{36})/.exec(page.url());
+  const match = /\/tests\/([0-9a-f-]{36})/.exec(page.url());
   if (!match?.[1]) throw new Error(`no session in ${page.url()}`);
   return match[1];
 }
@@ -154,7 +154,7 @@ export async function answerStatements(page: Page, from: number, to: number, lab
 /** Finishes the test on the page, ending on its results. */
 export async function finishTest(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Finish and see results' }).click();
-  await expect(page).toHaveURL(/\/brand\/tests\/[0-9a-f-]{36}\/results$/);
+  await expect(page).toHaveURL(/\/tests\/[0-9a-f-]{36}\/results$/);
 }
 
 /**

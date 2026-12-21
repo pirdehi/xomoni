@@ -94,7 +94,7 @@ npm run test:e2e -w @xomoni/web -- --grep @task-630
 ## S630-06 · invalid
 
 - Given a signed-in person
-- When they open an address under Calendar or Content that names nothing, such as /brand/calendar/next-week
+- When they open an address under Calendar or Content that names nothing, such as /calendar/next-week
 - Then the page isn't found, with a 404
 - And Calendar with a date in its address still shows no date and nothing planned
 - Test: apps/web/e2e/my-brand-menu.spec.ts

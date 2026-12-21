@@ -57,8 +57,8 @@ describe('the person’s brand in the dashboard’s menus (#544, #565, #630)', (
       [brandPlaces({ testsV2 }).places, brandPlaces({ testsV2 }).phoneBar].map(
         (list) => list.find((place) => place.id === 'tests')?.href,
       );
-    expect(href(true)).toEqual(['/brand/tests/v2', '/brand/tests/v2']);
-    expect(href(false)).toEqual(['/brand/tests', '/brand/tests']);
+    expect(href(true)).toEqual(['/tests/v2', '/tests/v2']);
+    expect(href(false)).toEqual(['/tests', '/tests']);
   });
 });
 
@@ -66,8 +66,8 @@ describe('the channels coming in My Channels (#676)', () => {
   it('are LinkedIn, then Instagram, each with its page and a plain icon of its own', () => {
     const { guides, places, channels } = brandPlaces();
     expect(channels.map((channel) => [channel.label, channel.href])).toEqual([
-      ['LinkedIn', '/brand/channels/linkedin'],
-      ['Instagram', '/brand/channels/instagram'],
+      ['LinkedIn', '/channels/linkedin'],
+      ['Instagram', '/channels/instagram'],
     ]);
     expect(channels.map((channel) => channel.icon)).toEqual([Briefcase20Regular, Camera20Regular]);
     const brandIcons = [...guides, ...places].map((place) => place.icon);

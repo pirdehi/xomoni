@@ -43,7 +43,7 @@ async function finishArchetypes(page: Page, label = 'Agree'): Promise<string> {
 test.describe('the brand book’s start and tests (#541)', { tag: ['@task-541'] }, () => {
   test('S541-01 a person gives their goal, role and stage and agrees, then sees their four tests', async ({ page }) => {
     await brandPerson(page, 'start');
-    await page.goto('/brand/start');
+    await page.goto('/start');
     const consent = page.getByRole('region', { name: 'How your brand data is used' });
     await expect(consent).toContainText(
       'Xomoni’s technical and support team can see your answers, results, analyses and brand book',
@@ -106,7 +106,7 @@ test.describe('the brand book’s start and tests (#541)', { tag: ['@task-541'] 
     await brandPerson(page, 'retake');
     await startBrand(page);
     const first = await finishArchetypes(page);
-    await page.goto('/brand/tests');
+    await page.goto('/tests');
     const second = await openTest(page, FIXTURE_TESTS.archetypes, 'retake');
     expect(second).not.toBe(first);
     await expect(statement(page, 1).getByRole('radio', { checked: true })).toHaveCount(0);
@@ -119,7 +119,7 @@ test.describe('the brand book’s start and tests (#541)', { tag: ['@task-541'] 
     const card = testCard(page, FIXTURE_TESTS.archetypes);
     await expect(card.getByRole('heading', { name: 'Earlier results' })).toBeVisible();
     await card.getByRole('list').getByRole('link').first().click();
-    await expect(page).toHaveURL(new RegExp(`/brand/tests/${first}/results$`));
+    await expect(page).toHaveURL(new RegExp(`/tests/${first}/results$`));
     await expect(page.getByRole('region', { name: 'Your scores' }).getByRole('listitem').first()).toContainText(
       '75 out of 100',
     );
@@ -127,7 +127,7 @@ test.describe('the brand book’s start and tests (#541)', { tag: ['@task-541'] 
 
   test('S541-05 the start form left empty says what each field needs, and nothing is recorded', async ({ page }) => {
     await brandPerson(page, 'empty-form');
-    await page.goto('/brand/start');
+    await page.goto('/start');
     await (await hydrated(page.getByRole('button', { name: 'Agree and continue' }))).click();
     for (const message of [
       'Say what you want your brand to do for you, in at most 500 characters.',
@@ -137,8 +137,8 @@ test.describe('the brand book’s start and tests (#541)', { tag: ['@task-541'] 
       'Agree to how your brand data is used to go on.',
     ])
       await expect(page.getByText(message)).toBeVisible();
-    await page.goto('/brand/tests');
-    await expect(page).toHaveURL(/\/brand\/start$/);
+    await page.goto('/tests');
+    await expect(page).toHaveURL(/\/start$/);
   });
 
   test('S541-06 finishing with statements left says how many, and the test stays open', async ({ page }) => {
@@ -148,7 +148,7 @@ test.describe('the brand book’s start and tests (#541)', { tag: ['@task-541'] 
     await answerStatements(page, 1, 4, 'Neutral');
     await page.getByRole('button', { name: 'Finish and see results' }).click();
     await expect(alertOf(page)).toContainText('Answer every question to finish: 2 are left.');
-    await expect(page).toHaveURL(/\/brand\/tests\/[0-9a-f-]{36}$/);
+    await expect(page).toHaveURL(/\/tests\/[0-9a-f-]{36}$/);
   });
 
   test('S541-07 an answer off the scale is refused, and nothing is stored', async ({ page }) => {
@@ -243,14 +243,14 @@ test.describe('the brand book’s start and tests (#541)', { tag: ['@task-541'] 
     await seedBrandTests();
     const email = uniqueEmail('brand-visitor');
     await createConfirmedUser(email, PASSWORD);
-    await page.goto('/brand/start');
-    await expect(page).toHaveURL(/\/login\?next=%2Fbrand%2Fstart$/);
+    await page.goto('/start');
+    await expect(page).toHaveURL(/\/login\?next=%2Fstart$/);
     const refused = await postAnswers(page, { sessionId: '00000000-0000-4000-a000-000000000001', answers: { f01: 3 } });
     expect(refused.status()).toBe(401);
     await page.getByRole('textbox', { name: 'Email', exact: true }).fill(email);
     await passwordInput(page).fill(PASSWORD);
     await submit(page, 'Sign in');
-    await expect(page).toHaveURL(/\/brand\/start$/);
+    await expect(page).toHaveURL(/\/start$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Start your brand book' })).toBeVisible();
   });
 
@@ -265,10 +265,10 @@ test.describe('the brand book’s start and tests (#541)', { tag: ['@task-541'] 
     try {
       await brandPerson(other, 'intruder');
       await startBrand(other);
-      await other.goto(`/brand/tests/${id}`);
+      await other.goto(`/tests/${id}`);
       await expect(notFoundText(other)).toBeVisible();
       await expect(other.getByRole('heading', { name: FIXTURE_TESTS.archetypes })).toHaveCount(0);
-      await other.goto(`/brand/tests/${id}/results`);
+      await other.goto(`/tests/${id}/results`);
       await expect(notFoundText(other)).toBeVisible();
       const write = await postAnswers(other, { sessionId: id, answers: { f01: 1, f02: 1 } });
       expect(write.status()).toBe(404);
@@ -286,7 +286,7 @@ test.describe('the brand book’s start and tests (#541)', { tag: ['@task-541'] 
     await startBrand(page);
     const id = await openTest(page, FIXTURE_TESTS.archetypes);
     await context.addCookies([{ name: 'xomoni-e2e-brand-book', value: 'off', url: new URL(page.url()).origin }]);
-    for (const path of ['/brand/start', '/brand/tests', `/brand/tests/${id}`, `/brand/tests/${id}/results`]) {
+    for (const path of ['/start', '/tests', `/tests/${id}`, `/tests/${id}/results`]) {
       const response = await page.goto(path);
       expect(response?.status(), path).toBe(404);
       await expect(notFoundText(page), path).toBeVisible();
@@ -331,10 +331,10 @@ test.describe('the brand book’s start and tests (#541)', { tag: ['@task-541'] 
 
   test('S541-17 without consent, the tests and a test’s link lead to the start page', async ({ page }) => {
     await brandPerson(page, 'no-consent');
-    await page.goto('/brand/tests');
-    await expect(page).toHaveURL(/\/brand\/start$/);
-    await page.goto('/brand/tests/00000000-0000-4000-a000-000000000001');
-    await expect(page).toHaveURL(/\/brand\/start$/);
+    await page.goto('/tests');
+    await expect(page).toHaveURL(/\/start$/);
+    await page.goto('/tests/00000000-0000-4000-a000-000000000001');
+    await expect(page).toHaveURL(/\/start$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Start your brand book' })).toBeVisible();
   });
 
@@ -342,7 +342,7 @@ test.describe('the brand book’s start and tests (#541)', { tag: ['@task-541'] 
     await brandPerson(page, 'cancel-retake');
     await startBrand(page);
     const first = await finishArchetypes(page);
-    await page.goto('/brand/tests');
+    await page.goto('/tests');
     const card = testCard(page, FIXTURE_TESTS.archetypes);
     await (await hydrated(card.getByRole('button', { name: `Retake ${FIXTURE_TESTS.archetypes}` }))).click();
     const dialog = page.getByRole('dialog', { name: `Retake ${FIXTURE_TESTS.archetypes}?` });
@@ -351,10 +351,7 @@ test.describe('the brand book’s start and tests (#541)', { tag: ['@task-541'] 
     await expect(dialog).toBeHidden();
     await page.reload();
     await expect(card.getByText('Done', { exact: true })).toBeVisible();
-    await expect(card.getByRole('link', { name: /See results/ })).toHaveAttribute(
-      'href',
-      `/brand/tests/${first}/results`,
-    );
+    await expect(card.getByRole('link', { name: /See results/ })).toHaveAttribute('href', `/tests/${first}/results`);
     await expect(card.getByRole('link', { name: /Continue/ })).toHaveCount(0);
   });
 
@@ -370,7 +367,7 @@ test.describe('the brand book’s start and tests (#541)', { tag: ['@task-541'] 
     await expect(card.getByText('In progress')).toBeVisible();
     await expect(card).toContainText('2 of 6 answered');
     await card.getByRole('link', { name: /Continue/ }).click();
-    await expect(page).toHaveURL(new RegExp(`/brand/tests/${id}$`));
+    await expect(page).toHaveURL(new RegExp(`/tests/${id}$`));
     await expect(statement(page, 2).getByRole('radio', { name: 'Disagree', exact: true })).toBeChecked();
     await expect(page.getByText('2 of 6 answered').filter({ visible: true })).toBeVisible();
   });
@@ -405,18 +402,18 @@ test.describe('the brand book’s start and tests (#541)', { tag: ['@task-541'] 
     await brandPerson(page, 'axe');
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
-      await page.goto('/brand/start');
+      await page.goto('/start');
       await (await hydrated(page.getByRole('button', { name: 'Agree and continue' }))).click();
       await expect(page.getByText('Choose where you are in your career.')).toBeVisible();
       await expectNoSeriousA11yViolations(page);
     }
     await startBrand(page);
     const id = await finishArchetypes(page);
-    await page.goto('/brand/tests');
+    await page.goto('/tests');
     const open = await openTest(page, FIXTURE_TESTS.professional);
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
-      for (const path of ['/brand/tests', `/brand/tests/${open}`, `/brand/tests/${id}/results`]) {
+      for (const path of ['/tests', `/tests/${open}`, `/tests/${id}/results`]) {
         await page.goto(path);
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
         await expectNoSeriousA11yViolations(page);
@@ -433,7 +430,7 @@ test.describe('the brand book’s start and tests (#541)', { tag: ['@task-541'] 
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
         expect(overflow, page.url()).toBeLessThanOrEqual(0);
       };
-      await page.goto('/brand/start');
+      await page.goto('/start');
       await expect(page.getByRole('heading', { level: 1, name: 'Start your brand book' })).toBeVisible();
       await fits();
       await startBrand(page);
@@ -461,17 +458,17 @@ test.describe('the brand book’s start and tests (#541)', { tag: ['@task-541'] 
     await page.close({ runBeforeUnload: true });
 
     const again = await context.newPage();
-    await again.goto('/brand/tests');
+    await again.goto('/tests');
     const card = testCard(again, FIXTURE_TESTS.archetypes);
     await expect(card).toContainText('3 of 6 answered');
     await card.getByRole('link', { name: /Continue/ }).click();
-    await expect(again).toHaveURL(new RegExp(`/brand/tests/${id}$`));
+    await expect(again).toHaveURL(new RegExp(`/tests/${id}$`));
     for (let number = 1; number <= 3; number++)
       await expect(statement(again, number).getByRole('radio', { name: 'Agree', exact: true })).toBeChecked();
     await expect(statement(again, 4).getByRole('radio', { checked: true })).toHaveCount(0);
 
     // A typed answer goes as the tab closes, before its pause is over.
-    await again.goto('/brand/tests');
+    await again.goto('/tests');
     await openTest(again, FIXTURE_TESTS.professional);
     const session = sessionIdOf(again);
     await again.getByLabel('Fixture question: your role?').fill('Typed just before closing');

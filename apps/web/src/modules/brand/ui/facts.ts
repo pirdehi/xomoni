@@ -11,7 +11,7 @@ export const BRAND_BOOK_LINKS = {
   /**
    * Sign up, then the start page: the confirmation email returns there, and someone who already has an account signs
    * in from the same card, which keeps `next` (`/signup` is the auth module's sign-up page). Exactly
-   * `/signup?next=%2Fbrand%2Fstart`.
+   * `/signup?next=%2Fstart`.
    */
   signUp: `/signup?next=${encodeURIComponent(BRAND_ROUTES.start)}`,
   /** The goal, role, career stage and consent, where the brand book begins. */

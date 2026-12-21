@@ -13,7 +13,7 @@ import { expect, test } from './support/test';
 // one primary action. The pictures are decoration: hidden from screen readers, drawn by the server, still for a person
 // who asks for less motion, and never a request of their own. The four tests' cards are #690's.
 
-const OVERVIEW = '/brand/tests/v2';
+const OVERVIEW = '/tests/v2';
 
 /** Each fixture test's key, title and the picture its card carries, in the order they are taken. */
 const PICTURES = [
@@ -115,7 +115,7 @@ test.describe('the five tests’ cards in Sky material (#712)', { tag: ['@task-7
   test('S712-05 pressing a picture starts nothing and leads nowhere', async ({ page }) => {
     await fivePerson(page, 'press');
     for (const [key] of PICTURES) await (await hydrated(pictureOf(page, key))).click();
-    await expect(page).toHaveURL(/\/brand\/tests\/v2$/);
+    await expect(page).toHaveURL(/\/tests\/v2$/);
     for (const [key] of PICTURES) await expect(cardOf(page, key).getByText('Not started')).toBeVisible();
   });
 
@@ -186,7 +186,7 @@ test.describe('the five tests’ cards in Sky material (#712)', { tag: ['@task-7
   test('S712-12 a visitor is sent to sign in, and sees no card', async ({ page }) => {
     await seedV2Tests();
     await page.goto(OVERVIEW);
-    await expect(page).toHaveURL(/\/login\?next=%2Fbrand%2Ftests%2Fv2$/);
+    await expect(page).toHaveURL(/\/login\?next=%2Ftests%2Fv2$/);
     await expect(page.locator('[data-test-card], [data-test-art]')).toHaveCount(0);
   });
 
@@ -216,7 +216,7 @@ test.describe('the five tests’ cards in Sky material (#712)', { tag: ['@task-7
     await (await hydrated(v2Statement(page, 1).getByRole('radio').first())).check();
     await expect(page.getByText('All answers saved.')).toBeVisible();
     await page.getByRole('link', { name: 'Save and finish later' }).click();
-    await expect(page).toHaveURL(/\/brand\/tests\/v2$/);
+    await expect(page).toHaveURL(/\/tests\/v2$/);
     await expectNext(page, 'personality', 'Your next test', 'Continue');
   });
 
@@ -227,7 +227,7 @@ test.describe('the five tests’ cards in Sky material (#712)', { tag: ['@task-7
       .click();
     await expect(page.getByRole('heading', { level: 1, name: titleOf('personality') })).toBeVisible();
     await (await hydrated(page.getByRole('link', { name: 'Back to your tests' }))).click();
-    await expect(page).toHaveURL(/\/brand\/tests\/v2$/);
+    await expect(page).toHaveURL(/\/tests\/v2$/);
     await expectNext(page, 'personality', 'Start here', 'Start');
   });
 

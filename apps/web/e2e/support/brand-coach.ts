@@ -10,7 +10,7 @@ import { BRAND_CONSENT_VERSION } from '../../src/modules/brand/domain/start';
 /**
  * The brand coach (#546) on the local stack, in Xomoni's window since #748: the round button at the bottom right of
  * every brand page opens it, on a new chat, beside the list of the person's chats (behind *Your chats* on a phone);
- * `/brand/coach` sends to Your journey with it open. The site runs with the fake AI (`BRAND_AI_FAKE=1`), whose
+ * `/coach` sends to Your journey with it open. The site runs with the fake AI (`BRAND_AI_FAKE=1`), whose
  * guardrail classifies a question by its words (a recipe, code or "ignore your instructions" is out; a question about
  * the brand, results, audience, voice, bio or headline is in) and plays a failure for a marker in the question
  * (`[[fake-ai:429]]`, …, `modules/brand-ai/README.md`). The coach's prompts and the fixed refusal are the synthetic
@@ -142,11 +142,11 @@ export const askButton = (page: Page): Locator => xomoniWindow(page).getByRole('
 export const messages = (page: Page): Locator => xomoniWindow(page).locator('li[data-kind]');
 
 /**
- * Opens Xomoni's window through the brand coach's old address: `/brand/coach` sends the person to Your journey with
+ * Opens Xomoni's window through the brand coach's old address: `/coach` sends the person to Your journey with
  * the window open (`?xomoni=open`), on a new chat. Waits until its question box takes typing.
  */
 export async function openCoach(page: Page): Promise<void> {
-  await page.goto('/brand/coach');
+  await page.goto('/coach');
   await expect(xomoniWindow(page)).toBeVisible();
   await expect(questionBox(page)).toBeVisible();
   await hydrated(questionBox(page));

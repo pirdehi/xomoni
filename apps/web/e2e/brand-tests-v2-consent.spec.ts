@@ -51,7 +51,7 @@ async function agree(page: Page, boxes: ('adult' | 'agree')[] = ['adult', 'agree
  * page, which picks up at the section's gate. The take's id.
  */
 async function atShadowGate(page: Page, userId: string): Promise<string> {
-  await page.goto('/brand/tests/v2/archetype-shadow');
+  await page.goto('/tests/v2/archetype-shadow');
   await (await hydrated(page.getByRole('button', { name: 'Start the basic level' }))).click();
   await expect(page.getByText('Part 1 of', { exact: false })).toBeVisible();
   const found = await takeOf(userId, 'archetype-shadow');
@@ -73,7 +73,7 @@ async function atShadowGate(page: Page, userId: string): Promise<string> {
       body: { session_id: found.id, item_key: key, value },
       prefer: 'return=minimal',
     });
-  await page.goto('/brand/tests/v2/archetype-shadow');
+  await page.goto('/tests/v2/archetype-shadow');
   await expect(page.getByRole('heading', { level: 2, name: 'Fixture shadow section' })).toBeVisible();
   return found.id;
 }
@@ -111,7 +111,7 @@ test.describe('the five tests’ consent and safety (#622)', { tag: ['@task-622'
     page,
   }) => {
     const { id } = await v2Person(page, 'agree', { testsConsent: false });
-    await page.goto('/brand/tests/v2');
+    await page.goto('/tests/v2');
     await expect(page.getByRole('heading', { level: 1, name: 'Before your five tests' })).toBeVisible();
     await expect(page.getByText(/not a health, psychological or clinical assessment/)).toBeVisible();
     await expect(page.getByText(/not for hiring, selection/)).toBeVisible();
@@ -177,8 +177,8 @@ test.describe('the five tests’ consent and safety (#622)', { tag: ['@task-622'
   test('S622-05 when the words change, the overview asks again, and agreeing renews the consent', async ({ page }) => {
     const { id } = await v2Person(page, 'renew', { testsConsent: false });
     await giveV2Consent(id, 'tests', 'tests-2020-01-01');
-    await page.goto('/brand/tests/v2/personality');
-    await expect(page).toHaveURL(/\/brand\/tests\/v2$/);
+    await page.goto('/tests/v2/personality');
+    await expect(page).toHaveURL(/\/tests\/v2$/);
     await expect(page.getByText(/The words above changed since you last agreed/)).toBeVisible();
     await agree(page);
     await expect(page.getByRole('heading', { level: 1, name: 'Your five brand tests' })).toBeVisible();
@@ -187,15 +187,15 @@ test.describe('the five tests’ consent and safety (#622)', { tag: ['@task-622'
 
   test('S622-06 the form says which box is empty, and stores nothing', async ({ page }) => {
     const { id } = await v2Person(page, 'no-age', { testsConsent: false });
-    await page.goto('/brand/tests/v2');
+    await page.goto('/tests/v2');
     await agree(page, ['agree']);
     await expect(consentForm(page).getByText('The five tests are for people 18 or over.')).toBeVisible();
     await consentForm(page).getByRole('checkbox', { name: 'I agree to how the five tests use my answers.' }).uncheck();
     await agree(page, []);
     await expect(consentForm(page).getByText('Agree to how the five tests use your answers to go on.')).toBeVisible();
     expect(await consentsOf(id)).toEqual([]);
-    await page.goto('/brand/tests/v2/personality');
-    await expect(page).toHaveURL(/\/brand\/tests\/v2$/);
+    await page.goto('/tests/v2/personality');
+    await expect(page).toHaveURL(/\/tests\/v2$/);
   });
 
   test('S622-07 a section stays shut until the mood checks’ box is ticked too', async ({ page }) => {
@@ -213,7 +213,7 @@ test.describe('the five tests’ consent and safety (#622)', { tag: ['@task-622'
   test('S622-08 on the renewal form, a box left empty keeps the old consent as it was', async ({ page }) => {
     const { id } = await v2Person(page, 'renew-empty', { testsConsent: false });
     await giveV2Consent(id, 'tests', 'tests-2020-01-01');
-    await page.goto('/brand/tests/v2');
+    await page.goto('/tests/v2');
     await agree(page, ['adult']);
     await expect(consentForm(page).getByText('Agree to how the five tests use your answers to go on.')).toBeVisible();
     expect(await consentsOf(id)).toEqual(['tests tests-2020-01-01 active']);
@@ -221,8 +221,8 @@ test.describe('the five tests’ consent and safety (#622)', { tag: ['@task-622'
 
   test('S622-09 the network fails as a person agrees: nothing is stored, and trying again works', async ({ page }) => {
     const { id } = await v2Person(page, 'agree-offline', { testsConsent: false });
-    await page.goto('/brand/tests/v2');
-    await page.route('**/brand/tests/v2', (route) =>
+    await page.goto('/tests/v2');
+    await page.route('**/tests/v2', (route) =>
       route.request().method() === 'POST' ? route.abort('internetdisconnected') : route.fallback(),
     );
     await agree(page);
@@ -250,7 +250,7 @@ test.describe('the five tests’ consent and safety (#622)', { tag: ['@task-622'
   test('S622-11 opening a section fails on the network: it stays shut, and nothing is stored', async ({ page }) => {
     const { id } = await v2Person(page, 'gate-offline');
     const session = await atShadowGate(page, id);
-    await page.route('**/brand/tests/v2/archetype-shadow', (route) =>
+    await page.route('**/tests/v2/archetype-shadow', (route) =>
       route.request().method() === 'POST' ? route.abort('internetdisconnected') : route.fallback(),
     );
     await hydrated(openButton(page));
@@ -285,7 +285,7 @@ test.describe('the five tests’ consent and safety (#622)', { tag: ['@task-622'
 
   test('S622-13 a visitor is sent to sign in, and can give no consent through the database', async ({ browser }) => {
     const visitor = await browser.newPage();
-    await visitor.goto('/brand/tests/v2');
+    await visitor.goto('/tests/v2');
     await expect(visitor).toHaveURL(/\/login\?next=/);
     const response = await fetch(`${process.env.SUPABASE_URL ?? ''}/rest/v1/rpc/brand_give_consent`, {
       method: 'POST',
@@ -360,11 +360,11 @@ test.describe('the five tests’ consent and safety (#622)', { tag: ['@task-622'
     page,
   }) => {
     await v2Person(page, 'first', { testsConsent: false });
-    await page.goto('/brand/tests/v2');
+    await page.goto('/tests/v2');
     await expect(consentForm(page)).toBeVisible();
     await expect(page.getByRole('region', { name: /^Fixture / })).toHaveCount(0);
-    await page.goto('/brand/tests/v2/archetype-shadow');
-    await expect(page).toHaveURL(/\/brand\/tests\/v2$/);
+    await page.goto('/tests/v2/archetype-shadow');
+    await expect(page).toHaveURL(/\/tests\/v2$/);
     await expect(consentForm(page)).toBeVisible();
   });
 
@@ -384,7 +384,7 @@ test.describe('the five tests’ consent and safety (#622)', { tag: ['@task-622'
     await expect(consentsCard(page)).toContainText('You have no active consent to the five tests.');
     expect(await takeOf(id, 'archetype-shadow')).toBeNull();
     expect(await consentsOf(id)).toEqual([TESTS + ' withdrawn']);
-    await page.goto('/brand/tests/v2');
+    await page.goto('/tests/v2');
     await expect(consentForm(page)).toBeVisible();
   });
 
@@ -401,7 +401,7 @@ test.describe('the five tests’ consent and safety (#622)', { tag: ['@task-622'
     page,
   }) => {
     const { id } = await v2Person(page, 'keyboard', { testsConsent: false });
-    await page.goto('/brand/tests/v2');
+    await page.goto('/tests/v2');
     const adult = consentForm(page).getByRole('checkbox', { name: 'I am 18 or over.', exact: true });
     await hydrated(consentForm(page).getByRole('button', { name: 'Agree and see my tests' }));
     await expectNoSeriousA11yViolations(page);
@@ -459,7 +459,7 @@ test.describe('the five tests’ consent and safety (#622)', { tag: ['@task-622'
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
         expect(overflow, page.url()).toBeLessThanOrEqual(0);
       };
-      await page.goto('/brand/tests/v2');
+      await page.goto('/tests/v2');
       await expect(consentForm(page)).toBeVisible();
       await fits();
       await agree(page);
@@ -488,7 +488,7 @@ test.describe('the five tests’ consent and safety (#622)', { tag: ['@task-622'
     await signInToDashboard(later, email, PASSWORD);
     await later.goto('/account');
     await expect(activeList(later).getByRole('listitem')).toHaveCount(3);
-    await later.goto('/brand/tests/v2/archetype-shadow');
+    await later.goto('/tests/v2/archetype-shadow');
     await expect(later.getByRole('heading', { level: 2, name: 'Fixture shadow section' })).toBeVisible();
     await expect(later.getByText('You agreed to the mood checks.')).toBeVisible();
     await expect(later.getByRole('checkbox', { name: 'I agree to the mood checks.' })).toHaveCount(0);

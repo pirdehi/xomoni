@@ -30,10 +30,10 @@ describe('the brand pages’ data (#541)', () => {
       expect(await startPageData(fresh)).toEqual({ ok: true, data: { profile: null, started: false } });
     });
 
-    it('checks the session for /brand/start, and says when it couldn’t read', async () => {
+    it('checks the session for /start, and says when it couldn’t read', async () => {
       const deps = fakeBrandDeps({}, fakeBrandStore({ profile: down }));
       expect(await startPageData(deps)).toEqual({ ok: false, message: LOAD_FAILED_MESSAGE });
-      expect(deps.requireViewer).toHaveBeenCalledWith('/brand/start');
+      expect(deps.requireViewer).toHaveBeenCalledWith('/start');
       expect(error).toHaveBeenCalledWith('brand: start could not load', 'failed', 'down');
     });
 
@@ -52,7 +52,7 @@ describe('the brand pages’ data (#541)', () => {
 
     it('sends a person without the current consent to the start page', async () => {
       const deps = fakeBrandDeps({}, fakeBrandStore({ profile: () => Promise.resolve(NO_CONSENT) }));
-      expect(await redirectOf(testsPageData(deps))).toBe('/brand/start');
+      expect(await redirectOf(testsPageData(deps))).toBe('/start');
     });
 
     it('says when it couldn’t read', async () => {
@@ -67,7 +67,7 @@ describe('the brand pages’ data (#541)', () => {
     it('gives a session in progress, checking the session for its own address', async () => {
       const deps = fakeBrandDeps();
       expect(await testPageData(SESSIONS.open, deps)).toEqual({ ok: true, data: { session: OPEN_SESSION } });
-      expect(deps.requireViewer).toHaveBeenCalledWith(`/brand/tests/${SESSIONS.open}`);
+      expect(deps.requireViewer).toHaveBeenCalledWith(`/tests/${SESSIONS.open}`);
     });
 
     it('is not found for another person’s session or an id that isn’t one', async () => {
@@ -77,10 +77,10 @@ describe('the brand pages’ data (#541)', () => {
 
     it('sends a finished test to its result, and a person without consent to the start page', async () => {
       expect(await redirectOf(testPageData(SESSIONS.second, fakeBrandDeps()))).toBe(
-        `/brand/tests/${SESSIONS.second}/results`,
+        `/tests/${SESSIONS.second}/results`,
       );
       const deps = fakeBrandDeps({}, fakeBrandStore({ profile: () => Promise.resolve(null) }));
-      expect(await redirectOf(testPageData(SESSIONS.open, deps))).toBe('/brand/start');
+      expect(await redirectOf(testPageData(SESSIONS.open, deps))).toBe('/start');
     });
 
     it('says when it couldn’t read', async () => {
@@ -101,7 +101,7 @@ describe('the brand pages’ data (#541)', () => {
 
     it('is not found for another person’s session, and opens the test while it is in progress', async () => {
       expect(await redirectOf(resultPageData(OTHER, fakeBrandDeps()))).toBe('not-found');
-      expect(await redirectOf(resultPageData(SESSIONS.open, fakeBrandDeps()))).toBe(`/brand/tests/${SESSIONS.open}`);
+      expect(await redirectOf(resultPageData(SESSIONS.open, fakeBrandDeps()))).toBe(`/tests/${SESSIONS.open}`);
     });
 
     it('says when it couldn’t read', async () => {

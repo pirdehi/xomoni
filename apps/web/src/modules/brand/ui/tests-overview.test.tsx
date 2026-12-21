@@ -29,17 +29,17 @@ describe('TestsOverview (#541)', () => {
     expect(archetypes).toHaveTextContent('Last done on 1 December 2026');
     expect(within(archetypes).getByRole('link', { name: 'Continue Made-up archetypes' })).toHaveAttribute(
       'href',
-      `/brand/tests/${SESSIONS.open}`,
+      `/tests/${SESSIONS.open}`,
     );
     expect(within(archetypes).getByRole('link', { name: 'See results of Made-up archetypes' })).toHaveAttribute(
       'href',
-      `/brand/tests/${SESSIONS.second}/results`,
+      `/tests/${SESSIONS.second}/results`,
     );
     expect(within(archetypes).queryByRole('button', { name: /Retake/ })).not.toBeInTheDocument();
     expect(within(archetypes).getByRole('heading', { name: 'Earlier results' })).toBeInTheDocument();
     expect(within(archetypes).getByRole('link', { name: '1 November 2026' })).toHaveAttribute(
       'href',
-      `/brand/tests/${SESSIONS.first}/results`,
+      `/tests/${SESSIONS.first}/results`,
     );
     expect(
       within(archetypes).getByRole('progressbar', { name: 'Made-up archetypes: 25% answered' }),
@@ -73,7 +73,7 @@ describe('TestsOverview (#541)', () => {
     const raters = screen.getByRole('region', { name: 'Other people’s view' });
     expect(within(raters).getByRole('link', { name: 'Invite people to share their view' })).toHaveAttribute(
       'href',
-      '/brand/raters',
+      '/raters',
     );
   });
 
@@ -96,7 +96,7 @@ describe('TestsOverview (#541)', () => {
     const all = ACTIVE.map((test, index) => ({ ...RECORDS[1]!, id: `id-${String(index)}`, key: test.key }));
     render(<TestsOverview cards={testCards(ACTIVE, all)} allDone />);
     expect(screen.getByText(ALL_DONE)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Go on to your interview' })).toHaveAttribute('href', '/brand/interview');
+    expect(screen.getByRole('link', { name: 'Go on to your interview' })).toHaveAttribute('href', '/interview');
   });
 
   it('doesn’t lead on to the interview before all four are done (#542)', () => {

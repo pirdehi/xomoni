@@ -13,7 +13,7 @@ const map: JourneyMap = {
     short: `Short ${String(i)}`,
     detail: null,
     status: i === 0 ? 'here' : i === 10 ? 'closed' : 'ahead',
-    href: i === 0 ? '/brand/start' : null,
+    href: i === 0 ? '/start' : null,
   })),
   position: { at: 0, done: [], progress: null },
   note: { eyebrow: 'The start', title: 'Your goal and consent', text: 'About 2 minutes.', action: null, soon: 'Soon.' },

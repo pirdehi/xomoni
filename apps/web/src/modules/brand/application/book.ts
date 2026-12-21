@@ -57,7 +57,7 @@ export interface BookContext {
   readonly book: BookRecord | null;
 }
 
-/** What `/brand/book` shows: making the book (its jobs), reading it (its current version), or the way to start it. */
+/** What `/book` shows: making the book (its jobs), reading it (its current version), or the way to start it. */
 export interface BookPage extends BookContext {
   /** The book's section jobs while it is being made; empty once it has a version or before it begins. */
   readonly jobs: readonly SectionJob[];
@@ -99,7 +99,7 @@ async function callsLeftOf(books: BookStore, dailyCalls: number): Promise<number
   }
 }
 
-/** `/brand/book`: where the person goes first, or their book with its jobs or its current version. */
+/** `/book`: where the person goes first, or their book with its jobs or its current version. */
 export async function loadBookPage(
   store: BrandStore,
   books: BookStore,

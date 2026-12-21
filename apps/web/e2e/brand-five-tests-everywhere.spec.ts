@@ -87,13 +87,13 @@ const overflow = (page: Page) =>
 
 /** Expects the five tests' overview, at its address. */
 async function expectFiveTests(page: Page): Promise<void> {
-  await expect(page).toHaveURL(/\/brand\/tests\/v2$/);
+  await expect(page).toHaveURL(/\/tests\/v2$/);
   await expect(page.getByRole('heading', { level: 1, name: FIVE_TESTS_HEADING })).toBeVisible();
 }
 
 /** Opens the interview and waits for its first question. */
 async function atFirstQuestion(page: Page): Promise<void> {
-  await page.goto('/brand/interview');
+  await page.goto('/interview');
   await expect(page.getByText('Question 1 of 6')).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: FAKE_QUESTIONS[0] })).toBeVisible();
 }
@@ -144,7 +144,7 @@ test.describe('the five tests everywhere (#680)', { tag: ['@task-680'] }, () => 
     await consentedPerson(page, '680-coach');
     await openCoach(page);
     await expect(xomoniWindow(page).getByText(COACH_FIVE)).toBeVisible();
-    await expect(toTests(page)).toHaveAttribute('href', '/brand/tests/v2');
+    await expect(toTests(page)).toHaveAttribute('href', '/tests/v2');
     await toTests(page).click();
     await expectFiveTests(page);
   });
@@ -152,20 +152,20 @@ test.describe('the five tests everywhere (#680)', { tag: ['@task-680'] }, () => 
   test('S680-02 the interview’s Finish later leads to the five tests', async ({ page }) => {
     await fivePerson(page, 'interview', TEST_KEYS);
     await atFirstQuestion(page);
-    await expect(finishLater(page)).toHaveAttribute('href', '/brand/tests/v2');
+    await expect(finishLater(page)).toHaveAttribute('href', '/tests/v2');
     await (await hydrated(finishLater(page))).click();
     await expectFiveTests(page);
   });
 
   test('S680-03 before any test, the brand book’s address leads to the five tests', async ({ page }) => {
     await consentedPerson(page, '680-book-early');
-    await page.goto('/brand/book');
+    await page.goto('/book');
     await expectFiveTests(page);
   });
 
   test('S680-04 the brand at a glance shows the five tests’ primary archetype', async ({ page }) => {
     await hareBookPerson(page, '680-glance');
-    await page.goto('/brand');
+    await page.goto('/journey');
     await expectRoadmap(page);
     await expect(glance(page)).toContainText('Primary archetypeThe Fixture Hare');
   });
@@ -189,9 +189,9 @@ test.describe('the five tests everywhere (#680)', { tag: ['@task-680'] }, () => 
     page,
   }) => {
     await consentedPerson(page, '680-start');
-    await page.goto('/brand/start');
+    await page.goto('/start');
     const link = page.getByRole('link', { name: 'Go to your tests' });
-    await expect(link).toHaveAttribute('href', '/brand/tests/v2');
+    await expect(link).toHaveAttribute('href', '/tests/v2');
     await link.click();
     await expectFiveTests(page);
   });
@@ -200,29 +200,29 @@ test.describe('the five tests everywhere (#680)', { tag: ['@task-680'] }, () => 
     page,
   }) => {
     await fivePerson(page, 'four-of-five', TEST_KEYS.slice(0, 4));
-    await page.goto('/brand/book');
+    await page.goto('/book');
     await expectFiveTests(page);
     await openCoach(page);
-    await expect(toTests(page)).toHaveAttribute('href', '/brand/tests/v2');
+    await expect(toTests(page)).toHaveAttribute('href', '/tests/v2');
   });
 
   test('S680-08 with the five finished and no interview, the book’s address and the coach lead to the interview', async ({
     page,
   }) => {
     await fivePerson(page, 'five-done', TEST_KEYS);
-    await page.goto('/brand/book');
-    await expect(page).toHaveURL(/\/brand\/interview$/);
+    await page.goto('/book');
+    await expect(page).toHaveURL(/\/interview$/);
     await openCoach(page);
     await expect(toTests(page)).toHaveCount(0);
-    await expect(toInterview(page)).toHaveAttribute('href', '/brand/interview');
+    await expect(toInterview(page)).toHaveAttribute('href', '/interview');
   });
 
   test('S680-09 a person who finished the four first tests before keeps them done: the interview next, not the tests', async ({
     page,
   }) => {
     await testedPerson(page, '680-four');
-    await page.goto('/brand/book');
-    await expect(page).toHaveURL(/\/brand\/interview$/);
+    await page.goto('/book');
+    await expect(page).toHaveURL(/\/interview$/);
     await openCoach(page);
     await expect(toTests(page)).toHaveCount(0);
     await expect(toInterview(page)).toBeVisible();
@@ -235,10 +235,10 @@ test.describe('the five tests everywhere (#680)', { tag: ['@task-680'] }, () => 
     const { email } = await consentedPerson(page, '680-ended');
     await openCoach(page);
     const href = await toTests(page).getAttribute('href');
-    expect(href).toBe('/brand/tests/v2');
+    expect(href).toBe('/tests/v2');
     await context.clearCookies();
     await page.goto(href ?? '');
-    await expect(page).toHaveURL(/\/login\?next=%2Fbrand%2Ftests%2Fv2$/);
+    await expect(page).toHaveURL(/\/login\?next=%2Ftests%2Fv2$/);
     await page.getByRole('textbox', { name: 'Email', exact: true }).fill(email);
     await passwordInput(page).fill(PASSWORD);
     await submit(page, 'Sign in');
@@ -252,13 +252,13 @@ test.describe('the five tests everywhere (#680)', { tag: ['@task-680'] }, () => 
     await page.route('**/_next/static/**/*.js', (route) => route.abort());
     // Xomoni's window needs the scripts (#748); the coach's old address still sends to Your journey from the server,
     // whose next step is plain HTML.
-    await page.goto('/brand/coach');
-    await expect(page).toHaveURL(/\/brand(\?xomoni=open)?$/);
+    await page.goto('/coach');
+    await expect(page).toHaveURL(/\/journey(\?xomoni=open)?$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Your journey' })).toBeVisible();
     const next = page.getByRole('region', { name: 'Your next step' }).getByRole('link', { name: /your tests$/ });
-    await expect(next).toHaveAttribute('href', '/brand/tests/v2');
+    await expect(next).toHaveAttribute('href', '/tests/v2');
     await next.click();
-    await expect(page).toHaveURL(/\/brand\/tests\/v2$/);
+    await expect(page).toHaveURL(/\/tests\/v2$/);
   });
 
   test('S680-12 with the site’s scripts failing to load, the home page still says five tests', async ({ page }) => {
@@ -272,7 +272,7 @@ test.describe('the five tests everywhere (#680)', { tag: ['@task-680'] }, () => 
   test('S680-13 a visitor is sent to sign in before the coach, the interview, the book and the five tests', async ({
     page,
   }) => {
-    for (const path of ['/brand/coach', '/brand/interview', '/brand/book', '/brand/tests/v2']) {
+    for (const path of ['/coach', '/interview', '/book', '/tests/v2']) {
       await page.goto(path);
       await expect(page).toHaveURL(new RegExp(`/login\\?next=${encodeURIComponent(path)}$`));
       await expect(toTests(page)).toHaveCount(0);
@@ -286,7 +286,7 @@ test.describe('the five tests everywhere (#680)', { tag: ['@task-680'] }, () => 
   }) => {
     await consentedPerson(page, '680-off');
     await brandBookOff(context);
-    for (const path of ['/brand/coach', '/brand/interview', '/brand/book']) {
+    for (const path of ['/coach', '/interview', '/book']) {
       const response = await page.goto(path);
       expect(response?.status(), path).toBe(404);
       await expect(notFoundText(page), path).toBeVisible();
@@ -295,13 +295,13 @@ test.describe('the five tests everywhere (#680)', { tag: ['@task-680'] }, () => 
 
   test('S680-15 one person’s five tests never reach another’s glance', async ({ page, browser }) => {
     await hareBookPerson(page, '680-owner');
-    await page.goto('/brand');
+    await page.goto('/journey');
     await expect(glance(page)).toContainText('Primary archetypeThe Fixture Hare');
     const other = await browser.newContext();
     const second = await other.newPage();
     try {
       await bookPerson(second, '680-other');
-      await second.goto('/brand');
+      await second.goto('/journey');
       await expectRoadmap(second);
       await expect(glance(second)).toContainText(/Primary archetypeThe Fixture (Owl|Fox|Elk)/);
       await expect(glance(second)).not.toContainText('Hare');
@@ -326,7 +326,7 @@ test.describe('the five tests everywhere (#680)', { tag: ['@task-680'] }, () => 
     page,
   }) => {
     await bookPerson(page, '680-four-glance');
-    await page.goto('/brand');
+    await page.goto('/journey');
     await expectRoadmap(page);
     await expect(glance(page)).toContainText(/Primary archetypeThe Fixture (Owl|Fox|Elk)/);
   });
@@ -338,7 +338,7 @@ test.describe('the five tests everywhere (#680)', { tag: ['@task-680'] }, () => 
     await finishLater(page).click();
     await expectFiveTests(page);
     await page.goBack();
-    await expect(page).toHaveURL(/\/brand\/interview$/);
+    await expect(page).toHaveURL(/\/interview$/);
     await expect(page.getByText('Question 1 of 6')).toBeVisible();
     expect((await turnsOf(id)).filter((turn) => turn.role === 'user')).toEqual([]);
   });
@@ -352,12 +352,12 @@ test.describe('the five tests everywhere (#680)', { tag: ['@task-680'] }, () => 
     await expectFiveTests(page);
     // Moving to another page closed the window; Back is on Your journey, and the window opens on a new chat again.
     await page.goBack();
-    await expect(page).toHaveURL(/\/brand$/);
+    await expect(page).toHaveURL(/\/journey$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Your journey' })).toBeVisible();
     await expect(xomoniWindow(page)).toHaveCount(0);
     await openXomoni(page);
     await expect(messages(page)).toHaveCount(0);
-    await expect(toTests(page)).toHaveAttribute('href', '/brand/tests/v2');
+    await expect(toTests(page)).toHaveAttribute('href', '/tests/v2');
     expect(await coachOf(id)).toEqual([]);
   });
 
@@ -394,7 +394,7 @@ test.describe('the five tests everywhere (#680)', { tag: ['@task-680'] }, () => 
       await consentedPerson(page, '680-phone-coach');
       await openCoach(page);
       await expect(toTests(page)).toBeVisible();
-      await expect(toTests(page)).toHaveAttribute('href', '/brand/tests/v2');
+      await expect(toTests(page)).toHaveAttribute('href', '/tests/v2');
       expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
 
@@ -413,7 +413,7 @@ test.describe('the five tests everywhere (#680)', { tag: ['@task-680'] }, () => 
       // Another person, before their tests, in the same browser.
       await context.clearCookies();
       await consentedPerson(page, '680-phone-book');
-      await page.goto('/brand/book');
+      await page.goto('/book');
       await expectFiveTests(page);
     });
   });
@@ -421,15 +421,15 @@ test.describe('the five tests everywhere (#680)', { tag: ['@task-680'] }, () => 
   test('S680-24 the links stay the five tests’ after a reload and in a second tab', async ({ page, context }) => {
     await consentedPerson(page, '680-again');
     await openCoach(page);
-    await expect(toTests(page)).toHaveAttribute('href', '/brand/tests/v2');
+    await expect(toTests(page)).toHaveAttribute('href', '/tests/v2');
     // The window is closed as the page loads again; opened from its round button, it leads to the five tests still.
     await page.reload();
     await openXomoni(page);
-    await expect(toTests(page)).toHaveAttribute('href', '/brand/tests/v2');
+    await expect(toTests(page)).toHaveAttribute('href', '/tests/v2');
     const tab = await context.newPage();
     await openCoach(tab);
-    await expect(toTests(tab)).toHaveAttribute('href', '/brand/tests/v2');
-    await tab.goto('/brand/book');
+    await expect(toTests(tab)).toHaveAttribute('href', '/tests/v2');
+    await tab.goto('/book');
     await expectFiveTests(tab);
     await tab.close();
   });

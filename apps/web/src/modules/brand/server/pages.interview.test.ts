@@ -31,7 +31,7 @@ describe('the interview’s and the analyses’ pages (#542)', () => {
       const deps = fakeBrandDeps({}, testedStore({ answered: 2 }));
       const page = await interviewPageData(deps);
       expect(page).toMatchObject({ ok: true, data: { testsDone: true, interview: { id: INTERVIEW_ID }, earlier: 0 } });
-      expect(deps.requireViewer).toHaveBeenCalledWith('/brand/interview');
+      expect(deps.requireViewer).toHaveBeenCalledWith('/interview');
     });
 
     it('gives no interview on the first visit: the page asks for one', async () => {
@@ -41,15 +41,15 @@ describe('the interview’s and the analyses’ pages (#542)', () => {
 
     it('sends a person to the start page before consent, and to their tests before all four are done', async () => {
       const noConsent = fakeBrandStore({ profile: () => Promise.resolve(NO_CONSENT) });
-      expect(await redirectOf(interviewPageData(fakeBrandDeps({}, noConsent)))).toBe('/brand/start');
-      expect(await redirectOf(interviewPageData(fakeBrandDeps()))).toBe('/brand/tests');
+      expect(await redirectOf(interviewPageData(fakeBrandDeps({}, noConsent)))).toBe('/start');
+      expect(await redirectOf(interviewPageData(fakeBrandDeps()))).toBe('/tests');
     });
 
     it('needs a session, is the 404 while off, and says when it couldn’t read', async () => {
       const signedOut = fakeBrandDeps({
-        requireViewer: () => Promise.reject(new NavigationThrow('/login?next=%2Fbrand%2Finterview')),
+        requireViewer: () => Promise.reject(new NavigationThrow('/login?next=%2Finterview')),
       });
-      expect(await redirectOf(interviewPageData(signedOut))).toBe('/login?next=%2Fbrand%2Finterview');
+      expect(await redirectOf(interviewPageData(signedOut))).toBe('/login?next=%2Finterview');
       expect(signedOut.store).not.toHaveBeenCalled();
       expect(await redirectOf(interviewPageData(fakeBrandDeps({ active: () => Promise.resolve(false) })))).toBe(
         'not-found',
@@ -69,16 +69,14 @@ describe('the interview’s and the analyses’ pages (#542)', () => {
       const deps = fakeBrandDeps({}, store);
       const page = await analysesPageData(deps);
       expect(page).toMatchObject({ ok: true, data: { interviewDone: true, cards: [{ kind: 'archetype' }, {}, {}] } });
-      expect(deps.requireViewer).toHaveBeenCalledWith('/brand/analyses');
+      expect(deps.requireViewer).toHaveBeenCalledWith('/analyses');
     });
 
     it('sends a person where they belong first: the start, their tests, or the interview', async () => {
       const noConsent = fakeBrandStore({ profile: () => Promise.resolve(NO_CONSENT) });
-      expect(await redirectOf(analysesPageData(fakeBrandDeps({}, noConsent)))).toBe('/brand/start');
-      expect(await redirectOf(analysesPageData(fakeBrandDeps()))).toBe('/brand/tests');
-      expect(await redirectOf(analysesPageData(fakeBrandDeps({}, testedStore({ answered: 6 }))))).toBe(
-        '/brand/interview',
-      );
+      expect(await redirectOf(analysesPageData(fakeBrandDeps({}, noConsent)))).toBe('/start');
+      expect(await redirectOf(analysesPageData(fakeBrandDeps()))).toBe('/tests');
+      expect(await redirectOf(analysesPageData(fakeBrandDeps({}, testedStore({ answered: 6 }))))).toBe('/interview');
     });
 
     it('is the 404 while off, and says when it couldn’t read', async () => {
@@ -95,7 +93,7 @@ describe('the interview’s and the analyses’ pages (#542)', () => {
       const record = analysisRecord('professional');
       const deps = fakeBrandDeps({}, fakeBrandStore({ analysis: () => Promise.resolve(record) }));
       expect(await analysisPageData(ANALYSES.professional, deps)).toEqual({ ok: true, data: { analysis: record } });
-      expect(deps.requireViewer).toHaveBeenCalledWith(`/brand/analyses/${ANALYSES.professional}`);
+      expect(deps.requireViewer).toHaveBeenCalledWith(`/analyses/${ANALYSES.professional}`);
     });
 
     it('is the not-found page for another person’s analysis, one that doesn’t exist, or an id that isn’t one', async () => {
@@ -132,13 +130,13 @@ describe('the interview’s and the analyses’ pages on the five tests (#635)',
 
   it('sends a person to the five tests before they are done (#542’s redirect), and to the four while off', async () => {
     const someDone = on(fiveResults('basic', ['personality']));
-    expect(await redirectOf(interviewPageData(fakeBrandDeps({}, fiveOnly()), someDone))).toBe('/brand/tests/v2');
-    expect(await redirectOf(interviewPageData(fakeBrandDeps({}, fiveOnly()), off()))).toBe('/brand/tests');
-    expect(await redirectOf(analysesPageData(fakeBrandDeps({}, fiveOnly()), someDone))).toBe('/brand/tests/v2');
+    expect(await redirectOf(interviewPageData(fakeBrandDeps({}, fiveOnly()), someDone))).toBe('/tests/v2');
+    expect(await redirectOf(interviewPageData(fakeBrandDeps({}, fiveOnly()), off()))).toBe('/tests');
+    expect(await redirectOf(analysesPageData(fakeBrandDeps({}, fiveOnly()), someDone))).toBe('/tests/v2');
   });
 
   it('keeps sending a person with the five done to the interview before their analyses (#542)', async () => {
-    expect(await redirectOf(analysesPageData(fakeBrandDeps({}, fiveOnly()), on()))).toBe('/brand/interview');
+    expect(await redirectOf(analysesPageData(fakeBrandDeps({}, fiveOnly()), on()))).toBe('/interview');
   });
 
   it('lists every result on Analysis once the interview is finished, and none while off', async () => {
@@ -158,12 +156,12 @@ describe('the interview’s and the analyses’ pages on the five tests (#635)',
 
   it('leads Finish later to the five tests while they are on, and to the four’s page while off (#680)', async () => {
     const page = await interviewPageData(fakeBrandDeps({}, fiveOnly()), on());
-    expect(page).toMatchObject({ ok: true, data: { testsHref: '/brand/tests/v2' } });
+    expect(page).toMatchObject({ ok: true, data: { testsHref: '/tests/v2' } });
     const four = await interviewPageData(fakeBrandDeps({}, testedStore({ answered: 2 })), off());
-    expect(four).toMatchObject({ ok: true, data: { testsHref: '/brand/tests' } });
+    expect(four).toMatchObject({ ok: true, data: { testsHref: '/tests' } });
     const sample = fakeTestsV2Deps(fakeTestsV2Store(), { on: () => false, sample: () => true });
     const sampled = await interviewPageData(fakeBrandDeps({}, testedStore({ answered: 2 })), sample);
-    expect(sampled).toMatchObject({ ok: true, data: { testsHref: '/brand/tests' } });
+    expect(sampled).toMatchObject({ ok: true, data: { testsHref: '/tests' } });
   });
 
   it('keeps the four first tests for the people who took them: their interview opens with the five on', async () => {

@@ -60,7 +60,7 @@ export async function roadmapPageData(
   deps: BrandDeps = brandDeps,
   v2: TestsV2Deps = testsV2Deps,
 ): Promise<PageData<Pick<RoadmapRead, 'roadmap' | 'incomplete'> & { seen: JourneyPosition | null }>> {
-  const { store } = await requireBrandSession(BRAND_ROUTES.root, deps);
+  const { store } = await requireBrandSession(BRAND_ROUTES.journey, deps);
   const testsSwitch = testsV2Switch(v2);
   const result = await loadRoadmap(store, {
     testsSwitch,

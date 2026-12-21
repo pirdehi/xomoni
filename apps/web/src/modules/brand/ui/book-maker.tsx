@@ -1,5 +1,5 @@
 'use client';
-// /brand/book before the book is made (#543): *Create my brand book*, then its twenty sections made one after another,
+// /book before the book is made (#543): *Create my brand book*, then its twenty sections made one after another,
 // each its own request to the brand AI, with each section's state and the book's progress shown. The page drives
 // them: it asks for the first section not made yet, then the next, and puts the book together once all twenty are
 // made. Closing the tab loses nothing: each section is kept as it is made, and the page goes on from the sections'

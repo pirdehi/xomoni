@@ -18,7 +18,7 @@ describe('calling a brand Server Action (#542)', () => {
   });
 
   it('throws a redirect or a not-found on, for Next.js to follow', async () => {
-    const redirect = navigation('NEXT_REDIRECT;push;/brand/analyses;303;');
+    const redirect = navigation('NEXT_REDIRECT;push;/analyses;303;');
     await expect(callAction(() => Promise.reject(redirect))).rejects.toBe(redirect);
     const notFound = navigation('NEXT_HTTP_ERROR_FALLBACK;404');
     await expect(callAction(() => Promise.reject(notFound))).rejects.toBe(notFound);

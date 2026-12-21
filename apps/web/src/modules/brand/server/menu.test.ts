@@ -21,7 +21,7 @@ describe('the page of a coming place (#630)', () => {
   it('lets a signed-in person in while the brand book is on, reading nothing of theirs', async () => {
     const deps = fakeBrandDeps();
     await expect(requireComingPage('calendar', deps)).resolves.toBeUndefined();
-    expect(deps.requireViewer).toHaveBeenCalledWith('/brand/calendar');
+    expect(deps.requireViewer).toHaveBeenCalledWith('/calendar');
     expect(deps.store).not.toHaveBeenCalled();
   });
 
@@ -33,9 +33,9 @@ describe('the page of a coming place (#630)', () => {
 
   it('sends a signed-out visitor to sign in and back to the page they asked for', async () => {
     const deps = fakeBrandDeps({
-      requireViewer: () => Promise.reject(new NavigationThrow('/login?next=%2Fbrand%2Fcontent')),
+      requireViewer: () => Promise.reject(new NavigationThrow('/login?next=%2Fcontent')),
     });
-    expect(await redirectOf(requireComingPage('content', deps))).toBe('/login?next=%2Fbrand%2Fcontent');
+    expect(await redirectOf(requireComingPage('content', deps))).toBe('/login?next=%2Fcontent');
     expect(deps.store).not.toHaveBeenCalled();
   });
 });
@@ -44,7 +44,7 @@ describe('the page of a channel coming in My Channels (#676)', () => {
   it('lets a signed-in person in while the brand book is on, reading nothing of theirs', async () => {
     const deps = fakeBrandDeps();
     await expect(requireComingPage('linkedin', deps)).resolves.toBeUndefined();
-    expect(deps.requireViewer).toHaveBeenCalledWith('/brand/channels/linkedin');
+    expect(deps.requireViewer).toHaveBeenCalledWith('/channels/linkedin');
     expect(deps.store).not.toHaveBeenCalled();
   });
 
@@ -56,9 +56,9 @@ describe('the page of a channel coming in My Channels (#676)', () => {
 
   it('sends a signed-out visitor to sign in and back to the channel they asked for', async () => {
     const deps = fakeBrandDeps({
-      requireViewer: () => Promise.reject(new NavigationThrow('/login?next=%2Fbrand%2Fchannels%2Finstagram')),
+      requireViewer: () => Promise.reject(new NavigationThrow('/login?next=%2Fchannels%2Finstagram')),
     });
-    expect(await redirectOf(requireComingPage('instagram', deps))).toBe('/login?next=%2Fbrand%2Fchannels%2Finstagram');
+    expect(await redirectOf(requireComingPage('instagram', deps))).toBe('/login?next=%2Fchannels%2Finstagram');
     expect(deps.store).not.toHaveBeenCalled();
   });
 });

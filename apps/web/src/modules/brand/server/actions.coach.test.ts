@@ -90,8 +90,8 @@ afterEach(() => {
 
 describe('askXomoni (#748, #546): access', () => {
   it('needs a session, and is the 404 while the brand book is off', async () => {
-    session.mockRejectedValue(new NavigationThrow('/login?next=%2Fbrand%2Fcoach'));
-    expect(await redirectOf(askCoach('My brand?'))).toBe('/login?next=%2Fbrand%2Fcoach');
+    session.mockRejectedValue(new NavigationThrow('/login?next=%2Fcoach'));
+    expect(await redirectOf(askCoach('My brand?'))).toBe('/login?next=%2Fcoach');
     session.mockRejectedValue(new NavigationThrow('not-found'));
     expect(await redirectOf(askCoach('My brand?'))).toBe('not-found');
   });
@@ -175,7 +175,7 @@ describe('askXomoni (#748, #546): answers', () => {
       ['assistant', true],
     ]);
     expect(callsToday.value).toBe(2);
-    expect(session).toHaveBeenCalledWith('/brand');
+    expect(session).toHaveBeenCalledWith('/journey');
   });
 
   it.each([
@@ -264,7 +264,7 @@ describe('Xomoni’s chats (#748)', () => {
     expect(state.error).toBeUndefined();
     expect(state.overview).toMatchObject({ consented: true, questionsLeft: 30 });
     expect(state.overview?.chats.map((chat) => chat.id)).toEqual([second.id, first.id]);
-    expect(session).toHaveBeenCalledWith('/brand');
+    expect(session).toHaveBeenCalledWith('/journey');
   });
 
   it('asks in a chat of the person’s, whose messages are its memory, and starts a new chat without one', async () => {
@@ -302,8 +302,8 @@ describe('Xomoni’s chats (#748)', () => {
 
   it('needs a session for every one of them, and each is the 404 while the brand book is off', async () => {
     for (const action of [() => xomoniOverview(), () => xomoniChat('x'), () => deleteXomoniChat('x')]) {
-      session.mockRejectedValue(new NavigationThrow('/login?next=%2Fbrand'));
-      expect(await redirectOf(action())).toBe('/login?next=%2Fbrand');
+      session.mockRejectedValue(new NavigationThrow('/login?next=%2Fjourney'));
+      expect(await redirectOf(action())).toBe('/login?next=%2Fjourney');
       session.mockRejectedValue(new NavigationThrow('not-found'));
       expect(await redirectOf(action())).toBe('not-found');
     }

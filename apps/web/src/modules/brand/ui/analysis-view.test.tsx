@@ -14,7 +14,7 @@ describe('one analysis, read-only (#542)', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Your personality analysis' })).toBeInTheDocument();
     expect(screen.getByText('A made-up personality analysis.')).toBeInTheDocument();
     expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['One insight', 'Another insight']);
-    expect(screen.getByRole('link', { name: 'All your analyses' })).toHaveAttribute('href', '/brand/analyses');
+    expect(screen.getByRole('link', { name: 'All your analyses' })).toHaveAttribute('href', '/analyses');
   });
 
   it('has nothing to edit', () => {

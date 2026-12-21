@@ -1,5 +1,5 @@
 'use client';
-// /brand/analyses/<id> (#542): one analysis, read-only, as the brand AI wrote it and it was kept: its kind, when it was
+// /analyses/<id> (#542): one analysis, read-only, as the brand AI wrote it and it was kept: its kind, when it was
 // made, the note that it is brand insight and not a diagnosis, and its blocks through the brand book's one renderer
 // (`blocks.tsx`, #545), which shows every text as text, never HTML. Earlier analyses open here the same way.
 import { ANALYSIS_NAMES, type AnalysisRecord } from '../domain/analyses';

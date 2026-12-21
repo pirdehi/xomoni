@@ -34,7 +34,7 @@ const AT = {
   book: { at: 9, done: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], progress: null },
 } satisfies Record<string, JourneyPosition>;
 
-/** The map of a person at `position`, with its note (a button to `/brand/tests` unless told otherwise). */
+/** The map of a person at `position`, with its note (a button to `/tests` unless told otherwise). */
 function mapAt(position: JourneyPosition, note: Partial<JourneyNote> = {}, detail?: string): JourneyMap {
   const complete = position.done.includes(9);
   const statusOf = (i: number): JourneyStopStatus =>
@@ -55,7 +55,7 @@ function mapAt(position: JourneyPosition, note: Partial<JourneyNote> = {}, detai
       eyebrow: position.at === 0 ? 'The start' : `Stop ${String(position.at)} of 10`,
       title: stops[position.at]!.title,
       text: 'Every answer is saved as you give it.',
-      action: { label: 'Continue your tests', href: '/brand/tests' },
+      action: { label: 'Continue your tests', href: '/tests' },
       soon: null,
       ...note,
     },
@@ -86,7 +86,7 @@ describe('Your journey’s chart, standing still (#736)', () => {
     expect(part('trav').style.transform).toBe(restTraveller(0));
     expect(part('ship').style.transform).toBe(restShip(0));
     expect(screen.getByRole('heading', { level: 2, name: 'Your goal and consent' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Continue your tests' })).toHaveAttribute('href', '/brand/tests');
+    expect(screen.getByRole('link', { name: 'Continue your tests' })).toHaveAttribute('href', '/tests');
     expect(screen.getByText('0 of 10 stops behind you')).toBeInTheDocument();
   });
 
@@ -131,7 +131,7 @@ describe('Your journey’s chart, standing still (#736)', () => {
     const map = mapAt(AT.book, {
       eyebrow: 'Stop 9 of 10 · the road so far',
       title: 'Your brand book is ready',
-      action: { label: 'Open your brand book', href: '/brand/book' },
+      action: { label: 'Open your brand book', href: '/book' },
     });
     render(<JourneyChart map={map} from={null} direction={null} art={ART} />);
     expect(screen.getByRole('img')).toHaveAccessibleName(
@@ -142,7 +142,7 @@ describe('Your journey’s chart, standing still (#736)', () => {
     expect(shown('band')).toEqual([9]);
     expect(chart()).toHaveAttribute('data-cloth', '1');
     expect(part('trav').style.transform).toBe(restTraveller(9));
-    expect(screen.getByRole('link', { name: 'Open your brand book' })).toHaveAttribute('href', '/brand/book');
+    expect(screen.getByRole('link', { name: 'Open your brand book' })).toHaveAttribute('href', '/book');
   });
 
   it('says when the step’s page opens instead of a button while it isn’t open', () => {

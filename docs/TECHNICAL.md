@@ -214,7 +214,7 @@ Routes in `src/app` are thin: a page composes a module's `server/` and `ui/`; a 
 | `/auth/confirm` | Where every emailed link lands; verifies only on the person's click | P |
 | `/dashboard`, `/dashboard/[section]` | The dashboard: 14 places (overview, audience, content, engagement, reports, reach, library, comments, cleanup, watch, activity, health, browsers, settings), live over Realtime | S |
 | `/account`, `/account/billing` | Email, password, two-step verification, sessions, delete, brand data, consents; billing | S |
-| `/brand/**` | The brand book: roadmap (home after sign-in), start, tests (v1 and the five tests v2), interview, analyses, book (edit, print, versions), coach, raters | S + BB |
+| `/journey`, `/start`, `/tests/**`, `/interview`, `/analyses/**`, `/book/**`, `/raters`, `/coach`, `/calendar`, `/content`, `/cloud`, `/channels/**` | The brand book, at the site's top level since #765 (`app/(brand)/`; the old `/brand/**` addresses redirect, 308): Your journey (home after sign-in), start, tests (v1 and the five tests v2), interview, analyses, book (edit, print, versions), raters, coach, the coming places, Cloud | S + BB |
 | `/rate/[token]` | A rater's form, by link, no account, no referrer, noindex | Token |
 | `/product/**` | The super-admin console (§4.11) | SA |
 | `/product/login` | The console's own sign-in | P |
@@ -279,9 +279,9 @@ Each module is split into layers with one-way dependencies:
 
 ### 4.5 The proxy and the gates
 
-`src/proxy.ts` matches `/dashboard/*`, `/account/*`, `/product/*`, `/brand/*`, `/reset-password` and the auth pages; marketing pages, `/api/*`, `/auth/*` and `/rate/*` are not matched, so they stay static. In order:
+`src/proxy.ts` matches `/dashboard/*`, `/account/*`, `/product/*`, every brand page's root (`BRAND_PAGE_ROOTS`: `/journey/*`, `/cloud/*`, `/book/*` and the rest, #765), `/reset-password` and the auth pages; marketing pages, `/api/*`, `/auth/*` and `/rate/*` are not matched, so they stay static. In order:
 
-1. **The brand book's switch:** on a `/brand` path while `BRAND_BOOK` is off, rewrite to the site's 404 before any session work.
+1. **The brand book's switch:** on a brand page while `BRAND_BOOK` is off, rewrite to the site's 404 before any session work.
 2. **The session:** `getClaims()` refreshes the cookies; factors are listed only when the token isn't `aal2`.
 3. **Signed out on a protected path:** redirect to `/login?next=` (`/product/login` for the console).
 4. **The console:** signed in but not a super-admin (`is_superadmin()`): rewrite to the site's 404, with a real 404 status.
@@ -697,7 +697,7 @@ Publish first, test after ([ADR-0068](adr/0068-publish-first-test-after.md)): a 
 
 - **The import graph.** Every file under `apps/web/src`, `e2e` and `test` (not `fixtures/`) and the configs at `apps/web`'s top, with their `import`, `export … from`, `import()`, `require()` and CSS `@import`, through the `@/` and `@test/` aliases and relative paths. A changed file reaches every file that imports it, directly or not.
 - **Routes.** From the App Router's files: `page` and `route` (and `sitemap`, `robots`) at their address, route groups and slots left out, an intercepting route (`@auth/(.)login`) at the address it shows. A `layout`, `template`, `loading`, `error`, `not-found`, `default` or icon reaches every page in its folder.
-- **Spec files.** A spec file visits the routes named by the strings, templates and regular expressions in it and in what it uses of the helpers and modules it imports (each file cut into its top-level statements: the ones declaring the names it imports, what those use, and those that run when the file loads) (`page.goto('/brand')`, `` `/brand/tests/${id}` ``, `toHaveURL(/\/welcome$/)`, `?next=%2Fdashboard`). A page calls the handlers (`route.ts`) its own modules name, so a handler's change reaches the spec files that visit those pages. Links between pages are not followed: they would lead every page everywhere.
+- **Spec files.** A spec file visits the routes named by the strings, templates and regular expressions in it and in what it uses of the helpers and modules it imports (each file cut into its top-level statements: the ones declaring the names it imports, what those use, and those that run when the file loads) (`page.goto('/journey')`, `` `/tests/${id}` ``, `toHaveURL(/\/welcome$/)`, `?next=%2Fdashboard`). A page calls the handlers (`route.ts`) its own modules name, so a handler's change reaches the spec files that visit those pages. Links between pages are not followed: they would lead every page everywhere.
 - **Selection.** A spec file runs when it changed, when it imports a changed file, or when it visits a route a changed file reaches. The website's spec files that name no route run for every change that reaches a page. A unit test (`*.test.ts(x)`) and documentation run nothing; a deleted spec file runs nothing.
 
 What runs a suite whole:

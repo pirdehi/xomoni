@@ -92,17 +92,17 @@ describe('Xomoni’s round button (#748)', () => {
   });
 
   it('is closed as a page opens, and closes when the person moves to another page (2026-12-17)', async () => {
-    setLocation('/brand');
+    setLocation('/journey');
     const { rerender } = render(<XomoniAgent />);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await userEvent.click(launcher());
     expect(dialog()).toBeInTheDocument();
-    setLocation('/brand/tests');
+    setLocation('/tests');
     rerender(<XomoniAgent />);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(launcher()).toHaveAttribute('aria-expanded', 'false');
     // Back on the first page, it stays closed until asked.
-    setLocation('/brand');
+    setLocation('/journey');
     rerender(<XomoniAgent />);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
@@ -126,7 +126,7 @@ describe('Xomoni’s round button (#748)', () => {
   });
 
   it('opens by itself from ?xomoni=open, the address left as it was without it', async () => {
-    window.history.replaceState(null, '', '/brand?xomoni=open&tab=1');
+    window.history.replaceState(null, '', '/journey?xomoni=open&tab=1');
     render(<XomoniAgent />);
     expect(await screen.findByRole('dialog', { name: 'Xomoni' })).toBeInTheDocument();
     expect(window.location.search).toBe('?tab=1');
@@ -137,7 +137,7 @@ describe('Xomoni’s round button (#748)', () => {
     render(<XomoniAgent />);
     await userEvent.click(launcher());
     expect(await screen.findByText(XOMONI_START_FIRST)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Start your brand book' })).toHaveAttribute('href', '/brand/start');
+    expect(screen.getByRole('link', { name: 'Start your brand book' })).toHaveAttribute('href', '/start');
     expect(screen.queryByRole('textbox', { name: 'Your question' })).not.toBeInTheDocument();
   });
 
@@ -274,6 +274,6 @@ describe('the ways to the agent from the pages (#748)', () => {
 
   it('is a link to the journey with the window open where the agent isn’t on the page', () => {
     render(<AskXomoniButton>Ask Xomoni</AskXomoniButton>);
-    expect(screen.getByRole('link', { name: 'Ask Xomoni' })).toHaveAttribute('href', '/brand?xomoni=open');
+    expect(screen.getByRole('link', { name: 'Ask Xomoni' })).toHaveAttribute('href', '/journey?xomoni=open');
   });
 });

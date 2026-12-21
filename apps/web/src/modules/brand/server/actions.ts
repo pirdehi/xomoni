@@ -259,7 +259,7 @@ export interface XomoniOverviewState extends BrandActionState {
  * before it), their chats newest first, the questions left today and the journey's next step.
  */
 export async function xomoniOverview(): Promise<XomoniOverviewState> {
-  const { store } = await requireBrandSession(BRAND_ROUTES.root);
+  const { store } = await requireBrandSession(BRAND_ROUTES.journey);
   const result = await loadXomoni(store, brandAi, await testsV2Results());
   return result.ok ? { overview: result.value } : coachFailure('xomoni overview', result.problem, result.detail);
 }
@@ -271,7 +271,7 @@ export interface XomoniChatState extends BrandActionState {
 
 /** Opens one of the person's chats (#748), `chatId` from the browser: its latest messages; `not_found` for anyone else's. */
 export async function xomoniChat(chatId: unknown): Promise<XomoniChatState> {
-  const { store } = await requireBrandSession(BRAND_ROUTES.root);
+  const { store } = await requireBrandSession(BRAND_ROUTES.journey);
   const result = await loadChat(store, brandAi, chatId);
   return result.ok ? { view: result.value } : coachFailure('xomoni chat', result.problem, result.detail);
 }
@@ -289,7 +289,7 @@ export interface CoachActionState extends BrandActionState {
  * stores nothing and says what to do in the agent's own words, never the model's.
  */
 export async function askXomoni(question: unknown, chatId: unknown = null): Promise<CoachActionState> {
-  const { viewer, store } = await requireBrandSession(BRAND_ROUTES.root);
+  const { viewer, store } = await requireBrandSession(BRAND_ROUTES.journey);
   const deps = { store, ai: brandAi, allow: coachLimiter, once: brandOnce, results: await testsV2Results() };
   const result = await askCoachCase(deps, viewer.id, question, chatId);
   return result.ok ? { exchange: result.value } : coachFailure('ask xomoni', result.problem, result.detail);
@@ -302,7 +302,7 @@ export interface XomoniDeleteState extends BrandActionState {
 
 /** Deletes one of the person's chats and its messages (#748); `not_found` for anyone else's, or a chat already gone. */
 export async function deleteXomoniChat(chatId: unknown): Promise<XomoniDeleteState> {
-  const { store } = await requireBrandSession(BRAND_ROUTES.root);
+  const { store } = await requireBrandSession(BRAND_ROUTES.journey);
   const result = await deleteChat(store, chatId);
   return result.ok ? { deleted: result.value.id } : coachFailure('delete xomoni chat', result.problem, result.detail);
 }

@@ -72,7 +72,7 @@ const OWN_CARDS = PUBLIC_PAGES.filter((page) => page.card === `${page.path === '
  * The signed-in pages: the dashboard, one of its places, the account and billing, and the brand book's roadmap and its
  * start (#565, #541), which the tests' build switches on.
  */
-const SIGNED_IN = ['/dashboard', '/dashboard/audience', '/account', '/account/billing', '/brand', '/brand/start'];
+const SIGNED_IN = ['/dashboard', '/dashboard/audience', '/account', '/account/billing', '/journey', '/start'];
 
 /** A page's address on xomoni.com, as its canonical address and og:url name it. */
 const address = (path: string) => (path === '/' ? SITE : `${SITE}${path}`);

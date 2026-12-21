@@ -1,6 +1,6 @@
 // A synthetic sample of the five tests' results pages (#621): one made-up test of each kind, with made-up answers,
 // made-up norms and a made-up report key, so the reports can be reviewed on a preview deployment that has no seeded
-// tests (`BRAND_TESTS_V2=sample`, /brand/tests/v2/sample/results). Nothing here is Xomoni's private content
+// tests (`BRAND_TESTS_V2=sample`, /tests/v2/sample/results). Nothing here is Xomoni's private content
 // (ADR-0051): every name, line and echo is a placeholder written for the review, and its links point at example.org.
 // Each test is checked against the contract like any other. Pure.
 import type { AnswersV2 } from './answers-v2';

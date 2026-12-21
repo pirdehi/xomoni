@@ -101,7 +101,7 @@ npm run test:e2e -w @xomoni/web -- --grep @task-690
 ## S690-12 · security
 
 - Given a visitor who isn't signed in
-- When they open /brand/tests
+- When they open /tests
 - Then they are sent to sign in, and see no card and no picture
 - Test: apps/web/e2e/brand-test-cards.spec.ts
 

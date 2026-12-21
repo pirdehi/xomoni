@@ -12,7 +12,7 @@ describe('BrandBookCard (#544, #565)', () => {
 
     const card = screen.getByRole('region', { name: 'Get your brand book' });
     expect(card).toHaveTextContent(CARD_LEAD);
-    expect(within(card).getByRole('link', { name: 'Get your brand book' })).toHaveAttribute('href', '/brand');
+    expect(within(card).getByRole('link', { name: 'Get your brand book' })).toHaveAttribute('href', '/journey');
   });
 
   it('gives a person on their way their next step, leading to the brand roadmap', () => {
@@ -20,7 +20,7 @@ describe('BrandBookCard (#544, #565)', () => {
 
     const card = screen.getByRole('region', { name: 'Your brand book' });
     expect(card).toHaveTextContent('Your next step: Continue your tests.');
-    expect(within(card).getByRole('link', { name: 'Open your journey' })).toHaveAttribute('href', '/brand');
+    expect(within(card).getByRole('link', { name: 'Open your journey' })).toHaveAttribute('href', '/journey');
   });
 
   it('says five tests to a person who never started while the five are on (#680)', () => {

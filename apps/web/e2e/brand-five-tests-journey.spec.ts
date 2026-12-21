@@ -132,13 +132,13 @@ test.describe('The roadmap, the interview and Analysis on the five tests (#635)'
         fiveTests(page)
           .nth(index)
           .getByRole('link', { name: `Start ${name}` }),
-      ).toHaveAttribute('href', `/brand/tests/v2/${TEST_KEYS[index] ?? ''}`);
+      ).toHaveAttribute('href', `/tests/v2/${TEST_KEYS[index] ?? ''}`);
     }
     await expect(testsStep(page)).toHaveAttribute('aria-current', 'step');
     await expect(testsStep(page)).toContainText('free basic level');
     await expect(nextStep(page)).toContainText('Step 2 of 7: Five tests');
     await nextStep(page).getByRole('link', { name: 'Take your tests' }).click();
-    await expect(page).toHaveURL(/\/brand\/tests\/v2$/);
+    await expect(page).toHaveURL(/\/tests\/v2$/);
   });
 
   test('S635-02 midway, each test shows its level and progress, Continue, and See results once a level is done', async ({
@@ -159,7 +159,7 @@ test.describe('The roadmap, the interview and Analysis on the five tests (#635)'
     );
     await expect(fiveTests(page).nth(1).getByRole('link', { name: 'Continue Values and why' })).toHaveAttribute(
       'href',
-      '/brand/tests/v2/values-why',
+      '/tests/v2/values-why',
     );
     await expect(
       fiveTests(page)
@@ -168,10 +168,10 @@ test.describe('The roadmap, the interview and Analysis on the five tests (#635)'
     ).toHaveCount(0);
     await expect(nextStep(page).getByRole('link', { name: 'Continue your tests' })).toHaveAttribute(
       'href',
-      '/brand/tests/v2',
+      '/tests/v2',
     );
     await fiveTests(page).nth(0).getByRole('link', { name: 'See results of Personality' }).click();
-    await expect(page).toHaveURL(/\/brand\/tests\/v2\/personality\/results$/);
+    await expect(page).toHaveURL(/\/tests\/v2\/personality\/results$/);
     await expect(
       page.getByRole('heading', { level: 1, name: 'Fixture personality test: your basic results' }),
     ).toBeVisible();
@@ -185,7 +185,7 @@ test.describe('The roadmap, the interview and Analysis on the five tests (#635)'
     for (const index of FIVE.keys()) await expect(fiveTests(page).nth(index)).toContainText('Basic done on');
     await expect(nextStep(page)).toContainText('Step 3 of 7');
     await nextStep(page).getByRole('link', { name: 'Start your interview' }).click();
-    await expect(page).toHaveURL(/\/brand\/interview$/);
+    await expect(page).toHaveURL(/\/interview$/);
     await expect(page.getByText('Question 1 of 6')).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: FAKE_QUESTIONS[0] })).toBeVisible();
   });
@@ -195,7 +195,7 @@ test.describe('The roadmap, the interview and Analysis on the five tests (#635)'
   }) => {
     const { id, client } = await fivePerson(page, 'analyses', { finished: TEST_KEYS });
     await finishedInterview(client);
-    await page.goto('/brand/analyses');
+    await page.goto('/analyses');
     await expect(page.getByRole('status').filter({ hasText: 'ready' })).toHaveText('3 of 3 ready.');
     await expect(fiveResults(page)).toHaveCount(5);
     for (const [index, name] of FIVE.entries()) {
@@ -204,7 +204,7 @@ test.describe('The roadmap, the interview and Analysis on the five tests (#635)'
         fiveResults(page)
           .nth(index)
           .getByRole('link', { name: `See results of ${name}` }),
-      ).toHaveAttribute('href', `/brand/tests/v2/${TEST_KEYS[index] ?? ''}/results`);
+      ).toHaveAttribute('href', `/tests/v2/${TEST_KEYS[index] ?? ''}/results`);
     }
     await expect(results(page).getByRole('list', { name: 'Your earlier tests’ results' })).toHaveCount(0);
     // What each analysis was built from names the five tests' takes and levels.
@@ -215,7 +215,7 @@ test.describe('The roadmap, the interview and Analysis on the five tests (#635)'
         [...TEST_KEYS].sort(),
       );
     await fiveResults(page).nth(1).getByRole('link', { name: 'See results of Values and why' }).click();
-    await expect(page).toHaveURL(/\/brand\/tests\/v2\/values-why\/results$/);
+    await expect(page).toHaveURL(/\/tests\/v2\/values-why\/results$/);
     await expect(page.getByRole('heading', { level: 1, name: /your basic results$/ })).toBeVisible();
   });
 
@@ -228,24 +228,24 @@ test.describe('The roadmap, the interview and Analysis on the five tests (#635)'
     for (const index of [0, 1, 2, 3]) await expect(earlierTests(page).nth(index)).toContainText('Done on');
     await expect(earlierTests(page).nth(0).getByRole('link', { name: 'See results of Archetypes' })).toHaveAttribute(
       'href',
-      `/brand/tests/${fourIds[0] ?? ''}/results`,
+      `/tests/${fourIds[0] ?? ''}/results`,
     );
     await expect(testsStep(page).getByRole('button', { name: /^Retake/ })).toHaveCount(0);
     await expect(testsStep(page)).toContainText('Done');
     await nextStep(page).getByRole('link', { name: 'Start your interview' }).click();
-    await expect(page).toHaveURL(/\/brand\/interview$/);
+    await expect(page).toHaveURL(/\/interview$/);
     await expect(page.getByText('Question 1 of 6')).toBeVisible();
   });
 
   test('S635-06 Analysis keeps the four earlier tests’ results, each opening its page', async ({ page }) => {
     const { client, fourIds } = await fivePerson(page, 'four-results', { four: true });
     await finishedInterview(client);
-    await page.goto('/brand/analyses');
+    await page.goto('/analyses');
     await expect(earlierResults(page)).toHaveCount(4);
     await expect(earlierResults(page).nth(0)).toContainText('Archetypes: Finished on');
     await expect(results(page).getByRole('list', { name: 'Your five tests’ results' })).toHaveCount(0);
     await earlierResults(page).nth(0).getByRole('link', { name: 'See results of Archetypes' }).click();
-    await expect(page).toHaveURL(new RegExp(`/brand/tests/${fourIds[0] ?? ''}/results$`));
+    await expect(page).toHaveURL(new RegExp(`/tests/${fourIds[0] ?? ''}/results$`));
     await expect(
       page.getByRole('heading', { level: 1, name: `${FIXTURE_TESTS.archetypes}: your results` }),
     ).toBeVisible();
@@ -257,18 +257,18 @@ test.describe('The roadmap, the interview and Analysis on the five tests (#635)'
     await fivePerson(page, 'four-of-five', { finished: TEST_KEYS.slice(0, 4) });
     await expect(nextStep(page)).toContainText('Step 2 of 7: Five tests');
     await expect(page.getByRole('link', { name: 'Start your interview' })).toHaveCount(0);
-    await page.goto('/brand/interview');
-    await expect(page).toHaveURL(/\/brand\/tests\/v2$/);
+    await page.goto('/interview');
+    await expect(page).toHaveURL(/\/tests\/v2$/);
     await expect(page.getByText('Question 1 of 6')).toHaveCount(0);
   });
 
   test('S635-08 Analysis waits for the five tests, then for a finished interview, as before', async ({ page }) => {
     const { client } = await fivePerson(page, 'analyses-order');
-    await page.goto('/brand/analyses');
-    await expect(page).toHaveURL(/\/brand\/tests\/v2$/);
+    await page.goto('/analyses');
+    await expect(page).toHaveURL(/\/tests\/v2$/);
     for (const key of TEST_KEYS) await finishV2Basic(client, key);
-    await page.goto('/brand/analyses');
-    await expect(page).toHaveURL(/\/brand\/interview$/);
+    await page.goto('/analyses');
+    await expect(page).toHaveURL(/\/interview$/);
     await expect(page.getByText('Question 1 of 6')).toBeVisible();
   });
 
@@ -284,7 +284,7 @@ test.describe('The roadmap, the interview and Analysis on the five tests (#635)'
         .nth(0)
         .getByRole('link', { name: /^See results/ }),
     ).toHaveCount(0);
-    await page.goto('/brand/tests/v2/personality/results');
+    await page.goto('/tests/v2/personality/results');
     await expect(page.getByText('Your results show here once you finish the basic level.')).toBeVisible();
   });
 
@@ -295,14 +295,14 @@ test.describe('The roadmap, the interview and Analysis on the five tests (#635)'
     const { email } = await fivePerson(page, 'ended');
     const link = fiveTests(page).nth(1).getByRole('link', { name: 'Start Values and why' });
     const href = await link.getAttribute('href');
-    expect(href).toBe('/brand/tests/v2/values-why');
+    expect(href).toBe('/tests/v2/values-why');
     await context.clearCookies();
     await page.goto(href ?? '');
-    await expect(page).toHaveURL(/\/login\?next=%2Fbrand%2Ftests%2Fv2%2Fvalues-why$/);
+    await expect(page).toHaveURL(/\/login\?next=%2Ftests%2Fv2%2Fvalues-why$/);
     await page.getByRole('textbox', { name: 'Email', exact: true }).fill(email);
     await passwordInput(page).fill(PASSWORD);
     await submit(page, 'Sign in');
-    await expect(page).toHaveURL(/\/brand\/tests\/v2\/values-why$/);
+    await expect(page).toHaveURL(/\/tests\/v2\/values-why$/);
   });
 
   test('S635-11 the brand AI is busy as the interview starts: a calm message and Try again, then the questions', async ({
@@ -312,7 +312,7 @@ test.describe('The roadmap, the interview and Analysis on the five tests (#635)'
       finished: TEST_KEYS,
       goal: `${MARKERS.busy} Be known for clear writing`,
     });
-    await page.goto('/brand/interview');
+    await page.goto('/interview');
     await expect(alertOf(page)).toContainText('Xomoni’s brand AI is busy just now. Try again in a minute');
     await client.from('brand_profiles').update({ goal: 'Be known for clear writing' }).eq('user_id', id);
     await alertOf(page).getByRole('button', { name: 'Try again' }).click();
@@ -327,7 +327,7 @@ test.describe('The roadmap, the interview and Analysis on the five tests (#635)'
     await page.reload();
     await expectRoadmap(page);
     await fiveTests(page).nth(0).getByRole('link', { name: 'See results of Personality' }).click();
-    await expect(page).toHaveURL(/\/brand\/tests\/v2\/personality\/results$/);
+    await expect(page).toHaveURL(/\/tests\/v2\/personality\/results$/);
     await expect(
       page.getByRole('heading', { level: 1, name: 'Fixture personality test: your basic results' }),
     ).toBeVisible();
@@ -344,9 +344,9 @@ test.describe('The roadmap, the interview and Analysis on the five tests (#635)'
       await fivePerson(second, 'other');
       await expect(fiveTests(second).nth(0)).toContainText('PersonalityNot started');
       await expect(earlierTests(second)).toHaveCount(0);
-      await second.goto('/brand/tests/v2/personality/results');
+      await second.goto('/tests/v2/personality/results');
       await expect(second.getByText('Your results show here once you finish the basic level.')).toBeVisible();
-      await second.goto(`/brand/tests/${fourIds[0] ?? ''}/results`);
+      await second.goto(`/tests/${fourIds[0] ?? ''}/results`);
       await expect(notFoundText(second)).toBeVisible();
       await expect(second.getByRole('heading', { level: 1, name: /: your results$/ })).toHaveCount(0);
     } finally {
@@ -355,7 +355,7 @@ test.describe('The roadmap, the interview and Analysis on the five tests (#635)'
   });
 
   test('S635-14 a visitor is sent to sign in before the roadmap, the interview and Analysis', async ({ page }) => {
-    for (const path of ['/brand', '/brand/interview', '/brand/analyses']) {
+    for (const path of ['/journey', '/interview', '/analyses']) {
       await page.goto(path);
       await expect(page).toHaveURL(new RegExp(`/login\\?next=${encodeURIComponent(path)}$`));
       await expect(page.getByRole('region', { name: 'Your journey, step by step' })).toHaveCount(0);
@@ -369,7 +369,7 @@ test.describe('The roadmap, the interview and Analysis on the five tests (#635)'
   }) => {
     await fivePerson(page, 'off', { finished: TEST_KEYS });
     await brandBookOff(context);
-    for (const path of ['/brand', '/brand/interview', '/brand/analyses']) {
+    for (const path of ['/journey', '/interview', '/analyses']) {
       const response = await page.goto(path);
       expect(response?.status(), path).toBe(404);
       await expect(notFoundText(page), path).toBeVisible();
@@ -395,7 +395,7 @@ test.describe('The roadmap, the interview and Analysis on the five tests (#635)'
     const { client } = await fivePerson(page, 'only-five', { finished: TEST_KEYS });
     await expect(testsStep(page).getByRole('list', { name: 'Your earlier tests' })).toHaveCount(0);
     await finishedInterview(client);
-    await page.goto('/brand/analyses');
+    await page.goto('/analyses');
     await expect(fiveResults(page)).toHaveCount(5);
     await expect(results(page).getByText('From your earlier tests')).toHaveCount(0);
   });
@@ -403,7 +403,7 @@ test.describe('The roadmap, the interview and Analysis on the five tests (#635)'
   test('S635-18 a person who opens a test from the roadmap and goes back has started nothing', async ({ page }) => {
     const { id } = await fivePerson(page, 'back');
     await fiveTests(page).nth(2).getByRole('link', { name: 'Start Strengths and career' }).click();
-    await expect(page).toHaveURL(/\/brand\/tests\/v2\/strengths-career$/);
+    await expect(page).toHaveURL(/\/tests\/v2\/strengths-career$/);
     await expect(page.getByRole('button', { name: 'Start the basic level' })).toBeVisible();
     await page.goBack();
     await expectRoadmap(page);
@@ -416,13 +416,13 @@ test.describe('The roadmap, the interview and Analysis on the five tests (#635)'
   }) => {
     const { id, client } = await fivePerson(page, 'result-back', { finished: TEST_KEYS });
     await finishedInterview(client);
-    await page.goto('/brand/analyses');
+    await page.goto('/analyses');
     await expect(page.getByRole('status').filter({ hasText: 'ready' })).toHaveText('3 of 3 ready.');
     const made = (await analysesOf(id)).map((analysis) => analysis.id).sort();
     await fiveResults(page).nth(0).getByRole('link', { name: 'See results of Personality' }).click();
-    await expect(page).toHaveURL(/\/brand\/tests\/v2\/personality\/results$/);
+    await expect(page).toHaveURL(/\/tests\/v2\/personality\/results$/);
     await page.goBack();
-    await expect(page).toHaveURL(/\/brand\/analyses$/);
+    await expect(page).toHaveURL(/\/analyses$/);
     await expect(fiveResults(page)).toHaveCount(5);
     await expect(page.getByRole('button', { name: 'Update my analyses' })).toHaveCount(0);
     expect((await analysesOf(id)).map((analysis) => analysis.id).sort()).toEqual(made);
@@ -440,7 +440,7 @@ test.describe('The roadmap, the interview and Analysis on the five tests (#635)'
     const results = await hydrated(fiveTests(page).nth(0).getByRole('link', { name: 'See results of Personality' }));
     await tabTo(page, results);
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/\/brand\/tests\/v2\/personality\/results$/);
+    await expect(page).toHaveURL(/\/tests\/v2\/personality\/results$/);
   });
 
   test('S635-21 Analysis’s results are named lists of links with no serious violation, light and dark', async ({
@@ -448,7 +448,7 @@ test.describe('The roadmap, the interview and Analysis on the five tests (#635)'
   }) => {
     const { client } = await fivePerson(page, 'a11y-analyses', { finished: TEST_KEYS, four: true });
     await finishedInterview(client);
-    await page.goto('/brand/analyses');
+    await page.goto('/analyses');
     await expect(page.getByRole('status').filter({ hasText: 'ready' })).toHaveText('3 of 3 ready.');
     await expect(results(page).getByRole('heading', { level: 2, name: 'Your test results' })).toBeVisible();
     await expect(fiveResults(page)).toHaveCount(5);
@@ -471,7 +471,7 @@ test.describe('The roadmap, the interview and Analysis on the five tests (#635)'
       await expectTouchTargets(testsStep(page).getByRole('list').getByRole('link'));
       await expectNoSeriousA11yViolations(page);
       await finishedInterview(client);
-      await page.goto('/brand/analyses');
+      await page.goto('/analyses');
       await expect(fiveResults(page)).toHaveCount(5);
       expect(await overflow(page)).toBeLessThanOrEqual(0);
       await expectTouchTargets(results(page).getByRole('link', { name: /^See results/ }));
@@ -493,6 +493,6 @@ test.describe('The roadmap, the interview and Analysis on the five tests (#635)'
     await expect(fiveTests(page).nth(3)).toContainText('Archetype and shadowBasic done on');
     await expect(
       fiveTests(page).nth(3).getByRole('link', { name: 'See results of Archetype and shadow' }),
-    ).toHaveAttribute('href', '/brand/tests/v2/archetype-shadow/results');
+    ).toHaveAttribute('href', '/tests/v2/archetype-shadow/results');
   });
 });

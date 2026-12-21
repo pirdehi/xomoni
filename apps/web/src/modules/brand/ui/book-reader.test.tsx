@@ -17,9 +17,9 @@ describe('the brand book to read (#543)', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Ada’s brand' })).toBeInTheDocument();
     expect(screen.getByText('Version of 2 December 2026 · Edited by you')).toBeInTheDocument();
     expect(screen.getByText(BOOK_NOT_A_DIAGNOSIS)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Edit your book' })).toHaveAttribute('href', '/brand/book/edit');
-    expect(screen.getByRole('link', { name: 'Download PDF' })).toHaveAttribute('href', '/brand/book/print');
-    expect(screen.getByRole('link', { name: 'Versions' })).toHaveAttribute('href', '/brand/book/versions');
+    expect(screen.getByRole('link', { name: 'Edit your book' })).toHaveAttribute('href', '/book/edit');
+    expect(screen.getByRole('link', { name: 'Download PDF' })).toHaveAttribute('href', '/book/print');
+    expect(screen.getByRole('link', { name: 'Versions' })).toHaveAttribute('href', '/book/versions');
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
 

@@ -45,7 +45,7 @@ const useStyles = makeStyles({
   source: { color: tokens.colorNeutralForeground3 },
 });
 
-/** `/brand/book/versions`: every version, newest first, the one shown marked. */
+/** `/book/versions`: every version, newest first, the one shown marked. */
 export function BookVersions({ book, versions }: { book: BookRecord; versions: readonly BookVersionSummary[] }) {
   const s = useBrandStyles();
   const own = useStyles();
@@ -138,7 +138,7 @@ function RestoreVersion({ version }: { version: BookVersion }) {
   );
 }
 
-/** `/brand/book/versions/<id>`: one version, read-only, with *Restore* unless it is the one shown now. */
+/** `/book/versions/<id>`: one version, read-only, with *Restore* unless it is the one shown now. */
 export function BookVersionView({
   book,
   version,

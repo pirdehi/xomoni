@@ -76,7 +76,7 @@ async function tabTo(page: Page, target: Locator, max = 60): Promise<void> {
 
 /** Expects a coming place's page: its title, Coming, that it holds nothing yet, and what it will hold. */
 async function expectComing(page: Page, title: 'Calendar' | 'Content'): Promise<void> {
-  await expect(page).toHaveURL(title === 'Calendar' ? /\/brand\/calendar(\?.*)?$/ : /\/brand\/content(\?.*)?$/);
+  await expect(page).toHaveURL(title === 'Calendar' ? /\/calendar(\?.*)?$/ : /\/content(\?.*)?$/);
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
   const main = page.getByRole('main');
   await expect(main.getByText('Coming', { exact: true }).last()).toBeVisible();
@@ -87,7 +87,7 @@ async function expectComing(page: Page, title: 'Calendar' | 'Content'): Promise<
 test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
   test('S630-01 the sidebar opens with Journey, then My brand in the founder’s order', async ({ page }) => {
     await existingAccount(page, 'menu-order');
-    await page.goto('/brand');
+    await page.goto('/journey');
     await expectRoadmap(page);
     await expect(headings(page)).toHaveText(['My brand', 'My Channels', 'Account']);
     await expect(fold(page, 'My brand')).toHaveAttribute('aria-expanded', 'true');
@@ -97,9 +97,9 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     await expect(group.getByRole('link')).toHaveText(BRAND_LINKS.slice(1));
     await expect(place(page, 'Brand coach')).toHaveCount(0);
     await expect(sidebar(page).getByText('Coming', { exact: true })).toHaveCount(2);
-    await expect(place(page, /^Calendar/)).toHaveAttribute('href', '/brand/calendar');
-    await expect(place(page, /^Content\s*Coming/)).toHaveAttribute('href', '/brand/content');
-    await expect(place(page, /^Cloud/)).toHaveAttribute('href', '/brand/cloud');
+    await expect(place(page, /^Calendar/)).toHaveAttribute('href', '/calendar');
+    await expect(place(page, /^Content\s*Coming/)).toHaveAttribute('href', '/content');
+    await expect(place(page, /^Cloud/)).toHaveAttribute('href', '/cloud');
   });
 
   test('S630-02 each place opens its page and is the one marked current', async ({ page }) => {
@@ -107,10 +107,10 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     await giveV2Consent(id, 'tests');
     await page.goto('/dashboard');
     const places: [string, RegExp, string][] = [
-      ['Journey', /\/brand$/, 'Your journey'],
-      ['Brand Book', /\/brand\/book$/, 'Your brand book'],
-      ['Discovery', /\/brand\/tests\/v2$/, 'Your five brand tests'],
-      ['Analysis', /\/brand\/analyses$/, 'Your analyses'],
+      ['Journey', /\/journey$/, 'Your journey'],
+      ['Brand Book', /\/book$/, 'Your brand book'],
+      ['Discovery', /\/tests\/v2$/, 'Your five brand tests'],
+      ['Analysis', /\/analyses$/, 'Your analyses'],
     ];
     for (const [name, url, heading] of places) {
       await place(page, name).click();
@@ -135,7 +135,7 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     // The coach's page made way for Xomoni (#748): Ask Xomoni opens its window over Calendar, which stays current.
     await page.getByRole('region', { name: 'Until then' }).getByRole('button', { name: 'Ask Xomoni' }).click();
     await expect(page.getByRole('dialog', { name: 'Xomoni' })).toBeVisible();
-    await expect(page).toHaveURL(/\/brand\/calendar$/);
+    await expect(page).toHaveURL(/\/calendar$/);
     await expect(place(page, /^Calendar/)).toHaveAttribute('aria-current', 'page');
   });
 
@@ -165,12 +165,12 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
   test('S630-05 a test’s result sits under Analysis, where every result is', async ({ page }) => {
     const { done } = await midwayPerson(page, 'menu-result');
     await expectRoadmap(page);
-    await page.goto('/brand/tests');
+    await page.goto('/tests');
     await page
       .getByRole('link', { name: /^See results of / })
       .first()
       .click();
-    await expect(page).toHaveURL(new RegExp(`/brand/tests/${done}/results$`));
+    await expect(page).toHaveURL(new RegExp(`/tests/${done}/results$`));
     await expect(page.getByRole('heading', { level: 1, name: /: your results$/ })).toBeVisible();
     await expect(place(page, 'Analysis')).toHaveAttribute('aria-current', 'true');
     await expect(place(page, 'Discovery')).not.toHaveAttribute('aria-current');
@@ -182,11 +182,11 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     await giveV2Consent(id, 'tests');
     await expectRoadmap(page);
     await place(page, 'Discovery').click();
-    await expect(page).toHaveURL(/\/brand\/tests\/v2$/);
+    await expect(page).toHaveURL(/\/tests\/v2$/);
     await expect(place(page, 'Discovery')).toHaveAttribute('aria-current', 'page');
     const raters = page.getByRole('region', { name: 'Other people’s view' });
     await (await hydrated(raters.getByRole('link', { name: 'Invite people to share their view' }))).click();
-    await expect(page).toHaveURL(/\/brand\/raters$/);
+    await expect(page).toHaveURL(/\/raters$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Other people’s view' })).toBeVisible();
     await expect(place(page, 'Discovery')).toHaveAttribute('aria-current', 'true');
     await expect(sidebar(page).locator('[aria-current="page"]')).toHaveCount(0);
@@ -196,12 +196,12 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     page,
   }) => {
     await existingAccount(page, 'menu-nothing');
-    for (const path of ['/brand/calendar/next-week', '/brand/content/drafts/1']) {
+    for (const path of ['/calendar/next-week', '/content/drafts/1']) {
       const response = await page.goto(path);
       expect(response?.status(), path).toBe(404);
       await expect(notFoundText(page), path).toBeVisible();
     }
-    await page.goto('/brand/calendar?date=2026-12-24&view=week');
+    await page.goto('/calendar?date=2026-12-24&view=week');
     await expectComing(page, 'Calendar');
     await expect(page.getByRole('main')).not.toContainText('24');
     await expect(page.getByRole('main').locator('time')).toHaveCount(0);
@@ -212,11 +212,11 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
   }) => {
     await midwayPerson(page, 'menu-four');
     await expectRoadmap(page);
-    await page.goto('/brand/tests');
+    await page.goto('/tests');
     await expect(page.getByRole('heading', { level: 1, name: 'Your brand tests' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'See your five tests' })).toHaveAttribute('href', '/brand/tests/v2');
+    await expect(page.getByRole('link', { name: 'See your five tests' })).toHaveAttribute('href', '/tests/v2');
     await expect(place(page, 'Discovery')).toHaveAttribute('aria-current', 'true');
-    await expect(place(page, 'Discovery')).toHaveAttribute('href', '/brand/tests/v2');
+    await expect(place(page, 'Discovery')).toHaveAttribute('href', '/tests/v2');
     await expect(sidebar(page).locator('[aria-current="page"]')).toHaveCount(0);
   });
 
@@ -228,7 +228,7 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
       for (const href of await links.evaluateAll((all) => all.map((link) => link.getAttribute('href') ?? '')))
         hrefs.add(href);
     };
-    await page.goto('/brand');
+    await page.goto('/journey');
     // My Channels and X opened first, so every link of the sidebar, and X's places in More, are there.
     await openFold(sidebar(page), 'My Channels');
     await openFold(sidebar(page), 'X');
@@ -240,14 +240,14 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     await collect(page.getByRole('menuitem'));
     await page.keyboard.press('Escape');
     for (const href of [
-      '/brand/calendar',
-      '/brand/content',
-      '/brand/cloud',
-      '/brand/tests/v2',
-      '/brand/analyses',
+      '/calendar',
+      '/content',
+      '/cloud',
+      '/tests/v2',
+      '/analyses',
       '/dashboard/reports',
       '/dashboard/audience',
-      '/brand/channels/linkedin',
+      '/channels/linkedin',
     ])
       expect([...hrefs], href).toContain(href);
     for (const href of hrefs) {
@@ -262,7 +262,7 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     await hydrated(place(page, /^Calendar/));
     await context.clearCookies();
     await place(page, /^Calendar/).click();
-    await expect(page).toHaveURL(/\/login\?next=%2Fbrand%2Fcalendar$/);
+    await expect(page).toHaveURL(/\/login\?next=%2Fcalendar$/);
     await page.getByRole('textbox', { name: 'Email', exact: true }).fill(email);
     await passwordInput(page).fill(PASSWORD);
     await submit(page, 'Sign in');
@@ -273,10 +273,10 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     test('S630-10 the menu the server sent still opens Content', async ({ page }) => {
       await existingAccount(page, 'menu-no-scripts');
       await page.route('**/_next/static/chunks/**', (route) => route.abort());
-      await page.goto('/brand/calendar');
+      await page.goto('/calendar');
       await expect(page.getByRole('heading', { level: 1, name: 'Calendar' })).toBeVisible();
       await place(page, /^Content\s*Coming/).click();
-      await expect(page).toHaveURL(/\/brand\/content$/);
+      await expect(page).toHaveURL(/\/content$/);
       await expect(page.getByRole('heading', { level: 1, name: 'Content' })).toBeVisible();
       await expect(place(page, /^Content\s*Coming/)).toHaveAttribute('aria-current', 'page');
     });
@@ -299,8 +299,8 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
   test('S630-12 a visitor is sent to sign in first, and back to the coming page they asked for', async ({ page }) => {
     const { email } = await freshAccount('menu-visitor');
     for (const [path, next] of [
-      ['/brand/calendar', '%2Fbrand%2Fcalendar'],
-      ['/brand/content', '%2Fbrand%2Fcontent'],
+      ['/calendar', '%2Fcalendar'],
+      ['/content', '%2Fcontent'],
     ] as const) {
       await page.goto(path);
       await expect(page, path).toHaveURL(new RegExp(`/login\\?next=${next}$`));
@@ -323,7 +323,7 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
       await expect(place(page, name)).toHaveCount(0);
     await expect(sidebar(page).getByText('My Channels', { exact: true })).toHaveCount(0);
     await expect(sidebar(page).getByRole('link')).toHaveCount(SECTIONS.length);
-    for (const path of ['/brand/calendar', '/brand/content']) {
+    for (const path of ['/calendar', '/content']) {
       const response = await page.goto(path);
       expect(response?.status(), path).toBe(404);
       await expect(page.getByRole('heading', { level: 1, name: /^(Calendar|Content)$/ })).toHaveCount(0);
@@ -334,9 +334,9 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     const { email, id } = await freshAccount('menu-nothing-kept');
     await signIn(page, email, PASSWORD);
     await expectRoadmap(page);
-    await page.goto('/brand/calendar');
+    await page.goto('/calendar');
     await expectComing(page, 'Calendar');
-    await page.goto('/brand/content');
+    await page.goto('/content');
     await expectComing(page, 'Content');
     expect(await brandStageOf(id)).toBeNull();
     expect(await brandEventsOf(id)).toEqual([]);
@@ -365,8 +365,8 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     await existingAccount(page, 'menu-empty');
     // Calendar's Ask Xomoni is a button that opens Xomoni's window where the person is (#746); Content's two ways are links.
     for (const [path, ways] of [
-      ['/brand/calendar', ['Ask Xomoni']],
-      ['/brand/content', []],
+      ['/calendar', ['Ask Xomoni']],
+      ['/content', []],
     ] as const) {
       await page.goto(path);
       await expect(page.getByRole('heading', { level: 1 }), path).toBeVisible();
@@ -425,7 +425,7 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
     await expect(place(page, /^Calendar/)).toHaveAttribute('aria-current', 'page');
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme });
-      for (const path of ['/brand/calendar', '/brand/content', '/brand/cloud']) {
+      for (const path of ['/calendar', '/content', '/cloud']) {
         await page.goto(path);
         await expect(page.getByRole('heading', { level: 1 }), path).toBeVisible();
         await expectNoSeriousA11yViolations(page);
@@ -492,7 +492,7 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
       page,
     }) => {
       await existingAccount(page, 'menu-escape');
-      await page.goto('/brand/calendar');
+      await page.goto('/calendar');
       await expectComing(page, 'Calendar');
       const more = await hydrated(phoneBar(page).getByRole('button', { name: 'More' }));
       await more.click();
@@ -501,7 +501,7 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
       await page.keyboard.press('Escape');
       await expect(page.getByRole('menu')).toBeHidden();
       await expect(more).toBeFocused();
-      await expect(page).toHaveURL(/\/brand\/calendar$/);
+      await expect(page).toHaveURL(/\/calendar$/);
       await expect(tabs(page).getByRole('link', { name: /^Calendar/ })).toHaveAttribute('aria-current', 'page');
     });
 
@@ -509,7 +509,7 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
       page,
     }) => {
       await existingAccount(page, 'menu-phone-keyboard');
-      await page.goto('/brand');
+      await page.goto('/journey');
       await expectRoadmap(page);
       const more = await hydrated(phoneBar(page).getByRole('button', { name: 'More' }));
       await tabTo(page, more, 90);
@@ -524,7 +524,7 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
       await expect(tabs(page).getByRole('link', { name: /^Content\s*Coming/ })).toHaveAttribute('aria-current', 'page');
       for (const colorScheme of ['light', 'dark'] as const) {
         await page.emulateMedia({ colorScheme });
-        await page.goto('/brand/content');
+        await page.goto('/content');
         await expectComing(page, 'Content');
         await (await hydrated(phoneBar(page).getByRole('button', { name: 'More' }))).click();
         await expect(page.getByRole('menu')).toBeVisible();
@@ -539,13 +539,13 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
       await existingAccount(page, 'menu-phone');
       for (const width of [390, 360]) {
         await page.setViewportSize({ width, height: 800 });
-        await page.goto('/brand');
+        await page.goto('/journey');
         await expectRoadmap(page);
         await expect(phoneBar(page).getByRole('link')).toHaveText(['Journey', 'Brand Book', 'Discovery', 'Analysis']);
         await expect(phoneBar(page).getByRole('link', { name: 'Journey' })).toHaveAttribute('aria-current', 'page');
         // The journey has no tabs: its map comes first (#736). Every other page of My brand has them.
         await expect(tabs(page)).toHaveCount(0);
-        await page.goto('/brand/calendar');
+        await page.goto('/calendar');
         await expect(tabs(page).getByRole('listitem')).toHaveText([
           'Brand Book',
           'Discovery',
@@ -559,12 +559,12 @@ test.describe('My brand menu (#630)', { tag: ['@task-630'] }, () => {
         await (await hydrated(phoneBar(page).getByRole('button', { name: 'More' }))).tap();
         await expectTouchTargets(page.getByRole('menuitem'));
         await page.keyboard.press('Escape');
-        for (const path of ['/brand', '/brand/calendar', '/brand/content', '/brand/cloud', '/dashboard']) {
+        for (const path of ['/journey', '/calendar', '/content', '/cloud', '/dashboard']) {
           await page.goto(path);
           await expect(page.getByRole('heading', { level: 1 }), `${path} at ${String(width)}`).toBeVisible();
-          if (path === '/brand/calendar' || path === '/brand/content')
+          if (path === '/calendar' || path === '/content')
             await expectTouchTargets(page.getByRole('region', { name: 'Until then' }).locator('a, button'));
-          if (path === '/brand/cloud') await expectTouchTargets(page.getByRole('button', { name: 'Connect Telegram' }));
+          if (path === '/cloud') await expectTouchTargets(page.getByRole('button', { name: 'Connect Telegram' }));
           expect(await overflow(page), `${path} at ${String(width)}`).toBeLessThanOrEqual(0);
         }
       }

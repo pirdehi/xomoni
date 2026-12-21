@@ -23,8 +23,8 @@ describe('the switches handed to My brand’s menus (#630)', () => {
         <Places />
       </BrandMenuProvider>,
     );
-    expect(screen.getByText('Discovery /brand/tests/v2')).toBeInTheDocument();
-    expect(screen.getByText('bar /brand /brand/book /brand/tests/v2 /brand/analyses')).toBeInTheDocument();
+    expect(screen.getByText('Discovery /tests/v2')).toBeInTheDocument();
+    expect(screen.getByText('bar /journey /book /tests/v2 /analyses')).toBeInTheDocument();
   });
 
   it('leads Discovery to the four tests while it is off', () => {
@@ -33,21 +33,21 @@ describe('the switches handed to My brand’s menus (#630)', () => {
         <Places />
       </BrandMenuProvider>,
     );
-    expect(screen.getByText('Discovery /brand/tests')).toBeInTheDocument();
+    expect(screen.getByText('Discovery /tests')).toBeInTheDocument();
   });
 
   it('assumes every switch off without a provider, so it never leads to a page they hide', () => {
     render(<Places />);
-    expect(screen.getByText('Discovery /brand/tests')).toBeInTheDocument();
+    expect(screen.getByText('Discovery /tests')).toBeInTheDocument();
     expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      'Journey /brand',
-      'Brand Book /brand/book',
-      'Discovery /brand/tests',
-      'Analysis /brand/analyses',
-      'Calendar /brand/calendar',
-      'Content /brand/content',
-      'Cloud /brand/cloud',
-      'bar /brand /brand/book /brand/tests /brand/analyses',
+      'Journey /journey',
+      'Brand Book /book',
+      'Discovery /tests',
+      'Analysis /analyses',
+      'Calendar /calendar',
+      'Content /content',
+      'Cloud /cloud',
+      'bar /journey /book /tests /analyses',
     ]);
   });
 });

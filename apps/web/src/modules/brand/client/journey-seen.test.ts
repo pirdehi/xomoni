@@ -13,7 +13,7 @@ describe('where the traveller was last seen (#736)', () => {
   it('is a first-party cookie for the brand pages only, kept a year, Lax, and Secure on https', () => {
     const line = journeySeenCookie(T2, true);
     expect(line).toBe(
-      `${JOURNEY_SEEN_COOKIE}=v1_3_0-1-2_n; Path=/brand; Max-Age=${String(JOURNEY_SEEN_MAX_AGE)}; SameSite=Lax; Secure`,
+      `${JOURNEY_SEEN_COOKIE}=v1_3_0-1-2_n; Path=/journey; Max-Age=${String(JOURNEY_SEEN_MAX_AGE)}; SameSite=Lax; Secure`,
     );
     expect(journeySeenCookie(T2, false)).not.toContain('Secure');
   });
@@ -42,10 +42,10 @@ describe('where the traveller was last seen (#736)', () => {
   });
 
   it('writes to the document by default', () => {
-    // The cookie's path is /brand, which the test page isn't on, so the write itself is what is checked.
+    // The cookie's path is /journey, which the test page isn't on, so the write itself is what is checked.
     const set = vi.spyOn(document, 'cookie', 'set');
     rememberJourney(T2);
-    expect(set).toHaveBeenCalledWith(expect.stringContaining(`${JOURNEY_SEEN_COOKIE}=v1_3_0-1-2_n; Path=/brand`));
+    expect(set).toHaveBeenCalledWith(expect.stringContaining(`${JOURNEY_SEEN_COOKIE}=v1_3_0-1-2_n; Path=/journey`));
     set.mockRestore();
   });
 });

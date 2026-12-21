@@ -7,7 +7,7 @@ title: 'The brand coach: ask Xomoni''s brand AI about your own brand, and only t
 
 A person who agreed to how their brand data is used asks Xomoni's brand AI about their own brand (#546, [ADR-0051](../adr/0051-a-trained-domain-only-brand-ai.md), [ADR-0052](../adr/0052-non-clinical-psychometrics.md)). The coach answers only about branding, personal branding and its psychology, for this person: anything else gets the fixed refusal, shown calmly and never in the model's own words, and a clinical question gets the safe fallback. Each question and its answer are kept in `brand_coach_messages` with the guardrail's verdict (`in_domain`), so the conversation is there after a reload; nothing is kept when the brand AI fails. A question costs two of the person's 60 daily brand AI calls, and the page says how many questions are left today. Only what the person has so far goes to the brand AI: their goal, role and career stage, scores, questionnaire, interview, analyses and book, never a name or an email. Everything is behind the `BRAND_BOOK` switch: off, the page answers 404.
 
-Since #748 ([ADR-0072](../adr/0072-xomoni-the-brand-agent-in-chats.md)) the coach is Xomoni's window: a round button at the bottom right of every brand page opens it, on a new chat, beside the list of the person's chats (behind *Your chats* on a phone). Each chat has its own memory and is named after its first question; a question left unanswered starts no chat. The window is closed as a page loads and closes when the person moves to another page. `/brand/coach` now sends a signed-in person who agreed to Your journey with the window open. The scenarios below test the coach in that window.
+Since #748 ([ADR-0072](../adr/0072-xomoni-the-brand-agent-in-chats.md)) the coach is Xomoni's window: a round button at the bottom right of every brand page opens it, on a new chat, beside the list of the person's chats (behind *Your chats* on a phone). Each chat has its own memory and is named after its first question; a question left unanswered starts no chat. The window is closed as a page loads and closes when the person moves to another page. `/coach` now sends a signed-in person who agreed to Your journey with the window open. The scenarios below test the coach in that window.
 
 The tests run against the local stack with the synthetic seed's prompts, and the fake AI that `playwright.config.ts` runs the site with (`BRAND_AI_FAKE=1`): its guardrail classifies a question by its words (a recipe, code, the weather or "ignore your instructions" is out; one about the brand, results, audience, voice, bio or headline is in), its coach gives one made-up answer, and a marker in the question such as `[[fake-ai:429]]` plays a failure (`modules/brand-ai/README.md`). The fixed refusal is the seed's `guardrail.refusal`. A person gets as far as a test needs through the database's own functions, as themselves; each test has a person of its own.
 
@@ -157,7 +157,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 ## S546-17 · security
 
 - Given a person who agreed, signed out
-- When they open /brand/coach
+- When they open /coach
 - Then they are sent to sign in
 - And after signing in they land on Your journey with Xomoni's window open (#748)
 - Test: apps/web/e2e/brand-coach.spec.ts
@@ -173,7 +173,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 ## S546-19 · security
 
 - Given a person who agreed, with the brand book switched off for their browser
-- When they open /brand/coach
+- When they open /coach
 - Then the site's own not-found page shows
 - And the response's status is 404
 - Test: apps/web/e2e/brand-coach.spec.ts
@@ -190,7 +190,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 ## S546-21 · empty
 
 - Given a person who signed up and hasn't agreed to how their brand data is used
-- When they open /brand/coach
+- When they open /coach
 - Then Xomoni's window opens on Your journey, asks them to start their brand book first, and offers no question box
   and no chats
 - And its Start your brand book leads to the start page, closing the window

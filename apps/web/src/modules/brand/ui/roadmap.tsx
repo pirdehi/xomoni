@@ -1,5 +1,5 @@
 'use client';
-// /brand, Your journey (#565; Your brand roadmap until #736): the home of xomoni.com after sign-in while the brand book
+// /journey, Your journey (#565; Your brand roadmap until #736): the home of xomoni.com after sign-in while the brand book
 // is on. First the map (#736, `journey.tsx`), where the traveller stands at the next stop with its one button; on the
 // five tests, which have no map yet, the step to do now in its card instead. Then every step from
 // the goal and consent to the brand book and what it gives, each with what it gives, how long it takes and its status

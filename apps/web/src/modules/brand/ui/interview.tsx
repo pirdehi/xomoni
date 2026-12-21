@@ -1,5 +1,5 @@
 'use client';
-// /brand/interview (#542): the brand AI's follow-up questions, one at a time, with how far the person is. On the first
+// /interview (#542): the brand AI's follow-up questions, one at a time, with how far the person is. On the first
 // visit the page asks the server to start the interview (the brand AI writes five to eight questions, stored); after a
 // reload it picks up from the stored questions and answers, never a new call. Each answer is saved as given when the
 // person goes on; the last one finishes the interview and opens the analyses. A finished interview shows its answers,

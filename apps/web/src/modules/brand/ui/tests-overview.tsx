@@ -1,5 +1,5 @@
 'use client';
-// /brand/tests (#541): the four tests in the order they are taken, each with its state and date, *Start*, *Continue*
+// /tests (#541): the four tests in the order they are taken, each with its state and date, *Start*, *Continue*
 // where it stopped, its results, *Retake*, and every earlier result, which a retake keeps. Once all four are done, the
 // way on to the interview (#542). Then the way to other people's view of the person (#619). In Sky material (#690):
 // each card carries its painted picture, the sun marks the next test, and only that test's action is primary.

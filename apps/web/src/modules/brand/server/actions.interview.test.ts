@@ -108,7 +108,7 @@ describe('startInterview (#542)', () => {
     expect(result.error).toBeUndefined();
     expect(result.interview).toMatchObject({ status: 'in_progress', questions: QUESTIONS, answers: [] });
     expect(store.addInterviewTurn).toHaveBeenCalledTimes(6);
-    expect(session).toHaveBeenCalledWith('/brand/interview');
+    expect(session).toHaveBeenCalledWith('/interview');
     expect(limit.allow).toHaveBeenCalledWith(ADA_ID);
   });
 
@@ -120,17 +120,17 @@ describe('startInterview (#542)', () => {
   });
 
   it('needs a session, and is the 404 while the brand book is off', async () => {
-    session.mockRejectedValue(new NavigationThrow('/login?next=%2Fbrand%2Finterview'));
-    expect(await redirectOf(startInterview())).toBe('/login?next=%2Fbrand%2Finterview');
+    session.mockRejectedValue(new NavigationThrow('/login?next=%2Finterview'));
+    expect(await redirectOf(startInterview())).toBe('/login?next=%2Finterview');
     session.mockRejectedValue(new NavigationThrow('not-found'));
     expect(await redirectOf(startInterview())).toBe('not-found');
   });
 
   it('sends a person to their tests before all four are done, and to the start page before consent', async () => {
     as(fakeBrandStore());
-    expect(await redirectOf(startInterview())).toBe('/brand/tests');
+    expect(await redirectOf(startInterview())).toBe('/tests');
     as(testedStore({ asked: false }, { profile: () => Promise.resolve(null) }));
-    expect(await redirectOf(startInterview())).toBe('/brand/start');
+    expect(await redirectOf(startInterview())).toBe('/start');
   });
 
   it.each([
@@ -217,8 +217,8 @@ describe('saveInterviewAnswer (#542)', () => {
   });
 
   it('needs a session, is the 404 while off, and is rate-limited', async () => {
-    session.mockRejectedValue(new NavigationThrow('/login?next=%2Fbrand%2Finterview'));
-    expect(await redirectOf(saveInterviewAnswer({}))).toBe('/login?next=%2Fbrand%2Finterview');
+    session.mockRejectedValue(new NavigationThrow('/login?next=%2Finterview'));
+    expect(await redirectOf(saveInterviewAnswer({}))).toBe('/login?next=%2Finterview');
     session.mockRejectedValue(new NavigationThrow('not-found'));
     expect(await redirectOf(saveInterviewAnswer({}))).toBe('not-found');
     as(testedStore({ answered: 1 }));
@@ -242,7 +242,7 @@ describe('finishInterview (#542)', () => {
   it('finishes a fully answered interview and opens the analyses', async () => {
     const store = testedStore({ answered: 6 });
     as(store);
-    expect(await redirectOf(finishInterview(INTERVIEW_ID))).toBe('/brand/analyses');
+    expect(await redirectOf(finishInterview(INTERVIEW_ID))).toBe('/analyses');
     expect(store.finishInterview).toHaveBeenCalledWith(INTERVIEW_ID, 6);
   });
 
@@ -257,8 +257,8 @@ describe('finishInterview (#542)', () => {
   });
 
   it('needs a session, is the 404 while off, and is rate-limited', async () => {
-    session.mockRejectedValue(new NavigationThrow('/login?next=%2Fbrand%2Finterview'));
-    expect(await redirectOf(finishInterview(INTERVIEW_ID))).toBe('/login?next=%2Fbrand%2Finterview');
+    session.mockRejectedValue(new NavigationThrow('/login?next=%2Finterview'));
+    expect(await redirectOf(finishInterview(INTERVIEW_ID))).toBe('/login?next=%2Finterview');
     session.mockRejectedValue(new NavigationThrow('not-found'));
     expect(await redirectOf(finishInterview(INTERVIEW_ID))).toBe('not-found');
     as(testedStore({ answered: 6 }));
@@ -277,7 +277,7 @@ describe('generateAnalysis (#542)', () => {
     expect(store.saveAnalysis).toHaveBeenCalledWith(
       expect.objectContaining({ kind: 'archetype', model: 'fake', promptVersion: 4 }),
     );
-    expect(session).toHaveBeenCalledWith('/brand/analyses');
+    expect(session).toHaveBeenCalledWith('/analyses');
   });
 
   it('returns one already made without a call', async () => {
@@ -316,12 +316,12 @@ describe('generateAnalysis (#542)', () => {
 
   it('sends a person to the interview before it is finished', async () => {
     as(testedStore({ answered: 6 }));
-    expect(await redirectOf(generateAnalysis('archetype'))).toBe('/brand/interview');
+    expect(await redirectOf(generateAnalysis('archetype'))).toBe('/interview');
   });
 
   it('needs a session, is the 404 while off, and is rate-limited', async () => {
-    session.mockRejectedValue(new NavigationThrow('/login?next=%2Fbrand%2Fanalyses'));
-    expect(await redirectOf(generateAnalysis('archetype'))).toBe('/login?next=%2Fbrand%2Fanalyses');
+    session.mockRejectedValue(new NavigationThrow('/login?next=%2Fanalyses'));
+    expect(await redirectOf(generateAnalysis('archetype'))).toBe('/login?next=%2Fanalyses');
     session.mockRejectedValue(new NavigationThrow('not-found'));
     expect(await redirectOf(regenerateAnalysis('archetype'))).toBe('not-found');
     const store = testedStore({ answered: 6, finished: true });

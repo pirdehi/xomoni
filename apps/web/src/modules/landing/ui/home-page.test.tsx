@@ -27,6 +27,10 @@ import {
 import { HomePage } from './home-page';
 import { STEPS_TITLE } from './home-steps';
 import { HomeStory } from './home-story';
+import { isBrandPath } from '@/modules/brand/domain/routes';
+
+/** Whether a link leads into the brand book's pages, at the site's top level since #765 (`/cloud`, `/start`, …). */
+const leadsToBrandPage = (href: string | null) => isBrandPath((href ?? '').split(/[?#]/)[0] ?? '');
 
 // The site's configured listings, as each test sets them: none, as in the code until the stores list Xomoni (#304).
 const configured = vi.hoisted(() => {
@@ -67,7 +71,7 @@ vi.mock('@/shared/supabase/browser-session', () => ({
 
 const ON = true;
 const OFF = false;
-const SIGN_UP_TO_BRAND_BOOK = '/signup?next=%2Fbrand%2Fstart';
+const SIGN_UP_TO_BRAND_BOOK = '/signup?next=%2Fstart';
 // The hero's heading (#571): the four questions, read once.
 const H1 = HERO_QUESTIONS_TEXT;
 const HOW = STEPS_TITLE;
@@ -144,7 +148,7 @@ describe('HomePage', () => {
       // Not even in the phone's dock, hidden or not.
       expect(document.body).not.toHaveTextContent('Get your brand book');
       for (const href of hrefs()) {
-        expect(href).not.toContain('/brand/');
+        expect(leadsToBrandPage(href)).toBe(false);
         expect(href).not.toContain('next=');
       }
       expect(main()).not.toHaveTextContent(/Available now|is available now/);
@@ -673,7 +677,7 @@ describe('HomePage', () => {
     const html = renderToString(<HomePage brandBook={ON} />);
     expect(html).toContain(CHROME_STORE);
     expect(html).not.toContain(EDGE_STORE);
-    expect(html).toContain('href="/signup?next=%2Fbrand%2Fstart"');
+    expect(html).toContain('href="/signup?next=%2Fstart"');
 
     const container = document.createElement('div');
     container.innerHTML = html;

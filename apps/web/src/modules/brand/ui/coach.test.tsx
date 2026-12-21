@@ -112,7 +112,7 @@ describe('a chat with Xomoni (#748; the coach’s page, #546): empty', () => {
   it('says calmly what makes the answers better before the analyses, with a link to the next step', () => {
     renderChat({ nextStep: 'interview' });
     expect(screen.getByText(COACH_NEXT_STEPS.interview.text, { exact: false })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Go to your interview' })).toHaveAttribute('href', '/brand/interview');
+    expect(screen.getByRole('link', { name: 'Go to your interview' })).toHaveAttribute('href', '/interview');
     const { unmount } = renderChat({ nextStep: null });
     expect(screen.getAllByRole('link', { name: /^Go to your/ })).toHaveLength(1);
     unmount();
@@ -121,16 +121,16 @@ describe('a chat with Xomoni (#748; the coach’s page, #546): empty', () => {
   it('leads Go to your tests to the five tests while the journey is on them, and to the four’s page else (#680)', () => {
     const { unmount } = renderChat({ nextStep: 'tests', testSet: 'five' });
     expect(screen.getByText(COACH_FIVE_TESTS_STEP.text, { exact: false })).toHaveTextContent(/your five tests/);
-    expect(screen.getByRole('link', { name: 'Go to your tests' })).toHaveAttribute('href', '/brand/tests/v2');
+    expect(screen.getByRole('link', { name: 'Go to your tests' })).toHaveAttribute('href', '/tests/v2');
     unmount();
     renderChat({ nextStep: 'tests' });
     expect(screen.getByText(COACH_NEXT_STEPS.tests.text, { exact: false })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Go to your tests' })).toHaveAttribute('href', '/brand/tests');
+    expect(screen.getByRole('link', { name: 'Go to your tests' })).toHaveAttribute('href', '/tests');
   });
 
   it('keeps the later steps’ links whatever the tests (#680)', () => {
     renderChat({ nextStep: 'analyses', testSet: 'five' });
-    expect(screen.getByRole('link', { name: 'Go to your analyses' })).toHaveAttribute('href', '/brand/analyses');
+    expect(screen.getByRole('link', { name: 'Go to your analyses' })).toHaveAttribute('href', '/analyses');
   });
 });
 

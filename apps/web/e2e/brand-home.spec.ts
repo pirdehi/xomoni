@@ -8,7 +8,7 @@ import { expect, test } from './support/test';
 // environment and never from a request, so the e2e cookie can't turn it off here: the page with the switch off is
 // proven by the unit tests (`modules/landing/ui/home-page.test.tsx`).
 
-const SIGN_UP = '/signup?next=%2Fbrand%2Fstart';
+const SIGN_UP = '/signup?next=%2Fstart';
 // The hero's heading since #571: the four questions every personal brand begins with.
 const H1 = 'Who am I? What’s my purpose? What are my core values? What’s my legacy?';
 // The brand book's chapter since the redesign of #577.
@@ -94,11 +94,11 @@ test.describe('the home page’s way into the brand book (#548)', { tag: '@task-
   }) => {
     await page.goto('/');
     await getBrandBook(page).click();
-    await expect(page).toHaveURL(/\/signup\?next=%2Fbrand%2Fstart$/);
+    await expect(page).toHaveURL(/\/signup\?next=%2Fstart$/);
     await expect(page.getByRole('heading', { name: 'Create your Xomoni account' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Sign in', exact: true }).last()).toHaveAttribute(
       'href',
-      '/login?next=%2Fbrand%2Fstart',
+      '/login?next=%2Fstart',
     );
   });
 
@@ -205,7 +205,7 @@ test.describe('the home page’s way into the brand book (#548)', { tag: '@task-
         '/privacy#brand-book',
       );
       await getBrandBook(page).click();
-      await expect(page).toHaveURL(/\/signup\?next=%2Fbrand%2Fstart$/);
+      await expect(page).toHaveURL(/\/signup\?next=%2Fstart$/);
     });
   });
 
@@ -217,7 +217,7 @@ test.describe('the home page’s way into the brand book (#548)', { tag: '@task-
     await page.goto('/');
     await expect(book(page)).toBeVisible();
     await getBrandBook(page).click();
-    await expect(page).toHaveURL(/\/signup\?next=%2Fbrand%2Fstart$/);
+    await expect(page).toHaveURL(/\/signup\?next=%2Fstart$/);
     await expect(page.getByRole('heading', { name: 'Create your Xomoni account' })).toBeVisible();
   });
 
@@ -269,8 +269,8 @@ test.describe('the home page’s way into the brand book (#548)', { tag: '@task-
   test('S548-14 a visitor who goes straight to the start page is sent to sign in first, and back after', async ({
     page,
   }) => {
-    await page.goto('/brand/start');
-    await expect(page).toHaveURL(/\/login\?next=%2Fbrand%2Fstart$/);
+    await page.goto('/start');
+    await expect(page).toHaveURL(/\/login\?next=%2Fstart$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Start your brand book' })).toHaveCount(0);
   });
 
@@ -361,7 +361,7 @@ test.describe('the home page’s way into the brand book (#548)', { tag: '@task-
     levels.slice(1).forEach((level, i) => expect(level).toBeLessThanOrEqual(levels[i]! + 1));
     await page.keyboard.press('Shift+Tab');
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/\/signup\?next=%2Fbrand%2Fstart$/);
+    await expect(page).toHaveURL(/\/signup\?next=%2Fstart$/);
   });
 
   test.describe('on a phone, in dark mode', () => {
@@ -388,10 +388,10 @@ test.describe('the home page’s way into the brand book (#548)', { tag: '@task-
     const email = uniqueEmail('brand-home');
     await page.goto('/');
     await getBrandBook(page).click();
-    await expect(page).toHaveURL(/\/signup\?next=%2Fbrand%2Fstart$/);
+    await expect(page).toHaveURL(/\/signup\?next=%2Fstart$/);
     await signUpHere(page, email);
     await followEmailLink(page, email, 'Confirm your Xomoni account');
-    await expect(page).toHaveURL(/\/brand\/start$/);
+    await expect(page).toHaveURL(/\/start$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Start your brand book' })).toBeVisible();
     await page.reload();
     await expect(page.getByRole('heading', { level: 1, name: 'Start your brand book' })).toBeVisible();

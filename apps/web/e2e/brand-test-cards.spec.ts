@@ -44,7 +44,7 @@ async function finishTraits(page: Page): Promise<void> {
   await openTest(page, FIXTURE_TESTS.bigFive);
   await answerStatements(page, 1, 4, 'Agree');
   await finishTest(page);
-  await page.goto('/brand/tests');
+  await page.goto('/tests');
 }
 
 /** The archetypes finished with every statement "Agree". */
@@ -52,7 +52,7 @@ async function finishArchetypes(page: Page): Promise<void> {
   await openTest(page, FIXTURE_TESTS.archetypes);
   await answerStatements(page, 1, ARCHETYPE_STATEMENTS, 'Agree');
   await finishTest(page);
-  await page.goto('/brand/tests');
+  await page.goto('/tests');
 }
 
 /** The next test is `title`, marked `text`, and its `action` is the page's one primary action. */
@@ -111,7 +111,7 @@ test.describe('the tests’ cards in Sky material (#690)', { tag: ['@task-690'] 
     await brandPerson(page, 'art-press');
     await startBrand(page);
     for (const [title] of PICTURES) await (await hydrated(pictureOf(page, title))).click();
-    await expect(page).toHaveURL(/\/brand\/tests$/);
+    await expect(page).toHaveURL(/\/tests$/);
     for (const [title] of PICTURES) await expect(testCard(page, title).getByText('Not started')).toBeVisible();
   });
 
@@ -120,7 +120,7 @@ test.describe('the tests’ cards in Sky material (#690)', { tag: ['@task-690'] 
     await startBrand(page);
     await finishArchetypes(page);
     await openTest(page, FIXTURE_TESTS.archetypes, 'retake');
-    await page.goto('/brand/tests');
+    await page.goto('/tests');
     await expectNext(page, FIXTURE_TESTS.archetypes, 'Your next test', 'Continue');
     await expect(testCard(page, FIXTURE_TESTS.archetypes).getByRole('link', { name: /See results/ })).toHaveAttribute(
       'data-appearance',
@@ -144,7 +144,7 @@ test.describe('the tests’ cards in Sky material (#690)', { tag: ['@task-690'] 
     await brandPerson(page, 'art-server');
     await startBrand(page);
     // The page as the server sends it, with the person's cookies: the pictures are drawn there, not by a script.
-    const response = await page.request.get('/brand/tests');
+    const response = await page.request.get('/tests');
     expect(response.status()).toBe(200);
     const html = await response.text();
     for (const [, name] of PICTURES) expect(html).toContain(`data-test-art="${name}"`);
@@ -202,8 +202,8 @@ test.describe('the tests’ cards in Sky material (#690)', { tag: ['@task-690'] 
   });
 
   test('S690-12 a visitor is sent to sign in, and sees no card', async ({ page }) => {
-    await page.goto('/brand/tests');
-    await expect(page).toHaveURL(/\/login\?next=%2Fbrand%2Ftests$/);
+    await page.goto('/tests');
+    await expect(page).toHaveURL(/\/login\?next=%2Ftests$/);
     await expect(page.locator('[data-test-card], [data-test-art]')).toHaveCount(0);
   });
 
@@ -221,8 +221,8 @@ test.describe('the tests’ cards in Sky material (#690)', { tag: ['@task-690'] 
 
   test('S690-14 without consent, the tests page leads to the start, with no card or picture', async ({ page }) => {
     await brandPerson(page, 'art-consent');
-    await page.goto('/brand/tests');
-    await expect(page).toHaveURL(/\/brand\/start$/);
+    await page.goto('/tests');
+    await expect(page).toHaveURL(/\/start$/);
     await expect(page.locator('[data-test-card], [data-test-art]')).toHaveCount(0);
   });
 
@@ -245,7 +245,7 @@ test.describe('the tests’ cards in Sky material (#690)', { tag: ['@task-690'] 
     await openTest(page, FIXTURE_TESTS.archetypes);
     await answerStatements(page, 1, 2, 'Agree');
     await page.getByRole('link', { name: 'Save and finish later' }).click();
-    await expect(page).toHaveURL(/\/brand\/tests$/);
+    await expect(page).toHaveURL(/\/tests$/);
     await expectNext(page, FIXTURE_TESTS.archetypes, 'Your next test', 'Continue');
     await expect(page.locator('[data-test-art="wonder"]')).toHaveCount(0);
   });
@@ -255,7 +255,7 @@ test.describe('the tests’ cards in Sky material (#690)', { tag: ['@task-690'] 
     await startBrand(page);
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
-      await page.goto('/brand/tests');
+      await page.goto('/tests');
       await expect(pictureOf(page, FIXTURE_TESTS.archetypes)).toBeVisible();
       await expectNoSeriousA11yViolations(page);
     }
@@ -296,7 +296,7 @@ test.describe('the tests’ cards in Sky material (#690)', { tag: ['@task-690'] 
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(overflow).toBeLessThanOrEqual(0);
       await (await hydrated(page.getByRole('button', { name: `Start ${FIXTURE_TESTS.archetypes}` }))).tap();
-      await expect(page).toHaveURL(/\/brand\/tests\/[0-9a-f-]{36}$/);
+      await expect(page).toHaveURL(/\/tests\/[0-9a-f-]{36}$/);
     });
   });
 
@@ -307,7 +307,7 @@ test.describe('the tests’ cards in Sky material (#690)', { tag: ['@task-690'] 
     await page.reload();
     await expectNext(page, FIXTURE_TESTS.bigFive, 'Your next test', 'Start');
     const second = await context.newPage();
-    await second.goto('/brand/tests');
+    await second.goto('/tests');
     await expectNext(second, FIXTURE_TESTS.bigFive, 'Your next test', 'Start');
   });
 });

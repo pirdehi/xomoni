@@ -64,13 +64,13 @@ describe('resultsV2PageData (#621)', () => {
       requireViewer: (to) => Promise.reject(new NavigationThrow(`/login?next=${to}`)),
     });
     expect(await navigated(resultsV2PageData('values-why', null, deps))).toBe(
-      '/login?next=/brand/tests/v2/values-why/results',
+      '/login?next=/tests/v2/values-why/results',
     );
   });
 
   it('sends a person who hasn’t agreed to the start page', async () => {
     const deps = fakeTestsV2Deps(fakeTestsV2Store({ profile: () => Promise.resolve(null) }));
-    expect(await navigated(resultsV2PageData(V2_KEY, null, deps))).toBe('/brand/start');
+    expect(await navigated(resultsV2PageData(V2_KEY, null, deps))).toBe('/start');
   });
 
   it('shows no report while no level is finished, with the test’s title and sources', async () => {

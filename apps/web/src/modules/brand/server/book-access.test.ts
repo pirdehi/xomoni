@@ -22,29 +22,29 @@ describe('requireBookSession (#543)', () => {
     const store = analysedStore();
     const books = fakeBookStore();
     const deps = fakeBookDeps({}, store, books);
-    expect(await requireBookSession('/brand/book', deps)).toEqual({ viewer: { id: ADA_ID }, store, books });
-    expect(deps.requireViewer).toHaveBeenCalledWith('/brand/book');
+    expect(await requireBookSession('/book', deps)).toEqual({ viewer: { id: ADA_ID }, store, books });
+    expect(deps.requireViewer).toHaveBeenCalledWith('/book');
   });
 
   it('is the 404 while the brand book is off, before the session or the books', async () => {
     const deps = fakeBookDeps({ active: vi.fn(() => Promise.resolve(false)) });
-    expect(await redirectOf(requireBookSession('/brand/book', deps))).toBe('not-found');
+    expect(await redirectOf(requireBookSession('/book', deps))).toBe('not-found');
     expect(deps.requireViewer).not.toHaveBeenCalled();
     expect(deps.books).not.toHaveBeenCalled();
   });
 
   it('sends a signed-out visitor to sign in and back', async () => {
     const deps = fakeBookDeps({
-      requireViewer: vi.fn(() => Promise.reject(new NavigationThrow('/login?next=%2Fbrand%2Fbook%2Fedit'))),
+      requireViewer: vi.fn(() => Promise.reject(new NavigationThrow('/login?next=%2Fbook%2Fedit'))),
     });
-    expect(await redirectOf(requireBookSession('/brand/book/edit', deps))).toBe('/login?next=%2Fbrand%2Fbook%2Fedit');
+    expect(await redirectOf(requireBookSession('/book/edit', deps))).toBe('/login?next=%2Fbook%2Fedit');
     expect(deps.books).not.toHaveBeenCalled();
   });
 
   it('asks the brand module for the switch, the person and their store, and reads the books as them', async () => {
     expect(await bookRequestDeps.active()).toBe(true);
-    expect(await bookRequestDeps.requireViewer('/brand/book')).toEqual({ id: 'ada' });
-    expect(brand.requireViewer).toHaveBeenCalledWith('/brand/book');
+    expect(await bookRequestDeps.requireViewer('/book')).toEqual({ id: 'ada' });
+    expect(brand.requireViewer).toHaveBeenCalledWith('/book');
     expect(await bookRequestDeps.currentViewer()).toBeNull();
     expect(await bookRequestDeps.store()).toEqual({});
     const books = await bookRequestDeps.books();

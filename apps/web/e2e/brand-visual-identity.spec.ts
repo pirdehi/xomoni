@@ -68,7 +68,7 @@ function watchFonts(page: Page): { files: string[]; services: string[] } {
 
 /** Opens the editor on the visual direction, ready to type in. */
 async function editVisual(page: Page): Promise<void> {
-  await page.goto('/brand/book/edit?section=visual');
+  await page.goto('/book/edit?section=visual');
   await hydrated(page.getByRole('textbox', { name: 'Book title' }));
   await expect(page.getByRole('combobox', { name: 'Section to edit' })).toHaveValue('visual');
 }
@@ -85,7 +85,7 @@ test.describe('the brand book’s visual identity (#566)', { tag: ['@task-566'] 
   }) => {
     const fonts = watchFonts(page);
     const { id } = await analysedPerson(page, 'identity-made');
-    await page.goto('/brand/book');
+    await page.goto('/book');
     await (await hydrated(page.getByRole('button', { name: 'Create my brand book' }))).click();
     await expect(page.getByRole('navigation', { name: 'Contents' })).toBeVisible({ timeout: 90_000 });
     const visual = visualSection(page);
@@ -120,7 +120,7 @@ test.describe('the brand book’s visual identity (#566)', { tag: ['@task-566'] 
     const swatches = block(page, 2, 'Colour swatches');
     await swatches.getByRole('textbox', { name: 'Colour 3 (#RRGGBB)' }).fill('#0F766E');
     await page.getByRole('button', { name: 'Save changes' }).click();
-    await expect(page).toHaveURL(/\/brand\/book$/);
+    await expect(page).toHaveURL(/\/book$/);
     const visual = visualSection(page);
     const heading = visual.getByRole('figure', { name: 'Heading font: Playfair Display' });
     await expect(heading).toBeVisible();
@@ -142,7 +142,7 @@ test.describe('the brand book’s visual identity (#566)', { tag: ['@task-566'] 
     page,
   }) => {
     await identityPerson(page, 'identity-glance');
-    await page.goto('/brand');
+    await page.goto('/journey');
     const card = glanceCard(page);
     await expect(card).toBeVisible();
     await expect(card.getByRole('term')).toHaveText([
@@ -161,7 +161,7 @@ test.describe('the brand book’s visual identity (#566)', { tag: ['@task-566'] 
     expect(await fontFamily(heading.getByText('Fraunces', { exact: true }))).toMatch(familyOf('Fraunces'));
     await expect(card.getByRole('figure', { name: 'Body font: Inter' })).toBeVisible();
     await card.getByRole('link', { name: 'Edit your colours and fonts' }).click();
-    await expect(page).toHaveURL(/\/brand\/book\/edit\?section=visual$/);
+    await expect(page).toHaveURL(/\/book\/edit\?section=visual$/);
     await expect(page.getByRole('heading', { level: 2, name: '17. Visual direction' })).toBeVisible();
   });
 
@@ -169,7 +169,7 @@ test.describe('the brand book’s visual identity (#566)', { tag: ['@task-566'] 
     page,
   }) => {
     await identityPerson(page, 'identity-print');
-    await page.goto('/brand/book/print');
+    await page.goto('/book/print');
     await expect(page.getByRole('button', { name: 'Download PDF' })).toBeVisible();
     const visual = visualSection(page);
     await expect(visual.getByRole('figure', { name: 'Heading font: Fraunces' })).toBeVisible();
@@ -185,12 +185,12 @@ test.describe('the brand book’s visual identity (#566)', { tag: ['@task-566'] 
 
   test('S566-05 a palette whose text doesn’t read says so calmly, and Use takes the suggestion', async ({ page }) => {
     const { bookId } = await identityPerson(page, 'identity-contrast', identitySection(FAILING_PALETTE));
-    await page.goto('/brand/book');
+    await page.goto('/book');
     const note = visualSection(page).getByRole('note', { name: 'Contrast to check' });
     await expect(note).toContainText('Stone (#9A8F80) on Paper (#FAFAF7) is 3.0:1.');
     await expect(note).toContainText(/A darker Stone, #[0-9A-F]{6}, gives 4\.\d:1\./);
     await expect(note.getByRole('button')).toHaveCount(0);
-    await page.goto('/brand');
+    await page.goto('/journey');
     await expect(glanceCard(page).getByRole('note')).toContainText(
       'Contrast to check: Stone on Paper is 3.0:1, under the 4.5:1 body text needs.',
     );
@@ -200,7 +200,7 @@ test.describe('the brand book’s visual identity (#566)', { tag: ['@task-566'] 
     await use.click();
     await expect(block(page, 2, 'Colour swatches').getByRole('note')).toContainText('Text and background read well');
     await page.getByRole('button', { name: 'Save changes' }).click();
-    await expect(page).toHaveURL(/\/brand\/book$/);
+    await expect(page).toHaveURL(/\/book$/);
     await expect(visualSection(page).getByRole('note')).toContainText(`Stone (${hex}) on Paper (#FAFAF7)`);
     const swatches = (await storedVisual(bookId))?.blocks[1] as { items: { name: string; hex: string }[] };
     expect(swatches.items[0]).toEqual({ name: 'Stone', hex });
@@ -259,7 +259,7 @@ test.describe('the brand book’s visual identity (#566)', { tag: ['@task-566'] 
     test.setTimeout(240_000);
     const { id } = await analysedPerson(page, 'identity-budget');
     await useAiCalls(id, 16);
-    await page.goto('/brand/book');
+    await page.goto('/book');
     await (await hydrated(page.getByRole('button', { name: 'Create my brand book' }))).click();
     // Sixteen sections are made first, one request each.
     await expect(page.getByRole('main').getByRole('alert').filter({ visible: true })).toContainText(
@@ -282,7 +282,7 @@ test.describe('the brand book’s visual identity (#566)', { tag: ['@task-566'] 
     const { bookId } = await identityPerson(page, 'identity-offline');
     await editVisual(page);
     await block(page, 3, 'Fonts').getByRole('combobox', { name: 'Heading font' }).selectOption('Oswald');
-    await page.route('**/brand/book/edit**', (route) =>
+    await page.route('**/book/edit**', (route) =>
       route.request().method() === 'POST' ? route.abort('internetdisconnected') : route.continue(),
     );
     await page.getByRole('button', { name: 'Save changes' }).click();
@@ -291,9 +291,9 @@ test.describe('the brand book’s visual identity (#566)', { tag: ['@task-566'] 
     );
     await expect(block(page, 3, 'Fonts').getByRole('combobox', { name: 'Heading font' })).toHaveValue('Oswald');
     expect(await versionsOf(bookId)).toHaveLength(1);
-    await page.unroute('**/brand/book/edit**');
+    await page.unroute('**/book/edit**');
     await page.getByRole('main').getByRole('alert').getByRole('button', { name: 'Try again' }).click();
-    await expect(page).toHaveURL(/\/brand\/book$/);
+    await expect(page).toHaveURL(/\/book$/);
     await expect(visualSection(page).getByRole('figure', { name: 'Heading font: Oswald' })).toBeVisible();
   });
 
@@ -303,7 +303,7 @@ test.describe('the brand book’s visual identity (#566)', { tag: ['@task-566'] 
       (url) => FONT_FILES.test(url.pathname),
       (route) => route.abort('failed'),
     );
-    await page.goto('/brand/book');
+    await page.goto('/book');
     const heading = visualSection(page).getByRole('figure', { name: 'Heading font: Fraunces' });
     await expect(heading.getByText('Fraunces', { exact: true })).toBeVisible();
     await expect(heading).toContainText('Clear ideas, well told');
@@ -313,7 +313,7 @@ test.describe('the brand book’s visual identity (#566)', { tag: ['@task-566'] 
   test('S566-12 the fonts come from xomoni.com itself: no request reaches a font service', async ({ page }) => {
     const fonts = watchFonts(page);
     await identityPerson(page, 'identity-self-hosted');
-    await page.goto('/brand/book');
+    await page.goto('/book');
     const name = visualSection(page).getByRole('figure', { name: 'Heading font: Fraunces' }).getByText('Fraunces', {
       exact: true,
     });
@@ -326,7 +326,7 @@ test.describe('the brand book’s visual identity (#566)', { tag: ['@task-566'] 
     }
     expect(fonts.services).toEqual([]);
     // A page that draws no brand book declares none of its fonts.
-    await page.goto('/brand/tests');
+    await page.goto('/tests');
     const families = await page.evaluate(async () => {
       await document.fonts.ready;
       return [...document.fonts].map((face) => face.family);
@@ -348,13 +348,13 @@ test.describe('the brand book’s visual identity (#566)', { tag: ['@task-566'] 
     const other = await browser.newContext();
     const stranger = await other.newPage();
     await identityPerson(stranger, 'identity-stranger');
-    await stranger.goto('/brand');
+    await stranger.goto('/journey');
     const card = glanceCard(stranger);
     await expect(card.getByRole('figure', { name: 'Heading font: Fraunces' })).toBeVisible();
     await expect(card).not.toContainText('Owner violet');
     await expect(card.getByRole('figure', { name: /Oswald/ })).toHaveCount(0);
     await other.close();
-    await page.goto('/brand');
+    await page.goto('/journey');
     await expect(glanceCard(page)).toContainText('Owner violet');
   });
 
@@ -387,7 +387,7 @@ test.describe('the brand book’s visual identity (#566)', { tag: ['@task-566'] 
       bookId,
       injected([{ type: 'typography', heading: { font: 'Lora' }, body: { font: 'Lora' } }]),
     );
-    await page.goto('/brand/book');
+    await page.goto('/book');
     await expect(visualSection(page).getByRole('figure')).toHaveCount(2);
     const html = await visualSection(page).innerHTML();
     expect(html).not.toContain('url(x)');
@@ -395,10 +395,10 @@ test.describe('the brand book’s visual identity (#566)', { tag: ['@task-566'] 
 
   test('S566-15 a book made before keeps its visual direction, and Fonts adds a pair to it', async ({ page }) => {
     const { bookId } = await identityPerson(page, 'identity-before', identitySection(PALETTE, null));
-    await page.goto('/brand/book');
+    await page.goto('/book');
     await expect(visualSection(page).getByRole('list', { name: 'Colours' })).toBeVisible();
     await expect(visualSection(page).getByRole('figure')).toHaveCount(0);
-    await page.goto('/brand');
+    await page.goto('/journey');
     await expect(glanceCard(page).getByRole('list', { name: 'Fonts' })).toHaveCount(0);
     await expect(glanceCard(page).getByRole('list', { name: 'Your palette' })).toBeVisible();
     await editVisual(page);
@@ -408,7 +408,7 @@ test.describe('the brand book’s visual identity (#566)', { tag: ['@task-566'] 
     await expect(fonts.getByRole('combobox', { name: 'Heading font' })).toHaveValue('Source Serif 4');
     await expect(fonts.getByRole('combobox', { name: 'Body font' })).toHaveValue('Inter');
     await page.getByRole('button', { name: 'Save changes' }).click();
-    await expect(page).toHaveURL(/\/brand\/book$/);
+    await expect(page).toHaveURL(/\/book$/);
     await expect(visualSection(page).getByRole('figure', { name: 'Heading font: Source Serif 4' })).toBeVisible();
     expect((await storedVisual(bookId))?.blocks[2]).toEqual({
       type: 'typography',
@@ -419,7 +419,7 @@ test.describe('the brand book’s visual identity (#566)', { tag: ['@task-566'] 
 
   test('S566-16 before the book is ready there is no glance card, only the next step', async ({ page }) => {
     await testedPerson(page, 'identity-not-yet');
-    await page.goto('/brand');
+    await page.goto('/journey');
     await expect(page.getByRole('heading', { level: 1, name: 'Your journey' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Your next step' })).toBeVisible();
     await expect(glanceCard(page)).toHaveCount(0);
@@ -434,7 +434,7 @@ test.describe('the brand book’s visual identity (#566)', { tag: ['@task-566'] 
       .getByRole('dialog', { name: 'Leave without saving?' })
       .getByRole('button', { name: 'Leave without saving' })
       .click();
-    await expect(page).toHaveURL(/\/brand\/book$/);
+    await expect(page).toHaveURL(/\/book$/);
     await expect(visualSection(page).getByRole('figure', { name: 'Heading font: Fraunces' })).toBeVisible();
     await expect(visualSection(page).getByRole('figure', { name: /Montserrat/ })).toHaveCount(0);
     expect(await versionsOf(bookId)).toHaveLength(1);
@@ -461,16 +461,16 @@ test.describe('the brand book’s visual identity (#566)', { tag: ['@task-566'] 
     page,
   }) => {
     await identityPerson(page, 'identity-a11y-read');
-    await page.goto('/brand/book');
+    await page.goto('/book');
     await visualSection(page).scrollIntoViewIfNeeded();
     await expect(visualSection(page).getByRole('list', { name: 'Fonts' }).getByRole('figure')).toHaveCount(2);
     await expectNoSeriousA11yViolations(page);
-    await page.goto('/brand');
+    await page.goto('/journey');
     await expect(glanceCard(page)).toBeVisible();
     await expectNoSeriousA11yViolations(page);
     await glanceCard(page).getByRole('link', { name: 'Open your brand book' }).focus();
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/\/brand\/book$/);
+    await expect(page).toHaveURL(/\/book$/);
   });
 
   test('S566-20 the fonts are picked from the keyboard, with a named field each and no serious violation', async ({
@@ -488,7 +488,7 @@ test.describe('the brand book’s visual identity (#566)', { tag: ['@task-566'] 
     await expect(block(page, 3, 'Fonts').getByRole('figure', { name: `Body font: ${picked}` })).toBeVisible();
     await page.getByRole('button', { name: 'Save changes' }).focus();
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/\/brand\/book$/);
+    await expect(page).toHaveURL(/\/book$/);
     expect((await storedVisual(bookId))?.blocks[2]).toMatchObject({ body: { font: picked } });
   });
 
@@ -501,13 +501,13 @@ test.describe('the brand book’s visual identity (#566)', { tag: ['@task-566'] 
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
         expect(overflow, page.url()).toBeLessThanOrEqual(0);
       };
-      await page.goto('/brand/book');
+      await page.goto('/book');
       const specimens = visualSection(page).getByRole('list', { name: 'Fonts' }).getByRole('listitem');
       await specimens.first().scrollIntoViewIfNeeded();
       const [first, second] = await Promise.all([specimens.nth(0).boundingBox(), specimens.nth(1).boundingBox()]);
       expect((second?.y ?? 0) > (first?.y ?? 0) + (first?.height ?? 0) - 1).toBe(true);
       await fits();
-      await page.goto('/brand');
+      await page.goto('/journey');
       await expect(glanceCard(page)).toBeVisible();
       await fits();
       await editVisual(page);
@@ -523,18 +523,18 @@ test.describe('the brand book’s visual identity (#566)', { tag: ['@task-566'] 
     await editVisual(page);
     await block(page, 3, 'Fonts').getByRole('combobox', { name: 'Heading font' }).selectOption('EB Garamond');
     await page.getByRole('button', { name: 'Save changes' }).click();
-    await expect(page).toHaveURL(/\/brand\/book$/);
+    await expect(page).toHaveURL(/\/book$/);
     await page.reload();
     await expect(visualSection(page).getByRole('figure', { name: 'Heading font: EB Garamond' })).toBeVisible();
     const again = await browser.newContext();
     const later = await again.newPage();
     await signIn(later, email, PASSWORD);
     // A sign-in that asks for no page lands home, on the brand roadmap (#565).
-    await expect(later).toHaveURL(/\/brand$/);
-    await later.goto('/brand');
+    await expect(later).toHaveURL(/\/journey$/);
+    await later.goto('/journey');
     await expect(glanceCard(later).getByRole('figure', { name: 'Heading font: EB Garamond' })).toBeVisible();
     const versions = await versionsOf(bookId);
-    await later.goto(`/brand/book/versions/${versions[0]?.id ?? ''}`);
+    await later.goto(`/book/versions/${versions[0]?.id ?? ''}`);
     await expect(later.getByRole('figure', { name: 'Heading font: Fraunces' })).toBeVisible();
     await again.close();
   });

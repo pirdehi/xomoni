@@ -15,8 +15,27 @@ export const ROUTES = {
   product: '/product',
   productSignIn: '/product/login',
   productDocument: '/product/document',
-  brand: '/brand',
 } as const;
+
+/**
+ * The brand book's pages (#541), at the site's top level since #765 (under `/brand` before): each address and everything
+ * under it. The same roots as `modules/brand`'s `BRAND_PAGE_ROOTS`, kept here because one module's domain doesn't import
+ * another's; `proxy.test.ts` checks the two lists and the proxy's matcher agree.
+ */
+export const BRAND_PAGE_PREFIXES: readonly string[] = [
+  '/journey',
+  '/start',
+  '/tests',
+  '/interview',
+  '/analyses',
+  '/book',
+  '/raters',
+  '/coach',
+  '/calendar',
+  '/content',
+  '/cloud',
+  '/channels',
+];
 
 /** Paths that need a signed-in session; the proxy sends signed-out visitors to sign in. The brand book's too (#541). */
 const PROTECTED_PREFIXES: readonly string[] = [
@@ -24,7 +43,7 @@ const PROTECTED_PREFIXES: readonly string[] = [
   ROUTES.account,
   ROUTES.resetPassword,
   ROUTES.product,
-  ROUTES.brand,
+  ...BRAND_PAGE_PREFIXES,
 ];
 
 /**

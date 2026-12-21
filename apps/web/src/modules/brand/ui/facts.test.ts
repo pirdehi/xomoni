@@ -6,12 +6,12 @@ import { BRAND_BOOK_AI, BRAND_BOOK_CONTENTS, BRAND_BOOK_LINKS, BRAND_BOOK_SECTIO
 
 describe('what other pages say about the brand book (#548)', () => {
   it('lead in through sign-up to the start page, with `next` encoded and on this site', () => {
-    expect(BRAND_BOOK_LINKS.signUp).toBe('/signup?next=%2Fbrand%2Fstart');
+    expect(BRAND_BOOK_LINKS.signUp).toBe('/signup?next=%2Fstart');
     const url = new URL(BRAND_BOOK_LINKS.signUp, 'https://xomoni.test');
     expect(url.origin).toBe('https://xomoni.test');
     expect(url.pathname).toBe('/signup');
     expect(url.searchParams.get('next')).toBe(BRAND_ROUTES.start);
-    expect(BRAND_BOOK_LINKS.start).toBe('/brand/start');
+    expect(BRAND_BOOK_LINKS.start).toBe('/start');
   });
 
   it('link the privacy policy’s brand book section, the one the consent links to', () => {

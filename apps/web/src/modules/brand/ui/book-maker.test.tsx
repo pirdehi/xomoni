@@ -222,7 +222,7 @@ describe('the brand book being made (#543)', () => {
   it('passes a redirect from creating the book on too', async () => {
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     create.mockRejectedValueOnce(
-      Object.assign(new Error('NEXT_REDIRECT'), { digest: 'NEXT_REDIRECT;push;/brand/analyses;307;' }),
+      Object.assign(new Error('NEXT_REDIRECT'), { digest: 'NEXT_REDIRECT;push;/analyses;307;' }),
     );
     render(
       <Boundary>

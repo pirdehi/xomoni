@@ -43,7 +43,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a visitor on the home page
 - When they press Get your brand book in the hero
-- Then the sign-up page opens, keeping the start of the brand book for after: /signup?next=%2Fbrand%2Fstart
+- Then the sign-up page opens, keeping the start of the brand book for after: /signup?next=%2Fstart
 - Test: apps/web/e2e/home-hero.spec.ts
 
 ## S571-04 · happy

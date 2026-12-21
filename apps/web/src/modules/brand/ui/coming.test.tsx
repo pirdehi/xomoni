@@ -36,8 +36,8 @@ describe('the page of a coming place (#630)', () => {
         .getAllByRole('link')
         .map((link) => [link.textContent, link.getAttribute('href')]),
     ).toEqual([
-      ['Read your 90-day plan in your Brand Book', '/brand/book'],
-      ['Ask Xomoni', '/brand?xomoni=open'],
+      ['Read your 90-day plan in your Brand Book', '/book'],
+      ['Ask Xomoni', '/journey?xomoni=open'],
     ]);
   });
 
@@ -116,7 +116,7 @@ describe('the page of a channel coming in My Channels (#676)', () => {
         .map((link) => [link.textContent, link.getAttribute('href')]),
     ).toEqual([
       [SEE_POSTS_ON_X, '/dashboard/content'],
-      ['Read your content pillars in your Brand Book', '/brand/book'],
+      ['Read your content pillars in your Brand Book', '/book'],
     ]);
   });
 

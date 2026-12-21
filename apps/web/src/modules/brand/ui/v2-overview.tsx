@@ -1,5 +1,5 @@
 'use client';
-// /brand/tests/v2 (#617): the five tests in the order they are taken, each with its state at each level, its progress,
+// /tests/v2 (#617): the five tests in the order they are taken, each with its state at each level, its progress,
 // how long each level takes, and one way in: *Start*, *Continue* where it stopped, or *Open* once done. The advanced
 // level is open to everyone after basic until the payment task (#620). Then the way to other people's view (#619, #630).
 // In Sky material (#712), as the four tests' cards (#690): each card carries its painted picture, the sun marks the next

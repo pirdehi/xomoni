@@ -53,7 +53,7 @@ describe('BrandRoadmap (#565)', () => {
     const now = screen.getByRole('region', { name: 'Start here' });
     expect(now).toHaveTextContent('Step 1 of 7: Your goal and consent');
     expect(now).toHaveTextContent(OVERVIEW_EMPTY);
-    expect(within(now).getByRole('link', { name: 'Start your brand book' })).toHaveAttribute('href', '/brand/start');
+    expect(within(now).getByRole('link', { name: 'Start your brand book' })).toHaveAttribute('href', '/start');
     // One primary button on the page.
     expect(document.querySelectorAll('[data-appearance="primary"]')).toHaveLength(1);
     expect(steps()).toHaveLength(8);
@@ -80,7 +80,7 @@ describe('BrandRoadmap (#565)', () => {
     render(<BrandRoadmap roadmap={at('testing', { ...NOTHING, cards: testCards(ACTIVE, RECORDS) })} />);
 
     const now = screen.getByRole('region', { name: 'Your next step' });
-    expect(within(now).getByRole('link', { name: 'Continue your tests' })).toHaveAttribute('href', '/brand/tests');
+    expect(within(now).getByRole('link', { name: 'Continue your tests' })).toHaveAttribute('href', '/tests');
     const tests = within(step(/Four tests/)).getByRole('list', { name: 'Your four tests' });
     const items = within(tests).getAllByRole('listitem');
     expect(items.map((item) => within(item).getAllByRole('paragraph')[0]!.textContent)).toEqual([
@@ -92,11 +92,11 @@ describe('BrandRoadmap (#565)', () => {
     expect(items[0]).toHaveTextContent('In progress: 3 of 12 answered');
     expect(within(items[0]!).getByRole('link', { name: 'Continue Archetypes' })).toHaveAttribute(
       'href',
-      `/brand/tests/${SESSIONS.open}`,
+      `/tests/${SESSIONS.open}`,
     );
     expect(within(items[0]!).getByRole('link', { name: 'See results of Archetypes' })).toHaveAttribute(
       'href',
-      `/brand/tests/${SESSIONS.second}/results`,
+      `/tests/${SESSIONS.second}/results`,
     );
     expect(items[1]).toHaveTextContent('Not started');
     expect(within(items[1]!).queryByRole('link')).not.toBeInTheDocument();
@@ -133,7 +133,7 @@ describe('BrandRoadmap (#565)', () => {
       'Personality analysisNot made yet',
       'Professional analysisNot made yet',
     ]);
-    expect(within(items[0]!).getByRole('link')).toHaveAttribute('href', `/brand/analyses/${ANALYSES.archetype}`);
+    expect(within(items[0]!).getByRole('link')).toHaveAttribute('href', `/analyses/${ANALYSES.archetype}`);
   });
 
   it('shows the milestones as what the book will give, without a link, until the book is ready', () => {
@@ -142,7 +142,7 @@ describe('BrandRoadmap (#565)', () => {
       expect(within(step(title)).queryByRole('link')).not.toBeInTheDocument();
       expect(within(step(title)).getByText('Next')).toBeInTheDocument();
     }
-    expect(screen.getByRole('link', { name: 'Make your brand book' })).toHaveAttribute('href', '/brand/book');
+    expect(screen.getByRole('link', { name: 'Make your brand book' })).toHaveAttribute('href', '/book');
     expect(screen.queryByRole('region', { name: 'Your brand at a glance' })).not.toBeInTheDocument();
   });
 
@@ -163,7 +163,7 @@ describe('BrandRoadmap (#565)', () => {
     expect(glance).toHaveTextContent('Your primary archetypeThe FoxQuick and curious.');
     expect(within(glance).getByRole('link', { name: 'Read your archetype analysis' })).toHaveAttribute(
       'href',
-      `/brand/analyses/${ANALYSES.archetype}`,
+      `/analyses/${ANALYSES.archetype}`,
     );
     expect(within(glance).getByRole('link', { name: 'See your visual identity' })).toHaveAttribute(
       'href',
@@ -173,14 +173,14 @@ describe('BrandRoadmap (#565)', () => {
       'href',
       `${BRAND_ROUTES.book}#${sectionAnchor('plan-90')}`,
     );
-    expect(within(glance).getByRole('link', { name: 'Open your brand book' })).toHaveAttribute('href', '/brand/book');
+    expect(within(glance).getByRole('link', { name: 'Open your brand book' })).toHaveAttribute('href', '/book');
     expect(document.querySelectorAll('[data-appearance="primary"]')).toHaveLength(1);
     expect(screen.queryByRole('region', { name: 'Your next step' })).not.toBeInTheDocument();
 
     const next = screen.getByRole('region', { name: 'What comes next' });
     expect(next).toHaveTextContent('Content help on LinkedIn and X isn’t open yet.');
     // Without the agent on the page, a link to the journey with its window open (#748).
-    expect(within(next).getByRole('link', { name: 'Ask Xomoni' })).toHaveAttribute('href', '/brand?xomoni=open');
+    expect(within(next).getByRole('link', { name: 'Ask Xomoni' })).toHaveAttribute('href', '/journey?xomoni=open');
     expect(within(next).getByRole('link', { name: 'Open X in My Channels' })).toHaveAttribute('href', '/dashboard');
 
     expect(screen.getByText('7 of 7 steps done')).toBeInTheDocument();
@@ -230,7 +230,7 @@ describe('BrandRoadmap (#565)', () => {
 
   it('asks a person whose consent is out of date to agree again', () => {
     render(<BrandRoadmap roadmap={roadmap(journey({ ...PROFILE, consentVersion: 'brand-2020-01-01' }), NOTHING)} />);
-    expect(screen.getByRole('link', { name: 'Review and agree again' })).toHaveAttribute('href', '/brand/start');
+    expect(screen.getByRole('link', { name: 'Review and agree again' })).toHaveAttribute('href', '/start');
   });
 
   it('says when part of it couldn’t be loaded, and reloads on request', async () => {
@@ -289,11 +289,11 @@ describe('BrandRoadmap on the five tests (#635)', () => {
     expect(items[0]).toHaveTextContent(/^PersonalityBasic done on /);
     expect(within(items[0]!).getByRole('link', { name: 'Open Personality' })).toHaveAttribute(
       'href',
-      '/brand/tests/v2/personality',
+      '/tests/v2/personality',
     );
     expect(within(items[0]!).getByRole('link', { name: 'See results of Personality' })).toHaveAttribute(
       'href',
-      '/brand/tests/v2/personality/results',
+      '/tests/v2/personality/results',
     );
     expect(items[1]).toHaveTextContent(/Basic done\. Advanced in progress: \d+ of \d+ answered/);
     expect(within(items[1]!).getByRole('link', { name: 'Continue Values and why' })).toBeInTheDocument();
@@ -303,14 +303,14 @@ describe('BrandRoadmap on the five tests (#635)', () => {
     expect(items[3]).toHaveTextContent('Not started');
     expect(within(items[3]!).getByRole('link', { name: 'Start Archetype and shadow' })).toHaveAttribute(
       'href',
-      '/brand/tests/v2/archetype-shadow',
+      '/tests/v2/archetype-shadow',
     );
     // No old tests' list, no Retake, and still one primary button: the step to do now.
     expect(screen.queryByRole('list', { name: 'Your four tests' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Retake/ })).not.toBeInTheDocument();
     expect(document.querySelectorAll('[data-appearance="primary"]')).toHaveLength(1);
     expect(screen.getByRole('region', { name: 'Your next step' })).toHaveTextContent('Step 2 of 7: Five tests');
-    expect(screen.getByRole('link', { name: 'Continue your tests' })).toHaveAttribute('href', '/brand/tests/v2');
+    expect(screen.getByRole('link', { name: 'Continue your tests' })).toHaveAttribute('href', '/tests/v2');
   });
 
   it('keeps the four first tests a person began as their earlier tests, with their results and no retake', () => {
@@ -321,12 +321,12 @@ describe('BrandRoadmap on the five tests (#635)', () => {
     expect(within(earlier).getAllByRole('listitem')).toHaveLength(4);
     expect(within(earlier).getByRole('link', { name: 'See results of Archetypes' })).toHaveAttribute(
       'href',
-      `/brand/tests/${SESSIONS.second}/results`,
+      `/tests/${SESSIONS.second}/results`,
     );
     expect(within(earlier).queryByRole('button', { name: /^Retake/ })).not.toBeInTheDocument();
     expect(screen.getByText(EARLIER_TESTS_NOTE)).toBeInTheDocument();
     // The four done before the switch keep step 2 done: the interview is the step to do now.
-    expect(screen.getByRole('link', { name: 'Start your interview' })).toHaveAttribute('href', '/brand/interview');
+    expect(screen.getByRole('link', { name: 'Start your interview' })).toHaveAttribute('href', '/interview');
   });
 
   it('says what the journey begins with to a person who never started', () => {
@@ -346,12 +346,12 @@ describe('BrandRoadmap on the five tests (#635)', () => {
     expect(within(tests).getByText(SAMPLE_V2_NOTE)).toBeInTheDocument();
     expect(within(tests).getByRole('link', { name: 'See the sample of the five tests' })).toHaveAttribute(
       'href',
-      '/brand/tests/v2/sample',
+      '/tests/v2/sample',
     );
     const samples = within(tests).getByRole('list', { name: 'The five tests’ sample results' });
     expect(within(samples).getByRole('link', { name: 'Sample results of Brand perception' })).toHaveAttribute(
       'href',
-      '/brand/tests/v2/sample/results?test=brand-perception&level=basic',
+      '/tests/v2/sample/results?test=brand-perception&level=basic',
     );
   });
 

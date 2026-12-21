@@ -6,7 +6,7 @@ title: 'Brand-first website: the brand roadmap is home after sign-in, My brand f
 # The brand-first website
 
 With the brand book on, the brand roadmap is home (#565). A sign-in that asks for no page lands on Your brand roadmap at
-`/brand`: an email sign-up's confirmation, a Google sign-in, a password sign-in and the code after it, for every account
+`/journey`: an email sign-up's confirmation, a Google sign-in, a password sign-in and the code after it, for every account
 at every stage. A page the sign-in asked for still wins. A password sign-in is never recorded as a sign-up. The roadmap
 shows eight steps, each with what it gives, how long it takes and its status (Done, Now, Next, or Not open yet):
 
@@ -116,7 +116,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 ## S565-09 · invalid
 
 - Given a signed-in person
-- When they open /brand/roadmap, /brand/overview, /dashboard/roadmap or /dashboard/my-brand
+- When they open /roadmap, /overview, /dashboard/roadmap or /dashboard/my-brand
 - Then each shows the site's not-found page, the brand's with a 404 status
 - Test: apps/web/e2e/brand-roadmap.spec.ts
 
@@ -145,7 +145,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 ## S565-13 · security
 
 - Given a visitor who isn't signed in
-- When they open /brand
+- When they open /journey
 - Then they are sent to sign in, seeing nothing of the roadmap, and come back to it after signing in
 - And nothing is recorded for the account
 - Test: apps/web/e2e/brand-roadmap.spec.ts
@@ -171,7 +171,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 - When they sign in
 - Then they land on the dashboard exactly as before: its four groups, no My brand or My Channels, and the phone's bar
   Overview, Insights, Comments and More
-- And /brand answers 404
+- And /journey answers 404
 - Test: apps/web/e2e/brand-roadmap.spec.ts
 
 ## S565-17 · empty

@@ -6,13 +6,13 @@ crud: create, read, update
 
 # Close the round
 
-Other people's view (#619) comes in rounds ([ADR-0066](../adr/0066-raters-in-rounds-pooled-once-closed.md)): the links a person makes belong to their open round, and *Close the round* on `/brand/raters`, asked first, ends every link still waiting and the round at once. Only then, and only with three answers or more, does the brand perception report (#621) show others' view, pooled from that round alone; while a round is open the report shows how many answered and nothing else, so two views can't be compared to isolate one answer. Links made after closing start a new round, pooled on its own when it closes. The operations: a round is **created** by the first link made (or the first after closing) and a rater's answer is created in it; the person **reads** the round's state on the page and its pooled view in the report; closing **updates** the round and its waiting links.
+Other people's view (#619) comes in rounds ([ADR-0066](../adr/0066-raters-in-rounds-pooled-once-closed.md)): the links a person makes belong to their open round, and *Close the round* on `/raters`, asked first, ends every link still waiting and the round at once. Only then, and only with three answers or more, does the brand perception report (#621) show others' view, pooled from that round alone; while a round is open the report shows how many answered and nothing else, so two views can't be compared to isolate one answer. Links made after closing start a new round, pooled on its own when it closes. The operations: a round is **created** by the first link made (or the first after closing) and a rater's answer is created in it; the person **reads** the round's state on the page and its pooled view in the report; closing **updates** the round and its waiting links.
 
 The tests run against the local stack with the synthetic rater form (`apps/web/test/fixtures/brand-rater-form.json`) and a perception take inserted through the service role. Links and answers are made through the person's own API session and as a visitor through the database's functions, except where a test is about the page.
 
 ## S637-01 · happy · update
 
-- Given a person with four links, three of them answered, on /brand/raters
+- Given a person with four links, three of them answered, on /raters
 - When they press *Close the round* and confirm in the dialog, which says every waiting link stops working and the view, pooled from 3 people, goes into the report once
 - Then the page says *Round closed: 3 people answered* and that their view is in the perception report
 - And the waiting link is listed Closed, *Close the round* is gone, the round is closed in the database and the three answers stay
@@ -28,7 +28,7 @@ The tests run against the local stack with the synthetic rater form (`apps/web/t
 ## S637-03 · happy · create
 
 - Given a person whose round of ten links is closed
-- When they open /brand/raters
+- When they open /raters
 - Then the form says the links they make now start a new round, and offers ten links again
 - And when they make two, after a reload the page counts 0 of 3 for the new round, lists only its two links, and says the last round's view stays in the report until this one closes
 - And the database holds the closed round and a new open one
@@ -44,7 +44,7 @@ The tests run against the local stack with the synthetic rater form (`apps/web/t
 
 ## S637-05 · invalid · update
 
-- Given a person with the close dialog open on /brand/raters
+- Given a person with the close dialog open on /raters
 - When their round is closed in another tab first, and they confirm
 - Then the dialog says there is no open round to close, and no second round is made
 - Test: apps/web/e2e/brand-rater-rounds.spec.ts
@@ -59,7 +59,7 @@ The tests run against the local stack with the synthetic rater form (`apps/web/t
 
 ## S637-07 · error · update
 
-- Given a person with an open round on /brand/raters
+- Given a person with an open round on /raters
 - When they confirm *Close the round* and the connection fails
 - Then the dialog says the round wasn't closed because the connection failed
 - And the round is still open and its waiting links still wait
@@ -67,7 +67,7 @@ The tests run against the local stack with the synthetic rater form (`apps/web/t
 
 ## S637-08 · error · create
 
-- Given a person whose round is closed, on /brand/raters
+- Given a person whose round is closed, on /raters
 - When they make three links and the connection fails
 - Then the page says the links weren't made because the connection failed
 - And no new round and no link is stored
@@ -107,7 +107,7 @@ The tests run against the local stack with the synthetic rater form (`apps/web/t
 ## S637-13 · empty · read
 
 - Given a person who made no link yet
-- When they open /brand/raters
+- When they open /raters
 - Then the page says *No links yet*, and there is no round to close
 - Test: apps/web/e2e/brand-rater-rounds.spec.ts
 
@@ -134,14 +134,14 @@ The tests run against the local stack with the synthetic rater form (`apps/web/t
 
 ## S637-17 · a11y · update
 
-- Given a person with three answers, on /brand/raters
+- Given a person with three answers, on /raters
 - When they focus *Close the round* and press Enter, then focus the dialog's *Close the round* and press Enter
 - Then the round is closed and the page says *Round closed: 3 people answered*
 - Test: apps/web/e2e/brand-rater-rounds.spec.ts
 
 ## S637-18 · a11y
 
-- Given a person with three answers, on /brand/raters
+- Given a person with three answers, on /raters
 - When they open the close dialog, and then close the round
 - Then neither the page with its dialog open nor the closed round's page has a serious accessibility violation
 - Test: apps/web/e2e/brand-rater-rounds.spec.ts
@@ -156,7 +156,7 @@ The tests run against the local stack with the synthetic rater form (`apps/web/t
 ## S637-20 · persistence · read
 
 - Given a person whose round of three answers is closed
-- When they open /brand/raters, reload it, and open it in a second tab
+- When they open /raters, reload it, and open it in a second tab
 - Then each says *Round closed: 3 people answered*, with no *Close the round*
 - Test: apps/web/e2e/brand-rater-rounds.spec.ts
 

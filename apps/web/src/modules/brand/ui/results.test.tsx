@@ -65,7 +65,7 @@ describe('TestResults (#541)', () => {
 
   it('offers the way back and a retake', () => {
     render(<TestResults session={DONE_SESSION} previous={null} />);
-    expect(screen.getByRole('link', { name: 'Back to your tests' })).toHaveAttribute('href', '/brand/tests');
+    expect(screen.getByRole('link', { name: 'Back to your tests' })).toHaveAttribute('href', '/tests');
     expect(screen.getByRole('button', { name: 'Retake Made-up archetypes' })).toBeInTheDocument();
   });
 

@@ -61,9 +61,9 @@ test.describe('the interview and the three analyses (#542)', { tag: ['@task-542'
     page,
   }) => {
     const { id } = await testedPerson(page, 'interview');
-    await page.goto('/brand/tests');
+    await page.goto('/tests');
     await page.getByRole('link', { name: 'Go on to your interview' }).click();
-    await expect(page).toHaveURL(/\/brand\/interview$/);
+    await expect(page).toHaveURL(/\/interview$/);
     await expect(page.getByText('Brand insight, not a diagnosis.').filter({ visible: true })).toBeVisible();
     await atQuestion(page, 1);
     await answer(page, '  Clear API guides,\nwith numbers.');
@@ -71,7 +71,7 @@ test.describe('the interview and the three analyses (#542)', { tag: ['@task-542'
       await atQuestion(page, number);
       await answer(page, `Answer ${String(number)}.`);
     }
-    await expect(page).toHaveURL(/\/brand\/analyses$/);
+    await expect(page).toHaveURL(/\/analyses$/);
     const turns = await turnsOf(id);
     expect(turns.filter((turn) => turn.role === 'assistant').map((turn) => turn.content)).toEqual([...FAKE_QUESTIONS]);
     expect(turns.filter((turn) => turn.role === 'user').map((turn) => turn.content)).toEqual([
@@ -89,7 +89,7 @@ test.describe('the interview and the three analyses (#542)', { tag: ['@task-542'
     const { id, client } = await testedPerson(page, 'analyses');
     const interview = await finishedInterview(client);
     expect(await stageOf(id)).toBe('interviewed');
-    await page.goto('/brand/analyses');
+    await page.goto('/analyses');
     await expect(page.getByRole('heading', { level: 1, name: 'Your analyses' })).toBeVisible();
     await allReady(page);
     const today = new Date().toLocaleDateString('en-GB', {
@@ -116,10 +116,10 @@ test.describe('the interview and the three analyses (#542)', { tag: ['@task-542'
   test('S542-03 a person reads one analysis, read-only, as brand insight', async ({ page }) => {
     const { client } = await testedPerson(page, 'read');
     await finishedInterview(client);
-    await page.goto('/brand/analyses');
+    await page.goto('/analyses');
     await allReady(page);
     await card(page, 'Archetype analysis').getByRole('link', { name: 'Read your archetype analysis' }).click();
-    await expect(page).toHaveURL(/\/brand\/analyses\/[0-9a-f-]{36}$/);
+    await expect(page).toHaveURL(/\/analyses\/[0-9a-f-]{36}$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Archetype analysis' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'Your archetype analysis' })).toBeVisible();
     await expect(page.getByText(/^Made up by the fake AI for tests/)).toBeVisible();
@@ -127,13 +127,13 @@ test.describe('the interview and the three analyses (#542)', { tag: ['@task-542'
     await expect(page.getByText('Brand insight, not a diagnosis.').filter({ visible: true })).toBeVisible();
     await expect(page.getByRole('textbox')).toHaveCount(0);
     await page.getByRole('link', { name: 'All your analyses' }).click();
-    await expect(page).toHaveURL(/\/brand\/analyses$/);
+    await expect(page).toHaveURL(/\/analyses$/);
   });
 
   test('S542-04 after a test is retaken, Update my analyses makes new ones and keeps the old', async ({ page }) => {
     const { id, client } = await testedPerson(page, 'update');
     await finishedInterview(client);
-    await page.goto('/brand/analyses');
+    await page.goto('/analyses');
     await allReady(page);
     const first = await analysesOf(id);
     const values = await takeTest(client, 'values', 2);
@@ -152,7 +152,7 @@ test.describe('the interview and the three analyses (#542)', { tag: ['@task-542'
     await expect(archetype.getByRole('heading', { name: 'Earlier versions, kept' })).toBeVisible();
     const older = first.find((row) => row.kind === 'archetype');
     await archetype.getByRole('list').getByRole('link').first().click();
-    await expect(page).toHaveURL(new RegExp(`/brand/analyses/${older?.id ?? 'missing'}$`));
+    await expect(page).toHaveURL(new RegExp(`/analyses/${older?.id ?? 'missing'}$`));
     await expect(page.getByRole('heading', { level: 1, name: 'Archetype analysis' })).toBeVisible();
   });
 
@@ -162,7 +162,7 @@ test.describe('the interview and the three analyses (#542)', { tag: ['@task-542'
     const { id, client } = await testedPerson(page, 'retake-interview');
     await finishedInterview(client);
     await takeTest(client, 'archetypes', 5);
-    await page.goto('/brand/interview');
+    await page.goto('/interview');
     await expect(page.getByText(/Your interview is done/)).toBeVisible();
     await (await hydrated(page.getByRole('button', { name: 'Retake the interview' }))).click();
     const dialog = page.getByRole('dialog', { name: 'Retake the interview?' });
@@ -176,7 +176,7 @@ test.describe('the interview and the three analyses (#542)', { tag: ['@task-542'
 
   test('S542-06 an empty answer is refused on the page and nothing is stored', async ({ page }) => {
     const { id } = await testedPerson(page, 'empty-answer');
-    await page.goto('/brand/interview');
+    await page.goto('/interview');
     await atQuestion(page, 1);
     await (await hydrated(answerBox(page))).fill('   ');
     await page.getByRole('button', { name: 'Save and continue' }).click();
@@ -187,7 +187,7 @@ test.describe('the interview and the three analyses (#542)', { tag: ['@task-542'
 
   test('S542-07 an answer over 2,000 characters is refused, and one of 2,000 is saved', async ({ page }) => {
     const { id } = await testedPerson(page, 'long-answer');
-    await page.goto('/brand/interview');
+    await page.goto('/interview');
     await atQuestion(page, 1);
     await answer(page, 'x'.repeat(2001));
     await expect(page.getByText('Keep your answer to 2,000 characters.')).toBeVisible();
@@ -203,10 +203,10 @@ test.describe('the interview and the three analyses (#542)', { tag: ['@task-542'
     page,
   }) => {
     await testedPerson(page, 'not-yet');
-    await page.goto('/brand/analyses');
-    await expect(page).toHaveURL(/\/brand\/interview$/);
+    await page.goto('/analyses');
+    await expect(page).toHaveURL(/\/interview$/);
     await atQuestion(page, 1);
-    for (const path of ['/brand/analyses/not-an-id', '/brand/analyses/00000000-0000-4000-8000-000000000000']) {
+    for (const path of ['/analyses/not-an-id', '/analyses/00000000-0000-4000-8000-000000000000']) {
       await page.goto(path);
       await expect(notFoundText(page), path).toBeVisible();
     }
@@ -217,10 +217,10 @@ test.describe('the interview and the three analyses (#542)', { tag: ['@task-542'
     context,
   }) => {
     const { id } = await testedPerson(page, 'two-tabs');
-    await page.goto('/brand/interview');
+    await page.goto('/interview');
     await atQuestion(page, 1);
     const other = await context.newPage();
-    await other.goto('/brand/interview');
+    await other.goto('/interview');
     await atQuestion(other, 1);
     await answer(other, 'From the second tab.');
     await atQuestion(other, 2);
@@ -237,7 +237,7 @@ test.describe('the interview and the three analyses (#542)', { tag: ['@task-542'
     page,
   }) => {
     const { id, client } = await testedPerson(page, 'busy', `${MARKERS.busy} Be known for clear writing`);
-    await page.goto('/brand/interview');
+    await page.goto('/interview');
     await expect(alertOf(page)).toContainText('Xomoni’s brand AI is busy just now. Try again in a minute');
     await expect(alertOf(page)).not.toContainText('429');
     expect(await turnsOf(id)).toEqual([]);
@@ -252,7 +252,7 @@ test.describe('the interview and the three analyses (#542)', { tag: ['@task-542'
   }) => {
     const { id, client } = await testedPerson(page, 'timeout');
     await finishedInterview(client, [`${MARKERS.timeout} Clear docs.`]);
-    await page.goto('/brand/analyses');
+    await page.goto('/analyses');
     for (const name of ALL_CARDS) {
       const alert = card(page, name).getByRole('alert');
       await expect(alert).toContainText('busy just now. Try again in a minute');
@@ -266,7 +266,7 @@ test.describe('the interview and the three analyses (#542)', { tag: ['@task-542'
   }) => {
     const { id, client } = await testedPerson(page, 'invalid-json');
     await finishedInterview(client, [`${MARKERS.invalidJson} Clear docs.`]);
-    await page.goto('/brand/analyses');
+    await page.goto('/analyses');
     for (const name of ALL_CARDS)
       await expect(card(page, name).getByRole('alert')).toContainText('didn’t come out right this time. Try again.');
     await expect(page.getByText('This is not JSON')).toHaveCount(0);
@@ -279,7 +279,7 @@ test.describe('the interview and the three analyses (#542)', { tag: ['@task-542'
     const { id, client } = await testedPerson(page, 'budget');
     await finishedInterview(client);
     await useAiCalls(id, 1);
-    await page.goto('/brand/analyses');
+    await page.goto('/analyses');
     await expect(
       card(page, 'Archetype analysis').getByRole('link', { name: 'Read your archetype analysis' }),
     ).toBeVisible();
@@ -301,27 +301,27 @@ test.describe('the interview and the three analyses (#542)', { tag: ['@task-542'
   }) => {
     const { email } = await testedPerson(page, 'signed-out');
     await page.context().clearCookies();
-    await page.goto('/brand/analyses');
-    await expect(page).toHaveURL(/\/login\?next=%2Fbrand%2Fanalyses$/);
-    await page.goto('/brand/interview');
-    await expect(page).toHaveURL(/\/login\?next=%2Fbrand%2Finterview$/);
+    await page.goto('/analyses');
+    await expect(page).toHaveURL(/\/login\?next=%2Fanalyses$/);
+    await page.goto('/interview');
+    await expect(page).toHaveURL(/\/login\?next=%2Finterview$/);
     await page.getByRole('textbox', { name: 'Email', exact: true }).fill(email);
     await passwordInput(page).fill(PASSWORD);
     await submit(page, 'Sign in');
-    await expect(page).toHaveURL(/\/brand\/interview$/);
+    await expect(page).toHaveURL(/\/interview$/);
     await atQuestion(page, 1);
   });
 
   test('S542-15 another person’s analysis is not found, and nothing of it is shown', async ({ page, browser }) => {
     const { id, client } = await testedPerson(page, 'owner');
     await finishedInterview(client);
-    await page.goto('/brand/analyses');
+    await page.goto('/analyses');
     await allReady(page);
     const [mine] = await analysesOf(id);
     const other = await browser.newContext();
     const stranger = await other.newPage();
     await brandPerson(stranger, 'stranger');
-    await stranger.goto(`/brand/analyses/${mine?.id ?? 'missing'}`);
+    await stranger.goto(`/analyses/${mine?.id ?? 'missing'}`);
     await expect(notFoundText(stranger)).toBeVisible();
     await expect(stranger.getByText(/fake AI/)).toHaveCount(0);
     await other.close();
@@ -333,11 +333,11 @@ test.describe('the interview and the three analyses (#542)', { tag: ['@task-542'
   }) => {
     const { id, client } = await testedPerson(page, 'switched-off');
     await finishedInterview(client);
-    await page.goto('/brand/analyses');
+    await page.goto('/analyses');
     await allReady(page);
     const [one] = await analysesOf(id);
     await context.addCookies([{ name: 'xomoni-e2e-brand-book', value: 'off', url: new URL(page.url()).origin }]);
-    for (const path of ['/brand/interview', '/brand/analyses', `/brand/analyses/${one?.id ?? 'missing'}`]) {
+    for (const path of ['/interview', '/analyses', `/analyses/${one?.id ?? 'missing'}`]) {
       const response = await page.goto(path);
       expect(response?.status(), path).toBe(404);
       await expect(notFoundText(page), path).toBeVisible();
@@ -347,16 +347,16 @@ test.describe('the interview and the three analyses (#542)', { tag: ['@task-542'
   test('S542-17 an answer that looks like HTML is kept as typed and shown as text, never run', async ({ page }) => {
     const { id } = await testedPerson(page, 'html-answer');
     const html = '<img src=x onerror="document.title=\'pwned\'"><script>document.title="pwned"</script>';
-    await page.goto('/brand/interview');
+    await page.goto('/interview');
     await atQuestion(page, 1);
     await answer(page, html);
     for (let number = 2; number <= 6; number++) {
       await atQuestion(page, number);
       await answer(page, `Answer ${String(number)}.`);
     }
-    await expect(page).toHaveURL(/\/brand\/analyses$/);
+    await expect(page).toHaveURL(/\/analyses$/);
     expect((await turnsOf(id)).find((turn) => turn.role === 'user')?.content).toBe(html);
-    await page.goto('/brand/interview');
+    await page.goto('/interview');
     const answers = page.getByRole('region', { name: 'Your answers' });
     await expect(answers.getByText(html)).toBeVisible();
     await expect(answers.locator('img')).toHaveCount(0);
@@ -367,7 +367,7 @@ test.describe('the interview and the three analyses (#542)', { tag: ['@task-542'
     page,
   }) => {
     await brandPerson(page, 'not-tested');
-    await page.goto('/brand/start');
+    await page.goto('/start');
     const form = page.getByRole('form', { name: 'Start your brand book' });
     await hydrated(form.getByRole('button', { name: 'Agree and continue' }));
     await form.getByLabel('What do you want your brand to do for you?').fill('Be known for clear writing');
@@ -376,17 +376,17 @@ test.describe('the interview and the three analyses (#542)', { tag: ['@task-542'
     await form.getByRole('checkbox', { name: 'I am 18 or over.' }).check();
     await form.getByRole('checkbox', { name: /I agree to how my brand data is used/ }).check();
     await form.getByRole('button', { name: 'Agree and continue' }).click();
-    await expect(page).toHaveURL(/\/brand\/tests$/);
+    await expect(page).toHaveURL(/\/tests$/);
     await expect(testCard(page, FIXTURE_TESTS.archetypes)).toBeVisible();
     await expect(page.getByRole('link', { name: 'Go on to your interview' })).toHaveCount(0);
     // The tests' build has the five tests on, so the interview's address leads to them (#635).
-    await page.goto('/brand/interview');
-    await expect(page).toHaveURL(/\/brand\/tests\/v2$/);
+    await page.goto('/interview');
+    await expect(page).toHaveURL(/\/tests\/v2$/);
   });
 
   test('S542-19 the first visit writes the questions once; reloading asks for none again', async ({ page }) => {
     const { id } = await testedPerson(page, 'first-visit');
-    await page.goto('/brand/interview');
+    await page.goto('/interview');
     await atQuestion(page, 1);
     await expect(page.getByRole('progressbar')).toBeVisible();
     expect(await turnsOf(id)).toEqual(FAKE_QUESTIONS.map((content) => ({ role: 'assistant', content })));
@@ -399,7 +399,7 @@ test.describe('the interview and the three analyses (#542)', { tag: ['@task-542'
     const { id, client } = await testedPerson(page, 'cancel-retake');
     await finishedInterview(client);
     await takeTest(client, 'values', 2);
-    await page.goto('/brand/interview');
+    await page.goto('/interview');
     await (await hydrated(page.getByRole('button', { name: 'Retake the interview' }))).click();
     await page.getByRole('dialog', { name: 'Retake the interview?' }).getByRole('button', { name: 'Cancel' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -412,7 +412,7 @@ test.describe('the interview and the three analyses (#542)', { tag: ['@task-542'
   test('S542-21 Cancel on Update my analyses makes nothing, and they stay out of date', async ({ page }) => {
     const { id, client } = await testedPerson(page, 'cancel-update');
     await finishedInterview(client);
-    await page.goto('/brand/analyses');
+    await page.goto('/analyses');
     await allReady(page);
     await takeTest(client, 'big-five', 2);
     await page.reload();
@@ -427,7 +427,7 @@ test.describe('the interview and the three analyses (#542)', { tag: ['@task-542'
     page,
   }) => {
     const { id } = await testedPerson(page, 'keyboard');
-    await page.goto('/brand/interview');
+    await page.goto('/interview');
     await atQuestion(page, 1);
     await hydrated(answerBox(page));
     await answerBox(page).focus();
@@ -446,13 +446,13 @@ test.describe('the interview and the three analyses (#542)', { tag: ['@task-542'
   }) => {
     const { client } = await testedPerson(page, 'axe');
     await finishedInterview(client);
-    await page.goto('/brand/analyses');
+    await page.goto('/analyses');
     await allReady(page);
     const read = card(page, 'Archetype analysis').getByRole('link', { name: 'Read your archetype analysis' });
     const href = (await read.getAttribute('href')) ?? '';
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
-      for (const path of ['/brand/analyses', href]) {
+      for (const path of ['/analyses', href]) {
         await page.goto(path);
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
         await expectNoSeriousA11yViolations(page);
@@ -462,7 +462,7 @@ test.describe('the interview and the three analyses (#542)', { tag: ['@task-542'
     await takeTest(client, 'values', 2);
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
-      await page.goto('/brand/interview');
+      await page.goto('/interview');
       await expect(page.getByRole('region', { name: 'Your answers' })).toBeVisible();
       await expectNoSeriousA11yViolations(page);
     }
@@ -491,14 +491,14 @@ test.describe('the interview and the three analyses (#542)', { tag: ['@task-542'
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
         expect(overflow, page.url()).toBeLessThanOrEqual(0);
       };
-      await page.goto('/brand/interview');
+      await page.goto('/interview');
       await atQuestion(page, 1);
       await fits();
       await (await hydrated(answerBox(page))).fill('Answered on a phone.');
       await page.getByRole('button', { name: 'Save and continue' }).tap();
       await atQuestion(page, 2);
       await finishedInterview(client);
-      await page.goto('/brand/analyses');
+      await page.goto('/analyses');
       await allReady(page);
       await fits();
       await card(page, 'Professional analysis').getByRole('link', { name: 'Read your professional analysis' }).tap();
@@ -512,7 +512,7 @@ test.describe('the interview and the three analyses (#542)', { tag: ['@task-542'
     context,
   }) => {
     const { id } = await testedPerson(page, 'resume');
-    await page.goto('/brand/interview');
+    await page.goto('/interview');
     await atQuestion(page, 1);
     await answer(page, 'First answer.');
     await atQuestion(page, 2);
@@ -520,7 +520,7 @@ test.describe('the interview and the three analyses (#542)', { tag: ['@task-542'
     await atQuestion(page, 3);
     await page.close();
     const again = await context.newPage();
-    await again.goto('/brand/interview');
+    await again.goto('/interview');
     await atQuestion(again, 3);
     const turns = await turnsOf(id);
     expect(turns.filter((turn) => turn.role === 'assistant')).toHaveLength(6);
@@ -536,14 +536,14 @@ test.describe('the interview and the three analyses (#542)', { tag: ['@task-542'
     const { id, client } = await testedPerson(page, 'resume-analyses');
     await finishedInterview(client);
     await useAiCalls(id, 1);
-    await page.goto('/brand/analyses');
+    await page.goto('/analyses');
     await expect(
       card(page, 'Archetype analysis').getByRole('link', { name: 'Read your archetype analysis' }),
     ).toBeVisible();
     await page.close();
     await freeAiCalls(id);
     const again = await page.context().newPage();
-    await again.goto('/brand/analyses');
+    await again.goto('/analyses');
     await allReady(again);
     const analyses = await analysesOf(id);
     expect(analyses.map((row) => row.kind).sort()).toEqual(['archetype', 'personality', 'professional']);

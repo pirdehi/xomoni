@@ -13,7 +13,7 @@ person's Telegram from their own browser, behind two locks. That flow is [698](6
 proves the place itself.
 
 Cloud is an open place, not marked *Coming*: in the sidebar, the phone's *More* and the brand pages' tabs it leads to
-`/brand/cloud`. Every link to it loads the page as a new document, never by a move inside the page, because the page has
+`/cloud`. Every link to it loads the page as a new document, never by a move inside the page, because the page has
 a Content-Security-Policy of its own (ADR-0069 §10) that only a full load applies. A person who never connected sees
 what Cloud is and *Connect Telegram*, and no files: they come with #699. Nothing is asked of Telegram until the person
 connects. Behind the `BRAND_BOOK` switch and a session, like every brand page.
@@ -31,7 +31,7 @@ npm run test:e2e -w @xomoni/web -- --grep @task-696
 
 - Given a signed-in person on the dashboard, on a computer
 - When they look at *My brand* in the sidebar
-- Then Cloud is its last place, after Content, not marked Coming, and leads to `/brand/cloud` as a full page
+- Then Cloud is its last place, after Content, not marked Coming, and leads to `/cloud` as a full page
   load, the only link of the sidebar that does
 - Test: apps/web/e2e/my-cloud.spec.ts
 
@@ -55,7 +55,7 @@ npm run test:e2e -w @xomoni/web -- --grep @task-696
 ## S696-04 · invalid
 
 - Given a signed-in person
-- When they open an address under Cloud that names nothing (`/brand/cloud/folders`, `/brand/cloud/files/1`)
+- When they open an address under Cloud that names nothing (`/cloud/folders`, `/cloud/files/1`)
 - Then the site's page *not found* answers, with a 404
 - Test: apps/web/e2e/my-cloud.spec.ts
 
@@ -69,7 +69,7 @@ npm run test:e2e -w @xomoni/web -- --grep @task-696
 ## S696-06 · invalid
 
 - Given a signed-in person
-- When they type the address in other letters (`/brand/Cloud`, `/brand/CLOUD`)
+- When they type the address in other letters (`/Cloud`, `/CLOUD`)
 - Then the site's page *not found* answers, with a 404
 - Test: apps/web/e2e/my-cloud.spec.ts
 
@@ -97,14 +97,14 @@ npm run test:e2e -w @xomoni/web -- --grep @task-696
 ## S696-10 · security
 
 - Given a visitor who isn't signed in
-- When they open `/brand/cloud`
+- When they open `/cloud`
 - Then they are sent to sign in first, see nothing of Cloud, and land on it after signing in
 - Test: apps/web/e2e/my-cloud.spec.ts
 
 ## S696-11 · security
 
 - Given a person for whom the brand book is off
-- When they look at the menu and open `/brand/cloud`
+- When they look at the menu and open `/cloud`
 - Then Cloud isn't in the menu, and its page answers *not found*, with a 404
 - Test: apps/web/e2e/my-cloud.spec.ts
 

@@ -5,6 +5,10 @@ import { describe, expect, it } from 'vitest';
 import { SERVICE_STEPS, STEPS_GOAL } from '../domain/home';
 import { HomeSteps, STEPS_INTRO, STEPS_TITLE } from './home-steps';
 import css from './home-steps.module.css';
+import { isBrandPath } from '@/modules/brand/domain/routes';
+
+/** Whether a link leads into the brand book's pages, at the site's top level since #765 (`/cloud`, `/start`, …). */
+const leadsToBrandPage = (href: string | null) => isBrandPath((href ?? '').split(/[?#]/)[0] ?? '');
 
 const ON = true;
 const OFF = false;
@@ -97,7 +101,7 @@ describe('HomeSteps, How it works in the hero’s sky (#577)', () => {
     render(<HomeSteps brandBook={OFF} />);
     for (const link of within(region()).getAllByRole('link')) {
       expect(link.getAttribute('href')).toMatch(/^#/);
-      expect(link.getAttribute('href')).not.toContain('/brand/');
+      expect(leadsToBrandPage(link.getAttribute('href'))).toBe(false);
     }
   });
 

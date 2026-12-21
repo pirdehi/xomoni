@@ -24,7 +24,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 - When they open xomoni.com
 - Then the page opens with the four questions every personal brand begins with (#571), and says Xomoni helps them
   answer them, step by step
-- And its first call to action is Get your brand book, to /signup?next=%2Fbrand%2Fstart, with See how it works
+- And its first call to action is Get your brand book, to /signup?next=%2Fstart, with See how it works
   beside it, Sign in in the header, and how long it takes under them: four short tests and an interview, about 25
   minutes, saved as you go
 - And the four questions run along the bottom in place of the four facts, and the hero offers no extension and
@@ -36,7 +36,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 - Given a visitor on the home page
 - When they press Get your brand book
 - Then the sign-up page opens, keeping the start page for after
-- And its Sign in, for someone who already has an account, keeps it too: /login?next=%2Fbrand%2Fstart
+- And its Sign in, for someone who already has an account, keeps it too: /login?next=%2Fstart
 - Test: apps/web/e2e/brand-home.spec.ts
 
 ## S548-03 · happy
@@ -81,7 +81,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 - Given an address for the home page with a next of its own and campaign parameters
 - When a visitor opens it
 - Then the page is the same, and its three ways in, in the hero, the brand book and the closing section, all lead to
-  /signup?next=%2Fbrand%2Fstart exactly
+  /signup?next=%2Fstart exactly
 - Test: apps/web/e2e/brand-home.spec.ts
 
 ## S548-08 · invalid
@@ -133,7 +133,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 ## S548-14 · security
 
 - Given a signed-out visitor
-- When they go straight to /brand/start
+- When they go straight to /start
 - Then they are sent to sign in first, with the start page kept for after, and see nothing of the brand book
 - Test: apps/web/e2e/brand-home.spec.ts
 

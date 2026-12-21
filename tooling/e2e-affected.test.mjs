@@ -543,7 +543,9 @@ describe('this repository', () => {
     const pages = [...graph.entries.values()]
       .filter((entry) => entry.kind === 'page')
       .map((e) => routePath(e.segments));
-    for (const page of ['/', '/brand/book', '/product/users']) assert.ok(pages.includes(page), page);
+    // The brand book's pages sit in the `(brand)` route group at the site's top level since #765: `/book`, `/cloud`.
+    for (const page of ['/', '/book', '/cloud', '/journey', '/product/users']) assert.ok(pages.includes(page), page);
+    assert.ok(!pages.some((page) => page === '/brand' || page.startsWith('/brand/')), 'no page under /brand');
     // realtime.spec.ts talks to Supabase's realtime alone; security-txt.spec.ts reads a file of public/. A new spec file
     // that names no page runs for every change to the site: name its pages, or add it here with the reason.
     assert.deepEqual(unrouted(graph), ['apps/web/e2e/realtime.spec.ts', 'apps/web/e2e/security-txt.spec.ts']);

@@ -29,14 +29,14 @@ const at = (stage: string) => fakeBrandStore({ profile: () => Promise.resolve({ 
 
 /** Every page's data function, with the address a signed-out visitor comes back to. */
 const PAGES = [
-  ['book', (deps: ReturnType<typeof fakeBookDeps>) => bookPageData(deps), '/brand/book'],
-  ['editor', (deps: ReturnType<typeof fakeBookDeps>) => bookEditorData(deps), '/brand/book/edit'],
-  ['print', (deps: ReturnType<typeof fakeBookDeps>) => bookPrintData(deps), '/brand/book/print'],
-  ['versions', (deps: ReturnType<typeof fakeBookDeps>) => bookVersionsData(deps), '/brand/book/versions'],
+  ['book', (deps: ReturnType<typeof fakeBookDeps>) => bookPageData(deps), '/book'],
+  ['editor', (deps: ReturnType<typeof fakeBookDeps>) => bookEditorData(deps), '/book/edit'],
+  ['print', (deps: ReturnType<typeof fakeBookDeps>) => bookPrintData(deps), '/book/print'],
+  ['versions', (deps: ReturnType<typeof fakeBookDeps>) => bookVersionsData(deps), '/book/versions'],
   [
     'version',
     (deps: ReturnType<typeof fakeBookDeps>) => bookVersionData(VERSIONS.generated, deps),
-    `/brand/book/versions/${VERSIONS.generated}`,
+    `/book/versions/${VERSIONS.generated}`,
   ],
 ] as const;
 
@@ -56,23 +56,23 @@ describe('every brand book page (#543)', () => {
   });
 
   it.each(PAGES)('the %s page sends a person to the step they are on before their analyses', async (_, read) => {
-    expect(await redirectOf(read(fakeBookDeps({}, at('tested'), madeBookStore())))).toBe('/brand/interview');
-    expect(await redirectOf(read(fakeBookDeps({}, at('started'), madeBookStore())))).toBe('/brand/tests');
+    expect(await redirectOf(read(fakeBookDeps({}, at('tested'), madeBookStore())))).toBe('/interview');
+    expect(await redirectOf(read(fakeBookDeps({}, at('started'), madeBookStore())))).toBe('/tests');
     expect(
       await redirectOf(
         read(fakeBookDeps({}, fakeBrandStore({ profile: () => Promise.resolve(null) }), madeBookStore())),
       ),
-    ).toBe('/brand/start');
+    ).toBe('/start');
   });
 
   it.each(PAGES)('the %s page sends a person to the five tests while they are on (#680)', async (_, read) => {
     // None of the five has a finished level yet.
     const on = { results: vi.fn(() => Promise.resolve({ resultInput: vi.fn(() => Promise.resolve(null)) })) };
-    expect(await redirectOf(read(fakeBookDeps(on, at('started'), madeBookStore())))).toBe('/brand/tests/v2');
-    expect(await redirectOf(read(fakeBookDeps(on, at('tested'), madeBookStore())))).toBe('/brand/interview');
+    expect(await redirectOf(read(fakeBookDeps(on, at('started'), madeBookStore())))).toBe('/tests/v2');
+    expect(await redirectOf(read(fakeBookDeps(on, at('tested'), madeBookStore())))).toBe('/interview');
     // Off or a sample: no store, the four's page as before.
     const off = { results: vi.fn(() => Promise.resolve(undefined)) };
-    expect(await redirectOf(read(fakeBookDeps(off, at('started'), madeBookStore())))).toBe('/brand/tests');
+    expect(await redirectOf(read(fakeBookDeps(off, at('started'), madeBookStore())))).toBe('/tests');
   });
 
   it.each(PAGES)('the %s page says calmly when it couldn’t read', async (_, read) => {
@@ -111,10 +111,10 @@ describe('bookEditorData and bookPrintData (#543)', () => {
   });
 
   it('send a person whose book isn’t made yet to the book’s page', async () => {
-    expect(await redirectOf(bookEditorData(fakeBookDeps({}, analysedStore(), fakeBookStore())))).toBe('/brand/book');
-    expect(await redirectOf(bookPrintData(fakeBookDeps({}, analysedStore(), fakeBookStore())))).toBe('/brand/book');
+    expect(await redirectOf(bookEditorData(fakeBookDeps({}, analysedStore(), fakeBookStore())))).toBe('/book');
+    expect(await redirectOf(bookPrintData(fakeBookDeps({}, analysedStore(), fakeBookStore())))).toBe('/book');
     const none = fakeBookStore({ latestBook: vi.fn(() => Promise.resolve(null)) });
-    expect(await redirectOf(bookEditorData(fakeBookDeps({}, analysedStore(), none)))).toBe('/brand/book');
+    expect(await redirectOf(bookEditorData(fakeBookDeps({}, analysedStore(), none)))).toBe('/book');
   });
 
   it('say so when the version shown can’t be edited', async () => {
@@ -147,11 +147,11 @@ describe('bookVersionsData and bookVersionData (#543)', () => {
 
   it('send a person with no book to the book’s page', async () => {
     const none = fakeBookStore({ latestBook: vi.fn(() => Promise.resolve(null)) });
-    expect(await redirectOf(bookVersionsData(fakeBookDeps({}, analysedStore(), none)))).toBe('/brand/book');
+    expect(await redirectOf(bookVersionsData(fakeBookDeps({}, analysedStore(), none)))).toBe('/book');
     expect(await redirectOf(bookVersionData(VERSIONS.generated, fakeBookDeps({}, analysedStore(), none)))).toBe(
-      '/brand/book',
+      '/book',
     );
-    expect(await redirectOf(bookVersionsData(fakeBookDeps({}, analysedStore(), fakeBookStore())))).toBe('/brand/book');
+    expect(await redirectOf(bookVersionsData(fakeBookDeps({}, analysedStore(), fakeBookStore())))).toBe('/book');
   });
 
   it('show the not-found page for another person’s version, or one that doesn’t exist', async () => {

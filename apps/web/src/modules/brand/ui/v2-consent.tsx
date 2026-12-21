@@ -98,7 +98,7 @@ export function TestsConsentForm({
 }
 
 /**
- * `/brand/tests/v2`'s body: the five tests' consent form until the person agreed to the current words (saying so when
+ * `/tests/v2`'s body: the five tests' consent form until the person agreed to the current words (saying so when
  * they agreed to older ones), then the overview.
  */
 export function TestsV2Home({

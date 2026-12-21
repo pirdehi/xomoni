@@ -1,5 +1,5 @@
 'use client';
-// /brand/book/edit (#543): the brand book edited block by block. The book's title and the name on its cover come
+// /book/edit (#543): the brand book edited block by block. The book's title and the name on its cover come
 // first (never sent to the brand AI); then one section at a time, chosen from the twenty, each with its blocks to
 // change, add, move and delete. *Save changes* sends only what changed and keeps it as a new version; every earlier
 // version is kept. Nothing is saved while a field breaks the blocks' rules, and the field says which. Changes not

@@ -1,5 +1,5 @@
 // What the brand book's privacy texts share (#547, ADR-0050, ADR-0051): the id of the privacy policy's brand book
-// section, which the consent at /brand/start and the account page link to (`BRAND_ROUTES.privacy`), and the AI
+// section, which the consent at /start and the account page link to (`BRAND_ROUTES.privacy`), and the AI
 // processor that section, the consent and the terms name. The consent's version and points are the start page's
 // (`start.ts`, `ui/content.ts`, #541). Pure.
 

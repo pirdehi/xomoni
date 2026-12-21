@@ -35,7 +35,7 @@ function mapAt(position: JourneyPosition, opts: { action?: boolean; complete?: b
     short,
     detail: i === position.at && position.progress !== null ? '24 of 48 answered' : detail,
     status: i === 10 ? 'closed' : done.has(i) ? 'done' : i === position.at ? 'here' : 'ahead',
-    href: i < 10 && (done.has(i) || i === position.at) ? `/brand/stop-${String(i)}` : null,
+    href: i < 10 && (done.has(i) || i === position.at) ? `/stop-${String(i)}` : null,
   }));
   const action = opts.action ?? true;
   return {
@@ -45,7 +45,7 @@ function mapAt(position: JourneyPosition, opts: { action?: boolean; complete?: b
       eyebrow: `Stop ${String(position.at)} of 10`,
       title: COPY[position.at]?.[0] ?? '',
       text: 'Every answer is saved as you give it.',
-      action: action ? { label: 'Continue your tests', href: '/brand/tests/next' } : null,
+      action: action ? { label: 'Continue your tests', href: '/tests/next' } : null,
       soon: action ? null : 'Your brand book: opens soon.',
     },
     behind: [...done].filter((i) => i >= 1).length,
@@ -197,9 +197,9 @@ describe('the pocket atlas on a phone (#736)', () => {
     const { card } = cards(mapAt(T2));
     expect(within(card(2)).getByRole('link', { name: 'Personality test (Big Five)' })).toHaveAttribute(
       'href',
-      '/brand/stop-2',
+      '/stop-2',
     );
-    expect(within(card(3)).getByRole('link', { name: 'Values test' })).toHaveAttribute('href', '/brand/stop-3');
+    expect(within(card(3)).getByRole('link', { name: 'Values test' })).toHaveAttribute('href', '/stop-3');
     expect(within(card(4)).queryByRole('link')).toBeNull();
     expect(within(card(10)).queryByRole('link')).toBeNull();
   });
@@ -257,7 +257,7 @@ describe('the pocket atlas on a phone (#736)', () => {
   it('gives the note one primary button to the step’s page', () => {
     cards(mapAt(T2));
     const button = screen.getByRole('link', { name: 'Continue your tests' });
-    expect(button).toHaveAttribute('href', '/brand/tests/next');
+    expect(button).toHaveAttribute('href', '/tests/next');
     expect(button).toHaveAttribute('data-appearance', 'primary');
     expect(screen.getByRole('heading', { level: 3, name: 'Stop 3 of 10: Values test' })).toBeInTheDocument();
     expect(screen.getByText('Every answer is saved as you give it.')).toBeInTheDocument();

@@ -73,10 +73,10 @@ describe('loadBookPage (#543)', () => {
   it('names the step a person must take first, reading no book', async () => {
     const books = fakeBookStore();
     const result = await loadBookPage(atStage('tested'), books, 60);
-    expect(result).toMatchObject({ ok: true, value: { step: '/brand/interview', book: null, jobs: [] } });
+    expect(result).toMatchObject({ ok: true, value: { step: '/interview', book: null, jobs: [] } });
     expect(books.latestBook).not.toHaveBeenCalled();
     expect(await loadBookPage(fakeBrandStore({ profile: () => Promise.resolve(null) }), books, 60)).toMatchObject({
-      value: { step: '/brand/start' },
+      value: { step: '/start' },
     });
   });
 
@@ -613,7 +613,7 @@ describe('the made book’s pages (#543)', () => {
     });
     expect(await loadShownBook(analysedStore(), fakeBookStore())).toMatchObject({ ok: true, value: { current: null } });
     expect(await loadShownBook(atStage('tested'), madeBookStore())).toMatchObject({
-      value: { step: '/brand/interview', book: null, current: null },
+      value: { step: '/interview', book: null, current: null },
     });
   });
 
@@ -645,7 +645,7 @@ describe('the made book’s pages (#543)', () => {
         VERSIONS.edited,
       ),
     ).toMatchObject({
-      value: { step: '/brand/interview' },
+      value: { step: '/interview' },
     });
   });
 });
@@ -657,24 +657,24 @@ describe('the step before the book on the five tests (#680)', () => {
     const books = fakeBookStore();
     expect(await loadBookPage(atStage('testing'), books, 60, someFive())).toMatchObject({
       ok: true,
-      value: { step: '/brand/tests/v2', book: null },
+      value: { step: '/tests/v2', book: null },
     });
     expect(await loadBookPage(atStage('started'), books, 60, fiveResults('basic'))).toMatchObject({
-      value: { step: '/brand/interview' },
+      value: { step: '/interview' },
     });
     expect(books.latestBook).not.toHaveBeenCalled();
   });
 
   it('is the four tests’ page while the five are off or a sample (no store given)', async () => {
     expect(await loadBookPage(atStage('testing'), fakeBookStore(), 60)).toMatchObject({
-      value: { step: '/brand/tests' },
+      value: { step: '/tests' },
     });
   });
 
   it('keeps the journey of a person who finished the four before, reading none of the five', async () => {
     const results = fiveResults('basic', []);
     expect(await loadBookPage(atStage('tested'), fakeBookStore(), 60, results)).toMatchObject({
-      value: { step: '/brand/interview' },
+      value: { step: '/interview' },
     });
     expect(await loadBookPage(analysedStore(), fakeBookStore(), 60, results)).toMatchObject({ value: { step: null } });
     expect(results.resultInput).not.toHaveBeenCalled();
@@ -683,19 +683,19 @@ describe('the step before the book on the five tests (#680)', () => {
   it('asks for consent first, reading none of the five', async () => {
     const results = fiveResults('basic');
     const none = fakeBrandStore({ profile: () => Promise.resolve(null) });
-    expect(await loadBookPage(none, fakeBookStore(), 60, results)).toMatchObject({ value: { step: '/brand/start' } });
+    expect(await loadBookPage(none, fakeBookStore(), 60, results)).toMatchObject({ value: { step: '/start' } });
     expect(results.resultInput).not.toHaveBeenCalled();
   });
 
   it('is the same on the made book’s pages', async () => {
     expect(await loadShownBook(atStage('testing'), madeBookStore(), someFive())).toMatchObject({
-      value: { step: '/brand/tests/v2', book: null },
+      value: { step: '/tests/v2', book: null },
     });
     expect(await loadVersions(atStage('testing'), madeBookStore(), someFive())).toMatchObject({
-      value: { step: '/brand/tests/v2', versions: [] },
+      value: { step: '/tests/v2', versions: [] },
     });
     expect(await loadVersion(atStage('testing'), madeBookStore(), VERSIONS.edited, someFive())).toMatchObject({
-      value: { step: '/brand/tests/v2', version: null },
+      value: { step: '/tests/v2', version: null },
     });
   });
 

@@ -14,7 +14,7 @@ five (#680), with #635's one rule for which tests are a person's and when they a
   shadow. A person who took the four first tests before keeps them: where the five tests have no reading yet, the four's
   results are used, as before.
 - **Links.** The coach's *Go to your tests*, the interview's *Finish later*, the brand book's address before the tests
-  and the start page's *Go to your tests* lead to the five tests' page, `/brand/tests/v2`.
+  and the start page's *Go to your tests* lead to the five tests' page, `/tests/v2`.
 - **Words.** The home page, the brand book's service page and the dashboard's card say five tests and about 35 minutes;
   the home page is static, so it follows the server's switch, never a request.
 
@@ -113,7 +113,7 @@ npm run test:e2e -w @xomoni/web -- --grep @task-680
 ## S680-11 · error
 
 - Given a person who agreed, whose browser fails to load the site's scripts
-- When they open the coach's address, /brand/coach
+- When they open the coach's address, /coach
 - Then the server still sends them to Your journey (Xomoni's window needs the scripts, #748), whose next step, plain
   HTML from the server, opens the five tests' page
 - Test: apps/web/e2e/brand-five-tests-everywhere.spec.ts

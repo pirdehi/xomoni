@@ -6,13 +6,13 @@ crud: create, read, update, delete
 
 # Other people's view, invited by link
 
-For the brand perception test (#619, [ADR-0061](../adr/0061-raters-answer-by-link-pseudonymous-released-at-three.md)), a person makes 1 to 10 personal links on `/brand/raters` (three to start: nothing is shown until three people answer), each with the name the raters see and a label only the person sees, and copies each once: Xomoni keeps only a fingerprint of a link. A rater opens their link on `/rate/<token>` with no account, reads the form's own privacy notice, answers, confirms they are 18 or over, and sends once; they can withdraw, or decline, with the same link. The person sees each link's state (waiting, answered, expired, closed) and how many are in each, never what anyone said, and revokes a link not answered. The operations: a link and a rater's answer are **created**; the person **reads** their links' states; revoking **updates** a link to closed; a withdrawal **deletes** an answer.
+For the brand perception test (#619, [ADR-0061](../adr/0061-raters-answer-by-link-pseudonymous-released-at-three.md)), a person makes 1 to 10 personal links on `/raters` (three to start: nothing is shown until three people answer), each with the name the raters see and a label only the person sees, and copies each once: Xomoni keeps only a fingerprint of a link. A rater opens their link on `/rate/<token>` with no account, reads the form's own privacy notice, answers, confirms they are 18 or over, and sends once; they can withdraw, or decline, with the same link. The person sees each link's state (waiting, answered, expired, closed) and how many are in each, never what anyone said, and revokes a link not answered. The operations: a link and a rater's answer are **created**; the person **reads** their links' states; revoking **updates** a link to closed; a withdrawal **deletes** an answer.
 
 The tests run against the local stack with a synthetic rater form (`apps/web/test/fixtures/brand-rater-form.json`): the real questions are private. Links are made through the page where a test is about making them, else through the person's own API session; raters answer in a browser with no session, or as a visitor through the database's function.
 
 ## S619-01 · happy · create
 
-- Given a person who agreed to the brand book's consent, on /brand/raters
+- Given a person who agreed to the brand book's consent, on /raters
 - When they make 3 links labelled Ana, Ben and Cy, with the name Pia
 - Then *Your new links* shows each link's address to copy, once, with a warning to copy them now
 - And after a reload the new links are gone from the page, and the three are listed as Waiting, and stored with their labels
@@ -30,7 +30,7 @@ The tests run against the local stack with a synthetic rater form (`apps/web/tes
 ## S619-03 · happy · read
 
 - Given a person whose three links were answered
-- When they open /brand/raters
+- When they open /raters
 - Then it says 3 people answered and their view is released, pooled, for the report
 - And no answer's words are anywhere on the page
 - Test: apps/web/e2e/brand-raters.spec.ts
@@ -38,7 +38,7 @@ The tests run against the local stack with a synthetic rater form (`apps/web/tes
 ## S619-04 · empty · read
 
 - Given a person who made no link yet
-- When they open /brand/raters
+- When they open /raters
 - Then a card *No links yet* says they haven't made a link yet and to start with three
 - And there are no counts of links by state, no count of answers and no empty list of links
 - And the form suggests 3 links
@@ -48,12 +48,12 @@ The tests run against the local stack with a synthetic rater form (`apps/web/tes
 
 - Given a new person on their tests page
 - When they follow *Invite people to share their view*
-- Then they reach other people's view at /brand/raters
+- Then they reach other people's view at /raters
 - Test: apps/web/e2e/brand-raters.spec.ts
 
 ## S619-06 · invalid · create
 
-- Given a person on /brand/raters
+- Given a person on /raters
 - When they make links with a blank name
 - Then the field says to give the name their raters know them by
 - And no link is made
@@ -87,7 +87,7 @@ The tests run against the local stack with a synthetic rater form (`apps/web/tes
 ## S619-10 · security · read
 
 - Given a person's link labelled "Private label"
-- When another account opens its own /brand/raters, and tries to revoke that link through the API
+- When another account opens its own /raters, and tries to revoke that link through the API
 - Then it sees no link of the person's, only its own empty page
 - And the revocation is refused as if the link didn't exist, and the link stays waiting
 - Test: apps/web/e2e/brand-raters.spec.ts
@@ -119,13 +119,13 @@ The tests run against the local stack with a synthetic rater form (`apps/web/tes
 ## S619-14 · security · read
 
 - Given the brand book switched off
-- When a rater opens a link, and the person opens /brand/raters
+- When a rater opens a link, and the person opens /raters
 - Then both are the site's 404, with no form
 - Test: apps/web/e2e/brand-raters.spec.ts
 
 ## S619-15 · error · create
 
-- Given a person on /brand/raters
+- Given a person on /raters
 - When making links can't reach the server
 - Then the page says the links weren't made because the connection failed
 - And no link is stored
@@ -190,7 +190,7 @@ The tests run against the local stack with a synthetic rater form (`apps/web/tes
 ## S619-23 · happy
 
 - Given a person's link labelled Hal, waiting for eight days
-- When they open /brand/raters
+- When they open /raters
 - Then the link offers *Copy a reminder*
 - Test: apps/web/e2e/brand-raters.spec.ts
 
@@ -235,7 +235,7 @@ The tests run against the local stack with a synthetic rater form (`apps/web/tes
 
 ## S619-29 · happy · create
 
-- Given a person on /brand/raters with the name Pia
+- Given a person on /raters with the name Pia
 - When they make 3 links labelled Ana, Ben and Cy
 - Then the three label fields are empty again, the name and the count kept, so a second click can't make the same links
 - And when they then make 2 links labelled Dee and Eli and reload, the list shows Ana, Ben, Cy, Dee, Eli: in the order made, oldest first, as stored

@@ -1,5 +1,5 @@
 'use client';
-// /brand/book/print (#543): the brand book as A4 pages, to print or save as a PDF with the browser's own print dialog.
+// /book/print (#543): the brand book as A4 pages, to print or save as a PDF with the browser's own print dialog.
 // No site chrome: a cover page with the book's title, the cover section (the name the person put on it) and the date,
 // then the contents and each section on a new page, in light colours whatever the system's theme. *Download PDF*
 // records the export (which moves the person to `book_edited`) and opens the print dialog; the bar it sits in never

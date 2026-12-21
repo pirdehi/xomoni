@@ -256,11 +256,11 @@ describe('Cloud’s page (ADR-0069 §10)', () => {
   const matches = (pathname: string) =>
     MY_CLOUD_PATHS.some((source) => getPathMatch(source, { strict: true, removeUnnamedParams: true })(pathname));
 
-  it('replaces the site’s policy on /brand/cloud alone', () => {
-    expect(MY_CLOUD_PATHS).toEqual(['/brand/cloud']);
+  it('replaces the site’s policy on /cloud alone', () => {
+    expect(MY_CLOUD_PATHS).toEqual(['/cloud']);
     expect(myCloudHeaders(PRODUCTION)).toEqual([{ key: 'Content-Security-Policy', value: myCloudPolicy(PRODUCTION) }]);
-    expect(matches('/brand/cloud')).toBe(true);
-    for (const other of ['/', '/brand', '/brand/book', '/brand/cloud/extra', '/brand/clouds', '/dashboard'])
+    expect(matches('/cloud')).toBe(true);
+    for (const other of ['/', '/journey', '/book', '/cloud/extra', '/clouds', '/dashboard'])
       expect(matches(other), other).toBe(false);
   });
 

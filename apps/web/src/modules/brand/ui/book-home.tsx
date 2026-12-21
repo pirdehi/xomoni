@@ -1,5 +1,5 @@
 'use client';
-// /brand/book (#543): the book being made (`book-maker.tsx`) until it has a version, then the book to read
+// /book (#543): the book being made (`book-maker.tsx`) until it has a version, then the book to read
 // (`book-reader.tsx`). The server reads which it is; a reload after the book is made shows the reader.
 import type { SectionJob } from '../domain/book-generation';
 import type { BookRecord, BookVersion } from '../domain/book-versions';

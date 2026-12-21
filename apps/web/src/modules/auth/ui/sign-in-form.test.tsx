@@ -57,13 +57,13 @@ describe('SignInForm', () => {
   });
 
   it('loads the page it was headed for anew in the window over a page too, past what the router kept (#630)', async () => {
-    setLocation('/login', 'next=/brand/calendar');
-    signIn.mockResolvedValue({ ok: true, next: '/brand/calendar' });
+    setLocation('/login', 'next=/calendar');
+    signIn.mockResolvedValue({ ok: true, next: '/calendar' });
     render(<SignInForm inPlace />);
 
     await fillAndSubmit();
 
-    expect(replacePage).toHaveBeenCalledWith('/brand/calendar');
+    expect(replacePage).toHaveBeenCalledWith('/calendar');
     expect(router.replace).not.toHaveBeenCalled();
     expect(router.push).not.toHaveBeenCalled();
   });

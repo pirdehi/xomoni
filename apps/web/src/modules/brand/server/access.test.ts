@@ -14,22 +14,22 @@ describe('requireBrandSession (#541)', () => {
   it('gives the signed-in person and the store, as them', async () => {
     const store = fakeBrandStore();
     const deps = fakeBrandDeps({}, store);
-    expect(await requireBrandSession('/brand/start', deps)).toEqual({ viewer: { id: ADA_ID }, store });
-    expect(deps.requireViewer).toHaveBeenCalledWith('/brand/start');
+    expect(await requireBrandSession('/start', deps)).toEqual({ viewer: { id: ADA_ID }, store });
+    expect(deps.requireViewer).toHaveBeenCalledWith('/start');
   });
 
   it('is the site’s 404 while the brand book is off, before the session is read', async () => {
     const deps = fakeBrandDeps({ active: () => Promise.resolve(false) });
-    expect(await redirectOf(requireBrandSession('/brand/start', deps))).toBe('not-found');
+    expect(await redirectOf(requireBrandSession('/start', deps))).toBe('not-found');
     expect(deps.requireViewer).not.toHaveBeenCalled();
     expect(deps.store).not.toHaveBeenCalled();
   });
 
   it('sends a visitor to sign in and back, reading nothing', async () => {
     const deps = fakeBrandDeps({
-      requireViewer: () => Promise.reject(new NavigationThrow('/login?next=%2Fbrand%2Ftests')),
+      requireViewer: () => Promise.reject(new NavigationThrow('/login?next=%2Ftests')),
     });
-    expect(await redirectOf(requireBrandSession('/brand/tests', deps))).toBe('/login?next=%2Fbrand%2Ftests');
+    expect(await redirectOf(requireBrandSession('/tests', deps))).toBe('/login?next=%2Ftests');
     expect(deps.store).not.toHaveBeenCalled();
   });
 

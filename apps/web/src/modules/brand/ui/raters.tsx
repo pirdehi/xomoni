@@ -1,5 +1,5 @@
 'use client';
-// /brand/raters (#619, ADR-0061): the person's links for other people's view. Make 1 to 10 links at a time (three to
+// /raters (#619, ADR-0061): the person's links for other people's view. Make 1 to 10 links at a time (three to
 // start), each with the name the raters see and an optional label only the person sees, the labels cleared once made so
 // a second click can't make the same links again; copy each link, or an invitation with it, once, since only a
 // fingerprint is kept; see each link's state (waiting, answered, expired, closed), oldest first as the database lists

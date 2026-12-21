@@ -24,11 +24,11 @@ describe('every result on Analysis (#635)', () => {
       name: 'Personality',
       level: 'basic',
       finishedAt: null,
-      href: '/brand/tests/v2/personality/results',
+      href: '/tests/v2/personality/results',
     });
     expect(links[1]?.finishedAt).toBe('2026-12-10T09:00:00Z');
     expect(links[2]?.name).toBe('Archetypes');
-    expect(links[5]?.href).toBe(`/brand/tests/${TAKEN.professional}/results`);
+    expect(links[5]?.href).toBe(`/tests/${TAKEN.professional}/results`);
   });
 
   it('keeps a person’s four first results when they took none of the five', () => {

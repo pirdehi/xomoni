@@ -62,13 +62,13 @@ describe('a new account (#544)', () => {
 describe('where a sign-in lands: the brand roadmap is home (#565)', () => {
   it('sends a sign-in that asked for no page to the roadmap, new account or not', () => {
     expect(DEFAULT_LANDING).toBe('/dashboard');
-    expect(landingFor('/dashboard')).toBe('/brand');
+    expect(landingFor('/dashboard')).toBe('/journey');
   });
 
   it('keeps a page the sign-in asked for, such as /connect or /welcome from the extension', () => {
     expect(landingFor('/connect')).toBe('/connect');
     expect(landingFor('/welcome')).toBe('/welcome');
-    expect(landingFor('/brand/start')).toBe('/brand/start');
+    expect(landingFor('/start')).toBe('/start');
     expect(landingFor('/account')).toBe('/account');
   });
 

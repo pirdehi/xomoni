@@ -6,7 +6,7 @@ crud: create, read, update, delete
 
 # Cloud: connect Telegram behind two locks
 
-The founder approved the model on 2026-12-13 (#698, [ADR-0069](../adr/0069-my-cloud-telegram-saved-messages-in-the-browser-behind-two-locks.md)). On `/brand/cloud` the person connects their Telegram's Saved Messages from their own browser:
+The founder approved the model on 2026-12-13 (#698, [ADR-0069](../adr/0069-my-cloud-telegram-saved-messages-in-the-browser-behind-two-locks.md)). On `/cloud` the person connects their Telegram's Saved Messages from their own browser:
 
 1. They scan a QR code with Telegram on their phone, and type their cloud password if their account has one.
 2. They choose a Cloud passphrase.
@@ -123,7 +123,7 @@ npm run test:e2e -w @xomoni/web -- --grep @task-698
 ## S698-14 · security
 
 - Given a visitor who isn't signed in
-- When they open `/brand/cloud`
+- When they open `/cloud`
 - Then they are taken to sign in, and nothing of Cloud is shown
 - Test: apps/web/e2e/my-cloud-connect.spec.ts
 
@@ -144,8 +144,8 @@ npm run test:e2e -w @xomoni/web -- --grep @task-698
 ## S698-17 · security
 
 - Given the site's pages
-- When `/brand/cloud` and another brand page are loaded
-- Then only `/brand/cloud`'s Content-Security-Policy lets the page reach Telegram's WebSockets and run WebAssembly, and both keep Trusted Types
+- When `/cloud` and another brand page are loaded
+- Then only `/cloud`'s Content-Security-Policy lets the page reach Telegram's WebSockets and run WebAssembly, and both keep Trusted Types
 - Test: apps/web/e2e/my-cloud-connect.spec.ts
 
 ## S698-18 · error · delete

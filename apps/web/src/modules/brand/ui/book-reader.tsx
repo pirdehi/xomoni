@@ -82,7 +82,7 @@ export function BookContents({ sections }: { sections: unknown }) {
   );
 }
 
-/** `/brand/book` once the book is made: its title, the version shown, the way on, and the book itself. */
+/** `/book` once the book is made: its title, the version shown, the way on, and the book itself. */
 export function BookReader({ book, version }: { book: BookRecord; version: BookVersion }) {
   const s = useBrandStyles();
   return (

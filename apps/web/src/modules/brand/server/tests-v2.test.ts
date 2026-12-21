@@ -46,12 +46,12 @@ async function navigated(work: Promise<unknown>): Promise<string> {
 
 describe('the five tests’ access check (#617)', () => {
   it('answers the site’s 404 while the five tests or the brand book are off', async () => {
-    expect(await navigated(requireTestsV2('/brand/tests/v2', fakeTestsV2Deps(undefined, { on: () => false })))).toBe(
+    expect(await navigated(requireTestsV2('/tests/v2', fakeTestsV2Deps(undefined, { on: () => false })))).toBe(
       'not-found',
     );
     expect(
       await navigated(
-        requireTestsV2('/brand/tests/v2', fakeTestsV2Deps(undefined, { active: () => Promise.resolve(false) })),
+        requireTestsV2('/tests/v2', fakeTestsV2Deps(undefined, { active: () => Promise.resolve(false) })),
       ),
     ).toBe('not-found');
   });
@@ -60,9 +60,7 @@ describe('the five tests’ access check (#617)', () => {
     const deps = fakeTestsV2Deps(undefined, {
       requireViewer: (to) => Promise.reject(new NavigationThrow(`/login?next=${to}`)),
     });
-    expect(await navigated(requireTestsV2('/brand/tests/v2/values-why', deps))).toBe(
-      '/login?next=/brand/tests/v2/values-why',
-    );
+    expect(await navigated(requireTestsV2('/tests/v2/values-why', deps))).toBe('/login?next=/tests/v2/values-why');
   });
 
   it('shows the sample only while the sample or the tests are on', async () => {
@@ -81,7 +79,7 @@ describe('the pages’ data', () => {
     const page = await testsV2PageData(fakeTestsV2Deps());
     expect(page).toMatchObject({ ok: true, data: { access: 'active' } });
     const fresh = fakeTestsV2Deps(fakeTestsV2Store({ profile: () => Promise.resolve(null) }));
-    expect(await navigated(testsV2PageData(fresh))).toBe('/brand/start');
+    expect(await navigated(testsV2PageData(fresh))).toBe('/start');
   });
 
   it('reads one test, the not-found page for one that isn’t there, and says when it couldn’t read', async () => {
@@ -102,9 +100,9 @@ describe('the results reader for the brand book and the coach (#621)', () => {
 
 describe('where the tests are, and the switch, for the brand pages (#635)', () => {
   it('sends a person to the five tests’ overview while they are on, and to the four’s otherwise', () => {
-    expect(testsHomePath(fakeTestsV2Deps(undefined, { on: () => true }))).toBe('/brand/tests/v2');
-    expect(testsHomePath(fakeTestsV2Deps(undefined, { on: () => false }))).toBe('/brand/tests');
-    expect(testsHomePath(fakeTestsV2Deps(undefined, { on: () => false, sample: () => true }))).toBe('/brand/tests');
+    expect(testsHomePath(fakeTestsV2Deps(undefined, { on: () => true }))).toBe('/tests/v2');
+    expect(testsHomePath(fakeTestsV2Deps(undefined, { on: () => false }))).toBe('/tests');
+    expect(testsHomePath(fakeTestsV2Deps(undefined, { on: () => false, sample: () => true }))).toBe('/tests');
   });
 
   it('reads the switch as on, sample or off', () => {
@@ -116,12 +114,12 @@ describe('where the tests are, and the switch, for the brand pages (#635)', () =
 
 describe('the actions’ work', () => {
   it('starts a test and opens its page', async () => {
-    expect(await redirectOf(startTestV2Work(V2_KEY, fakeTestsV2Deps()))).toBe('/brand/tests/v2/values-why');
+    expect(await redirectOf(startTestV2Work(V2_KEY, fakeTestsV2Deps()))).toBe('/tests/v2/values-why');
   });
 
   it('sends a person without consent to the start page, and says when a test isn’t there', async () => {
     const fresh = fakeTestsV2Deps(fakeTestsV2Store({ profile: () => Promise.resolve(null) }));
-    expect(await redirectOf(startTestV2Work(V2_KEY, fresh))).toBe('/brand/start');
+    expect(await redirectOf(startTestV2Work(V2_KEY, fresh))).toBe('/start');
     expect(await startTestV2Work('nope', fakeTestsV2Deps())).toEqual({
       error: BRAND_PROBLEM_MESSAGES.no_such_test,
       problem: 'no_such_test',
@@ -130,7 +128,7 @@ describe('the actions’ work', () => {
 
   it('finishes a level once complete, and says what is left otherwise', async () => {
     const done = fakeTestsV2Deps(fakeTestsV2Store({}, v2Take({ answers: BASIC_ANSWERS })));
-    expect(await redirectOf(finishTestV2Work(V2_KEY, V2_TAKE_ID, done))).toBe('/brand/tests/v2/values-why');
+    expect(await redirectOf(finishTestV2Work(V2_KEY, V2_TAKE_ID, done))).toBe('/tests/v2/values-why');
     const open = fakeTestsV2Deps(fakeTestsV2Store({}, v2Take()));
     expect(await finishTestV2Work(V2_KEY, V2_TAKE_ID, open)).toMatchObject({ problem: 'incomplete' });
   });
@@ -147,7 +145,7 @@ describe('the actions’ work', () => {
     const paid = fakeTestsV2Deps(fakeTestsV2Store({}, take), {
       access: { advancedAccess: () => Promise.resolve('active') },
     });
-    expect(await redirectOf(continueAdvancedWork(V2_KEY, V2_TAKE_ID, paid))).toBe('/brand/tests/v2/values-why');
+    expect(await redirectOf(continueAdvancedWork(V2_KEY, V2_TAKE_ID, paid))).toBe('/tests/v2/values-why');
   });
 
   it('words each problem', () => {
@@ -164,18 +162,18 @@ describe('the five tests’ consents on the server (#622)', () => {
 
   it('sends a person to the overview from a test before they agreed to its current words', async () => {
     const none = fakeTestsV2Deps(fakeTestsV2Store({ consents: () => Promise.resolve([]) }));
-    expect(await redirectOf(testV2PageData(V2_KEY, none))).toBe('/brand/tests/v2');
+    expect(await redirectOf(testV2PageData(V2_KEY, none))).toBe('/tests/v2');
     const old = fakeTestsV2Deps(
       fakeTestsV2Store({ consents: () => Promise.resolve([v2Consent('tests', { version: 'old' })]) }),
     );
-    expect(await redirectOf(testV2PageData(V2_KEY, old))).toBe('/brand/tests/v2');
-    expect(await redirectOf(startTestV2Work(V2_KEY, none))).toBe('/brand/tests/v2');
+    expect(await redirectOf(testV2PageData(V2_KEY, old))).toBe('/tests/v2');
+    expect(await redirectOf(startTestV2Work(V2_KEY, none))).toBe('/tests/v2');
   });
 
   it('records the five tests’ consent from the form, then opens the overview', async () => {
     const store = fakeTestsV2Store({ consents: () => Promise.resolve([]) });
     expect(await redirectOf(agreeToTestsV2Work({ adult: 'on', agree: 'on' }, fakeTestsV2Deps(store)))).toBe(
-      '/brand/tests/v2',
+      '/tests/v2',
     );
     expect(store.giveConsent).toHaveBeenCalledWith('tests', CONSENT_V2_VERSIONS.tests);
   });

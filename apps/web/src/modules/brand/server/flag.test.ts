@@ -103,11 +103,11 @@ describe('raterLinksOpen, the rater page’s switch (#619)', () => {
 
 describe('brandBookGate, the proxy’s check', () => {
   it('lets a brand page through while the brand book is on', () => {
-    expect(brandBookGate(request('/brand/start'), ON, LOCAL)).toBeNull();
+    expect(brandBookGate(request('/start'), ON, LOCAL)).toBeNull();
   });
 
   it('answers every brand page with the site’s 404 while it is off, uncached', () => {
-    for (const path of ['/brand', '/brand/start', '/brand/tests', '/brand/tests/x/results']) {
+    for (const path of ['/journey', '/start', '/tests', '/tests/x/results']) {
       const response = brandBookGate(request(path), {}, LOCAL);
       expect(response, path).not.toBeNull();
       expect(new URL(response?.headers.get('x-middleware-rewrite') ?? '').pathname).toBe(BRAND_NOT_FOUND_PATH);
@@ -116,8 +116,8 @@ describe('brandBookGate, the proxy’s check', () => {
   });
 
   it('answers 404 for the tests’ cookie in a local end-to-end build', () => {
-    expect(brandBookGate(request('/brand/tests', 'off'), TESTING, LOCAL)).not.toBeNull();
-    expect(brandBookGate(request('/brand/tests', 'off'), TESTING, 'https://xomoni.com')).toBeNull();
+    expect(brandBookGate(request('/tests', 'off'), TESTING, LOCAL)).not.toBeNull();
+    expect(brandBookGate(request('/tests', 'off'), TESTING, 'https://xomoni.com')).toBeNull();
   });
 
   it('leaves every other page alone', () => {
@@ -162,15 +162,15 @@ describe('the preview, for super-admins only (#564)', () => {
   });
 
   it('lets a brand page past the first gate in preview, for the session’s check to decide', () => {
-    expect(brandBookGate(request('/brand/start'), PREVIEW, LOCAL)).toBeNull();
-    expect(brandBookForSuperadminsOnly(request('/brand/start'), PREVIEW)).toBe(true);
-    expect(brandBookForSuperadminsOnly(request('/brand'), PREVIEW)).toBe(true);
+    expect(brandBookGate(request('/start'), PREVIEW, LOCAL)).toBeNull();
+    expect(brandBookForSuperadminsOnly(request('/start'), PREVIEW)).toBe(true);
+    expect(brandBookForSuperadminsOnly(request('/journey'), PREVIEW)).toBe(true);
   });
 
   it('keeps every other page, and every other state, out of the super-admins-only check', () => {
     for (const path of ['/dashboard', '/brands', '/account', '/'])
       expect(brandBookForSuperadminsOnly(request(path), PREVIEW), path).toBe(false);
-    expect(brandBookForSuperadminsOnly(request('/brand/start'), ON)).toBe(false);
-    expect(brandBookForSuperadminsOnly(request('/brand/start'), {})).toBe(false);
+    expect(brandBookForSuperadminsOnly(request('/start'), ON)).toBe(false);
+    expect(brandBookForSuperadminsOnly(request('/start'), {})).toBe(false);
   });
 });

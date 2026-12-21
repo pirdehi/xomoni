@@ -68,13 +68,13 @@ describe('your brand at a glance (#566)', () => {
 
   it('leads on to the book and to editing the colours and fonts', () => {
     render(<BrandGlanceCard glance={GLANCE} />);
-    expect(within(card()).getByRole('link', { name: 'Open your brand book' })).toHaveAttribute('href', '/brand/book');
+    expect(within(card()).getByRole('link', { name: 'Open your brand book' })).toHaveAttribute('href', '/book');
     expect(within(card()).getByRole('link', { name: 'Edit your colours and fonts' })).toHaveAttribute(
       'href',
       EDIT_VISUAL_HREF,
     );
-    expect(EDIT_VISUAL_HREF).toBe('/brand/book/edit?section=visual');
-    expect(VISUAL_SECTION_HREF).toBe('/brand/book#section-visual');
+    expect(EDIT_VISUAL_HREF).toBe('/book/edit?section=visual');
+    expect(VISUAL_SECTION_HREF).toBe('/book#section-visual');
   });
 
   it('leaves out each part the book doesn’t hold', () => {

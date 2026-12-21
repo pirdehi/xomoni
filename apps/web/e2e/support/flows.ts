@@ -76,13 +76,13 @@ export async function signUpConfirmed(page: Page, email: string, password = PASS
  * has the brand book on.
  */
 export async function expectRoadmap(page: Page): Promise<void> {
-  await expect(page).toHaveURL(/\/brand$/);
+  await expect(page).toHaveURL(/\/journey$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Your journey' })).toBeVisible();
 }
 
 /** Waits until a new account has landed on the brand book's start, signed in (#544). */
 export async function expectBrandStart(page: Page): Promise<void> {
-  await expect(page).toHaveURL(/\/brand\/start$/);
+  await expect(page).toHaveURL(/\/start$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Start your brand book' })).toBeVisible();
 }
 

@@ -23,25 +23,25 @@ describe('the brand at a glance for a page (#566)', () => {
     expect(glance?.fonts).toEqual({ heading: 'Fraunces', body: 'Inter' });
     expect(deps.requireViewer).toHaveBeenCalledWith('/dashboard');
     expect(await brandGlanceData(undefined, deps)).not.toBeNull();
-    expect(deps.requireViewer).toHaveBeenLastCalledWith('/brand');
+    expect(deps.requireViewer).toHaveBeenLastCalledWith('/journey');
   });
 
   it('is nothing before the book is ready', async () => {
-    expect(await brandGlanceData('/brand', fakeBrandDeps())).toBeNull();
+    expect(await brandGlanceData('/journey', fakeBrandDeps())).toBeNull();
   });
 
   it('never fails the page: a failure is logged and the card left out', async () => {
     const deps = fakeBrandDeps({}, fakeBrandStore({ profile: () => Promise.reject(new Error('down')) }));
-    expect(await brandGlanceData('/brand', deps)).toBeNull();
+    expect(await brandGlanceData('/journey', deps)).toBeNull();
     expect(error).toHaveBeenCalledWith('brand: the glance could not load', 'failed', 'down');
   });
 
   it('is the 404 while the brand book is off, and asks a signed-out visitor to sign in', async () => {
-    expect(await redirectOf(brandGlanceData('/brand', fakeBrandDeps({ active: () => Promise.resolve(false) })))).toBe(
+    expect(await redirectOf(brandGlanceData('/journey', fakeBrandDeps({ active: () => Promise.resolve(false) })))).toBe(
       'not-found',
     );
     const signedOut = fakeBrandDeps({ requireViewer: () => Promise.reject(new Error('NEXT_REDIRECT /login')) });
-    await expect(brandGlanceData('/brand', signedOut)).rejects.toThrow('NEXT_REDIRECT /login');
+    await expect(brandGlanceData('/journey', signedOut)).rejects.toThrow('NEXT_REDIRECT /login');
   });
 });
 
@@ -55,13 +55,15 @@ describe('the glance’s primary archetype on the five tests, for a page (#680)'
     fakeTestsV2Deps(fakeTestsV2Store({ resultInput: results.resultInput }), { on: () => on, sample: () => sample });
 
   it('is the archetype and shadow test’s lead while the five tests are on', async () => {
-    expect((await brandGlanceData('/brand', ready(), v2(true, true)))?.primaryArchetype).toBe('Sample sage');
+    expect((await brandGlanceData('/journey', ready(), v2(true, true)))?.primaryArchetype).toBe('Sample sage');
   });
 
   it('is the four’s, reading none of the five, while they are a sample or off', async () => {
     for (const sample of [true, false]) {
       const results = fiveResults('basic');
-      expect((await brandGlanceData('/brand', ready(), v2(false, sample, results)))?.primaryArchetype).toBe('The Fox');
+      expect((await brandGlanceData('/journey', ready(), v2(false, sample, results)))?.primaryArchetype).toBe(
+        'The Fox',
+      );
       expect(results.resultInput).not.toHaveBeenCalled();
     }
   });

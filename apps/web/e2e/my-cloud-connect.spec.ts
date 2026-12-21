@@ -246,8 +246,8 @@ test.describe('Cloud: connect Telegram behind two locks (#698)', { tag: ['@task-
   });
 
   test('S698-14 a visitor is sent to sign in, and sees nothing of Cloud', async ({ page }) => {
-    await page.goto('/brand/cloud');
-    await expect(page).toHaveURL(/\/login\?next=%2Fbrand%2Fcloud$/);
+    await page.goto('/cloud');
+    await expect(page).toHaveURL(/\/login\?next=%2Fcloud$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Cloud' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Connect Telegram', exact: true })).toHaveCount(0);
   });
@@ -310,8 +310,8 @@ test.describe('Cloud: connect Telegram behind two locks (#698)', { tag: ['@task-
     page,
   }) => {
     await existingAccount(page, 'cloud-csp');
-    const cloud = (await page.goto('/brand/cloud'))?.headers()['content-security-policy'] ?? '';
-    const brand = (await page.goto('/brand'))?.headers()['content-security-policy'] ?? '';
+    const cloud = (await page.goto('/cloud'))?.headers()['content-security-policy'] ?? '';
+    const brand = (await page.goto('/journey'))?.headers()['content-security-policy'] ?? '';
     expect(cloud).toContain('wss://*.web.telegram.org');
     expect(cloud).toContain("'wasm-unsafe-eval'");
     expect(brand).not.toContain('telegram');

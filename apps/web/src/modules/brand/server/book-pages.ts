@@ -32,7 +32,7 @@ function couldNotLoad(page: string, failure: BrandFailure): PageData<never> {
 }
 
 /**
- * `/brand/book`: the way to create the book, the book being made with its sections' jobs, or the book to read. Before
+ * `/book`: the way to create the book, the book being made with its sections' jobs, or the book to read. Before
  * the analyses, the step the person is on.
  */
 export async function bookPageData(deps: BookRequestDeps = bookRequestDeps): Promise<PageData<BookPage>> {

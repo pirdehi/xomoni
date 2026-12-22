@@ -274,7 +274,7 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
     page,
   }) => {
     await existingAccount(page, 'roadmap-404');
-    for (const path of ['/roadmap', '/overview', '/dashboard/roadmap', '/dashboard/my-brand']) {
+    for (const path of ['/journey/roadmap', '/journey/overview', '/dashboard/roadmap', '/dashboard/my-brand']) {
       const response = await page.goto(path);
       expect(response?.status(), path).toBe(path.startsWith('/journey') ? 404 : 200);
       await expect(page.getByText('This page could not be found.'), path).toBeVisible();

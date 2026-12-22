@@ -1,7 +1,7 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { brandBookOff, existingAccount } from './support/brand';
-import { xomoniWindow } from './support/brand-coach';
+import { questionBox, xomoniWindow } from './support/brand-coach';
 import { freshAccount } from './support/brand-roadmap';
 import { PASSWORD, expectRoadmap, passwordInput, signIn, submit } from './support/flows';
 import { hydrated } from './support/hydration';
@@ -311,6 +311,8 @@ test.describe('The brand pages at the site’s top level (#765)', { tag: ['@task
     expect(pathOf((await answerTo(page.request, '/brand?xomoni=open')).location)).toBe('/journey?xomoni=open');
     await page.goto('/brand?xomoni=open');
     await expect(xomoniWindow(page)).toBeVisible();
+    // Escape is the window's own, once it has hydrated and holds the focus.
+    await (await hydrated(questionBox(page))).focus();
     await page.keyboard.press('Escape');
     await expect(xomoniWindow(page)).toBeHidden();
     expect(new URL(page.url()).pathname).toBe('/journey');

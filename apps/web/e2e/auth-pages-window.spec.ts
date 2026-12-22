@@ -441,10 +441,10 @@ test.describe('the pages around signing in, in the sign-in window (#606)', { tag
     await email(win).fill(address);
     await passwordInput(page).fill(PASSWORD);
     await submit(page, 'Sign in');
-    await expect(page).toHaveURL(/\/(brand|dashboard)$/);
+    await expect(page).toHaveURL(/\/(journey|dashboard)$/);
 
     await page.goto('/forgot-password');
-    await expect(page).toHaveURL(/\/(brand|dashboard)$/, { timeout: 45_000 });
+    await expect(page).toHaveURL(/\/(journey|dashboard)$/, { timeout: 45_000 });
     await expect(dialog(page)).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Reset your password' })).toHaveCount(0);
   });

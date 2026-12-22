@@ -147,7 +147,7 @@ export async function signIn(page: Page, email: string, password: string, path =
  * wrong password, a refused account or a second failure still fails the test.
  */
 export async function signInToDashboard(page: Page, email: string, password: string): Promise<void> {
-  const home = /\/(brand|dashboard)$/;
+  const home = /\/(journey|dashboard)$/;
   const serverError = page.getByRole('alert').filter({ hasText: SERVER_ERROR, visible: true });
   await signIn(page, email, password);
   await expect

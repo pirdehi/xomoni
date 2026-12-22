@@ -323,7 +323,7 @@ test.describe('the super-admin’s view of the brand journey', { tag: ['@task-54
     const email = emailOf(randomUUID().slice(0, 8), 'ordinary');
     await createConfirmedUser(email, PASSWORD);
     await signIn(page, email, PASSWORD);
-    await expect(page).toHaveURL(/\/(dashboard|brand|welcome)/);
+    await expect(page).toHaveURL(/\/(dashboard|journey|welcome)/);
     for (const path of [personPath(world.grace.id), '/product/users?stage=testing', '/product']) {
       const response = await page.goto(path);
       expect(response?.status(), path).toBe(404);

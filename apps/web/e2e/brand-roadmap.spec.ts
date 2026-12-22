@@ -308,7 +308,7 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
     await context.addCookies([{ name: 'sb-127-auth-token', value: 'base64-not-a-session', url: baseURL ?? '' }]);
     const response = await page.goto('/auth/landing');
     expect(response?.status()).toBe(200);
-    await expect(page).toHaveURL(/\/login\?next=%2F(dashboard|brand)$/);
+    await expect(page).toHaveURL(/\/login\?next=%2F(dashboard|journey)$/);
     await expect(page.getByRole('textbox', { name: 'Email', exact: true })).toBeVisible();
   });
 

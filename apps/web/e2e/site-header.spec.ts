@@ -267,7 +267,7 @@ test.describe('the header on a computer (#687)', { tag: ['@task-687'] }, () => {
     page,
   }) => {
     await signedIn(page, 'header687-app');
-    await expect(page).toHaveURL(/\/(dashboard|brand)/);
+    await expect(page).toHaveURL(/\/(dashboard|journey)/);
     await expect(accountButton(page)).toBeVisible();
     for (const name of ['How it works', 'Pricing', 'Resources']) {
       await expect(banner(page).getByRole('link', { name, exact: true })).toHaveCount(0);

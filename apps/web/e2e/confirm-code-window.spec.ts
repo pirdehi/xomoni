@@ -105,7 +105,7 @@ async function signUpLink(page: Page, label: string): Promise<{ address: string;
 }
 
 /** A person's own pages, where a finished sign-in lands. */
-const OWN_PAGES = /\/(brand|dashboard)$/;
+const OWN_PAGES = /\/(journey|dashboard)$/;
 
 test.describe('the email confirmation and the code in a modal (#608)', { tag: '@task-608' }, () => {
   test('S608-01 after the password in the window over a page, the code window takes its place over that same page', async ({
@@ -371,7 +371,7 @@ test.describe('the email confirmation and the code in a modal (#608)', { tag: '@
 
     await verify(overPainting(page), await freshCode(secret));
 
-    await expect(page).toHaveURL(/^http:\/\/localhost:3000\/(brand|dashboard)$/, { timeout: 45_000 });
+    await expect(page).toHaveURL(/^http:\/\/localhost:3000\/(journey|dashboard)$/, { timeout: 45_000 });
   });
 
   test('S608-16 a freshly opened code window has an empty field with the focus, and nothing wrong', async ({

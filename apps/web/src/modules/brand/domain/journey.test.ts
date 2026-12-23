@@ -37,11 +37,11 @@ describe('Brand Book’s journey (#544)', () => {
     expect(fresh.started).toBe(false);
     expect(fresh.complete).toBe(false);
     expect(statuses(fresh)).toEqual(['current', 'upcoming', 'upcoming', 'upcoming', 'upcoming']);
-    expect(fresh.steps.map((step) => step.href)).toEqual(['/brand/start', null, null, null, null]);
+    expect(fresh.steps.map((step) => step.href)).toEqual(['/start', null, null, null, null]);
     expect(fresh.next).toEqual({
       step: 'start',
       label: 'Start your brand book',
-      href: '/brand/start',
+      href: '/start',
       note: expect.stringContaining('agree to how your answers are used'),
     });
   });
@@ -56,17 +56,17 @@ describe('Brand Book’s journey (#544)', () => {
     const started = journey(at('started'));
     expect(started.started).toBe(true);
     expect(statuses(started)).toEqual(['done', 'current', 'upcoming', 'upcoming', 'upcoming']);
-    expect(started.next).toMatchObject({ step: 'tests', label: 'Take your tests', href: '/brand/tests' });
-    expect(started.steps[0]?.href).toBe('/brand/start');
+    expect(started.next).toMatchObject({ step: 'tests', label: 'Take your tests', href: '/tests' });
+    expect(started.steps[0]?.href).toBe('/start');
   });
 
   it('says Continue once a test is begun', () => {
-    expect(journey(at('testing')).next).toMatchObject({ label: 'Continue your tests', href: '/brand/tests' });
+    expect(journey(at('testing')).next).toMatchObject({ label: 'Continue your tests', href: '/tests' });
   });
 
   it('asks a person whose consent is out of date to agree again, keeping what they did', () => {
     const old = journey({ ...at('tested'), consentVersion: 'brand-2020-01-01' });
-    expect(old.next).toMatchObject({ step: 'start', label: 'Review and agree again', href: '/brand/start' });
+    expect(old.next).toMatchObject({ step: 'start', label: 'Review and agree again', href: '/start' });
     expect(statuses(old)).toEqual(['current', 'done', 'upcoming', 'upcoming', 'upcoming']);
   });
 
@@ -78,16 +78,16 @@ describe('Brand Book’s journey (#544)', () => {
   });
 
   it('links each later step once its page is built', () => {
-    expect(journey(at('tested'), ALL_BUILT).next).toMatchObject({ href: '/brand/interview' });
+    expect(journey(at('tested'), ALL_BUILT).next).toMatchObject({ href: '/interview' });
     expect(journey(at('interviewed'), ALL_BUILT).next).toMatchObject({
       step: 'analyses',
       label: 'See your analyses',
-      href: '/brand/analyses',
+      href: '/analyses',
     });
     expect(journey(at('analysed'), ALL_BUILT).next).toMatchObject({
       step: 'book',
       label: 'Make your brand book',
-      href: '/brand/book',
+      href: '/book',
     });
   });
 
@@ -96,7 +96,7 @@ describe('Brand Book’s journey (#544)', () => {
       const done = journey(at(stage), ALL_BUILT);
       expect(done.complete).toBe(true);
       expect(statuses(done)).toEqual(['done', 'done', 'done', 'done', 'done']);
-      expect(done.next).toMatchObject({ step: 'book', label: 'Open your brand book', href: '/brand/book' });
+      expect(done.next).toMatchObject({ step: 'book', label: 'Open your brand book', href: '/book' });
     }
     expect(journey(at('book_ready'), NONE_BUILT).next.href).toBeNull();
   });
@@ -114,7 +114,7 @@ describe('Brand Book’s journey (#544)', () => {
   });
 
   it('uses this build’s pages by default', () => {
-    expect(journey(at('tested')).next.href).toBe(BUILT_PAGES.interview ? '/brand/interview' : null);
+    expect(journey(at('tested')).next.href).toBe(BUILT_PAGES.interview ? '/interview' : null);
   });
 });
 
@@ -136,26 +136,26 @@ describe('the journey on the five tests (#635)', () => {
   it('stays on the four tests by default and while the five are off', () => {
     const of = journey(at('started'));
     expect(of.testSet).toBe('four');
-    expect(of.steps[1]).toMatchObject({ id: 'tests', title: 'Four short tests', href: '/brand/tests' });
+    expect(of.steps[1]).toMatchObject({ id: 'tests', title: 'Four short tests', href: '/tests' });
     expect(journey(at('started'), BUILT_PAGES, FOUR_TESTS)).toEqual(of);
   });
 
   it('makes step 2 the five tests, leading to their overview, while they are on', () => {
     const of = journey(at('started'), BUILT_PAGES, FIVE);
     expect(of.testSet).toBe('five');
-    expect(of.steps[1]).toMatchObject({ id: 'tests', title: 'Five tests', status: 'current', href: '/brand/tests/v2' });
-    expect(of.next).toMatchObject({ step: 'tests', label: 'Take your tests', href: '/brand/tests/v2' });
+    expect(of.steps[1]).toMatchObject({ id: 'tests', title: 'Five tests', status: 'current', href: '/tests/v2' });
+    expect(of.next).toMatchObject({ step: 'tests', label: 'Take your tests', href: '/tests/v2' });
     expect(of.next.note).toMatch(/Five tests, each with a free basic level/);
     expect(journey(at('testing'), BUILT_PAGES, FIVE).next).toMatchObject({
       label: 'Continue your tests',
-      href: '/brand/tests/v2',
+      href: '/tests/v2',
     });
   });
 
   it('counts the tests done once each of the five has a finished level, though the stage stays testing', () => {
     const of = journey(at('testing'), BUILT_PAGES, FIVE_DONE);
     expect(statuses(of)).toEqual(['done', 'done', 'current', 'upcoming', 'upcoming']);
-    expect(of.next).toMatchObject({ step: 'interview', label: 'Start your interview', href: '/brand/interview' });
+    expect(of.next).toMatchObject({ step: 'interview', label: 'Start your interview', href: '/interview' });
   });
 
   it('keeps the tests done for a person who took the four first tests before the switch', () => {
@@ -197,8 +197,8 @@ describe('the journey’s tests step, one rule (#680)', () => {
   });
 
   it('leads to the five’s overview on the five, else the four’s page', () => {
-    expect(testsPathOf(five)).toBe('/brand/tests/v2');
-    expect(testsPathOf(FOUR_TESTS)).toBe('/brand/tests');
+    expect(testsPathOf(five)).toBe('/tests/v2');
+    expect(testsPathOf(FOUR_TESTS)).toBe('/tests');
   });
 
   it('says on the dashboard’s card which tests the journey is on', () => {

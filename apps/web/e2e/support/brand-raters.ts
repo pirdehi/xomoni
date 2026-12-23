@@ -173,7 +173,7 @@ export async function fillAndSend(page: Page, options: { moment?: string; adult?
 
 /** Opens the person's page and waits for it to be driven by React. */
 export async function openRaters(page: Page): Promise<void> {
-  await page.goto('/brand/raters');
+  await page.goto('/raters');
   await expect(page.getByRole('heading', { level: 1, name: 'Other people’s view' })).toBeVisible();
 }
 
@@ -211,7 +211,7 @@ export async function roundsOf(userId: string): Promise<{ closed_at: string | nu
 }
 
 /** The perception report's results page. */
-export const PERCEPTION_RESULTS = '/brand/tests/v2/brand-perception/results';
+export const PERCEPTION_RESULTS = '/tests/v2/brand-perception/results';
 
 /**
  * Gives the person a finished advanced take of the fixture perception test, with the five tests' consent, written with

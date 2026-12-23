@@ -91,12 +91,12 @@ describe('StartForm (#541)', () => {
     expect(screen.getByRole('textbox', { name: /What do you want your brand to do/ })).toHaveValue(PROFILE.goal);
     expect(screen.getByRole('textbox', { name: /Your role/ })).toHaveValue(PROFILE.role);
     expect(screen.getByRole('radio', { name: 'Mid-career' })).toBeChecked();
-    expect(screen.getByRole('link', { name: 'Go to your tests' })).toHaveAttribute('href', '/brand/tests');
+    expect(screen.getByRole('link', { name: 'Go to your tests' })).toHaveAttribute('href', '/tests');
   });
 
   it('offers the five tests once they agreed, while the five are on (#680)', () => {
     render(<StartForm profile={PROFILE} started fiveTests />);
-    expect(screen.getByRole('link', { name: 'Go to your tests' })).toHaveAttribute('href', '/brand/tests/v2');
+    expect(screen.getByRole('link', { name: 'Go to your tests' })).toHaveAttribute('href', '/tests/v2');
   });
 
   it('shows the server’s field messages and its errors, keeping what was typed', async () => {

@@ -76,7 +76,7 @@ export interface RatersPage {
 }
 
 /**
- * `/brand/raters`: the person's links and how many are in each state. The brand book's access check first (its 404
+ * `/raters`: the person's links and how many are in each state. The brand book's access check first (its 404
  * while off, sign-in, the two-step code); before the current consent, the start page.
  */
 export async function ratersPageData(deps: RaterDeps = raterDeps): Promise<PageData<RatersPage>> {

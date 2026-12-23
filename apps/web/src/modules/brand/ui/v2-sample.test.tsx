@@ -13,7 +13,7 @@ describe('TestsV2Sample (#617)', () => {
     expect(screen.getByText(V2_WORDS.sampleNote)).toBeInTheDocument();
     expect(screen.getAllByRole('region')).toHaveLength(3);
     for (const link of screen.getAllByRole('link', { name: /Start|Continue|Open/ }))
-      expect(link).toHaveAttribute('href', '/brand/tests/v2/sample?view=test');
+      expect(link).toHaveAttribute('href', '/tests/v2/sample?view=test');
     expect(sampleCards()).toHaveLength(3);
   });
 

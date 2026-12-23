@@ -56,7 +56,7 @@ describe('TestRunner: a Likert test (#541)', () => {
     expect(screen.getAllByRole('radiogroup')).toHaveLength(STATEMENTS_PER_PAGE);
     expect(radio(1, 'Agree')).toBeChecked();
     expect(radio(3, 'Strongly agree')).toBeChecked();
-    expect(screen.getByRole('link', { name: 'Save and finish later' })).toHaveAttribute('href', '/brand/tests');
+    expect(screen.getByRole('link', { name: 'Save and finish later' })).toHaveAttribute('href', '/tests');
   });
 
   it('opens on the page of the first statement left', () => {

@@ -111,8 +111,8 @@ const ACTIONS = {
 
 describe('every brand book action (#543)', () => {
   it.each(Object.entries(ACTIONS))('%s needs a session, and is the 404 while the brand book is off', async (_, act) => {
-    session.mockRejectedValue(new NavigationThrow('/login?next=%2Fbrand%2Fbook'));
-    expect(await redirectOf(act())).toBe('/login?next=%2Fbrand%2Fbook');
+    session.mockRejectedValue(new NavigationThrow('/login?next=%2Fbook'));
+    expect(await redirectOf(act())).toBe('/login?next=%2Fbook');
     session.mockRejectedValue(new NavigationThrow('not-found'));
     expect(await redirectOf(act())).toBe('not-found');
   });
@@ -126,7 +126,7 @@ describe('every brand book action (#543)', () => {
   it('comes back to the brand book after signing in', async () => {
     as(analysedStore(), fakeBookStore());
     await createBrandBook();
-    expect(session).toHaveBeenCalledWith('/brand/book');
+    expect(session).toHaveBeenCalledWith('/book');
   });
 });
 
@@ -145,10 +145,10 @@ describe('createBrandBook (#543)', () => {
   it('sends a person to the step they are on before their analyses', async () => {
     const at = (stage: string) => fakeBrandStore({ profile: () => Promise.resolve({ ...ANALYSED_PROFILE, stage }) });
     for (const [store, step] of [
-      [fakeBrandStore({ profile: () => Promise.resolve(null) }), '/brand/start'],
-      [at('testing'), '/brand/tests'],
-      [at('tested'), '/brand/interview'],
-      [at('interviewed'), '/brand/analyses'],
+      [fakeBrandStore({ profile: () => Promise.resolve(null) }), '/start'],
+      [at('testing'), '/tests'],
+      [at('tested'), '/interview'],
+      [at('interviewed'), '/analyses'],
     ] as const) {
       as(store, fakeBookStore());
       expect(await redirectOf(createBrandBook())).toBe(step);

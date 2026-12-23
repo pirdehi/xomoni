@@ -156,13 +156,13 @@ test.describe('sign-in', () => {
     // the tests' build (#736).
     for (const path of ['/login', '/signup', '/forgot-password']) {
       await page.goto(path);
-      await expect(page).toHaveURL(/\/brand$/);
+      await expect(page).toHaveURL(/\/journey$/);
     }
 
     await signOut(page);
     // A next that leaves the site is no page asked for: home, on this site (#565).
     await signIn(page, email, PASSWORD, '/login?next=https%3A%2F%2Fevil.example%2F');
-    await expect(page).toHaveURL('http://localhost:3000/brand');
+    await expect(page).toHaveURL('http://localhost:3000/journey');
   });
 
   test('offers a retry when the security check cannot load', async ({ page }) => {

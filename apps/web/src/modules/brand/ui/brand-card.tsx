@@ -58,7 +58,7 @@ export function BrandBookCard({ card }: { card: BrandCard }) {
           {card.started ? `${CARD_NEXT} ${card.next.label}.` : card.testSet === 'five' ? CARD_LEAD_FIVE : CARD_LEAD}
         </p>
       </div>
-      <ButtonLink href={BRAND_ROUTES.root} appearance="primary">
+      <ButtonLink href={BRAND_ROUTES.journey} appearance="primary">
         {card.started ? 'Open your journey' : 'Get your brand book'}
       </ButtonLink>
     </section>

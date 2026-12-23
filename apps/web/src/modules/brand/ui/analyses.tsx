@@ -1,5 +1,5 @@
 'use client';
-// /brand/analyses (#542): the three analyses, each with its date and every earlier one, which are kept. The ones the
+// /analyses (#542): the three analyses, each with its date and every earlier one, which are kept. The ones the
 // person doesn't have yet are made as the page opens, one after another, each its own request to the brand AI, with
 // its progress shown; a failure in one leaves the others alone and offers *Try again* for that one. Closing the tab
 // loses nothing: an analysis already made is kept, and the page makes the rest when it opens again. After a test or the

@@ -10,10 +10,14 @@ import { HERO_FONT_CLASSES } from './hero-fonts';
 import { MotionToggle, QuestionCycle } from './hero-motion';
 import { HomeHero } from './home-hero';
 import css from './home-hero.module.css';
+import { isBrandPath } from '@/modules/brand/domain/routes';
+
+/** Whether a link leads into the brand book's pages, at the site's top level since #765 (`/cloud`, `/start`, …). */
+const leadsToBrandPage = (href: string | null) => isBrandPath((href ?? '').split(/[?#]/)[0] ?? '');
 
 const ON = true;
 const OFF = false;
-const SIGN_UP_TO_BRAND_BOOK = '/signup?next=%2Fbrand%2Fstart';
+const SIGN_UP_TO_BRAND_BOOK = '/signup?next=%2Fstart';
 const LEAD_ON =
   'Every personal brand begins with these four questions. Xomoni helps you answer them, step by step: short tests, a conversation with our brand AI, and a 20-section brand book that becomes your compass.';
 const LEAD_OFF =
@@ -131,7 +135,7 @@ describe('HomeHero (#571)', () => {
       expect(hero()).toHaveTextContent('Your brand book opens soon, and the content help comes after it.');
       expect(screen.queryByRole('link', { name: 'Get your brand book' })).not.toBeInTheDocument();
       for (const link of screen.getAllByRole('link')) {
-        expect(link.getAttribute('href')).not.toContain('/brand/');
+        expect(leadsToBrandPage(link.getAttribute('href'))).toBe(false);
         expect(link.getAttribute('href')).not.toContain('next=');
       }
     });

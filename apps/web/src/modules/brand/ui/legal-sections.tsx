@@ -1,6 +1,6 @@
 // The brand book's parts of the privacy policy and the terms of use (#547, ADR-0050, ADR-0051, ADR-0052), written as
 // "if you use the brand book", so they can be in force before it opens. Plain `h2`, `p`, `ul`, `a` and `strong`, which
-// the legal pages' layout styles (`LegalPage`). The privacy section's id is the one the consent at /brand/start and the
+// the legal pages' layout styles (`LegalPage`). The privacy section's id is the one the consent at /start and the
 // account page link to (`BRAND_ROUTES.privacy`), and it names the same AI processor as the consent.
 import Link from 'next/link';
 import { BRAND_AI_PROCESSOR, BRAND_PRIVACY_SECTION_ID } from '../domain/privacy';

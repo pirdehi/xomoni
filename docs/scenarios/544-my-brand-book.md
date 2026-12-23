@@ -6,11 +6,11 @@ title: 'Brand Book in the dashboard, and the sign-up journey: new accounts start
 # Brand Book and the sign-up journey
 
 With the brand book on, a new account starts with it (#544): an email sign-up's confirmation and a Google sign-in go
-through `/auth/landing`, which records the account as signed up, once, and sends it to `/brand/start`, unless it asked
+through `/auth/landing`, which records the account as signed up, once, and sends it to `/start`, unless it asked
 for another page, such as `/connect` or `/welcome` from the extension. A new account is one with no brand profile whose
 email was confirmed within the last 30 minutes; everyone else lands where they did before, and a password sign-in never
 goes through the landing. The dashboard shows *Brand Book* first in its sidebar, its phone bar and *More*, and its
-Overview has a card, *Get your brand book* or the person's next step, until the brand book is ready. `/brand` is My Brand
+Overview has a card, *Get your brand book* or the person's next step, until the brand book is ready. `/journey` is My Brand
 Book's overview, inside the dashboard's menus: the journey from the stored stage, one button for the next step, the note
 that this is brand insight and not a diagnosis, and the extension as an optional, later step. Its tabs are Overview,
 Brand book, Tests and Analyses; a tab or a step whose page isn't in the build yet is never a link. While the
@@ -30,8 +30,8 @@ npm run test:e2e -w @xomoni/web -- --grep @task-544
 CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edge`).
 
 The brand-first website (#565) changed what some of these see, and their scenarios say so: every sign-in that asks for
-no page, a new account's included, now lands home on the brand roadmap at `/brand` (the 30-minute rule now decides only
-whether a new account is recorded as signed up), `/brand` is Your brand roadmap, and the menus are brand first (*My
+no page, a new account's included, now lands home on the brand roadmap at `/journey` (the 30-minute rule now decides only
+whether a new account is recorded as signed up), `/journey` is Your brand roadmap, and the menus are brand first (*My
 brand*, *Tools for X*, *Account*), the phone's bar Roadmap, Brand book, Coach and More. My brand's menu (#630) then named
 and ordered its places (Roadmap and Brand coach, then Brand Book, Discovery, Analysis, Calendar and Content
 ), and the phone's bar became Roadmap, Brand Book, Discovery, Analysis and More. My Channels (#676) then
@@ -150,7 +150,7 @@ scenarios are [565-brand-first-website.md](565-brand-first-website.md), and the 
 - When a person signs up and confirms their email
 - Then they land on the dashboard, as before, with nothing of the brand in the sidebar, the phone's bar or More, and
   no card; only the footer's Services column still links the public page about the service (#687)
-- And /brand answers 404, and nothing is recorded for them
+- And /journey answers 404, and nothing is recorded for them
 - Test: apps/web/e2e/my-brand-book.spec.ts
 
 ## S544-15 · security

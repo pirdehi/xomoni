@@ -27,10 +27,10 @@ export const ACCOUNT_PATHS = {
    * handler's redirect, so it is followed as a new page (a plain link), never prefetched.
    */
   home: '/auth/landing?from=sign-in',
-  /** Your journey, the brand book's home (`modules/brand`'s `BRAND_ROUTES.root`). */
-  journey: '/brand',
+  /** Your journey, the brand book's home (`modules/brand`'s `BRAND_ROUTES.journey`). */
+  journey: '/journey',
   account: '/account',
-  brandBook: '/brand/book',
+  brandBook: '/book',
   signOut: '/auth/signout',
 } as const;
 

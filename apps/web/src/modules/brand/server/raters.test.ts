@@ -74,13 +74,13 @@ describe('the person’s raters page (#619)', () => {
     expect(page).toMatchObject({ ok: true, data: { overview: OVERVIEW } });
     if (!page.ok) throw new Error('loaded');
     expect(page.data.now).toBeGreaterThanOrEqual(before);
-    expect(given.brand.requireViewer).toHaveBeenCalledWith('/brand/raters');
+    expect(given.brand.requireViewer).toHaveBeenCalledWith('/raters');
   });
 
   it('sends a person to the start page before consent', async () => {
     for (const profile of [null, { ...PROFILE, consentAt: null, consentVersion: null }]) {
       const given = deps(raterStore(), fakeBrandDeps({}, fakeBrandStore({ profile: () => Promise.resolve(profile) })));
-      expect(await redirectOf(ratersPageData(given))).toBe('/brand/start');
+      expect(await redirectOf(ratersPageData(given))).toBe('/start');
       expect(given.store.overview).not.toHaveBeenCalled();
     }
   });
@@ -131,17 +131,17 @@ describe('making and revoking links (#619)', () => {
 
   it('sends a person without consent to the start page', async () => {
     const given = deps(raterStore({ invite: () => Promise.reject(new RaterError('consent_required', 'consent')) }));
-    expect(await redirectOf(makeRaterLinksWork(form({ count: '1', shownName: 'Ada' }), given))).toBe('/brand/start');
+    expect(await redirectOf(makeRaterLinksWork(form({ count: '1', shownName: 'Ada' }), given))).toBe('/start');
   });
 
   it('needs a session', async () => {
     const signedOut = deps(
       raterStore(),
-      fakeBrandDeps({ requireViewer: () => Promise.reject(new NavigationThrow('/login?next=%2Fbrand%2Fraters')) }),
+      fakeBrandDeps({ requireViewer: () => Promise.reject(new NavigationThrow('/login?next=%2Fraters')) }),
     );
-    expect(await redirectOf(makeRaterLinksWork(form({}), signedOut))).toBe('/login?next=%2Fbrand%2Fraters');
-    expect(await redirectOf(revokeRaterLinkWork(LINK_ID, signedOut))).toBe('/login?next=%2Fbrand%2Fraters');
-    expect(await redirectOf(closeRaterRoundWork(signedOut))).toBe('/login?next=%2Fbrand%2Fraters');
+    expect(await redirectOf(makeRaterLinksWork(form({}), signedOut))).toBe('/login?next=%2Fraters');
+    expect(await redirectOf(revokeRaterLinkWork(LINK_ID, signedOut))).toBe('/login?next=%2Fraters');
+    expect(await redirectOf(closeRaterRoundWork(signedOut))).toBe('/login?next=%2Fraters');
     expect(signedOut.store.invite).not.toHaveBeenCalled();
     expect(signedOut.store.revoke).not.toHaveBeenCalled();
     expect(signedOut.store.closeRound).not.toHaveBeenCalled();

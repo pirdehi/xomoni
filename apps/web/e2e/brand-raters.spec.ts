@@ -23,7 +23,7 @@ import { hydrated } from './support/hydration';
 import { expect, test } from './support/test';
 
 // Other people's view, invited by link, with no account (#619, ADR-0061), against the local stack with the synthetic
-// rater form. The person makes links on /brand/raters; each rater opens theirs in a browser of their own, with no
+// rater form. The person makes links on /raters; each rater opens theirs in a browser of their own, with no
 // session, and answers on /rate/<token>. The person sees each link's state and how many answered, never what anyone
 // said.
 
@@ -129,10 +129,10 @@ test.describe('other people’s view (#619)', { tag: ['@task-619'] }, () => {
 
   test('S619-05 the tests page leads a new person to other people’s view', async ({ page }) => {
     await raterPerson(page, 'raters-entry');
-    await page.goto('/brand/tests');
+    await page.goto('/tests');
     const card = page.getByRole('region', { name: 'Other people’s view' });
     await (await hydrated(card.getByRole('link', { name: 'Invite people to share their view' }))).click();
-    await expect(page).toHaveURL(/\/brand\/raters$/);
+    await expect(page).toHaveURL(/\/raters$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Other people’s view' })).toBeVisible();
   });
 
@@ -275,7 +275,7 @@ test.describe('other people’s view (#619)', { tag: ['@task-619'] }, () => {
     await expect(notFoundText(off)).toBeVisible();
     await expect(off.getByRole('form')).toHaveCount(0);
     await brandBookOff(page.context());
-    await page.goto('/brand/raters');
+    await page.goto('/raters');
     await expect(notFoundText(page)).toBeVisible();
     await context.close();
   });
@@ -283,12 +283,12 @@ test.describe('other people’s view (#619)', { tag: ['@task-619'] }, () => {
   test('S619-15 when making links can’t reach the server, nothing is made and the page says so', async ({ page }) => {
     const { id } = await raterPerson(page, 'raters-offline');
     await openRaters(page);
-    await page.route('**/brand/raters', (route) =>
+    await page.route('**/raters', (route) =>
       route.request().method() === 'POST' ? route.abort('internetdisconnected') : route.continue(),
     );
     await makeLinksOnPage(page, 3);
     await expect(page.getByText(/Your links weren’t made: the connection failed/)).toBeVisible();
-    await page.unroute('**/brand/raters');
+    await page.unroute('**/raters');
     expect(await linksOf(id)).toEqual([]);
   });
 
@@ -334,14 +334,14 @@ test.describe('other people’s view (#619)', { tag: ['@task-619'] }, () => {
     const { id, client } = await raterPerson(page, 'raters-revoke-fails');
     await makeLinks(client, 1, ['Dee']);
     await openRaters(page);
-    await page.route('**/brand/raters', (route) =>
+    await page.route('**/raters', (route) =>
       route.request().method() === 'POST' ? route.abort('internetdisconnected') : route.continue(),
     );
     await (await hydrated(linkRow(page, 'Dee').getByRole('button', { name: 'Revoke Dee' }))).click();
     const dialog = page.getByRole('dialog', { name: 'Revoke this link?' });
     await dialog.getByRole('button', { name: 'Revoke the link' }).click();
     await expect(dialog.getByText(/The link wasn’t revoked/)).toBeVisible();
-    await page.unroute('**/brand/raters');
+    await page.unroute('**/raters');
     expect((await linksOf(id))[0]?.status).toBe('open');
   });
 
@@ -400,7 +400,7 @@ test.describe('other people’s view (#619)', { tag: ['@task-619'] }, () => {
     const { id, client } = await raterPerson(page, 'raters-bad-withdraw');
     const [link] = await makeLinks(client, 1);
     expect(await answerAsVisitor(link?.token ?? '', fixtureAnswers('Stays put'))).toBeNull();
-    await page.goto('/brand/raters');
+    await page.goto('/raters');
     const refused = await postRate(page, { action: 'withdraw', token: 'B'.repeat(43) });
     expect(refused.status()).toBe(404);
     const malformed = await postRate(page, { action: 'withdraw', token: 'short' });

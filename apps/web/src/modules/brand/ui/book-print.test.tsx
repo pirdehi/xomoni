@@ -66,7 +66,7 @@ describe('the brand book’s print view (#543)', () => {
   it('keeps its bar off paper', () => {
     render(<BookPrint book={MADE_BOOK} version={named()} />);
     expect(screen.getByRole('region', { name: 'Print your brand book' })).toHaveAttribute('data-print', 'hide');
-    expect(screen.getByRole('link', { name: 'Back to your brand book' })).toHaveAttribute('href', '/brand/book');
+    expect(screen.getByRole('link', { name: 'Back to your brand book' })).toHaveAttribute('href', '/book');
   });
 
   it('records the export, then opens the print dialog', async () => {

@@ -32,9 +32,9 @@ describe('the versions page (#543)', () => {
     expect(within(items[1] as HTMLElement).queryByText('Shown now')).not.toBeInTheDocument();
     expect(within(items[1] as HTMLElement).getByRole('link')).toHaveAttribute(
       'href',
-      `/brand/book/versions/${VERSIONS.generated}`,
+      `/book/versions/${VERSIONS.generated}`,
     );
-    expect(screen.getByRole('link', { name: 'Back to your brand book' })).toHaveAttribute('href', '/brand/book');
+    expect(screen.getByRole('link', { name: 'Back to your brand book' })).toHaveAttribute('href', '/book');
   });
 
   it('says when there are none', () => {
@@ -72,7 +72,7 @@ describe('one version (#543)', () => {
       within(await screen.findByRole('dialog', {}, OPENS)).getByRole('button', { name: 'Restore' }),
     );
     expect(restore).toHaveBeenCalledWith(VERSIONS.generated);
-    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/brand/book'), OPENS);
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/book'), OPENS);
     expect(router.refresh).toHaveBeenCalled();
   });
 

@@ -76,10 +76,10 @@ describe('HeaderAccount', () => {
   });
 
   it('leads Create your account where it is told, such as the brand book’s sign-up', () => {
-    render(<HeaderAccount signUpHref="/signup?next=%2Fbrand%2Fstart" />);
+    render(<HeaderAccount signUpHref="/signup?next=%2Fstart" />);
     act(() => session.emit(null));
     for (const name of ['Create your account', 'Create account'])
-      expect(screen.getByRole('link', { name })).toHaveAttribute('href', '/signup?next=%2Fbrand%2Fstart');
+      expect(screen.getByRole('link', { name })).toHaveAttribute('href', '/signup?next=%2Fstart');
   });
 
   it('never offers a signed-in person an account, or Sign in (#686)', () => {
@@ -155,7 +155,7 @@ describe('HeaderAccount', () => {
   });
 
   it('leaves the Dashboard button out on Your journey too, home with the brand book on (#736)', () => {
-    setLocation('/brand');
+    setLocation('/journey');
     render(<HeaderAccount />);
     signedIn('ada@example.com');
 

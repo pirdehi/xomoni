@@ -76,11 +76,11 @@ describe('Your journey’s map (#736)', () => {
     expect(map.note).toMatchObject({
       eyebrow: 'The start',
       title: 'Your goal and consent',
-      action: { label: 'Start your brand book', href: '/brand/start' },
+      action: { label: 'Start your brand book', href: '/start' },
       soon: null,
     });
     // Only the stop to do now leads anywhere yet.
-    expect(map.stops.map((stop) => stop.href)).toEqual(['/brand/start', ...Array<null>(10).fill(null)]);
+    expect(map.stops.map((stop) => stop.href)).toEqual(['/start', ...Array<null>(10).fill(null)]);
   });
 
   it('stands the traveller at the next stop, the first not done, once the goal is given', () => {
@@ -97,7 +97,7 @@ describe('Your journey’s map (#736)', () => {
     expect(map.position).toEqual({ at: 1, done: [0], progress: 0.25 });
     expect(map.note.eyebrow).toBe('Stop 1 of 10 · in progress');
     expect(map.note.text).toBe('3 of 12 answered. Pick up where you stopped: every answer is saved.');
-    expect(map.note.action?.href).toMatch(/^\/brand\/tests\/[0-9a-f-]+$/);
+    expect(map.note.action?.href).toMatch(/^\/tests\/[0-9a-f-]+$/);
     expect(map.stops[1]?.detail).toBe('3 of 12 answered');
   });
 
@@ -115,7 +115,7 @@ describe('Your journey’s map (#736)', () => {
     const map = mapOf('tested', ALL_TAKEN);
     expect(map.position).toEqual({ at: 5, done: [0, 1, 2, 3, 4], progress: null });
     expect(map.note).toMatchObject({ eyebrow: 'Stop 5 of 10', title: 'Interview with the brand AI' });
-    expect(map.note.action).toEqual({ label: 'Start your interview', href: '/brand/interview' });
+    expect(map.note.action).toEqual({ label: 'Start your interview', href: '/interview' });
   });
 
   it('seals the book and its two parts together, and rests the traveller at the 90-day plan once it is ready', () => {

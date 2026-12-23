@@ -249,7 +249,7 @@ function noteOf(
 
 /**
  * The cookie that keeps where the traveller was last seen, in this browser, so the server draws the start of the move
- * and nothing flashes: the position only, nothing about the person. First party, read on `/brand` only.
+ * and nothing flashes: the position only, nothing about the person. First party, read on `/journey` only.
  */
 export const JOURNEY_SEEN_COOKIE = 'xomoni_journey_seen';
 

@@ -10,7 +10,7 @@ import { BRAND_CONSENT_VERSION } from '../src/modules/brand/domain/start';
 
 // Privacy, terms and consent for brand data, and downloading and deleting it (docs/scenarios/547-brand-privacy.md,
 // #547, ADR-0050): the privacy policy's #brand-book section, the terms' clause, and *Your brand data* on /account,
-// shown only to someone with brand data. Each person's brand data is made as /brand/start makes it, with their own
+// shown only to someone with brand data. Each person's brand data is made as /start makes it, with their own
 // session: `brand_start` with the website's consent version, then an interview answer and a coach question. The
 // database is read with the local stack's service-role key only to check what is left after a deletion.
 

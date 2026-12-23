@@ -38,7 +38,7 @@ describe('Cloud’s page state (#698)', () => {
     const rows = store({ sealed: 'sealed-value', keyVersion: 1 });
     const page = deps(rows);
     expect(await myCloudPageState(page)).toEqual({ ok: true, connection: LIVE, userId: ANA, saved: true });
-    expect(page.requireViewer).toHaveBeenCalledWith('/brand/cloud');
+    expect(page.requireViewer).toHaveBeenCalledWith('/cloud');
     expect(rows.get).toHaveBeenCalledTimes(1);
     expect(rows.takeUnlock).not.toHaveBeenCalled();
     expect(rows.put).not.toHaveBeenCalled();
@@ -84,9 +84,9 @@ describe('Cloud’s page state (#698)', () => {
 
   it('sends a signed-out visitor to sign in and back, reading nothing', async () => {
     const page = deps(store(), {
-      requireViewer: vi.fn(() => Promise.reject(new NavigationThrow('/login?next=%2Fbrand%2Fcloud'))),
+      requireViewer: vi.fn(() => Promise.reject(new NavigationThrow('/login?next=%2Fcloud'))),
     });
-    expect(await redirectOf(myCloudPageState(page))).toBe('/login?next=%2Fbrand%2Fcloud');
+    expect(await redirectOf(myCloudPageState(page))).toBe('/login?next=%2Fcloud');
     expect(page.store).not.toHaveBeenCalled();
   });
 
@@ -99,7 +99,7 @@ describe('Cloud’s page state (#698)', () => {
   });
 
   it('comes back to Cloud after signing in, and uses the brand module’s checks by default', () => {
-    expect(MY_CLOUD_PATH).toBe('/brand/cloud');
+    expect(MY_CLOUD_PATH).toBe('/cloud');
     expect(Object.keys(myCloudPageDeps).sort()).toEqual(['active', 'connection', 'requireViewer', 'store']);
   });
 

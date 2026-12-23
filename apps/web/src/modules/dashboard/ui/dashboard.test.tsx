@@ -182,7 +182,7 @@ describe('Dashboard', () => {
   describe('the brand book (#544)', () => {
     const NOT_STARTED = {
       started: false,
-      next: { step: 'start' as const, label: 'Start your brand book', href: '/brand/start', note: 'Begin.' },
+      next: { step: 'start' as const, label: 'Start your brand book', href: '/start', note: 'Begin.' },
       testSet: 'four' as const,
     };
 
@@ -203,7 +203,7 @@ describe('Dashboard', () => {
       expect(sidebar).toHaveTextContent('My Channels');
       expect(sidebar).not.toHaveTextContent('Tools for X');
       const card = screen.getByRole('region', { name: 'Get your brand book' });
-      expect(within(card).getByRole('link', { name: 'Get your brand book' })).toHaveAttribute('href', '/brand');
+      expect(within(card).getByRole('link', { name: 'Get your brand book' })).toHaveAttribute('href', '/journey');
       // First on the page, before the bar that offers to connect Xomoni.
       const setup = screen.getByRole('region', { name: 'Connect Xomoni to see your account here' });
       expect(card.compareDocumentPosition(setup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -222,7 +222,7 @@ describe('Dashboard', () => {
       expect(screen.queryByRole('region', { name: /brand book/i })).not.toBeInTheDocument();
       expect(
         within(screen.getByRole('navigation', { name: 'Dashboard' })).getByRole('link', { name: 'Journey' }),
-      ).toHaveAttribute('href', '/brand');
+      ).toHaveAttribute('href', '/journey');
     });
 
     it('shows nothing of the brand book while it is off, as before', () => {

@@ -114,7 +114,7 @@ describe('getSessionState (#173)', () => {
     for (const next of [null, '', '/dashboard', '//evil.example', 'https://evil.example/', '/\\evil.example'])
       expect(await useCases.nextAfterSignIn(deps(), next), String(next)).toBe('/auth/landing?from=sign-in');
     expect(await useCases.nextAfterSignIn(deps(), '/dashboard/reach')).toBe('/dashboard/reach');
-    expect(await useCases.nextAfterSignIn(deps(), '/brand/tests')).toBe('/brand/tests');
+    expect(await useCases.nextAfterSignIn(deps(), '/tests')).toBe('/tests');
   });
 
   it('nextAfterSignUp goes through the landing, or the code page first when one is owed (#544)', async () => {

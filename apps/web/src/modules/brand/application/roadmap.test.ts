@@ -53,10 +53,10 @@ describe('loadRoadmap (#565)', () => {
     expect(store.session).toHaveBeenCalledWith(SESSIONS.second);
     expect(read.ok && read.value.roadmap.glance).toEqual({
       primary: { name: 'The Fox', description: 'Quick and curious.' },
-      archetypeAnalysis: `/brand/analyses/${ANALYSES.archetype}`,
-      visual: '/brand/book#section-visual',
-      plan: '/brand/book#section-plan-90',
-      book: '/brand/book',
+      archetypeAnalysis: `/analyses/${ANALYSES.archetype}`,
+      visual: '/book#section-visual',
+      plan: '/book#section-plan-90',
+      book: '/book',
     });
   });
 
@@ -90,7 +90,7 @@ describe('loadRoadmap (#565)', () => {
     const read = await loadRoadmap(store);
     expect(read.ok && read.value.incomplete).toBe(true);
     expect(read.ok && read.value.roadmap.glance?.primary).toBeNull();
-    expect(read.ok && read.value.roadmap.glance?.book).toBe('/brand/book');
+    expect(read.ok && read.value.roadmap.glance?.book).toBe('/book');
   });
 
   it('shows no archetype when the take isn’t the person’s (the store gives none)', async () => {
@@ -157,7 +157,7 @@ describe('loadRoadmap on the five tests (#635)', () => {
     });
     if (!read.ok) throw new Error('loaded');
     expect(read.value.roadmap.nowNumber).toBe(3);
-    expect(read.value.roadmap.now.href).toBe('/brand/interview');
+    expect(read.value.roadmap.now.href).toBe('/interview');
   });
 
   it('leaves the five out, and says so, when they can’t be read: the page still loads', async () => {

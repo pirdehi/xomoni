@@ -193,7 +193,7 @@ export function privateDocumentHeaders(): Header[] {
  * document's: a client-side navigation into the page keeps the policy of the page it came from, so links to it must
  * load it as a new document.
  */
-export const MY_CLOUD_PATHS = ['/brand/cloud'] as const;
+export const MY_CLOUD_PATHS = ['/cloud'] as const;
 
 /** Telegram's web transport: secure WebSockets to its `*.web.telegram.org` hosts, as its own web clients use. */
 export const TELEGRAM_WEB_SOCKETS = 'wss://*.web.telegram.org';

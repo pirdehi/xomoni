@@ -92,7 +92,7 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
     await expectRoadmap(page);
     const now = page.getByRole('region', { name: 'Start here' });
     await expect(now).toContainText('Step 1 of 7: Your goal and consent');
-    await expect(now.getByRole('link', { name: 'Start your brand book' })).toHaveAttribute('href', '/brand/start');
+    await expect(now.getByRole('link', { name: 'Start your brand book' })).toHaveAttribute('href', '/start');
     await expect(page.locator('main [data-appearance="primary"]')).toHaveCount(1);
     await expect(steps(page)).toHaveCount(8);
     await expect(steps(page).nth(0)).toHaveAttribute('aria-current', 'step');
@@ -115,24 +115,24 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
     await expect(tests(page).nth(0)).toContainText(/^ArchetypesDone on /);
     await expect(tests(page).nth(0).getByRole('link', { name: 'See results of Archetypes' })).toHaveAttribute(
       'href',
-      `/brand/tests/${done}/results`,
+      `/tests/${done}/results`,
     );
     await expect(step(page, 'Five tests').getByRole('button', { name: /^Retake/ })).toHaveCount(0);
     await expect(tests(page).nth(1)).toContainText(/In progress: 2 of \d+ answered/);
     await expect(tests(page).nth(1).getByRole('link', { name: 'Continue Personality (Big Five)' })).toHaveAttribute(
       'href',
-      `/brand/tests/${open}`,
+      `/tests/${open}`,
     );
     const now = page.getByRole('region', { name: 'Your next step' });
     await expect(now).toContainText('Step 2 of 7: Five tests');
     await now.getByRole('link', { name: 'Continue your tests' }).click();
-    await expect(page).toHaveURL(/\/brand\/tests\/v2$/);
+    await expect(page).toHaveURL(/\/tests\/v2$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Before your five tests' })).toBeVisible();
   });
 
   test('S565-03 once the book is ready, home shows the brand at a glance and what comes next', async ({ page }) => {
     await bookPerson(page, 'roadmap-ready');
-    await page.goto('/brand');
+    await page.goto('/journey');
     await expectRoadmap(page);
     await expect(
       page.getByText('Your brand book is ready. Here is your brand at a glance, and what comes next.'),
@@ -140,7 +140,7 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
     // #566's card, first: the primary archetype from the archetype test, and the way to the book.
     const glance = page.getByRole('region', { name: 'Your brand at a glance' });
     await expect(glance).toContainText(/Primary archetypeThe Fixture (Owl|Fox|Elk)/);
-    await expect(glance.getByRole('link', { name: 'Open your brand book' })).toHaveAttribute('href', '/brand/book');
+    await expect(glance.getByRole('link', { name: 'Open your brand book' })).toHaveAttribute('href', '/book');
     const next = page.getByRole('region', { name: 'What comes next' });
     expect(
       await glance.evaluate((card, after) => !!(card.compareDocumentPosition(after) & 4), await next.elementHandle()),
@@ -155,9 +155,9 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
     await expect(page.getByText('7 of 7 steps done')).toBeVisible();
     await expect(
       step(page, 'Your goals and 90-day plan').getByRole('link', { name: 'See your 90-day plan' }),
-    ).toHaveAttribute('href', '/brand/book#section-plan-90');
+    ).toHaveAttribute('href', '/book#section-plan-90');
     await step(page, 'Your visual identity').getByRole('link', { name: 'See your visual identity' }).click();
-    await expect(page).toHaveURL(/\/brand\/book#section-visual$/);
+    await expect(page).toHaveURL(/\/book#section-visual$/);
     await expect(page.locator('#section-visual')).toBeVisible();
   });
 
@@ -165,7 +165,7 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
     page,
   }) => {
     await existingAccount(page, 'roadmap-menu');
-    await page.goto('/brand');
+    await page.goto('/journey');
     await expectRoadmap(page);
     // My brand and My Channels head their groups as buttons that fold them (founder, 2026-12-13); Account's is a
     // heading.
@@ -213,14 +213,14 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
     page,
   }) => {
     await analysedPerson(page, 'roadmap-analysed');
-    await page.goto('/brand');
+    await page.goto('/journey');
     const analyses = step(page, 'Your analyses')
       .getByRole('list', { name: 'Your three analyses' })
       .getByRole('listitem');
     await expect(analyses).toHaveCount(3);
     for (const [index, name] of ['Archetype', 'Personality', 'Professional'].entries()) {
       await expect(analyses.nth(index)).toContainText(`${name} analysisMade`);
-      await expect(analyses.nth(index).getByRole('link')).toHaveAttribute('href', /^\/brand\/analyses\/[0-9a-f-]{36}$/);
+      await expect(analyses.nth(index).getByRole('link')).toHaveAttribute('href', /^\/analyses\/[0-9a-f-]{36}$/);
     }
     await expect(step(page, 'Your 20-section brand book')).toHaveAttribute('aria-current', 'step');
     for (const title of ['Your visual identity', 'Your goals and 90-day plan']) {
@@ -231,7 +231,7 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
       .getByRole('region', { name: 'Your next step' })
       .getByRole('link', { name: 'Make your brand book' })
       .click();
-    await expect(page).toHaveURL(/\/brand\/book$/);
+    await expect(page).toHaveURL(/\/book$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Your brand book' })).toBeVisible();
   });
 
@@ -264,7 +264,7 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
     await expectRoadmap(page);
     await expect(steps(page).nth(0)).toHaveAttribute('aria-current', 'step');
     const now = page.getByRole('region', { name: 'Your next step' });
-    await expect(now.getByRole('link', { name: 'Review and agree again' })).toHaveAttribute('href', '/brand/start');
+    await expect(now.getByRole('link', { name: 'Review and agree again' })).toHaveAttribute('href', '/start');
     await expect(tests(page)).toHaveCount(4);
     for (let index = 0; index < 4; index++) await expect(tests(page).nth(index)).toContainText('Done on');
     await expect(step(page, 'Five tests').getByRole('button', { name: /^Retake/ })).toHaveCount(0);
@@ -274,9 +274,9 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
     page,
   }) => {
     await existingAccount(page, 'roadmap-404');
-    for (const path of ['/brand/roadmap', '/brand/overview', '/dashboard/roadmap', '/dashboard/my-brand']) {
+    for (const path of ['/journey/roadmap', '/journey/overview', '/dashboard/roadmap', '/dashboard/my-brand']) {
       const response = await page.goto(path);
-      expect(response?.status(), path).toBe(path.startsWith('/brand') ? 404 : 200);
+      expect(response?.status(), path).toBe(path.startsWith('/journey') ? 404 : 200);
       await expect(page.getByText('This page could not be found.'), path).toBeVisible();
     }
   });
@@ -308,7 +308,7 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
     await context.addCookies([{ name: 'sb-127-auth-token', value: 'base64-not-a-session', url: baseURL ?? '' }]);
     const response = await page.goto('/auth/landing');
     expect(response?.status()).toBe(200);
-    await expect(page).toHaveURL(/\/login\?next=%2F(dashboard|brand)$/);
+    await expect(page).toHaveURL(/\/login\?next=%2F(dashboard|journey)$/);
     await expect(page.getByRole('textbox', { name: 'Email', exact: true })).toBeVisible();
   });
 
@@ -322,14 +322,14 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
       .getByRole('region', { name: 'Your next step' })
       .getByRole('link', { name: 'Continue your tests' });
     const href = await link.getAttribute('href');
-    expect(href).toBe('/brand/tests/v2');
+    expect(href).toBe('/tests/v2');
     await context.clearCookies();
     await page.goto(href ?? '');
-    await expect(page).toHaveURL(/\/login\?next=%2Fbrand%2Ftests%2Fv2$/);
+    await expect(page).toHaveURL(/\/login\?next=%2Ftests%2Fv2$/);
     await page.getByRole('textbox', { name: 'Email', exact: true }).fill(email);
     await passwordInput(page).fill(PASSWORD);
     await submit(page, 'Sign in');
-    await expect(page).toHaveURL(/\/brand\/tests\/v2$/);
+    await expect(page).toHaveURL(/\/tests\/v2$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Before your five tests' })).toBeVisible();
   });
 
@@ -337,8 +337,8 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
     page,
   }) => {
     const { email, id } = await freshAccount('visitor');
-    await page.goto('/brand');
-    await expect(page).toHaveURL(/\/login\?next=%2Fbrand$/);
+    await page.goto('/journey');
+    await expect(page).toHaveURL(/\/login\?next=%2Fjourney$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Your journey' })).toHaveCount(0);
     await page.getByRole('textbox', { name: 'Email', exact: true }).fill(email);
     await passwordInput(page).fill(PASSWORD);
@@ -361,7 +361,7 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
     await expect(bob.getByRole('region', { name: 'Start here' })).toBeVisible();
     await expect(fiveTests(bob).nth(0)).toContainText('PersonalityNot started');
     await expect(tests(bob)).toHaveCount(0);
-    await bob.goto(`/brand/tests/${ada.done}/results`);
+    await bob.goto(`/tests/${ada.done}/results`);
     await expect(bob.getByText('This page could not be found.')).toBeVisible();
     await other.close();
     await expect(tests(page).nth(0)).toContainText('Done on');
@@ -401,7 +401,7 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(phoneBar(page).getByRole('link')).toHaveText(['Overview', 'Insights', 'Comments']);
     await page.setViewportSize({ width: 1280, height: 720 });
-    const response = await page.goto('/brand');
+    const response = await page.goto('/journey');
     expect(response?.status()).toBe(404);
   });
 
@@ -441,7 +441,7 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
     await expectRoadmap(page);
     const archetypes = tests(page).nth(0);
     await archetypes.getByRole('link', { name: 'See results of Archetypes' }).click();
-    await expect(page).toHaveURL(/\/brand\/tests\/[0-9a-f-]{36}\/results$/);
+    await expect(page).toHaveURL(/\/tests\/[0-9a-f-]{36}\/results$/);
     const retake = `Retake ${FIXTURE_TESTS.archetypes}`;
     await (await hydrated(page.getByRole('button', { name: retake }))).click();
     const dialog = page.getByRole('dialog', { name: `${retake}?` });
@@ -458,7 +458,7 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
       .getByRole('dialog', { name: `${retake}?` })
       .getByRole('button', { name: 'Retake the test' })
       .click();
-    await expect(page).toHaveURL(/\/brand\/tests\/[0-9a-f-]{36}$/);
+    await expect(page).toHaveURL(/\/tests\/[0-9a-f-]{36}$/);
     expect(await sessionsOf(id)).toBe(3);
   });
 
@@ -546,9 +546,9 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
       for (const group of ['My brand', 'My Channels', 'Account']) await expect(menu).toContainText(group);
       await expectTouchTargets(page.getByRole('menuitem'));
       await page.getByRole('menuitem', { name: /^Calendar/ }).tap();
-      await expect(page).toHaveURL(/\/brand\/calendar$/);
+      await expect(page).toHaveURL(/\/calendar$/);
       expect(await overflow(page)).toBeLessThanOrEqual(0);
-      for (const path of ['/dashboard', '/dashboard/audience', `/brand/tests/${open}`, '/brand/content', '/brand']) {
+      for (const path of ['/dashboard', '/dashboard/audience', `/tests/${open}`, '/content', '/journey']) {
         await page.goto(path);
         await expect(page.getByRole('heading', { level: 1 }), path).toBeVisible();
         expect(await overflow(page), path).toBeLessThanOrEqual(0);
@@ -564,7 +564,7 @@ test.describe('Your brand roadmap, the brand-first website (#565)', { tag: ['@ta
     await expectRoadmap(page);
     await expect(tests(page).nth(1)).toContainText('In progress');
     const second = await context.newPage();
-    await second.goto('/brand');
+    await second.goto('/journey');
     await expect(tests(second).nth(1)).toContainText('In progress');
     // The Big Five finished elsewhere: every statement answered, then finished.
     const session = (await client.rpc('brand_test_session', { session_id: open })).data as {

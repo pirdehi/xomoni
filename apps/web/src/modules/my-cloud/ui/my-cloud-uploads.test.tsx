@@ -463,7 +463,7 @@ describe('leaving by a link while files are on their way (#701)', () => {
 
   beforeEach(() => {
     before = window.location.href;
-    window.history.replaceState(null, '', '/brand/cloud');
+    window.history.replaceState(null, '', '/cloud');
     away = document.createElement('div');
     document.body.append(away);
   });
@@ -518,10 +518,10 @@ describe('leaving by a link while files are on their way (#701)', () => {
     const tree = (list: readonly UploadItem[]) => (
       <>
         <nav aria-label="Dashboard">
-          <a href="/brand" onClick={follow}>
+          <a href="/journey" onClick={follow}>
             Journey
           </a>
-          <a href="/brand/coach" target="_blank" onClick={follow}>
+          <a href="/coach" target="_blank" onClick={follow}>
             Brand coach
           </a>
         </nav>
@@ -541,17 +541,17 @@ describe('leaving by a link while files are on their way (#701)', () => {
   const roadmap = () => screen.getByRole('link', { name: 'Journey' });
 
   it('finds the page of the site a plain click on a link would show, from the link or from inside it', () => {
-    const link = linkTo('/brand/coach');
+    const link = linkTo('/coach');
     const icon = document.createElement('span');
     link.append(icon);
-    expect(linkAway(clickOn(link), window.location)?.href).toBe(`${window.location.origin}/brand/coach`);
-    expect(linkAway(clickOn(icon), window.location)?.pathname).toBe('/brand/coach');
-    expect(linkAway(clickOn(linkTo('/brand/cloud?folder=2')), window.location)?.search).toBe('?folder=2');
-    expect(linkAway(clickOn(linkTo('/brand', { target: '_self' })), window.location)?.pathname).toBe('/brand');
+    expect(linkAway(clickOn(link), window.location)?.href).toBe(`${window.location.origin}/coach`);
+    expect(linkAway(clickOn(icon), window.location)?.pathname).toBe('/coach');
+    expect(linkAway(clickOn(linkTo('/cloud?folder=2')), window.location)?.search).toBe('?folder=2');
+    expect(linkAway(clickOn(linkTo('/journey', { target: '_self' })), window.location)?.pathname).toBe('/journey');
   });
 
   it('finds none for a click with a key held, with another button, or taken already: they lose nothing here', () => {
-    const link = linkTo('/brand');
+    const link = linkTo('/journey');
     for (const changes of [
       { ctrlKey: true },
       { metaKey: true },
@@ -565,12 +565,12 @@ describe('leaving by a link while files are on their way (#701)', () => {
 
   it('finds none for a link to a new tab, a download, another site, this page or a place on it, or no link', () => {
     for (const link of [
-      linkTo('/brand', { target: '_blank' }),
-      linkTo('/brand', { target: 'other' }),
-      linkTo('/brand/report.pdf', { download: '' }),
+      linkTo('/journey', { target: '_blank' }),
+      linkTo('/journey', { target: 'other' }),
+      linkTo('/report.pdf', { download: '' }),
       linkTo('https://telegram.org/'),
-      linkTo('/brand/cloud'),
-      linkTo('/brand/cloud#files'),
+      linkTo('/cloud'),
+      linkTo('/cloud#files'),
       linkTo('#main'),
     ])
       expect(linkAway(clickOn(link), window.location), link.outerHTML).toBeNull();
@@ -590,7 +590,7 @@ describe('leaving by a link while files are on their way (#701)', () => {
     expect(followed).toEqual([]);
     // A plain link, which the browser would follow itself, stays too.
     const plain = away.appendChild(document.createElement('a'));
-    plain.setAttribute('href', '/brand/analyses');
+    plain.setAttribute('href', '/analyses');
     expect(fireEvent.click(plain)).toBe(false);
     expect(ask).toHaveBeenCalledTimes(2);
   });
@@ -601,7 +601,7 @@ describe('leaving by a link while files are on their way (#701)', () => {
     const { followed } = dashboardWith([item(1, { kind: 'waiting' })]);
     fireEvent.click(roadmap());
     expect(ask).toHaveBeenCalledOnce();
-    expect(followed).toEqual(['/brand']);
+    expect(followed).toEqual(['/journey']);
     expect(unloadAsks()).toBe(false);
     vi.advanceTimersByTime(1_000);
     expect(unloadAsks()).toBe(true);
@@ -615,7 +615,7 @@ describe('leaving by a link while files are on their way (#701)', () => {
     fireEvent.click(roadmap(), { shiftKey: true });
     fireEvent.click(screen.getByRole('link', { name: 'Brand coach' }));
     expect(ask).not.toHaveBeenCalled();
-    expect(followed).toEqual(['/brand', '/brand', '/brand', '/brand/coach']);
+    expect(followed).toEqual(['/journey', '/journey', '/journey', '/coach']);
   });
 
   it('asks only while a file is sent or waits, and no more once the page is gone', () => {
@@ -629,10 +629,10 @@ describe('leaving by a link while files are on their way (#701)', () => {
     dashboard.show([item(3, { kind: 'failed', failure: { kind: 'network' } })]);
     fireEvent.click(roadmap());
     expect(ask).toHaveBeenCalledOnce();
-    expect(dashboard.followed).toEqual(['/brand', '/brand']);
+    expect(dashboard.followed).toEqual(['/journey', '/journey']);
     dashboard.show([item(4, { kind: 'waiting' })]);
     dashboard.view.unmount();
-    fireEvent.click(linkTo('/brand'));
+    fireEvent.click(linkTo('/journey'));
     expect(ask).toHaveBeenCalledOnce();
   });
 });

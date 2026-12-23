@@ -58,10 +58,7 @@ describe('ResultsV2View (#621)', () => {
     expect(screen.getByText(advanced.report.lead)).toBeInTheDocument();
     for (const section of advanced.report.sections)
       expect(screen.getByRole('heading', { level: 2, name: section.title })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Back to the test' })).toHaveAttribute(
-      'href',
-      '/brand/tests/v2/personality',
-    );
+    expect(screen.getByRole('link', { name: 'Back to the test' })).toHaveAttribute('href', '/tests/v2/personality');
   });
 
   it('phrases the population comparison exactly, with the group picked', () => {
@@ -198,7 +195,7 @@ describe('NoResultsYet (#621)', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Your values: your results' })).toBeInTheDocument();
     expect(screen.getByText('Your results show here once you finish the basic level.')).toBeInTheDocument();
     const link = screen.getByRole('link', { name: 'Go to the test' });
-    expect(link).toHaveAttribute('href', '/brand/tests/v2/values-why');
+    expect(link).toHaveAttribute('href', '/tests/v2/values-why');
     expect(link).toHaveAttribute('data-appearance', 'primary');
     expect(screen.getByRole('region', { name: V2_WORDS.sourcesTitle })).toBeInTheDocument();
   });

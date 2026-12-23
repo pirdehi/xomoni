@@ -146,17 +146,17 @@ describe('the sign-in windows (#605, ADR-0059)', () => {
     });
 
     it('starts Google’s sign-in from the sign-up too: the same button makes the account', async () => {
-      setLocation('/signup', 'next=/brand/start');
+      setLocation('/signup', 'next=/start');
       startGoogle.mockResolvedValue({ ok: false, code: 'unknown' });
       const { container } = render(<SignUpWindow modal />);
 
       await userEvent.click(await win(container).findByRole('button', { name: 'Sign up with Google' }));
 
-      expect(startGoogle).toHaveBeenCalledWith('/brand/start');
+      expect(startGoogle).toHaveBeenCalledWith('/start');
     });
 
     it('is the page’s h1 on a page of its own, and an h2 in the dialog, where the sign-in takes its place', () => {
-      setLocation('/signup', 'next=/brand/start');
+      setLocation('/signup', 'next=/start');
       const page = render(<SignUpWindow />);
       expect(win(page.container).getByRole('heading', { level: 1, name: 'Create your Xomoni account' })).toBeVisible();
       expect(win(page.container).getByRole('link', { name: 'Sign in' })).toHaveAttribute('data-nav', 'reload');
@@ -167,7 +167,7 @@ describe('the sign-in windows (#605, ADR-0059)', () => {
         win(dialog.container).getByRole('heading', { level: 2, name: 'Create your Xomoni account' }),
       ).toBeVisible();
       const signIn = win(dialog.container).getByRole('link', { name: 'Sign in' });
-      expect(signIn).toHaveAttribute('href', '/login?next=%2Fbrand%2Fstart');
+      expect(signIn).toHaveAttribute('href', '/login?next=%2Fstart');
       expect(signIn).toHaveAttribute('data-nav', 'replace');
     });
   });

@@ -193,13 +193,13 @@ Playwright's Chromium is needed once: `npx playwright install chromium` in `apps
 Which spec files a change would run on a pull request, and why, with the parts CI would make; one CI shard's files; and the record of durations they are split by:
 
 ```bash
-GITHUB_EVENT_NAME=pull_request node tooling/ci-changes.mjs --files apps/web/src/app/brand/book/page.tsx,apps/web/e2e/support/brand.ts
+GITHUB_EVENT_NAME=pull_request node tooling/ci-changes.mjs --files 'apps/web/src/app/(brand)/book/page.tsx,apps/web/e2e/support/brand.ts'
 node tooling/e2e-shard.mjs website 8                     # every part of eight on main, with its estimated time
 node tooling/e2e-shard.mjs website 3/8                   # the files main's website-3 runs
 gh run view <run-id> --log | node tooling/e2e-durations.mjs   # refresh the record from a run on main; commit tooling/e2e-durations.json
 ```
 
-So that a pull request runs your spec file when it should, name the pages it visits as strings, templates or `toHaveURL` patterns (`page.goto('/brand/book')`, `` `/brand/tests/${id}` ``, `toHaveURL(/\/welcome$/)`), in the file or in a helper or module it imports: a spec file that names none runs for every change to the site, and one that reaches a page only by clicking a link waits for `main`'s run to be tested against a change to that page. The record keeps the seconds of the tests tagged `@alone` apart (`website-alone`): those count three times, once for each worker they keep idle (#651). A new spec file counts at the median until the record has it. Refresh the record when the shards drift apart (a part's *Browser tests* step much longer than the others), or when you change their number in `tooling/ci-changes-lib.mjs`.
+So that a pull request runs your spec file when it should, name the pages it visits as strings, templates or `toHaveURL` patterns (`page.goto('/book')`, `` `/tests/${id}` ``, `toHaveURL(/\/welcome$/)`), in the file or in a helper or module it imports: a spec file that names none runs for every change to the site, and one that reaches a page only by clicking a link waits for `main`'s run to be tested against a change to that page. The record keeps the seconds of the tests tagged `@alone` apart (`website-alone`): those count three times, once for each worker they keep idle (#651). A new spec file counts at the median until the record has it. Refresh the record when the shards drift apart (a part's *Browser tests* step much longer than the others), or when you change their number in `tooling/ci-changes-lib.mjs`.
 
 Coverage reports are written to `coverage/` in each workspace (`index.html`).
 

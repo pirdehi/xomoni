@@ -3,8 +3,8 @@ import 'server-only';
 // sits behind the brand book's own switch (`BRAND_BOOK`, flag.ts): nothing of it shows while the brand book is off for
 // the person. The four first tests keep working whatever it says, until #621 moves the brand book to the five.
 //
-// - `on`: the five tests at /brand/tests/v2, linked from /brand/tests, each answer saved in the database.
-// - `sample`: only the synthetic sample at /brand/tests/v2/sample, which saves nothing, for the founder's review.
+// - `on`: the five tests at /tests/v2, linked from /tests, each answer saved in the database.
+// - `sample`: only the synthetic sample at /tests/v2/sample, which saves nothing, for the founder's review.
 // - `off`, or anything else: neither. Unset on a Vercel preview deployment (`VERCEL_ENV=preview`), it is `sample`, so
 //   a branch's preview shows the pages without a database that has the new tests; production stays `off` until set.
 //

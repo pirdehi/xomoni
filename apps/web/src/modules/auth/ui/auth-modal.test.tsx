@@ -43,7 +43,7 @@ describe('AuthModal, the sign-in window over a page (#605, ADR-0059)', () => {
     },
   );
 
-  it.each(['/', '/reset-password', '/auth/confirm', '/brand', '/product/login'])(
+  it.each(['/', '/reset-password', '/auth/confirm', '/journey', '/product/login'])(
     'is not there at %s, where the slot only remembers the window',
     (path) => {
       setLocation(path);

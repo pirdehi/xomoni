@@ -1,5 +1,5 @@
 'use client';
-// /brand/start (#541): the person's goal, role and career stage, that they are 18 or over, and their consent, with a
+// /start (#541): the person's goal, role and career stage, that they are 18 or over, and their consent, with a
 // summary of what is stored, who can see it, the AI processor, and deleting and downloading it (ADR-0050, ADR-0052).
 // Checked here first, so a wrong field says so at once; the server checks it all again and records the consent's
 // version.

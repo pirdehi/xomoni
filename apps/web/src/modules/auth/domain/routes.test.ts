@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BRAND_PAGE_PREFIXES,
   LANDING_FROM_SIGN_IN,
   afterSignInPath,
   isConsolePage,
@@ -59,11 +60,23 @@ describe('route policy', () => {
   });
 
   it('protects the brand book’s pages, whose visitors sign in on the site’s own page (#541)', () => {
-    expect(requiresSession('/brand')).toBe(true);
-    expect(requiresSession('/brand/start')).toBe(true);
-    expect(requiresSession('/brand/tests/s1/results')).toBe(true);
+    expect(requiresSession('/journey')).toBe(true);
+    expect(requiresSession('/start')).toBe(true);
+    expect(requiresSession('/tests/s1/results')).toBe(true);
     expect(requiresSession('/brands')).toBe(false);
-    expect(signInPathFor('/brand/start')).toBe('/login');
+    expect(signInPathFor('/start')).toBe('/login');
+  });
+
+  it('protects every brand page at the site’s top level, and only those addresses (#765)', () => {
+    for (const prefix of BRAND_PAGE_PREFIXES) {
+      expect(requiresSession(prefix), prefix).toBe(true);
+      expect(requiresSession(`${prefix}/x`), prefix).toBe(true);
+      expect(requiresSession(`${prefix}s`), `${prefix}s`).toBe(false);
+    }
+    expect(requiresSession('/cloud')).toBe(true);
+    expect(requiresSession('/channels/linkedin')).toBe(true);
+    expect(requiresSession('/rate/abc')).toBe(false);
+    expect(requiresSession('/pricing')).toBe(false);
   });
 
   it('lets anyone open the console’s own sign-in page, signed in or not (#516)', () => {
@@ -211,7 +224,7 @@ describe('afterSignInPath and isLandingPath (#565)', () => {
   it('goes to a same-site page the sign-in asked for, skipping the landing', () => {
     expect(afterSignInPath('/account')).toBe('/account');
     expect(afterSignInPath('/dashboard/reach?period=7d')).toBe('/dashboard/reach?period=7d');
-    expect(afterSignInPath('/brand/tests')).toBe('/brand/tests');
+    expect(afterSignInPath('/tests')).toBe('/tests');
   });
 
   it.each([null, undefined, '', '/dashboard', 'https://evil.example', '//evil.example', '/\\evil.example'])(

@@ -142,7 +142,7 @@ test.describe('the sign-in window (#605)', { tag: '@task-605' }, () => {
     await openSignIn(page);
     await signInThere(page, address, PASSWORD);
 
-    await expect(page).toHaveURL(/\/(brand|dashboard)$/);
+    await expect(page).toHaveURL(/\/(journey|dashboard)$/);
     await expect(dialog(page)).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^Account menu for / })).toBeVisible();
   });
@@ -292,7 +292,7 @@ test.describe('the sign-in window (#605)', { tag: '@task-605' }, () => {
 
     await page.unroute('**/auth/v1/token**');
     await submit(page, 'Sign in');
-    await expect(page).toHaveURL(/\/(brand|dashboard)$/);
+    await expect(page).toHaveURL(/\/(journey|dashboard)$/);
   });
 
   test('S605-14 too many attempts are told to wait, in the window', async ({ page }) => {
@@ -349,7 +349,7 @@ test.describe('the sign-in window (#605)', { tag: '@task-605' }, () => {
     await email(main).fill(address);
     await passwordInput(page).fill(PASSWORD);
     await submit(page, 'Sign in');
-    await expect(page).toHaveURL(/^http:\/\/localhost:3000\/(brand|dashboard)$/);
+    await expect(page).toHaveURL(/^http:\/\/localhost:3000\/(journey|dashboard)$/);
   });
 
   test('S605-18 the window asks only xomoni.com, Supabase and Cloudflare, and the password never reaches the address', async ({
@@ -388,13 +388,13 @@ test.describe('the sign-in window (#605)', { tag: '@task-605' }, () => {
     const address = await account('window-known');
     await openSignIn(page);
     await signInThere(page, address, PASSWORD);
-    await expect(page).toHaveURL(/\/(brand|dashboard)$/);
+    await expect(page).toHaveURL(/\/(journey|dashboard)$/);
 
     await page.goto('/');
     // The home page's closing section still offers Sign in; the header shows the account.
     await page.locator('main').getByRole('link', { name: 'Sign in', exact: true }).last().click();
     // The proxy answers the window's address with their own pages; a first visit to one takes a moment to build.
-    await expect(page).toHaveURL(/\/(brand|dashboard)$/, { timeout: 45_000 });
+    await expect(page).toHaveURL(/\/(journey|dashboard)$/, { timeout: 45_000 });
     await expect(dialog(page)).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Sign in to Xomoni' })).toHaveCount(0);
   });
@@ -660,7 +660,7 @@ test.describe('the sign-in window (#605)', { tag: '@task-605' }, () => {
       await expect(signIn).toBeEnabled({ timeout: 30_000 });
       await signIn.scrollIntoViewIfNeeded();
       await signIn.tap();
-      await expect(page).toHaveURL(/\/(brand|dashboard)$/, { timeout: 45_000 });
+      await expect(page).toHaveURL(/\/(journey|dashboard)$/, { timeout: 45_000 });
       await expect(dialog(page)).toHaveCount(0);
     });
   });
@@ -699,7 +699,7 @@ test.describe('the sign-in window (#605)', { tag: '@task-605' }, () => {
     await email(main).fill(address);
     await passwordInput(page).fill(PASSWORD);
     await submit(page, 'Sign in');
-    await expect(page).toHaveURL(/\/(brand|dashboard)$/);
+    await expect(page).toHaveURL(/\/(journey|dashboard)$/);
     await page.reload();
     await expect(page.getByRole('button', { name: /^Account menu for / })).toBeVisible();
   });

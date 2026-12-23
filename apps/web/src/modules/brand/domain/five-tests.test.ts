@@ -70,13 +70,13 @@ describe('the five tests on the journey (#635)', () => {
       ['archetype-shadow', 'in_progress', 'advanced', 'basic'],
       ['brand-perception', 'done', 'advanced', 'advanced'],
     ]);
-    expect(tests.map((test) => test.href)).toEqual(TEST_KEYS.map((key) => `/brand/tests/v2/${key}`));
+    expect(tests.map((test) => test.href)).toEqual(TEST_KEYS.map((key) => `/tests/v2/${key}`));
     expect(tests.map((test) => test.results)).toEqual([
       null,
       null,
-      '/brand/tests/v2/strengths-career/results',
-      '/brand/tests/v2/archetype-shadow/results',
-      '/brand/tests/v2/brand-perception/results',
+      '/tests/v2/strengths-career/results',
+      '/tests/v2/archetype-shadow/results',
+      '/tests/v2/brand-perception/results',
     ]);
     expect(tests[0]?.progress).toBeNull();
     // As the test's own page counts it: an optional choice left empty counts as done.
@@ -105,10 +105,10 @@ describe('the five tests on the journey (#635)', () => {
   });
 
   it('points to the sample of the pages and of each test’s results, which save nothing', () => {
-    expect(sampleResultsPath('values-why')).toBe('/brand/tests/v2/sample/results?test=values-why&level=basic');
+    expect(sampleResultsPath('values-why')).toBe('/tests/v2/sample/results?test=values-why&level=basic');
     const sample = roadmapSampleV2();
-    expect(sample.href).toBe('/brand/tests/v2/sample');
+    expect(sample.href).toBe('/tests/v2/sample');
     expect(sample.tests.map((test) => test.key)).toEqual([...TEST_KEYS]);
-    expect(sample.tests.every((test) => test.results.startsWith('/brand/tests/v2/sample/results?test='))).toBe(true);
+    expect(sample.tests.every((test) => test.results.startsWith('/tests/v2/sample/results?test='))).toBe(true);
   });
 });

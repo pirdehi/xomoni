@@ -283,11 +283,11 @@ describe('SiteHeader (#687)', () => {
 
     it('leads Create your account to the hero’s sign-up, such as the brand book’s, and never to another action', async () => {
       const { unmount } = render(
-        <SiteHeader hero={{ action: { label: 'Get your brand book', href: '/signup?next=%2Fbrand%2Fstart' } }} />,
+        <SiteHeader hero={{ action: { label: 'Get your brand book', href: '/signup?next=%2Fstart' } }} />,
       );
       expect(await within(banner()).findByRole('link', { name: 'Create your account' })).toHaveAttribute(
         'href',
-        '/signup?next=%2Fbrand%2Fstart',
+        '/signup?next=%2Fstart',
       );
       unmount();
       // Footprint's way in is the extension, which isn't the header's to offer.

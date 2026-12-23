@@ -110,10 +110,7 @@ test.describe('the five tests’ pages (#617)', { tag: ['@task-617'] }, () => {
     await expect(done).toBeVisible();
     await expect(done).toContainText('4 more questions');
     await expect(done.getByRole('button', { name: 'Continue to advanced' })).toBeEnabled();
-    await expect(done.getByRole('link', { name: V2_TESTS.values })).toHaveAttribute(
-      'href',
-      '/brand/tests/v2/values-why',
-    );
+    await expect(done.getByRole('link', { name: V2_TESTS.values })).toHaveAttribute('href', '/tests/v2/values-why');
     await expect(page.getByRole('main')).not.toContainText(/[$€£]|Available with|locked/i);
     const sources = page.getByRole('region', { name: 'Scientific and research sources' });
     const link = sources.getByRole('link').first();
@@ -270,8 +267,8 @@ test.describe('the five tests’ pages (#617)', { tag: ['@task-617'] }, () => {
     await seedBrandStage(userId, 'started');
     // And to the five tests' own consent (#622), which a test's page asks for on the overview otherwise.
     await giveV2Consent(userId, 'tests');
-    await page.goto('/brand/tests/v2/personality');
-    await expect(page).toHaveURL(/\/login\?next=%2Fbrand%2Ftests%2Fv2%2Fpersonality$/);
+    await page.goto('/tests/v2/personality');
+    await expect(page).toHaveURL(/\/login\?next=%2Ftests%2Fv2%2Fpersonality$/);
     const refused = await postV2Answers(page, {
       test: 'personality',
       sessionId: '00000000-0000-4000-a000-000000000001',
@@ -281,7 +278,7 @@ test.describe('the five tests’ pages (#617)', { tag: ['@task-617'] }, () => {
     await page.getByRole('textbox', { name: 'Email', exact: true }).fill(email);
     await passwordInput(page).fill(PASSWORD);
     await submit(page, 'Sign in');
-    await expect(page).toHaveURL(/\/brand\/tests\/v2\/personality$/);
+    await expect(page).toHaveURL(/\/tests\/v2\/personality$/);
     await expect(page.getByRole('heading', { level: 1, name: V2_TESTS.personality })).toBeVisible();
   });
 
@@ -295,7 +292,7 @@ test.describe('the five tests’ pages (#617)', { tag: ['@task-617'] }, () => {
     const other = await otherContext.newPage();
     try {
       await v2Person(other, 'intruder');
-      await other.goto('/brand/tests/v2/personality');
+      await other.goto('/tests/v2/personality');
       await expect(other.getByRole('button', { name: 'Start the basic level' })).toBeVisible();
       await expect(other.getByRole('radio', { checked: true })).toHaveCount(0);
       const write = await postV2Answers(other, { test: 'personality', sessionId: session, answers: { p01: 1 } });
@@ -314,7 +311,7 @@ test.describe('the five tests’ pages (#617)', { tag: ['@task-617'] }, () => {
     await startV2Test(page, 'personality', V2_TESTS.personality);
     const { id: session } = await take(id, 'personality');
     await brandBookOff(context);
-    for (const path of ['/brand/tests/v2', '/brand/tests/v2/personality', '/brand/tests/v2/sample']) {
+    for (const path of ['/tests/v2', '/tests/v2/personality', '/tests/v2/sample']) {
       const response = await page.goto(path);
       expect(response?.status(), path).toBe(404);
       await expect(notFoundText(page), path).toBeVisible();
@@ -339,7 +336,7 @@ test.describe('the five tests’ pages (#617)', { tag: ['@task-617'] }, () => {
 
   test('S617-16 before any test, each of the five is not started, with Start', async ({ page }) => {
     await v2Person(page, 'first-visit');
-    await page.goto('/brand/tests');
+    await page.goto('/tests');
     await page.getByRole('link', { name: 'See your five tests' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Your five brand tests' })).toBeVisible();
     const cards = page.getByRole('region', { name: /^Fixture / });
@@ -367,13 +364,13 @@ test.describe('the five tests’ pages (#617)', { tag: ['@task-617'] }, () => {
   test('S617-17 a person who never agreed is sent to the start page', async ({ page }) => {
     await seedV2Tests();
     await brandPerson(page, 'v2-no-consent');
-    await page.goto('/brand/tests/v2');
-    await expect(page).toHaveURL(/\/brand\/start$/);
+    await page.goto('/tests/v2');
+    await expect(page).toHaveURL(/\/start$/);
     // While the five are on, the start page announces them, with their times, not the four.
     await expect(page.getByText(/Five tests follow\./)).toBeVisible();
     await expect(page.getByText(/Four short tests/)).toHaveCount(0);
-    await page.goto('/brand/tests/v2/personality');
-    await expect(page).toHaveURL(/\/brand\/start$/);
+    await page.goto('/tests/v2/personality');
+    await expect(page).toHaveURL(/\/start$/);
   });
 
   test('S617-18 Save and finish later goes back to the tests, and Continue opens where it stopped', async ({
@@ -398,7 +395,7 @@ test.describe('the five tests’ pages (#617)', { tag: ['@task-617'] }, () => {
     page.on('request', (request) => {
       if (request.url().includes('/api/brand/')) posts.push(request.url());
     });
-    await page.goto('/brand/tests/v2/sample?view=test');
+    await page.goto('/tests/v2/sample?view=test');
     await expect(page.getByText(/^Sample for review/)).toBeVisible();
     await (await hydrated(page.getByRole('radio', { name: 'Like me', exact: true }).first())).check();
     await expect(page.getByText('All answers saved.')).toBeVisible();
@@ -430,14 +427,14 @@ test.describe('the five tests’ pages (#617)', { tag: ['@task-617'] }, () => {
     test.slow();
     await v2Person(page, 'axe');
     await startV2Test(page, 'values-why', V2_TESTS.values);
-    await page.goto('/brand/tests/v2/personality');
+    await page.goto('/tests/v2/personality');
     await (await hydrated(page.getByRole('button', { name: 'Start the basic level' }))).click();
     await answerPersonality(page);
     await page.getByRole('button', { name: 'Finish the basic level' }).click();
     await expect(page.getByRole('heading', { name: 'Basic level done' })).toBeVisible();
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
-      for (const path of ['/brand/tests/v2', '/brand/tests/v2/values-why', '/brand/tests/v2/personality']) {
+      for (const path of ['/tests/v2', '/tests/v2/values-why', '/tests/v2/personality']) {
         await page.goto(path);
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
         await expectNoSeriousA11yViolations(page);
@@ -454,7 +451,7 @@ test.describe('the five tests’ pages (#617)', { tag: ['@task-617'] }, () => {
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
         expect(overflow, page.url()).toBeLessThanOrEqual(0);
       };
-      await page.goto('/brand/tests/v2');
+      await page.goto('/tests/v2');
       await expect(page.getByRole('heading', { level: 1, name: 'Your five brand tests' })).toBeVisible();
       await fits();
       await startV2Test(page, 'values-why', V2_TESTS.values);
@@ -486,7 +483,7 @@ test.describe('the five tests’ pages (#617)', { tag: ['@task-617'] }, () => {
     const again = await laptop.newPage();
     try {
       await signInToDashboard(again, email, PASSWORD);
-      await again.goto('/brand/tests/v2/personality');
+      await again.goto('/tests/v2/personality');
       for (let number = 1; number <= 3; number++)
         await expect(v2Statement(again, number).getByRole('radio', { name: 'Agree', exact: true })).toBeChecked();
       await expect(v2Statement(again, 4).getByRole('radio', { checked: true })).toHaveCount(0);
@@ -700,7 +697,7 @@ test.describe('the five tests’ pages (#617)', { tag: ['@task-617'] }, () => {
     page,
   }) => {
     await v2Person(page, 'forced-choice');
-    await page.goto('/brand/tests/v2/sample?view=test');
+    await page.goto('/tests/v2/sample?view=test');
     for (let step = 0; step < 3; step++) await (await hydrated(page.getByRole('button', { name: 'Next' }))).click();
     await expect(v2Step(page)).toHaveText('Most and least like you');
     const table = page.getByRole('table', { name: 'Group 1' });

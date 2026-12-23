@@ -68,7 +68,7 @@ export const alert = (page: Page) => page.getByRole('main').getByRole('alert');
 
 /** Opens Cloud, its title shown. */
 export async function openCloud(page: Page): Promise<void> {
-  await page.goto('/brand/cloud');
+  await page.goto('/cloud');
   await expect(page.getByRole('heading', { level: 1, name: 'Cloud' })).toBeVisible();
 }
 
@@ -129,7 +129,7 @@ export async function fakeMemory(page: Page): Promise<{ issued: number; ended: s
 
 /** Fails every Server Action the page posts while `on()` is true, as a network gone would. */
 export async function failServerActions(page: Page, on: () => boolean): Promise<void> {
-  await page.route('**/brand/cloud', (route: Route) => {
+  await page.route('**/cloud', (route: Route) => {
     const request = route.request();
     if (on() && request.method() === 'POST' && request.headers()['next-action'])
       return route.abort('internetdisconnected');

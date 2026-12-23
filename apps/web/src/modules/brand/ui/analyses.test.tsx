@@ -46,7 +46,7 @@ describe('the analyses’ page (#542): the first visit', () => {
     expect(screen.getByRole('status')).toHaveTextContent('3 of 3 ready.');
     expect(
       within(card('Archetype analysis')).getByRole('link', { name: 'Read your archetype analysis' }),
-    ).toHaveAttribute('href', `/brand/analyses/${ANALYSES.archetype}`);
+    ).toHaveAttribute('href', `/analyses/${ANALYSES.archetype}`);
     await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(1));
   });
 
@@ -118,7 +118,7 @@ describe('the analyses’ page (#542): every analysis, kept', () => {
     expect(within(archetype).getByRole('heading', { level: 3, name: 'Earlier versions, kept' })).toBeInTheDocument();
     expect(within(archetype).getByRole('link', { name: '20 November 2026 archetype analysis' })).toHaveAttribute(
       'href',
-      `/brand/analyses/${ANALYSES.older}`,
+      `/analyses/${ANALYSES.older}`,
     );
     expect(screen.queryByRole('button', { name: 'Update my analyses' })).not.toBeInTheDocument();
   });
@@ -137,11 +137,11 @@ describe('the analyses’ page (#542): after a retake', () => {
     const archetype = await cardShown('Archetype analysis');
     expect(await within(archetype).findByRole('link', { name: 'Read your archetype analysis' })).toHaveAttribute(
       'href',
-      `/brand/analyses/${ANALYSES.older}`,
+      `/analyses/${ANALYSES.older}`,
     );
     expect(within(archetype).getByRole('link', { name: '1 December 2026 archetype analysis' })).toHaveAttribute(
       'href',
-      `/brand/analyses/${ANALYSES.archetype}`,
+      `/analyses/${ANALYSES.archetype}`,
     );
     expect(screen.queryByText('Out of date')).not.toBeInTheDocument();
     expect(generate).not.toHaveBeenCalled();
@@ -157,7 +157,7 @@ describe('the analyses’ page (#542): after a retake', () => {
 
   it('suggests retaking the interview when a test was retaken since it', () => {
     render(<AnalysesOverview cards={analysisCards(ALL, RETAKEN)} interviewOutdated />);
-    expect(screen.getByRole('link', { name: 'Retake the interview' })).toHaveAttribute('href', '/brand/interview');
+    expect(screen.getByRole('link', { name: 'Retake the interview' })).toHaveAttribute('href', '/interview');
   });
 
   it('retries a failed update as an update', async () => {
@@ -209,7 +209,7 @@ describe('the analyses’ page (#542): where the server sends the person', () =>
 
   it('passes a redirect the action asked for on to Next.js’s boundary, and stops making the rest', async () => {
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const redirect = Object.assign(new Error('NEXT_REDIRECT'), { digest: 'NEXT_REDIRECT;push;/brand/interview;303;' });
+    const redirect = Object.assign(new Error('NEXT_REDIRECT'), { digest: 'NEXT_REDIRECT;push;/interview;303;' });
     generate.mockRejectedValueOnce(redirect);
     const caught = vi.fn();
     render(
@@ -227,7 +227,7 @@ describe('the analyses’ page (#542): where the server sends the person', () =>
 describe('the analyses’ page: the way on (#543)', () => {
   it('leads on to the brand book once all three are ready, and not before', async () => {
     const { unmount } = render(<AnalysesOverview cards={analysisCards(ALL, BASIS)} interviewOutdated={false} />);
-    expect(screen.getByRole('link', { name: 'Go on to your brand book' })).toHaveAttribute('href', '/brand/book');
+    expect(screen.getByRole('link', { name: 'Go on to your brand book' })).toHaveAttribute('href', '/book');
     unmount();
     let finish: (() => void) | undefined;
     generate.mockImplementationOnce(() => new Promise((resolve) => (finish = () => resolve(made('archetype')))));
@@ -247,7 +247,7 @@ describe('Analysis: every result (#635)', () => {
       level: 'advanced',
       levelName: 'Advanced',
       finishedAt: '2026-12-09T10:00:00Z',
-      href: '/brand/tests/v2/personality/results',
+      href: '/tests/v2/personality/results',
     },
     {
       key: 'values-why',
@@ -256,7 +256,7 @@ describe('Analysis: every result (#635)', () => {
       level: 'basic',
       levelName: 'Basic',
       finishedAt: null,
-      href: '/brand/tests/v2/values-why/results',
+      href: '/tests/v2/values-why/results',
     },
     {
       key: 'archetypes',
@@ -265,7 +265,7 @@ describe('Analysis: every result (#635)', () => {
       level: null,
       levelName: null,
       finishedAt: '2026-11-30T10:00:00Z',
-      href: '/brand/tests/s-1/results',
+      href: '/tests/s-1/results',
     },
   ];
 
@@ -284,18 +284,15 @@ describe('Analysis: every result (#635)', () => {
     ]);
     expect(within(five).getByRole('link', { name: 'See results of Personality' })).toHaveAttribute(
       'href',
-      '/brand/tests/v2/personality/results',
+      '/tests/v2/personality/results',
     );
     const four = within(section).getByRole('list', { name: 'Your earlier tests’ results' });
     expect(within(four).getByRole('link', { name: 'See results of Archetypes' })).toHaveAttribute(
       'href',
-      '/brand/tests/s-1/results',
+      '/tests/s-1/results',
     );
     expect(within(section).getByText(EARLIER_RESULTS_NOTE)).toBeInTheDocument();
-    expect(within(section).getByRole('link', { name: 'See all your tests' })).toHaveAttribute(
-      'href',
-      '/brand/tests/v2',
-    );
+    expect(within(section).getByRole('link', { name: 'See all your tests' })).toHaveAttribute('href', '/tests/v2');
     // The analyses come first, then the results.
     const order = [card('Archetype analysis'), section];
     expect(order[0]!.compareDocumentPosition(order[1]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

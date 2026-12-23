@@ -64,9 +64,9 @@ describe('the brand roadmap (#565)', () => {
     expect(map.complete).toBe(false);
     expect(statuses(map)).toEqual(['now', 'next', 'next', 'next', 'next', 'next', 'next', 'not_open']);
     expect(map.nowNumber).toBe(1);
-    expect(map.now).toMatchObject({ step: 'start', label: 'Start your brand book', href: '/brand/start' });
+    expect(map.now).toMatchObject({ step: 'start', label: 'Start your brand book', href: '/start' });
     // Nothing after the step to do now is a link yet.
-    expect(map.steps.map((step) => step.href)).toEqual(['/brand/start', null, null, null, null, null, null, null]);
+    expect(map.steps.map((step) => step.href)).toEqual(['/start', null, null, null, null, null, null, null]);
     expect(map.glance).toBeNull();
   });
 
@@ -115,27 +115,27 @@ describe('the brand roadmap (#565)', () => {
     expect(map.complete).toBe(true);
     expect(map.nowNumber).toBeNull();
     expect(statuses(map)).toEqual(['done', 'done', 'done', 'done', 'done', 'done', 'done', 'not_open']);
-    expect(map.now).toMatchObject({ label: 'Open your brand book', href: '/brand/book' });
+    expect(map.now).toMatchObject({ label: 'Open your brand book', href: '/book' });
     expect(map.steps.find((step) => step.id === 'visual')).toMatchObject({
-      href: '/brand/book#section-visual',
-      links: [{ label: 'See your visual identity', href: '/brand/book#section-visual' }],
+      href: '/book#section-visual',
+      links: [{ label: 'See your visual identity', href: '/book#section-visual' }],
     });
     expect(map.steps.find((step) => step.id === 'plan')).toMatchObject({
-      href: '/brand/book#section-plan-90',
-      links: [{ label: 'See your 90-day plan', href: '/brand/book#section-plan-90' }],
+      href: '/book#section-plan-90',
+      links: [{ label: 'See your 90-day plan', href: '/book#section-plan-90' }],
     });
     expect(map.glance).toEqual({
       primary: { name: 'The Fox', description: 'Quick and curious.' },
-      archetypeAnalysis: `/brand/analyses/${ANALYSES.archetype}`,
-      visual: '/brand/book#section-visual',
-      plan: '/brand/book#section-plan-90',
-      book: '/brand/book',
+      archetypeAnalysis: `/analyses/${ANALYSES.archetype}`,
+      visual: '/book#section-visual',
+      plan: '/book#section-plan-90',
+      book: '/book',
     });
   });
 
   it('keeps the glance when the archetype or the analyses couldn’t be read, without them', () => {
     const map = roadmap(journey(at('book_edited')), NOTHING);
-    expect(map.glance).toMatchObject({ primary: null, archetypeAnalysis: null, book: '/brand/book' });
+    expect(map.glance).toMatchObject({ primary: null, archetypeAnalysis: null, book: '/book' });
   });
 
   it('never opens content help: not open at every stage, with no link and no button', () => {
@@ -192,15 +192,15 @@ describe('the four tests as sub-steps (#565)', () => {
     expect(archetypes).toMatchObject({
       state: 'in_progress',
       progress: { answered: 3, total: 12 },
-      resume: `/brand/tests/${OPEN_SESSION.id}`,
-      results: `/brand/tests/${DONE_SESSION.id}/results`,
+      resume: `/tests/${OPEN_SESSION.id}`,
+      results: `/tests/${DONE_SESSION.id}/results`,
       doneAt: DONE_SESSION.completedAt,
       retake: false,
     });
     expect(professional).toMatchObject({
       state: 'in_progress',
       progress: { answered: 1, total: 3 },
-      resume: `/brand/tests/${QUESTIONS_SESSION.id}`,
+      resume: `/tests/${QUESTIONS_SESSION.id}`,
       results: null,
     });
   });
@@ -224,9 +224,9 @@ describe('the three analyses as sub-steps (#565)', () => {
   it('lists the three, each made or not, the newest of a kind linked', () => {
     const older = analysisSummary('archetype', { id: ANALYSES.older, createdAt: '2026-11-30T09:00:00Z' });
     expect(roadmapAnalyses([older, analysisSummary('archetype'), analysisSummary('professional')])).toEqual([
-      { kind: 'archetype', name: 'Archetype analysis', href: `/brand/analyses/${ANALYSES.archetype}` },
+      { kind: 'archetype', name: 'Archetype analysis', href: `/analyses/${ANALYSES.archetype}` },
       { kind: 'personality', name: 'Personality analysis', href: null },
-      { kind: 'professional', name: 'Professional analysis', href: `/brand/analyses/${ANALYSES.professional}` },
+      { kind: 'professional', name: 'Professional analysis', href: `/analyses/${ANALYSES.professional}` },
     ]);
   });
 
@@ -270,7 +270,7 @@ describe('the roadmap’s tests step under each state of the five tests’ switc
     expect(off).toEqual(unset);
     expect(off.testSet).toBe('four');
     const step = testsStep(off);
-    expect(step).toMatchObject({ title: 'Four tests', href: '/brand/tests', testsV2: null, earlierTests: null });
+    expect(step).toMatchObject({ title: 'Four tests', href: '/tests', testsV2: null, earlierTests: null });
     expect(step?.sampleV2).toBeNull();
     expect(step?.tests?.map((test) => test.key)).toEqual(['archetypes', 'big-five', 'values', 'professional']);
     expect(step?.time).toBe(ROADMAP_COPY.tests.time);
@@ -280,11 +280,11 @@ describe('the roadmap’s tests step under each state of the five tests’ switc
     const map = roadmap(journey(at('testing')), { ...NOTHING, cards, testsSwitch: 'sample', testsV2: null });
     expect(map.testSet).toBe('four');
     const step = testsStep(map);
-    expect(step).toMatchObject({ title: 'Four tests', href: '/brand/tests', testsV2: null, earlierTests: null });
+    expect(step).toMatchObject({ title: 'Four tests', href: '/tests', testsV2: null, earlierTests: null });
     expect(step?.tests).toHaveLength(4);
-    expect(step?.sampleV2?.href).toBe('/brand/tests/v2/sample');
+    expect(step?.sampleV2?.href).toBe('/tests/v2/sample');
     expect(step?.sampleV2?.tests.map((test) => test.results)).toEqual(
-      TEST_KEYS.map((key) => `/brand/tests/v2/sample/results?test=${key}&level=basic`),
+      TEST_KEYS.map((key) => `/tests/v2/sample/results?test=${key}&level=basic`),
     );
     // Only step 2 points to the sample.
     expect(map.steps.filter((one) => one.sampleV2 !== null)).toHaveLength(1);
@@ -295,14 +295,14 @@ describe('the roadmap’s tests step under each state of the five tests’ switc
     const map = roadmap(journey(at('testing'), undefined, FIVE), { ...NOTHING, testsV2: reads, testsSwitch: 'on' });
     expect(map.testSet).toBe('five');
     const step = testsStep(map);
-    expect(step).toMatchObject({ title: 'Five tests', status: 'now', href: '/brand/tests/v2', tests: null });
+    expect(step).toMatchObject({ title: 'Five tests', status: 'now', href: '/tests/v2', tests: null });
     expect(step?.gives).toMatch(/free basic level/);
     expect(step?.time).toBe('About 30 minutes in all at the basic level');
     expect(step?.sampleV2).toBeNull();
     expect(step?.testsV2?.map((test) => [test.name, test.finished, test.results])).toEqual(
-      TEST_KEYS.map((key) => [FIVE_TEST_NAMES[key], 'basic', `/brand/tests/v2/${key}/results`]),
+      TEST_KEYS.map((key) => [FIVE_TEST_NAMES[key], 'basic', `/tests/v2/${key}/results`]),
     );
-    expect(map.now).toMatchObject({ label: 'Continue your tests', href: '/brand/tests/v2' });
+    expect(map.now).toMatchObject({ label: 'Continue your tests', href: '/tests/v2' });
     expect(map.steps.filter((one) => one.testsV2 !== null)).toHaveLength(1);
   });
 
@@ -315,7 +315,7 @@ describe('the roadmap’s tests step under each state of the five tests’ switc
     });
     expect(statuses(map).slice(0, 3)).toEqual(['done', 'done', 'now']);
     expect(map.nowNumber).toBe(3);
-    expect(map.now).toMatchObject({ label: 'Start your interview', href: '/brand/interview' });
+    expect(map.now).toMatchObject({ label: 'Start your interview', href: '/interview' });
   });
 
   it('on: the four first tests a person began before the switch follow as earlier tests, results kept, no retake', () => {
@@ -332,8 +332,8 @@ describe('the roadmap’s tests step under each state of the five tests’ switc
       ['professional', 'in_progress'],
     ]);
     expect(earlier.every((test) => !test.retake)).toBe(true);
-    expect(earlier[0]?.results).toBe(`/brand/tests/${SESSIONS.second}/results`);
-    expect(earlier[0]?.resume).toBe(`/brand/tests/${SESSIONS.open}`);
+    expect(earlier[0]?.results).toBe(`/tests/${SESSIONS.second}/results`);
+    expect(earlier[0]?.resume).toBe(`/tests/${SESSIONS.open}`);
     // A person who took the four before the switch keeps step 2 done.
     const tested = roadmap(journey(at('tested'), undefined, FIVE), {
       ...NOTHING,

@@ -46,5 +46,5 @@ export function isNewAccount(account: AccountDates, profile: BrandProfile | null
  * account, new or not, at any stage: the roadmap shows the steps until the book is ready, and the brand after it.
  */
 export function landingFor(next: string): string {
-  return next === DEFAULT_LANDING ? BRAND_ROUTES.root : next;
+  return next === DEFAULT_LANDING ? BRAND_ROUTES.journey : next;
 }

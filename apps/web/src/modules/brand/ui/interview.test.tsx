@@ -171,12 +171,12 @@ describe('the interview’s page (#542): a question at a time', () => {
 
   it('can be left for later', () => {
     render(<InterviewFlow interview={view(1)} earlier={0} canRetake={false} />);
-    expect(screen.getByRole('link', { name: 'Finish later' })).toHaveAttribute('href', '/brand/tests');
+    expect(screen.getByRole('link', { name: 'Finish later' })).toHaveAttribute('href', '/tests');
   });
 
   it('is left for the five tests while they are on (#680)', () => {
-    render(<InterviewFlow interview={view(1)} earlier={0} canRetake={false} testsHref="/brand/tests/v2" />);
-    expect(screen.getByRole('link', { name: 'Finish later' })).toHaveAttribute('href', '/brand/tests/v2');
+    render(<InterviewFlow interview={view(1)} earlier={0} canRetake={false} testsHref="/tests/v2" />);
+    expect(screen.getByRole('link', { name: 'Finish later' })).toHaveAttribute('href', '/tests/v2');
   });
 });
 
@@ -184,7 +184,7 @@ describe('the interview’s page (#542): finished', () => {
   it('says it is done and when, lists the answers, and leads on to the analyses', () => {
     render(<InterviewFlow interview={FINISHED} earlier={1} canRetake={false} />);
     expect(screen.getByText(new RegExp(INTERVIEW_DONE_TEXT))).toHaveTextContent('Finished on 1 December 2026.');
-    expect(screen.getByRole('link', { name: 'See your analyses' })).toHaveAttribute('href', '/brand/analyses');
+    expect(screen.getByRole('link', { name: 'See your analyses' })).toHaveAttribute('href', '/analyses');
     const answers = screen.getByRole('region', { name: 'Your answers' });
     expect(answers).toHaveTextContent(QUESTIONS[0] ?? '');
     expect(answers).toHaveTextContent('Answer 6.');

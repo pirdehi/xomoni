@@ -1,5 +1,5 @@
 'use client';
-// /brand/tests/v2/<test> (#617): one of the five tests for the signed-in person. Before a take, its intro, how long
+// /tests/v2/<test> (#617): one of the five tests for the signed-in person. Before a take, its intro, how long
 // the basic level takes, *Start*, what the advanced level adds after it, and the way back to the tests; with a take,
 // the runner at its level (`v2-runner.tsx`), wired to the Server Actions that finish a level and continue to advanced,
 // with the next test to offer once it is done. The runner is keyed by the take and its answers (`takeKey`), so a take

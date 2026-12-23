@@ -13,7 +13,7 @@ const TITLE = 'From who you are to what the world sees.';
 const STEPS = ['Your brand book', 'Your plan', 'Your publishing rhythm', 'Your digital footprint'];
 const GOAL = 'Your values, in the world';
 const COACH = 'The brand coach is available now: it answers questions about your brand, and nothing else.';
-const SIGN_UP = '/signup?next=%2Fbrand%2Fstart';
+const SIGN_UP = '/signup?next=%2Fstart';
 const NOT_A_DIAGNOSIS = 'Brand insight, not a diagnosis. For people 18 and over.';
 const PRIVACY_LINE =
   'Your answers are kept on Xomoni’s server. Only Xomoni’s technical and support team can view them, to support you and develop the product, and every view is logged. We never sell them or share them with any other company or organisation, unless a court order requires it. They are sent to our AI processor, Z.ai, to write your results. Download or delete them at any time.';

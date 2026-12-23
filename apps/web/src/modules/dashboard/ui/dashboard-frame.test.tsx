@@ -189,13 +189,13 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
     // The brand's places, the report, X's eleven, the two channels coming, and the account's.
     expect(links).toHaveLength(BRAND_LINKS + 1 + X_LABELS.length + 2 + 3);
     expect(links.slice(0, BRAND_LINKS).map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
-      ['Journey', '/brand'],
-      ['Brand Book', '/brand/book'],
-      ['Discovery', '/brand/tests'],
-      ['Analysis', '/brand/analyses'],
-      ['CalendarComing', '/brand/calendar'],
-      ['ContentComing', '/brand/content'],
-      ['Cloud', '/brand/cloud'],
+      ['Journey', '/journey'],
+      ['Brand Book', '/book'],
+      ['Discovery', '/tests'],
+      ['Analysis', '/analyses'],
+      ['CalendarComing', '/calendar'],
+      ['ContentComing', '/content'],
+      ['Cloud', '/cloud'],
     ]);
     // My brand's six sit under its heading, in the founder's order.
     const group = foldList('My brand');
@@ -225,8 +225,8 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
     ]);
     // The report keeps the account and period, at Reports' own address.
     expect(rows[0]).toHaveAttribute('href', '/dashboard/reports?period=7d');
-    expect(rows[2]).toHaveAttribute('href', '/brand/channels/linkedin');
-    expect(rows[3]).toHaveAttribute('href', '/brand/channels/instagram');
+    expect(rows[2]).toHaveAttribute('href', '/channels/linkedin');
+    expect(rows[3]).toHaveAttribute('href', '/channels/instagram');
   });
 
   it('opens My brand and closes My Channels and X on every page, even one of X’s, after sign-in', () => {
@@ -255,7 +255,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
   });
 
   it('marks My brand when folded on one of its places, and not on a guide’s page', async () => {
-    setLocation('/brand/book');
+    setLocation('/book');
     const { rerender } = render(
       <DashboardLayout current={{ brand: 'book' }} brandBook>
         <h1>Your brand book</h1>
@@ -334,7 +334,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
   });
 
   it('opens and closes X on a click, without leaving the page', async () => {
-    setLocation('/brand');
+    setLocation('/journey');
     render(
       <DashboardLayout current={{ brand: 'roadmap' }} brandBook>
         <h1>Your journey</h1>
@@ -358,7 +358,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
   });
 
   it('works with the keyboard alone: Enter opens X, its first place comes next, Space closes it', async () => {
-    setLocation('/brand');
+    setLocation('/journey');
     render(
       <DashboardLayout current={{ brand: 'book' }} brandBook>
         <h1>Your brand book</h1>
@@ -383,7 +383,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
   });
 
   it('leaves X as the person set it when the page changes, on X’s places or not', async () => {
-    setLocation('/brand');
+    setLocation('/journey');
     const { rerender } = render(
       <DashboardLayout current={{ brand: 'roadmap' }} brandBook>
         <h1>Your journey</h1>
@@ -413,23 +413,20 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
     const soon = within(sidebar())
       .getAllByText('Soon')
       .map((badge) => badge.closest('a'));
-    expect(soon.map((link) => link?.getAttribute('href'))).toEqual([
-      '/brand/channels/linkedin',
-      '/brand/channels/instagram',
-    ]);
+    expect(soon.map((link) => link?.getAttribute('href'))).toEqual(['/channels/linkedin', '/channels/instagram']);
     const coming = within(sidebar())
       .getAllByText('Coming')
       .map((badge) => badge.closest('a'));
-    expect(coming.map((link) => link?.getAttribute('href'))).toEqual(['/brand/calendar', '/brand/content']);
+    expect(coming.map((link) => link?.getAttribute('href'))).toEqual(['/calendar', '/content']);
     expect(within(sidebar()).getByRole('link', { name: 'Calendar Coming' })).toBeInTheDocument();
     // Cloud is open since #698: a link to its page that loads it as a new document, for its own policy.
-    expect(within(sidebar()).getByRole('link', { name: 'Cloud' })).toHaveAttribute('href', '/brand/cloud');
+    expect(within(sidebar()).getByRole('link', { name: 'Cloud' })).toHaveAttribute('href', '/cloud');
     expect(
       within(sidebar())
         .getAllByRole('link')
         .filter((link) => link.hasAttribute('data-full-load'))
         .map((link) => link.getAttribute('href')),
-    ).toEqual(['/brand/cloud']);
+    ).toEqual(['/cloud']);
     // The Soon badge is the Coming badge's own style.
     const [soonBadge] = within(sidebar()).getAllByText('Soon');
     const [comingBadge] = within(sidebar()).getAllByText('Coming');
@@ -437,7 +434,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
   });
 
   it('marks a channel coming on its page, X closed, and More, which holds it on a phone', async () => {
-    setLocation('/brand/channels/instagram');
+    setLocation('/channels/instagram');
     render(
       <DashboardLayout current={{ channel: 'instagram' }} brandBook>
         <h1>Instagram</h1>
@@ -486,8 +483,8 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
         </DashboardLayout>
       </BrandMenuProvider>,
     );
-    expect(within(sidebar()).getByRole('link', { name: 'Discovery' })).toHaveAttribute('href', '/brand/tests/v2');
-    expect(within(bar()).getByRole('link', { name: 'Discovery' })).toHaveAttribute('href', '/brand/tests/v2');
+    expect(within(sidebar()).getByRole('link', { name: 'Discovery' })).toHaveAttribute('href', '/tests/v2');
+    expect(within(bar()).getByRole('link', { name: 'Discovery' })).toHaveAttribute('href', '/tests/v2');
   });
 
   it('gives a phone Roadmap, Brand Book, Discovery, Analysis and More, with the rest in More by group', async () => {
@@ -498,10 +495,10 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
         .getAllByRole('link')
         .map((l) => [l.textContent, l.getAttribute('href')]),
     ).toEqual([
-      ['Journey', '/brand'],
-      ['Brand Book', '/brand/book'],
-      ['Discovery', '/brand/tests'],
-      ['Analysis', '/brand/analyses'],
+      ['Journey', '/journey'],
+      ['Brand Book', '/book'],
+      ['Discovery', '/tests'],
+      ['Analysis', '/analyses'],
     ]);
     await userEvent.click(within(bar()).getByRole('button', { name: 'More' }));
     // X is closed in More as in the sidebar, whose fold it shares, until the person opens it.
@@ -525,7 +522,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
     // More's items are plain anchors, so Cloud loads as a new document there too, for its own policy (#698).
     const cloud = items.find((item) => item.textContent === 'Cloud');
     expect(cloud?.tagName).toBe('A');
-    expect(cloud).toHaveAttribute('href', '/brand/cloud');
+    expect(cloud).toHaveAttribute('href', '/cloud');
     expect(items.find((item) => item.textContent === 'Audience')).toHaveAttribute(
       'href',
       '/dashboard/audience?period=7d',
@@ -539,7 +536,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
   });
 
   it('shows and hides X’s places in More without closing it, closed on a brand page', async () => {
-    setLocation('/brand');
+    setLocation('/journey');
     render(
       <DashboardLayout current={{ brand: 'roadmap' }} brandBook>
         <h1>Your journey</h1>
@@ -584,7 +581,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
   });
 
   it('frames a brand page in the same menus, with its place current and no pickers', () => {
-    setLocation('/brand');
+    setLocation('/journey');
     render(
       <DashboardLayout current={{ brand: 'roadmap' }} brandBook>
         <h1>Your journey</h1>
@@ -604,7 +601,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
   });
 
   it('marks the place of a page under it, such as a test’s result under Analysis, as current but not the page', () => {
-    setLocation('/brand/tests/x/results');
+    setLocation('/tests/x/results');
     render(
       <DashboardLayout current={{ brand: 'analyses', within: true }} brandBook>
         <h1>Result</h1>
@@ -617,7 +614,7 @@ describe('the brand-first menus (#544, #565, #630, #676)', () => {
   });
 
   it('marks a coming place on its page, in the sidebar, and in More, which it lives in on a phone', async () => {
-    setLocation('/brand/content');
+    setLocation('/content');
     render(
       <DashboardLayout current={{ brand: 'content' }} brandBook>
         <h1>Content</h1>

@@ -1,6 +1,6 @@
 # `modules/my-cloud`: Cloud, the person's Telegram Saved Messages
 
-**Cloud** is the person's own cloud on Telegram, Saved Messages, inside Xomoni under _My brand_, at `/brand/cloud` (Phase 24). Its design is [ADR-0069](../../../../../docs/adr/0069-my-cloud-telegram-saved-messages-in-the-browser-behind-two-locks.md):
+**Cloud** is the person's own cloud on Telegram, Saved Messages, inside Xomoni under _My brand_, at `/cloud` (Phase 24). Its design is [ADR-0069](../../../../../docs/adr/0069-my-cloud-telegram-saved-messages-in-the-browser-behind-two-locks.md):
 
 - **The browser talks to Telegram and Xomoni's servers never do.** The page runs mtcute in the person's browser, over secure WebSockets to `*.web.telegram.org`. Files travel only between the browser and Telegram.
 - **Only Saved Messages.** The Telegram adapter acts only on the person's own chat (`'me'`). A unit test reads its source and fails on any other client method or chat.
@@ -108,7 +108,7 @@ The person keeps files in folders (#702, ADR-0069 §6). The folders, and which f
 
 ## The browser policy
 
-The `/brand/cloud` page alone gets a wider Content-Security-Policy (`shared/config/security-headers.ts`, `MY_CLOUD_PATHS`). It adds:
+The `/cloud` page alone gets a wider Content-Security-Policy (`shared/config/security-headers.ts`, `MY_CLOUD_PATHS`). It adds:
 
 - Telegram's WebSockets to `connect-src`;
 - `'wasm-unsafe-eval'` for mtcute's WebAssembly crypto;

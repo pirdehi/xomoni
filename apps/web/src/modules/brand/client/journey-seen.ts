@@ -2,14 +2,14 @@
 // page writes the position in a first-party cookie the server reads on the next visit (`server/pages.ts`), so the map
 // is drawn where the person left it and moves only as far as they have come since. The position only: which stop the
 // traveller stands at, which are sealed and how far into a test; nothing about the person, and never sent anywhere
-// but this site's `/brand` pages.
+// but this site's Your journey page (`/journey`, #765).
 import { JOURNEY_SEEN_COOKIE, type JourneyPosition, positionKey } from '../domain/journey-map';
 
 /** How long the position is kept: a year, renewed at every visit that moves it. */
 export const JOURNEY_SEEN_MAX_AGE = 60 * 60 * 24 * 365;
 
-/** Where the cookie is sent: the journey page and the brand pages under it, never the rest of the site. */
-export const JOURNEY_SEEN_PATH = '/brand';
+/** Where the cookie is sent: Your journey's page alone (`/brand` and every brand page until #765), never the rest. */
+export const JOURNEY_SEEN_PATH = '/journey';
 
 /** The `document.cookie` line that keeps `position`; `Secure` on https, which xomoni.com always is. */
 export function journeySeenCookie(position: JourneyPosition, secure: boolean): string {

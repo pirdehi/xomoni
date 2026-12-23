@@ -1,5 +1,5 @@
 import 'server-only';
-// What Cloud's page (`/brand/cloud`, #698) needs from the server before it draws: the brand pages' checks, how the
+// What Cloud's page (`/cloud`, #698) needs from the server before it draws: the brand pages' checks, how the
 // browser reaches Telegram (never the seal key), and whether the person has a locked session kept. Reading whether a
 // row exists counts no unlock and opens nothing: the sealed value stays on the server until the person unlocks.
 import { notFound } from 'next/navigation';
@@ -11,7 +11,7 @@ import { supabaseSessionStore } from '../infrastructure/supabase-sessions';
 import { currentMyCloudConnection } from './config';
 
 /** Cloud's page, where a signed-out visitor comes back to after signing in. */
-export const MY_CLOUD_PATH = '/brand/cloud';
+export const MY_CLOUD_PATH = '/cloud';
 
 /** What the page draws from: the connection, the person, and whether a session is kept for them. */
 export type MyCloudPageState =

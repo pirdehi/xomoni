@@ -17,7 +17,7 @@ const PAGES = [
   ['/services/planning', 'Show up on purpose, not by accident.'],
 ] as const;
 
-const SIGN_UP = '/signup?next=%2Fbrand%2Fstart';
+const SIGN_UP = '/signup?next=%2Fstart';
 const PHONE = { width: 390, height: 844 };
 
 const banner = (page: Page) => page.getByRole('banner');

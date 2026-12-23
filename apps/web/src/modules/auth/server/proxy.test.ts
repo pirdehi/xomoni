@@ -137,9 +137,9 @@ describe('updateSession: signed-in visitors', () => {
   });
 
   it('follows the guest page’s own next when it is a page of this site, as a sign-in would', async () => {
-    const target = redirectTarget(await visit(`/login?next=${encodeURIComponent('/brand/tests')}`));
+    const target = redirectTarget(await visit(`/login?next=${encodeURIComponent('/tests')}`));
 
-    expect(target.href).toBe(`${SITE}/brand/tests`);
+    expect(target.href).toBe(`${SITE}/tests`);
   });
 
   it.each(['https://evil.example', '//evil.example', '/\\evil.example', '/dashboard'])(
@@ -380,7 +380,7 @@ describe('updateSession: reading the session', () => {
 });
 
 describe('updateSession: a page for super-admins only, such as the brand book’s preview (#564)', () => {
-  it.each(['/brand', '/brand/start', '/brand/tests/s1/results'])(
+  it.each(['/journey', '/start', '/tests/s1/results'])(
     'answers a signed-out visitor on %s with the site’s 404, never a sign-in page that says it exists',
     async (path) => {
       supabaseSession(false);
@@ -394,26 +394,26 @@ describe('updateSession: a page for super-admins only, such as the brand book’
 
   it('answers anyone signed in who isn’t a super-admin with the 404 too', async () => {
     supabaseSession(true, undefined, { aal: 'aal2' });
-    const response = await visitSuperadminsOnly('/brand/start');
+    const response = await visitSuperadminsOnly('/start');
     expect(rewriteTarget(response).pathname).toBe('/_console-not-found');
     expect(rpc).toHaveBeenCalledWith('is_superadmin');
   });
 
   it('stays closed when the database can’t say who is a super-admin', async () => {
     supabaseSession(true, undefined, { aal: 'aal2', superadmin: 'error' });
-    expect(rewriteTarget(await visitSuperadminsOnly('/brand/tests')).pathname).toBe('/_console-not-found');
+    expect(rewriteTarget(await visitSuperadminsOnly('/tests')).pathname).toBe('/_console-not-found');
   });
 
   it('answers a stranger who owes a code with the 404, never the code page', async () => {
     supabaseSession(true, undefined, { aal: 'aal1', factors: [PHONE] });
-    const response = await visitSuperadminsOnly('/brand/start');
+    const response = await visitSuperadminsOnly('/start');
     expect(response.headers.get('location')).toBeNull();
     expect(rewriteTarget(response).pathname).toBe('/_console-not-found');
   });
 
   it('lets a signed-in super-admin through, never cached', async () => {
     supabaseSession(true, undefined, { aal: 'aal2', superadmin: true });
-    for (const path of ['/brand', '/brand/start', '/brand/book']) {
+    for (const path of ['/journey', '/start', '/book']) {
       const response = await visitSuperadminsOnly(path);
       expectPassThrough(response);
       expect(response.headers.get('x-middleware-rewrite')).toBeNull();
@@ -424,14 +424,14 @@ describe('updateSession: a page for super-admins only, such as the brand book’
     supabaseSession(true, [{ name: 'sb-auth-token', value: 'fresh', options: { path: '/', httpOnly: true } }], {
       aal: 'aal2',
     });
-    const response = await visitSuperadminsOnly('/brand/start');
+    const response = await visitSuperadminsOnly('/start');
     expect(rewriteTarget(response).pathname).toBe('/_console-not-found');
     expect(response.headers.get('set-cookie')).toMatch(/^sb-auth-token=fresh;/);
   });
 
   it('changes nothing without the option: a brand page is the brand pages’ own to check', async () => {
     supabaseSession(false);
-    const response = await visit('/brand/start');
+    const response = await visit('/start');
     expect(response.headers.get('x-middleware-rewrite')).toBeNull();
     expect(rpc).not.toHaveBeenCalled();
   });

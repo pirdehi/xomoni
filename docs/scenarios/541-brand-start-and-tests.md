@@ -5,7 +5,7 @@ title: 'Start your brand book: goal, consent and the four tests, with resume, re
 
 # Start your brand book and its four tests
 
-A signed-in person gives their goal, role and career stage on `/brand/start`, says they are 18 or over and agrees to how their brand data is used, then takes the four tests at `/brand/tests`: the archetypes, the Big Five, the values and the professional questionnaire (#541, [ADR-0050](../adr/0050-brand-data-on-xomonis-server.md), [ADR-0052](../adr/0052-non-clinical-psychometrics.md)). Each answer is saved as it is given and a test opens again where it stopped; the database scores a finished test, and its result shows each score as a whole number, the archetypes' primary and secondary, and the change since the take before. A retake is a new take, and every earlier result is kept. Everything is behind the `BRAND_BOOK` switch: off, every brand page and the answers route answer 404.
+A signed-in person gives their goal, role and career stage on `/start`, says they are 18 or over and agrees to how their brand data is used, then takes the four tests at `/tests`: the archetypes, the Big Five, the values and the professional questionnaire (#541, [ADR-0050](../adr/0050-brand-data-on-xomonis-server.md), [ADR-0052](../adr/0052-non-clinical-psychometrics.md)). Each answer is saved as it is given and a test opens again where it stopped; the database scores a finished test, and its result shows each score as a whole number, the archetypes' primary and secondary, and the change since the take before. A retake is a new take, and every earlier result is kept. Everything is behind the `BRAND_BOOK` switch: off, every brand page and the answers route answer 404.
 
 The tests run against the local stack with the synthetic seed's made-up tests (`apps/web/test/fixtures/brand-seed/instruments`), never the private ones. Answering *Agree* to all six statements of the fixture archetypes gives the Fox 75 and the Owl and the Elk 50, as two statements are reverse-keyed. `playwright.config.ts` turns the brand book on; a test turns it off for its own browser with the tests' cookie, which only the local test build honours.
 
@@ -19,7 +19,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 ## S541-01 · happy
 
 - Given a person signed in, who hasn't started their brand book
-- When they open /brand/start, give their goal and role, choose Mid-career, tick 18 or over and agree
+- When they open /start, give their goal and role, choose Mid-career, tick 18 or over and agree
 - Then the consent says what is stored, that Xomoni's technical and support team can see their answers, results, analyses and
   brand book, that it is never sold or shared outside Xomoni unless a court order requires it, that the answers go to
   Xomoni's AI processor, and that they can delete or download all of it, with a
@@ -56,7 +56,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 ## S541-05 · invalid
 
-- Given a person on /brand/start
+- Given a person on /start
 - When they press Agree and continue without filling anything in
 - Then each field says what it needs: the goal, the role, the career stage, being 18 or over, and the consent
 - And nothing is recorded: opening their tests sends them back to the start page
@@ -114,9 +114,9 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 ## S541-12 · security
 
 - Given a visitor who isn't signed in
-- When they open /brand/start, or post answers to /api/brand/answers
+- When they open /start, or post answers to /api/brand/answers
 - Then the page sends them to sign in and the route answers 401
-- And once signed in, they are back on /brand/start
+- And once signed in, they are back on /start
 - Test: apps/web/e2e/brand-start-and-tests.spec.ts
 
 ## S541-13 · security
@@ -130,7 +130,7 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 ## S541-14 · security
 
 - Given the brand book switched off, here for one browser with the tests' cookie
-- When a person opens /brand/start, /brand/tests, a test or a result, or posts answers
+- When a person opens /start, /tests, a test or a result, or posts answers
 - Then each page answers the site's own 404 with a 404 status, and so does the route
 - And nothing is stored
 - Test: apps/web/e2e/brand-start-and-tests.spec.ts
@@ -155,8 +155,8 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 ## S541-17 · empty
 
 - Given a signed-in person who never agreed to the consent
-- When they open /brand/tests, or a test's address
-- Then they are sent to /brand/start
+- When they open /tests, or a test's address
+- Then they are sent to /start
 - Test: apps/web/e2e/brand-start-and-tests.spec.ts
 
 ## S541-18 · cancel

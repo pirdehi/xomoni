@@ -13,7 +13,7 @@ import { type TestsV2Deps, testsV2Deps, testsV2Results } from './tests-v2';
  * couldn't be read. `returnTo` is where a signed-out visitor comes back to after signing in.
  */
 export async function brandGlanceData(
-  returnTo: string = BRAND_ROUTES.root,
+  returnTo: string = BRAND_ROUTES.journey,
   deps: BrandDeps = brandDeps,
   v2: TestsV2Deps = testsV2Deps,
 ): Promise<BrandGlance | null> {

@@ -6,7 +6,7 @@
 // Where a place leads depends on the server's switches (`BRAND_TESTS_V2` for Discovery), so the menu never links to a
 // page that answers 404 for them; a place whose page this build lacks (`BUILT_PAGES`) is never a link. Since #676 it
 // also names the channels that are coming in the dashboard's *My Channels* group, LinkedIn and Instagram, each with a
-// page under `/brand` that says its tools will live there; X's places and the report are the dashboard's. Pure.
+// page (`/channels/…`) that says its tools will live there; X's places and the report are the dashboard's. Pure.
 import { BUILT_PAGES, type LaterPage } from './journey';
 import { BRAND_ROUTES } from './routes';
 
@@ -97,7 +97,7 @@ export function brandMenu(
   built: Readonly<Record<LaterPage, boolean>> = BUILT_PAGES,
 ): BrandMenu {
   return {
-    guides: [{ id: 'roadmap', label: 'Journey', href: BRAND_ROUTES.root, status: 'open' }],
+    guides: [{ id: 'roadmap', label: 'Journey', href: BRAND_ROUTES.journey, status: 'open' }],
     places: [
       { id: 'book', label: 'Brand Book', href: builtOr(built, 'book', BRAND_ROUTES.book), status: 'open' },
       {

@@ -50,7 +50,7 @@ async function create(page: Page): Promise<void> {
 
 /** Opens the editor, ready to type in. */
 async function openEditor(page: Page): Promise<void> {
-  await page.goto('/brand/book/edit');
+  await page.goto('/book/edit');
   await hydrated(page.getByRole('textbox', { name: 'Book title' }));
 }
 
@@ -78,9 +78,9 @@ test.describe('the brand book (#543)', { tag: ['@task-543'] }, () => {
     page,
   }) => {
     const { id } = await analysedPerson(page, 'whole');
-    await page.goto('/brand/analyses');
+    await page.goto('/analyses');
     await page.getByRole('link', { name: 'Go on to your brand book' }).click();
-    await expect(page).toHaveURL(/\/brand\/book$/);
+    await expect(page).toHaveURL(/\/book$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Your brand book' })).toBeVisible();
     await expect(brandBookTab(page)).toHaveAttribute('aria-current', 'page');
     await expect(page.getByRole('main').getByText('Brand insight, not a diagnosis.')).toBeVisible();
@@ -106,9 +106,9 @@ test.describe('the brand book (#543)', { tag: ['@task-543'] }, () => {
 
   test('S543-02 a person edits their book block by block and saves it as a new version', async ({ page }) => {
     const { id, bookId } = await bookPerson(page, 'edit');
-    await page.goto('/brand/book');
+    await page.goto('/book');
     await page.getByRole('link', { name: 'Edit your book' }).click();
-    await expect(page).toHaveURL(/\/brand\/book\/edit$/);
+    await expect(page).toHaveURL(/\/book\/edit$/);
     await expect(brandBookTab(page)).toHaveAttribute('aria-current', 'true');
     await (await hydrated(page.getByRole('textbox', { name: 'Book title' }))).fill('Ada’s brand');
     await page.getByRole('textbox', { name: /Name on the cover/ }).fill('Ada Lovelace');
@@ -128,7 +128,7 @@ test.describe('the brand book (#543)', { tag: ['@task-543'] }, () => {
       '2 sections changed, and the title. Not saved yet.',
     );
     await page.getByRole('button', { name: 'Save changes' }).click();
-    await expect(page).toHaveURL(/\/brand\/book$/);
+    await expect(page).toHaveURL(/\/book$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Ada’s brand' })).toBeVisible();
     await expect(page.getByRole('main').getByText('Warm, direct and plain.')).toBeVisible();
     await expect(page.getByRole('main').getByText(/· Edited by you$/)).toBeVisible();
@@ -150,7 +150,7 @@ test.describe('the brand book (#543)', { tag: ['@task-543'] }, () => {
         : section;
     });
     await editedVersion(client, bookId, sections);
-    await page.goto('/brand/book/versions');
+    await page.goto('/book/versions');
     const items = page.getByRole('region', { name: 'Versions' }).getByRole('listitem');
     await expect(items).toHaveCount(2);
     await expect(items.nth(0)).toContainText('Edited by you');
@@ -163,13 +163,13 @@ test.describe('the brand book (#543)', { tag: ['@task-543'] }, () => {
     const dialog = page.getByRole('dialog', { name: 'Restore this version?' });
     await expect(dialog).toContainText('The version you have now is kept');
     await dialog.getByRole('button', { name: 'Restore' }).click();
-    await expect(page).toHaveURL(/\/brand\/book$/);
+    await expect(page).toHaveURL(/\/book$/);
     await expect(page.getByRole('main').getByText(/· Restored from an earlier version$/)).toBeVisible();
     await expect(page.getByRole('main').getByText('A made-up paragraph for Voice and tone.')).toBeVisible();
     await expect(page.getByRole('main').getByText('Edited words for my voice.')).toHaveCount(0);
     const versions = await versionsOf(bookId);
     expect(versions.map((version) => version.source)).toEqual(['generated', 'edited', 'restored']);
-    await page.goto('/brand/book/versions');
+    await page.goto('/book/versions');
     await expect(items).toHaveCount(3);
   });
 
@@ -177,9 +177,9 @@ test.describe('the brand book (#543)', { tag: ['@task-543'] }, () => {
     page,
   }) => {
     const { id, bookId } = await bookPerson(page, 'print');
-    await page.goto('/brand/book');
+    await page.goto('/book');
     await page.getByRole('link', { name: 'Download PDF' }).click();
-    await expect(page).toHaveURL(/\/brand\/book\/print$/);
+    await expect(page).toHaveURL(/\/book\/print$/);
     await expect(page.getByRole('banner')).toHaveCount(0);
     await expect(page.getByRole('contentinfo')).toHaveCount(0);
     const cover = page.getByRole('region', { name: 'My brand book' });
@@ -241,7 +241,7 @@ test.describe('the brand book (#543)', { tag: ['@task-543'] }, () => {
     await expect(page.getByRole('button', { name: 'Save changes' })).toBeDisabled();
     await paragraph.fill(`Clients with < 5 years ${'y'.repeat(1977)}`);
     await page.getByRole('button', { name: 'Save changes' }).click();
-    await expect(page).toHaveURL(/\/brand\/book$/);
+    await expect(page).toHaveURL(/\/book$/);
     const story = (await versionsOf(bookId))[1]?.sections.find((section) => section.key === 'story');
     expect(story?.blocks[1]).toEqual({ type: 'paragraph', text: `Clients with < 5 years ${'y'.repeat(1977)}` });
   });
@@ -256,7 +256,7 @@ test.describe('the brand book (#543)', { tag: ['@task-543'] }, () => {
     await expect(page.getByRole('button', { name: 'Save changes' })).toBeDisabled();
     await swatches.getByRole('textbox', { name: 'Colour 1 (#RRGGBB)' }).fill('#0F766E');
     await page.getByRole('button', { name: 'Save changes' }).click();
-    await expect(page).toHaveURL(/\/brand\/book$/);
+    await expect(page).toHaveURL(/\/book$/);
     const visual = (await versionsOf(bookId))[1]?.sections.find((section) => section.key === 'visual');
     expect(visual?.blocks[3]).toEqual({
       type: 'swatches',
@@ -299,7 +299,7 @@ test.describe('the brand book (#543)', { tag: ['@task-543'] }, () => {
     page,
   }) => {
     const { id, client } = await analysedPerson(page, 'busy', `${MARKERS.busy} Be known for clear product writing`);
-    await page.goto('/brand/book');
+    await page.goto('/book');
     await create(page);
     await expect(alertOf(page)).toContainText('busy just now. Try again in a minute');
     await expect(progressOf(page)).toHaveText('0 of 20 sections made.');
@@ -326,7 +326,7 @@ test.describe('the brand book (#543)', { tag: ['@task-543'] }, () => {
   }) => {
     const { id } = await analysedPerson(page, 'budget');
     await useAiCalls(id, 5);
-    await page.goto('/brand/book');
+    await page.goto('/book');
     await expect(page.getByRole('main').getByText(/you have 5 left today\. The rest is made tomorrow/)).toBeVisible();
     await create(page);
     await expect(alertOf(page)).toContainText('Come back tomorrow');
@@ -348,7 +348,7 @@ test.describe('the brand book (#543)', { tag: ['@task-543'] }, () => {
     page,
   }) => {
     const { id } = await analysedPerson(page, 'invalid-json', `${MARKERS.invalidJson} Be known for clear writing`);
-    await page.goto('/brand/book');
+    await page.goto('/book');
     await create(page);
     await expect(alertOf(page)).toContainText('didn’t come out right this time. Try again.');
     await expect(alertOf(page)).not.toContainText(/json|model/i);
@@ -365,10 +365,10 @@ test.describe('the brand book (#543)', { tag: ['@task-543'] }, () => {
     const context = await browser.newContext();
     const visitor = await context.newPage();
     for (const [path, next] of [
-      ['/brand/book', '%2Fbrand%2Fbook'],
-      ['/brand/book/edit', '%2Fbrand%2Fbook%2Fedit'],
-      ['/brand/book/versions', '%2Fbrand%2Fbook%2Fversions'],
-      ['/brand/book/print', '%2Fbrand%2Fbook%2Fprint'],
+      ['/book', '%2Fbook'],
+      ['/book/edit', '%2Fbook%2Fedit'],
+      ['/book/versions', '%2Fbook%2Fversions'],
+      ['/book/print', '%2Fbook%2Fprint'],
     ] as const) {
       await visitor.goto(path);
       await expect(visitor, path).toHaveURL(new RegExp(`/login\\?next=${next}$`));
@@ -378,15 +378,9 @@ test.describe('the brand book (#543)', { tag: ['@task-543'] }, () => {
 
   test('S543-13 with the brand book switched off, every book page answers 404', async ({ page, context }) => {
     const { versionId } = await bookPerson(page, 'switched-off');
-    await page.goto('/brand/book');
+    await page.goto('/book');
     await context.addCookies([{ name: 'xomoni-e2e-brand-book', value: 'off', url: new URL(page.url()).origin }]);
-    for (const path of [
-      '/brand/book',
-      '/brand/book/edit',
-      '/brand/book/versions',
-      `/brand/book/versions/${versionId}`,
-      '/brand/book/print',
-    ]) {
+    for (const path of ['/book', '/book/edit', '/book/versions', `/book/versions/${versionId}`, '/book/print']) {
       const response = await page.goto(path);
       expect(response?.status(), path).toBe(404);
       await expect(notFoundText(page), path).toBeVisible();
@@ -404,9 +398,9 @@ test.describe('the brand book (#543)', { tag: ['@task-543'] }, () => {
     const other = await browser.newContext();
     const stranger = await other.newPage();
     await bookPerson(stranger, 'stranger');
-    await stranger.goto(`/brand/book/versions/${theirs}`);
+    await stranger.goto(`/book/versions/${theirs}`);
     await expect(notFoundText(stranger)).toBeVisible();
-    await stranger.goto('/brand/book');
+    await stranger.goto('/book');
     await expect(stranger.getByRole('heading', { level: 1, name: 'My brand book' })).toBeVisible();
     await expect(stranger.getByText('The owner’s private story.')).toHaveCount(0);
     await other.close();
@@ -414,9 +408,9 @@ test.describe('the brand book (#543)', { tag: ['@task-543'] }, () => {
 
   test('S543-15 before the analyses, the brand book sends a person to the step they are on', async ({ page }) => {
     await testedPerson(page, 'book-not-yet');
-    for (const path of ['/brand/book', '/brand/book/edit', '/brand/book/versions', '/brand/book/print']) {
+    for (const path of ['/book', '/book/edit', '/book/versions', '/book/print']) {
       await page.goto(path);
-      await expect(page, path).toHaveURL(/\/brand\/interview$/);
+      await expect(page, path).toHaveURL(/\/interview$/);
     }
   });
 
@@ -424,12 +418,12 @@ test.describe('the brand book (#543)', { tag: ['@task-543'] }, () => {
     page,
   }) => {
     await analysedPerson(page, 'no-book');
-    await page.goto('/brand/book');
+    await page.goto('/book');
     await expect(page.getByRole('button', { name: 'Create my brand book' })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Contents' })).toHaveCount(0);
-    for (const path of ['/brand/book/edit', '/brand/book/versions', '/brand/book/print']) {
+    for (const path of ['/book/edit', '/book/versions', '/book/print']) {
       await page.goto(path);
-      await expect(page, path).toHaveURL(/\/brand\/book$/);
+      await expect(page, path).toHaveURL(/\/book$/);
     }
   });
 
@@ -455,7 +449,7 @@ test.describe('the brand book (#543)', { tag: ['@task-543'] }, () => {
     expect(page.isClosed()).toBe(false);
     await page.getByRole('banner').getByRole('link', { name: 'Xomoni' }).click();
     await dialog.getByRole('button', { name: 'Leave without saving' }).click();
-    await expect(page).not.toHaveURL(/\/brand\/book\/edit$/);
+    await expect(page).not.toHaveURL(/\/book\/edit$/);
     expect(await versionsOf(bookId)).toHaveLength(1);
     expect((await bookOf(id))?.title).toBe('My brand book');
   });
@@ -467,29 +461,29 @@ test.describe('the brand book (#543)', { tag: ['@task-543'] }, () => {
       bookId,
       SECTIONS.map(([key, title]) => madeUpSection(key, `${title} again`)),
     );
-    await page.goto(`/brand/book/versions/${edited}`);
+    await page.goto(`/book/versions/${edited}`);
     await expect(page.getByRole('main').getByText('This is the version shown now')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Restore this version' })).toHaveCount(0);
-    await page.goto(`/brand/book/versions/${versionId}`);
+    await page.goto(`/book/versions/${versionId}`);
     await (await hydrated(page.getByRole('button', { name: 'Restore this version' }))).click();
     await page.getByRole('dialog', { name: 'Restore this version?' }).getByRole('button', { name: 'Cancel' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page).toHaveURL(new RegExp(`/brand/book/versions/${versionId}$`));
+    await expect(page).toHaveURL(new RegExp(`/book/versions/${versionId}$`));
     expect((await versionsOf(bookId)).map((version) => version.source)).toEqual(['generated', 'edited']);
-    await page.goto('/brand/book');
+    await page.goto('/book');
     await expect(page.getByRole('heading', { level: 2, name: '14. Voice and tone again' })).toBeVisible();
   });
 
   test('S543-19 the book reads with a keyboard, with no serious accessibility violation', async ({ page }) => {
     await bookPerson(page, 'a11y-read');
-    await page.goto('/brand/book');
+    await page.goto('/book');
     await expect(page.getByRole('navigation', { name: 'Contents' })).toBeVisible();
     await expectNoSeriousA11yViolations(page);
     await page.getByRole('navigation', { name: 'Contents' }).getByRole('link', { name: 'Voice and tone' }).focus();
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/#section-voice$/);
     await expect(page.getByRole('heading', { level: 2, name: '14. Voice and tone' })).toBeInViewport();
-    await page.goto('/brand/book/versions');
+    await page.goto('/book/versions');
     await expectNoSeriousA11yViolations(page);
   });
 
@@ -508,7 +502,7 @@ test.describe('the brand book (#543)', { tag: ['@task-543'] }, () => {
     await page.keyboard.type('Where it started');
     await page.getByRole('button', { name: 'Save changes' }).focus();
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/\/brand\/book$/);
+    await expect(page).toHaveURL(/\/book$/);
     const story = (await versionsOf(bookId))[1]?.sections.find((section) => section.key === 'story');
     expect(story?.blocks[1]).toEqual({ type: 'heading', text: 'Where it started' });
   });
@@ -522,14 +516,14 @@ test.describe('the brand book (#543)', { tag: ['@task-543'] }, () => {
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
         expect(overflow, page.url()).toBeLessThanOrEqual(0);
       };
-      await page.goto('/brand/book');
+      await page.goto('/book');
       await expect(page.getByRole('navigation', { name: 'Contents' })).toBeVisible();
       await fits();
       await page.getByRole('navigation', { name: 'Contents' }).getByRole('link', { name: 'Bios and headline' }).tap();
       await expect(page).toHaveURL(/#section-bios$/);
       await openEditor(page);
       await fits();
-      await page.goto('/brand/book/print');
+      await page.goto('/book/print');
       await expect(page.getByRole('button', { name: 'Download PDF' })).toBeVisible();
       await fits();
     });
@@ -539,7 +533,7 @@ test.describe('the brand book (#543)', { tag: ['@task-543'] }, () => {
     page,
   }) => {
     const { id } = await analysedPerson(page, 'resume');
-    await page.goto('/brand/book');
+    await page.goto('/book');
     await create(page);
     await expect(progressOf(page)).toHaveText(/^([3-9]|1\d) of 20 sections made\.$/);
     await page.reload();

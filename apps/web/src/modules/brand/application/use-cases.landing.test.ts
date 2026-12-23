@@ -10,7 +10,7 @@ const LONG_AGO = { createdAt: '2026-01-02T09:00:00Z', confirmedAt: '2026-01-02T0
 describe('landAfterSignIn (#544, #565)', () => {
   it('records a new account as signed up, once, and sends it home to the brand roadmap', async () => {
     const store = fakeBrandStore({ profile: () => Promise.resolve(null) });
-    expect(await landAfterSignIn(store, JUST_NOW, '/dashboard', NOW)).toEqual({ to: '/brand' });
+    expect(await landAfterSignIn(store, JUST_NOW, '/dashboard', NOW)).toEqual({ to: '/journey' });
     expect(store.recordSignedUp).toHaveBeenCalledTimes(1);
   });
 
@@ -22,7 +22,7 @@ describe('landAfterSignIn (#544, #565)', () => {
 
   it('sends a returning account home too, the 30-minute rule gone from the landing, recording nothing', async () => {
     const store = fakeBrandStore({ profile: () => Promise.resolve(null) });
-    expect(await landAfterSignIn(store, LONG_AGO, '/dashboard', NOW)).toEqual({ to: '/brand' });
+    expect(await landAfterSignIn(store, LONG_AGO, '/dashboard', NOW)).toEqual({ to: '/journey' });
     expect(store.recordSignedUp).not.toHaveBeenCalled();
   });
 
@@ -33,7 +33,7 @@ describe('landAfterSignIn (#544, #565)', () => {
 
   it('never records twice: an account with a brand profile isn’t new, and lands home', async () => {
     const store = fakeBrandStore();
-    expect(await landAfterSignIn(store, JUST_NOW, '/dashboard', NOW)).toEqual({ to: '/brand' });
+    expect(await landAfterSignIn(store, JUST_NOW, '/dashboard', NOW)).toEqual({ to: '/journey' });
     expect(store.profile).toHaveBeenCalled();
     expect(store.recordSignedUp).not.toHaveBeenCalled();
     expect((await store.profile())?.stage).toBe(PROFILE.stage);
@@ -42,7 +42,7 @@ describe('landAfterSignIn (#544, #565)', () => {
   it('lands home all the same when the profile can’t be read, saying why and recording nothing', async () => {
     const store = fakeBrandStore({ profile: () => Promise.reject(new BrandError('failed', 'brand_profiles: down')) });
     const landing = await landAfterSignIn(store, JUST_NOW, '/dashboard', NOW);
-    expect(landing.to).toBe('/brand');
+    expect(landing.to).toBe('/journey');
     expect(landing.failure).toMatchObject({ ok: false, problem: 'failed', detail: 'brand_profiles: down' });
     expect(store.recordSignedUp).not.toHaveBeenCalled();
   });
@@ -53,7 +53,7 @@ describe('landAfterSignIn (#544, #565)', () => {
       recordSignedUp: () => Promise.reject(new BrandError('failed', 'brand_record_event: down')),
     });
     const landing = await landAfterSignIn(store, JUST_NOW, '/dashboard', NOW);
-    expect(landing.to).toBe('/brand');
+    expect(landing.to).toBe('/journey');
     expect(landing.failure).toMatchObject({ problem: 'failed', detail: 'brand_record_event: down' });
   });
 });

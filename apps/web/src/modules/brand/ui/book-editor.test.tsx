@@ -90,7 +90,7 @@ describe('the brand book’s editor (#543)', () => {
     expect(sent.title).toBe('Ada’s brand');
     expect(Object.keys(sent.sections)).toEqual(['cover', 'voice']);
     expect(JSON.stringify(sent.sections.cover)).toContain('Ada Lovelace');
-    expect(router.push).toHaveBeenCalledWith('/brand/book');
+    expect(router.push).toHaveBeenCalledWith('/book');
     expect(router.refresh).toHaveBeenCalled();
   });
 
@@ -151,7 +151,7 @@ describe('the brand book’s editor (#543)', () => {
     await userEvent.click(saveButton());
     expect(await screen.findByRole('alert')).toHaveTextContent(BRAND_PROBLEM_MESSAGES.failed);
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/brand/book'));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/book'));
   });
 });
 
@@ -180,14 +180,14 @@ describe('changes not saved (#543)', () => {
     expect(await screen.findByRole('textbox', { name: 'Book title' }, OPENS)).toHaveValue('Ada’s brand');
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Leave without saving' }, OPENS));
-    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/brand/book'), OPENS);
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/book'), OPENS);
     expect(save).not.toHaveBeenCalled();
   });
 
   it('leaves at once with no changes', async () => {
     editor();
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(router.push).toHaveBeenCalledWith('/brand/book');
+    expect(router.push).toHaveBeenCalledWith('/book');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
@@ -207,7 +207,7 @@ describe('changes not saved (#543)', () => {
     };
     const click = (link: HTMLElement, more: MouseEventInit = {}) =>
       link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ...more }));
-    const site = anchor('/brand/tests');
+    const site = anchor('/tests');
     const outside = anchor('https://github.com/pirdehi/xomoni');
     const here = anchor('#section');
     click(site);
@@ -219,7 +219,7 @@ describe('changes not saved (#543)', () => {
     click(site);
     expect(held).toEqual([false, false, false, false, true]);
     await userEvent.click(await screen.findByRole('button', { name: 'Leave without saving' }, OPENS));
-    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/brand/tests'), OPENS);
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/tests'), OPENS);
   });
 });
 

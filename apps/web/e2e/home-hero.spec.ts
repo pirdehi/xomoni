@@ -8,7 +8,7 @@ import { expect, test } from './support/test';
 // tests move on with Playwright's clock instead of waiting; the dissolve itself runs on the browser's own time.
 
 const H1 = 'Who am I? What’s my purpose? What are my core values? What’s my legacy?';
-const SIGN_UP = '/signup?next=%2Fbrand%2Fstart';
+const SIGN_UP = '/signup?next=%2Fstart';
 /** One question's turn, `QUESTION_PERIOD` in `modules/landing/domain/hero.ts`. */
 const PERIOD = 6665;
 const LEAD =
@@ -140,7 +140,7 @@ test.describe('the home page’s hero: the threshold scene (#571)', { tag: '@tas
   test('S571-03 Get your brand book opens sign-up, keeping the start of the brand book for after', async ({ page }) => {
     await page.goto('/');
     await heroLink(page, 'Get your brand book').click();
-    await expect(page).toHaveURL(/\/signup\?next=%2Fbrand%2Fstart$/);
+    await expect(page).toHaveURL(/\/signup\?next=%2Fstart$/);
     await expect(page.getByRole('heading', { name: 'Create your Xomoni account' })).toBeVisible();
   });
 

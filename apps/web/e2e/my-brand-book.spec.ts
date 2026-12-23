@@ -88,13 +88,13 @@ test.describe('Brand Book and the sign-up journey (#544)', { tag: ['@task-544'] 
     await seedBrandStage(id, 'testing');
     await page.goto('/dashboard');
     await sidebar(page).getByRole('link', { name: 'Journey' }).click();
-    await expect(page).toHaveURL(/\/brand$/);
+    await expect(page).toHaveURL(/\/journey$/);
     await expect(steps(page).nth(0)).toContainText('Done');
     await expect(steps(page).nth(1)).toHaveAttribute('aria-current', 'step');
     const next = page.getByRole('region', { name: 'Your next step' });
     await next.getByRole('link', { name: 'Continue your tests' }).click();
     // The tests' build has the five tests on, so the tests step is the five (#635), and Discovery is their page (#630).
-    await expect(page).toHaveURL(/\/brand\/tests\/v2$/);
+    await expect(page).toHaveURL(/\/tests\/v2$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Before your five tests' })).toBeVisible();
     // Inside the dashboard: its sidebar, brand first, with Discovery current (on a computer the sidebar lists the places
     // the phone shows as tabs, #565).
@@ -114,15 +114,12 @@ test.describe('Brand Book and the sign-up journey (#544)', { tag: ['@task-544'] 
   test('S544-05 once the four tests are done, the next step is the interview, never a dead link', async ({ page }) => {
     const { id } = await existingAccount(page, 'tested');
     await seedBrandStage(id, 'tested');
-    await page.goto('/brand');
+    await page.goto('/journey');
     await expect(steps(page).nth(1)).toContainText('Done');
     await expect(steps(page).nth(2)).toHaveAttribute('aria-current', 'step');
     const next = page.getByRole('region', { name: 'Your next step' });
     if (BUILT_PAGES.interview) {
-      await expect(next.getByRole('link', { name: 'Start your interview' })).toHaveAttribute(
-        'href',
-        '/brand/interview',
-      );
+      await expect(next.getByRole('link', { name: 'Start your interview' })).toHaveAttribute('href', '/interview');
     } else {
       await expect(next).toContainText('Start your interview. This step opens soon.');
       await expect(next.getByRole('link')).toHaveCount(0);
@@ -149,7 +146,7 @@ test.describe('Brand Book and the sign-up journey (#544)', { tag: ['@task-544'] 
     await seedBrandStage(id, 'started');
     for (const next of ['javascript:alert(1)', 'evil.example', '', `/connect?x=${'a'.repeat(3000)}`]) {
       await page.goto(`/auth/landing?next=${encodeURIComponent(next)}`);
-      await expect(page, next.slice(0, 30)).toHaveURL(`${SITE}/brand`);
+      await expect(page, next.slice(0, 30)).toHaveURL(`${SITE}/journey`);
     }
   });
 
@@ -157,13 +154,13 @@ test.describe('Brand Book and the sign-up journey (#544)', { tag: ['@task-544'] 
     page,
   }) => {
     await existingAccount(page, 'no-page');
-    const response = await page.goto('/brand/nothing-here');
+    const response = await page.goto('/nothing-here');
     expect(response?.status()).toBe(404);
     await expect(notFoundText(page)).toBeVisible();
     // My brand's places are tabs on a phone, and the sidebar's My brand group on a computer (#565, #630). The journey
     // shows no tabs on a phone (its map comes first, #736), so a page of My brand's own shows them.
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/brand/calendar');
+    await page.goto('/calendar');
     const tabs = page.getByRole('navigation', { name: 'My brand' });
     await expect(tabs.getByRole('listitem')).toHaveCount(brandMenu().places.length);
     if (!BUILT_PAGES.book) await expect(tabs.getByRole('link', { name: /Brand Book/ })).toHaveCount(0);
@@ -190,8 +187,8 @@ test.describe('Brand Book and the sign-up journey (#544)', { tag: ['@task-544'] 
     await again.goto(link);
     await (await hydrated(again.getByRole('button', { name: 'Confirm and continue' }))).click();
     await expect(again.getByText('That link is invalid, already used or expired. Request a new one.')).toBeVisible();
-    await again.goto('/brand');
-    await expect(again).toHaveURL(/\/login\?next=%2Fbrand$/);
+    await again.goto('/journey');
+    await expect(again).toHaveURL(/\/login\?next=%2Fjourney$/);
     await other.close();
     expect(await brandEventsOf(id)).toEqual(['signed_up']);
   });
@@ -223,8 +220,8 @@ test.describe('Brand Book and the sign-up journey (#544)', { tag: ['@task-544'] 
     await expect(page.getByText('Sign-in with the provider didn’t complete. Try again.')).toBeVisible();
     await page.goto('/auth/callback?code=not-a-real-code');
     await expect(page).toHaveURL(/\/login\?error=/);
-    await page.goto('/brand');
-    await expect(page).toHaveURL(/\/login\?next=%2Fbrand$/);
+    await page.goto('/journey');
+    await expect(page).toHaveURL(/\/login\?next=%2Fjourney$/);
   });
 
   test('S544-12 the landing never sends anyone to another site', async ({ page, browser }) => {
@@ -232,7 +229,7 @@ test.describe('Brand Book and the sign-up journey (#544)', { tag: ['@task-544'] 
     await seedBrandStage(id, 'started');
     for (const next of ['https://evil.example/', '//evil.example', '/\\evil.example', '/.//evil.example']) {
       await page.goto(`/auth/landing?next=${encodeURIComponent(next)}`);
-      await expect(page, next).toHaveURL(`${SITE}/brand`);
+      await expect(page, next).toHaveURL(`${SITE}/journey`);
     }
     // A new account given another site's address lands home, on its brand roadmap, on this site.
     const other = await browser.newContext();
@@ -250,8 +247,8 @@ test.describe('Brand Book and the sign-up journey (#544)', { tag: ['@task-544'] 
     const id = await createConfirmedUser(email, PASSWORD);
     await page.goto('/auth/landing');
     await expect(page).toHaveURL(/\/login\?next=%2Fdashboard$/);
-    await page.goto('/brand');
-    await expect(page).toHaveURL(/\/login\?next=%2Fbrand$/);
+    await page.goto('/journey');
+    await expect(page).toHaveURL(/\/login\?next=%2Fjourney$/);
     await page.getByRole('textbox', { name: 'Email', exact: true }).fill(email);
     await passwordInput(page).fill(PASSWORD);
     await submit(page, 'Sign in');
@@ -277,7 +274,7 @@ test.describe('Brand Book and the sign-up journey (#544)', { tag: ['@task-544'] 
     await expect(page.getByRole('menuitem', { name: 'Tests' })).toHaveCount(0);
     await page.keyboard.press('Escape');
     await page.setViewportSize({ width: 1280, height: 720 });
-    const response = await page.goto('/brand');
+    const response = await page.goto('/journey');
     expect(response?.status()).toBe(404);
     expect(await brandEventsOf(await userIdOf(context))).toEqual([]);
   });
@@ -289,9 +286,9 @@ test.describe('Brand Book and the sign-up journey (#544)', { tag: ['@task-544'] 
     const bobPage = await other.newPage();
     await existingAccount(bobPage, 'bob');
 
-    await page.goto('/brand');
+    await page.goto('/journey');
     await expect(page.getByRole('region', { name: 'Your next step' }).getByRole('link')).toHaveText('Take your tests');
-    await bobPage.goto('/brand');
+    await bobPage.goto('/journey');
     await expect(bobPage.getByRole('region', { name: 'Start here' })).toBeVisible();
     await expect(bobPage.getByText('Take your tests')).toHaveCount(0);
     await other.close();
@@ -299,7 +296,7 @@ test.describe('Brand Book and the sign-up journey (#544)', { tag: ['@task-544'] 
 
   test('S544-16 a person who never started sees a calm start, with every later step waiting', async ({ page }) => {
     await existingAccount(page, 'empty');
-    await page.goto('/brand');
+    await page.goto('/journey');
     const start = page.getByRole('region', { name: 'Start here' });
     await expect(start).toContainText('You haven’t started yet.');
     await expect(steps(page)).toHaveCount(8);
@@ -323,7 +320,7 @@ test.describe('Brand Book and the sign-up journey (#544)', { tag: ['@task-544'] 
     await page.reload();
     const card = page.getByRole('region', { name: 'Your brand book' });
     await expect(card).toContainText('Your next step: Take your tests.');
-    await expect(card.getByRole('link', { name: 'Open your journey' })).toHaveAttribute('href', '/brand');
+    await expect(card.getByRole('link', { name: 'Open your journey' })).toHaveAttribute('href', '/journey');
     await seedBrandStage(id, 'book_ready');
     await page.reload();
     await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
@@ -370,7 +367,7 @@ test.describe('Brand Book and the sign-up journey (#544)', { tag: ['@task-544'] 
     const { id } = await existingAccount(page, 'axe');
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
-      for (const path of ['/dashboard', '/brand']) {
+      for (const path of ['/dashboard', '/journey']) {
         await page.goto(path);
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
         await expectNoSeriousA11yViolations(page);
@@ -379,7 +376,7 @@ test.describe('Brand Book and the sign-up journey (#544)', { tag: ['@task-544'] 
     await seedBrandStage(id, 'testing');
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
-      for (const path of ['/dashboard', '/brand', '/brand/tests']) {
+      for (const path of ['/dashboard', '/journey', '/tests']) {
         await page.goto(path);
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
         await expectNoSeriousA11yViolations(page);
@@ -404,7 +401,7 @@ test.describe('Brand Book and the sign-up journey (#544)', { tag: ['@task-544'] 
     await hydrated(sidebar(page).getByRole('link', { name: 'Overview' }));
     await tabTo(page, brand);
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/\/brand$/);
+    await expect(page).toHaveURL(/\/journey$/);
     const start = page.getByRole('region', { name: 'Start here' }).getByRole('link', { name: 'Start your brand book' });
     await hydrated(start);
     await tabTo(page, start);
@@ -421,7 +418,7 @@ test.describe('Brand Book and the sign-up journey (#544)', { tag: ['@task-544'] 
       await existingAccount(page, 'phone');
       const bar = page.getByRole('navigation', { name: 'Dashboard, on a phone' });
       await expect(bar.getByRole('link').first()).toHaveText('Journey');
-      await expect(bar.getByRole('link', { name: 'Journey' })).toHaveAttribute('href', '/brand');
+      await expect(bar.getByRole('link', { name: 'Journey' })).toHaveAttribute('href', '/journey');
       await bar.getByRole('button', { name: 'More' }).tap();
       // The bar holds Journey, Brand Book, Discovery and Analysis, so More starts with Calendar (#630; the brand coach
       // left the menu for Xomoni, #748).
@@ -441,13 +438,13 @@ test.describe('Brand Book and the sign-up journey (#544)', { tag: ['@task-544'] 
   test('S544-23 the journey stays across a reload, a second tab, and signing out and in', async ({ page, context }) => {
     const { email, id } = await existingAccount(page, 'persist');
     await seedBrandStage(id, 'testing');
-    await page.goto('/brand');
+    await page.goto('/journey');
     const next = (on: Page) => on.getByRole('region', { name: 'Your next step' }).getByRole('link');
     await expect(next(page)).toHaveText('Continue your tests');
     await page.reload();
     await expect(next(page)).toHaveText('Continue your tests');
     const second = await context.newPage();
-    await second.goto('/brand');
+    await second.goto('/journey');
     await expect(next(second)).toHaveText('Continue your tests');
     await second.close();
     await signOut(page);

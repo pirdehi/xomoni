@@ -12,14 +12,14 @@ const ALL_BUILT: Record<LaterPage, boolean> = { interview: true, analyses: true,
 describe('My brand’s menu (#630)', () => {
   it('lists the founder’s six places in order, after the journey (the brand coach is Xomoni’s button, #748)', () => {
     const menu = brandMenu(SWITCHES_OFF, ALL_BUILT);
-    expect(menu.guides.map((tab) => [tab.label, tab.href])).toEqual([['Journey', '/brand']]);
+    expect(menu.guides.map((tab) => [tab.label, tab.href])).toEqual([['Journey', '/journey']]);
     expect(menu.places.map((tab) => [tab.label, tab.href])).toEqual([
-      ['Brand Book', '/brand/book'],
-      ['Discovery', '/brand/tests'],
-      ['Analysis', '/brand/analyses'],
-      ['Calendar', '/brand/calendar'],
-      ['Content', '/brand/content'],
-      ['Cloud', '/brand/cloud'],
+      ['Brand Book', '/book'],
+      ['Discovery', '/tests'],
+      ['Analysis', '/analyses'],
+      ['Calendar', '/calendar'],
+      ['Content', '/content'],
+      ['Cloud', '/cloud'],
     ]);
     expect(allPlaces(menu).map((tab) => tab.id)).toEqual([
       'roadmap',
@@ -38,7 +38,7 @@ describe('My brand’s menu (#630)', () => {
     expect(brandMenu().places.find((tab) => tab.id === 'cloud')).toEqual({
       id: 'cloud',
       label: 'Cloud',
-      href: '/brand/cloud',
+      href: '/cloud',
       status: 'open',
       reload: true,
     });
@@ -55,8 +55,8 @@ describe('My brand’s menu (#630)', () => {
 
   it('leads Discovery to the five tests only while BRAND_TESTS_V2 is on, and to the four otherwise', () => {
     const tests = (testsV2: boolean) => brandMenu({ testsV2 }, ALL_BUILT).places.find((tab) => tab.id === 'tests');
-    expect(tests(true)?.href).toBe('/brand/tests/v2');
-    expect(tests(false)?.href).toBe('/brand/tests');
+    expect(tests(true)?.href).toBe('/tests/v2');
+    expect(tests(false)?.href).toBe('/tests');
     // Nothing else moves with the switch.
     const others = (testsV2: boolean) =>
       allPlaces(brandMenu({ testsV2 }, ALL_BUILT))
@@ -67,19 +67,19 @@ describe('My brand’s menu (#630)', () => {
 
   it('assumes every switch off when given none, so it never leads to a page they hide', () => {
     expect(SWITCHES_OFF).toEqual({ testsV2: false });
-    expect(brandMenu().places.find((tab) => tab.id === 'tests')?.href).toBe('/brand/tests');
+    expect(brandMenu().places.find((tab) => tab.id === 'tests')?.href).toBe('/tests');
   });
 
   it('never links a later page this build lacks, and still shows its place', () => {
     const menu = brandMenu({ testsV2: true }, NONE_BUILT);
     expect(allPlaces(menu).map((tab) => [tab.id, tab.href])).toEqual([
-      ['roadmap', '/brand'],
+      ['roadmap', '/journey'],
       ['book', null],
-      ['tests', '/brand/tests/v2'],
+      ['tests', '/tests/v2'],
       ['analyses', null],
-      ['calendar', '/brand/calendar'],
-      ['content', '/brand/content'],
-      ['cloud', '/brand/cloud'],
+      ['calendar', '/calendar'],
+      ['content', '/content'],
+      ['cloud', '/cloud'],
     ]);
   });
 
@@ -92,8 +92,8 @@ describe('My brand’s menu (#630)', () => {
 describe('the channels coming in My Channels (#676)', () => {
   it('lists LinkedIn, then Instagram, each leading to its own page', () => {
     expect(brandMenu().channels.map((channel) => [channel.id, channel.label, channel.href])).toEqual([
-      ['linkedin', 'LinkedIn', '/brand/channels/linkedin'],
-      ['instagram', 'Instagram', '/brand/channels/instagram'],
+      ['linkedin', 'LinkedIn', '/channels/linkedin'],
+      ['instagram', 'Instagram', '/channels/instagram'],
     ]);
   });
 

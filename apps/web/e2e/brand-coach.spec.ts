@@ -312,13 +312,13 @@ test.describe('the brand coach (#546)', { tag: ['@task-546'] }, () => {
   test('S546-17 a visitor who isn’t signed in is sent to sign in, then to Xomoni’s window open', async ({ page }) => {
     const { email } = await consentedPerson(page, 'coach-signed-out');
     await page.context().clearCookies();
-    await page.goto('/brand/coach');
-    await expect(page).toHaveURL(/\/login\?next=%2Fbrand%2Fcoach$/);
+    await page.goto('/coach');
+    await expect(page).toHaveURL(/\/login\?next=%2Fcoach$/);
     await page.getByRole('textbox', { name: 'Email', exact: true }).fill(email);
     await passwordInput(page).fill(PASSWORD);
     await submit(page, 'Sign in');
     // The coach's old address sends to Your journey with the window open, the address left without its flag.
-    await expect(page).toHaveURL(/\/brand$/);
+    await expect(page).toHaveURL(/\/journey$/);
     await expect(xomoniWindow(page)).toBeVisible();
     await expect(questionBox(page)).toBeVisible();
   });
@@ -349,7 +349,7 @@ test.describe('the brand coach (#546)', { tag: ['@task-546'] }, () => {
     await consentedPerson(page, 'coach-off');
     await openCoach(page);
     await context.addCookies([{ name: 'xomoni-e2e-brand-book', value: 'off', url: new URL(page.url()).origin }]);
-    const response = await page.goto('/brand/coach');
+    const response = await page.goto('/coach');
     expect(response?.status()).toBe(404);
     await expect(notFoundText(page)).toBeVisible();
   });
@@ -377,13 +377,13 @@ test.describe('the brand coach (#546)', { tag: ['@task-546'] }, () => {
     page,
   }) => {
     await brandPerson(page, 'coach-no-consent');
-    await page.goto('/brand/coach');
-    await expect(page).toHaveURL(/\/brand$/);
+    await page.goto('/coach');
+    await expect(page).toHaveURL(/\/journey$/);
     await expect(xomoniWindow(page)).toContainText('Start your brand book first');
     await expect(xomoniWindow(page).getByRole('textbox', { name: 'Your question' })).toHaveCount(0);
     await expect(chatList(page)).toHaveCount(0);
     await xomoniWindow(page).getByRole('link', { name: 'Start your brand book' }).click();
-    await expect(page).toHaveURL(/\/brand\/start$/);
+    await expect(page).toHaveURL(/\/start$/);
     // Moving to another page closes the window.
     await expect(xomoniWindow(page)).toHaveCount(0);
   });
@@ -397,7 +397,7 @@ test.describe('the brand coach (#546)', { tag: ['@task-546'] }, () => {
     // The tests' build has the five tests on, so the tests are theirs (#680).
     await expect(xomoniWindow(page).getByRole('link', { name: 'Go to your tests' })).toHaveAttribute(
       'href',
-      '/brand/tests/v2',
+      '/tests/v2',
     );
     await ask(page, 'What could my brand be known for?');
     await answered(page, 2);
@@ -411,7 +411,7 @@ test.describe('the brand coach (#546)', { tag: ['@task-546'] }, () => {
     await expect(questionBox(page)).toHaveValue('Can you suggest a professional headline for me?');
     await questionBox(page).fill('');
     await xomoniWindow(page).getByRole('link', { name: 'Go to your tests' }).click();
-    await expect(page).toHaveURL(/\/brand\/tests\/v2$/);
+    await expect(page).toHaveURL(/\/tests\/v2$/);
     // Moving to another page closes the window.
     await expect(xomoniWindow(page)).toHaveCount(0);
     await openCoach(page);
@@ -437,7 +437,7 @@ test.describe('the brand coach (#546)', { tag: ['@task-546'] }, () => {
     page,
   }) => {
     await consentedPerson(page, 'coach-keyboard');
-    await page.goto('/brand');
+    await page.goto('/journey');
     await (await hydrated(xomoniLauncher(page))).focus();
     await page.keyboard.press('Enter');
     // The window opens on a new chat, the focus in its question box.

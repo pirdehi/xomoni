@@ -25,6 +25,10 @@ import {
 } from './content';
 import { HomeStory } from './home-story';
 import css from './home-story.module.css';
+import { isBrandPath } from '@/modules/brand/domain/routes';
+
+/** Whether a link leads into the brand book's pages, at the site's top level since #765 (`/cloud`, `/start`, …). */
+const leadsToBrandPage = (href: string | null) => isBrandPath((href ?? '').split(/[?#]/)[0] ?? '');
 
 // The site's configured listings: none, as in the code until the stores list Xomoni (#304).
 const configured = vi.hoisted(() => {
@@ -51,7 +55,7 @@ const BOTH = [
   ['off', OFF],
   ['on', ON],
 ] as const;
-const SIGN_UP_TO_BRAND_BOOK = '/signup?next=%2Fbrand%2Fstart';
+const SIGN_UP_TO_BRAND_BOOK = '/signup?next=%2Fstart';
 
 /** Each band's id and the heading that names it. */
 const BANDS = {
@@ -306,7 +310,7 @@ describe('HomeStory, the home page below How it works (the redesign of 2026-12-0
 
       expect(container).not.toHaveTextContent('Get your brand book');
       for (const a of container.querySelectorAll('a')) {
-        expect(a.getAttribute('href')).not.toContain('/brand/');
+        expect(leadsToBrandPage(a.getAttribute('href'))).toBe(false);
         expect(a.getAttribute('href')).not.toContain('next=');
       }
     });

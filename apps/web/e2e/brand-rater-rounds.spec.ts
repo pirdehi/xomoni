@@ -22,7 +22,7 @@ import { hydrated } from './support/hydration';
 import { expect, test } from './support/test';
 
 // Close the round (#637, ADR-0066), against the local stack with the synthetic rater form and the fixture perception
-// test. The person closes their round on /brand/raters, after a confirmation: every link still waiting ends, the round
+// test. The person closes their round on /raters, after a confirmation: every link still waiting ends, the round
 // takes no answer again, and only then, with three answers or more, does their perception report show others' view,
 // pooled, once. Links made after closing start a new round. Answers are sent as a visitor through the database's
 // function, as the rater page's route does; the rater page itself is #619's (brand-raters.spec.ts).
@@ -146,13 +146,13 @@ test.describe('close the round (#637)', { tag: ['@task-637'] }, () => {
   test('S637-07 when closing can’t reach the server, the round stays open and the dialog says so', async ({ page }) => {
     const { id } = await personWith(page, 'rounds-offline', 3, 1);
     await openRaters(page);
-    await page.route('**/brand/raters', (route) =>
+    await page.route('**/raters', (route) =>
       route.request().method() === 'POST' ? route.abort('internetdisconnected') : route.continue(),
     );
     await (await hydrated(closeButton(page))).click();
     await closeDialog(page).getByRole('button', { name: 'Close the round' }).click();
     await expect(closeDialog(page).getByRole('alert')).toContainText('The round wasn’t closed: the connection failed.');
-    await page.unroute('**/brand/raters');
+    await page.unroute('**/raters');
     expect((await roundsOf(id)).map((r) => r.closed_at)).toEqual([null]);
     expect((await linksOf(id)).map((l) => l.status)).toEqual(['answered', 'open', 'open']);
   });
@@ -161,12 +161,12 @@ test.describe('close the round (#637)', { tag: ['@task-637'] }, () => {
     const { id, client } = await personWith(page, 'rounds-new-offline', 1, 0);
     expect(await closeRoundApi(client)).toBeNull();
     await openRaters(page);
-    await page.route('**/brand/raters', (route) =>
+    await page.route('**/raters', (route) =>
       route.request().method() === 'POST' ? route.abort('internetdisconnected') : route.continue(),
     );
     await makeLinksOnPage(page, 3);
     await expect(page.getByText(/Your links weren’t made: the connection failed/)).toBeVisible();
-    await page.unroute('**/brand/raters');
+    await page.unroute('**/raters');
     expect(await roundsOf(id)).toHaveLength(1);
     expect(await linksOf(id)).toHaveLength(1);
   });

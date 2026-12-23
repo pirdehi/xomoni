@@ -6,6 +6,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { homeActions } from './actions';
 import { HomeDock } from './home-dock';
 import css from './home-story.module.css';
+import { isBrandPath } from '@/modules/brand/domain/routes';
+
+/** Whether a link leads into the brand book's pages, at the site's top level since #765 (`/cloud`, `/start`, …). */
+const leadsToBrandPage = (href: string | null) => isBrandPath((href ?? '').split(/[?#]/)[0] ?? '');
 
 const ACTION = homeActions(true).primary;
 
@@ -164,7 +168,7 @@ describe('HomeDock, the phone’s call to action at the bottom of the screen (th
       unmount();
       vi.unstubAllGlobals();
     }
-    expect(homeActions(false).primary.href).not.toContain('/brand/');
+    expect(leadsToBrandPage(homeActions(false).primary.href)).toBe(false);
   });
 
   it('renders hidden on the server and hydrates the same, with no mismatch', async () => {

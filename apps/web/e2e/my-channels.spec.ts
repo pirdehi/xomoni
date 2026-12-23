@@ -104,7 +104,7 @@ async function expectX(page: Page, open: boolean): Promise<void> {
 
 /** Expects a channel's page: its title, Soon, that its tools will live in My Channels, and that it holds nothing. */
 async function expectChannel(page: Page, title: 'LinkedIn' | 'Instagram'): Promise<void> {
-  await expect(page).toHaveURL(new RegExp(`/brand/channels/${title.toLowerCase()}(\\?.*)?$`));
+  await expect(page).toHaveURL(new RegExp(`/channels/${title.toLowerCase()}(\\?.*)?$`));
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
   const main = page.getByRole('main');
   await expect(main.getByText(`Your tools for ${title} will live here, in My Channels, beside X.`)).toBeVisible();
@@ -118,7 +118,7 @@ test.describe('My Channels (#676)', { tag: ['@task-676'] }, () => {
     page,
   }) => {
     await existingAccount(page, 'channels-order');
-    await page.goto('/brand');
+    await page.goto('/journey');
     await expectRoadmap(page);
     await expect(headings(page)).toHaveText(['My brand', 'My Channels', 'Account']);
     await expect(sidebar(page).locator('p')).toHaveText(['Account']);
@@ -144,8 +144,8 @@ test.describe('My Channels (#676)', { tag: ['@task-676'] }, () => {
       'Settings',
       'Your account',
     ]);
-    await expect(place(page, /^LinkedIn/)).toHaveAttribute('href', '/brand/channels/linkedin');
-    await expect(place(page, /^Instagram/)).toHaveAttribute('href', '/brand/channels/instagram');
+    await expect(place(page, /^LinkedIn/)).toHaveAttribute('href', '/channels/linkedin');
+    await expect(place(page, /^Instagram/)).toHaveAttribute('href', '/channels/instagram');
     await expect(report(page)).toHaveAttribute('href', '/dashboard/reports');
   });
 
@@ -153,7 +153,7 @@ test.describe('My Channels (#676)', { tag: ['@task-676'] }, () => {
     page,
   }) => {
     await existingAccount(page, 'channels-toggle');
-    await page.goto('/brand');
+    await page.goto('/journey');
     await expectRoadmap(page);
     await openFold(sidebar(page), 'My Channels');
     await (await hydrated(xButton(page))).click();
@@ -163,7 +163,7 @@ test.describe('My Channels (#676)', { tag: ['@task-676'] }, () => {
     const xLeft = (await xButton(page).boundingBox())?.x ?? 0;
     const overviewLeft = (await place(page, 'Overview').boundingBox())?.x ?? 0;
     expect(overviewLeft).toBeGreaterThan(xLeft);
-    await expect(page).toHaveURL(/\/brand$/);
+    await expect(page).toHaveURL(/\/journey$/);
     await xButton(page).click();
     await expectX(page, false);
     await expectRoadmap(page);
@@ -174,7 +174,7 @@ test.describe('My Channels (#676)', { tag: ['@task-676'] }, () => {
     page,
   }) => {
     await existingAccount(page, 'channels-place');
-    await page.goto('/brand');
+    await page.goto('/journey');
     await expectRoadmap(page);
     await openX(page);
     await place(page, 'Audience').click();
@@ -192,7 +192,7 @@ test.describe('My Channels (#676)', { tag: ['@task-676'] }, () => {
 
   test('S676-04 Report opens the report across all channels, saying only X has data today', async ({ page }) => {
     await existingAccount(page, 'channels-report');
-    await page.goto('/brand');
+    await page.goto('/journey');
     await expectRoadmap(page);
     await openFold(sidebar(page), 'My Channels');
     await report(page).click();
@@ -211,7 +211,7 @@ test.describe('My Channels (#676)', { tag: ['@task-676'] }, () => {
     page,
   }) => {
     await existingAccount(page, 'channels-soon');
-    await page.goto('/brand');
+    await page.goto('/journey');
     await expectRoadmap(page);
     await openFold(sidebar(page), 'My Channels');
     await place(page, /^LinkedIn/).click();
@@ -237,12 +237,7 @@ test.describe('My Channels (#676)', { tag: ['@task-676'] }, () => {
 
   test('S676-06 an address under a channel that names nothing is not found', async ({ page }) => {
     await existingAccount(page, 'channels-nothing');
-    for (const path of [
-      '/brand/channels',
-      '/brand/channels/x',
-      '/brand/channels/linkedin/posts',
-      '/brand/channels/tiktok',
-    ]) {
+    for (const path of ['/channels', '/channels/x', '/channels/linkedin/posts', '/channels/tiktok']) {
       const response = await page.goto(path);
       expect(response?.status(), path).toBe(404);
       await expect(notFoundText(page), path).toBeVisible();
@@ -268,7 +263,7 @@ test.describe('My Channels (#676)', { tag: ['@task-676'] }, () => {
     const hrefs = await sidebar(page)
       .getByRole('link')
       .evaluateAll((links) => links.map((link) => link.getAttribute('href') ?? ''));
-    for (const href of ['/dashboard/reports', '/brand/channels/linkedin', '/brand/channels/instagram', '/dashboard'])
+    for (const href of ['/dashboard/reports', '/channels/linkedin', '/channels/instagram', '/dashboard'])
       expect(hrefs, href).toContain(href);
     for (const href of new Set(hrefs)) {
       const response = await page.request.get(href);
@@ -282,12 +277,12 @@ test.describe('My Channels (#676)', { tag: ['@task-676'] }, () => {
     }) => {
       await existingAccount(page, 'channels-no-scripts');
       await page.route('**/_next/static/chunks/**', (route) => route.abort());
-      await page.goto('/brand/channels/linkedin');
+      await page.goto('/channels/linkedin');
       await expect(page.getByRole('heading', { level: 1, name: 'LinkedIn' })).toBeVisible();
       // The server draws every tab's defaults, even on a page My Channels holds.
       await expectFoldDefaults(page);
       await place(page, /^Content\s*Coming/).click();
-      await expect(page).toHaveURL(/\/brand\/content$/);
+      await expect(page).toHaveURL(/\/content$/);
       await expect(page.getByRole('heading', { level: 1, name: 'Content' })).toBeVisible();
       await expect(place(page, /^Content\s*Coming/)).toHaveAttribute('aria-current', 'page');
     });
@@ -297,7 +292,7 @@ test.describe('My Channels (#676)', { tag: ['@task-676'] }, () => {
     page,
   }) => {
     await existingAccount(page, 'channels-rsc');
-    await page.goto('/brand');
+    await page.goto('/journey');
     await expectRoadmap(page);
     await openFold(sidebar(page), 'My Channels');
     await hydrated(place(page, /^LinkedIn/));
@@ -312,13 +307,13 @@ test.describe('My Channels (#676)', { tag: ['@task-676'] }, () => {
 
   test('S676-11 when the session ends, Instagram goes to sign in and back to Instagram', async ({ page, context }) => {
     const { email } = await existingAccount(page, 'channels-ended');
-    await page.goto('/brand');
+    await page.goto('/journey');
     await expectRoadmap(page);
     await openFold(sidebar(page), 'My Channels');
     await hydrated(place(page, /^Instagram/));
     await context.clearCookies();
     await place(page, /^Instagram/).click();
-    await expect(page).toHaveURL(/\/login\?next=%2Fbrand%2Fchannels%2Finstagram$/);
+    await expect(page).toHaveURL(/\/login\?next=%2Fchannels%2Finstagram$/);
     await page.getByRole('textbox', { name: 'Email', exact: true }).fill(email);
     await passwordInput(page).fill(PASSWORD);
     await submit(page, 'Sign in');
@@ -330,8 +325,8 @@ test.describe('My Channels (#676)', { tag: ['@task-676'] }, () => {
   }) => {
     const { email } = await freshAccount('channels-visitor');
     for (const [path, next] of [
-      ['/brand/channels/instagram', '%2Fbrand%2Fchannels%2Finstagram'],
-      ['/brand/channels/linkedin', '%2Fbrand%2Fchannels%2Flinkedin'],
+      ['/channels/instagram', '%2Fchannels%2Finstagram'],
+      ['/channels/linkedin', '%2Fchannels%2Flinkedin'],
     ] as const) {
       await page.goto(path);
       await expect(page, path).toHaveURL(new RegExp(`/login\\?next=${next}$`));
@@ -357,7 +352,7 @@ test.describe('My Channels (#676)', { tag: ['@task-676'] }, () => {
       await expect(sidebar(page).getByText(group, { exact: true })).toBeVisible();
     await place(page, 'Reports').click();
     await expect(page.getByRole('heading', { level: 1, name: 'Reports', exact: true })).toBeVisible();
-    for (const path of ['/brand/channels/linkedin', '/brand/channels/instagram']) {
+    for (const path of ['/channels/linkedin', '/channels/instagram']) {
       const response = await page.goto(path);
       expect(response?.status(), path).toBe(404);
       await expect(page.getByRole('heading', { level: 1, name: /^(LinkedIn|Instagram)$/ })).toHaveCount(0);
@@ -368,9 +363,9 @@ test.describe('My Channels (#676)', { tag: ['@task-676'] }, () => {
     const { email, id } = await freshAccount('channels-nothing-kept');
     await signIn(page, email, PASSWORD);
     await expectRoadmap(page);
-    await page.goto('/brand/channels/linkedin');
+    await page.goto('/channels/linkedin');
     await expectChannel(page, 'LinkedIn');
-    await page.goto('/brand/channels/instagram');
+    await page.goto('/channels/instagram');
     await expectChannel(page, 'Instagram');
     expect(await brandStageOf(id)).toBeNull();
     expect(await brandEventsOf(id)).toEqual([]);
@@ -392,7 +387,7 @@ test.describe('My Channels (#676)', { tag: ['@task-676'] }, () => {
 
   test('S676-16 a channel’s page holds nothing made up: no post, date, number, field or button', async ({ page }) => {
     await existingAccount(page, 'channels-empty');
-    for (const path of ['/brand/channels/linkedin', '/brand/channels/instagram']) {
+    for (const path of ['/channels/linkedin', '/channels/instagram']) {
       await page.goto(path);
       await expect(page.getByRole('heading', { level: 1 }), path).toBeVisible();
       const main = page.getByRole('main');
@@ -446,7 +441,7 @@ test.describe('My Channels (#676)', { tag: ['@task-676'] }, () => {
     page,
   }) => {
     await existingAccount(page, 'channels-keyboard');
-    await page.goto('/brand');
+    await page.goto('/journey');
     await expectRoadmap(page);
     const channels = await hydrated(fold(page, 'My Channels'));
     await tabTo(page, channels);
@@ -461,7 +456,7 @@ test.describe('My Channels (#676)', { tag: ['@task-676'] }, () => {
       await expect(channels, key).toHaveAttribute('aria-expanded', String(open));
       await expect(channels, key).toBeFocused();
     }
-    await expect(page).toHaveURL(/\/brand$/);
+    await expect(page).toHaveURL(/\/journey$/);
     await expect(place(page, 'Journey')).toHaveAttribute('aria-current', 'page');
     await page.keyboard.press('Tab');
     await expect(report(page)).toBeFocused();
@@ -493,14 +488,14 @@ test.describe('My Channels (#676)', { tag: ['@task-676'] }, () => {
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme });
       // My Channels and X closed, as the tab starts, on the roadmap and on Audience; then open, on each page.
-      for (const path of ['/brand', '/dashboard/audience']) {
+      for (const path of ['/journey', '/dashboard/audience']) {
         await page.goto(path);
         await expect(page.getByRole('heading', { level: 1 }), path).toBeVisible();
         await expect(fold(page, 'My Channels'), path).toHaveAttribute('aria-expanded', 'false');
         await expectNoSeriousA11yViolations(page);
       }
       await openX(page);
-      for (const path of ['/dashboard/audience', '/dashboard/reports', '/brand/channels/linkedin']) {
+      for (const path of ['/dashboard/audience', '/dashboard/reports', '/channels/linkedin']) {
         await page.goto(path);
         await expect(page.getByRole('heading', { level: 1 }), path).toBeVisible();
         await expectX(page, true);
@@ -569,7 +564,7 @@ test.describe('My Channels (#676)', { tag: ['@task-676'] }, () => {
     await expect(fold(page, 'My brand')).toHaveAttribute('aria-expanded', 'false');
     for (const reload of [false, true]) {
       if (reload) await page.reload();
-      else await page.goto('/brand');
+      else await page.goto('/journey');
       await expectRoadmap(page);
       await expect(fold(page, 'My brand')).toHaveAttribute('aria-expanded', 'false');
       await expectX(page, true);
@@ -594,7 +589,7 @@ test.describe('My Channels (#676)', { tag: ['@task-676'] }, () => {
       page,
     }) => {
       await existingAccount(page, 'channels-phone-more');
-      await page.goto('/brand');
+      await page.goto('/journey');
       await expectRoadmap(page);
       const more = await hydrated(phoneBar(page).getByRole('button', { name: 'More' }));
       await more.tap();
@@ -604,10 +599,7 @@ test.describe('My Channels (#676)', { tag: ['@task-676'] }, () => {
       const x = page.getByRole('menuitem', { name: 'X', exact: true });
       await expect(x).toHaveAttribute('aria-expanded', 'false');
       await expect(page.getByRole('menuitem', { name: 'Audience' })).toHaveCount(0);
-      await expect(page.getByRole('menuitem', { name: /^LinkedIn/ })).toHaveAttribute(
-        'href',
-        '/brand/channels/linkedin',
-      );
+      await expect(page.getByRole('menuitem', { name: /^LinkedIn/ })).toHaveAttribute('href', '/channels/linkedin');
       await x.tap();
       await expect(menu).toBeVisible();
       await expect(x).toHaveAttribute('aria-expanded', 'true');
@@ -622,7 +614,7 @@ test.describe('My Channels (#676)', { tag: ['@task-676'] }, () => {
       page,
     }) => {
       await existingAccount(page, 'channels-phone-keyboard');
-      await page.goto('/brand/channels/instagram');
+      await page.goto('/channels/instagram');
       await expectChannel(page, 'Instagram');
       const more = await hydrated(phoneBar(page).getByRole('button', { name: 'More' }));
       await tabTo(page, more, 90);
@@ -665,10 +657,10 @@ test.describe('My Channels (#676)', { tag: ['@task-676'] }, () => {
         await expect(page.getByRole('menuitem', { name: 'Audience' })).toBeVisible();
         await expectTouchTargets(page.getByRole('menuitem'));
         await page.keyboard.press('Escape');
-        for (const path of ['/brand/channels/linkedin', '/brand/channels/instagram', '/dashboard/reports']) {
+        for (const path of ['/channels/linkedin', '/channels/instagram', '/dashboard/reports']) {
           await page.goto(path);
           await expect(page.getByRole('heading', { level: 1 }), `${path} at ${String(width)}`).toBeVisible();
-          if (path.startsWith('/brand'))
+          if (path.startsWith('/journey'))
             await expectTouchTargets(page.getByRole('region', { name: 'Until then' }).getByRole('link'));
           expect(await overflow(page), `${path} at ${String(width)}`).toBeLessThanOrEqual(0);
         }

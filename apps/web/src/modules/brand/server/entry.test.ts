@@ -30,7 +30,7 @@ describe('the brand book on the dashboard (#544)', () => {
       active: true,
       card: {
         started: false,
-        next: expect.objectContaining({ label: 'Start your brand book', href: '/brand/start' }) as unknown,
+        next: expect.objectContaining({ label: 'Start your brand book', href: '/start' }) as unknown,
         testSet: 'four',
       },
     });
@@ -67,7 +67,7 @@ describe('the dashboard’s card on the five tests (#635)', () => {
 
   it('leads a person on their tests to the five while they are on', async () => {
     const card = await brandOnDashboard(true, fakeBrandDeps(), fakeTestsV2Deps(fiveStore(null)));
-    expect(card).toMatchObject({ card: { next: { label: 'Continue your tests', href: '/brand/tests/v2' } } });
+    expect(card).toMatchObject({ card: { next: { label: 'Continue your tests', href: '/tests/v2' } } });
   });
 
   it('moves on to the interview once each of the five has a finished level', async () => {
@@ -76,7 +76,7 @@ describe('the dashboard’s card on the five tests (#635)', () => {
       fakeBrandDeps(),
       fakeTestsV2Deps(fiveStore(v2Take({ status: 'completed' }))),
     );
-    expect(card).toMatchObject({ card: { next: { label: 'Start your interview', href: '/brand/interview' } } });
+    expect(card).toMatchObject({ card: { next: { label: 'Start your interview', href: '/interview' } } });
   });
 
   it('reads nothing of the five past the tests, or while they are off', async () => {
@@ -90,13 +90,13 @@ describe('the dashboard’s card on the five tests (#635)', () => {
     const off = fiveStore(null);
     const card = await brandOnDashboard(true, fakeBrandDeps(), fakeTestsV2Deps(off, { on: () => false }));
     expect(off.tests).not.toHaveBeenCalled();
-    expect(card).toMatchObject({ card: { next: { href: '/brand/tests' } } });
+    expect(card).toMatchObject({ card: { next: { href: '/tests' } } });
   });
 
   it('keeps the tests as the step when the five can’t be read, and says why in the logs', async () => {
     const down = fakeTestsV2Store({ tests: () => Promise.reject(new Error('v2 down')) });
     const card = await brandOnDashboard(true, fakeBrandDeps(), fakeTestsV2Deps(down));
-    expect(card).toMatchObject({ card: { next: { href: '/brand/tests/v2' } } });
+    expect(card).toMatchObject({ card: { next: { href: '/tests/v2' } } });
     expect(error).toHaveBeenCalledWith('brand: the dashboard’s card could not read the five tests', 'v2 down');
   });
 });

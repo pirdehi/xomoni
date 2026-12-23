@@ -15,9 +15,9 @@ Channels**, after *My brand* and before *Account*, which stay as they are. In or
 2. **X**: a disclosure button (`aria-expanded`, `aria-controls`) that shows X's eleven places indented under it:
    Overview, Audience, Content, Engagement, Reach, Library, Comments, Cleanup, Watch, Activity and Account health. A
    click, Enter or Space toggles it and never leaves the page.
-3. **LinkedIn**, marked *Soon*: a page (`/brand/channels/linkedin`) that says LinkedIn's tools will live here, what it
+3. **LinkedIn**, marked *Soon*: a page (`/channels/linkedin`) that says LinkedIn's tools will live here, what it
    will hold, that it isn't open yet and holds nothing, and what there is today instead.
-4. **Instagram**, marked *Soon*: the same, at `/brand/channels/instagram`.
+4. **Instagram**, marked *Soon*: the same, at `/channels/instagram`.
 
 The headings *My brand* and *My Channels* fold their groups too (founder, 2026-12-13): each is a button
 (`aria-expanded`, `aria-controls`) that a click, Enter or Space opens or closes in place. On every page, whatever page it
@@ -90,8 +90,8 @@ npm run test:e2e -w @xomoni/web -- --grep @task-676
 ## S676-06 · invalid
 
 - Given a signed-in person
-- When they open an address under the channels that names nothing: /brand/channels, /brand/channels/x,
-  /brand/channels/linkedin/posts or /brand/channels/tiktok
+- When they open an address under the channels that names nothing: /channels, /channels/x,
+  /channels/linkedin/posts or /channels/tiktok
 - Then the page isn't found, with a 404
 - Test: apps/web/e2e/my-channels.spec.ts
 

@@ -16,7 +16,7 @@ import { expect, test } from './support/test';
 
 const DISCOVERY = '/services/discovery';
 const DISCOVERY_TITLE = 'Know yourself first, then your brand.';
-const SIGN_UP = '/signup?next=%2Fbrand%2Fstart';
+const SIGN_UP = '/signup?next=%2Fstart';
 const PHONE = { width: 390, height: 844 };
 const PAGES = [
   [DISCOVERY, DISCOVERY_TITLE],

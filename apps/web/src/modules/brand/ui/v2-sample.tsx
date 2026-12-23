@@ -1,5 +1,5 @@
 'use client';
-// /brand/tests/v2/sample (#617): the five tests' pages drawn with a synthetic sample (`domain/sample-test-v2.ts`), for
+// /tests/v2/sample (#617): the five tests' pages drawn with a synthetic sample (`domain/sample-test-v2.ts`), for
 // the founder's review on a preview deployment that has no seeded tests. Nothing is sent or saved: answers live in
 // this page only, finishing and continuing are played here. Two views: the overview (one test not started, one in
 // progress, one done) and the test itself, basic then advanced, open to everyone as on the site until payment.

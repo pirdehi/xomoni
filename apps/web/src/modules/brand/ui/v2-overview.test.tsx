@@ -12,7 +12,7 @@ describe('TestsV2Overview (#617)', () => {
     expect(screen.getByRole('heading', { level: 1, name: V2_WORDS.overviewTitle })).toBeInTheDocument();
     const first = screen.getByRole('region', { name: 'Sample: your personality' });
     expect(within(first).getByText('Not started')).toBeInTheDocument();
-    expect(within(first).getByRole('link', { name: /Start/ })).toHaveAttribute('href', '/brand/tests/v2/personality');
+    expect(within(first).getByRole('link', { name: /Start/ })).toHaveAttribute('href', '/tests/v2/personality');
     const second = screen.getByRole('region', { name: 'Sample: your values and your why' });
     expect(within(second).getByText('Basic in progress')).toBeInTheDocument();
     expect(within(second).getByText(/Basic: 5 of 14 answered/)).toBeInTheDocument();
@@ -28,7 +28,7 @@ describe('TestsV2Overview (#617)', () => {
     const raters = screen.getByRole('region', { name: 'Other people’s view' });
     expect(within(raters).getByRole('link', { name: 'Invite people to share their view' })).toHaveAttribute(
       'href',
-      '/brand/raters',
+      '/raters',
     );
   });
 
@@ -46,7 +46,7 @@ describe('TestsV2Overview (#617)', () => {
     const [notStarted] = sampleCards();
     expect(notStarted && standing(notStarted)).toEqual({ label: 'Not started', color: 'informative' });
     render(<TestsV2Invitation />);
-    expect(screen.getByRole('link', { name: 'See your five tests' })).toHaveAttribute('href', '/brand/tests/v2');
+    expect(screen.getByRole('link', { name: 'See your five tests' })).toHaveAttribute('href', '/tests/v2');
   });
 });
 

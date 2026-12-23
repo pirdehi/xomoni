@@ -41,19 +41,19 @@ describe('the brand roadmap’s data (#544, #565)', () => {
       ).toBeNull();
   });
 
-  it('gives the person’s roadmap from their stored stage, checking the session for /brand', async () => {
+  it('gives the person’s roadmap from their stored stage, checking the session for /journey', async () => {
     const deps = fakeBrandDeps();
     const page = await roadmapPageData(deps);
     expect(page.ok && page.data.roadmap.nowNumber).toBe(2);
     expect(page.ok && page.data.roadmap.now.label).toBe('Continue your tests');
     expect(page.ok && page.data.incomplete).toBe(false);
-    expect(deps.requireViewer).toHaveBeenCalledWith('/brand');
+    expect(deps.requireViewer).toHaveBeenCalledWith('/journey');
   });
 
   it('opens before consent: a person who never started sees the whole way first', async () => {
     const page = await roadmapPageData(fakeBrandDeps({}, fakeBrandStore({ profile: () => Promise.resolve(null) })));
     expect(page.ok && page.data.roadmap.started).toBe(false);
-    expect(page.ok && page.data.roadmap.now.href).toBe('/brand/start');
+    expect(page.ok && page.data.roadmap.now.href).toBe('/start');
   });
 
   it('says when it couldn’t read the profile', async () => {
@@ -75,11 +75,11 @@ describe('the brand roadmap’s data (#544, #565)', () => {
     expect(deps.store).not.toHaveBeenCalled();
   });
 
-  it('sends a visitor to sign in and back to /brand', async () => {
+  it('sends a visitor to sign in and back to /journey', async () => {
     const deps = fakeBrandDeps({
       requireViewer: (returnTo) => Promise.reject(new NavigationThrow(`/login?next=${encodeURIComponent(returnTo)}`)),
     });
-    expect(await redirectOf(roadmapPageData(deps))).toBe('/login?next=%2Fbrand');
+    expect(await redirectOf(roadmapPageData(deps))).toBe('/login?next=%2Fjourney');
     expect(deps.store).not.toHaveBeenCalled();
   });
 });
@@ -109,7 +109,7 @@ describe('the roadmap’s tests step under the five tests’ switch (#635)', () 
     const store = fiveStore();
     const page = await roadmapPageData(fakeBrandDeps(), v2(false, true, store));
     expect(testsStep(page)).toMatchObject({ title: 'Four tests', testsV2: null });
-    expect(testsStep(page)?.sampleV2?.href).toBe('/brand/tests/v2/sample');
+    expect(testsStep(page)?.sampleV2?.href).toBe('/tests/v2/sample');
     expect(store.tests).not.toHaveBeenCalled();
   });
 
@@ -118,7 +118,7 @@ describe('the roadmap’s tests step under the five tests’ switch (#635)', () 
     const page = await roadmapPageData(fakeBrandDeps(), v2(true, true, store));
     expect(testsStep(page)).toMatchObject({ title: 'Five tests', status: 'done', tests: null });
     expect(testsStep(page)?.testsV2).toHaveLength(5);
-    expect(page.ok && page.data.roadmap.now.href).toBe('/brand/interview');
+    expect(page.ok && page.data.roadmap.now.href).toBe('/interview');
   });
 
   it('on: logs the five when they can’t be read, and still gives the roadmap', async () => {

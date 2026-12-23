@@ -538,7 +538,7 @@ test.describe('Cloud: upload from the computer (#701)', { tag: ['@task-701'] }, 
     await expect(uploadLog(page)).toBeEmpty();
     expect(await uploadsStarted(page)).toBe(0);
     expect(await listedNames(page)).toEqual(['Plan.pdf']);
-    expect(new URL(page.url()).pathname).toBe('/brand/cloud');
+    expect(new URL(page.url()).pathname).toBe('/cloud');
   });
 
   test('S701-18 Cancel on the file being sent: nothing of it reaches Saved Messages, and the waiting one goes next', async ({
@@ -595,7 +595,7 @@ test.describe('Cloud: upload from the computer (#701)', { tag: ['@task-701'] }, 
       .click();
     const all = ['beforeunload', 'beforeunload', `confirm: ${LEAVE}`];
     await expect.poll(() => asked).toEqual(all);
-    expect(new URL(page.url()).pathname).toBe('/brand/cloud');
+    expect(new URL(page.url()).pathname).toBe('/cloud');
     await expect(progressOf(page, 'Brand book.pdf')).toBeVisible();
     expect(page.isClosed()).toBe(false);
     await fullSpeed(page);

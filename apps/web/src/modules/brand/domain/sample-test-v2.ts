@@ -1,6 +1,6 @@
 // A synthetic sample of the five tests' pages (#617): one made-up test with every kind of question a person answers,
 // at both levels, so the pages can be reviewed on a preview deployment that has no seeded tests (`BRAND_TESTS_V2=sample`,
-// /brand/tests/v2/sample). Nothing in it is a real item, card, prompt or source of Xomoni's private tests (ADR-0051):
+// /tests/v2/sample). Nothing in it is a real item, card, prompt or source of Xomoni's private tests (ADR-0051):
 // its words are placeholders written for the review, and its links point at example.org. Checked against the contract
 // like any test. Pure.
 import { type InstrumentV2, type PublicInstrumentV2, parseInstrumentV2, publicInstrumentV2 } from './instrument-v2';

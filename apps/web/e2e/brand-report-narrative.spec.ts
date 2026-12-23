@@ -16,10 +16,10 @@ import { apiSignIn } from './support/two-factor';
 // through the database's own functions, as the test pages would, only quicker; the results page does the rest.
 
 /** The personality test's results page. */
-const RESULTS = '/brand/tests/v2/personality/results';
+const RESULTS = '/tests/v2/personality/results';
 
 /** The brand perception test's results page. */
-const PERCEPTION = '/brand/tests/v2/brand-perception/results';
+const PERCEPTION = '/tests/v2/brand-perception/results';
 
 /** What the fake AI's summary and a section's sentence say after a fact's name. */
 const SUMMARY_WORDS = 'is in your report, in words made up by the fake AI for tests.';
@@ -142,10 +142,10 @@ test.describe('the five tests’ reports in the brand AI’s words (#636)', { ta
 
   test('S636-03 another of the five tests gets words of its own, and the sample gets none', async ({ page }) => {
     const { id } = await finished(page, 'second-test', ['personality', 'values-why']);
-    await openWithWords(page, '/brand/tests/v2/values-why/results');
+    await openWithWords(page, '/tests/v2/values-why/results');
     await openWithWords(page);
     expect((await narrativesOf(id)).map((row) => row.level)).toEqual(['basic', 'basic']);
-    await page.goto('/brand/tests/v2/sample/results?test=personality&level=basic');
+    await page.goto('/tests/v2/sample/results?test=personality&level=basic');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Sample: your personality');
     await expect(words(page)).toHaveCount(0);
     expect(await reportCalls(id)).toHaveLength(2);
@@ -389,7 +389,7 @@ test.describe('the five tests’ reports in the brand AI’s words (#636)', { ta
       await openWithWords(setup);
     });
     await page.goto(RESULTS);
-    await expect(page).toHaveURL(/\/login\?next=%2Fbrand%2Ftests%2Fv2%2Fpersonality%2Fresults$/);
+    await expect(page).toHaveURL(/\/login\?next=%2Ftests%2Fv2%2Fpersonality%2Fresults$/);
     await expect(page.getByText(SUMMARY_WORDS)).toHaveCount(0);
     await signInToDashboard(page, email, PASSWORD);
     await openWithWords(page);

@@ -21,7 +21,7 @@ const SUPABASE = process.env.SUPABASE_URL ?? 'http://127.0.0.1:54321';
 const PHONE = { width: 390, height: 844 };
 
 /** A person's own pages, where a finished sign-in lands. */
-const OWN_PAGES = /\/(brand|dashboard)$/;
+const OWN_PAGES = /\/(journey|dashboard)$/;
 
 const dialog = (page: Page) => page.getByRole('dialog');
 const signInWindow = (page: Page) => page.getByRole('dialog', { name: 'Sign in to Xomoni' });

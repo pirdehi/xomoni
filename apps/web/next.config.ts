@@ -11,6 +11,7 @@ import {
   raterLinkHeaders,
   securityHeaders,
 } from './src/shared/config/security-headers';
+import { oldBrandRedirects } from './src/modules/brand/domain/routes';
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
@@ -50,6 +51,10 @@ const nextConfig: NextConfig = {
       // Cloud's page alone talks to Telegram (ADR-0069 §10): its policy replaces the site's there.
       ...MY_CLOUD_PATHS.map((source) => ({ source, headers: myCloudHeaders(settings) })),
     ]);
+  },
+  // The brand pages left `/brand` for the site's top level (#765): every old address leads to its new one, the query kept.
+  redirects() {
+    return Promise.resolve([...oldBrandRedirects()]);
   },
   turbopack: {
     // npm workspaces hoist dependencies to the monorepo root.

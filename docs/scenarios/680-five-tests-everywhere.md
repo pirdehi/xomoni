@@ -13,8 +13,9 @@ five (#680), with #635's one rule for which tests are a person's and when they a
   archetypes, the Big Five domains and the values the five tests name, and the primary archetype of Archetype and
   shadow. A person who took the four first tests before keeps them: where the five tests have no reading yet, the four's
   results are used, as before.
-- **Links.** The coach's *Go to your tests*, the interview's *Finish later*, the brand book's address before the tests
-  and the start page's *Go to your tests* lead to the five tests' page, `/tests/v2`.
+- **Links.** The coach's *Go to your tests*, the interview's *Finish later*, the start page's *Go to your tests* and,
+  on the brand book's outline before the tests (#760), the current step's way on lead to the five tests' page,
+  `/tests/v2`.
 - **Words.** The home page, the brand book's service page and the dashboard's card say five tests and about 35 minutes;
   the home page is static, so it follows the server's switch, never a request.
 
@@ -56,8 +57,8 @@ npm run test:e2e -w @xomoni/web -- --grep @task-680
 ## S680-03 · happy
 
 - Given a person who agreed to the brand book and took no test
-- When they open the brand book's address
-- Then they are taken to the five tests' page, the step before the book
+- When they open the brand book's address and follow its outline's way on
+- Then the address stays on the outline (#760), and its way on leads to the five tests' page, the step before the book
 - Test: apps/web/e2e/brand-five-tests-everywhere.spec.ts
 
 ## S680-04 · happy · read
@@ -86,21 +87,23 @@ npm run test:e2e -w @xomoni/web -- --grep @task-680
 
 - Given a person with four of the five tests finished
 - When they open the brand book's address, then the coach
-- Then the address leads to the five tests, and the coach's *Go to your tests* still does: the tests aren't done
+- Then the outline's current step says *4 of 5 tests finished* and its way on leads to the five tests, and the coach's
+  *Go to your tests* still does: the tests aren't done
 - Test: apps/web/e2e/brand-five-tests-everywhere.spec.ts
 
 ## S680-08 · invalid
 
 - Given a person with the five tests finished and no interview
 - When they open the brand book's address, then the coach
-- Then the address leads to the interview, and the coach offers *Go to your interview*, not the tests
+- Then the outline's way on leads to the interview, and the coach offers *Go to your interview*, not the tests
 - Test: apps/web/e2e/brand-five-tests-everywhere.spec.ts
 
 ## S680-09 · invalid
 
 - Given a person who finished the four first tests before the five, and no interview
 - When they open the brand book's address, then the coach
-- Then their four tests count as done: the address leads to the interview, and the coach offers *Go to your interview*
+- Then their four tests count as done: the outline's way on leads to the interview, and the coach offers *Go to your
+  interview*
 - Test: apps/web/e2e/brand-five-tests-everywhere.spec.ts
 
 ## S680-10 · error
@@ -199,7 +202,8 @@ npm run test:e2e -w @xomoni/web -- --grep @task-680
 ## S680-23 · browser
 
 - Given a 360 px phone with a touch screen
-- When a person at the interview taps *Finish later*, and another before their tests opens the brand book's address
+- When a person at the interview taps *Finish later*, and another before their tests taps the way on of the brand book's
+  outline
 - Then each reaches the five tests' page, with nothing wider than the screen
 - Test: apps/web/e2e/brand-five-tests-everywhere.spec.ts
 
@@ -208,5 +212,5 @@ npm run test:e2e -w @xomoni/web -- --grep @task-680
 - Given a person on the coach before their tests
 - When they reload and open Xomoni again from its round button, then open the coach and the brand book's address in
   a second tab
-- Then *Go to your tests* leads to the five tests each time, and the book's address does too
+- Then *Go to your tests* leads to the five tests each time, and so does the way on of the book's outline
 - Test: apps/web/e2e/brand-five-tests-everywhere.spec.ts

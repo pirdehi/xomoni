@@ -80,6 +80,33 @@ describe('loadBookPage (#543)', () => {
     });
   });
 
+  it('before the analyses, has the book’s outline: its steps and its sections, each ready or waiting (#760)', async () => {
+    const result = await loadBookPage(atStage('tested'), fakeBookStore(), 60);
+    const outline = result.ok ? result.value.outline : null;
+    expect(outline?.steps.map((step) => [step.id, step.status])).toEqual([
+      ['start', 'done'],
+      ['tests', 'done'],
+      ['interview', 'current'],
+      ['analyses', 'upcoming'],
+      ['book', 'upcoming'],
+    ]);
+    expect(outline?.ready).toBe(7);
+    expect(outline?.sections).toHaveLength(20);
+    const never = await loadBookPage(fakeBrandStore({ profile: () => Promise.resolve(null) }), fakeBookStore(), 60);
+    expect(never.ok && never.value.outline?.ready).toBe(0);
+  });
+
+  it('has no outline once the book may be made, nor while it is made or read', async () => {
+    const before = await loadBookPage(
+      analysedStore(),
+      fakeBookStore({ latestBook: vi.fn(() => Promise.resolve(null)) }),
+      60,
+    );
+    expect(before.ok && before.value.outline).toBeNull();
+    const made = await loadBookPage(analysedStore(), madeBookStore(), 60);
+    expect(made.ok && made.value.outline).toBeNull();
+  });
+
   it('before the book, has no jobs and the day’s requests left', async () => {
     const books = fakeBookStore({ latestBook: vi.fn(() => Promise.resolve(null)) });
     const result = await loadBookPage(analysedStore(), books, 60);
@@ -663,6 +690,25 @@ describe('the step before the book on the five tests (#680)', () => {
       value: { step: '/interview' },
     });
     expect(books.latestBook).not.toHaveBeenCalled();
+  });
+
+  it('counts the five tests finished in the book’s outline (#760)', async () => {
+    const result = await loadBookPage(atStage('testing'), fakeBookStore(), 60, someFive());
+    const tests = result.ok ? result.value.outline?.steps.find((step) => step.id === 'tests') : undefined;
+    expect(tests).toMatchObject({ status: 'current', state: '2 of 5 tests finished' });
+    expect(tests?.action?.href).toBe('/tests/v2');
+  });
+
+  it('shows the five tests’ step on the outline of a person who hasn’t agreed yet', async () => {
+    const result = await loadBookPage(
+      fakeBrandStore({ profile: () => Promise.resolve(null) }),
+      fakeBookStore(),
+      60,
+      someFive(),
+    );
+    const tests = result.ok ? result.value.outline?.steps.find((step) => step.id === 'tests') : undefined;
+    expect(tests).toMatchObject({ status: 'upcoming', state: 'Waiting' });
+    expect(tests?.summary).toMatch(/^Five tests/);
   });
 
   it('is the four tests’ page while the five are off or a sample (no store given)', async () => {

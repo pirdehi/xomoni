@@ -5,7 +5,7 @@ title: 'The brand book: section-by-section generation, the block editor, version
 
 # The brand book
 
-Once a person's three analyses are ready, `/book` offers *Create my brand book*. Xomoni's brand AI then writes the book's twenty sections one after another, each its own request, with each section's state and the book's progress shown, and the page shows the book to read with its table of contents (#543, [ADR-0051](../adr/0051-a-trained-domain-only-brand-ai.md), [ADR-0052](../adr/0052-non-clinical-psychometrics.md)). Each section is kept as it is made, so a reload or a closed tab goes on where it stopped and no section is made twice. A failure stops the making calmly with *Try again* for that section, and when the day's requests are used up the page says to come back tomorrow. The editor at `/book/edit` changes the book block by block with plain fields and buttons; saving keeps a new version. Every version is kept at `/book/versions`, and restoring one makes it a new version. *Download PDF* opens `/book/print`: A4 pages with a cover, each section on its own page, and no site chrome, for the browser's Save as PDF. The book's title and the name on its cover are never sent to the brand AI, and every page says it is brand insight, not a diagnosis. Everything is behind the `BRAND_BOOK` switch: off, every page answers 404.
+Once a person's three analyses are ready, `/book` offers *Create my brand book*. Xomoni's brand AI then writes the book's twenty sections one after another, each its own request, with each section's state and the book's progress shown, and the page shows the book to read with its table of contents (#543, [ADR-0051](../adr/0051-a-trained-domain-only-brand-ai.md), [ADR-0052](../adr/0052-non-clinical-psychometrics.md)). Each section is kept as it is made, so a reload or a closed tab goes on where it stopped and no section is made twice. A failure stops the making calmly with *Try again* for that section, and when the day's requests are used up the page says to come back tomorrow. The editor at `/book/edit` changes the book block by block with plain fields and buttons; saving keeps a new version. Every version is kept at `/book/versions`, and restoring one makes it a new version. *Download PDF* opens `/book/print`: A4 pages with a cover, each section on its own page, and no site chrome, for the browser's Save as PDF. The book's title and the name on its cover are never sent to the brand AI, and every page says it is brand insight, not a diagnosis. Everything is behind the `BRAND_BOOK` switch: off, every page answers 404. Before the analyses, `/book` shows the book's outline, an empty book with the steps that fill it (#760, [760-brand-book-outline.md](760-brand-book-outline.md)), while its other pages send the person to their step.
 
 The tests run against the local stack with the synthetic seed's made-up tests and prompts, and the fake AI that `playwright.config.ts` runs the site with (`BRAND_AI_FAKE=1`): it writes each section in its shape, and plays the brand AI's failures when the person's data holds a marker such as `[[fake-ai:429]]` (`modules/brand-ai/README.md`). A person reaches their analyses, and for the editor, the versions and the print view their made book, through the database's own functions, as themselves; the book is then made, read, edited, restored and printed as a person does.
 
@@ -141,8 +141,9 @@ CI runs every scenario in Chromium (`e2e`) and again in Microsoft Edge (`e2e-edg
 
 - Given a person who finished their tests but not their interview
 - When they open the brand book, its editor, its versions or its print view
-- Then each sends them to their interview
-- And nothing of a book is shown
+- Then the brand book's address shows its outline (#760), whose one way on leads to their interview, with no contents
+  to read and no *Create my brand book*
+- And the editor, the versions and the print view each send them to their interview
 - Test: apps/web/e2e/brand-book.spec.ts
 
 ## S543-16 · empty

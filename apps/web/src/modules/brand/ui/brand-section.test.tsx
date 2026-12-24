@@ -126,6 +126,27 @@ describe('MyBrandBookSection (#544, #565, #630)', () => {
     );
     expect(hrefs()).toEqual(['/tests', '/tests', '/tests']);
   });
+
+  it('lets your brand book’s page be wider than the column, its tabs and menus as on every brand page (#760)', () => {
+    const { unmount } = render(
+      <MyBrandBookSection tab="book">
+        <h1>Your brand book</h1>
+      </MyBrandBookSection>,
+    );
+    const column = screen.getByRole('heading', { level: 1 }).parentElement?.className;
+    unmount();
+    render(
+      <MyBrandBookSection tab="book" wide>
+        <h1>Your brand book</h1>
+      </MyBrandBookSection>,
+    );
+    const wide = screen.getByRole('heading', { level: 1 }).parentElement?.className;
+    expect(wide).not.toBe(column);
+    expect(screen.getByRole('navigation', { name: 'My brand' })).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('navigation', { name: 'My brand' })).getByRole('link', { name: 'Brand Book' }),
+    ).toHaveAttribute('aria-current', 'page');
+  });
 });
 
 describe('ChannelSection (#676)', () => {

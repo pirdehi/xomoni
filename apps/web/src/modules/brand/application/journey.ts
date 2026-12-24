@@ -77,9 +77,32 @@ export async function journeyTests(
   profile: BrandProfile | null,
   results?: Pick<TestsV2Store, 'resultInput'>,
 ): Promise<JourneyTests> {
-  if (!results) return FOUR_TESTS;
-  if (testsStepDone(profile?.stage ?? '', FOUR_TESTS)) return { five: true, fiveDone: false };
-  return journeyTestsOf({ testsV2: await finishedTestsV2(results) }, true);
+  return (await journeyTestsProgress(profile, results)).tests;
+}
+
+/** Which tests step 2 is, and how many of the five have a finished level: null where it isn't read. */
+export interface JourneyTestsProgress {
+  readonly tests: JourneyTests;
+  /**
+   * How many of the five tests have a finished level, read only while it matters, as {@link journeyTests} reads it:
+   * null on the four tests, and once the stage says the tests are done.
+   */
+  readonly finished: number | null;
+}
+
+/**
+ * {@link journeyTests} with how many of the five are finished (#760): your brand book's outline says how far the tests
+ * step is. It reads no more than {@link journeyTests} does.
+ */
+export async function journeyTestsProgress(
+  profile: BrandProfile | null,
+  results?: Pick<TestsV2Store, 'resultInput'>,
+): Promise<JourneyTestsProgress> {
+  if (!results) return { tests: FOUR_TESTS, finished: null };
+  if (testsStepDone(profile?.stage ?? '', FOUR_TESTS))
+    return { tests: { five: true, fiveDone: false }, finished: null };
+  const testsV2 = await finishedTestsV2(results);
+  return { tests: journeyTestsOf({ testsV2 }, true), finished: testsV2.length };
 }
 
 /** Whether each of the five tests has a finished level (#635), from the journey's scored five. */

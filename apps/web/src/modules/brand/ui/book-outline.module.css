@@ -1,0 +1,564 @@
+/*
+  Your brand book before it can be written (#760), in Sky material (ADR-0064): the steps that fill it, each in its hour's
+  colour; the open book, its blank cover and its contents; and the Premium edition, locked, at night. Container queries
+  on the outline, so the sidebar's width counts, not the window's. Dark mode follows the site's theme attribute.
+*/
+.outline {
+  container: book-outline / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sky-space-6);
+  color: var(--sky-ink);
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The hours: each step's wash and the ink that reads on it. */
+.dawn {
+  --hour-wash: var(--sky-dawn);
+  --hour-deep: var(--sky-dawn-deep);
+}
+
+.morning {
+  --hour-wash: var(--sky-morning);
+  --hour-deep: var(--sky-morning-deep);
+}
+
+.noon {
+  --hour-wash: var(--sky-noon);
+  --hour-deep: var(--sky-noon-deep);
+}
+
+.dusk {
+  --hour-wash: var(--sky-dusk);
+  --hour-deep: var(--sky-dusk-deep);
+}
+
+.meadow {
+  --hour-wash: var(--sky-meadow);
+  --hour-deep: var(--sky-meadow-deep);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--sky-space-5);
+}
+
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sky-space-2);
+  max-width: 40rem;
+}
+
+.edition,
+.title,
+.lead,
+.meterText,
+.stepName,
+.stepSummary,
+.stepState,
+.stepFills,
+.coverEdition,
+.coverTitle,
+.coverNote,
+.how,
+.contentsTitle,
+.premiumEdition,
+.premiumTitle,
+.premiumText {
+  margin: 0;
+}
+
+.edition {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sky-meadow-deep);
+}
+
+.title {
+  font-family: var(--sky-font-display);
+  font-size: clamp(2.25rem, 6cqi, 3.25rem);
+  font-weight: 400;
+  line-height: 1.05;
+}
+
+.lead {
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  color: var(--sky-ink-soft);
+}
+
+.meter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sky-space-2);
+  min-width: min(15rem, 100%);
+}
+
+.meterText {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.meterTrack {
+  height: 10px;
+  overflow: hidden;
+  border-radius: var(--sky-radius-control);
+  background: var(--sky-line-soft);
+}
+
+.meterFill {
+  height: 100%;
+  border-radius: var(--sky-radius-control);
+  background: var(--sky-arm-green);
+}
+
+/* The steps: one column on a phone, two, then all five in a row. */
+.steps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sky-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@container book-outline (min-width: 560px) {
+  .steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container book-outline (min-width: 920px) {
+  .steps {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--sky-radius-panel);
+  background: var(--sky-paper);
+  box-shadow: var(--sky-lift);
+}
+
+.upcoming .stepBand {
+  border-bottom: 1px dashed var(--hour-deep);
+}
+
+.stepBand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.5rem;
+  padding: 0 var(--sky-space-4);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  background: var(--hour-wash);
+  color: var(--hour-deep);
+}
+
+.stepBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--sky-space-2);
+  padding: var(--sky-space-3) var(--sky-space-4) var(--sky-space-4);
+}
+
+.stepName {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.stepSummary {
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--sky-ink-soft);
+}
+
+.stepState {
+  margin-top: auto;
+  padding-top: var(--sky-space-1);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.stateDone {
+  color: var(--sky-meadow-deep);
+}
+
+.stepFills {
+  font-size: 0.75rem;
+  color: var(--sky-ink-soft);
+}
+
+.action,
+.premiumAction {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--sky-space-2);
+  box-sizing: border-box;
+  min-height: 44px;
+  margin-top: var(--sky-space-1);
+  padding: 0 var(--sky-space-4);
+  border-radius: var(--sky-radius-control);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.action {
+  background: var(--sky-night);
+  color: #ffffff;
+}
+
+.action:hover {
+  background: var(--sky-night-hover);
+}
+
+.action:focus-visible,
+.premiumAction:focus-visible {
+  outline: none;
+  box-shadow: var(--sky-focus);
+}
+
+/* The open book: its blank cover on the left page, its contents on the right, a soft fold between. */
+.book {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border-radius: 6px;
+  background: var(--sky-paper);
+  box-shadow: var(--sky-lift);
+}
+
+@container book-outline (min-width: 820px) {
+  .book {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .book::before {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(50% - 18px);
+    width: 36px;
+    background: linear-gradient(90deg, transparent, rgb(22 27 61 / 7%), transparent);
+    content: '';
+    pointer-events: none;
+  }
+
+  .pageLeft {
+    border-right: 1px solid var(--sky-line-soft);
+  }
+}
+
+.pageLeft,
+.pageRight {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sky-space-4);
+  padding: var(--sky-space-6) var(--sky-space-5);
+  min-width: 0;
+}
+
+.pageLeft {
+  align-items: center;
+}
+
+.cover {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--sky-space-5);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 21rem;
+  aspect-ratio: 3 / 4;
+  padding: var(--sky-space-6) var(--sky-space-5);
+  border: 2px dashed var(--sky-line);
+  border-radius: 4px;
+}
+
+.coverEdition {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--sky-ink-soft);
+}
+
+.coverTitle {
+  font-family: var(--sky-font-display);
+  font-size: 2.25rem;
+  line-height: 1.05;
+}
+
+.coverNote,
+.how {
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--sky-ink-soft);
+}
+
+.how {
+  max-width: 21rem;
+  text-align: center;
+}
+
+.contentsTitle {
+  font-family: var(--sky-font-display);
+  font-size: 1.875rem;
+  font-weight: 400;
+}
+
+.contents {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: var(--sky-space-3);
+  padding: var(--sky-space-2) 0;
+  border-bottom: 1px solid var(--sky-line-soft);
+}
+
+.lineNumber {
+  flex: none;
+  width: 1.5rem;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--sky-ink-soft);
+}
+
+.lineTitle {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.mark {
+  flex: none;
+  padding: 2px 10px;
+  border-radius: var(--sky-radius-control);
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: var(--sky-mist);
+  color: var(--sky-ink-soft);
+}
+
+.markReady {
+  background: var(--sky-meadow);
+  color: var(--sky-meadow-deep);
+}
+
+.markNext {
+  background: var(--hour-wash);
+  color: var(--hour-deep);
+}
+
+/* The Premium edition, locked: at night, its chapters grey lines that can't be read. */
+.premium {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sky-space-6);
+  padding: var(--sky-space-6);
+  border-radius: var(--sky-radius-panel);
+  background: var(--sky-night);
+  color: #f3f5f8;
+}
+
+.premiumBody {
+  display: flex;
+  flex: 1 1 20rem;
+  flex-direction: column;
+  gap: var(--sky-space-3);
+}
+
+.premiumEdition {
+  display: flex;
+  align-items: center;
+  gap: var(--sky-space-2);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sky-sun);
+}
+
+.premiumTitle {
+  font-family: var(--sky-font-display);
+  font-size: 2rem;
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.premiumText,
+.premiumTerms {
+  font-size: 1rem;
+  line-height: 1.6;
+  color: #b9c0d6;
+}
+
+.premiumActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sky-space-3);
+}
+
+.premiumAction {
+  background: var(--sky-sun);
+  color: var(--sky-night);
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.premiumSoon {
+  padding: 1px 8px;
+  border-radius: var(--sky-radius-control);
+  font-size: 0.75rem;
+  background: rgb(22 27 61 / 12%);
+}
+
+.premiumTerms {
+  font-size: 0.875rem;
+}
+
+.lockedChapters {
+  display: flex;
+  flex: 1 1 18rem;
+  flex-direction: column;
+  gap: var(--sky-space-2);
+}
+
+.lockedChapter {
+  display: flex;
+  align-items: center;
+  gap: var(--sky-space-3);
+  min-height: 2.75rem;
+  padding: 0 var(--sky-space-4);
+  border-radius: var(--sky-radius-control);
+  background: #1f2650;
+  box-shadow: 0 0 0 1px #3a4378;
+}
+
+.lockedIcon {
+  flex: none;
+  color: #8c94a6;
+}
+
+.lockedLine {
+  height: 10px;
+  border-radius: var(--sky-radius-control);
+  background: #3a4378;
+}
+
+/* Dark: the pages on the night's surfaces, the hours at their dark tones. */
+:global(html[data-theme='dark']) .outline {
+  color: var(--sky-dark-text);
+}
+
+:global(html[data-theme='dark']) .lead,
+:global(html[data-theme='dark']) .stepSummary,
+:global(html[data-theme='dark']) .stepFills,
+:global(html[data-theme='dark']) .coverEdition,
+:global(html[data-theme='dark']) .coverNote,
+:global(html[data-theme='dark']) .how,
+:global(html[data-theme='dark']) .lineNumber {
+  color: var(--sky-dark-text-soft);
+}
+
+:global(html[data-theme='dark']) .step,
+:global(html[data-theme='dark']) .book {
+  background: var(--sky-dark-surface);
+  box-shadow: var(--sky-dark-lift);
+}
+
+:global(html[data-theme='dark']) .dawn {
+  --hour-wash: var(--sky-dark-dawn);
+  --hour-deep: var(--sky-dark-text);
+}
+
+:global(html[data-theme='dark']) .morning {
+  --hour-wash: var(--sky-dark-morning);
+  --hour-deep: var(--sky-dark-text);
+}
+
+:global(html[data-theme='dark']) .noon {
+  --hour-wash: var(--sky-dark-noon);
+  --hour-deep: var(--sky-dark-text);
+}
+
+:global(html[data-theme='dark']) .dusk {
+  --hour-wash: var(--sky-dark-dusk);
+  --hour-deep: var(--sky-dark-text);
+}
+
+:global(html[data-theme='dark']) .meadow {
+  --hour-wash: var(--sky-dark-meadow);
+  --hour-deep: var(--sky-dark-text);
+}
+
+:global(html[data-theme='dark']) .edition,
+:global(html[data-theme='dark']) .stateDone {
+  color: var(--sky-arm-green);
+}
+
+:global(html[data-theme='dark']) .meterTrack,
+:global(html[data-theme='dark']) .line,
+:global(html[data-theme='dark']) .pageLeft {
+  border-color: var(--sky-dark-line);
+}
+
+:global(html[data-theme='dark']) .meterTrack {
+  background: var(--sky-dark-line);
+}
+
+:global(html[data-theme='dark']) .cover {
+  border-color: var(--sky-dark-line);
+}
+
+:global(html[data-theme='dark']) .mark {
+  background: var(--sky-dark-surface-2);
+  color: var(--sky-dark-text-soft);
+}
+
+:global(html[data-theme='dark']) .markReady {
+  background: var(--sky-dark-meadow);
+  color: var(--sky-dark-text);
+}
+
+:global(html[data-theme='dark']) .action {
+  background: var(--sky-sun);
+  color: var(--sky-night);
+}
+
+:global(html[data-theme='dark']) .premium {
+  background: var(--sky-dark-surface-2);
+  box-shadow: 0 0 0 1px var(--sky-dark-line);
+}

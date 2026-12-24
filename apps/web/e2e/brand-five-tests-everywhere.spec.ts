@@ -23,7 +23,8 @@ import { expect, test } from './support/test';
 // The five tests everywhere (#680, docs/scenarios/680-five-tests-everywhere.md), against the local stack with the
 // synthetic seeds' made-up tests and the fake brand AI. playwright.config.ts turns the brand book and the five tests on
 // (BRAND_TESTS_V2=on), so every way to "your tests" leads to the five tests' page: the coach's *Go to your tests*, the
-// interview's *Finish later*, the brand book's address before the tests, and the start page's link. The brand at a
+// interview's *Finish later*, the start page's link, and the way on from the brand book's outline, which its address
+// shows before the analyses (#760) instead of sending the person on. The brand at a
 // glance shows the archetype of the five tests' Archetype and shadow, or the four first tests' for a person who took
 // only those. The home page, static, says five tests from the server's switch. With the five tests off or shown only as
 // a sample, the unit tests prove every place unchanged (domain/coach.test.ts, domain/book-generation.test.ts,
@@ -81,6 +82,12 @@ const question = (page: Page, name: string) =>
     .locator('details')
     .filter({ has: page.getByRole('heading', { level: 3, name, exact: true }) });
 
+/** The brand book's outline's steps (#760). */
+const outlineSteps = (page: Page) => page.getByRole('region', { name: 'The steps that fill your book' });
+
+/** The outline's one link: the current step's way on. */
+const stepLink = (page: Page) => outlineSteps(page).locator('li[aria-current="step"]').getByRole('link');
+
 /** How far the page scrolls sideways: 0 or less when it fits the screen. */
 const overflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -89,6 +96,14 @@ const overflow = (page: Page) =>
 async function expectFiveTests(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/tests\/v2$/);
   await expect(page.getByRole('heading', { level: 1, name: FIVE_TESTS_HEADING })).toBeVisible();
+}
+
+/** Opens the brand book's address before the analyses: it stays there, on the outline (#760). */
+async function openOutline(page: Page): Promise<void> {
+  await page.goto('/book');
+  await expect(page).toHaveURL(/\/book$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Your brand book' })).toBeVisible();
+  await expect(outlineSteps(page)).toBeVisible();
 }
 
 /** Opens the interview and waits for its first question. */
@@ -157,9 +172,11 @@ test.describe('the five tests everywhere (#680)', { tag: ['@task-680'] }, () => 
     await expectFiveTests(page);
   });
 
-  test('S680-03 before any test, the brand book’s address leads to the five tests', async ({ page }) => {
+  test('S680-03 before any test, the brand book’s outline leads to the five tests', async ({ page }) => {
     await consentedPerson(page, '680-book-early');
-    await page.goto('/book');
+    await openOutline(page);
+    await expect(stepLink(page)).toHaveAttribute('href', '/tests/v2');
+    await stepLink(page).click();
     await expectFiveTests(page);
   });
 
@@ -196,21 +213,26 @@ test.describe('the five tests everywhere (#680)', { tag: ['@task-680'] }, () => 
     await expectFiveTests(page);
   });
 
-  test('S680-07 with four of the five finished, the book’s address and the coach still lead to the five tests', async ({
+  test('S680-07 with four of the five finished, the book’s outline and the coach still lead to the five tests', async ({
     page,
   }) => {
     await fivePerson(page, 'four-of-five', TEST_KEYS.slice(0, 4));
-    await page.goto('/book');
+    await openOutline(page);
+    await expect(outlineSteps(page).locator('li[aria-current="step"]')).toContainText('4 of 5 tests finished');
+    await expect(stepLink(page)).toHaveAttribute('href', '/tests/v2');
+    await stepLink(page).click();
     await expectFiveTests(page);
     await openCoach(page);
     await expect(toTests(page)).toHaveAttribute('href', '/tests/v2');
   });
 
-  test('S680-08 with the five finished and no interview, the book’s address and the coach lead to the interview', async ({
+  test('S680-08 with the five finished and no interview, the book’s outline and the coach lead to the interview', async ({
     page,
   }) => {
     await fivePerson(page, 'five-done', TEST_KEYS);
-    await page.goto('/book');
+    await openOutline(page);
+    await expect(stepLink(page)).toHaveAttribute('href', '/interview');
+    await stepLink(page).click();
     await expect(page).toHaveURL(/\/interview$/);
     await openCoach(page);
     await expect(toTests(page)).toHaveCount(0);
@@ -221,7 +243,9 @@ test.describe('the five tests everywhere (#680)', { tag: ['@task-680'] }, () => 
     page,
   }) => {
     await testedPerson(page, '680-four');
-    await page.goto('/book');
+    await openOutline(page);
+    await expect(stepLink(page)).toHaveAttribute('href', '/interview');
+    await stepLink(page).click();
     await expect(page).toHaveURL(/\/interview$/);
     await openCoach(page);
     await expect(toTests(page)).toHaveCount(0);
@@ -398,7 +422,7 @@ test.describe('the five tests everywhere (#680)', { tag: ['@task-680'] }, () => 
       expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
 
-    test('S680-23 the interview’s Finish later and the book’s address lead to the five tests', async ({
+    test('S680-23 the interview’s Finish later and the book’s outline lead to the five tests', async ({
       page,
       context,
     }) => {
@@ -413,7 +437,9 @@ test.describe('the five tests everywhere (#680)', { tag: ['@task-680'] }, () => 
       // Another person, before their tests, in the same browser.
       await context.clearCookies();
       await consentedPerson(page, '680-phone-book');
-      await page.goto('/book');
+      await openOutline(page);
+      expect(await overflow(page)).toBeLessThanOrEqual(0);
+      await (await hydrated(stepLink(page))).tap();
       await expectFiveTests(page);
     });
   });
@@ -429,7 +455,9 @@ test.describe('the five tests everywhere (#680)', { tag: ['@task-680'] }, () => 
     const tab = await context.newPage();
     await openCoach(tab);
     await expect(toTests(tab)).toHaveAttribute('href', '/tests/v2');
-    await tab.goto('/book');
+    await openOutline(tab);
+    await expect(stepLink(tab)).toHaveAttribute('href', '/tests/v2');
+    await stepLink(tab).click();
     await expectFiveTests(tab);
     await tab.close();
   });

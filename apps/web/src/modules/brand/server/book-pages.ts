@@ -1,9 +1,10 @@
 import 'server-only';
 // What each brand book page reads on the server (#543), after the brand book's access check: the book (making it, or
-// reading it), its editor, its versions and one version, and its print view. Each sends the person where they belong
-// first: before their analyses, the step they are on (the start page, the tests, which are the five while they are
-// on (#680), the interview or the analyses); before their book has a version, the book's page; another person's
-// version, or one that doesn't exist, the site's not-found page.
+// reading it), its editor, its versions and one version, and its print view. The book's own page always opens: before
+// the analyses it shows the book as an empty book, with the steps that fill it (#760). The others send the person
+// where they belong first: before their analyses, the step they are on (the start page, the tests, which are the five
+// while they are on (#680), the interview or the analyses); before their book has a version, the book's page; another
+// person's version, or one that doesn't exist, the site's not-found page.
 import { notFound, redirect } from 'next/navigation';
 import {
   type BookPage,
@@ -33,13 +34,13 @@ function couldNotLoad(page: string, failure: BrandFailure): PageData<never> {
 
 /**
  * `/book`: the way to create the book, the book being made with its sections' jobs, or the book to read. Before
- * the analyses, the step the person is on.
+ * the analyses, the book's outline (#760): the steps that fill it and its sections, each ready or waiting. It never
+ * sends the person elsewhere, so *Brand Book* in the menus always opens it.
  */
 export async function bookPageData(deps: BookRequestDeps = bookRequestDeps): Promise<PageData<BookPage>> {
   const { store, books } = await requireBookSession(BRAND_ROUTES.book, deps);
   const result = await loadBookPage(store, books, deps.dailyCalls(), await deps.results?.());
   if (!result.ok) return couldNotLoad('book', result);
-  if (result.value.step !== null) redirect(result.value.step);
   return { ok: true, data: result.value };
 }
 

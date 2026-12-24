@@ -61,3 +61,36 @@ export const RESTORE_EXPLAINED =
 /** The print view's lead, on screen only. */
 export const PRINT_LEAD =
   'Download PDF opens your browser’s print dialog: choose Save as PDF as the destination. The book prints on A4 pages.';
+
+/** Your brand book before it can be written (#760): the edition its outline shows. */
+export const OUTLINE_EDITION = 'Free edition';
+
+/** The outline's lead, under its title. */
+export const OUTLINE_LEAD =
+  'Your book fills in as you go. Finish the four steps below to get its first version: twenty sections, written for you.';
+
+/** On the outline's empty cover. */
+export const OUTLINE_COVER_NOTE = 'A book about you, made from your own answers. Its pages are still blank.';
+
+/** Under the empty cover: what a section's mark means, and when the book is written. */
+export const OUTLINE_HOW =
+  'Each section shows the step it waits for. Xomoni’s brand AI writes them all once the four steps are done, and every section is yours to edit.';
+
+/** How many of the book's sections are ready: `2 of 20 sections ready`. */
+export function readyText(ready: number, total: number): string {
+  return `${String(ready)} of ${String(total)} sections ready`;
+}
+
+/**
+ * The Premium edition (#760), locked: what it adds, never its chapters' names, and that it is coming. Its button leads
+ * to the pricing page until it can be bought.
+ */
+export const PREMIUM = {
+  edition: 'Premium edition',
+  title: 'There is more to your book',
+  text: 'More chapters, written from the advanced level of your tests, and an action plan. You can read and fill them once you unlock Premium.',
+  action: 'Unlock Premium',
+  soon: 'Coming soon',
+  terms: 'One purchase, valid six months.',
+  locked: 'Premium chapters, locked until you unlock Premium',
+} as const;

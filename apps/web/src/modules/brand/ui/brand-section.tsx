@@ -67,6 +67,8 @@ const useStyles = makeStyles({
     minWidth: 0,
     maxWidth: '800px',
   },
+  // Your brand book's outline (#760): the steps in a row and the book open on two pages need more than a column.
+  wide: { maxWidth: '1120px' },
 });
 
 /**
@@ -124,10 +126,13 @@ export function MyBrandBookSection({
   tab,
   within = false,
   tabs = true,
+  wide = false,
   children,
 }: {
   tab: BrandTabId;
   within?: boolean;
+  /** Whether the page may be wider than the brand pages' column: your brand book's page (#760), for its outline. */
+  wide?: boolean;
   /**
    * Whether the phone's tabs show above the page. Your journey leaves them out (#736): its map comes first on a phone,
    * as the founder approved it, and the same places are in the phone's bar and its *More*.
@@ -140,7 +145,7 @@ export function MyBrandBookSection({
     <DashboardMain>
       <DashboardLayout current={{ brand: tab, within }} brandBook>
         {tabs && <BrandTabs current={tab} within={within} />}
-        <div className={s.page}>{children}</div>
+        <div className={mergeClasses(s.page, wide && s.wide)}>{children}</div>
       </DashboardLayout>
     </DashboardMain>
   );

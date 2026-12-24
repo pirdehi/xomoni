@@ -40,6 +40,9 @@ const PAGES = [
   ],
 ] as const;
 
+/** The pages that need the book to be possible first: every page but the book's own, which shows its outline (#760). */
+const BOOK_ONLY_PAGES = PAGES.filter(([name]) => name !== 'book');
+
 describe('every brand book page (#543)', () => {
   it.each(PAGES)('the %s page is the 404 while the brand book is off', async (_, read) => {
     const deps = fakeBookDeps({ active: vi.fn(() => Promise.resolve(false)) });
@@ -55,17 +58,20 @@ describe('every brand book page (#543)', () => {
     expect(deps.books).not.toHaveBeenCalled();
   });
 
-  it.each(PAGES)('the %s page sends a person to the step they are on before their analyses', async (_, read) => {
-    expect(await redirectOf(read(fakeBookDeps({}, at('tested'), madeBookStore())))).toBe('/interview');
-    expect(await redirectOf(read(fakeBookDeps({}, at('started'), madeBookStore())))).toBe('/tests');
-    expect(
-      await redirectOf(
-        read(fakeBookDeps({}, fakeBrandStore({ profile: () => Promise.resolve(null) }), madeBookStore())),
-      ),
-    ).toBe('/start');
-  });
+  it.each(BOOK_ONLY_PAGES)(
+    'the %s page sends a person to the step they are on before their analyses',
+    async (_, read) => {
+      expect(await redirectOf(read(fakeBookDeps({}, at('tested'), madeBookStore())))).toBe('/interview');
+      expect(await redirectOf(read(fakeBookDeps({}, at('started'), madeBookStore())))).toBe('/tests');
+      expect(
+        await redirectOf(
+          read(fakeBookDeps({}, fakeBrandStore({ profile: () => Promise.resolve(null) }), madeBookStore())),
+        ),
+      ).toBe('/start');
+    },
+  );
 
-  it.each(PAGES)('the %s page sends a person to the five tests while they are on (#680)', async (_, read) => {
+  it.each(BOOK_ONLY_PAGES)('the %s page sends a person to the five tests while they are on (#680)', async (_, read) => {
     // None of the five has a finished level yet.
     const on = { results: vi.fn(() => Promise.resolve({ resultInput: vi.fn(() => Promise.resolve(null)) })) };
     expect(await redirectOf(read(fakeBookDeps(on, at('started'), madeBookStore())))).toBe('/tests/v2');
@@ -73,6 +79,39 @@ describe('every brand book page (#543)', () => {
     // Off or a sample: no store, the four's page as before.
     const off = { results: vi.fn(() => Promise.resolve(undefined)) };
     expect(await redirectOf(read(fakeBookDeps(off, at('started'), madeBookStore())))).toBe('/tests');
+  });
+
+  it('the book page never sends a person away before their analyses: it shows the book’s outline (#760)', async () => {
+    for (const [stage, current] of [
+      ['started', 'tests'],
+      ['tested', 'interview'],
+      ['interviewed', 'analyses'],
+    ] as const) {
+      const books = madeBookStore();
+      const page = await bookPageData(fakeBookDeps({}, at(stage), books));
+      expect(page.ok, stage).toBe(true);
+      if (!page.ok) continue;
+      expect(page.data.outline?.steps.find((step) => step.status === 'current')?.id, stage).toBe(current);
+      expect(page.data).toMatchObject({ book: null, jobs: [], current: null });
+      // Nothing of a book is read before the analyses.
+      expect(books.latestBook).not.toHaveBeenCalled();
+    }
+    const never = await bookPageData(fakeBookDeps({}, fakeBrandStore({ profile: () => Promise.resolve(null) })));
+    expect(never.ok && never.data.outline?.steps[0]).toMatchObject({ id: 'start', status: 'current' });
+    expect(never.ok && never.data.outline?.ready).toBe(0);
+  });
+
+  it('the book page’s outline leads to the five tests while they are on (#680, #760)', async () => {
+    const on = { results: vi.fn(() => Promise.resolve({ resultInput: vi.fn(() => Promise.resolve(null)) })) };
+    const page = await bookPageData(fakeBookDeps(on, at('started'), madeBookStore()));
+    const tests = page.ok ? page.data.outline?.steps.find((step) => step.id === 'tests') : undefined;
+    expect(tests).toMatchObject({ status: 'current', state: 'Next', action: { href: '/tests/v2' } });
+    expect(tests?.summary).toMatch(/^Five tests/);
+  });
+
+  it('the book page has no outline once the book may be made', async () => {
+    const page = await bookPageData(fakeBookDeps({}, analysedStore(), fakeBookStore({})));
+    expect(page.ok && page.data.outline).toBeNull();
   });
 
   it.each(PAGES)('the %s page says calmly when it couldn’t read', async (_, read) => {

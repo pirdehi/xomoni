@@ -16,6 +16,7 @@ import {
   fourTestsDone,
   journeyTests,
   journeyTestsOf,
+  journeyTestsProgress,
   latestInterview,
   professionalAnswers,
   readJourney,
@@ -130,5 +131,45 @@ describe('which tests the journey is on, for the pages that read only the profil
     const journey = await readJourney(fakeBrandStore(), fiveResults('basic'));
     expect(journeyTestsOf(journey, true)).toEqual({ five: true, fiveDone: true });
     expect(journeyTestsOf({ testsV2: journey.testsV2.slice(1) }, true)).toEqual({ five: true, fiveDone: false });
+  });
+});
+
+describe('how far the five tests are, for your brand book’s outline (#760)', () => {
+  it('counts the five with a finished level while the stage is before `tested`', async () => {
+    const two = fiveResults('basic', TEST_KEYS.slice(0, 2));
+    expect(await journeyTestsProgress(PROFILE, two)).toEqual({ tests: { five: true, fiveDone: false }, finished: 2 });
+    expect(two.resultInput).toHaveBeenCalledTimes(5);
+    expect(await journeyTestsProgress(PROFILE, fiveResults('basic'))).toEqual({
+      tests: { five: true, fiveDone: true },
+      finished: 5,
+    });
+    expect(await journeyTestsProgress(PROFILE, fiveResults('basic', []))).toEqual({
+      tests: { five: true, fiveDone: false },
+      finished: 0,
+    });
+  });
+
+  it('counts nothing on the four tests, or once the stage says the tests are done, reading none of the five', async () => {
+    expect(await journeyTestsProgress(PROFILE)).toEqual({ tests: { five: false, fiveDone: false }, finished: null });
+    const results = fiveResults('basic');
+    expect(await journeyTestsProgress(TESTED_PROFILE, results)).toEqual({
+      tests: { five: true, fiveDone: false },
+      finished: null,
+    });
+    expect(results.resultInput).not.toHaveBeenCalled();
+  });
+
+  it('counts only the tests it could read: one that fails to load is left out, not the page', async () => {
+    const results = {
+      resultInput: vi.fn((key: string) =>
+        key === 'personality' ? Promise.reject(new Error('down')) : fiveResults('basic').resultInput(key),
+      ),
+    };
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(await journeyTestsProgress(PROFILE, results)).toEqual({
+      tests: { five: true, fiveDone: false },
+      finished: 4,
+    });
+    error.mockRestore();
   });
 });

@@ -406,9 +406,19 @@ test.describe('the brand book (#543)', { tag: ['@task-543'] }, () => {
     await other.close();
   });
 
-  test('S543-15 before the analyses, the brand book sends a person to the step they are on', async ({ page }) => {
+  test('S543-15 before the analyses, the brand book shows its outline, and its other pages send a person to their step', async ({
+    page,
+  }) => {
     await testedPerson(page, 'book-not-yet');
-    for (const path of ['/book', '/book/edit', '/book/versions', '/book/print']) {
+    await page.goto('/book');
+    await expect(page).toHaveURL(/\/book$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Your brand book' })).toBeVisible();
+    const steps = page.getByRole('region', { name: 'The steps that fill your book' });
+    await expect(steps.getByRole('link')).toHaveCount(1);
+    await expect(steps.getByRole('link')).toHaveAttribute('href', '/interview');
+    await expect(page.getByRole('navigation', { name: 'Contents' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Create my brand book' })).toHaveCount(0);
+    for (const path of ['/book/edit', '/book/versions', '/book/print']) {
       await page.goto(path);
       await expect(page, path).toHaveURL(/\/interview$/);
     }

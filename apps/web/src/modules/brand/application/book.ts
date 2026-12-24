@@ -4,7 +4,15 @@
 // loses a section or makes one twice: a done section is returned with no call, and one being made elsewhere is
 // `busy`. A failure keeps the gateway's failure kind on its job, never the model's words. The person's book title and
 // the cover, where they put their name, are never sent to the brand AI.
-import { type Journey, journeyTests, journeyTestsOf, professionalAnswers, readJourney, testsDone } from './journey';
+import {
+  type Journey,
+  type JourneyTestsProgress,
+  journeyTestsOf,
+  journeyTestsProgress,
+  professionalAnswers,
+  readJourney,
+  testsDone,
+} from './journey';
 import type { BookAi, BookStore } from './book-ports';
 import type { BrandStore, OneAtATime, RateLimiter } from './ports';
 import type { TestsV2Store } from './tests-v2';
@@ -15,6 +23,7 @@ import { ANALYSIS_KINDS, type AnalysisKind, analysisCards } from '../domain/anal
 import { isSessionId } from '../domain/answer-write';
 import { type BookSection, parseBook, parseSection } from '../domain/blocks';
 import { type BookSectionKey, isBookSectionKey } from '../domain/book';
+import { type BookOutline, bookOutline } from '../domain/book-outline';
 import { applyChanges, checkBookSave, sameSection } from '../domain/book-editor';
 import {
   type SectionInput,
@@ -28,6 +37,7 @@ import {
 } from '../domain/book-generation';
 import { type BookRecord, type BookVersion, type BookVersionSummary, newestFirst } from '../domain/book-versions';
 import { latestFinished } from '../domain/interview';
+import { BUILT_PAGES, FOUR_TESTS, journey as journeyOf } from '../domain/journey';
 import { type BrandProblem, aiProblemOf } from '../domain/problems';
 import { BRAND_ROUTES } from '../domain/routes';
 import { type BrandProfile, hasCurrentConsent } from '../domain/start';
@@ -55,6 +65,8 @@ export interface BookContext {
   /** The page to go to before the book (`stepBeforeBook`), or null when they may have it. */
   readonly step: string | null;
   readonly book: BookRecord | null;
+  /** Which tests step 2 is, and how many of the five are finished where that was read (#760). */
+  readonly tests: JourneyTestsProgress;
 }
 
 /** What `/book` shows: making the book (its jobs), reading it (its current version), or the way to start it. */
@@ -65,6 +77,11 @@ export interface BookPage extends BookContext {
   readonly current: BookVersion | null;
   /** The brand AI calls the person has left today, or null when they couldn't be read. */
   readonly callsLeft: number | null;
+  /**
+   * Your brand book as an empty book (#760), while a step comes before it (`step` isn't null): the steps that fill it
+   * and its sections, each ready or waiting. Null once the book may be made.
+   */
+  readonly outline: BookOutline | null;
 }
 
 /** The problem of a step the person must take first. */
@@ -85,9 +102,11 @@ async function readContext(
   results?: Pick<TestsV2Store, 'resultInput'>,
 ): Promise<BookContext> {
   const profile = await store.profile();
-  const tests = hasCurrentConsent(profile) ? await journeyTests(profile, results) : undefined;
-  const step = stepBeforeBook(profile, tests);
-  return { profile, step, book: step === null ? await books.latestBook() : null };
+  const tests: JourneyTestsProgress = hasCurrentConsent(profile)
+    ? await journeyTestsProgress(profile, results)
+    : { tests: results ? { five: true, fiveDone: false } : FOUR_TESTS, finished: null };
+  const step = stepBeforeBook(profile, tests.tests);
+  return { profile, step, book: step === null ? await books.latestBook() : null, tests };
 }
 
 /** The calls left today of `dailyCalls`, or null when the count can't be read: the page then says nothing of them. */
@@ -108,8 +127,11 @@ export async function loadBookPage(
 ): Promise<BrandResult<BookPage>> {
   return guard(async () => {
     const context = await readContext(store, books, results);
-    const empty = { ...context, jobs: [], current: null, callsLeft: null };
-    if (context.step !== null) return ok<BookPage>(empty);
+    const empty = { ...context, jobs: [], current: null, callsLeft: null, outline: null };
+    if (context.step !== null) {
+      const of = journeyOf(context.profile, BUILT_PAGES, context.tests.tests);
+      return ok<BookPage>({ ...empty, outline: bookOutline(of, context.tests.finished) });
+    }
     const { book } = context;
     if (book?.currentVersionId) {
       const current = await books.version(book.currentVersionId);
